@@ -164,7 +164,7 @@ router.get('/customers/:id/meetings', async (req, res) => {
   try {
     const customerId = parseInt(req.params.id);
     
-    // Get meeting links for this customer
+    // Get meeting links for this customer with transcript data
     const meetingLinks = await db.select({
       id: meetingClientLinks.id,
       meetingId: meetingClientLinks.meetingId,
@@ -179,10 +179,16 @@ router.get('/customers/:id/meetings', async (req, res) => {
         duration: meetings.duration,
         participants: meetings.participants,
         zoomMeetingId: meetings.zoomMeetingId,
+      },
+      transcript: {
+        id: transcripts.id,
+        content: transcripts.content,
+        rawText: transcripts.rawText,
       }
     })
     .from(meetingClientLinks)
     .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+    .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
     .where(eq(meetingClientLinks.ghlContactId, customerId))
     .orderBy(desc(meetings.startTime));
 
