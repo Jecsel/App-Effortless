@@ -26,12 +26,35 @@ function MeetingContactsBadge({ meetingId }: { meetingId: number }) {
     return null;
   }
 
+  // Show contact names if available
+  const contactNames = links.map(link => {
+    if (link.contact?.firstName && link.contact?.lastName) {
+      return `${link.contact.firstName} ${link.contact.lastName}`;
+    } else if (link.contact?.firstName) {
+      return link.contact.firstName;
+    } else if (link.contact?.email) {
+      return link.contact.email.split('@')[0];
+    }
+    return 'Unknown Contact';
+  });
+
   return (
-    <div className="flex items-center mt-1 space-x-1">
-      <Link className="h-3 w-3 text-green-600" />
-      <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">
-        {links.length} contact{links.length !== 1 ? 's' : ''} linked
-      </Badge>
+    <div className="mt-1 space-y-1">
+      {contactNames.slice(0, 2).map((name, index) => (
+        <div key={index} className="flex items-center space-x-1">
+          <Link className="h-3 w-3 text-green-600" />
+          <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">
+            {name}
+          </Badge>
+        </div>
+      ))}
+      {contactNames.length > 2 && (
+        <div className="flex items-center space-x-1">
+          <Badge variant="secondary" className="text-xs bg-gray-100 text-gray-600">
+            +{contactNames.length - 2} more
+          </Badge>
+        </div>
+      )}
     </div>
   );
 }
