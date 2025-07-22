@@ -20,8 +20,70 @@ router.get('/test-connection', requireAuth, async (req, res) => {
   }
 });
 
-// Sync GHL contacts
+// Sync GHL contacts with enhanced progress tracking
 router.post('/sync-contacts', requireAuth, async (req, res) => {
+  try {
+    const { maxContacts = 2000 } = req.body;
+    
+    // For immediate response with progress tracking
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive'
+    });
+
+    let progressData = {
+      phase: 'starting',
+      current: 0,
+      total: 0,
+      currentContact: '',
+      contactsSynced: 0,
+      contactsUpdated: 0,
+      errors: [] as string[]
+    };
+
+    // Send initial progress
+    res.write(JSON.stringify({ ...progressData, phase: 'connecting' }) + '\n');
+
+    const result = await ghlService.syncContacts({
+      maxContacts,
+      onProgress: (progress) => {
+        progressData = {
+          ...progressData,
+          phase: 'syncing',
+          current: progress.current,
+          total: progress.total,
+          currentContact: progress.currentContact
+        };
+        res.write(JSON.stringify(progressData) + '\n');
+      }
+    });
+
+    // Send final result
+    const finalResult = {
+      ...progressData,
+      phase: 'completed',
+      ...result
+    };
+    res.write(JSON.stringify(finalResult) + '\n');
+    res.end();
+
+  } catch (error) {
+    const errorResult = {
+      success: false,
+      contactsSynced: 0,
+      contactsUpdated: 0,
+      totalProcessed: 0,
+      errors: [error instanceof Error ? error.message : 'Unknown error'],
+      message: error instanceof Error ? error.message : 'Unknown error'
+    };
+    res.write(JSON.stringify(errorResult) + '\n');
+    res.end();
+  }
+});
+
+// Simple sync endpoint for basic usage
+router.post('/sync-contacts-simple', requireAuth, async (req, res) => {
   try {
     const result = await ghlService.syncContacts();
     res.json(result);
@@ -29,6 +91,9 @@ router.post('/sync-contacts', requireAuth, async (req, res) => {
     res.status(500).json({
       success: false,
       contactsSynced: 0,
+      contactsUpdated: 0,
+      totalProcessed: 0,
+      errors: [error instanceof Error ? error.message : 'Unknown error'],
       message: error instanceof Error ? error.message : 'Unknown error'
     });
   }

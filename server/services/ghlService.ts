@@ -99,14 +99,31 @@ export class GHLService {
     }
   }
 
-  async syncContacts(): Promise<{ success: boolean; contactsSynced: number; message: string }> {
+  async syncContacts(options: {
+    maxContacts?: number;
+    onProgress?: (progress: { current: number; total: number; currentContact: string }) => void;
+  } = {}): Promise<{ 
+    success: boolean; 
+    contactsSynced: number; 
+    contactsUpdated: number;
+    totalProcessed: number;
+    errors: string[];
+    message: string;
+  }> {
+    const { maxContacts = 2000, onProgress } = options;
+    
     try {
       let contactsSynced = 0;
+      let contactsUpdated = 0;
+      let totalProcessed = 0;
+      const errors: string[] = [];
       let startAfter = null;
       let startAfterId = null;
       const limit = 100;
 
-      while (true) {
+      console.log(`🔄 Starting comprehensive GHL contact sync (max: ${maxContacts})`);
+
+      while (totalProcessed < maxContacts) {
         let url = `/contacts/?locationId=${this.locationId}&limit=${limit}`;
         
         // Add pagination parameters if available
@@ -114,12 +131,29 @@ export class GHLService {
           url += `&startAfter=${startAfter}&startAfterId=${startAfterId}`;
         }
         
+        console.log(`📡 Fetching contacts from GHL: ${url}`);
         const response = await this.makeGHLRequest(url);
 
-        if (!response.contacts || response.contacts.length === 0) break;
+        if (!response.contacts || response.contacts.length === 0) {
+          console.log('✅ No more contacts to fetch from GHL');
+          break;
+        }
+
+        console.log(`📥 Processing ${response.contacts.length} contacts from batch`);
 
         for (const contact of response.contacts) {
           try {
+            const contactName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || contact.email || contact.id;
+            
+            // Report progress
+            if (onProgress) {
+              onProgress({
+                current: totalProcessed + 1,
+                total: Math.min(maxContacts, totalProcessed + response.contacts.length),
+                currentContact: contactName
+              });
+            }
+
             const insertData: InsertGhlContact = {
               ghlContactId: contact.id,
               locationId: this.locationId,
@@ -130,20 +164,33 @@ export class GHLService {
               companyName: contact.companyName || null,
               tags: Array.isArray(contact.tags) ? contact.tags : [],
               source: contact.source || null,
-
               customFields: contact.customFields || null,
             };
 
-            await db.insert(ghlContacts)
-              .values(insertData)
-              .onConflictDoUpdate({
-                target: ghlContacts.ghlContactId,
-                set: insertData
-              });
+            // Check if contact already exists
+            const existingContact = await db.select().from(ghlContacts)
+              .where(eq(ghlContacts.ghlContactId, contact.id))
+              .limit(1);
 
-            contactsSynced++;
+            if (existingContact.length > 0) {
+              // Update existing contact
+              await db.update(ghlContacts)
+                .set(insertData)
+                .where(eq(ghlContacts.ghlContactId, contact.id));
+              contactsUpdated++;
+              console.log(`🔄 Updated contact: ${contactName}`);
+            } else {
+              // Insert new contact
+              await db.insert(ghlContacts).values(insertData);
+              contactsSynced++;
+              console.log(`✅ Added new contact: ${contactName}`);
+            }
+
+            totalProcessed++;
           } catch (insertError) {
-            console.error('Error inserting contact:', contact.id, insertError);
+            const errorMsg = `Failed to process contact ${contact.id}: ${insertError instanceof Error ? insertError.message : 'Unknown error'}`;
+            console.error('❌', errorMsg);
+            errors.push(errorMsg);
           }
         }
 
@@ -151,27 +198,37 @@ export class GHLService {
         if (response.meta && response.meta.nextPageUrl) {
           startAfter = response.meta.startAfter;
           startAfterId = response.meta.startAfterId;
+          console.log(`📄 Moving to next page: startAfter=${startAfter}, startAfterId=${startAfterId}`);
         } else {
-          break; // No more pages
-        }
-        
-        // Safety check - don't sync more than 500 contacts to prevent rate limiting
-        if (contactsSynced >= 500) {
+          console.log('📄 No more pages available');
           break;
         }
+        
+        // Rate limiting protection - small delay between batches
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
+
+      const message = `Sync completed: ${contactsSynced} new contacts, ${contactsUpdated} updated, ${totalProcessed} total processed${errors.length > 0 ? ` (${errors.length} errors)` : ''}`;
+      console.log(`🎯 ${message}`);
 
       return {
         success: true,
         contactsSynced,
-        message: `Successfully synced ${contactsSynced} contacts from GHL`
+        contactsUpdated,
+        totalProcessed,
+        errors,
+        message
       };
     } catch (error) {
-      console.error('Error syncing contacts:', error);
+      const errorMessage = `Failed to sync contacts: ${error instanceof Error ? error.message : 'Unknown error'}`;
+      console.error('💥 Sync failed:', error);
       return {
         success: false,
         contactsSynced: 0,
-        message: `Failed to sync contacts: ${error instanceof Error ? error.message : 'Unknown error'}`
+        contactsUpdated: 0,
+        totalProcessed: 0,
+        errors: [errorMessage],
+        message: errorMessage
       };
     }
   }
