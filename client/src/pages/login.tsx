@@ -23,8 +23,10 @@ export default function LoginPage() {
   const authMutation = useMutation({
     mutationFn: async (data: typeof credentials) => {
       const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
-      const response = await apiRequest("POST", endpoint, data);
-      return response.json();
+      return await apiRequest(endpoint, {
+        method: "POST",
+        data: data
+      });
     },
     onSuccess: (data) => {
       toast({

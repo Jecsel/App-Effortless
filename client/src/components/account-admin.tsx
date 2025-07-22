@@ -75,8 +75,7 @@ export function AccountAdmin() {
   // Sync account users mutation
   const syncUsersMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest('POST', '/api/account/users/sync');
-      return response.json();
+      return await apiRequest('/api/account/users/sync', { method: 'POST' });
     },
     onSuccess: (data) => {
       toast({
@@ -99,11 +98,10 @@ export function AccountAdmin() {
     mutationFn: async ({ dateFrom, dateTo, fileTypes }: { dateFrom?: string; dateTo?: string; fileTypes?: string[] }) => {
       setSyncProgress(prev => ({ ...prev, isActive: true, status: 'Starting sync...', processed: 0, total: 0 }));
       
-      const response = await apiRequest('POST', '/api/account/recordings/sync', {
-        body: JSON.stringify({ dateFrom, dateTo, fileTypes }),
-        headers: { 'Content-Type': 'application/json' },
+      return await apiRequest('/api/account/recordings/sync', {
+        method: 'POST',
+        data: { dateFrom, dateTo, fileTypes }
       });
-      return response.json();
     },
     onSuccess: (data) => {
       setSyncProgress(prev => ({ 

@@ -24,11 +24,13 @@ export default function SetupModal({ isOpen, onClose }: SetupModalProps) {
 
   const saveCredentialsMutation = useMutation({
     mutationFn: async (data: typeof credentials) => {
-      const response = await apiRequest('POST', '/api/zoom/credentials', {
-        ...data,
-        userId: 1, // Using hardcoded user ID for demo
+      return await apiRequest('/api/zoom/credentials', {
+        method: 'POST',
+        data: {
+          ...data,
+          userId: 1, // Using hardcoded user ID for demo
+        }
       });
-      return response.json();
     },
     onSuccess: () => {
       toast({
