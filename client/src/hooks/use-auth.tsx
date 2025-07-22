@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = (user: User) => {
     setUser(user);
-    // Invalidate auth queries specifically to refresh auth state
-    queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+    // Update the query cache with the user data to avoid refetch
+    queryClient.setQueryData(['/api/auth/me'], user);
   };
 
   const logout = async () => {
