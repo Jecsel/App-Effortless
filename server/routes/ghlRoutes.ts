@@ -3,7 +3,7 @@ import { requireAuth } from '../auth';
 import { ghlService } from '../services/ghlService';
 import { db } from '../db';
 import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings } from '../../shared/schema';
-import { eq, and, like, desc } from 'drizzle-orm';
+import { eq, and, like, desc, sql } from 'drizzle-orm';
 
 const router = express.Router();
 
@@ -189,6 +189,23 @@ router.get('/customers/:id/meetings', async (req, res) => {
   } catch (error) {
     console.error('Error fetching customer meetings:', error);
     res.status(500).json({ error: 'Failed to fetch meetings' });
+  }
+});
+
+// Get meeting counts for all customers
+router.get('/customers/meeting-counts', requireAuth, async (req, res) => {
+  try {
+    const meetingCounts = await db.select({
+      contactId: meetingClientLinks.ghlContactId,
+      meetingCount: sql<number>`COUNT(*)`,
+    })
+    .from(meetingClientLinks)
+    .groupBy(meetingClientLinks.ghlContactId);
+
+    res.json(meetingCounts);
+  } catch (error) {
+    console.error('Error fetching meeting counts:', error);
+    res.status(500).json({ error: 'Failed to fetch meeting counts' });
   }
 });
 

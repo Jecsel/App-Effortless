@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import CustomerDetailsModal from "@/components/customer-details-modal";
 import { 
   Users, 
@@ -15,7 +17,9 @@ import {
   Tag,
   Filter,
   Grid3X3,
-  List
+  List,
+  Video,
+  AlertCircle
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -31,29 +35,61 @@ interface GHLCustomer {
   locationId: string;
   createdAt: string;
   updatedAt: string;
+  meetingCount?: number; // For showing customers with meetings
 }
 
 export default function CustomersPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
+  const [filterMode, setFilterMode] = useState<'all' | 'with-meetings' | 'without-meetings'>('all');
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
   const { data: customers = [], isLoading, error } = useQuery<GHLCustomer[]>({
     queryKey: ['/api/ghl/contacts'],
   });
 
-  const filteredCustomers = (Array.isArray(customers) ? customers : []).filter(customer => {
+  // Get customers with meeting counts
+  const { data: customersWithMeetings = [] } = useQuery<{ contactId: number; meetingCount: number }[]>({
+    queryKey: ['/api/ghl/customers/meeting-counts'],
+    enabled: customers.length > 0,
+  });
+
+  // Enhance customers with meeting counts
+  const enhancedCustomers = (Array.isArray(customers) ? customers : []).map(customer => {
+    const meetingData = customersWithMeetings.find(m => m.contactId === customer.id);
+    return {
+      ...customer,
+      meetingCount: meetingData?.meetingCount || 0,
+    };
+  });
+
+  const filteredCustomers = enhancedCustomers.filter(customer => {
+    // Search filter
     const searchLower = searchQuery.toLowerCase();
     const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
-    
-    return (
+    const matchesSearch = !searchQuery || (
       fullName.toLowerCase().includes(searchLower) ||
       customer.email?.toLowerCase().includes(searchLower) ||
       customer.companyName?.toLowerCase().includes(searchLower) ||
       customer.phone?.includes(searchQuery) ||
       customer.tags?.some(tag => tag.toLowerCase().includes(searchLower))
     );
+
+    // Meeting filter
+    const matchesFilter = 
+      filterMode === 'all' || 
+      (filterMode === 'with-meetings' && (customer.meetingCount || 0) > 0) ||
+      (filterMode === 'without-meetings' && (customer.meetingCount || 0) === 0);
+
+    return matchesSearch && matchesFilter;
   });
+
+  // Statistics
+  const stats = {
+    total: enhancedCustomers.length,
+    withMeetings: enhancedCustomers.filter(c => (c.meetingCount || 0) > 0).length,
+    withoutMeetings: enhancedCustomers.filter(c => (c.meetingCount || 0) === 0).length,
+  };
 
   const getInitials = (customer: GHLCustomer) => {
     const firstName = customer.firstName || '';
@@ -118,42 +154,95 @@ export default function CustomersPage() {
   return (
     <div className="container mx-auto p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center space-x-2">
-          <Users className="h-6 w-6 text-primary" />
-          <h1 className="text-2xl font-bold">Customers</h1>
-          <Badge variant="secondary">
-            {filteredCustomers.length} of {customers.length}
-          </Badge>
+      <div className="flex flex-col space-y-4 mb-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Users className="h-6 w-6 text-primary" />
+            <h1 className="text-2xl font-bold">Customers</h1>
+            <Badge variant="secondary">
+              {filteredCustomers.length} of {stats.total}
+            </Badge>
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <Button
+              variant={viewMode === 'grid' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setViewMode('grid')}
+            >
+              <Grid3X3 className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={viewMode === 'list' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setViewMode('list')}
+            >
+              <List className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        
-        <div className="flex items-center space-x-2">
-          <Button
-            variant={viewMode === 'grid' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setViewMode('grid')}
-          >
-            <Grid3X3 className="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === 'list' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setViewMode('list')}
-          >
-            <List className="h-4 w-4" />
-          </Button>
+
+        {/* Statistics Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterMode('all')}>
+            <CardContent className="p-4 text-center">
+              <Users className="h-8 w-8 mx-auto mb-2 text-primary" />
+              <div className="text-2xl font-bold text-primary">{stats.total}</div>
+              <div className="text-sm text-gray-600">Total Customers</div>
+            </CardContent>
+          </Card>
+          
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterMode('with-meetings')}>
+            <CardContent className="p-4 text-center">
+              <Video className="h-8 w-8 mx-auto mb-2 text-green-600" />
+              <div className="text-2xl font-bold text-green-600">{stats.withMeetings}</div>
+              <div className="text-sm text-gray-600">With Meetings</div>
+            </CardContent>
+          </Card>
+
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterMode('without-meetings')}>
+            <CardContent className="p-4 text-center">
+              <AlertCircle className="h-8 w-8 mx-auto mb-2 text-orange-600" />
+              <div className="text-2xl font-bold text-orange-600">{stats.withoutMeetings}</div>
+              <div className="text-sm text-gray-600">No Meetings Yet</div>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative mb-6">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
-        <Input
-          placeholder="Search customers by name, email, company, or tags..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col sm:flex-row gap-4 mb-6">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
+          <Input
+            placeholder="Search customers by name, email, company, or tags..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        
+        <Select value={filterMode} onValueChange={(value: any) => setFilterMode(value)}>
+          <SelectTrigger className="w-full sm:w-48">
+            <Filter className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Filter customers" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Customers ({stats.total})</SelectItem>
+            <SelectItem value="with-meetings">
+              <div className="flex items-center">
+                <Video className="h-4 w-4 mr-2 text-green-600" />
+                With Meetings ({stats.withMeetings})
+              </div>
+            </SelectItem>
+            <SelectItem value="without-meetings">
+              <div className="flex items-center">
+                <AlertCircle className="h-4 w-4 mr-2 text-orange-600" />
+                No Meetings ({stats.withoutMeetings})
+              </div>
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Customer Grid/List */}
@@ -217,20 +306,32 @@ export default function CustomersPage() {
                   )}
                 </div>
 
-                {customer.tags && customer.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-3">
-                    {customer.tags.slice(0, 2).map((tag, index) => (
-                      <Badge key={index} variant="outline" className="text-xs">
-                        {tag}
-                      </Badge>
-                    ))}
-                    {customer.tags.length > 2 && (
-                      <Badge variant="outline" className="text-xs">
-                        +{customer.tags.length - 2}
-                      </Badge>
-                    )}
+                {/* Tags and Meeting Count */}
+                <div className="flex items-center justify-between mt-3">
+                  <div className="flex flex-wrap gap-1">
+                    {customer.tags && customer.tags.length > 0 ? (
+                      <>
+                        {customer.tags.slice(0, 2).map((tag, index) => (
+                          <Badge key={index} variant="outline" className="text-xs">
+                            {tag}
+                          </Badge>
+                        ))}
+                        {customer.tags.length > 2 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{customer.tags.length - 2}
+                          </Badge>
+                        )}
+                      </>
+                    ) : null}
                   </div>
-                )}
+                  
+                  {(customer.meetingCount || 0) > 0 && (
+                    <Badge variant="secondary" className="text-xs">
+                      <Video className="h-3 w-3 mr-1" />
+                      {customer.meetingCount} call{customer.meetingCount !== 1 ? 's' : ''}
+                    </Badge>
+                  )}
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -288,20 +389,31 @@ export default function CustomersPage() {
                       )}
                     </div>
                     
-                    {customer.tags && customer.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-2">
-                        {customer.tags.slice(0, 3).map((tag, tagIndex) => (
-                          <Badge key={tagIndex} variant="outline" className="text-xs">
-                            {tag}
-                          </Badge>
-                        ))}
-                        {customer.tags.length > 3 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{customer.tags.length - 3}
-                          </Badge>
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex flex-wrap gap-1">
+                        {customer.tags && customer.tags.length > 0 && (
+                          <>
+                            {customer.tags.slice(0, 3).map((tag, tagIndex) => (
+                              <Badge key={tagIndex} variant="outline" className="text-xs">
+                                {tag}
+                              </Badge>
+                            ))}
+                            {customer.tags.length > 3 && (
+                              <Badge variant="outline" className="text-xs">
+                                +{customer.tags.length - 3}
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
-                    )}
+                      
+                      {(customer.meetingCount || 0) > 0 && (
+                        <Badge variant="secondary" className="text-xs ml-2">
+                          <Video className="h-3 w-3 mr-1" />
+                          {customer.meetingCount} call{customer.meetingCount !== 1 ? 's' : ''}
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
