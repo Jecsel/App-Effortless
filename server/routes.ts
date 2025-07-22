@@ -285,6 +285,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse transcript
       const parsedTranscript = zoomService.parseTranscript(transcriptText);
 
+      // Get meeting from database and create transcript if needed
+      const meetings = await storage.getMeetings(userId);
+      const meeting = meetings.find(m => m.zoomMeetingId === zoomMeetingId);
+      if (meeting) {
+        // Try to get existing transcript
+        const existingTranscript = await storage.getTranscriptByMeetingId(meeting.id);
+        if (!existingTranscript) {
+          // Transcript doesn't exist, create it
+          await storage.createTranscript({
+            meetingId: meeting.id,
+            content: parsedTranscript,
+            rawText: transcriptText,
+          });
+        }
+      }
+
       res.json({
         meetingId: zoomMeetingId,
         rawText: transcriptText,
