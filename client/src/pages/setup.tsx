@@ -183,7 +183,11 @@ export default function Setup() {
                   </li>
                   <li className="flex items-start">
                     <span className="font-medium mr-2">3.</span>
-                    <span>Copy your credentials from the app settings below</span>
+                    <span>Activate your app and copy your credentials below</span>
+                  </li>
+                  <li className="flex items-start">
+                    <span className="font-medium mr-2">4.</span>
+                    <span className="text-orange-700">⚠️ Important: After adding scopes, you must <strong>reactivate</strong> your app for changes to take effect</span>
                   </li>
                 </ol>
               </div>
