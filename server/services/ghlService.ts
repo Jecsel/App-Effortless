@@ -102,13 +102,19 @@ export class GHLService {
   async syncContacts(): Promise<{ success: boolean; contactsSynced: number; message: string }> {
     try {
       let contactsSynced = 0;
-      let offset = 0;
+      let startAfter = null;
+      let startAfterId = null;
       const limit = 100;
 
       while (true) {
-        const response = await this.makeGHLRequest(
-          `/contacts/?locationId=${this.locationId}&limit=${limit}&offset=${offset}`
-        );
+        let url = `/contacts/?locationId=${this.locationId}&limit=${limit}`;
+        
+        // Add pagination parameters if available
+        if (startAfter && startAfterId) {
+          url += `&startAfter=${startAfter}&startAfterId=${startAfterId}`;
+        }
+        
+        const response = await this.makeGHLRequest(url);
 
         if (!response.contacts || response.contacts.length === 0) break;
 
@@ -141,9 +147,18 @@ export class GHLService {
           }
         }
 
-        offset += limit;
+        // Update pagination parameters for next page
+        if (response.meta && response.meta.nextPageUrl) {
+          startAfter = response.meta.startAfter;
+          startAfterId = response.meta.startAfterId;
+        } else {
+          break; // No more pages
+        }
         
-        if (response.contacts.length < limit) break;
+        // Safety check - don't sync more than 500 contacts to prevent rate limiting
+        if (contactsSynced >= 500) {
+          break;
+        }
       }
 
       return {
