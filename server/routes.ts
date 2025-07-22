@@ -3,11 +3,71 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
-import { insertZoomCredentialsSchema, insertMeetingSchema } from "@shared/schema";
+import { insertZoomCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
+import passport, { requireAuth, hashPassword } from "./auth";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Authentication endpoints
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const validation = insertUserSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ message: "Invalid registration data" });
+      }
+
+      const { username, password } = validation.data;
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByUsername(username);
+      if (existingUser) {
+        return res.status(400).json({ message: "Username already exists" });
+      }
+
+      // Hash password and create user
+      const hashedPassword = await hashPassword(password);
+      const user = await storage.createUser({
+        username,
+        password: hashedPassword
+      });
+
+      // Log the user in immediately
+      req.login(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Registration successful but login failed" });
+        }
+        res.json({ message: "Registration successful", user: { id: user.id, username: user.username } });
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Registration failed" });
+    }
+  });
+
+  app.post("/api/auth/login", passport.authenticate('local'), (req: any, res) => {
+    res.json({ 
+      message: "Login successful", 
+      user: { id: req.user.id, username: req.user.username } 
+    });
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logout successful" });
+    });
+  });
+
+  app.get("/api/auth/me", (req: any, res) => {
+    if (req.isAuthenticated()) {
+      res.json({ user: { id: req.user.id, username: req.user.username } });
+    } else {
+      res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
   // Zoom credentials endpoints
-  app.post("/api/zoom/credentials", async (req, res) => {
+  app.post("/api/zoom/credentials", requireAuth, async (req: any, res) => {
     try {
       const validation = insertZoomCredentialsSchema.safeParse(req.body);
       if (!validation.success) {
@@ -19,9 +79,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const accessToken = await zoomService.getAccessToken(accountId, clientId, clientSecret);
         
-        // Save credentials with access token
-        const credentials = await storage.createZoomCredentials(validation.data);
-        await storage.updateZoomCredentials(credentials.userId, {
+        // Save credentials with access token for the authenticated user
+        const credentialsData = { ...validation.data, userId: req.user.id };
+        const credentials = await storage.createZoomCredentials(credentialsData);
+        await storage.updateZoomCredentials(req.user.id, {
           accessToken,
           tokenExpiry: new Date(Date.now() + 3600 * 1000), // 1 hour
         });
@@ -36,10 +97,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/zoom/credentials/:userId", async (req, res) => {
+  app.get("/api/zoom/credentials", requireAuth, async (req: any, res) => {
     try {
-      const userId = parseInt(req.params.userId);
-      const credentials = await storage.getZoomCredentials(userId);
+      const credentials = await storage.getZoomCredentials(req.user.id);
       
       if (!credentials) {
         return res.status(404).json({ message: "Credentials not found" });
@@ -54,10 +114,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Test Zoom connection and scopes
-  app.post("/api/zoom/test/:userId", async (req, res) => {
+  app.post("/api/zoom/test", requireAuth, async (req: any, res) => {
     try {
-      const userId = parseInt(req.params.userId);
-      const credentials = await storage.getZoomCredentials(userId);
+      const credentials = await storage.getZoomCredentials(req.user.id);
       
       if (!credentials) {
         return res.status(404).json({ message: "Zoom credentials not found" });

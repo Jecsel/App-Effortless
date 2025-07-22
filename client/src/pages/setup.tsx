@@ -23,16 +23,13 @@ export default function Setup() {
   const queryClient = useQueryClient();
 
   const { data: existingCredentials, isLoading } = useQuery({
-    queryKey: ['/api/zoom/credentials/1'], // Using hardcoded user ID for demo
+    queryKey: ['/api/zoom/credentials'],
     retry: false,
   });
 
   const saveCredentialsMutation = useMutation({
     mutationFn: async (data: typeof credentials) => {
-      const response = await apiRequest('POST', '/api/zoom/credentials', {
-        ...data,
-        userId: 1, // Using hardcoded user ID for demo
-      });
+      const response = await apiRequest('POST', '/api/zoom/credentials', data);
       return response.json();
     },
     onSuccess: () => {
@@ -40,7 +37,7 @@ export default function Setup() {
         title: "Success",
         description: "Zoom credentials saved and verified successfully",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/zoom/credentials/1'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/zoom/credentials'] });
     },
     onError: (error: any) => {
       setError(error.message || "Failed to save credentials");
@@ -49,7 +46,7 @@ export default function Setup() {
 
   const testConnectionMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest('POST', '/api/zoom/test/1');
+      const response = await apiRequest('POST', '/api/zoom/test');
       return response.json();
     },
     onSuccess: (data) => {
@@ -65,7 +62,7 @@ export default function Setup() {
 
   const syncMeetingsMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest('POST', '/api/meetings/sync/1');
+      const response = await apiRequest('POST', '/api/meetings/sync');
       return response.json();
     },
     onSuccess: (data) => {
@@ -73,8 +70,8 @@ export default function Setup() {
         title: "Sync Complete",
         description: `${data.meetings?.length || 0} new meetings synced successfully`,
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/meetings/1'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/1'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
     },
     onError: (error: any) => {
       setError(error.message || "Failed to sync meetings");
