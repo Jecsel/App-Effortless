@@ -1,0 +1,298 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import CustomerDetailsModal from "@/components/customer-details-modal";
+import { 
+  Users, 
+  Search, 
+  Mail, 
+  Phone, 
+  Building2,
+  Tag,
+  Filter,
+  Grid3X3,
+  List
+} from "lucide-react";
+
+interface GHLCustomer {
+  id: number;
+  ghlContactId: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  companyName?: string;
+  source?: string;
+  tags?: string[];
+  locationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export default function CustomersPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
+
+  const { data: customers = [], isLoading } = useQuery<GHLCustomer[]>({
+    queryKey: ['/api/ghl/contacts'],
+  });
+
+  const filteredCustomers = customers.filter(customer => {
+    const searchLower = searchQuery.toLowerCase();
+    const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
+    
+    return (
+      fullName.toLowerCase().includes(searchLower) ||
+      customer.email?.toLowerCase().includes(searchLower) ||
+      customer.companyName?.toLowerCase().includes(searchLower) ||
+      customer.phone?.includes(searchQuery) ||
+      customer.tags?.some(tag => tag.toLowerCase().includes(searchLower))
+    );
+  });
+
+  const getInitials = (customer: GHLCustomer) => {
+    const firstName = customer.firstName || '';
+    const lastName = customer.lastName || '';
+    return `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase() || '??';
+  };
+
+  const getDisplayName = (customer: GHLCustomer) => {
+    const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
+    return fullName || customer.email || 'Unknown Contact';
+  };
+
+  const handleCustomerClick = (customer: GHLCustomer) => {
+    setSelectedCustomer(customer);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center space-x-2 mb-6">
+          <Users className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold">Customers</h1>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[...Array(8)].map((_, i) => (
+            <Card key={i} className="animate-pulse">
+              <CardContent className="p-4">
+                <div className="h-4 bg-gray-300 rounded mb-2"></div>
+                <div className="h-3 bg-gray-200 rounded mb-1"></div>
+                <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center space-x-2">
+          <Users className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold">Customers</h1>
+          <Badge variant="secondary">
+            {filteredCustomers.length} of {customers.length}
+          </Badge>
+        </div>
+        
+        <div className="flex items-center space-x-2">
+          <Button
+            variant={viewMode === 'grid' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setViewMode('grid')}
+          >
+            <Grid3X3 className="h-4 w-4" />
+          </Button>
+          <Button
+            variant={viewMode === 'list' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setViewMode('list')}
+          >
+            <List className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="relative mb-6">
+        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
+        <Input
+          placeholder="Search customers by name, email, company, or tags..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      {/* Customer Grid/List */}
+      {filteredCustomers.length === 0 ? (
+        <Card className="text-center py-12">
+          <CardContent>
+            <Users className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-medium mb-2">No customers found</h3>
+            <p className="text-gray-600">
+              {searchQuery ? 'Try adjusting your search criteria.' : 'No customers have been synced yet.'}
+            </p>
+          </CardContent>
+        </Card>
+      ) : viewMode === 'grid' ? (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filteredCustomers.map((customer) => (
+            <Card 
+              key={customer.id} 
+              className="hover:shadow-md transition-shadow cursor-pointer"
+              onClick={() => handleCustomerClick(customer)}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-center space-x-3 mb-3">
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback className="text-sm">
+                      {getInitials(customer)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-medium text-sm truncate">
+                      {getDisplayName(customer)}
+                    </h3>
+                    {customer.source && (
+                      <p className="text-xs text-gray-600 truncate">
+                        {customer.source}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  {customer.email && (
+                    <div className="flex items-center space-x-1 text-gray-600">
+                      <Mail className="h-3 w-3" />
+                      <span className="truncate">{customer.email}</span>
+                    </div>
+                  )}
+                  
+                  {customer.phone && (
+                    <div className="flex items-center space-x-1 text-gray-600">
+                      <Phone className="h-3 w-3" />
+                      <span className="truncate">{customer.phone}</span>
+                    </div>
+                  )}
+                  
+                  {customer.companyName && (
+                    <div className="flex items-center space-x-1 text-gray-600">
+                      <Building2 className="h-3 w-3" />
+                      <span className="truncate">{customer.companyName}</span>
+                    </div>
+                  )}
+                </div>
+
+                {customer.tags && customer.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-3">
+                    {customer.tags.slice(0, 2).map((tag, index) => (
+                      <Badge key={index} variant="outline" className="text-xs">
+                        {tag}
+                      </Badge>
+                    ))}
+                    {customer.tags.length > 2 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{customer.tags.length - 2}
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <div className="space-y-0">
+              {filteredCustomers.map((customer, index) => (
+                <div 
+                  key={customer.id}
+                  className={`flex items-center space-x-4 p-4 hover:bg-gray-50 cursor-pointer transition-colors ${
+                    index !== filteredCustomers.length - 1 ? 'border-b' : ''
+                  }`}
+                  onClick={() => handleCustomerClick(customer)}
+                >
+                  <Avatar className="h-10 w-10">
+                    <AvatarFallback className="text-sm">
+                      {getInitials(customer)}
+                    </AvatarFallback>
+                  </Avatar>
+                  
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-medium truncate">
+                        {getDisplayName(customer)}
+                      </h3>
+                      {customer.source && (
+                        <Badge variant="outline" className="text-xs ml-2">
+                          {customer.source}
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center space-x-4 mt-1 text-sm text-gray-600">
+                      {customer.email && (
+                        <div className="flex items-center space-x-1">
+                          <Mail className="h-3 w-3" />
+                          <span className="truncate">{customer.email}</span>
+                        </div>
+                      )}
+                      
+                      {customer.companyName && (
+                        <div className="flex items-center space-x-1">
+                          <Building2 className="h-3 w-3" />
+                          <span className="truncate">{customer.companyName}</span>
+                        </div>
+                      )}
+                      
+                      {customer.phone && (
+                        <div className="flex items-center space-x-1">
+                          <Phone className="h-3 w-3" />
+                          <span>{customer.phone}</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    {customer.tags && customer.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {customer.tags.slice(0, 3).map((tag, tagIndex) => (
+                          <Badge key={tagIndex} variant="outline" className="text-xs">
+                            {tag}
+                          </Badge>
+                        ))}
+                        {customer.tags.length > 3 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{customer.tags.length - 3}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Customer Details Modal */}
+      <CustomerDetailsModal
+        customer={selectedCustomer}
+        isOpen={!!selectedCustomer}
+        onClose={() => setSelectedCustomer(null)}
+      />
+    </div>
+  );
+}

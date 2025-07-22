@@ -2,8 +2,8 @@ import express from 'express';
 import { requireAuth } from '../auth';
 import { ghlService } from '../services/ghlService';
 import { db } from '../db';
-import { ghlContacts, ghlOpportunities, meetingClientLinks } from '../../shared/schema';
-import { eq } from 'drizzle-orm';
+import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings } from '../../shared/schema';
+import { eq, and, like, desc } from 'drizzle-orm';
 
 const router = express.Router();
 
@@ -143,6 +143,130 @@ router.post('/auto-match-meetings', requireAuth, async (req, res) => {
       success: false,
       message: error instanceof Error ? error.message : 'Auto-matching failed'
     });
+  }
+});
+
+// Get meetings for a specific customer
+router.get('/customers/:id/meetings', async (req, res) => {
+  try {
+    const customerId = parseInt(req.params.id);
+    
+    // Get meeting links for this customer
+    const meetingLinks = await db.select({
+      id: meetingClientLinks.id,
+      meetingId: meetingClientLinks.meetingId,
+      relationshipType: meetingClientLinks.relationshipType,
+      confidenceScore: meetingClientLinks.confidenceScore,
+      matchMethod: meetingClientLinks.matchMethod,
+      verifiedByUser: meetingClientLinks.verifiedByUser,
+      meeting: {
+        id: meetings.id,
+        title: meetings.title,
+        startTime: meetings.startTime,
+        duration: meetings.duration,
+        participants: meetings.participants,
+        zoomMeetingId: meetings.zoomMeetingId,
+      }
+    })
+    .from(meetingClientLinks)
+    .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+    .where(eq(meetingClientLinks.ghlContactId, customerId))
+    .orderBy(desc(meetings.startTime));
+
+    res.json(meetingLinks);
+  } catch (error) {
+    console.error('Error fetching customer meetings:', error);
+    res.status(500).json({ error: 'Failed to fetch meetings' });
+  }
+});
+
+// Auto-match customer to meetings by email/name
+router.post('/customers/:id/auto-match', async (req, res) => {
+  try {
+    const customerId = parseInt(req.params.id);
+    
+    // Get customer details
+    const customer = await db.select()
+      .from(ghlContacts)
+      .where(eq(ghlContacts.id, customerId))
+      .limit(1);
+      
+    if (customer.length === 0) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+    
+    const contact = customer[0];
+    let matchedCount = 0;
+    
+    // Find meetings by email match
+    if (contact.email) {
+      const emailMatches = await db.select()
+        .from(meetings)
+        .where(like(meetings.participants, `%${contact.email}%`));
+        
+      for (const meeting of emailMatches) {
+        // Check if link already exists
+        const existingLink = await db.select()
+          .from(meetingClientLinks)
+          .where(and(
+            eq(meetingClientLinks.meetingId, meeting.id),
+            eq(meetingClientLinks.ghlContactId, customerId)
+          ))
+          .limit(1);
+          
+        if (existingLink.length === 0) {
+          await db.insert(meetingClientLinks).values({
+            meetingId: meeting.id,
+            ghlContactId: customerId,
+            relationshipType: 'participant',
+            confidenceScore: 95, // High confidence for email match
+            matchMethod: 'email',
+            verifiedByUser: false,
+          });
+          matchedCount++;
+        }
+      }
+    }
+    
+    // Find meetings by name match (if we have both first and last name)
+    if (contact.firstName && contact.lastName) {
+      const fullName = `${contact.firstName} ${contact.lastName}`;
+      const nameMatches = await db.select()
+        .from(meetings)  
+        .where(like(meetings.participants, `%${fullName}%`));
+        
+      for (const meeting of nameMatches) {
+        // Check if link already exists
+        const existingLink = await db.select()
+          .from(meetingClientLinks)
+          .where(and(
+            eq(meetingClientLinks.meetingId, meeting.id),
+            eq(meetingClientLinks.ghlContactId, customerId)
+          ))
+          .limit(1);
+          
+        if (existingLink.length === 0) {
+          await db.insert(meetingClientLinks).values({
+            meetingId: meeting.id,
+            ghlContactId: customerId,
+            relationshipType: 'participant',
+            confidenceScore: 70, // Lower confidence for name match
+            matchMethod: 'name',
+            verifiedByUser: false,
+          });
+          matchedCount++;
+        }
+      }
+    }
+    
+    res.json({ 
+      success: true, 
+      matchedMeetings: matchedCount,
+      message: `Successfully matched ${matchedCount} meetings to ${contact.firstName || 'contact'} ${contact.lastName || ''}`
+    });
+  } catch (error) {
+    console.error('Error auto-matching customer:', error);
+    res.status(500).json({ error: 'Failed to auto-match meetings' });
   }
 });
 

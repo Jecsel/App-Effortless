@@ -1,0 +1,357 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { 
+  Users, 
+  Mail, 
+  Phone, 
+  Building2, 
+  Tag, 
+  Calendar,
+  Clock,
+  Video,
+  ExternalLink,
+  LinkIcon,
+  Zap
+} from "lucide-react";
+
+interface GHLCustomer {
+  id: number;
+  ghlContactId: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  companyName?: string;
+  source?: string;
+  tags?: string[];
+  locationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Meeting {
+  id: number;
+  title: string;
+  startTime: string;
+  duration: number;
+  participants: any[];
+  zoomMeetingId?: string;
+}
+
+interface MeetingLink {
+  id: number;
+  meetingId: number;
+  relationshipType: string;
+  confidenceScore: number;
+  matchMethod: string;
+  verifiedByUser: boolean;
+  meeting: Meeting;
+}
+
+interface CustomerDetailsModalProps {
+  customer: GHLCustomer | null;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export default function CustomerDetailsModal({ customer, isOpen, onClose }: CustomerDetailsModalProps) {
+  const [linkingMode, setLinkingMode] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Auto-match mutation
+  const autoMatchMutation = useMutation({
+    mutationFn: (customerId: number) =>
+      apiRequest(`/api/ghl/customers/${customerId}/auto-match`, {
+        method: 'POST',
+      }),
+    onSuccess: (data) => {
+      toast({
+        title: "Auto-match Complete",
+        description: data.message,
+      });
+      // Refetch meetings for this customer
+      queryClient.invalidateQueries({ queryKey: [`/api/ghl/customers/${customer?.id}/meetings`] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Auto-match Failed",
+        description: error instanceof Error ? error.message : "Failed to match meetings",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Fetch customer's linked meetings
+  const { data: meetingLinks = [], isLoading: loadingMeetings } = useQuery<MeetingLink[]>({
+    queryKey: [`/api/ghl/customers/${customer?.id}/meetings`],
+    enabled: !!customer?.id,
+  });
+
+  if (!customer) return null;
+
+  const getInitials = (customer: GHLCustomer) => {
+    const firstName = customer.firstName || '';
+    const lastName = customer.lastName || '';
+    return `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase() || '??';
+  };
+
+  const getDisplayName = (customer: GHLCustomer) => {
+    const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
+    return fullName || customer.email || 'Unknown Contact';
+  };
+
+  const formatDuration = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getConfidenceColor = (score: number) => {
+    if (score >= 95) return 'bg-green-100 text-green-800';
+    if (score >= 80) return 'bg-yellow-100 text-yellow-800';
+    return 'bg-red-100 text-red-800';
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
+        <DialogHeader>
+          <DialogTitle className="flex items-center space-x-3">
+            <Avatar className="h-10 w-10">
+              <AvatarFallback className="text-sm">
+                {getInitials(customer)}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <h2 className="text-xl font-semibold">{getDisplayName(customer)}</h2>
+              <p className="text-sm text-gray-600">Customer Details & Call History</p>
+            </div>
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="grid md:grid-cols-2 gap-6 overflow-hidden">
+          {/* Customer Information Panel */}
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2 text-lg">
+                  <Users className="h-5 w-5" />
+                  <span>Contact Information</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {customer.email && (
+                  <div className="flex items-center space-x-3">
+                    <Mail className="h-4 w-4 text-gray-500" />
+                    <div>
+                      <p className="text-sm font-medium">Email</p>
+                      <p className="text-sm text-gray-600">{customer.email}</p>
+                    </div>
+                  </div>
+                )}
+
+                {customer.phone && (
+                  <div className="flex items-center space-x-3">
+                    <Phone className="h-4 w-4 text-gray-500" />
+                    <div>
+                      <p className="text-sm font-medium">Phone</p>
+                      <p className="text-sm text-gray-600">{customer.phone}</p>
+                    </div>
+                  </div>
+                )}
+
+                {customer.companyName && (
+                  <div className="flex items-center space-x-3">
+                    <Building2 className="h-4 w-4 text-gray-500" />
+                    <div>
+                      <p className="text-sm font-medium">Company</p>
+                      <p className="text-sm text-gray-600">{customer.companyName}</p>
+                    </div>
+                  </div>
+                )}
+
+                {customer.source && (
+                  <div className="flex items-center space-x-3">
+                    <ExternalLink className="h-4 w-4 text-gray-500" />
+                    <div>
+                      <p className="text-sm font-medium">Source</p>
+                      <p className="text-sm text-gray-600">{customer.source}</p>
+                    </div>
+                  </div>
+                )}
+
+                {customer.tags && customer.tags.length > 0 && (
+                  <div>
+                    <p className="text-sm font-medium mb-2">Tags</p>
+                    <div className="flex flex-wrap gap-1">
+                      {customer.tags.map((tag, index) => (
+                        <Badge key={index} variant="outline" className="text-xs">
+                          <Tag className="h-3 w-3 mr-1" />
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <Separator />
+
+                <div className="grid grid-cols-2 gap-4 text-xs text-gray-500">
+                  <div>
+                    <p className="font-medium">Created</p>
+                    <p>{formatDate(customer.createdAt)}</p>
+                  </div>
+                  <div>
+                    <p className="font-medium">Updated</p>
+                    <p>{formatDate(customer.updatedAt)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Meetings Panel */}
+          <div className="space-y-4">
+            <Card className="flex-1">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center space-x-2 text-lg">
+                    <Video className="h-5 w-5" />
+                    <span>Call History</span>
+                    <Badge variant="secondary">
+                      {meetingLinks.length}
+                    </Badge>
+                  </CardTitle>
+                  <Button
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => setLinkingMode(!linkingMode)}
+                  >
+                    <LinkIcon className="h-4 w-4 mr-1" />
+                    Link Meeting
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-[400px]">
+                  {loadingMeetings ? (
+                    <div className="p-4 space-y-3">
+                      {[...Array(3)].map((_, i) => (
+                        <div key={i} className="animate-pulse">
+                          <div className="h-4 bg-gray-300 rounded mb-2"></div>
+                          <div className="h-3 bg-gray-200 rounded mb-1"></div>
+                          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : meetingLinks.length === 0 ? (
+                    <div className="p-6 text-center text-gray-500">
+                      <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p className="text-sm">No meetings found</p>
+                      <p className="text-xs">This customer hasn't been linked to any calls yet</p>
+                      <div className="space-y-2 mt-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => customer && autoMatchMutation.mutate(customer.id)}
+                          disabled={autoMatchMutation.isPending}
+                        >
+                          <Zap className="h-4 w-4 mr-1" />
+                          {autoMatchMutation.isPending ? 'Auto-matching...' : 'Auto-match Meetings'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setLinkingMode(true)}
+                        >
+                          <LinkIcon className="h-4 w-4 mr-1" />
+                          Link Manually
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-0">
+                      {meetingLinks.map((link, index) => (
+                        <div 
+                          key={link.id}
+                          className={`p-4 hover:bg-gray-50 transition-colors ${
+                            index !== meetingLinks.length - 1 ? 'border-b' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <h4 className="font-medium text-sm truncate flex-1">
+                              {link.meeting.title}
+                            </h4>
+                            <Badge 
+                              variant="outline" 
+                              className={`text-xs ml-2 ${getConfidenceColor(link.confidenceScore)}`}
+                            >
+                              {link.confidenceScore}%
+                            </Badge>
+                          </div>
+                          
+                          <div className="flex items-center space-x-4 text-xs text-gray-600 mb-2">
+                            <div className="flex items-center space-x-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>{formatDate(link.meeting.startTime)}</span>
+                            </div>
+                            <div className="flex items-center space-x-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{formatDuration(link.meeting.duration)}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline" className="text-xs">
+                                {link.relationshipType}
+                              </Badge>
+                              <Badge variant="outline" className="text-xs">
+                                {link.matchMethod}
+                              </Badge>
+                              {link.verifiedByUser && (
+                                <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                                  Verified
+                                </Badge>
+                              )}
+                            </div>
+                            <Button variant="ghost" size="sm" className="text-xs">
+                              View Details
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
