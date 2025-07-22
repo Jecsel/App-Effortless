@@ -8,7 +8,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3 } from 'lucide-react';
+import { EditAnalysisModal } from './edit-analysis-modal';
 
 interface SalesAnalysisResult {
   currentChallenges: {
@@ -108,6 +109,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const [isOpen, setIsOpen] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const queryClient = useQueryClient();
 
   // Query for existing analysis
@@ -313,6 +315,32 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
             </div>
           ) : analysis ? (
             <div className="space-y-6">
+              {/* Analysis Actions */}
+              <div className="flex justify-between items-center border-b pb-3">
+                <h3 className="text-lg font-semibold">Analysis Results</h3>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setIsEditModalOpen(true)}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    Edit Analysis
+                  </Button>
+                  <Button
+                    onClick={handleAnalyze}
+                    disabled={isStreaming}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Brain className="w-4 h-4" />
+                    Re-analyze
+                  </Button>
+                </div>
+              </div>
+              
               {/* Overall Confidence */}
               <Card>
                 <CardHeader className="pb-3">
@@ -551,6 +579,22 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           ) : null}
         </ScrollArea>
       </DialogContent>
+      
+      {/* Edit Analysis Modal */}
+      {analysis && (
+        <EditAnalysisModal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          meetingId={meetingId}
+          meetingTitle={meetingTitle}
+          initialAnalysis={analysis}
+          onUpdated={() => {
+            queryClient.invalidateQueries({
+              queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`]
+            });
+          }}
+        />
+      )}
     </Dialog>
   );
 }

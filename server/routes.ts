@@ -9,6 +9,7 @@ import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import salesAnalysisRoutes from "./routes/salesAnalysisRoutes";
 import { streamingAnalysisRoutes } from "./routes/streamingAnalysisRoutes";
+import { salesAnalysisService } from "./services/salesAnalysisService";
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -678,6 +679,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register Sales Analysis routes  
   app.use('/api/sales-analysis', salesAnalysisRoutes);
   app.use('/api/sales-analysis', streamingAnalysisRoutes);
+
+  // Update sales analysis endpoint
+  app.put("/api/sales-analysis/meetings/:meetingId/update", async (req, res) => {
+    try {
+      const meetingId = parseInt(req.params.meetingId);
+      const analysisData = req.body;
+      
+      // Update the existing analysis
+      await storage.updateSalesAnalysis(meetingId, analysisData);
+      
+      res.json({ message: "Analysis updated successfully", data: analysisData });
+    } catch (error) {
+      console.error('Error updating sales analysis:', error);
+      res.status(500).json({ message: "Failed to update analysis" });
+    }
+  });
+
+  // Re-analyze endpoint
+  app.post("/api/sales-analysis/meetings/:meetingId/reanalyze", async (req, res) => {
+    try {
+      const meetingId = parseInt(req.params.meetingId);
+      
+      // Get transcript
+      const transcript = await storage.getTranscriptByMeetingId(meetingId);
+      if (!transcript || !transcript.rawText) {
+        return res.status(400).json({ message: "No transcript available for analysis" });
+      }
+      
+      // Delete existing analysis
+      await storage.deleteSalesAnalysis(meetingId);
+      
+      // Generate new analysis
+      const newAnalysis = await salesAnalysisService.analyzeTradieVAMeeting(transcript.rawText);
+      
+      // Save new analysis
+      await storage.createSalesAnalysis({
+        meetingId,
+        ...newAnalysis
+      });
+      
+      res.json(newAnalysis);
+    } catch (error) {
+      console.error('Error re-analyzing meeting:', error);
+      res.status(500).json({ message: "Failed to re-analyze meeting" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

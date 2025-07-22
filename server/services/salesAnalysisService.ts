@@ -73,7 +73,20 @@ class SalesAnalysisService {
     });
   }
 
-  async analyzeTradieVAMeeting(meetingId: number): Promise<SalesAnalysisResult | null> {
+  // Overloaded method for direct text analysis
+  async analyzeTradieVAMeeting(input: string): Promise<SalesAnalysisResult>;
+  async analyzeTradieVAMeeting(input: number): Promise<SalesAnalysisResult | null>;
+  async analyzeTradieVAMeeting(input: string | number): Promise<SalesAnalysisResult | null> {
+    if (typeof input === 'string') {
+      // Direct text analysis
+      return await this.performAIAnalysis(input, 'TradieVA Strategy Session');
+    } else {
+      // Meeting ID analysis
+      return await this.analyzeTradieVAMeetingById(input);
+    }
+  }
+
+  private async analyzeTradieVAMeetingById(meetingId: number): Promise<SalesAnalysisResult | null> {
     try {
       // Get meeting and transcript data
       const meeting = await db
@@ -369,7 +382,7 @@ Only include information that is explicitly mentioned or can be reasonably infer
 
       for (const meeting of meetingsToAnalyze) {
         try {
-          const result = await this.analyzeTradieVAMeeting(meeting.id);
+          const result = await this.analyzeTradieVAMeetingById(meeting.id);
           if (result) {
             analyzed++;
             console.log(`✓ Analyzed: ${meeting.title}`);

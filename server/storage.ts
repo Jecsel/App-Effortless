@@ -49,6 +49,9 @@ export interface IStorage {
   
   // Sales Analysis methods
   getSalesAnalysisByMeetingId(meetingId: number): Promise<any | undefined>;
+  createSalesAnalysis(analysis: any): Promise<any>;
+  updateSalesAnalysis(meetingId: number, analysis: any): Promise<any>;
+  deleteSalesAnalysis(meetingId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -172,6 +175,27 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(meetings, eq(analyses.meetingId, meetings.id))
       .where(eq(meetings.userId, userId))
       .then(rows => rows.map(row => row.analyses));
+  }
+
+  async createSalesAnalysis(analysis: any): Promise<any> {
+    const [created] = await db
+      .insert(salesAnalyses)
+      .values(analysis)
+      .returning();
+    return created;
+  }
+
+  async updateSalesAnalysis(meetingId: number, analysis: any): Promise<any> {
+    const [updated] = await db
+      .update(salesAnalyses)
+      .set(analysis)
+      .where(eq(salesAnalyses.meetingId, meetingId))
+      .returning();
+    return updated;
+  }
+
+  async deleteSalesAnalysis(meetingId: number): Promise<void> {
+    await db.delete(salesAnalyses).where(eq(salesAnalyses.meetingId, meetingId));
   }
 }
 
