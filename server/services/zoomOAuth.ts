@@ -28,7 +28,7 @@ export class ZoomOAuthService {
     this.config = {
       clientId: process.env.ZOOM_CLIENT_ID || '',
       clientSecret: process.env.ZOOM_CLIENT_SECRET || '',
-      redirectUri: process.env.ZOOM_REDIRECT_URI || `${process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS}` : 'http://localhost:5000'}/api/auth/zoom/callback`
+      redirectUri: process.env.ZOOM_REDIRECT_URI || `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/api/auth/zoom/callback`
     };
   }
 
