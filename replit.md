@@ -1,0 +1,111 @@
+# replit.md
+
+## Overview
+
+This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript
+- **Styling**: Tailwind CSS with shadcn/ui components for consistent Material Design-inspired UI
+- **Routing**: Wouter for client-side routing
+- **State Management**: TanStack Query (React Query) for server state management
+- **Build Tool**: Vite for fast development and optimized builds
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Database**: PostgreSQL with Drizzle ORM for type-safe database interactions
+- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **Session Management**: Built-in session handling for user state
+- **API Design**: RESTful API endpoints with proper error handling
+
+### Project Structure
+```
+├── client/          # React frontend application
+├── server/          # Express backend application
+├── shared/          # Shared TypeScript types and schemas
+├── migrations/      # Database migration files
+└── dist/           # Production build output
+```
+
+## Key Components
+
+### Database Schema
+The application uses a well-structured PostgreSQL schema with the following main entities:
+- **Users**: Basic user authentication and management
+- **Zoom Credentials**: Encrypted storage of Zoom API credentials per user
+- **Meetings**: Meeting metadata fetched from Zoom API
+- **Transcripts**: Raw transcript data with speaker identification
+- **Analyses**: Processed analytics results including sentiment and keywords
+
+### Zoom Integration
+- **OAuth Flow**: Server-to-server OAuth with Zoom for API access
+- **Meeting Sync**: Automated fetching of meeting recordings and transcripts
+- **Credential Management**: Secure storage and refresh of Zoom API tokens
+
+### Analytics Engine
+- **Talk Time Analysis**: Calculates customer vs sales rep speaking ratios
+- **Sentiment Analysis**: Basic keyword-based sentiment scoring
+- **Keyword Extraction**: Identifies sales-relevant terms and phrases
+- **Action Item Detection**: Extracts follow-up tasks from conversations
+
+### UI Components
+- **Dashboard**: Overview with key metrics and recent meetings
+- **Meeting Management**: Browse and search meeting history
+- **Analytics Views**: Detailed charts and insights
+- **Setup**: Zoom credential configuration and meeting sync
+
+## Data Flow
+
+1. **Authentication**: Users configure Zoom API credentials through the setup page
+2. **Meeting Sync**: Server fetches meeting data from Zoom API using stored credentials
+3. **Transcript Processing**: Raw transcripts are downloaded and processed for analysis
+4. **Analytics Generation**: Custom algorithms analyze transcripts for sales insights
+5. **Dashboard Display**: Processed data is presented through interactive React components
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: Serverless PostgreSQL database connection
+- **drizzle-orm**: Type-safe database ORM with PostgreSQL support
+- **@tanstack/react-query**: Server state management and caching
+- **@radix-ui/\***: Accessible UI component primitives
+- **tailwindcss**: Utility-first CSS framework
+
+### Zoom Integration
+- Zoom API v2 for meeting data and recordings
+- Server-to-server OAuth for authentication
+- Webhook support for real-time meeting updates (configurable)
+
+### Development Tools
+- **tsx**: TypeScript execution for development
+- **esbuild**: Fast bundling for production builds
+- **vite**: Development server with HMR
+
+## Deployment Strategy
+
+### Development
+- Local development uses `tsx` for hot-reloading the server
+- Vite dev server handles frontend with HMR
+- Database migrations run automatically via Drizzle
+
+### Production Build
+1. Frontend builds to `dist/public` via Vite
+2. Backend bundles to `dist/index.js` via esbuild
+3. Static files served by Express in production
+4. Database schema pushed via `drizzle-kit push`
+
+### Environment Configuration
+- `DATABASE_URL`: PostgreSQL connection string (required)
+- `NODE_ENV`: Environment setting (development/production)
+- Zoom API credentials stored securely in database per user
+
+### Hosting Considerations
+- Application designed for serverless deployment (Replit, Vercel, etc.)
+- Database uses Neon's serverless PostgreSQL for auto-scaling
+- Frontend assets served statically with proper caching headers
