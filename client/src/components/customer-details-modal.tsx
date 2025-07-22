@@ -128,10 +128,10 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
     return meetingLink.meeting.title.toLowerCase().includes(meetingFilter.toLowerCase());
   });
 
-  // Apply TradieVA Strategy Session filter
+  // Apply TradieVA filter for TradieVA related meetings
   const displayedMeetings = showFilteredOnly 
     ? filteredMeetings.filter(meetingLink => 
-        meetingLink.meeting.title.toLowerCase().includes('tradieva strategy session')
+        meetingLink.meeting.title.toLowerCase().includes('tradieva')
       )
     : filteredMeetings;
 
@@ -316,15 +316,15 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     )}
                   </div>
                   
-                  <div className="flex items-center space-x-4">
+                  <div className="flex items-center space-x-2 flex-wrap gap-2">
                     <Button
                       variant={showFilteredOnly ? "default" : "outline"}
                       size="sm"
                       onClick={() => setShowFilteredOnly(!showFilteredOnly)}
-                      className="text-xs"
+                      className="text-xs whitespace-nowrap"
                     >
                       <Filter className="h-3 w-3 mr-1" />
-                      TradieVA Strategy Sessions Only
+                      {showFilteredOnly ? 'Show All Meetings' : 'TradieVA Meetings Only'}
                     </Button>
                     
                     <Button
