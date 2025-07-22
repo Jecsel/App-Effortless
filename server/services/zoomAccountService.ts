@@ -186,7 +186,7 @@ export class ZoomAccountService {
     }
   }
 
-  async syncAllUsersRecordings(userId: number, dateFrom?: string, dateTo?: string): Promise<{ success: boolean; meetings: any[]; message: string }> {
+  async syncAllUsersRecordings(userId: number, dateFrom?: string, dateTo?: string, fileTypes?: string[]): Promise<{ success: boolean; meetings: any[]; message: string }> {
     try {
       // Get account-level credentials from environment secrets
       const accountId = process.env.ZOOM_ACCOUNT_ID;
@@ -277,35 +277,43 @@ export class ZoomAccountService {
                   );
                   
                   if (recordingResponse && recordingResponse.recording_files) {
-                    // Look for transcript files in the recording files
-                    const transcriptFile = recordingResponse.recording_files.find(
-                      (file: any) => file.file_type === 'TRANSCRIPT' && file.status === 'completed'
-                    );
+                    // Default to downloading all file types if none specified
+                    const allowedFileTypes = fileTypes || ['MP4', 'M4A', 'TRANSCRIPT', 'TIMELINE', 'SUMMARY'];
                     
-                    if (transcriptFile && transcriptFile.download_url) {
-                      console.log(`Found transcript file for: ${meeting.topic}`);
-                      
-                      // Download the transcript file
-                      const transcriptFileResponse = await fetch(transcriptFile.download_url, {
-                        headers: { 'Authorization': `Bearer ${accessToken}` }
-                      });
-                      
-                      if (transcriptFileResponse.ok) {
-                        const transcriptText = await transcriptFileResponse.text();
+                    // Process each recording file based on selected types
+                    for (const file of recordingResponse.recording_files) {
+                      if (allowedFileTypes.includes(file.file_type) && file.status === 'completed') {
                         
-                        // Parse and store transcript
-                        const parsedTranscript = this.parseTranscript(transcriptText);
-                        
-                        await db.insert(transcripts).values({
-                          meetingId: meetingId,
-                          content: parsedTranscript,
-                          rawText: transcriptText,
-                        });
-                        
-                        console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+                        if (file.file_type === 'TRANSCRIPT' && file.download_url) {
+                          console.log(`Downloading transcript file for: ${meeting.topic}`);
+                          
+                          try {
+                            const transcriptFileResponse = await fetch(file.download_url, {
+                              headers: { 'Authorization': `Bearer ${accessToken}` }
+                            });
+                            
+                            if (transcriptFileResponse.ok) {
+                              const transcriptText = await transcriptFileResponse.text();
+                              
+                              // Parse and store transcript
+                              const parsedTranscript = this.parseTranscript(transcriptText);
+                              
+                              await db.insert(transcripts).values({
+                                meetingId: meetingId,
+                                content: parsedTranscript,
+                                rawText: transcriptText,
+                              });
+                              
+                              console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+                            }
+                          } catch (downloadError) {
+                            console.log(`⚠ Failed to download transcript for: ${meeting.topic}`);
+                          }
+                        } else {
+                          // Log other file types that would be downloaded
+                          console.log(`📁 Found ${file.file_type} file for: ${meeting.topic}`);
+                        }
                       }
-                    } else {
-                      console.log(`⚠ No transcript file found for: ${meeting.topic}`);
                     }
                   }
                 } catch (transcriptError: any) {

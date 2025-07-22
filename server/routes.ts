@@ -531,8 +531,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({ message: "Failed to verify permissions" });
     }
     try {
-      const { dateFrom, dateTo } = req.body;
-      const result = await zoomAccountService.syncAllUsersRecordings(req.user.id, dateFrom, dateTo);
+      const { dateFrom, dateTo, fileTypes } = req.body;
+      const result = await zoomAccountService.syncAllUsersRecordings(req.user.id, dateFrom, dateTo, fileTypes);
       if (result.success) {
         res.json({
           message: result.message,

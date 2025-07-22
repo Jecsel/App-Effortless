@@ -25,6 +25,25 @@ export function AccountAdmin() {
   const queryClient = useQueryClient();
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
+  const [selectedFileTypes, setSelectedFileTypes] = useState<string[]>([
+    "MP4", "M4A", "TRANSCRIPT", "TIMELINE", "SUMMARY"
+  ]);
+
+  const fileTypeOptions = [
+    { id: "MP4", label: "MP4 video files", description: "Meeting recordings with video" },
+    { id: "M4A", label: "M4A audio files", description: "Audio-only recordings" },
+    { id: "TRANSCRIPT", label: "VTT transcript files", description: "Meeting transcripts for analysis" },
+    { id: "TIMELINE", label: "Timeline data", description: "Meeting events and participant activity" },
+    { id: "SUMMARY", label: "Summary files", description: "AI-generated meeting summaries" },
+  ];
+
+  const handleFileTypeToggle = (fileType: string) => {
+    setSelectedFileTypes(prev => 
+      prev.includes(fileType) 
+        ? prev.filter(t => t !== fileType)
+        : [...prev, fileType]
+    );
+  };
 
   // Query account users
   const { data: usersData, isLoading: usersLoading } = useQuery({
@@ -56,9 +75,9 @@ export function AccountAdmin() {
 
   // Sync all recordings mutation
   const syncRecordingsMutation = useMutation({
-    mutationFn: async ({ dateFrom, dateTo }: { dateFrom?: string; dateTo?: string }) => {
+    mutationFn: async ({ dateFrom, dateTo, fileTypes }: { dateFrom?: string; dateTo?: string; fileTypes?: string[] }) => {
       const response = await apiRequest('POST', '/api/account/recordings/sync', {
-        body: JSON.stringify({ dateFrom, dateTo }),
+        body: JSON.stringify({ dateFrom, dateTo, fileTypes }),
         headers: { 'Content-Type': 'application/json' },
       });
       return response.json();
@@ -86,7 +105,11 @@ export function AccountAdmin() {
     const fromDate = dateFrom || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const toDate = dateTo || new Date().toISOString().split('T')[0];
     
-    syncRecordingsMutation.mutate({ dateFrom: fromDate, dateTo: toDate });
+    syncRecordingsMutation.mutate({ 
+      dateFrom: fromDate, 
+      dateTo: toDate, 
+      fileTypes: selectedFileTypes 
+    });
   };
 
   const getUserTypeBadge = (userType?: string) => {
@@ -209,6 +232,26 @@ export function AccountAdmin() {
                 onChange={(e) => setDateTo(e.target.value)}
                 className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md"
               />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="text-sm font-medium mb-2 block">File Types to Download</label>
+            <div className="grid grid-cols-1 gap-2">
+              {fileTypeOptions.map((option) => (
+                <label key={option.id} className="flex items-start space-x-3 p-2 bg-gray-50 rounded-md cursor-pointer hover:bg-gray-100">
+                  <input
+                    type="checkbox"
+                    checked={selectedFileTypes.includes(option.id)}
+                    onChange={() => handleFileTypeToggle(option.id)}
+                    className="mt-1"
+                  />
+                  <div className="flex-1">
+                    <div className="font-medium text-sm">{option.label}</div>
+                    <div className="text-xs text-gray-600">{option.description}</div>
+                  </div>
+                </label>
+              ))}
             </div>
           </div>
 
