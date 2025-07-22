@@ -63,6 +63,16 @@ interface MeetingLink {
     participants: Array<{name: string; email?: string}>;
     zoomMeetingId: string;
   };
+  transcript?: {
+    id: number;
+    content: Array<{
+      speaker: string;
+      text: string;
+      timestamp: string;
+      duration?: number;
+    }>;
+    rawText: string;
+  } | null;
 }
 
 interface CustomerDetailsModalProps {

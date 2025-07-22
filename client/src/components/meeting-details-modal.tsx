@@ -13,7 +13,8 @@ import {
   Phone,
   ExternalLink,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  MessageSquare
 } from "lucide-react";
 
 interface MeetingDetailsProps {
@@ -32,6 +33,16 @@ interface MeetingDetailsProps {
       participants: Array<{name: string; email?: string}>;
       zoomMeetingId: string;
     };
+    transcript?: {
+      id: number;
+      content: Array<{
+        speaker: string;
+        text: string;
+        timestamp: string;
+        duration?: number;
+      }>;
+      rawText: string;
+    } | null;
   } | null;
   isOpen: boolean;
   onClose: () => void;
@@ -40,7 +51,7 @@ interface MeetingDetailsProps {
 export default function MeetingDetailsModal({ meetingLink, isOpen, onClose }: MeetingDetailsProps) {
   if (!meetingLink) return null;
 
-  const { meeting, confidenceScore, matchMethod, relationshipType, verifiedByUser } = meetingLink;
+  const { meeting, confidenceScore, matchMethod, relationshipType, verifiedByUser, transcript } = meetingLink;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString();
@@ -190,11 +201,76 @@ export default function MeetingDetailsModal({ meetingLink, isOpen, onClose }: Me
             </Card>
           )}
 
+          {/* Transcript Section */}
+          {transcript && transcript.content && transcript.content.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center space-x-2">
+                  <MessageSquare className="h-5 w-5" />
+                  <span>Meeting Transcript</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="max-h-96 overflow-y-auto space-y-4">
+                  {transcript.content.map((entry, index) => (
+                    <div key={index} className="flex space-x-3 p-3 border rounded-lg">
+                      <div className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
+                        <User className="h-4 w-4 text-gray-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-2 mb-1">
+                          <span className="font-medium text-sm">{entry.speaker}</span>
+                          <span className="text-xs text-gray-500">{entry.timestamp}</span>
+                        </div>
+                        <p className="text-sm text-gray-700 leading-relaxed">{entry.text}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* No Transcript Available */}
+          {(!transcript || !transcript.content || transcript.content.length === 0) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center space-x-2">
+                  <MessageSquare className="h-5 w-5" />
+                  <span>Meeting Transcript</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-gray-500">
+                  <MessageSquare className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p className="text-sm mb-2">No transcript available</p>
+                  <p className="text-xs">
+                    Transcripts are generated automatically by Zoom when recording is enabled with transcript features.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Actions */}
-          <div className="flex justify-end space-x-2">
-            <Button variant="outline" onClick={onClose}>
-              Close
-            </Button>
+          <div className="flex justify-between items-center">
+            <div>
+              {(!transcript || !transcript.content || transcript.content.length === 0) && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => {/* TODO: Add sync transcript functionality */}}
+                >
+                  <MessageSquare className="h-4 w-4 mr-1" />
+                  Sync Transcript
+                </Button>
+              )}
+            </div>
+            <div className="flex space-x-2">
+              <Button variant="outline" onClick={onClose}>
+                Close
+              </Button>
+            </div>
           </div>
         </div>
       </DialogContent>

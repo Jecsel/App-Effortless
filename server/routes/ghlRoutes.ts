@@ -2,7 +2,7 @@ import express from 'express';
 import { requireAuth } from '../auth';
 import { ghlService } from '../services/ghlService';
 import { db } from '../db';
-import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings } from '../../shared/schema';
+import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings, transcripts } from '../../shared/schema';
 import { eq, and, like, desc, sql } from 'drizzle-orm';
 
 const router = express.Router();
@@ -315,6 +315,54 @@ router.get('/matching-stats', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error fetching matching stats:', error);
     res.status(500).json({ error: 'Failed to fetch matching stats' });
+  }
+});
+
+// Sync transcripts for meetings
+router.post('/sync-transcripts', requireAuth, async (req, res) => {
+  try {
+    const { transcriptService } = await import('../services/transcriptService');
+    const result = await transcriptService.syncAllMeetingTranscripts();
+    
+    res.json({
+      success: true,
+      message: `Transcript sync completed: ${result.synced} synced, ${result.failed} failed`,
+      ...result
+    });
+  } catch (error) {
+    console.error('Transcript sync error:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Transcript sync failed'
+    });
+  }
+});
+
+// Sync transcript for specific meeting
+router.post('/meetings/:id/sync-transcript', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.id);
+    const { transcriptService } = await import('../services/transcriptService');
+    
+    const success = await transcriptService.syncTranscriptForMeeting(meetingId);
+    
+    if (success) {
+      res.json({
+        success: true,
+        message: `Transcript synced successfully for meeting ${meetingId}`
+      });
+    } else {
+      res.status(404).json({
+        success: false,
+        message: `No transcript available for meeting ${meetingId}`
+      });
+    }
+  } catch (error) {
+    console.error('Transcript sync error:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Transcript sync failed'
+    });
   }
 });
 
