@@ -81,18 +81,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Zoom OAuth endpoints
-  app.get("/api/auth/zoom/connect", requireAuth, (req: any, res) => {
-    if (!zoomOAuth.isConfigured()) {
-      return res.status(500).json({ 
-        message: "OAuth not configured. Please set ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET environment variables." 
-      });
-    }
+  // Zoom OAuth endpoints - Admin only
+  app.get("/api/auth/zoom/connect", requireAuth, async (req: any, res) => {
+    try {
+      if (!zoomOAuth.isConfigured()) {
+        return res.status(500).json({ 
+          message: "OAuth not configured. Please set ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET environment variables." 
+        });
+      }
 
-    const isAccountLevel = req.query.account === 'true';
-    const state = `user_${req.user.id}_${Date.now()}${isAccountLevel ? '_account' : ''}`; // Include user ID in state
-    const authUrl = zoomOAuth.getAuthUrl(state, isAccountLevel);
-    res.json({ authUrl, state });
+      // Check if user is authorized super admin
+      const user = await storage.getUser(req.user.id);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.status(403).json({
+          message: "Access denied. Account-level Zoom integration is restricted to authorized administrators only."
+        });
+      }
+
+      // Always use account-level authentication
+      const state = `user_${req.user.id}_${Date.now()}_account`;
+      const authUrl = zoomOAuth.getAuthUrl(state, true);
+      res.json({ authUrl, state });
+    } catch (error) {
+      console.error('Error generating auth URL:', error);
+      res.status(500).json({ message: "Failed to generate authorization URL" });
+    }
   });
 
   app.get("/api/auth/zoom/callback", async (req, res) => {
@@ -116,25 +129,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = parseInt(stateMatch[1]);
       const isAccountLevel = (state as string).includes('_account');
       
+      // Verify this is still the authorized super admin
+      const user = await storage.getUser(userId);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Unauthorized access')}`);
+      }
+      
       // Exchange code for tokens
       const tokenData = await zoomOAuth.exchangeCodeForTokens(code as string);
       
       // Get user info
       const userInfo = await zoomOAuth.getUserInfo(tokenData.access_token);
       
-      // Check account permissions if account-level auth
-      let isAccountAdmin = false;
-      let accountId = userInfo.account_id;
+      // Check account permissions (always account-level now)
+      const permissions = await zoomOAuth.checkAccountPermissions(tokenData.access_token);
+      const isAccountAdmin = permissions.isAdmin;
+      const accountId = permissions.accountId || userInfo.account_id;
       
-      if (isAccountLevel) {
-        const permissions = await zoomOAuth.checkAccountPermissions(tokenData.access_token);
-        isAccountAdmin = permissions.isAdmin;
-        if (permissions.accountId) {
-          accountId = permissions.accountId;
-        }
-      }
-      
-      // Store OAuth credentials
+      // Store OAuth credentials - always account-level
       const credentials = {
         userId,
         zoomUserId: userInfo.id,
@@ -143,7 +155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         refreshToken: tokenData.refresh_token,
         tokenExpiry: new Date(Date.now() + tokenData.expires_in * 1000),
         scope: tokenData.scope,
-        authType: isAccountLevel ? 'account' as const : 'oauth' as const,
+        authType: 'account' as const,
         isAccountAdmin,
       };
 
@@ -582,8 +594,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Account-level endpoints for admin access
+  // Account-level endpoints for admin access (super admin only)
   app.post("/api/account/users/sync", requireAuth, async (req: any, res) => {
+    try {
+      // Verify super admin access
+      const user = await storage.getUser(req.user.id);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.status(403).json({ message: "Access denied. Admin privileges required." });
+      }
+    } catch (error) {
+      return res.status(500).json({ message: "Failed to verify permissions" });
+    }
     try {
       const result = await zoomAccountService.syncAccountUsers(req.user.id);
       if (result.success) {
@@ -602,6 +623,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/account/users", requireAuth, async (req: any, res) => {
     try {
+      // Verify super admin access
+      const user = await storage.getUser(req.user.id);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.status(403).json({ message: "Access denied. Admin privileges required." });
+      }
+    } catch (error) {
+      return res.status(500).json({ message: "Failed to verify permissions" });
+    }
+    try {
       const result = await zoomAccountService.getAccountUsers(req.user.id);
       if (result.success) {
         res.json({ users: result.users });
@@ -615,6 +645,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/account/recordings/sync", requireAuth, async (req: any, res) => {
+    try {
+      // Verify super admin access
+      const user = await storage.getUser(req.user.id);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.status(403).json({ message: "Access denied. Admin privileges required." });
+      }
+    } catch (error) {
+      return res.status(500).json({ message: "Failed to verify permissions" });
+    }
     try {
       const { dateFrom, dateTo } = req.body;
       const result = await zoomAccountService.syncAllUsersRecordings(req.user.id, dateFrom, dateTo);

@@ -12,6 +12,7 @@ import { apiRequest } from "@/lib/queryClient";
 import LoadingOverlay from "@/components/loading-overlay";
 import ErrorToast from "@/components/error-toast";
 import ZoomOAuthConnect from "@/components/zoom-oauth-connect";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function Setup() {
   const [credentials, setCredentials] = useState({
@@ -22,6 +23,9 @@ export default function Setup() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  const isSuperAdmin = user?.username === 'effortless@processperfect.com.au';
 
   // Handle OAuth callback messages
   useEffect(() => {
@@ -141,8 +145,33 @@ export default function Setup() {
         <p className="text-gray-600">Configure your Zoom integration to start analyzing meetings</p>
       </div>
 
-      {/* OAuth Zoom Integration */}
-      <ZoomOAuthConnect />
+      {/* Access Control Notice */}
+      {!isSuperAdmin && (
+        <Card className="border-amber-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-amber-800">
+              <AlertCircle className="h-5 w-5" />
+              Restricted Access
+            </CardTitle>
+            <CardDescription>
+              Account-level Zoom integration is restricted to authorized administrators
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+              <p className="text-sm text-amber-800">
+                <strong>Access Denied:</strong> This system provides account-level access to retrieve recordings from all users in your Zoom organization. Only the authorized super administrator (effortless@processperfect.com.au) can configure and use this integration.
+              </p>
+              <p className="text-sm text-amber-700 mt-2">
+                If you need access to this system, please contact your administrator.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* OAuth Zoom Integration - Super Admin Only */}
+      {isSuperAdmin && <ZoomOAuthConnect />}
 
       {/* Legacy Server-to-Server Setup (collapsed by default) */}
       <Card>
