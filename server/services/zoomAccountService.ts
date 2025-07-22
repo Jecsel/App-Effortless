@@ -75,13 +75,13 @@ export class ZoomAccountService {
 
   async syncAccountUsers(userId: number): Promise<{ success: boolean; users: ZoomUser[]; message: string }> {
     try {
-      // Get account-level credentials
+      // Get account-level credentials (both OAuth account and server-to-server)
       const credentials = await db
         .select()
         .from(zoomCredentials)
         .where(and(
           eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.authType, 'account')
+          eq(zoomCredentials.isAccountAdmin, true)
         ))
         .limit(1);
 
@@ -108,8 +108,11 @@ export class ZoomAccountService {
         pageNumber++;
       }
 
-      // Store users in database
-      const accountId = creds.zoomAccountId!;
+      // Store users in database  
+      const accountId = creds.accountId || creds.zoomAccountId;
+      if (!accountId) {
+        return { success: false, users: [], message: 'No account ID found in credentials' };
+      }
       
       for (const user of allUsers) {
         const userData: InsertZoomAccountUsers = {
@@ -161,13 +164,13 @@ export class ZoomAccountService {
 
   async syncAllUsersRecordings(userId: number, dateFrom?: string, dateTo?: string): Promise<{ success: boolean; meetings: any[]; message: string }> {
     try {
-      // Get account-level credentials
+      // Get account-level credentials (both OAuth account and server-to-server)
       const credentials = await db
         .select()
         .from(zoomCredentials)
         .where(and(
           eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.authType, 'account')
+          eq(zoomCredentials.isAccountAdmin, true)
         ))
         .limit(1);
 
@@ -176,7 +179,10 @@ export class ZoomAccountService {
       }
 
       const creds = credentials[0];
-      const accountId = creds.zoomAccountId!;
+      const accountId = creds.accountId || creds.zoomAccountId;
+      if (!accountId) {
+        return { success: false, meetings: [], message: 'No account ID found in credentials' };
+      }
 
       // Get all users for this account
       const accountUsers = await db
@@ -260,7 +266,7 @@ export class ZoomAccountService {
         .from(zoomCredentials)
         .where(and(
           eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.authType, 'account')
+          eq(zoomCredentials.isAccountAdmin, true)
         ))
         .limit(1);
 
@@ -268,10 +274,15 @@ export class ZoomAccountService {
         return { success: false, users: [], message: 'No account-level credentials found' };
       }
 
+      const accountId = credentials[0].accountId || credentials[0].zoomAccountId;
+      if (!accountId) {
+        return { success: false, users: [], message: 'No account ID found in credentials' };
+      }
+
       const accountUsers = await db
         .select()
         .from(zoomAccountUsers)
-        .where(eq(zoomAccountUsers.zoomAccountId, credentials[0].zoomAccountId!));
+        .where(eq(zoomAccountUsers.zoomAccountId, accountId));
 
       return {
         success: true,
