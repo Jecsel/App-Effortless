@@ -16,11 +16,21 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [filter, setFilter] = useState("all");
+  const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
 
   const filteredMeetings = meetings.filter(meeting => {
     const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = filter === "all" || meeting.status === filter;
-    return matchesSearch && matchesFilter;
+    
+    // Meeting type filter logic
+    let matchesMeetingType = true;
+    if (meetingTypeFilter === "tradieva") {
+      matchesMeetingType = meeting.title.toLowerCase().includes('tradieva strategy session');
+    } else if (meetingTypeFilter === "other") {
+      matchesMeetingType = !meeting.title.toLowerCase().includes('tradieva strategy session');
+    }
+    
+    return matchesSearch && matchesFilter && matchesMeetingType;
   });
 
   const getStatusColor = (status: string) => {
@@ -73,12 +83,26 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
     return `${minutes}m ${remainingSeconds}s`;
   };
 
+  const getMeetingTypeLabel = () => {
+    if (meetingTypeFilter === "tradieva") {
+      return "TradieVA Strategy Sessions";
+    } else if (meetingTypeFilter === "other") {
+      return "Other Meetings";
+    }
+    return "Recent Meetings";
+  };
+
   return (
     <section className="mb-8">
       <div className="bg-white rounded-lg shadow-material-1">
         <div className="px-6 py-4 border-b border-gray-200">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium text-gray-900">Recent Meetings</h2>
+            <div>
+              <h2 className="text-lg font-medium text-gray-900">{getMeetingTypeLabel()}</h2>
+              <p className="text-sm text-gray-500">
+                Showing {filteredMeetings.length} of {meetings.length} meetings
+              </p>
+            </div>
             <div className="flex items-center space-x-4">
               <div className="relative">
                 <Input
@@ -90,12 +114,22 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                 />
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
               </div>
+              <Select value={meetingTypeFilter} onValueChange={setMeetingTypeFilter}>
+                <SelectTrigger className="w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Meetings</SelectItem>
+                  <SelectItem value="tradieva">TradieVA Strategy Sessions</SelectItem>
+                  <SelectItem value="other">Other Meetings</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={filter} onValueChange={setFilter}>
                 <SelectTrigger className="w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="all">All Status</SelectItem>
                   <SelectItem value="completed">Completed</SelectItem>
                   <SelectItem value="analyzing">Processing</SelectItem>
                   <SelectItem value="failed">Failed</SelectItem>

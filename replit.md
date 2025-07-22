@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Production-ready analytics platform with live Zoom and GoHighLevel data integration. Removed all demo/seed data and migrated to authentic data sources only. Server-to-Server OAuth with secure credentials enables bulk operations across 500+ synced GHL contacts. **Live Data Features**: Real Zoom meeting analysis, authentic GHL contact matching, production-grade participant tracking, verified CRM pipeline integration, and **665 actual Zoom transcripts synced** from real meeting recordings with VTT parsing and speaker identification.
+**Current Status**: Production-ready analytics platform with live Zoom and GoHighLevel data integration. Removed all demo/seed data and migrated to authentic data sources only. Server-to-Server OAuth with secure credentials enables bulk operations across 500+ synced GHL contacts. **Live Data Features**: Real Zoom meeting analysis, authentic GHL contact matching, production-grade participant tracking, verified CRM pipeline integration, and **665 actual Zoom transcripts synced** from real meeting recordings with VTT parsing and speaker identification. **AI-Powered Sales Analysis**: Integrated Anthropic API for TradieVA Strategy Session analysis with 5-category framework (Current Challenges, Company Values, Role Specifications, Job Description, Talent Profile).
 
 ## User Preferences
 
