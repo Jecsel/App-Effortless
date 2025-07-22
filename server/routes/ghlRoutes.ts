@@ -136,10 +136,12 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
 // Auto-match meetings to GHL contacts
 router.post('/auto-match-meetings', requireAuth, async (req, res) => {
   try {
-    console.log('Starting auto-match process...');
+    console.log('🚀 Starting enhanced auto-match process...');
     const { autoMatcher } = await import('../services/autoMatcher');
     
     const result = await autoMatcher.matchAllMeetings();
+    
+    console.log('🎯 Auto-matching complete:', result);
     
     const message = result.successfulMatches > 0 
       ? `Auto-matching complete: ${result.successfulMatches} meetings linked to contacts (${result.totalProcessed} processed)`
@@ -151,7 +153,7 @@ router.post('/auto-match-meetings', requireAuth, async (req, res) => {
       ...result
     });
   } catch (error) {
-    console.error('Auto-matching error:', error);
+    console.error('❌ Auto-matching error:', error);
     res.status(500).json({
       success: false,
       message: error instanceof Error ? error.message : 'Auto-matching failed'

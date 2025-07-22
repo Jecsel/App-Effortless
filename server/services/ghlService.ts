@@ -186,11 +186,34 @@ export class GHLService {
     userId?: string
   ): Promise<{ success: boolean; events: any[]; message?: string }> {
     try {
+      // First try to get available calendars
+      let effectiveCalendarId = calendarId;
+      
+      if (!effectiveCalendarId && !userId) {
+        try {
+          const calendarsResponse = await this.makeGHLRequest(`/calendars?locationId=${this.locationId}`);
+          const calendars = calendarsResponse.calendars || [];
+          if (calendars.length > 0) {
+            effectiveCalendarId = calendars[0].id;
+            console.log(`📅 Using calendar ID: ${effectiveCalendarId}`);
+          }
+        } catch (calError) {
+          console.log('Could not fetch calendars, will try alternative approach');
+        }
+      }
+      
+      // Build URL with required parameters
       let url = `/calendars/events?locationId=${this.locationId}&startTime=${startTime}&endTime=${endTime}`;
       
-      // Add optional parameters
-      if (calendarId) url += `&calendarId=${calendarId}`;
-      if (userId) url += `&userId=${userId}`;
+      // GHL API requires either userId, calendarId, or groupId
+      if (effectiveCalendarId) {
+        url += `&calendarId=${effectiveCalendarId}`;
+      } else if (userId) {
+        url += `&userId=${userId}`;
+      } else {
+        // Fallback: use locationId as userId (common pattern)
+        url += `&userId=${this.locationId}`;
+      }
       
       const response = await this.makeGHLRequest(url);
       
@@ -251,7 +274,11 @@ export class GHLService {
       const calendarResult = await this.getCalendarEvents(startTimeMs, endTimeMs);
       
       if (!calendarResult.success) {
-        return calendarResult;
+        return {
+          success: false,
+          matches: [],
+          message: calendarResult.message
+        };
       }
       
       // Filter appointments that might match the Zoom meeting

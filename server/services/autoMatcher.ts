@@ -87,8 +87,14 @@ export class AutoMatcher {
     error?: string;
   }> {
     if (!meeting.participants || !Array.isArray(meeting.participants)) {
+      console.log(`⚠️ Meeting ${meeting.id} has no participants data: ${JSON.stringify(meeting.participants)}`);
       return { success: false, error: 'No participants found in meeting data' };
     }
+
+    console.log(`🔍 Processing meeting ${meeting.id}: "${meeting.title}" with ${meeting.participants.length} participants`);
+    meeting.participants.forEach((p: any, i: number) => {
+      console.log(`  Participant ${i + 1}: ${JSON.stringify(p)}`);
+    });
 
     // Strategy 1: Email matching (95% confidence - most reliable)
     for (const participant of meeting.participants) {
@@ -147,9 +153,11 @@ export class AutoMatcher {
               matchMethod: 'title_calendar'
             };
           }
+        } else if (titleMatch && titleMatch.message && !titleMatch.message.includes('No matching calendar appointments')) {
+          console.log(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
         }
       } catch (error) {
-        console.error(`Error matching title ${meeting.title}:`, error);
+        console.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
       }
     }
 
