@@ -173,8 +173,9 @@ export default function Setup() {
       {/* OAuth Zoom Integration - Super Admin Only */}
       {isSuperAdmin && <ZoomOAuthConnect />}
 
-      {/* Legacy Server-to-Server Setup (collapsed by default) */}
-      <Card>
+      {/* Legacy Server-to-Server Setup (collapsed by default) - Super Admin Only */}
+      {isSuperAdmin && (
+        <Card>
         <CardHeader>
           <div className="flex items-center space-x-2">
             <Settings className="h-5 w-5 text-gray-500" />
@@ -303,7 +304,8 @@ export default function Setup() {
             </div>
           )}
         </CardContent>
-      </Card>
+        </Card>
+      )}
 
       {existingCredentials && (
         <>

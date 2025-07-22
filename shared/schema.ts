@@ -132,6 +132,7 @@ export const insertServerToServerCredentialsSchema = createInsertSchema(zoomCred
   clientId: true,
   clientSecret: true,
   authType: true,
+  isAccountAdmin: true,
 });
 
 export const insertZoomAccountUsersSchema = createInsertSchema(zoomAccountUsers).pick({

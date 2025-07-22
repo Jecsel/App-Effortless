@@ -201,12 +201,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Zoom credentials endpoints (legacy Server-to-Server)
+  // Zoom credentials endpoints (legacy Server-to-Server) - Admin only
   app.post("/api/zoom/credentials", requireAuth, async (req: any, res) => {
     try {
+      // Check if user is authorized super admin
+      const user = await storage.getUser(req.user.id);
+      if (!user || user.username !== 'effortless@processperfect.com.au') {
+        return res.status(403).json({
+          message: "Access denied. Server-to-server integration is restricted to authorized administrators only."
+        });
+      }
+
       const validation = insertServerToServerCredentialsSchema.safeParse({
         ...req.body,
-        authType: 'server_to_server'
+        authType: 'server_to_server',
+        isAccountAdmin: true
       });
       if (!validation.success) {
         return res.status(400).json({ message: "Invalid credentials data" });
