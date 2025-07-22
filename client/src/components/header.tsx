@@ -35,6 +35,9 @@ export default function Header() {
               <Link href="/customers" className={`${isActive('/customers') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Customers
               </Link>
+              <Link href="/auto-match" className={`${isActive('/auto-match') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Auto-Match
+              </Link>
               <Link href="/analytics" className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Analytics
               </Link>

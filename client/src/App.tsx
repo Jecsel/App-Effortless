@@ -12,6 +12,7 @@ import Setup from "@/pages/setup";
 import { AccountPage } from "@/pages/account";
 import LoginPage from "@/pages/login";
 import Customers from "@/pages/customers";
+import AutoMatchPage from "@/pages/auto-match";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -35,6 +36,7 @@ function ProtectedRouter() {
       <Route path="/meetings" component={Meetings} />
       <Route path="/customers" component={Customers} />
       <Route path="/analytics" component={Analytics} />
+      <Route path="/auto-match" component={AutoMatchPage} />
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
       <Route path="/login">

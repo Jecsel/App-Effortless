@@ -136,6 +136,7 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
 // Auto-match meetings to GHL contacts
 router.post('/auto-match-meetings', requireAuth, async (req, res) => {
   try {
+    console.log('Starting auto-match process...');
     const { autoMatcher } = await import('../services/autoMatcher');
     
     const result = await autoMatcher.matchAllMeetings();
@@ -296,6 +297,18 @@ router.post('/customers/:id/auto-match', async (req, res) => {
   } catch (error) {
     console.error('Error auto-matching customer:', error);
     res.status(500).json({ error: 'Failed to auto-match meetings' });
+  }
+});
+
+// Get matching statistics
+router.get('/matching-stats', requireAuth, async (req, res) => {
+  try {
+    const { autoMatcher } = await import('../services/autoMatcher');
+    const stats = await autoMatcher.getMatchingStats();
+    res.json(stats);
+  } catch (error) {
+    console.error('Error fetching matching stats:', error);
+    res.status(500).json({ error: 'Failed to fetch matching stats' });
   }
 });
 
