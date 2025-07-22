@@ -23,12 +23,16 @@ export class GHLService {
   private accessToken: string;
   private baseUrl = 'https://services.leadconnectorhq.com';
   private version = '2021-07-28';
-  private locationId: string | undefined;
+  private locationId: string;
 
   constructor() {
     this.accessToken = process.env.GHL_ACCESS_TOKEN || '';
+    this.locationId = process.env.GHL_LOCATION_ID || '';
     if (!this.accessToken) {
       throw new Error('GHL_ACCESS_TOKEN environment variable is required');
+    }
+    if (!this.locationId) {
+      throw new Error('GHL_LOCATION_ID environment variable is required');
     }
   }
 
@@ -53,44 +57,19 @@ export class GHLService {
     return response.json();
   }
 
-  async discoverLocationId(): Promise<string> {
-    if (this.locationId) return this.locationId;
-
-    try {
-      // Try getting user info to find location
-      const userInfo = await this.makeGHLRequest('/users/search?limit=1');
-      if (userInfo?.users?.[0]?.locationId) {
-        this.locationId = userInfo.users[0].locationId;
-        console.log(`📍 Discovered GHL Location ID: ${this.locationId}`);
-        return this.locationId;
-      }
-
-      // Fallback: try the first contact to get location
-      const contacts = await this.makeGHLRequest('/contacts/?limit=1');
-      if (contacts?.contacts?.[0]?.locationId) {
-        this.locationId = contacts.contacts[0].locationId;
-        console.log(`📍 Discovered GHL Location ID from contact: ${this.locationId}`);
-        return this.locationId;
-      }
-
-      throw new Error('Could not discover GHL location ID');
-    } catch (error) {
-      console.error('Error discovering GHL location ID:', error);
-      throw error;
-    }
+  async getLocationId(): Promise<string> {
+    return this.locationId;
   }
 
   async testConnection(): Promise<{ success: boolean; message: string; locationId?: string }> {
     try {
-      const locationId = await this.discoverLocationId();
-      
-      // Test contacts endpoint
-      const contacts = await this.makeGHLRequest(`/contacts/?locationId=${locationId}&limit=1`);
+      // Test contacts endpoint with location ID
+      const contacts = await this.makeGHLRequest(`/contacts/?locationId=${this.locationId}&limit=1`);
       
       return {
         success: true,
-        message: `Connected to GHL successfully. Location ID: ${locationId}`,
-        locationId
+        message: `Connected to GHL successfully. Location ID: ${this.locationId}`,
+        locationId: this.locationId
       };
     } catch (error) {
       return {
@@ -100,55 +79,73 @@ export class GHLService {
     }
   }
 
+  async searchContactsByEmail(email: string): Promise<any[]> {
+    try {
+      const response = await this.makeGHLRequest(`/contacts/?locationId=${this.locationId}&query=${encodeURIComponent(email)}&limit=10`);
+      return response.contacts || [];
+    } catch (error) {
+      console.error('Error searching contacts by email:', error);
+      return [];
+    }
+  }
+
+  async searchContactsByName(name: string): Promise<any[]> {
+    try {
+      const response = await this.makeGHLRequest(`/contacts/?locationId=${this.locationId}&query=${encodeURIComponent(name)}&limit=10`);
+      return response.contacts || [];
+    } catch (error) {
+      console.error('Error searching contacts by name:', error);
+      return [];
+    }
+  }
+
   async syncContacts(): Promise<{ success: boolean; contactsSynced: number; message: string }> {
     try {
-      const locationId = await this.discoverLocationId();
       let contactsSynced = 0;
       let offset = 0;
       const limit = 100;
 
       while (true) {
         const response = await this.makeGHLRequest(
-          `/contacts/?locationId=${locationId}&limit=${limit}&offset=${offset}`
+          `/contacts/?locationId=${this.locationId}&limit=${limit}&offset=${offset}`
         );
 
         if (!response.contacts || response.contacts.length === 0) break;
 
-        for (const ghlContact of response.contacts) {
+        for (const contact of response.contacts) {
           try {
-            const contactData: InsertGhlContact = {
-              ghlContactId: ghlContact.id,
-              email: ghlContact.email?.toLowerCase(),
-              phone: ghlContact.phone,
-              firstName: ghlContact.firstName,
-              lastName: ghlContact.lastName,
-              companyName: ghlContact.companyName || ghlContact.businessName,
-              source: ghlContact.source,
-              tags: ghlContact.tags || [],
-              customFields: JSON.stringify(ghlContact.customFields || {}),
-              locationId
+            const insertData: InsertGhlContact = {
+              ghlContactId: contact.id,
+              locationId: this.locationId,
+              firstName: contact.firstName || null,
+              lastName: contact.lastName || null,
+              email: contact.email || null,
+              phone: contact.phone || null,
+              companyName: contact.companyName || null,
+              tags: Array.isArray(contact.tags) ? contact.tags : [],
+              source: contact.source || null,
+              assignedTo: contact.assignedTo || null,
+              city: contact.city || null,
+              state: contact.state || null,
+              postalCode: contact.postalCode || null,
+              country: contact.country || null,
             };
 
             await db.insert(ghlContacts)
-              .values(contactData)
+              .values(insertData)
               .onConflictDoUpdate({
                 target: ghlContacts.ghlContactId,
-                set: {
-                  ...contactData,
-                  updatedAt: new Date()
-                }
+                set: insertData
               });
 
             contactsSynced++;
-          } catch (contactError) {
-            console.error(`Error syncing contact ${ghlContact.id}:`, contactError);
-            continue;
+          } catch (insertError) {
+            console.error('Error inserting contact:', contact.id, insertError);
           }
         }
 
         offset += limit;
-        console.log(`📊 Synced ${contactsSynced} contacts so far...`);
-
+        
         if (response.contacts.length < limit) break;
       }
 
@@ -158,7 +155,7 @@ export class GHLService {
         message: `Successfully synced ${contactsSynced} contacts from GHL`
       };
     } catch (error) {
-      console.error('Error syncing GHL contacts:', error);
+      console.error('Error syncing contacts:', error);
       return {
         success: false,
         contactsSynced: 0,
@@ -167,94 +164,15 @@ export class GHLService {
     }
   }
 
-  async syncOpportunities(): Promise<{ success: boolean; opportunitiesSynced: number; message: string }> {
-    try {
-      const locationId = await this.discoverLocationId();
-      let opportunitiesSynced = 0;
-      let offset = 0;
-      const limit = 100;
-
-      while (true) {
-        const response = await this.makeGHLRequest(
-          `/opportunities/?locationId=${locationId}&limit=${limit}&offset=${offset}`
-        );
-
-        if (!response.opportunities || response.opportunities.length === 0) break;
-
-        for (const ghlOpportunity of response.opportunities) {
-          try {
-            // Find matching contact
-            const contact = await db.select()
-              .from(ghlContacts)
-              .where(eq(ghlContacts.ghlContactId, ghlOpportunity.contactId))
-              .limit(1);
-
-            const opportunityData: InsertGhlOpportunity = {
-              ghlOpportunityId: ghlOpportunity.id,
-              contactId: contact[0]?.id || null,
-              pipelineId: ghlOpportunity.pipelineId,
-              pipelineStageId: ghlOpportunity.pipelineStageId,
-              name: ghlOpportunity.name,
-              monetaryValue: Math.round((ghlOpportunity.monetaryValue || 0) * 100), // Convert to cents
-              status: ghlOpportunity.status,
-              source: ghlOpportunity.source,
-              assignedTo: ghlOpportunity.assignedTo,
-              expectedCloseDate: ghlOpportunity.expectedCloseDate ? new Date(ghlOpportunity.expectedCloseDate) : null,
-              customFields: ghlOpportunity.customFields || {},
-              locationId
-            };
-
-            await db.insert(ghlOpportunities)
-              .values(opportunityData)
-              .onConflictDoUpdate({
-                target: ghlOpportunities.ghlOpportunityId,
-                set: {
-                  ...opportunityData,
-                  updatedAt: new Date()
-                }
-              });
-
-            opportunitiesSynced++;
-          } catch (oppError) {
-            console.error(`Error syncing opportunity ${ghlOpportunity.id}:`, oppError);
-            continue;
-          }
-        }
-
-        offset += limit;
-        console.log(`🎯 Synced ${opportunitiesSynced} opportunities so far...`);
-
-        if (response.opportunities.length < limit) break;
-      }
-
-      return {
-        success: true,
-        opportunitiesSynced,
-        message: `Successfully synced ${opportunitiesSynced} opportunities from GHL`
-      };
-    } catch (error) {
-      console.error('Error syncing GHL opportunities:', error);
-      return {
-        success: false,
-        opportunitiesSynced: 0,
-        message: `Failed to sync opportunities: ${error instanceof Error ? error.message : 'Unknown error'}`
-      };
-    }
-  }
-
   async matchMeetingToContact(participantEmail: string): Promise<MatchResult | null> {
-    if (!participantEmail) return null;
-
     try {
-      // Try exact email match first (highest confidence)
-      const emailMatch = await db.select()
-        .from(ghlContacts)
-        .where(eq(ghlContacts.email, participantEmail.toLowerCase()))
-        .limit(1);
-
+      // Search for contact by email in GHL
+      const emailMatch = await this.searchContactsByEmail(participantEmail);
+      
       if (emailMatch.length > 0) {
+        // Return the first match with high confidence for exact email match
         return {
-          contactId: emailMatch[0].id,
+          contactId: parseInt(emailMatch[0].id),
           confidenceScore: 95,
           matchMethod: 'email'
         };
@@ -268,9 +186,9 @@ export class GHLService {
   }
 
   async linkMeetingToContact(
-    meetingId: number, 
-    contactId: number, 
-    relationshipType: string = 'participant',
+    meetingId: number,
+    contactId: string,
+    relationshipType: string,
     confidenceScore: number,
     matchMethod: 'email' | 'phone' | 'name' | 'manual'
   ): Promise<boolean> {
@@ -281,13 +199,10 @@ export class GHLService {
         relationshipType,
         confidenceScore,
         matchMethod,
-        verifiedByUser: matchMethod === 'manual'
+        verifiedByUser: matchMethod === 'manual',
       };
 
-      await db.insert(meetingClientLinks)
-        .values(linkData)
-        .onConflictDoNothing();
-
+      await db.insert(meetingClientLinks).values(linkData);
       return true;
     } catch (error) {
       console.error('Error linking meeting to contact:', error);
@@ -295,11 +210,9 @@ export class GHLService {
     }
   }
 
-  async getContactOpportunities(contactId: number): Promise<GhlOpportunity[]> {
+  async getContactOpportunities(contactId: string): Promise<GhlOpportunity[]> {
     try {
-      return await db.select()
-        .from(ghlOpportunities)
-        .where(eq(ghlOpportunities.contactId, contactId));
+      return await db.select().from(ghlOpportunities).where(eq(ghlOpportunities.contactId, parseInt(contactId)));
     } catch (error) {
       console.error('Error getting contact opportunities:', error);
       return [];
@@ -307,4 +220,5 @@ export class GHLService {
   }
 }
 
+// Export singleton instance
 export const ghlService = new GHLService();
