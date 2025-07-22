@@ -40,7 +40,7 @@ export class ZoomOAuthService {
       response_type: 'code',
       client_id: this.config.clientId,
       redirect_uri: this.config.redirectUri,
-      scope: 'user:read meeting:read recording:read',
+      scope: 'user:read meeting:read recording:read report:read',
       state: state || '',
     });
 

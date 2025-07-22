@@ -32,6 +32,24 @@ interface ZoomTranscriptFile {
   recording_type: string;
 }
 
+interface ZoomMeetingParticipant {
+  id: string;
+  user_id: string;
+  name: string;
+  user_email: string;
+  join_time: string;
+  leave_time: string;
+  duration: number;
+  attentiveness_score?: string;
+}
+
+interface ZoomParticipantsResponse {
+  page_count: number;
+  page_size: number;
+  total_records: number;
+  participants: ZoomMeetingParticipant[];
+}
+
 export class ZoomService {
   private baseUrl = 'https://api.zoom.us/v2';
 
@@ -80,7 +98,59 @@ export class ZoomService {
     }
 
     const data = await response.json();
-    return data.meetings || [];
+    const meetings = data.meetings || [];
+
+    // Enhance meetings with detailed participant information including emails
+    const enhancedMeetings = await Promise.all(
+      meetings.map(async (meeting: any) => {
+        try {
+          const participants = await this.getMeetingParticipants(accessToken, meeting.uuid);
+          return {
+            ...meeting,
+            participants: participants.map(p => ({
+              name: p.name,
+              email: p.user_email,
+              duration: p.duration,
+              joinTime: p.join_time,
+              leaveTime: p.leave_time
+            }))
+          };
+        } catch (error) {
+          console.warn(`Failed to get participants for meeting ${meeting.id}:`, error);
+          // Return meeting with basic participant info if detailed fetch fails
+          return {
+            ...meeting,
+            participants: meeting.participants?.map((p: any) => ({
+              name: p.name,
+              email: p.user_email || null
+            })) || []
+          };
+        }
+      })
+    );
+
+    return enhancedMeetings;
+  }
+
+  async getMeetingParticipants(accessToken: string, meetingUuid: string): Promise<ZoomMeetingParticipant[]> {
+    // URL encode the UUID to handle special characters
+    const encodedUuid = encodeURIComponent(meetingUuid);
+    
+    const response = await fetch(`${this.baseUrl}/report/meetings/${encodedUuid}/participants`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Zoom Participants API Error for meeting ${meetingUuid}: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get meeting participants: ${response.statusText} - ${errorText}`);
+    }
+
+    const data: ZoomParticipantsResponse = await response.json();
+    return data.participants || [];
   }
 
   async getMeetingRecordings(accessToken: string, meetingId: string): Promise<ZoomMeetingRecording> {
