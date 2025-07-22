@@ -151,16 +151,21 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex -space-x-2">
-                        {meeting.participants.slice(0, 3).map((participant, index) => (
-                          <div
-                            key={index}
-                            className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white"
-                          >
-                            <span className="text-xs font-medium text-gray-700">
-                              {participant.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
-                            </span>
-                          </div>
-                        ))}
+                        {meeting.participants.slice(0, 3).map((participant, index) => {
+                          // Handle both string participants and object participants
+                          const name = typeof participant === 'string' ? participant : participant?.name || 'Unknown';
+                          const initials = name.split(' ').map(n => n[0] || '').join('').toUpperCase().slice(0, 2);
+                          return (
+                            <div
+                              key={index}
+                              className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white"
+                            >
+                              <span className="text-xs font-medium text-gray-700">
+                                {initials || '??'}
+                              </span>
+                            </div>
+                          );
+                        })}
                         {meeting.participants.length > 3 && (
                           <div className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-500 ring-2 ring-white">
                             <span className="text-xs font-medium text-white">

@@ -124,11 +124,8 @@ export class GHLService {
               companyName: contact.companyName || null,
               tags: Array.isArray(contact.tags) ? contact.tags : [],
               source: contact.source || null,
-              assignedTo: contact.assignedTo || null,
-              city: contact.city || null,
-              state: contact.state || null,
-              postalCode: contact.postalCode || null,
-              country: contact.country || null,
+
+              customFields: contact.customFields || null,
             };
 
             await db.insert(ghlContacts)
@@ -195,7 +192,7 @@ export class GHLService {
     try {
       const linkData: InsertMeetingClientLink = {
         meetingId,
-        ghlContactId: contactId,
+        ghlContactId: parseInt(contactId.toString()),
         relationshipType,
         confidenceScore,
         matchMethod,

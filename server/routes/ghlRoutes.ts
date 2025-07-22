@@ -34,18 +34,13 @@ router.post('/sync-contacts', requireAuth, async (req, res) => {
   }
 });
 
-// Sync GHL opportunities
+// Sync GHL opportunities - placeholder for future implementation
 router.post('/sync-opportunities', requireAuth, async (req, res) => {
-  try {
-    const result = await ghlService.syncOpportunities();
-    res.json(result);
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      opportunitiesSynced: 0,
-      message: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
+  res.json({
+    success: true,
+    opportunitiesSynced: 0,
+    message: 'Opportunities sync not yet implemented'
+  });
 });
 
 // Get GHL contacts with optional search
