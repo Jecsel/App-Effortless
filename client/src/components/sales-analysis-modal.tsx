@@ -57,6 +57,7 @@ interface SalesAnalysisModalProps {
   meetingId: number;
   meetingTitle: string;
   isTradieVA: boolean;
+  hasTranscript?: boolean;
 }
 
 interface StreamingProgress {
@@ -103,7 +104,7 @@ function KeyQuotes({ quotes }: { quotes: string[] }) {
   );
 }
 
-export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: SalesAnalysisModalProps) {
+export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTranscript = false }: SalesAnalysisModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -206,6 +207,15 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: Sale
     );
   }
 
+  if (!hasTranscript) {
+    return (
+      <Button variant="outline" size="sm" disabled className="opacity-50">
+        <Brain className="w-4 h-4 mr-2" />
+        Analysis (No Transcript)
+      </Button>
+    );
+  }
+
   const handleAnalyze = () => {
     startStreamingAnalysis();
   };
@@ -270,24 +280,31 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: Sale
             </div>
           ) : error || (!analysis && !isStreaming) ? (
             <div className="text-center py-8">
-              <p className="text-gray-600 mb-4">No analysis available yet.</p>
-              <Button 
-                onClick={handleAnalyze} 
-                disabled={isStreaming || analyzeMutation.isPending}
-                className="mr-2 bg-primary hover:bg-primary-dark"
-              >
-                {isStreaming ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="w-4 h-4 mr-2" />
-                    Analyze Meeting
-                  </>
-                )}
-              </Button>
+              <p className="text-gray-600 mb-4">
+                {!hasTranscript 
+                  ? "No transcript available for this meeting. Transcripts are required for AI analysis."
+                  : "No analysis available yet."
+                }
+              </p>
+              {hasTranscript && (
+                <Button 
+                  onClick={handleAnalyze} 
+                  disabled={isStreaming || analyzeMutation.isPending}
+                  className="mr-2 bg-primary hover:bg-primary-dark"
+                >
+                  {isStreaming ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    <>
+                      <Brain className="w-4 h-4 mr-2" />
+                      Analyze Meeting
+                    </>
+                  )}
+                </Button>
+              )}
               {analyzeMutation.isError && (
                 <p className="text-red-500 text-sm mt-2">
                   Analysis failed. Please try again.

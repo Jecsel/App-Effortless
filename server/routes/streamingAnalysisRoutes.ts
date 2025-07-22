@@ -40,7 +40,7 @@ router.get('/meetings/:meetingId/analyze-stream', async (req, res) => {
 
     if (!transcript || !transcript.rawText) {
       sendProgress('error', 0, 'No transcript found for this meeting');
-      res.write(`event: error\ndata: ${JSON.stringify({ message: 'No transcript available' })}\n\n`);
+      res.write(`event: error\ndata: ${JSON.stringify({ message: 'No transcript available for this meeting. Transcripts are required for AI analysis.' })}\n\n`);
       return res.end();
     }
 
