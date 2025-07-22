@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/queryClient";
 import { LogIn, UserPlus } from "lucide-react";
 
@@ -17,6 +18,7 @@ export default function LoginPage() {
     password: "",
   });
   const { toast } = useToast();
+  const { login } = useAuth();
 
   const authMutation = useMutation({
     mutationFn: async (data: typeof credentials) => {
@@ -29,6 +31,9 @@ export default function LoginPage() {
         title: "Success",
         description: data.message,
       });
+      if (data.user) {
+        login(data.user);
+      }
       setLocation("/");
     },
     onError: (error: any) => {

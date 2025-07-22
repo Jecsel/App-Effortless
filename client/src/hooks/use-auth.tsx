@@ -25,15 +25,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryFn: async () => {
       try {
         const response = await apiRequest('GET', '/api/auth/me');
-        const data = await response.json();
-        setUser(data.user);
-        return data.user;
+        if (response.ok) {
+          const data = await response.json();
+          setUser(data.user);
+          return data.user;
+        } else {
+          setUser(null);
+          return null;
+        }
       } catch {
         setUser(null);
         return null;
       }
     },
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
   const login = (user: User) => {
