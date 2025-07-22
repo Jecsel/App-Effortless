@@ -89,8 +89,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
 
-    const state = `user_${req.user.id}_${Date.now()}`; // Include user ID in state
-    const authUrl = zoomOAuth.getAuthUrl(state);
+    const isAccountLevel = req.query.account === 'true';
+    const state = `user_${req.user.id}_${Date.now()}${isAccountLevel ? '_account' : ''}`; // Include user ID in state
+    const authUrl = zoomOAuth.getAuthUrl(state, isAccountLevel);
     res.json({ authUrl, state });
   });
 
@@ -106,13 +107,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Missing authorization code or state')}`);
       }
 
-      // Extract user ID from state
-      const stateMatch = (state as string).match(/^user_(\d+)_/);
+      // Extract user ID and check if account-level
+      const stateMatch = (state as string).match(/^user_(\d+)_(.+?)(_account)?$/);
       if (!stateMatch) {
         return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Invalid state parameter')}`);
       }
 
       const userId = parseInt(stateMatch[1]);
+      const isAccountLevel = (state as string).includes('_account');
       
       // Exchange code for tokens
       const tokenData = await zoomOAuth.exchangeCodeForTokens(code as string);
@@ -120,16 +122,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user info
       const userInfo = await zoomOAuth.getUserInfo(tokenData.access_token);
       
+      // Check account permissions if account-level auth
+      let isAccountAdmin = false;
+      let accountId = userInfo.account_id;
+      
+      if (isAccountLevel) {
+        const permissions = await zoomOAuth.checkAccountPermissions(tokenData.access_token);
+        isAccountAdmin = permissions.isAdmin;
+        if (permissions.accountId) {
+          accountId = permissions.accountId;
+        }
+      }
+      
       // Store OAuth credentials
       const credentials = {
         userId,
         zoomUserId: userInfo.id,
-        zoomAccountId: userInfo.account_id,
+        zoomAccountId: accountId,
         accessToken: tokenData.access_token,
         refreshToken: tokenData.refresh_token,
         tokenExpiry: new Date(Date.now() + tokenData.expires_in * 1000),
         scope: tokenData.scope,
-        authType: 'oauth' as const,
+        authType: isAccountLevel ? 'account' as const : 'oauth' as const,
+        isAccountAdmin,
       };
 
       // Check if credentials already exist for this user

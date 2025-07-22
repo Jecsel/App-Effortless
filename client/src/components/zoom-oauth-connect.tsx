@@ -40,9 +40,10 @@ export default function ZoomOAuthConnect() {
 
   // Connect to Zoom via OAuth
   const connectMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (isAccountLevel: boolean = false) => {
       setIsConnecting(true);
-      const response = await apiRequest('GET', '/api/auth/zoom/connect');
+      const url = isAccountLevel ? '/api/auth/zoom/connect?account=true' : '/api/auth/zoom/connect';
+      const response = await apiRequest('GET', url);
       const data = await response.json();
       
       // Redirect to Zoom OAuth
@@ -82,7 +83,9 @@ export default function ZoomOAuthConnect() {
   });
 
   const handleConnect = () => {
-    connectMutation.mutate();
+    const authType = document.querySelector('input[name="authType"]:checked') as HTMLInputElement;
+    const isAccountLevel = authType?.value === 'account';
+    connectMutation.mutate(isAccountLevel);
   };
 
   const handleDisconnect = () => {
@@ -161,6 +164,11 @@ export default function ZoomOAuthConnect() {
                   <p className="text-sm text-green-700 mt-1">
                     Zoom User ID: {credentials.zoomUserId}
                   </p>
+                  {credentials.authType === 'account' && (
+                    <p className="text-sm text-green-700">
+                      <strong>Account Admin:</strong> Can access all users in organization
+                    </p>
+                  )}
                   {credentials.scope && (
                     <p className="text-sm text-green-700">
                       Permissions: {credentials.scope.replace(/:/g, ', ')}
