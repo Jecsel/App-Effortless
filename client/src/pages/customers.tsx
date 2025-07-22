@@ -38,11 +38,11 @@ export default function CustomersPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
-  const { data: customers = [], isLoading } = useQuery<GHLCustomer[]>({
+  const { data: customers = [], isLoading, error } = useQuery<GHLCustomer[]>({
     queryKey: ['/api/ghl/contacts'],
   });
 
-  const filteredCustomers = customers.filter(customer => {
+  const filteredCustomers = (Array.isArray(customers) ? customers : []).filter(customer => {
     const searchLower = searchQuery.toLowerCase();
     const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
     
@@ -88,6 +88,29 @@ export default function CustomersPage() {
             </Card>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="flex items-center space-x-2 mb-6">
+          <Users className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl font-bold">Customers</h1>
+        </div>
+        <Card className="text-center py-12">
+          <CardContent>
+            <Users className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-medium mb-2">Failed to load customers</h3>
+            <p className="text-gray-600 mb-4">
+              {error instanceof Error ? error.message : 'Unable to fetch customer data'}
+            </p>
+            <Button onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
