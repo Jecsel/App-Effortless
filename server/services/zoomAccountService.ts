@@ -332,6 +332,37 @@ export class ZoomAccountService {
     }
   }
 
+  async getAccountUsers(userId: number): Promise<{ success: boolean; users: any[]; message: string }> {
+    try {
+      // Get account ID from environment secrets
+      const accountId = process.env.ZOOM_ACCOUNT_ID;
+      
+      if (!accountId) {
+        return { success: false, users: [], message: 'Zoom account ID not configured in Secrets' };
+      }
+
+      // Get all users for this account from database
+      const accountUsers = await db
+        .select()
+        .from(zoomAccountUsers)
+        .where(eq(zoomAccountUsers.zoomAccountId, accountId));
+
+      return { 
+        success: true, 
+        users: accountUsers, 
+        message: `Found ${accountUsers.length} users in account` 
+      };
+
+    } catch (error) {
+      console.error('Error getting account users:', error);
+      return { 
+        success: false, 
+        users: [], 
+        message: error instanceof Error ? error.message : 'Unknown error occurred' 
+      };
+    }
+  }
+
   private mapUserType(type: number): string {
     switch (type) {
       case 1: return 'basic';
