@@ -221,6 +221,15 @@ export function AccountAdmin() {
                   This will retrieve recordings from all {users.length} users in your account. 
                   If no date range is selected, it will sync the last 30 days. This process may take several minutes.
                 </p>
+                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-800 font-medium">⚠️ Transcript Access Limited</p>
+                  <p className="text-xs text-red-700 mt-1">
+                    Transcripts are currently limited due to missing Zoom app scopes: 
+                    <code className="bg-red-100 px-1 rounded">cloud_recording:read:meeting_transcript:admin</code> and 
+                    <code className="bg-red-100 px-1 rounded">cloud_recording:read:meeting_transcript</code>.
+                    Contact your Zoom admin to add these scopes for full transcript access.
+                  </p>
+                </div>
               </div>
             </div>
           </div>

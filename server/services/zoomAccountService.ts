@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { zoomCredentials, zoomAccountUsers, meetings, InsertZoomAccountUsers } from '../../shared/schema.js';
+import { zoomCredentials, zoomAccountUsers, meetings, transcripts, InsertZoomAccountUsers } from '../../shared/schema.js';
 import { eq, and } from 'drizzle-orm';
 
 interface ZoomUser {
@@ -243,7 +243,7 @@ export class ZoomAccountService {
           );
 
           if (response.meetings && response.meetings.length > 0) {
-            // Store meetings in database
+            // Store meetings in database with transcript download attempt
             for (const meeting of response.meetings) {
               const meetingData = {
                 userId: userId,
@@ -258,10 +258,50 @@ export class ZoomAccountService {
               };
 
               // Insert meeting if it doesn't exist
-              await db
+              const insertResult = await db
                 .insert(meetings)
                 .values(meetingData)
-                .onConflictDoNothing();
+                .onConflictDoNothing()
+                .returning({ id: meetings.id });
+
+              // If meeting was inserted (new meeting), try to download transcript
+              if (insertResult.length > 0) {
+                const meetingId = insertResult[0].id;
+                console.log(`Attempting to download transcript for meeting: ${meeting.topic} (${meeting.uuid})`);
+                
+                try {
+                  // Try to download transcript - note: requires cloud_recording:read:meeting_transcript scope
+                  const transcriptResponse = await this.makeZoomRequest(
+                    `/meetings/${meeting.uuid}/recordings/transcript`,
+                    accessToken
+                  );
+                  
+                  if (transcriptResponse && transcriptResponse.download_url) {
+                    // Download the actual transcript file
+                    const transcriptFileResponse = await fetch(transcriptResponse.download_url, {
+                      headers: { 'Authorization': `Bearer ${accessToken}` }
+                    });
+                    
+                    if (transcriptFileResponse.ok) {
+                      const transcriptText = await transcriptFileResponse.text();
+                      
+                      // Parse and store transcript
+                      const parsedTranscript = this.parseTranscript(transcriptText);
+                      
+                      await db.insert(transcripts).values({
+                        meetingId: meetingId,
+                        content: parsedTranscript,
+                        rawText: transcriptText,
+                      });
+                      
+                      console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+                    }
+                  }
+                } catch (transcriptError: any) {
+                  console.log(`⚠ No transcript available for: ${meeting.topic} - ${transcriptError.message}`);
+                  // Continue with next meeting even if transcript fails
+                }
+              }
             }
 
             allMeetings = allMeetings.concat(response.meetings.map(meeting => ({
@@ -286,47 +326,6 @@ export class ZoomAccountService {
       return {
         success: false,
         meetings: [],
-        message: error instanceof Error ? error.message : 'Unknown error occurred'
-      };
-    }
-  }
-
-  async getAccountUsers(userId: number): Promise<{ success: boolean; users: any[]; message: string }> {
-    try {
-      const credentials = await db
-        .select()
-        .from(zoomCredentials)
-        .where(and(
-          eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.isAccountAdmin, true)
-        ))
-        .limit(1);
-
-      if (!credentials.length) {
-        return { success: false, users: [], message: 'No account-level credentials found' };
-      }
-
-      const accountId = credentials[0].accountId || credentials[0].zoomAccountId;
-      if (!accountId) {
-        return { success: false, users: [], message: 'No account ID found in credentials' };
-      }
-
-      const accountUsers = await db
-        .select()
-        .from(zoomAccountUsers)
-        .where(eq(zoomAccountUsers.zoomAccountId, accountId));
-
-      return {
-        success: true,
-        users: accountUsers,
-        message: `Found ${accountUsers.length} users in account`
-      };
-
-    } catch (error) {
-      console.error('Error getting account users:', error);
-      return {
-        success: false,
-        users: [],
         message: error instanceof Error ? error.message : 'Unknown error occurred'
       };
     }
@@ -360,6 +359,70 @@ export class ZoomAccountService {
         users: [], 
         message: error instanceof Error ? error.message : 'Unknown error occurred' 
       };
+    }
+  }
+
+  private parseTranscript(rawText: string): any[] {
+    try {
+      if (rawText.startsWith('WEBVTT')) {
+        // Parse VTT format transcript
+        const lines = rawText.split('\n');
+        const entries: any[] = [];
+        let currentEntry: any = null;
+        
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          
+          // Skip empty lines and WEBVTT header
+          if (!line || line === 'WEBVTT') continue;
+          
+          // Check if line contains timestamp
+          if (line.includes(' --> ')) {
+            const [start, end] = line.split(' --> ');
+            currentEntry = {
+              timestamp: start,
+              endTime: end,
+              speaker: 'Unknown',
+              text: ''
+            };
+            continue;
+          }
+          
+          // Check if line contains speaker and text
+          if (currentEntry && line.includes(':')) {
+            const colonIndex = line.indexOf(':');
+            const speaker = line.substring(0, colonIndex).trim();
+            const text = line.substring(colonIndex + 1).trim();
+            
+            currentEntry.speaker = speaker;
+            currentEntry.text = text;
+            entries.push(currentEntry);
+            currentEntry = null;
+          }
+        }
+        
+        return entries;
+      } else {
+        // Try to parse as simple timestamp format
+        const lines = rawText.split('\n');
+        return lines
+          .filter(line => line.trim() && line.includes(']'))
+          .map(line => {
+            const match = line.match(/\[([^\]]+)\]\s*([^:]+):\s*(.+)/);
+            if (match) {
+              return {
+                timestamp: match[1],
+                speaker: match[2].trim(),
+                text: match[3].trim()
+              };
+            }
+            return null;
+          })
+          .filter(entry => entry !== null);
+      }
+    } catch (error) {
+      console.error('Error parsing transcript:', error);
+      return [];
     }
   }
 
