@@ -7,6 +7,7 @@ import { zoomAccountService } from "./services/zoomAccountService";
 import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
+import salesAnalysisRoutes from "./routes/salesAnalysisRoutes";
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -658,6 +659,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Register GHL routes
   app.use('/api/ghl', ghlRoutes);
+  
+  // Register Sales Analysis routes  
+  app.use('/api/sales-analysis', salesAnalysisRoutes);
 
   const httpServer = createServer(app);
   return httpServer;

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import TranscriptModal from "@/components/transcript-modal";
+import { SalesAnalysisModal } from "@/components/sales-analysis-modal";
 import type { Meeting } from "@shared/schema";
 
 interface RecentMeetingsProps {
@@ -190,6 +191,11 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                         <Eye className="h-4 w-4 mr-1" />
                         View
                       </Button>
+                      <SalesAnalysisModal 
+                        meetingId={meeting.id}
+                        meetingTitle={meeting.title}
+                        isTradieVA={meeting.title.toLowerCase().includes('tradieva strategy session')}
+                      />
                       <Button
                         variant="ghost"
                         size="sm"

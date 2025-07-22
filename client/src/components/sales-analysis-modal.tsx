@@ -1,0 +1,423 @@
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2 } from 'lucide-react';
+
+interface SalesAnalysisResult {
+  currentChallenges: {
+    challenges: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  companyValues: {
+    values: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  roleSpecifications: {
+    coreOutcomes: string[];
+    kpis: string[];
+    reportingStructure: string;
+    communicationCadence: string;
+    growthPath: string;
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  jobDescription: {
+    positionTitle: string;
+    companyContext: string;
+    primaryResponsibilities: string[];
+    requiredQualifications: string[];
+    preferredQualifications: string[];
+    performanceExpectations: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  talentProfile: {
+    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
+    industryExperience: string[];
+    personalityTraits: string[];
+    workStylePreferences: string[];
+    learningAgilityRequirements: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  overallConfidence: number;
+  missingInformation: string[];
+}
+
+interface SalesAnalysisModalProps {
+  meetingId: number;
+  meetingTitle: string;
+  isTradieVA: boolean;
+}
+
+function ConfidenceScore({ score }: { score: number }) {
+  const getColor = (score: number) => {
+    if (score >= 80) return 'bg-green-500';
+    if (score >= 60) return 'bg-yellow-500';
+    return 'bg-red-500';
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-16 bg-gray-200 rounded-full h-2">
+        <div 
+          className={`h-2 rounded-full ${getColor(score)}`}
+          style={{ width: `${score}%` }}
+        />
+      </div>
+      <span className="text-sm font-medium">{score}%</span>
+    </div>
+  );
+}
+
+function KeyQuotes({ quotes }: { quotes: string[] }) {
+  if (!quotes || quotes.length === 0) return null;
+
+  return (
+    <div className="mt-3">
+      <h5 className="text-sm font-medium mb-2 text-gray-600">Key Quotes:</h5>
+      <div className="space-y-1">
+        {quotes.map((quote, index) => (
+          <blockquote key={index} className="text-sm italic text-gray-500 border-l-2 border-gray-200 pl-2">
+            "{quote}"
+          </blockquote>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: SalesAnalysisModalProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const queryClient = useQueryClient();
+
+  // Query for existing analysis
+  const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery({
+    queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
+    enabled: isOpen && isTradieVA,
+  });
+
+  // Mutation to analyze meeting
+  const analyzeMutation = useMutation({
+    mutationFn: () => apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
+      method: 'POST'
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`]
+      });
+    },
+  });
+
+  if (!isTradieVA) {
+    return (
+      <Button variant="outline" size="sm" disabled>
+        <Brain className="w-4 h-4 mr-2" />
+        Analysis (TradieVA Only)
+      </Button>
+    );
+  }
+
+  const handleAnalyze = () => {
+    analyzeMutation.mutate();
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Brain className="w-4 h-4 mr-2" />
+          Sales Analysis
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Brain className="w-5 h-5" />
+            Sales Call Analysis: {meetingTitle}
+          </DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[70vh] pr-4">
+          {isLoadingAnalysis ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" />
+              Loading analysis...
+            </div>
+          ) : error ? (
+            <div className="text-center py-8">
+              <p className="text-gray-600 mb-4">No analysis available yet.</p>
+              <Button 
+                onClick={handleAnalyze} 
+                disabled={analyzeMutation.isPending}
+                className="mr-2"
+              >
+                {analyzeMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="w-4 h-4 mr-2" />
+                    Analyze Meeting
+                  </>
+                )}
+              </Button>
+              {analyzeMutation.isError && (
+                <p className="text-red-500 text-sm mt-2">
+                  Analysis failed. Please try again.
+                </p>
+              )}
+            </div>
+          ) : analysis ? (
+            <div className="space-y-6">
+              {/* Overall Confidence */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5" />
+                      Overall Analysis Confidence
+                    </span>
+                    <ConfidenceScore score={analysis.overallConfidence} />
+                  </CardTitle>
+                </CardHeader>
+                {analysis.missingInformation.length > 0 && (
+                  <CardContent>
+                    <h4 className="text-sm font-medium mb-2">Missing Information:</h4>
+                    <div className="flex flex-wrap gap-1">
+                      {analysis.missingInformation.map((info, index) => (
+                        <Badge key={index} variant="outline">{info}</Badge>
+                      ))}
+                    </div>
+                  </CardContent>
+                )}
+              </Card>
+
+              {/* Current Challenges */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Target className="w-5 h-5 text-red-500" />
+                      Current Challenges
+                    </span>
+                    <ConfidenceScore score={analysis.currentChallenges.confidenceScore} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2">
+                    {analysis.currentChallenges.challenges.map((challenge, index) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
+                        {challenge}
+                      </li>
+                    ))}
+                  </ul>
+                  <KeyQuotes quotes={analysis.currentChallenges.keyQuotes} />
+                </CardContent>
+              </Card>
+
+              {/* Company Values */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-5 h-5 text-blue-500" />
+                      Company Values
+                    </span>
+                    <ConfidenceScore score={analysis.companyValues.confidenceScore} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {analysis.companyValues.values.map((value, index) => (
+                      <Badge key={index} variant="secondary">{value}</Badge>
+                    ))}
+                  </div>
+                  <KeyQuotes quotes={analysis.companyValues.keyQuotes} />
+                </CardContent>
+              </Card>
+
+              {/* Role Specifications */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-purple-500" />
+                      Role Specifications
+                    </span>
+                    <ConfidenceScore score={analysis.roleSpecifications.confidenceScore} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <h4 className="font-medium mb-2">Core Outcomes:</h4>
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      {analysis.roleSpecifications.coreOutcomes.map((outcome, index) => (
+                        <li key={index}>{outcome}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div>
+                    <h4 className="font-medium mb-2">KPIs:</h4>
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      {analysis.roleSpecifications.kpis.map((kpi, index) => (
+                        <li key={index}>{kpi}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {analysis.roleSpecifications.reportingStructure && (
+                    <>
+                      <Separator />
+                      <div>
+                        <h4 className="font-medium mb-2">Reporting Structure:</h4>
+                        <p className="text-sm">{analysis.roleSpecifications.reportingStructure}</p>
+                      </div>
+                    </>
+                  )}
+
+                  {analysis.roleSpecifications.communicationCadence && (
+                    <>
+                      <Separator />
+                      <div>
+                        <h4 className="font-medium mb-2">Communication Cadence:</h4>
+                        <p className="text-sm">{analysis.roleSpecifications.communicationCadence}</p>
+                      </div>
+                    </>
+                  )}
+
+                  <KeyQuotes quotes={analysis.roleSpecifications.keyQuotes} />
+                </CardContent>
+              </Card>
+
+              {/* Job Description */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <FileText className="w-5 h-5 text-green-500" />
+                      Job Description
+                    </span>
+                    <ConfidenceScore score={analysis.jobDescription.confidenceScore} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <h4 className="font-medium mb-1">Position Title:</h4>
+                    <p className="text-sm font-medium text-blue-600">{analysis.jobDescription.positionTitle}</p>
+                  </div>
+
+                  <div>
+                    <h4 className="font-medium mb-2">Company Context:</h4>
+                    <p className="text-sm">{analysis.jobDescription.companyContext}</p>
+                  </div>
+
+                  <Separator />
+
+                  <div>
+                    <h4 className="font-medium mb-2">Primary Responsibilities:</h4>
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      {analysis.jobDescription.primaryResponsibilities.map((responsibility, index) => (
+                        <li key={index}>{responsibility}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Separator />
+
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <h4 className="font-medium mb-2">Required Qualifications:</h4>
+                      <ul className="list-disc list-inside space-y-1 text-sm">
+                        {analysis.jobDescription.requiredQualifications.map((qual, index) => (
+                          <li key={index}>{qual}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div>
+                      <h4 className="font-medium mb-2">Preferred Qualifications:</h4>
+                      <ul className="list-disc list-inside space-y-1 text-sm">
+                        {analysis.jobDescription.preferredQualifications.map((qual, index) => (
+                          <li key={index}>{qual}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <KeyQuotes quotes={analysis.jobDescription.keyQuotes} />
+                </CardContent>
+              </Card>
+
+              {/* Talent Profile */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-5 h-5 text-orange-500" />
+                      Ideal Talent Profile
+                    </span>
+                    <ConfidenceScore score={analysis.talentProfile.confidenceScore} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <h4 className="font-medium mb-2">Technical Skills:</h4>
+                    <div className="space-y-2">
+                      {analysis.talentProfile.technicalSkills.map((skill, index) => (
+                        <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                          <span className="text-sm">{skill.skill}</span>
+                          <Badge variant="outline" className="text-xs">
+                            {skill.proficiencyLevel}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div>
+                    <h4 className="font-medium mb-2">Industry Experience:</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {analysis.talentProfile.industryExperience.map((exp, index) => (
+                        <Badge key={index} variant="secondary">{exp}</Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  <div>
+                    <h4 className="font-medium mb-2">Personality Traits:</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {analysis.talentProfile.personalityTraits.map((trait, index) => (
+                        <Badge key={index} variant="outline">{trait}</Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <KeyQuotes quotes={analysis.talentProfile.keyQuotes} />
+                </CardContent>
+              </Card>
+            </div>
+          ) : null}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}

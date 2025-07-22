@@ -72,6 +72,53 @@ export const transcripts = pgTable("transcripts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const salesAnalyses = pgTable("sales_analyses", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull(),
+  currentChallenges: json("current_challenges").$type<{
+    challenges: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>().notNull(),
+  companyValues: json("company_values").$type<{
+    values: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>().notNull(),
+  roleSpecifications: json("role_specifications").$type<{
+    coreOutcomes: string[];
+    kpis: string[];
+    reportingStructure: string;
+    communicationCadence: string;
+    growthPath: string;
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>().notNull(),
+  jobDescription: json("job_description").$type<{
+    positionTitle: string;
+    companyContext: string;
+    primaryResponsibilities: string[];
+    requiredQualifications: string[];
+    preferredQualifications: string[];
+    performanceExpectations: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>().notNull(),
+  talentProfile: json("talent_profile").$type<{
+    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
+    industryExperience: string[];
+    personalityTraits: string[];
+    workStylePreferences: string[];
+    learningAgilityRequirements: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>().notNull(),
+  overallConfidence: real("overall_confidence").notNull(),
+  missingInformation: json("missing_information").$type<string[]>().notNull(),
+  analyzedAt: timestamp("analyzed_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const analyses = pgTable("analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -172,6 +219,17 @@ export const insertAnalysisSchema = createInsertSchema(analyses).pick({
   sentimentBreakdown: true,
   keywords: true,
   actionItems: true,
+});
+
+export const insertSalesAnalysisSchema = createInsertSchema(salesAnalyses).pick({
+  meetingId: true,
+  currentChallenges: true,
+  companyValues: true,
+  roleSpecifications: true,
+  jobDescription: true,
+  talentProfile: true,
+  overallConfidence: true,
+  missingInformation: true,
 });
 
 // Relations
