@@ -33,7 +33,10 @@ function ProtectedRouter() {
       <Route path="/meetings" component={Meetings} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/setup" component={Setup} />
-      <Route path="/login" component={LoginPage} />
+      <Route path="/login">
+        {/* Redirect logged-in users away from login page */}
+        <Dashboard />
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

@@ -33,8 +33,11 @@ export default function LoginPage() {
       });
       if (data.user) {
         login(data.user);
+        // Small delay to ensure auth context updates before redirect
+        setTimeout(() => {
+          setLocation("/dashboard");
+        }, 100);
       }
-      setLocation("/");
     },
     onError: (error: any) => {
       toast({
