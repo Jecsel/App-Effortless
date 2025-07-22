@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import MeetingDetailsModal from "./meeting-details-modal";
 import { 
   Users, 
@@ -21,7 +23,9 @@ import {
   Video,
   ExternalLink,
   LinkIcon,
-  Zap
+  Zap,
+  Filter,
+  X
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -84,6 +88,8 @@ interface CustomerDetailsModalProps {
 export default function CustomerDetailsModal({ customer, isOpen, onClose }: CustomerDetailsModalProps) {
   const [linkingMode, setLinkingMode] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState<MeetingLink | null>(null);
+  const [meetingFilter, setMeetingFilter] = useState('');
+  const [showFilteredOnly, setShowFilteredOnly] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -115,6 +121,19 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
     queryKey: [`/api/ghl/customers/${customer?.id}/meetings`],
     enabled: !!customer?.id,
   });
+
+  // Filter meetings based on search criteria
+  const filteredMeetings = meetingLinks.filter(meetingLink => {
+    if (!meetingFilter) return true;
+    return meetingLink.meeting.title.toLowerCase().includes(meetingFilter.toLowerCase());
+  });
+
+  // Apply TradieVA Strategy Session filter
+  const displayedMeetings = showFilteredOnly 
+    ? filteredMeetings.filter(meetingLink => 
+        meetingLink.meeting.title.toLowerCase().includes('tradieva strategy session')
+      )
+    : filteredMeetings;
 
   if (!customer) return null;
 
@@ -262,7 +281,8 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <Video className="h-5 w-5" />
                     <span>Call History</span>
                     <Badge variant="secondary">
-                      {meetingLinks.length}
+                      {displayedMeetings.length}
+                      {showFilteredOnly && <span className="ml-1 text-xs">/ {meetingLinks.length}</span>}
                     </Badge>
                   </CardTitle>
                   <Button
@@ -273,6 +293,51 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <LinkIcon className="h-4 w-4 mr-1" />
                     Link Meeting
                   </Button>
+                </div>
+                
+                {/* Filter Controls */}
+                <div className="space-y-3">
+                  <div className="flex items-center space-x-2">
+                    <Filter className="h-4 w-4 text-gray-500" />
+                    <Input
+                      placeholder="Search meetings..."
+                      value={meetingFilter}
+                      onChange={(e) => setMeetingFilter(e.target.value)}
+                      className="flex-1"
+                    />
+                    {meetingFilter && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setMeetingFilter('')}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  
+                  <div className="flex items-center space-x-4">
+                    <Button
+                      variant={showFilteredOnly ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setShowFilteredOnly(!showFilteredOnly)}
+                      className="text-xs"
+                    >
+                      <Filter className="h-3 w-3 mr-1" />
+                      TradieVA Strategy Sessions Only
+                    </Button>
+                    
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => autoMatchMutation.mutate(customer?.id!)}
+                      disabled={autoMatchMutation.isPending}
+                      className="text-xs"
+                    >
+                      <Zap className="h-3 w-3 mr-1" />
+                      {autoMatchMutation.isPending ? 'Matching...' : 'Auto-Match'}
+                    </Button>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
@@ -287,9 +352,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                         </div>
                       ))}
                     </div>
-                  ) : meetingLinks.length === 0 ? (
+                  ) : displayedMeetings.length === 0 ? (
                     <div className="p-6 text-center text-gray-500">
-                      <Calendar className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <Video className="h-8 w-8 mx-auto mb-2 opacity-50" />
                       <p className="text-sm">No meetings found</p>
                       <p className="text-xs">This customer hasn't been linked to any calls yet</p>
                       <div className="space-y-2 mt-3">
@@ -314,11 +379,11 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     </div>
                   ) : (
                     <div className="space-y-0">
-                      {meetingLinks.map((link, index) => (
+                      {displayedMeetings.map((link, index) => (
                         <div 
                           key={link.id}
                           className={`p-4 hover:bg-gray-50 transition-colors ${
-                            index !== meetingLinks.length - 1 ? 'border-b' : ''
+                            index !== displayedMeetings.length - 1 ? 'border-b' : ''
                           }`}
                         >
                           <div className="flex items-start justify-between mb-2">
