@@ -46,9 +46,15 @@ export default function AutoMatchPage() {
 
   // Auto-match mutation
   const autoMatchMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest('/api/ghl/auto-match-meetings', { method: 'POST' });
-      return response;
+    mutationFn: async (): Promise<MatchingResult> => {
+      const response = await fetch('/api/ghl/auto-match-meetings', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to run auto-match');
+      }
+      return response.json();
     },
     onSuccess: (data: MatchingResult) => {
       setLastMatchResult(data);
