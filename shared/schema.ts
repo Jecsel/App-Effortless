@@ -210,6 +210,133 @@ export const analysesRelations = relations(analyses, ({ one }) => ({
   }),
 }));
 
+// GHL Integration Tables
+export const ghlContacts = pgTable('ghl_contacts', {
+  id: serial('id').primaryKey(),
+  ghlContactId: text('ghl_contact_id').unique().notNull(),
+  email: text('email').unique(),
+  phone: text('phone'),
+  firstName: text('first_name'),
+  lastName: text('last_name'),
+  companyName: text('company_name'),
+  source: text('source'),
+  tags: text('tags').array(),
+  customFields: json('custom_fields'),
+  locationId: text('location_id'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const ghlOpportunities = pgTable('ghl_opportunities', {
+  id: serial('id').primaryKey(),
+  ghlOpportunityId: text('ghl_opportunity_id').unique().notNull(),
+  contactId: integer('contact_id').references(() => ghlContacts.id),
+  pipelineId: text('pipeline_id'),
+  pipelineStageId: text('pipeline_stage_id'),
+  name: text('name').notNull(),
+  monetaryValue: integer('monetary_value'), // in cents
+  status: text('status'),
+  source: text('source'),
+  assignedTo: text('assigned_to'),
+  expectedCloseDate: timestamp('expected_close_date'),
+  customFields: json('custom_fields'),
+  locationId: text('location_id'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const meetingClientLinks = pgTable('meeting_client_links', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
+  ghlContactId: integer('ghl_contact_id').references(() => ghlContacts.id).notNull(),
+  relationshipType: text('relationship_type').notNull(), // 'primary', 'participant', 'decision_maker'
+  confidenceScore: integer('confidence_score').notNull(), // 0-100
+  matchMethod: text('match_method').notNull(), // 'email', 'phone', 'name', 'manual'
+  verifiedByUser: boolean('verified_by_user').default(false),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const meetingOpportunityLinks = pgTable('meeting_opportunity_links', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
+  ghlOpportunityId: integer('ghl_opportunity_id').references(() => ghlOpportunities.id).notNull(),
+  meetingStage: text('meeting_stage').notNull(), // 'discovery', 'demo', 'negotiation', 'closing', 'follow_up'
+  impactType: text('impact_type'), // 'positive', 'neutral', 'negative'
+  outcomeNotes: text('outcome_notes'),
+  nextSteps: text('next_steps'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// Create insert schemas for GHL tables
+export const insertGhlContactSchema = createInsertSchema(ghlContacts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertGhlOpportunitySchema = createInsertSchema(ghlOpportunities).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMeetingClientLinkSchema = createInsertSchema(meetingClientLinks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertMeetingOpportunityLinkSchema = createInsertSchema(meetingOpportunityLinks).omit({
+  id: true,
+  createdAt: true,
+});
+
+// GHL Relations
+export const ghlContactsRelations = relations(ghlContacts, ({ many }) => ({
+  opportunities: many(ghlOpportunities),
+  meetingLinks: many(meetingClientLinks),
+}));
+
+export const ghlOpportunitiesRelations = relations(ghlOpportunities, ({ one, many }) => ({
+  contact: one(ghlContacts, {
+    fields: [ghlOpportunities.contactId],
+    references: [ghlContacts.id],
+  }),
+  meetingLinks: many(meetingOpportunityLinks),
+}));
+
+export const meetingClientLinksRelations = relations(meetingClientLinks, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [meetingClientLinks.meetingId],
+    references: [meetings.id],
+  }),
+  contact: one(ghlContacts, {
+    fields: [meetingClientLinks.ghlContactId],
+    references: [ghlContacts.id],
+  }),
+}));
+
+export const meetingOpportunityLinksRelations = relations(meetingOpportunityLinks, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [meetingOpportunityLinks.meetingId],
+    references: [meetings.id],
+  }),
+  opportunity: one(ghlOpportunities, {
+    fields: [meetingOpportunityLinks.ghlOpportunityId],
+    references: [ghlOpportunities.id],
+  }),
+}));
+
+// Type definitions
+export type GhlContact = typeof ghlContacts.$inferSelect;
+export type GhlOpportunity = typeof ghlOpportunities.$inferSelect;
+export type MeetingClientLink = typeof meetingClientLinks.$inferSelect;
+export type MeetingOpportunityLink = typeof meetingOpportunityLinks.$inferSelect;
+
+export type InsertGhlContact = z.infer<typeof insertGhlContactSchema>;
+export type InsertGhlOpportunity = z.infer<typeof insertGhlOpportunitySchema>;
+export type InsertMeetingClientLink = z.infer<typeof insertMeetingClientLinkSchema>;
+export type InsertMeetingOpportunityLink = z.infer<typeof insertMeetingOpportunityLinkSchema>;
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertZoomCredentials = z.infer<typeof insertZoomCredentialsSchema>;

@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Users, Building2, Download, RefreshCw, Calendar, CheckCircle, FileText, Clock, PlayCircle } from "lucide-react";
+import { GHLIntegration } from "./ghl-integration";
 
 interface AccountUser {
   id: number;
@@ -132,7 +133,7 @@ export function AccountAdmin() {
     },
   });
 
-  const users: AccountUser[] = usersData?.users || [];
+  const users = usersData?.users || [];
 
   // Simulate progress updates during sync
   useEffect(() => {
@@ -477,6 +478,9 @@ export function AccountAdmin() {
           )}
         </CardContent>
       </Card>
+
+      {/* GHL Integration Section */}
+      <GHLIntegration />
     </div>
   );
 }

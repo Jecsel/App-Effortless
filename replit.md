@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth with credentials securely stored in Replit Secrets for enhanced security. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data. **Transcript access confirmed** - VTT transcript files are available via recording files endpoint using existing `recording:read:admin` scope.
+**Current Status**: Comprehensive analytics platform with full Zoom account-level integration and GoHighLevel CRM integration. Server-to-Server OAuth with secure credentials storage enables bulk operations across all organization users. **Advanced Features**: VTT transcript access confirmed, auto-matching between Zoom meetings and GHL contacts via email, real-time sync progress tracking, and comprehensive CRM pipeline integration.
 
 ## User Preferences
 
@@ -52,6 +52,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 - **Transcript Processing**: Downloads VTT transcript files from recording files array, supports WEBVTT format parsing
 - **Credential Management**: Secure credential storage via Replit Secrets (ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET)
 - **Enhanced Features**: Attendee email addresses, join/leave times, and detailed participation data
+
+### GoHighLevel CRM Integration
+- **Server-to-Server API Access**: Direct GHL API integration using secure access tokens stored in Secrets
+- **Contact & Opportunity Sync**: Automated synchronization of contacts and sales opportunities from GHL
+- **Auto-Matching Engine**: Intelligent email-based matching between Zoom meeting participants and GHL contacts
+- **Confidence Scoring**: 95% confidence for email matches, with relationship type classification
+- **Real-time Progress Tracking**: Live sync status with detailed progress indicators
+- **Meeting-Client Links**: Persistent connections between meetings and CRM contacts with verification options
 
 ### Analytics Engine
 - **Talk Time Analysis**: Calculates customer vs sales rep speaking ratios
