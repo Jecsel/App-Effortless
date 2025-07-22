@@ -12,11 +12,18 @@ export const users = pgTable("users", {
 export const zoomCredentials = pgTable("zoom_credentials", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
-  accountId: text("account_id").notNull(),
-  clientId: text("client_id").notNull(),
-  clientSecret: text("client_secret").notNull(),
+  // OAuth fields
+  zoomUserId: text("zoom_user_id"), // Zoom user ID from OAuth
+  zoomAccountId: text("zoom_account_id"), // Account ID from OAuth response
   accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
   tokenExpiry: timestamp("token_expiry"),
+  scope: text("scope"), // Granted scopes
+  // Legacy Server-to-Server fields (for backward compatibility)
+  accountId: text("account_id"),
+  clientId: text("client_id"),
+  clientSecret: text("client_secret"),
+  authType: text("auth_type").notNull().default("oauth"), // 'oauth' or 'server_to_server'
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -75,9 +82,36 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export const insertZoomCredentialsSchema = createInsertSchema(zoomCredentials).pick({
   userId: true,
+  zoomUserId: true,
+  zoomAccountId: true,
+  accessToken: true,
+  refreshToken: true,
+  tokenExpiry: true,
+  scope: true,
   accountId: true,
   clientId: true,
   clientSecret: true,
+  authType: true,
+});
+
+// Separate schemas for different auth types
+export const insertOAuthCredentialsSchema = createInsertSchema(zoomCredentials).pick({
+  userId: true,
+  zoomUserId: true,
+  zoomAccountId: true,
+  accessToken: true,
+  refreshToken: true,
+  tokenExpiry: true,
+  scope: true,
+  authType: true,
+});
+
+export const insertServerToServerCredentialsSchema = createInsertSchema(zoomCredentials).pick({
+  userId: true,
+  accountId: true,
+  clientId: true,
+  clientSecret: true,
+  authType: true,
 });
 
 export const insertMeetingSchema = createInsertSchema(meetings).pick({

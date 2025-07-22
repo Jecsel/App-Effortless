@@ -1,0 +1,146 @@
+interface ZoomOAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+interface ZoomTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  scope: string;
+}
+
+interface ZoomUserInfo {
+  id: string;
+  account_id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  type: number;
+}
+
+export class ZoomOAuthService {
+  private config: ZoomOAuthConfig;
+
+  constructor() {
+    this.config = {
+      clientId: process.env.ZOOM_CLIENT_ID || '',
+      clientSecret: process.env.ZOOM_CLIENT_SECRET || '',
+      redirectUri: process.env.ZOOM_REDIRECT_URI || `${process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS}` : 'http://localhost:5000'}/api/auth/zoom/callback`
+    };
+  }
+
+  /**
+   * Generate the OAuth authorization URL
+   */
+  getAuthUrl(state?: string): string {
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: this.config.clientId,
+      redirect_uri: this.config.redirectUri,
+      scope: 'user:read meeting:read recording:read',
+      state: state || '',
+    });
+
+    return `https://zoom.us/oauth/authorize?${params.toString()}`;
+  }
+
+  /**
+   * Exchange authorization code for access token
+   */
+  async exchangeCodeForTokens(code: string): Promise<ZoomTokenResponse> {
+    const response = await fetch('https://zoom.us/oauth/token', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: this.config.redirectUri,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Token exchange failed: ${error}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * Refresh an expired access token
+   */
+  async refreshAccessToken(refreshToken: string): Promise<ZoomTokenResponse> {
+    const response = await fetch('https://zoom.us/oauth/token', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Token refresh failed: ${error}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * Get user information using access token
+   */
+  async getUserInfo(accessToken: string): Promise<ZoomUserInfo> {
+    const response = await fetch('https://api.zoom.us/v2/users/me', {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Failed to get user info: ${error}`);
+    }
+
+    return response.json();
+  }
+
+  /**
+   * Revoke access token (for logout/disconnect)
+   */
+  async revokeToken(accessToken: string): Promise<void> {
+    const response = await fetch('https://zoom.us/oauth/revoke', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        token: accessToken,
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.text();
+      throw new Error(`Token revocation failed: ${error}`);
+    }
+  }
+
+  /**
+   * Check if tokens are configured
+   */
+  isConfigured(): boolean {
+    return !!(this.config.clientId && this.config.clientSecret);
+  }
+}
+
+export const zoomOAuth = new ZoomOAuthService();

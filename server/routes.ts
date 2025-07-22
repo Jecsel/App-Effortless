@@ -3,8 +3,9 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
-import { insertZoomCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
+import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
+import { zoomOAuth } from "./services/zoomOAuth";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication endpoints
@@ -66,10 +67,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Zoom credentials endpoints
+  // Zoom OAuth endpoints
+  app.get("/api/auth/zoom/connect", requireAuth, (req: any, res) => {
+    if (!zoomOAuth.isConfigured()) {
+      return res.status(500).json({ 
+        message: "OAuth not configured. Please set ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET environment variables." 
+      });
+    }
+
+    const state = `user_${req.user.id}_${Date.now()}`; // Include user ID in state
+    const authUrl = zoomOAuth.getAuthUrl(state);
+    res.json({ authUrl, state });
+  });
+
+  app.get("/api/auth/zoom/callback", async (req, res) => {
+    try {
+      const { code, state, error } = req.query;
+
+      if (error) {
+        return res.redirect(`/?error=oauth_denied&message=${encodeURIComponent(error as string)}`);
+      }
+
+      if (!code || !state) {
+        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Missing authorization code or state')}`);
+      }
+
+      // Extract user ID from state
+      const stateMatch = (state as string).match(/^user_(\d+)_/);
+      if (!stateMatch) {
+        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Invalid state parameter')}`);
+      }
+
+      const userId = parseInt(stateMatch[1]);
+      
+      // Exchange code for tokens
+      const tokenData = await zoomOAuth.exchangeCodeForTokens(code as string);
+      
+      // Get user info
+      const userInfo = await zoomOAuth.getUserInfo(tokenData.access_token);
+      
+      // Store OAuth credentials
+      const credentials = {
+        userId,
+        zoomUserId: userInfo.id,
+        zoomAccountId: userInfo.account_id,
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token,
+        tokenExpiry: new Date(Date.now() + tokenData.expires_in * 1000),
+        scope: tokenData.scope,
+        authType: 'oauth' as const,
+      };
+
+      // Check if credentials already exist for this user
+      const existing = await storage.getZoomCredentials(userId);
+      if (existing) {
+        await storage.updateZoomCredentials(userId, credentials);
+      } else {
+        await storage.createZoomCredentials(credentials);
+      }
+
+      res.redirect(`/?success=zoom_connected&message=${encodeURIComponent('Zoom account connected successfully')}`);
+    } catch (error) {
+      console.error('OAuth callback error:', error);
+      res.redirect(`/?error=oauth_error&message=${encodeURIComponent(error instanceof Error ? error.message : 'OAuth failed')}`);
+    }
+  });
+
+  app.post("/api/auth/zoom/disconnect", requireAuth, async (req: any, res) => {
+    try {
+      const credentials = await storage.getZoomCredentials(req.user.id);
+      
+      if (!credentials) {
+        return res.status(404).json({ message: "No Zoom connection found" });
+      }
+
+      // Revoke the token if it's OAuth
+      if (credentials.authType === 'oauth' && credentials.accessToken) {
+        try {
+          await zoomOAuth.revokeToken(credentials.accessToken);
+        } catch (error) {
+          console.warn('Failed to revoke token:', error);
+          // Continue with local cleanup even if revocation fails
+        }
+      }
+
+      // Remove credentials from database
+      await storage.deleteZoomCredentials(req.user.id);
+      
+      res.json({ message: "Zoom account disconnected successfully" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to disconnect Zoom account" });
+    }
+  });
+
+  // Zoom credentials endpoints (legacy Server-to-Server)
   app.post("/api/zoom/credentials", requireAuth, async (req: any, res) => {
     try {
-      const validation = insertZoomCredentialsSchema.safeParse(req.body);
+      const validation = insertServerToServerCredentialsSchema.safeParse({
+        ...req.body,
+        authType: 'server_to_server'
+      });
       if (!validation.success) {
         return res.status(400).json({ message: "Invalid credentials data" });
       }
@@ -80,7 +177,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const accessToken = await zoomService.getAccessToken(accountId, clientId, clientSecret);
         
         // Save credentials with access token for the authenticated user
-        const credentialsData = { ...validation.data, userId: req.user.id };
+        const credentialsData = { 
+          ...validation.data, 
+          userId: req.user.id,
+          authType: 'server_to_server' as const
+        };
         const credentials = await storage.createZoomCredentials(credentialsData);
         await storage.updateZoomCredentials(req.user.id, {
           accessToken,

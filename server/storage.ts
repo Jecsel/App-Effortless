@@ -28,6 +28,7 @@ export interface IStorage {
   getZoomCredentials(userId: number): Promise<ZoomCredentials | undefined>;
   createZoomCredentials(credentials: InsertZoomCredentials): Promise<ZoomCredentials>;
   updateZoomCredentials(userId: number, credentials: Partial<ZoomCredentials>): Promise<ZoomCredentials | undefined>;
+  deleteZoomCredentials(userId: number): Promise<void>;
 
   // Meeting methods
   getMeetings(userId: number): Promise<Meeting[]>;
@@ -85,6 +86,12 @@ export class DatabaseStorage implements IStorage {
       .where(eq(zoomCredentials.userId, userId))
       .returning();
     return updated || undefined;
+  }
+
+  async deleteZoomCredentials(userId: number): Promise<void> {
+    await db
+      .delete(zoomCredentials)
+      .where(eq(zoomCredentials.userId, userId));
   }
 
   async getMeetings(userId: number): Promise<Meeting[]> {

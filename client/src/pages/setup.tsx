@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, RefreshCw, Settings, ExternalLink } from "lucide-react";
+import { CheckCircle, RefreshCw, Settings, ExternalLink, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import LoadingOverlay from "@/components/loading-overlay";
 import ErrorToast from "@/components/error-toast";
+import ZoomOAuthConnect from "@/components/zoom-oauth-connect";
 
 export default function Setup() {
   const [credentials, setCredentials] = useState({
@@ -21,6 +22,32 @@ export default function Setup() {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Handle OAuth callback messages
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const success = urlParams.get('success');
+    const error = urlParams.get('error');
+    const message = urlParams.get('message');
+
+    if (success === 'zoom_connected') {
+      toast({
+        title: "Success",
+        description: decodeURIComponent(message || 'Zoom account connected successfully'),
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/zoom/credentials'] });
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (error) {
+      toast({
+        variant: "destructive",
+        title: "Connection Error",
+        description: decodeURIComponent(message || 'Failed to connect Zoom account'),
+      });
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [toast, queryClient]);
 
   const { data: existingCredentials, isLoading } = useQuery({
     queryKey: ['/api/zoom/credentials'],
@@ -114,15 +141,18 @@ export default function Setup() {
         <p className="text-gray-600">Configure your Zoom integration to start analyzing meetings</p>
       </div>
 
-      {/* Zoom Integration Setup */}
+      {/* OAuth Zoom Integration */}
+      <ZoomOAuthConnect />
+
+      {/* Legacy Server-to-Server Setup (collapsed by default) */}
       <Card>
         <CardHeader>
           <div className="flex items-center space-x-2">
-            <Settings className="h-5 w-5 text-primary" />
-            <CardTitle>Zoom API Configuration</CardTitle>
+            <Settings className="h-5 w-5 text-gray-500" />
+            <CardTitle className="text-gray-700">Manual Configuration</CardTitle>
           </div>
           <CardDescription>
-            Connect your Zoom account to retrieve meeting transcripts and analytics
+            Advanced setup using Server-to-Server OAuth (for developers only)
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
