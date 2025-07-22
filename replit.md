@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with PostgreSQL database and sample data for demonstration. The Zoom integration is live and ready for testing with proper API credentials and scopes.
+**Current Status**: Application is fully functional with PostgreSQL database and sample data for demonstration. The Zoom integration is configured with OAuth flow, enhanced participant email retrieval, and improved setup page status display. Ready for testing once Zoom app redirect URI is properly configured.
 
 ## User Preferences
 
@@ -47,9 +47,10 @@ The application uses a well-structured PostgreSQL schema with the following main
 - **Analyses**: Processed analytics results including sentiment and keywords
 
 ### Zoom Integration
-- **OAuth Flow**: Server-to-server OAuth with Zoom for API access
-- **Meeting Sync**: Automated fetching of meeting recordings and transcripts
+- **OAuth Flow**: User OAuth authentication with enhanced redirect URI configuration
+- **Meeting Sync**: Automated fetching of meeting recordings and transcripts with participant email retrieval
 - **Credential Management**: Secure storage and refresh of Zoom API tokens
+- **Enhanced Features**: Attendee email addresses, join/leave times, and detailed participation data
 
 ### Analytics Engine
 - **Talk Time Analysis**: Calculates customer vs sales rep speaking ratios
