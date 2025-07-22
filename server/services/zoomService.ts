@@ -143,46 +143,45 @@ export class ZoomService {
     
     // Handle WEBVTT format from Zoom
     if (transcriptText.includes('WEBVTT')) {
-      // Split into numbered sections
-      const sections = transcriptText.split(/\r?\n\r?\n/).filter(section => section.trim());
+      // Split into sections by double line breaks
+      const sections = transcriptText.split(/\r?\n\r?\n/);
       
       for (const section of sections) {
         const lines = section.split(/\r?\n/).filter(line => line.trim());
         
-        // Skip if no lines or just WEBVTT header
-        if (lines.length === 0 || lines[0] === 'WEBVTT') continue;
+        // Skip empty sections or WEBVTT header
+        if (lines.length < 3 || lines[0] === 'WEBVTT') continue;
         
-        let timestampLine = '';
-        let speakerTextLine = '';
+        // Expected format:
+        // Line 0: sequence number (1, 2, 3, etc.)
+        // Line 1: timestamp (00:01:31.780 --> 00:01:32.860)
+        // Line 2: speaker and text (Kit Sumabat: Hello!)
         
-        // Find timestamp and speaker lines
-        for (const line of lines) {
-          if (line.includes('-->')) {
-            timestampLine = line;
-          } else if (line.includes(':') && !line.match(/^\d+$/) && !line.includes('-->')) {
-            speakerTextLine = line;
-            break; // Take the first speaker line found
-          }
-        }
-        
-        if (timestampLine && speakerTextLine) {
-          // Extract timestamp (take start time)
-          const startTime = timestampLine.split('-->')[0].trim();
-          const timeMatch = startTime.match(/(\d{2}:\d{2}:\d{2})/);
-          const timestamp = timeMatch ? timeMatch[1] : startTime;
+        if (lines.length >= 3) {
+          const sequenceNumber = lines[0].trim();
+          const timestampLine = lines[1].trim();
+          const speakerTextLine = lines[2].trim();
           
-          // Extract speaker and text
-          const colonIndex = speakerTextLine.indexOf(':');
-          if (colonIndex > 0) {
-            const speaker = speakerTextLine.substring(0, colonIndex).trim();
-            const text = speakerTextLine.substring(colonIndex + 1).trim();
+          // Validate this looks like a proper transcript section
+          if (sequenceNumber.match(/^\d+$/) && timestampLine.includes('-->') && speakerTextLine.includes(':')) {
+            // Extract timestamp (take start time)
+            const startTime = timestampLine.split('-->')[0].trim();
+            const timeMatch = startTime.match(/(\d{2}:\d{2}:\d{2})/);
+            const timestamp = timeMatch ? timeMatch[1] : startTime;
             
-            if (speaker && text) {
-              parsed.push({
-                speaker,
-                text,
-                timestamp,
-              });
+            // Extract speaker and text
+            const colonIndex = speakerTextLine.indexOf(':');
+            if (colonIndex > 0) {
+              const speaker = speakerTextLine.substring(0, colonIndex).trim();
+              const text = speakerTextLine.substring(colonIndex + 1).trim();
+              
+              if (speaker && text) {
+                parsed.push({
+                  speaker,
+                  text,
+                  timestamp,
+                });
+              }
             }
           }
         }
