@@ -36,6 +36,7 @@ export class ZoomOAuthService {
    * Generate the OAuth authorization URL
    */
   getAuthUrl(state?: string): string {
+    console.log('Using redirect URI:', this.config.redirectUri);
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: this.config.clientId,
@@ -44,7 +45,9 @@ export class ZoomOAuthService {
       state: state || '',
     });
 
-    return `https://zoom.us/oauth/authorize?${params.toString()}`;
+    const authUrl = `https://zoom.us/oauth/authorize?${params.toString()}`;
+    console.log('Generated auth URL:', authUrl);
+    return authUrl;
   }
 
   /**
