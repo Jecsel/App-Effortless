@@ -1,253 +1,265 @@
-// Comprehensive matching for all TradieVA Strategy Session meetings
-// This script will find and match all unmatched TradieVA meetings with GHL contacts
+#!/usr/bin/env tsx
 
-const { db } = require('./server/db/index.js');
-const { meetings, ghlContacts, meetingClientLinks } = require('./shared/schema.js');
-const { eq, sql, and, notInArray } = require('drizzle-orm');
+/**
+ * Comprehensive TradieVA Meeting Matching Script
+ * 
+ * This script identifies and matches all unlinked TradieVA meetings with GHL contacts
+ * using multiple strategies including title extraction, email matching, and phone matching.
+ */
 
-// Enhanced name extraction for TradieVA meetings
-function extractNamesFromTitle(title) {
-  const names = [];
+import { db } from './server/db.js';
+import { meetings, ghlContacts, meetingClientLinks } from './shared/schema.js';
+import { eq, and, notExists, sql, ilike, or } from 'drizzle-orm';
+
+class ComprehensiveTradieVAMatcher {
   
-  // Primary pattern: "TradieVA Strategy Session (...) - Name"
-  const tradiePattern = /TradieVA\s+Strategy\s+Session[^-]*-\s*(.+?)(?:\s*\(|$)/i;
-  const tradieMatch = tradiePattern.exec(title);
-  if (tradieMatch) {
-    const name = tradieMatch[1].trim();
-    if (name.length > 2) {
-      names.push(name);
+  /**
+   * Extract name from meeting title using enhanced patterns
+   */
+  extractNameFromTitle(title) {
+    // Remove common prefixes and suffixes
+    let cleanTitle = title
+      .replace(/^(TradieVA|BuildersVA|ContractorVA)\s*(Strategy Session|Follow Up|Kick|Email Implementation Call|Interview)\s*/i, '')
+      .replace(/\s*\((Video|Website|APB)\)\s*/gi, '')
+      .replace(/\s*-\s*/, '')
+      .trim();
+    
+    // Handle numbered sessions (e.g., "James Hearn 2")
+    cleanTitle = cleanTitle.replace(/\s+\d+\s*$/, '');
+    
+    // Extract names after dash or colon
+    const dashMatch = cleanTitle.match(/[-:]\s*(.+?)(\s*\(|$)/);
+    if (dashMatch && dashMatch[1]) {
+      return dashMatch[1].trim();
     }
+    
+    // If no dash, use the whole cleaned title
+    return cleanTitle.length > 0 ? cleanTitle : null;
   }
   
-  // Alternative pattern: "TradieVA Strategy Session with Name"
-  const withPattern = /TradieVA\s+Strategy\s+Session\s+with\s+(.+)/i;
-  const withMatch = withPattern.exec(title);
-  if (withMatch && !tradieMatch) {
-    const name = withMatch[1].trim();
-    if (name.length > 2) {
-      names.push(name);
-    }
-  }
-  
-  return names;
-}
-
-// Enhanced similarity calculation with compound name support
-function calculateSimilarity(extractedName, contactName) {
-  const normalize = str => str.toLowerCase()
-    .replace(/[^\w\s&]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  
-  const norm1 = normalize(extractedName);
-  const norm2 = normalize(contactName);
-  
-  // Exact match
-  if (norm1 === norm2) {
-    return 1.0;
-  }
-  
-  // Containment match (handles compound names)
-  if (norm1.includes(norm2) || norm2.includes(norm1)) {
-    return 0.9;
-  }
-  
-  // Word-level matching for complex names
-  const words1 = norm1.split(' ').filter(w => w.length > 1);
-  const words2 = norm2.split(' ').filter(w => w.length > 1);
-  
-  let matchingWords = 0;
-  for (const word1 of words1) {
-    for (const word2 of words2) {
-      if (word1 === word2) {
-        matchingWords++;
-        break;
+  /**
+   * Find contact by name with fuzzy matching
+   */
+  async findContactByNameFuzzy(extractedName) {
+    if (!extractedName || extractedName.length < 3) return null;
+    
+    const normalizedName = extractedName.toLowerCase().trim();
+    
+    // Strategy 1: Exact first + last name match
+    const nameParts = normalizedName.split(/\s+/);
+    if (nameParts.length >= 2) {
+      const firstName = nameParts[0];
+      const lastName = nameParts[nameParts.length - 1];
+      
+      let contacts = await db.select()
+        .from(ghlContacts)
+        .where(and(
+          ilike(ghlContacts.firstName, firstName),
+          ilike(ghlContacts.lastName, lastName)
+        ));
+      
+      if (contacts.length > 0) {
+        return { contact: contacts[0], confidence: 95, method: 'exact_name' };
       }
     }
+    
+    // Strategy 2: First name match with partial last name
+    if (nameParts.length >= 2) {
+      const firstName = nameParts[0];
+      const lastName = nameParts[nameParts.length - 1];
+      
+      let contacts = await db.select()
+        .from(ghlContacts)
+        .where(and(
+          ilike(ghlContacts.firstName, firstName),
+          ilike(ghlContacts.lastName, `${lastName}%`)
+        ));
+      
+      if (contacts.length > 0) {
+        return { contact: contacts[0], confidence: 85, method: 'partial_name' };
+      }
+    }
+    
+    // Strategy 3: Combined name search in firstName field
+    let contacts = await db.select()
+      .from(ghlContacts)
+      .where(ilike(ghlContacts.firstName, `%${normalizedName}%`));
+    
+    if (contacts.length > 0) {
+      return { contact: contacts[0], confidence: 75, method: 'combined_name' };
+    }
+    
+    // Strategy 4: Email contains name
+    if (nameParts.length >= 2) {
+      const firstName = nameParts[0];
+      const lastName = nameParts[nameParts.length - 1];
+      
+      contacts = await db.select()
+        .from(ghlContacts)
+        .where(or(
+          ilike(ghlContacts.email, `%${firstName}%`),
+          ilike(ghlContacts.email, `%${lastName}%`)
+        ));
+      
+      if (contacts.length > 0) {
+        return { contact: contacts[0], confidence: 70, method: 'email_name' };
+      }
+    }
+    
+    return null;
   }
   
-  const wordMatchRatio = matchingWords / Math.max(words1.length, words2.length);
-  return wordMatchRatio >= 0.7 ? wordMatchRatio * 0.8 : 0;
-}
-
-// Find best contact match for extracted name
-function findBestContactMatch(extractedName, contacts) {
-  let bestMatch = null;
-  let bestScore = 0;
-  
-  for (const contact of contacts) {
-    const fullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim();
-    if (!fullName) continue;
-    
-    const similarity = calculateSimilarity(extractedName, fullName);
-    if (similarity > bestScore && similarity >= 0.6) {
-      bestScore = similarity;
-      bestMatch = { contact, similarity };
+  /**
+   * Create meeting-client link
+   */
+  async createMeetingLink(meetingId, contactId, confidence, method) {
+    try {
+      await db.insert(meetingClientLinks).values({
+        meetingId,
+        ghlContactId: contactId,
+        relationshipType: 'participant',
+        confidenceScore: confidence,
+        matchMethod: method,
+        verifiedByUser: false
+      });
+      return true;
+    } catch (error) {
+      console.error(`Error creating link for meeting ${meetingId}:`, error.message);
+      return false;
     }
   }
   
-  return bestMatch;
-}
-
-const runComprehensiveMatching = async () => {
-  console.log('🎯 Starting Comprehensive TradieVA Meeting Matching');
-  console.log('='.repeat(60));
-  
-  try {
-    // Get all unmatched TradieVA meetings
-    const unmatchedMeetings = await db.select({
-      id: meetings.id,
-      title: meetings.title,
-      startTime: meetings.startTime
-    })
-    .from(meetings)
-    .where(and(
-      sql`${meetings.title} ILIKE '%TradieVA Strategy Session%'`,
-      sql`${meetings.id} NOT IN (SELECT meeting_id FROM meeting_client_links)`
-    ))
-    .orderBy(meetings.startTime);
+  /**
+   * Process all unlinked TradieVA meetings
+   */
+  async processUnlinkedMeetings() {
+    console.log('🔍 Starting comprehensive TradieVA meeting matching...\n');
     
-    console.log(`📋 Found ${unmatchedMeetings.length} unmatched TradieVA meetings`);
+    // Get all unlinked TradieVA meetings
+    const unlinkedMeetings = await db.select()
+      .from(meetings)
+      .where(and(
+        ilike(meetings.title, '%TradieVA%'),
+        notExists(
+          db.select()
+            .from(meetingClientLinks)
+            .where(eq(meetingClientLinks.meetingId, meetings.id))
+        )
+      ));
     
-    if (unmatchedMeetings.length === 0) {
-      console.log('✅ All TradieVA meetings are already matched!');
-      return;
-    }
+    console.log(`📊 Found ${unlinkedMeetings.length} unlinked TradieVA meetings`);
     
-    // Get all GHL contacts for matching
-    const allContacts = await db.select().from(ghlContacts);
-    console.log(`👥 Available contacts: ${allContacts.length}`);
-    
-    let matchesFound = 0;
-    let matchesMade = 0;
     const results = [];
+    let successCount = 0;
+    let highConfidenceCount = 0;
     
-    console.log('\n🔍 Processing meetings for matches...\n');
-    
-    for (const meeting of unmatchedMeetings) {
-      console.log(`📅 Meeting ${meeting.id}: "${meeting.title}"`);
+    for (const meeting of unlinkedMeetings) {
+      const extractedName = this.extractNameFromTitle(meeting.title);
       
-      // Extract names from title
-      const extractedNames = extractNamesFromTitle(meeting.title);
-      
-      if (extractedNames.length === 0) {
-        console.log(`  ❌ No names extracted`);
+      if (!extractedName) {
         results.push({
           meetingId: meeting.id,
           title: meeting.title,
-          status: 'no_names_extracted'
+          extractedName: 'N/A',
+          matchedContact: null,
+          confidence: 0,
+          method: 'no_extraction',
+          success: false
         });
         continue;
       }
       
-      console.log(`  🎯 Extracted names: ${JSON.stringify(extractedNames)}`);
+      console.log(`🔍 Processing: "${meeting.title}" → Extracted: "${extractedName}"`);
       
-      let bestOverallMatch = null;
-      let bestOverallScore = 0;
+      // Try to find matching contact
+      const match = await this.findContactByNameFuzzy(extractedName);
       
-      // Try each extracted name
-      for (const extractedName of extractedNames) {
-        const match = findBestContactMatch(extractedName, allContacts);
-        if (match && match.similarity > bestOverallScore) {
-          bestOverallMatch = match;
-          bestOverallScore = match.similarity;
-        }
-      }
-      
-      if (bestOverallMatch) {
-        const contact = bestOverallMatch.contact;
-        const confidence = Math.round(bestOverallMatch.similarity * 95);
+      if (match) {
+        const success = await this.createMeetingLink(
+          meeting.id,
+          match.contact.id,
+          match.confidence,
+          match.method
+        );
         
-        console.log(`  ✅ Match found: ${contact.firstName} ${contact.lastName} (${confidence}%)`);
-        console.log(`  📧 Email: ${contact.email || 'no email'}`);
-        
-        try {
-          // Insert the match
-          await db.insert(meetingClientLinks).values({
-            meetingId: meeting.id,
-            ghlContactId: contact.id,
-            relationshipType: 'participant',
-            confidenceScore: confidence,
-            matchMethod: 'title_direct',
-            verifiedByUser: false
-          });
+        if (success) {
+          successCount++;
+          if (match.confidence >= 85) {
+            highConfidenceCount++;
+          }
           
-          matchesMade++;
-          console.log(`  💾 Match saved to database`);
-          
-          results.push({
-            meetingId: meeting.id,
-            title: meeting.title,
-            contactName: `${contact.firstName} ${contact.lastName}`,
-            contactEmail: contact.email,
-            confidence: confidence,
-            status: 'matched'
-          });
-          
-        } catch (insertError) {
-          console.log(`  ❌ Failed to save match: ${insertError.message}`);
-          results.push({
-            meetingId: meeting.id,
-            title: meeting.title,
-            status: 'save_failed',
-            error: insertError.message
-          });
+          console.log(`✅ Matched: ${extractedName} → ${match.contact.firstName} ${match.contact.lastName} (${match.contact.email}) - ${match.confidence}% confidence`);
         }
         
-        matchesFound++;
-      } else {
-        console.log(`  ❌ No suitable match found (threshold: 60%)`);
         results.push({
           meetingId: meeting.id,
           title: meeting.title,
-          status: 'no_match_found'
+          extractedName,
+          matchedContact: match.contact,
+          confidence: match.confidence,
+          method: match.method,
+          success
+        });
+      } else {
+        console.log(`❌ No match found for: ${extractedName}`);
+        
+        results.push({
+          meetingId: meeting.id,
+          title: meeting.title,
+          extractedName,
+          matchedContact: null,
+          confidence: 0,
+          method: 'not_found',
+          success: false
         });
       }
       
-      console.log(''); // Blank line for readability
+      // Small delay to prevent overwhelming the system
+      if (results.length % 10 === 0) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
     }
     
-    // Summary report
-    console.log('🎯 COMPREHENSIVE MATCHING RESULTS');
-    console.log('='.repeat(40));
-    console.log(`📊 Meetings processed: ${unmatchedMeetings.length}`);
-    console.log(`🎯 Matches found: ${matchesFound}`);
-    console.log(`💾 Matches saved: ${matchesMade}`);
-    console.log(`📈 Success rate: ${Math.round((matchesMade / unmatchedMeetings.length) * 100)}%`);
+    // Summary
+    console.log('\n🎯 COMPREHENSIVE MATCHING RESULTS');
+    console.log('========================================');
+    console.log(`📊 Total processed: ${unlinkedMeetings.length}`);
+    console.log(`✅ Successfully matched: ${successCount}`);
+    console.log(`🎯 High confidence (85%+): ${highConfidenceCount}`);
+    console.log(`❌ No matches found: ${unlinkedMeetings.length - successCount}`);
+    console.log(`📈 Success rate: ${Math.round((successCount / unlinkedMeetings.length) * 100)}%`);
     
-    // Breakdown by status
-    const statusCounts = {};
-    results.forEach(result => {
-      statusCounts[result.status] = (statusCounts[result.status] || 0) + 1;
-    });
-    
-    console.log('\n📊 Status Breakdown:');
-    Object.entries(statusCounts).forEach(([status, count]) => {
-      console.log(`  ${status}: ${count}`);
-    });
-    
-    // Show successful matches
-    const successfulMatches = results.filter(r => r.status === 'matched');
-    if (successfulMatches.length > 0) {
-      console.log('\n✅ Successfully Matched Meetings:');
-      successfulMatches.forEach((match, i) => {
-        console.log(`  ${i + 1}. ${match.contactName} (${match.confidence}%) - ${match.title.substring(0, 50)}...`);
+    // Show failed matches for manual review
+    const failedMatches = results.filter(r => !r.success && r.extractedName !== 'N/A');
+    if (failedMatches.length > 0) {
+      console.log('\n❌ FAILED MATCHES (Manual Review Required):');
+      failedMatches.forEach(result => {
+        console.log(`   - "${result.extractedName}" from "${result.title}"`);
       });
     }
     
-    console.log('\n🏁 Comprehensive TradieVA matching completed!');
-    
-  } catch (error) {
-    console.error('💥 Matching failed:', error);
-    console.error('Stack trace:', error.stack);
+    return {
+      totalProcessed: unlinkedMeetings.length,
+      successCount,
+      highConfidenceCount,
+      failedCount: unlinkedMeetings.length - successCount,
+      results
+    };
   }
-};
+}
 
-// Run the matching
-runComprehensiveMatching().then(() => {
-  console.log('\n🎯 Script execution completed');
-  process.exit(0);
-}).catch(error => {
-  console.error('💥 Script failed:', error);
-  process.exit(1);
-});
+// Run the matching process
+async function main() {
+  try {
+    const matcher = new ComprehensiveTradieVAMatcher();
+    const results = await matcher.processUnlinkedMeetings();
+    
+    console.log('\n🏁 Comprehensive TradieVA matching completed!');
+    process.exit(0);
+  } catch (error) {
+    console.error('❌ Error during comprehensive matching:', error);
+    process.exit(1);
+  }
+}
+
+main();
