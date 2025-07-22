@@ -159,6 +159,60 @@ router.post('/auto-match-meetings', requireAuth, async (req, res) => {
   }
 });
 
+// Bulk auto-match specific meetings
+router.post('/bulk-match-meetings', requireAuth, async (req, res) => {
+  try {
+    const { meetingIds } = req.body;
+    
+    if (!Array.isArray(meetingIds) || meetingIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'meetingIds array is required and must not be empty'
+      });
+    }
+
+    console.log(`Starting bulk auto-match for ${meetingIds.length} meetings...`);
+    const { autoMatcher } = await import('../services/autoMatcher');
+    
+    const result = await autoMatcher.bulkMatchMeetings(meetingIds);
+    
+    const message = result.successfulMatches > 0 
+      ? `Bulk matching complete: ${result.successfulMatches} meetings linked to contacts (${result.totalProcessed} processed)`
+      : `Bulk matching complete: No new matches found (${result.totalProcessed} meetings processed)`;
+    
+    res.json({
+      success: true,
+      message,
+      ...result
+    });
+  } catch (error) {
+    console.error('Bulk matching error:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Bulk matching failed'
+    });
+  }
+});
+
+// Get matching statistics
+router.get('/matching-stats', requireAuth, async (req, res) => {
+  try {
+    const { autoMatcher } = await import('../services/autoMatcher');
+    const stats = await autoMatcher.getMatchingStats();
+    
+    res.json({
+      success: true,
+      stats
+    });
+  } catch (error) {
+    console.error('Error fetching matching stats:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to fetch matching statistics'
+    });
+  }
+});
+
 // Get meetings for a specific customer
 router.get('/customers/:id/meetings', async (req, res) => {
   try {

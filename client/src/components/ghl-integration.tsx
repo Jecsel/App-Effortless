@@ -196,13 +196,14 @@ export function GHLIntegration() {
       
       if (data.success) {
         toast({
-          title: "✅ Auto-matching Complete",
-          description: data.message,
+          title: "Auto-matching Complete",
+          description: `${data.successfulMatches} meetings matched (${data.highConfidenceMatches} high confidence, ${data.lowConfidenceMatches} medium confidence)`,
         });
         queryClient.invalidateQueries({ queryKey: ['/api/meetings'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/ghl/matching-stats'] });
       } else {
         toast({
-          title: "ℹ️ Auto-matching Info",
+          title: "Auto-matching Info",
           description: data.message,
         });
       }
@@ -210,11 +211,17 @@ export function GHLIntegration() {
     onError: (error) => {
       setSyncProgress(prev => ({ ...prev, isActive: false, status: 'error' }));
       toast({
-        title: "❌ Auto-matching Error",
+        title: "Auto-matching Error",
         description: error.message,
         variant: "destructive"
       });
     }
+  });
+
+  // Query matching statistics
+  const { data: matchingStats } = useQuery({
+    queryKey: ['/api/ghl/matching-stats'],
+    enabled: true,
   });
 
   // Query GHL contacts
@@ -229,8 +236,9 @@ export function GHLIntegration() {
     enabled: true,
   });
 
-  const contacts = (contactsData as any)?.contacts || [];
+  const contacts = (contactsData as any) || [];
   const opportunities = (opportunitiesData as any)?.opportunities || [];
+  const stats = (matchingStats as any)?.stats || null;
 
   return (
     <div className="space-y-6">
@@ -284,6 +292,54 @@ export function GHLIntegration() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Email Matching Statistics */}
+      {stats && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Link className="h-5 w-5" />
+              Email-Based Matching Statistics
+            </CardTitle>
+            <CardDescription>
+              Performance metrics for automatic participant-to-contact matching using email addresses.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <div className="text-2xl font-bold text-blue-600">{stats.totalMeetings}</div>
+                <div className="text-sm text-muted-foreground">Total Meetings</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold text-green-600">{stats.linkedMeetings}</div>
+                <div className="text-sm text-muted-foreground">Successfully Matched</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold text-amber-600">{stats.unlinkedMeetings}</div>
+                <div className="text-sm text-muted-foreground">Not Yet Matched</div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-2xl font-bold text-purple-600">{stats.averageConfidence}%</div>
+                <div className="text-sm text-muted-foreground">Avg Confidence</div>
+              </div>
+            </div>
+            
+            {stats.matchMethodBreakdown && Object.keys(stats.matchMethodBreakdown).length > 0 && (
+              <div className="mt-6">
+                <h4 className="text-sm font-medium mb-3">Matching Methods Used</h4>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(stats.matchMethodBreakdown).map(([method, count]) => (
+                    <Badge key={method} variant="outline" className="capitalize">
+                      {method}: {count}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Sync Operations */}
       <Card>
