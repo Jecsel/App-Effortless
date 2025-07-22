@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth for direct credential configuration without browser redirects. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data.
+**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth with credentials securely stored in Replit Secrets for enhanced security. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data.
 
 ## User Preferences
 
@@ -47,9 +47,9 @@ The application uses a well-structured PostgreSQL schema with the following main
 - **Analyses**: Processed analytics results including sentiment and keywords
 
 ### Zoom Integration
-- **OAuth Flow**: User OAuth authentication with enhanced redirect URI configuration
+- **Server-to-Server Authentication**: Direct API access using account-level credentials stored in Secrets
 - **Meeting Sync**: Automated fetching of meeting recordings and transcripts with participant email retrieval
-- **Credential Management**: Secure storage and refresh of Zoom API tokens
+- **Credential Management**: Secure credential storage via Replit Secrets (ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET)
 - **Enhanced Features**: Attendee email addresses, join/leave times, and detailed participation data
 
 ### Analytics Engine
@@ -107,7 +107,9 @@ The application uses a well-structured PostgreSQL schema with the following main
 ### Environment Configuration
 - `DATABASE_URL`: PostgreSQL connection string (required)
 - `NODE_ENV`: Environment setting (development/production)
-- Zoom API credentials stored securely in database per user
+- `ZOOM_ACCOUNT_ID`: Zoom account ID for server-to-server authentication
+- `ZOOM_CLIENT_ID`: Zoom app client ID for API access
+- `ZOOM_CLIENT_SECRET`: Zoom app client secret for secure authentication
 
 ### Hosting Considerations
 - Application designed for serverless deployment (Replit, Vercel, etc.)

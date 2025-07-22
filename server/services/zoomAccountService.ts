@@ -75,21 +75,33 @@ export class ZoomAccountService {
 
   async syncAccountUsers(userId: number): Promise<{ success: boolean; users: ZoomUser[]; message: string }> {
     try {
-      // Get account-level credentials (both OAuth account and server-to-server)
-      const credentials = await db
-        .select()
-        .from(zoomCredentials)
-        .where(and(
-          eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.isAccountAdmin, true)
-        ))
-        .limit(1);
-
-      if (!credentials.length || !credentials[0].accessToken) {
-        return { success: false, users: [], message: 'No account-level credentials found' };
+      // Get account-level credentials from environment secrets
+      const accountId = process.env.ZOOM_ACCOUNT_ID;
+      const clientId = process.env.ZOOM_CLIENT_ID;
+      const clientSecret = process.env.ZOOM_CLIENT_SECRET;
+      
+      if (!accountId || !clientId || !clientSecret) {
+        return { success: false, users: [], message: 'Zoom credentials not configured in Secrets' };
       }
 
-      const creds = credentials[0];
+      // Generate fresh access token using server-to-server OAuth
+      const tokenResponse = await fetch('https://zoom.us/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
+        },
+        body: `grant_type=account_credentials&account_id=${accountId}`
+      });
+
+      if (!tokenResponse.ok) {
+        const errorText = await tokenResponse.text();
+        console.error('Failed to get Zoom access token:', errorText);
+        return { success: false, users: [], message: 'Failed to authenticate with Zoom API' };
+      }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
       
       // Fetch all users from the Zoom account
       let allUsers: ZoomUser[] = [];
@@ -99,7 +111,7 @@ export class ZoomAccountService {
       while (hasMorePages) {
         const response: ZoomUsersResponse = await this.makeZoomRequest(
           `/users?status=active&page_size=300&page_number=${pageNumber}`,
-          creds.accessToken!
+          accessToken
         );
 
         allUsers = allUsers.concat(response.users);
@@ -108,11 +120,7 @@ export class ZoomAccountService {
         pageNumber++;
       }
 
-      // Store users in database  
-      const accountId = creds.accountId || creds.zoomAccountId;
-      if (!accountId) {
-        return { success: false, users: [], message: 'No account ID found in credentials' };
-      }
+      // Store users in database using the account ID from secrets
       
       for (const user of allUsers) {
         const userData: InsertZoomAccountUsers = {
@@ -180,25 +188,33 @@ export class ZoomAccountService {
 
   async syncAllUsersRecordings(userId: number, dateFrom?: string, dateTo?: string): Promise<{ success: boolean; meetings: any[]; message: string }> {
     try {
-      // Get account-level credentials (both OAuth account and server-to-server)
-      const credentials = await db
-        .select()
-        .from(zoomCredentials)
-        .where(and(
-          eq(zoomCredentials.userId, userId),
-          eq(zoomCredentials.isAccountAdmin, true)
-        ))
-        .limit(1);
-
-      if (!credentials.length || !credentials[0].accessToken) {
-        return { success: false, meetings: [], message: 'No account-level credentials found' };
+      // Get account-level credentials from environment secrets
+      const accountId = process.env.ZOOM_ACCOUNT_ID;
+      const clientId = process.env.ZOOM_CLIENT_ID;
+      const clientSecret = process.env.ZOOM_CLIENT_SECRET;
+      
+      if (!accountId || !clientId || !clientSecret) {
+        return { success: false, meetings: [], message: 'Zoom credentials not configured in Secrets' };
       }
 
-      const creds = credentials[0];
-      const accountId = creds.accountId || creds.zoomAccountId;
-      if (!accountId) {
-        return { success: false, meetings: [], message: 'No account ID found in credentials' };
+      // Generate fresh access token using server-to-server OAuth
+      const tokenResponse = await fetch('https://zoom.us/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
+        },
+        body: `grant_type=account_credentials&account_id=${accountId}`
+      });
+
+      if (!tokenResponse.ok) {
+        const errorText = await tokenResponse.text();
+        console.error('Failed to get Zoom access token:', errorText);
+        return { success: false, meetings: [], message: 'Failed to authenticate with Zoom API' };
       }
+
+      const tokenData = await tokenResponse.json();
+      const accessToken = tokenData.access_token;
 
       // Get all users for this account
       const accountUsers = await db
@@ -223,7 +239,7 @@ export class ZoomAccountService {
           
           const response: ZoomRecordingsResponse = await this.makeZoomRequest(
             `/users/${user.zoomUserId}/recordings?from=${fromDate}&to=${toDate}&page_size=300`,
-            creds.accessToken!
+            accessToken
           );
 
           if (response.meetings && response.meetings.length > 0) {

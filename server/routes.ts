@@ -107,66 +107,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Zoom credentials endpoints (legacy Server-to-Server) - Admin only
-  app.post("/api/zoom/credentials", requireAuth, async (req: any, res) => {
+  // Zoom secrets status endpoint - Admin only
+  app.get("/api/zoom/secrets-status", requireAuth, async (req: any, res) => {
     try {
       // Check if user is authorized super admin
       const user = await storage.getUser(req.user.id);
       if (!user || user.username !== 'effortless@processperfect.com.au') {
         return res.status(403).json({
-          message: "Access denied. Server-to-server integration is restricted to authorized administrators only."
+          message: "Access denied. Only authorized administrators can check secrets status."
         });
       }
 
-      const validation = insertServerToServerCredentialsSchema.safeParse({
-        ...req.body,
-        authType: 'server_to_server',
-        isAccountAdmin: true
-      });
-      if (!validation.success) {
-        return res.status(400).json({ message: "Invalid credentials data" });
-      }
+      const status = {
+        accountId: !!process.env.ZOOM_ACCOUNT_ID,
+        clientId: !!process.env.ZOOM_CLIENT_ID,
+        clientSecret: !!process.env.ZOOM_CLIENT_SECRET,
+        configured: !!(process.env.ZOOM_ACCOUNT_ID && process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET)
+      };
 
-      // Test the credentials
-      const { accountId, clientId, clientSecret } = validation.data;
-      try {
-        const accessToken = await zoomService.getAccessToken(accountId, clientId, clientSecret);
-        
-        // Save credentials with access token for the authenticated user
-        const credentialsData = { 
-          ...validation.data, 
-          userId: req.user.id,
-          authType: 'server_to_server' as const
-        };
-        const credentials = await storage.createZoomCredentials(credentialsData);
-        await storage.updateZoomCredentials(req.user.id, {
-          accessToken,
-          tokenExpiry: new Date(Date.now() + 3600 * 1000), // 1 hour
-        });
-
-        res.json({ message: "Credentials saved and verified successfully" });
-      } catch (error) {
-        console.error('Zoom credentials test failed:', error);
-        res.status(400).json({ message: "Invalid Zoom credentials. Please check your Account ID, Client ID, and Client Secret." });
-      }
+      res.json(status);
     } catch (error) {
-      res.status(500).json({ message: "Failed to save credentials" });
-    }
-  });
-
-  app.get("/api/zoom/credentials", requireAuth, async (req: any, res) => {
-    try {
-      const credentials = await storage.getZoomCredentials(req.user.id);
-      
-      if (!credentials) {
-        return res.status(404).json({ message: "Credentials not found" });
-      }
-
-      // Don't expose sensitive data
-      const { clientSecret, accessToken, ...safeCredentials } = credentials;
-      res.json(safeCredentials);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to get credentials" });
+      res.status(500).json({ message: "Failed to check secrets status" });
     }
   });
 
