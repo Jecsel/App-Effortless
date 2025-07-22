@@ -404,16 +404,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = parseInt(req.params.userId);
       const meetings = await storage.getMeetings(userId);
       
+      // Enhance meetings with transcript and analysis status
+      const enhancedMeetings = await Promise.all(
+        meetings.map(async (meeting) => {
+          const transcript = await storage.getTranscriptByMeetingId(meeting.id);
+          const salesAnalysis = await storage.getSalesAnalysisByMeetingId(meeting.id);
+          
+          return {
+            ...meeting,
+            hasTranscript: !!(transcript && transcript.rawText && transcript.rawText.length > 1000),
+            hasAnalysis: !!salesAnalysis
+          };
+        })
+      );
+      
       // Apply search filter if provided
       const { search } = req.query;
       if (search && typeof search === 'string') {
-        const filteredMeetings = meetings.filter(meeting => 
+        const filteredMeetings = enhancedMeetings.filter(meeting => 
           meeting.title.toLowerCase().includes(search.toLowerCase())
         );
         return res.json(filteredMeetings);
       }
       
-      res.json(meetings);
+      res.json(enhancedMeetings);
     } catch (error) {
       res.status(500).json({ message: "Failed to get meetings" });
     }

@@ -4,6 +4,7 @@ import {
   meetings, 
   transcripts, 
   analyses,
+  salesAnalyses,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -45,6 +46,9 @@ export interface IStorage {
   getAnalysisByMeetingId(meetingId: number): Promise<Analysis | undefined>;
   createAnalysis(analysis: InsertAnalysis): Promise<Analysis>;
   getAnalysesByUserId(userId: number): Promise<Analysis[]>;
+  
+  // Sales Analysis methods
+  getSalesAnalysisByMeetingId(meetingId: number): Promise<any | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -145,6 +149,11 @@ export class DatabaseStorage implements IStorage {
 
   async getAnalysisByMeetingId(meetingId: number): Promise<Analysis | undefined> {
     const [analysis] = await db.select().from(analyses).where(eq(analyses.meetingId, meetingId));
+    return analysis || undefined;
+  }
+
+  async getSalesAnalysisByMeetingId(meetingId: number): Promise<any | undefined> {
+    const [analysis] = await db.select().from(salesAnalyses).where(eq(salesAnalyses.meetingId, meetingId));
     return analysis || undefined;
   }
 
