@@ -164,6 +164,144 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test recording access for a specific meeting
+  app.post("/api/zoom/test-recording/:userId/:meetingId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const zoomMeetingId = req.params.meetingId;
+      
+      const credentials = await storage.getZoomCredentials(userId);
+      if (!credentials) {
+        return res.status(404).json({ message: "Zoom credentials not found" });
+      }
+
+      // Get fresh access token
+      let accessToken = credentials.accessToken;
+      if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        accessToken = await zoomService.getAccessToken(
+          credentials.accountId,
+          credentials.clientId,
+          credentials.clientSecret
+        );
+        await storage.updateZoomCredentials(userId, {
+          accessToken,
+          tokenExpiry: new Date(Date.now() + 3600 * 1000),
+        });
+      }
+
+      // Test recording access
+      try {
+        const recordings = await zoomService.getMeetingRecordings(accessToken, zoomMeetingId);
+        
+        const hasRecordings = recordings.recording_files && recordings.recording_files.length > 0;
+        const transcriptFile = recordings.recording_files?.find(
+          file => file.recording_type === 'transcript' || file.file_type === 'TRANSCRIPT'
+        );
+
+        res.json({
+          meetingId: zoomMeetingId,
+          hasRecordings,
+          recordingCount: recordings.recording_files?.length || 0,
+          hasTranscript: !!transcriptFile,
+          recordingFiles: recordings.recording_files?.map(file => ({
+            type: file.recording_type,
+            fileType: file.file_type,
+            hasDownloadUrl: !!file.download_url
+          })) || [],
+          message: hasRecordings 
+            ? (transcriptFile ? "Recording and transcript available" : "Recording available but no transcript")
+            : "No recordings found for this meeting"
+        });
+
+      } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : "Unknown error";
+        
+        if (errorMsg.includes("404")) {
+          res.json({
+            meetingId: zoomMeetingId,
+            hasRecordings: false,
+            message: "Meeting has no recordings",
+            error: "404 - No recordings found"
+          });
+        } else if (errorMsg.includes("4711")) {
+          res.status(400).json({
+            meetingId: zoomMeetingId,
+            message: "Missing recording access scope",
+            error: errorMsg,
+            troubleshooting: "Your Zoom App needs the 'recording:read:admin' scope to access meeting recordings and transcripts."
+          });
+        } else {
+          res.status(400).json({
+            meetingId: zoomMeetingId,
+            message: "Failed to access recordings",
+            error: errorMsg
+          });
+        }
+      }
+
+    } catch (error) {
+      res.status(500).json({ 
+        message: "Failed to test recording access", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
+  // Download and process transcript for a specific meeting
+  app.get("/api/zoom/download-transcript/:userId/:meetingId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const zoomMeetingId = req.params.meetingId;
+      
+      const credentials = await storage.getZoomCredentials(userId);
+      if (!credentials) {
+        return res.status(404).json({ message: "Zoom credentials not found" });
+      }
+
+      // Get fresh access token
+      let accessToken = credentials.accessToken;
+      if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        accessToken = await zoomService.getAccessToken(
+          credentials.accountId,
+          credentials.clientId,
+          credentials.clientSecret
+        );
+        await storage.updateZoomCredentials(userId, {
+          accessToken,
+          tokenExpiry: new Date(Date.now() + 3600 * 1000),
+        });
+      }
+
+      // Download transcript
+      const transcriptText = await zoomService.getTranscriptForMeeting(accessToken, zoomMeetingId);
+      
+      if (!transcriptText) {
+        return res.status(404).json({ 
+          message: "No transcript available for this meeting",
+          meetingId: zoomMeetingId 
+        });
+      }
+
+      // Parse transcript
+      const parsedTranscript = zoomService.parseTranscript(transcriptText);
+
+      res.json({
+        meetingId: zoomMeetingId,
+        rawText: transcriptText,
+        parsed: parsedTranscript,
+        wordCount: transcriptText.split(/\s+/).length,
+        speakerCount: new Set(parsedTranscript.map(entry => entry.speaker)).size,
+        success: true
+      });
+
+    } catch (error) {
+      res.status(500).json({ 
+        message: "Failed to download transcript", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
   // Meeting endpoints
   app.get("/api/meetings/:userId", async (req, res) => {
     try {

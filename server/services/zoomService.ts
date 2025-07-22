@@ -92,7 +92,9 @@ export class ZoomService {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to get meeting recordings: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error(`Zoom Recording API Error for meeting ${meetingId}: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get meeting recordings: ${response.statusText} - ${errorText}`);
     }
 
     return await response.json();
