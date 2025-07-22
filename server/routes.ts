@@ -28,7 +28,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         res.json({ message: "Credentials saved and verified successfully" });
       } catch (error) {
-        res.status(400).json({ message: "Invalid Zoom credentials" });
+        console.error('Zoom credentials test failed:', error);
+        res.status(400).json({ message: "Invalid Zoom credentials. Please check your Account ID, Client ID, and Client Secret." });
       }
     } catch (error) {
       res.status(500).json({ message: "Failed to save credentials" });

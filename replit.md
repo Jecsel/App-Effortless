@@ -4,6 +4,8 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
+**Current Status**: Application is fully functional with sample data for demonstration. Users can explore the interface, view analytics, and configure Zoom integration through the setup page.
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.

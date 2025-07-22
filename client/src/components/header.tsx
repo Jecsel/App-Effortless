@@ -19,28 +19,20 @@ export default function Header() {
               <div className="w-8 h-8 bg-primary rounded flex items-center justify-center">
                 <ChartScatter className="text-white w-4 h-4" />
               </div>
-              <h1 className="text-xl font-medium text-gray-900">ZoomScript ChartScatter</h1>
+              <h1 className="text-xl font-medium text-gray-900">SalesCall Analytics</h1>
             </div>
             <nav className="hidden md:flex space-x-8">
-              <Link href="/">
-                <a className={`${isActive('/') || isActive('/dashboard') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                  Dashboard
-                </a>
+              <Link href="/" className={`${isActive('/') || isActive('/dashboard') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Dashboard
               </Link>
-              <Link href="/meetings">
-                <a className={`${isActive('/meetings') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                  Meetings
-                </a>
+              <Link href="/meetings" className={`${isActive('/meetings') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Meetings
               </Link>
-              <Link href="/analytics">
-                <a className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                  ChartScatter
-                </a>
+              <Link href="/analytics" className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Analytics
               </Link>
-              <Link href="/setup">
-                <a className={`${isActive('/setup') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                  Setup
-                </a>
+              <Link href="/setup" className={`${isActive('/setup') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Setup
               </Link>
             </nav>
           </div>
