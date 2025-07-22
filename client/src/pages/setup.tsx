@@ -173,7 +173,135 @@ export default function Setup() {
       {/* OAuth Zoom Integration - Super Admin Only */}
       {isSuperAdmin && <ZoomOAuthConnect />}
 
+      {/* Manual Server-to-Server Configuration - Super Admin Only */}
+      {isSuperAdmin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings className="h-5 w-5" />
+              Manual Account-Level Configuration
+            </CardTitle>
+            <CardDescription>
+              Configure account-level access using Server-to-Server OAuth credentials for full organization control
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {existingCredentials && existingCredentials.authType === 'server_to_server' ? (
+              <div className="space-y-4">
+                <div className="flex items-center space-x-2 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <span className="text-green-800 font-medium">Account-level credentials configured</span>
+                  <Badge variant="secondary">Active</Badge>
+                </div>
+                
+                <div className="flex space-x-3">
+                  <Button 
+                    onClick={handleTestConnection}
+                    disabled={testConnectionMutation.isPending}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    {testConnectionMutation.isPending ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Testing...
+                      </>
+                    ) : (
+                      "Test Connection & Scopes"
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h4 className="font-medium text-blue-900 mb-2">Account-Level Setup Guide</h4>
+                  <ol className="text-sm text-blue-800 space-y-2">
+                    <li className="flex items-start">
+                      <span className="font-medium mr-2">1.</span>
+                      <div>
+                        Visit the <a href="https://marketplace.zoom.us/develop/create" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline inline-flex items-center">
+                          Zoom Marketplace <ExternalLink className="h-3 w-3 ml-1" />
+                        </a> and create a Server-to-Server OAuth app
+                      </div>
+                    </li>
+                    <li className="flex items-start">
+                      <span className="font-medium mr-2">2.</span>
+                      <div>
+                        <span>Add these <strong>account-level</strong> scopes to your app:</span>
+                        <div className="mt-1 space-x-1 flex flex-wrap gap-1">
+                          <code className="bg-blue-100 px-2 py-1 rounded text-xs">account:read</code>
+                          <code className="bg-blue-100 px-2 py-1 rounded text-xs">user:read:admin</code>
+                          <code className="bg-blue-100 px-2 py-1 rounded text-xs">meeting:read:admin</code>
+                          <code className="bg-blue-100 px-2 py-1 rounded text-xs">recording:read:admin</code>
+                          <code className="bg-blue-100 px-2 py-1 rounded text-xs">report:read:admin</code>
+                        </div>
+                      </div>
+                    </li>
+                    <li className="flex items-start">
+                      <span className="font-medium mr-2">3.</span>
+                      <span>Activate your app and copy your credentials below</span>
+                    </li>
+                  </ol>
+                </div>
 
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    <div>
+                      <Label htmlFor="accountId">Account ID</Label>
+                      <Input
+                        id="accountId"
+                        type="password"
+                        placeholder="Enter your Zoom Account ID"
+                        value={credentials.accountId}
+                        onChange={(e) => setCredentials(prev => ({ ...prev, accountId: e.target.value }))}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="clientId">Client ID</Label>
+                      <Input
+                        id="clientId"
+                        type="password"
+                        placeholder="Enter your Zoom Client ID"
+                        value={credentials.clientId}
+                        onChange={(e) => setCredentials(prev => ({ ...prev, clientId: e.target.value }))}
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="clientSecret">Client Secret</Label>
+                      <Input
+                        id="clientSecret"
+                        type="password"
+                        placeholder="Enter your Zoom Client Secret"
+                        value={credentials.clientSecret}
+                        onChange={(e) => setCredentials(prev => ({ ...prev, clientSecret: e.target.value }))}
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  
+                  <Button 
+                    type="submit" 
+                    className="w-full"
+                    disabled={saveCredentialsMutation.isPending}
+                  >
+                    {saveCredentialsMutation.isPending ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Testing Account-Level Connection...
+                      </>
+                    ) : (
+                      "Save & Test Account-Level Connection"
+                    )}
+                  </Button>
+                </form>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {isSuperAdmin && existingCredentials && (
         <>
