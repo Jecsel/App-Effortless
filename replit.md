@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with sample data for demonstration. Users can explore the interface, view analytics, and configure Zoom integration through the setup page.
+**Current Status**: Application is fully functional with PostgreSQL database and sample data for demonstration. The Zoom integration is live and ready for testing with proper API credentials and scopes.
 
 ## User Preferences
 
@@ -22,9 +22,10 @@ Preferred communication style: Simple, everyday language.
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript
 - **Database**: PostgreSQL with Drizzle ORM for type-safe database interactions
-- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **Database Provider**: Neon Database (serverless PostgreSQL) - **ACTIVE**
 - **Session Management**: Built-in session handling for user state
 - **API Design**: RESTful API endpoints with proper error handling
+- **Data Storage**: Persistent PostgreSQL database with automatic sample data seeding
 
 ### Project Structure
 ```

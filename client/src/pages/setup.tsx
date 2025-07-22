@@ -47,6 +47,22 @@ export default function Setup() {
     },
   });
 
+  const testConnectionMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/zoom/test/1');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Connection Test Successful",
+        description: data.message,
+      });
+    },
+    onError: (error: any) => {
+      setError(error.message || error.troubleshooting || "Failed to test connection");
+    },
+  });
+
   const syncMeetingsMutation = useMutation({
     mutationFn: async () => {
       const response = await apiRequest('POST', '/api/meetings/sync/1');
@@ -72,6 +88,14 @@ export default function Setup() {
       return;
     }
     saveCredentialsMutation.mutate(credentials);
+  };
+
+  const handleTestConnection = () => {
+    if (!existingCredentials) {
+      setError("Please configure Zoom credentials first");
+      return;
+    }
+    testConnectionMutation.mutate();
   };
 
   const handleSyncMeetings = () => {
@@ -106,10 +130,30 @@ export default function Setup() {
         </CardHeader>
         <CardContent className="space-y-6">
           {existingCredentials ? (
-            <div className="flex items-center space-x-2 p-4 bg-success/10 rounded-lg">
-              <CheckCircle className="h-5 w-5 text-success" />
-              <span className="text-success font-medium">Zoom account connected successfully</span>
-              <Badge variant="secondary">Active</Badge>
+            <div className="space-y-4">
+              <div className="flex items-center space-x-2 p-4 bg-success/10 rounded-lg">
+                <CheckCircle className="h-5 w-5 text-success" />
+                <span className="text-success font-medium">Zoom account connected successfully</span>
+                <Badge variant="secondary">Active</Badge>
+              </div>
+              
+              <div className="flex space-x-3">
+                <Button 
+                  onClick={handleTestConnection}
+                  disabled={testConnectionMutation.isPending}
+                  variant="outline"
+                  className="flex-1"
+                >
+                  {testConnectionMutation.isPending ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Testing...
+                    </>
+                  ) : (
+                    "Test Connection & Scopes"
+                  )}
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -126,7 +170,16 @@ export default function Setup() {
                   </li>
                   <li className="flex items-start">
                     <span className="font-medium mr-2">2.</span>
-                    <span>Add these scopes: <code className="bg-blue-100 px-1 rounded">meeting:read:admin</code>, <code className="bg-blue-100 px-1 rounded">recording:read:admin</code>, <code className="bg-blue-100 px-1 rounded">user:read:admin</code></span>
+                    <div>
+                      <span>Add these required scopes to your app:</span>
+                      <div className="mt-1 space-x-1">
+                        <code className="bg-blue-100 px-1 rounded text-xs">user:read:user:admin</code>
+                        <code className="bg-blue-100 px-1 rounded text-xs">user:read:user</code>
+                        <code className="bg-blue-100 px-1 rounded text-xs">meeting:read:list_meetings</code>
+                        <code className="bg-blue-100 px-1 rounded text-xs">meeting:read:list_meetings:admin</code>
+                        <code className="bg-blue-100 px-1 rounded text-xs">recording:read:admin</code>
+                      </div>
+                    </div>
                   </li>
                   <li className="flex items-start">
                     <span className="font-medium mr-2">3.</span>

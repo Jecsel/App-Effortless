@@ -48,7 +48,9 @@ export class ZoomService {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to get access token: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error(`Zoom OAuth Error: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get access token: ${response.statusText} - ${errorText}`);
     }
 
     const data: ZoomTokenResponse = await response.json();
@@ -72,7 +74,9 @@ export class ZoomService {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to get meetings: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error(`Zoom API Error: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get meetings: ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();

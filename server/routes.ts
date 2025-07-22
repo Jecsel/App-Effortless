@@ -53,6 +53,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test Zoom connection and scopes
+  app.post("/api/zoom/test/:userId", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const credentials = await storage.getZoomCredentials(userId);
+      
+      if (!credentials) {
+        return res.status(404).json({ message: "Zoom credentials not found" });
+      }
+
+      // Get a fresh access token
+      let accessToken;
+      try {
+        accessToken = await zoomService.getAccessToken(
+          credentials.accountId,
+          credentials.clientId,
+          credentials.clientSecret
+        );
+      } catch (error) {
+        return res.status(400).json({ 
+          message: "Failed to get access token", 
+          error: error instanceof Error ? error.message : "Unknown error",
+          troubleshooting: "Please verify your Account ID, Client ID, and Client Secret are correct."
+        });
+      }
+
+      // Test the token by calling the user profile endpoint
+      try {
+        const response = await fetch('https://api.zoom.us/v2/users/me', {
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          return res.status(400).json({ 
+            message: "Access token is invalid", 
+            error: errorText,
+            troubleshooting: "Please verify your Zoom App credentials and ensure the app is activated."
+          });
+        }
+
+        const userData = await response.json();
+
+        // Test meeting access specifically
+        const meetingResponse = await fetch('https://api.zoom.us/v2/users/me/meetings?type=past&page_size=1', {
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (!meetingResponse.ok) {
+          const meetingError = await meetingResponse.text();
+          let errorData;
+          try {
+            errorData = JSON.parse(meetingError);
+          } catch {
+            return res.status(400).json({ 
+              message: "Cannot access meetings", 
+              error: meetingError 
+            });
+          }
+          
+          if (errorData.code === 4711) {
+            return res.status(400).json({ 
+              message: "Missing required scopes for meeting access", 
+              error: errorData.message,
+              troubleshooting: "Your Zoom App needs the following scopes: 'meeting:read:list_meetings' and 'meeting:read:list_meetings:admin'. Please add these scopes in your Zoom Marketplace app configuration and reactivate the app."
+            });
+          }
+          
+          return res.status(400).json({ 
+            message: "Cannot access meetings", 
+            error: meetingError 
+          });
+        }
+
+        // Update stored credentials with fresh token
+        await storage.updateZoomCredentials(userId, {
+          accessToken,
+          tokenExpiry: new Date(Date.now() + 3600 * 1000),
+        });
+
+        res.json({ 
+          message: "Zoom connection successful!", 
+          user: {
+            email: userData.email,
+            display_name: userData.display_name,
+            account_id: userData.account_id
+          },
+          scopes_verified: true
+        });
+
+      } catch (error) {
+        res.status(500).json({ 
+          message: "Failed to test connection", 
+          error: error instanceof Error ? error.message : "Unknown error" 
+        });
+      }
+
+    } catch (error) {
+      res.status(500).json({ 
+        message: "Failed to test Zoom connection", 
+        error: error instanceof Error ? error.message : "Unknown error" 
+      });
+    }
+  });
+
   // Meeting endpoints
   app.get("/api/meetings/:userId", async (req, res) => {
     try {
