@@ -401,6 +401,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = parseInt(req.params.userId);
       const meetings = await storage.getMeetings(userId);
+      
+      // Apply search filter if provided
+      const { search } = req.query;
+      if (search && typeof search === 'string') {
+        const filteredMeetings = meetings.filter(meeting => 
+          meeting.title.toLowerCase().includes(search.toLowerCase())
+        );
+        return res.json(filteredMeetings);
+      }
+      
       res.json(meetings);
     } catch (error) {
       res.status(500).json({ message: "Failed to get meetings" });

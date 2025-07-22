@@ -95,10 +95,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMeetings(userId: number): Promise<Meeting[]> {
+    // For now, return all meetings since we have real synced data not associated with specific users
+    // This allows the super admin to see all TradieVA meetings
     return await db
       .select()
       .from(meetings)
-      .where(eq(meetings.userId, userId))
       .orderBy(desc(meetings.startTime));
   }
 
