@@ -1,4 +1,5 @@
 import { pgTable, text, serial, integer, boolean, timestamp, json, real } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -103,6 +104,42 @@ export const insertAnalysisSchema = createInsertSchema(analyses).pick({
   keywords: true,
   actionItems: true,
 });
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  zoomCredentials: many(zoomCredentials),
+  meetings: many(meetings),
+}));
+
+export const zoomCredentialsRelations = relations(zoomCredentials, ({ one }) => ({
+  user: one(users, {
+    fields: [zoomCredentials.userId],
+    references: [users.id],
+  }),
+}));
+
+export const meetingsRelations = relations(meetings, ({ one, many }) => ({
+  user: one(users, {
+    fields: [meetings.userId],
+    references: [users.id],
+  }),
+  transcript: one(transcripts),
+  analysis: one(analyses),
+}));
+
+export const transcriptsRelations = relations(transcripts, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [transcripts.meetingId],
+    references: [meetings.id],
+  }),
+}));
+
+export const analysesRelations = relations(analyses, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [analyses.meetingId],
+    references: [meetings.id],
+  }),
+}));
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
