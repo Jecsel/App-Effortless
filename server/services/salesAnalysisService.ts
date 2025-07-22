@@ -207,8 +207,21 @@ Only include information that is explicitly mentioned or can be reasonably infer
         throw new Error('Unexpected response type from Anthropic API');
       }
 
+      // Clean the response text to extract JSON
+      let jsonText = content.text;
+      
+      // Remove code block markers if present
+      if (jsonText.includes('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.includes('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+      }
+      
+      // Trim whitespace
+      jsonText = jsonText.trim();
+      
       // Parse the JSON response
-      const analysisResult = JSON.parse(content.text) as SalesAnalysisResult;
+      const analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
       
       // Validate the structure
       this.validateAnalysisResult(analysisResult);

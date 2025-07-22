@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2 } from 'lucide-react';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface SalesAnalysisResult {
   currentChallenges: {
@@ -58,6 +59,13 @@ interface SalesAnalysisModalProps {
   isTradieVA: boolean;
 }
 
+interface StreamingProgress {
+  step: string;
+  progress: number;
+  details?: string;
+  timestamp: string;
+}
+
 function ConfidenceScore({ score }: { score: number }) {
   const getColor = (score: number) => {
     if (score >= 80) return 'bg-green-500';
@@ -97,6 +105,8 @@ function KeyQuotes({ quotes }: { quotes: string[] }) {
 
 export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: SalesAnalysisModalProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
   const queryClient = useQueryClient();
 
   // Query for existing analysis
@@ -105,7 +115,77 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: Sale
     enabled: isOpen && isTradieVA,
   });
 
-  // Mutation to analyze meeting
+  // Function to start streaming analysis
+  const startStreamingAnalysis = () => {
+    setIsStreaming(true);
+    setStreamingProgress({ step: 'initializing', progress: 0, details: 'Starting analysis...', timestamp: new Date().toISOString() });
+
+    const eventSource = new EventSource(`/api/sales-analysis/meetings/${meetingId}/analyze-stream`);
+    
+    eventSource.onmessage = (event) => {
+      try {
+        const progress: StreamingProgress = JSON.parse(event.data);
+        setStreamingProgress(progress);
+      } catch (error) {
+        console.error('Error parsing streaming progress:', error);
+      }
+    };
+
+    eventSource.addEventListener('complete', (event) => {
+      try {
+        const result = JSON.parse(event.data);
+        console.log('Analysis complete:', result);
+        setIsStreaming(false);
+        setStreamingProgress(null);
+        
+        // Refresh the analysis query
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`] 
+        });
+        
+        eventSource.close();
+      } catch (error) {
+        console.error('Error processing completion:', error);
+        setIsStreaming(false);
+        eventSource.close();
+      }
+    });
+
+    eventSource.addEventListener('error', (event) => {
+      console.error('Streaming analysis error:', event);
+      try {
+        const errorData = JSON.parse(event.data);
+        setStreamingProgress({ 
+          step: 'error', 
+          progress: 0, 
+          details: errorData.message || 'Analysis failed',
+          timestamp: new Date().toISOString()
+        });
+      } catch (parseError) {
+        setStreamingProgress({ 
+          step: 'error', 
+          progress: 0, 
+          details: 'Analysis failed',
+          timestamp: new Date().toISOString()
+        });
+      }
+      setIsStreaming(false);
+      eventSource.close();
+    });
+
+    eventSource.onerror = () => {
+      setStreamingProgress({ 
+        step: 'error', 
+        progress: 0, 
+        details: 'Connection lost during analysis',
+        timestamp: new Date().toISOString()
+      });
+      setIsStreaming(false);
+      eventSource.close();
+    };
+  };
+
+  // Legacy mutation (fallback)
   const analyzeMutation = useMutation({
     mutationFn: () => apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
       method: 'POST'
@@ -127,7 +207,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: Sale
   }
 
   const handleAnalyze = () => {
-    analyzeMutation.mutate();
+    startStreamingAnalysis();
   };
 
   return (
@@ -147,20 +227,56 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA }: Sale
         </DialogHeader>
 
         <ScrollArea className="max-h-[70vh] pr-4">
+          {(isStreaming || streamingProgress) && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {streamingProgress?.step === 'error' ? (
+                    <AlertCircle className="w-5 h-5 text-red-500" />
+                  ) : streamingProgress?.step === 'complete' ? (
+                    <CheckCircle2 className="w-5 h-5 text-green-500" />
+                  ) : (
+                    <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
+                  )}
+                  AI Analysis Progress
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Progress 
+                  value={streamingProgress?.progress || 0} 
+                  className="w-full"
+                />
+                <div className="flex justify-between items-center text-sm">
+                  <span className="font-medium">
+                    {streamingProgress?.progress || 0}% Complete
+                  </span>
+                  <span className="text-gray-500">
+                    {streamingProgress?.step.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  </span>
+                </div>
+                {streamingProgress?.details && (
+                  <p className="text-sm text-gray-600 italic">
+                    {streamingProgress.details}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+          
           {isLoadingAnalysis ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin mr-2" />
               Loading analysis...
             </div>
-          ) : error ? (
+          ) : error || (!analysis && !isStreaming) ? (
             <div className="text-center py-8">
               <p className="text-gray-600 mb-4">No analysis available yet.</p>
               <Button 
                 onClick={handleAnalyze} 
-                disabled={analyzeMutation.isPending}
-                className="mr-2"
+                disabled={isStreaming || analyzeMutation.isPending}
+                className="mr-2 bg-primary hover:bg-primary-dark"
               >
-                {analyzeMutation.isPending ? (
+                {isStreaming ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
                     Analyzing...

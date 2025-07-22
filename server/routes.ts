@@ -8,6 +8,7 @@ import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, ins
 import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import salesAnalysisRoutes from "./routes/salesAnalysisRoutes";
+import { streamingAnalysisRoutes } from "./routes/streamingAnalysisRoutes";
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -662,6 +663,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register Sales Analysis routes  
   app.use('/api/sales-analysis', salesAnalysisRoutes);
+  app.use('/api/sales-analysis', streamingAnalysisRoutes);
 
   const httpServer = createServer(app);
   return httpServer;
