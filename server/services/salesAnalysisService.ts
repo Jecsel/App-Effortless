@@ -62,6 +62,12 @@ class SalesAnalysisService {
   private anthropic: Anthropic;
 
   constructor() {
+    if (!process.env.ANTHROPIC_API_KEY) {
+      console.error('ANTHROPIC_API_KEY is missing from environment variables');
+      throw new Error('ANTHROPIC_API_KEY is required');
+    }
+    
+    console.log('Initializing Anthropic API client...');
     this.anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
     });
@@ -192,6 +198,9 @@ Focus on:
 Only include information that is explicitly mentioned or can be reasonably inferred from the conversation. Use direct quotes from the transcript to support your analysis.`;
 
     try {
+      console.log('Calling Anthropic API with model:', DEFAULT_MODEL_STR);
+      console.log('Transcript length:', transcriptText.length, 'characters');
+      
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
         max_tokens: 4000,
@@ -202,10 +211,14 @@ Only include information that is explicitly mentioned or can be reasonably infer
         }]
       });
 
+      console.log('Anthropic API response received');
       const content = response.content[0];
       if (content.type !== 'text') {
         throw new Error('Unexpected response type from Anthropic API');
       }
+
+      console.log('Raw response length:', content.text.length);
+      console.log('Response preview:', content.text.substring(0, 500) + '...');
 
       // Clean the response text to extract JSON
       let jsonText = content.text;
@@ -220,8 +233,13 @@ Only include information that is explicitly mentioned or can be reasonably infer
       // Trim whitespace
       jsonText = jsonText.trim();
       
+      console.log('Cleaned JSON text length:', jsonText.length);
+      console.log('JSON preview:', jsonText.substring(0, 300) + '...');
+      
       // Parse the JSON response
       const analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
+      
+      console.log('Successfully parsed JSON response');
       
       // Validate the structure
       this.validateAnalysisResult(analysisResult);
@@ -230,6 +248,11 @@ Only include information that is explicitly mentioned or can be reasonably infer
       
     } catch (error) {
       console.error('Error in AI analysis:', error);
+      console.error('Error details:', {
+        message: error.message,
+        name: error.name,
+        stack: error.stack
+      });
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`AI analysis failed: ${errorMessage}`);
     }
