@@ -13,6 +13,7 @@ import { AccountPage } from "@/pages/account";
 import LoginPage from "@/pages/login";
 import Customers from "@/pages/customers";
 import AutoMatchPage from "@/pages/auto-match";
+import SharedAnalysisPage from "@/pages/shared-analysis";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -68,7 +69,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
-          <AppContent />
+          <Switch>
+            {/* Public route for shared analysis */}
+            <Route path="/share/:token" component={SharedAnalysisPage} />
+            {/* All other routes require authentication */}
+            <Route component={AppContent} />
+          </Switch>
           <Toaster />
         </AuthProvider>
       </TooltipProvider>

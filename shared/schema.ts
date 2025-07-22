@@ -72,6 +72,17 @@ export const transcripts = pgTable("transcripts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Magic links for sharing analysis
+export const analysisShareLinks = pgTable("analysis_share_links", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull(),
+  shareToken: text("share_token").notNull().unique(),
+  expiresAt: timestamp("expires_at"),
+  accessCount: integer("access_count").default(0),
+  lastAccessedAt: timestamp("last_accessed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const salesAnalyses = pgTable("sales_analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -407,3 +418,13 @@ export type InsertTranscript = z.infer<typeof insertTranscriptSchema>;
 export type Transcript = typeof transcripts.$inferSelect;
 export type InsertAnalysis = z.infer<typeof insertAnalysisSchema>;
 export type Analysis = typeof analyses.$inferSelect;
+
+// Analysis share link schemas
+export const insertAnalysisShareLinkSchema = createInsertSchema(analysisShareLinks).pick({
+  meetingId: true,
+  shareToken: true,
+  expiresAt: true,
+});
+
+export type InsertAnalysisShareLink = z.infer<typeof insertAnalysisShareLinkSchema>;
+export type AnalysisShareLink = typeof analysisShareLinks.$inferSelect;

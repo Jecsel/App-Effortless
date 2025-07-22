@@ -8,7 +8,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink } from 'lucide-react';
 import { EditAnalysisModal } from './edit-analysis-modal';
 
 interface SalesAnalysisResult {
@@ -110,13 +111,61 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [showShareDialog, setShowShareDialog] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   // Query for existing analysis
   const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
     enabled: isOpen && isTradieVA,
   });
+
+  // Mutation to create share link
+  const createShareLinkMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
+        method: 'POST',
+        body: { expiresInDays: 30 }
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      setShareUrl(data.shareUrl);
+      setShowShareDialog(true);
+      toast({
+        title: "Share link created",
+        description: "Analysis link is ready to share"
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create share link",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Function to copy share URL to clipboard
+  const copyShareUrl = async () => {
+    if (shareUrl) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: "Link copied",
+          description: "Share link copied to clipboard"
+        });
+      } catch (error) {
+        toast({
+          title: "Failed to copy",
+          description: "Please copy the link manually",
+          variant: "destructive"
+        });
+      }
+    }
+  };
 
   // Function to start streaming analysis
   const startStreamingAnalysis = () => {
@@ -320,13 +369,23 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                 <h3 className="text-lg font-semibold">Analysis Results</h3>
                 <div className="flex gap-2">
                   <Button
+                    onClick={() => createShareLinkMutation.mutate()}
+                    disabled={createShareLinkMutation.isPending}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
+                  </Button>
+                  <Button
                     onClick={() => setIsEditModalOpen(true)}
                     variant="outline"
                     size="sm"
                     className="flex items-center gap-2"
                   >
                     <Edit3 className="w-4 h-4" />
-                    Edit Analysis
+                    Edit
                   </Button>
                   <Button
                     onClick={handleAnalyze}
@@ -595,6 +654,63 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           }}
         />
       )}
+      
+      {/* Share Dialog */}
+      <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="w-5 h-5" />
+              Share Analysis
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Share this analysis with others using the link below. The link will expire in 30 days.
+            </p>
+            
+            {shareUrl && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 p-3 bg-gray-50 rounded border">
+                  <input
+                    type="text"
+                    value={shareUrl}
+                    readOnly
+                    className="flex-1 bg-transparent text-sm border-none outline-none"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={copyShareUrl}
+                    className="flex-shrink-0"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+                
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => window.open(shareUrl, '_blank')}
+                    className="flex-1"
+                  >
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    Open Link
+                  </Button>
+                  <Button
+                    onClick={copyShareUrl}
+                    className="flex-1"
+                  >
+                    <Copy className="w-4 h-4 mr-2" />
+                    Copy Link
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

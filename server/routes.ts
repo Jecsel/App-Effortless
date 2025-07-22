@@ -9,6 +9,7 @@ import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import salesAnalysisRoutes from "./routes/salesAnalysisRoutes";
 import { streamingAnalysisRoutes } from "./routes/streamingAnalysisRoutes";
+import shareAnalysisRoutes from "./routes/shareAnalysisRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 
 
@@ -679,6 +680,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register Sales Analysis routes  
   app.use('/api/sales-analysis', salesAnalysisRoutes);
   app.use('/api/sales-analysis', streamingAnalysisRoutes);
+  app.use('/api/share-analysis', shareAnalysisRoutes);
 
   // Update sales analysis endpoint
   app.put("/api/sales-analysis/meetings/:meetingId/update", async (req, res) => {
