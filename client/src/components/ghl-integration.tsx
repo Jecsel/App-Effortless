@@ -443,7 +443,7 @@ export function GHLIntegration() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <h4 className="text-sm font-medium">Email-Based Matching</h4>
               <p className="text-sm text-muted-foreground">
@@ -451,9 +451,15 @@ export function GHLIntegration() {
               </p>
             </div>
             <div className="space-y-2">
+              <h4 className="text-sm font-medium">Title + Calendar Matching</h4>
+              <p className="text-sm text-muted-foreground">
+                NEW: Uses GHL appointment titles and contactIds to match Zoom meeting titles for contact identification - 85% confidence.
+              </p>
+            </div>
+            <div className="space-y-2">
               <h4 className="text-sm font-medium">Calendar Validation</h4>
               <p className="text-sm text-muted-foreground">
-                Secondary validation by cross-referencing meeting times with GHL appointments - boosts confidence to 100%.
+                Cross-referencing meeting times with GHL appointments - boosts confidence to 100%.
               </p>
             </div>
           </div>
@@ -463,6 +469,7 @@ export function GHLIntegration() {
             <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
               <li>Extract participant emails from Zoom meeting data</li>
               <li>Search GHL contacts using email variations and domain alternatives</li>
+              <li><strong>NEW:</strong> Match Zoom meeting titles with GHL calendar appointment titles and contactIds</li>
               <li>Validate matches against scheduled calendar appointments (±30 minutes)</li>
               <li>Apply confidence scoring based on match method and calendar alignment</li>
               <li>Create verified participant-to-contact relationships</li>

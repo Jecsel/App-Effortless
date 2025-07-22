@@ -133,11 +133,21 @@ The application uses a well-structured PostgreSQL schema with the following main
 - **Calendar Validation**: Cross-reference Zoom meetings with GHL appointments within ±30 minutes for enhanced matching accuracy
 - **Confidence Score Enhancement**: Email matches (95%) can be boosted to 100% with calendar validation
 - **Phone & Name Matching**: Added phone number normalization (85% confidence) and Levenshtein distance name matching (70% confidence)
+- **Title + Calendar Matching**: NEW strategy using GHL appointment titles and contactIds to match Zoom meeting titles for contact identification (85% confidence)
 - **Performance Tracking**: Comprehensive matching statistics with method breakdown and real-time performance metrics
 - **UI Enhancements**: Added detailed matching process explanation and calendar integration visualization
 
 ### Technical Implementation Details
-- `ghlService.ts`: Added `getCalendarEvents()`, `getAppointment()`, and `findMatchingAppointments()` methods
-- `autoMatcher.ts`: Enhanced with domain variation email matching and calendar validation logic
-- `ghlRoutes.ts`: New calendar endpoints for appointment data retrieval and validation
-- `ghl-integration.tsx`: Calendar integration UI with enhanced matching process documentation
+- `ghlService.ts`: Added `getCalendarEvents()`, `getAppointment()`, `findMatchingAppointments()`, `findContactByTitleMatch()`, and `getContactById()` methods
+- `autoMatcher.ts`: Enhanced with domain variation email matching, calendar validation, and title+calendar matching logic
+- `ghlRoutes.ts`: New calendar endpoints for appointment data retrieval, validation, and title-based matching testing
+- `shared/schema.ts`: Updated `meetingClientLinks` to support `title_calendar` match method
+- `ghl-integration.tsx`: Calendar integration UI with enhanced matching process documentation including new title+calendar strategy
+
+### Title + Calendar Matching Strategy
+The new matching strategy leverages GoHighLevel's calendar integration to find contact email addresses by:
+1. **Title Similarity Analysis**: Uses Levenshtein distance to compare Zoom meeting titles with GHL appointment titles (60% similarity threshold)
+2. **Time Window Validation**: Cross-references meetings within ±30 minute windows for accurate appointment matching
+3. **Contact Resolution**: Uses appointment's contactId to retrieve full contact details including email address
+4. **Confidence Scoring**: Provides up to 85% confidence based on title similarity and time alignment
+5. **String Normalization**: Filters common meeting words and normalizes text for improved matching accuracy

@@ -495,4 +495,77 @@ router.post('/find-matching-appointments', requireAuth, async (req, res) => {
   }
 });
 
+// Test title-based matching for a specific meeting
+router.post('/test-title-match/:meetingId', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    // Get meeting details
+    const meeting = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+      
+    if (meeting.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+    
+    const meetingData = meeting[0];
+    
+    if (!meetingData.title || !meetingData.startTime) {
+      return res.status(400).json({ 
+        error: 'Meeting must have title and start time for title-based matching' 
+      });
+    }
+    
+    // Test title-based matching
+    const titleMatch = await ghlService.findContactByTitleMatch(
+      meetingData.title,
+      new Date(meetingData.startTime),
+      new Date(meetingData.endTime || meetingData.startTime)
+    );
+    
+    if (titleMatch.success && titleMatch.contact) {
+      // Create meeting link if one doesn't exist
+      const existingLink = await db.select()
+        .from(meetingClientLinks)
+        .where(and(
+          eq(meetingClientLinks.meetingId, meetingId),
+          eq(meetingClientLinks.ghlContactId, parseInt(titleMatch.contact.id))
+        ))
+        .limit(1);
+        
+      if (existingLink.length === 0) {
+        await db.insert(meetingClientLinks).values({
+          meetingId,
+          ghlContactId: parseInt(titleMatch.contact.id),
+          relationshipType: 'participant',
+          confidenceScore: titleMatch.confidence,
+          matchMethod: 'title_calendar',
+          verifiedByUser: false,
+        });
+      }
+      
+      res.json({
+        success: true,
+        match: {
+          contact: titleMatch.contact,
+          confidence: titleMatch.confidence,
+          method: titleMatch.method,
+          message: titleMatch.message
+        }
+      });
+    } else {
+      res.json({
+        success: false,
+        message: titleMatch.message || 'No title-based matches found'
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error testing title match:', error);
+    res.status(500).json({ error: 'Failed to test title matching' });
+  }
+});
+
 export default router;

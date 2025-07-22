@@ -309,7 +309,7 @@ export const meetingClientLinks = pgTable('meeting_client_links', {
   ghlContactId: integer('ghl_contact_id').references(() => ghlContacts.id).notNull(),
   relationshipType: text('relationship_type').notNull(), // 'primary', 'participant', 'decision_maker'
   confidenceScore: integer('confidence_score').notNull(), // 0-100
-  matchMethod: text('match_method').notNull(), // 'email', 'phone', 'name', 'manual'
+  matchMethod: text('match_method').notNull(), // 'email', 'phone', 'name', 'title_calendar', 'manual'
   verifiedByUser: boolean('verified_by_user').default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

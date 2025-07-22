@@ -120,7 +120,40 @@ export class AutoMatcher {
       }
     }
 
-    // Strategy 2: Phone matching (85% confidence - high reliability)
+    // Strategy 2: Title + Calendar matching (85% confidence - high reliability)
+    if (meeting.title && meeting.startTime) {
+      try {
+        const titleMatch = await ghlService.findContactByTitleMatch(
+          meeting.title,
+          new Date(meeting.startTime),
+          new Date(meeting.endTime || meeting.startTime)
+        );
+        
+        if (titleMatch.success && titleMatch.contact) {
+          const success = await this.createMeetingLink(
+            meeting.id,
+            parseInt(titleMatch.contact.id),
+            'participant',
+            titleMatch.confidence,
+            'title_calendar'
+          );
+          
+          if (success) {
+            console.log(`📅 Title+Calendar match found: ${meeting.title} -> ${titleMatch.contact.email} (${titleMatch.confidence}% confidence)`);
+            return {
+              success: true,
+              contactId: parseInt(titleMatch.contact.id),
+              confidenceScore: titleMatch.confidence,
+              matchMethod: 'title_calendar'
+            };
+          }
+        }
+      } catch (error) {
+        console.error(`Error matching title ${meeting.title}:`, error);
+      }
+    }
+
+    // Strategy 3: Phone matching (85% confidence - tertiary)
     for (const participant of meeting.participants) {
       if (participant.phone && participant.phone.length >= 10) {
         try {
@@ -150,7 +183,7 @@ export class AutoMatcher {
       }
     }
 
-    // Strategy 3: Name matching (70% confidence - secondary)
+    // Strategy 4: Name matching (70% confidence - final fallback)
     for (const participant of meeting.participants) {
       if (participant.name && participant.name.length >= 3) {
         try {
@@ -180,7 +213,7 @@ export class AutoMatcher {
       }
     }
 
-    return { success: false, error: 'No matching contacts found using email, phone, or name strategies' };
+    return { success: false, error: 'No matching contacts found using email, title+calendar, phone, or name strategies' };
   }
 
   /**

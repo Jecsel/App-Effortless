@@ -236,6 +236,7 @@ export class GHLService {
   async findMatchingAppointments(
     meetingStartTime: Date, 
     meetingEndTime: Date,
+    meetingTitle?: string,
     contactEmail?: string,
     contactId?: string
   ): Promise<{ success: boolean; matches: any[]; message?: string }> {
@@ -256,23 +257,25 @@ export class GHLService {
       // Filter appointments that might match the Zoom meeting
       const potentialMatches = calendarResult.events.filter(event => {
         const eventStart = new Date(event.startTime);
-        const eventEnd = new Date(event.endTime);
         
         // Check time overlap (within 30 minutes)
         const timeDiff = Math.abs(eventStart.getTime() - meetingStartTime.getTime());
         const withinTimeWindow = timeDiff <= 30 * 60 * 1000; // 30 minutes
         
+        // Check title similarity if both titles are available
+        let titleMatches = true;
+        if (meetingTitle && event.title) {
+          const titleSimilarity = this.calculateTitleSimilarity(meetingTitle, event.title);
+          titleMatches = titleSimilarity >= 0.6; // 60% similarity threshold
+        }
+        
         // Check contact match if available
         let contactMatches = true;
-        if (contactEmail && event.contactId) {
-          // This would require additional contact lookup
-          contactMatches = true; // Placeholder for now
-        }
         if (contactId) {
           contactMatches = event.contactId === contactId;
         }
         
-        return withinTimeWindow && contactMatches;
+        return withinTimeWindow && titleMatches && contactMatches;
       });
       
       return {
@@ -289,6 +292,163 @@ export class GHLService {
         message: `Failed to find matching appointments: ${error instanceof Error ? error.message : 'Unknown error'}`
       };
     }
+  }
+
+  /**
+   * Calculate similarity between two titles using normalized string comparison
+   */
+  private calculateTitleSimilarity(title1: string, title2: string): number {
+    if (!title1 || !title2) return 0;
+    
+    // Normalize titles (lowercase, remove common words, trim whitespace)
+    const normalize = (str: string) => {
+      return str.toLowerCase()
+        .replace(/\b(meeting|call|session|with|and|the|a|an)\b/g, '')
+        .replace(/[^\w\s]/g, '')
+        .trim()
+        .split(/\s+/)
+        .filter(word => word.length > 2)
+        .join(' ');
+    };
+    
+    const norm1 = normalize(title1);
+    const norm2 = normalize(title2);
+    
+    if (!norm1 || !norm2) return 0;
+    
+    // Calculate Levenshtein distance for similarity
+    const distance = this.calculateLevenshteinDistance(norm1, norm2);
+    const maxLength = Math.max(norm1.length, norm2.length);
+    
+    if (maxLength === 0) return 1;
+    
+    return 1 - (distance / maxLength);
+  }
+
+  /**
+   * Find contact email using calendar event title and contactId matching
+   */
+  async findContactByTitleMatch(
+    meetingTitle: string,
+    meetingStartTime: Date,
+    meetingEndTime: Date
+  ): Promise<{ success: boolean; contact?: any; confidence: number; method: string; message?: string }> {
+    try {
+      // Find matching calendar appointments by title and time
+      const appointmentMatches = await this.findMatchingAppointments(
+        meetingStartTime,
+        meetingEndTime,
+        meetingTitle
+      );
+      
+      if (!appointmentMatches.success || appointmentMatches.matches.length === 0) {
+        return {
+          success: false,
+          confidence: 0,
+          method: 'title_calendar',
+          message: 'No matching calendar appointments found'
+        };
+      }
+      
+      // Get the best matching appointment (highest title similarity)
+      let bestMatch = appointmentMatches.matches[0];
+      let bestSimilarity = 0;
+      
+      for (const appointment of appointmentMatches.matches) {
+        if (appointment.title) {
+          const similarity = this.calculateTitleSimilarity(meetingTitle, appointment.title);
+          if (similarity > bestSimilarity) {
+            bestSimilarity = similarity;
+            bestMatch = appointment;
+          }
+        }
+      }
+      
+      // If we have a contactId from the appointment, get the contact details
+      if (bestMatch.contactId) {
+        const contactDetails = await this.getContactById(bestMatch.contactId);
+        
+        if (contactDetails.success && contactDetails.contact) {
+          const confidence = Math.round(bestSimilarity * 85); // Max 85% for title+calendar matches
+          
+          return {
+            success: true,
+            contact: contactDetails.contact,
+            confidence,
+            method: 'title_calendar',
+            message: `Found contact via calendar title match (${confidence}% confidence)`
+          };
+        }
+      }
+      
+      return {
+        success: false,
+        confidence: 0,
+        method: 'title_calendar',
+        message: 'Calendar appointment found but no valid contact details'
+      };
+      
+    } catch (error) {
+      console.error('Error finding contact by title match:', error);
+      return {
+        success: false,
+        confidence: 0,
+        method: 'title_calendar',
+        message: `Failed to find contact by title: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  /**
+   * Get contact details by ID
+   */
+  async getContactById(contactId: string): Promise<{ success: boolean; contact?: any; message?: string }> {
+    try {
+      const response = await this.makeGHLRequest(`/contacts/${contactId}?locationId=${this.locationId}`);
+      
+      return {
+        success: true,
+        contact: response.contact,
+        message: 'Contact details retrieved successfully'
+      };
+    } catch (error) {
+      console.error('Error fetching contact by ID:', error);
+      return {
+        success: false,
+        message: `Failed to fetch contact: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  /**
+   * Calculate Levenshtein distance between two strings
+   */
+  private calculateLevenshteinDistance(str1: string, str2: string): number {
+    const matrix: number[][] = [];
+    
+    for (let i = 0; i <= str2.length; i++) {
+      matrix[i] = [i];
+    }
+    
+    for (let j = 0; j <= str1.length; j++) {
+      matrix[0][j] = j;
+    }
+    
+    for (let i = 1; i <= str2.length; i++) {
+      for (let j = 1; j <= str1.length; j++) {
+        if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+          matrix[i][j] = matrix[i - 1][j - 1];
+        } else {
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j - 1] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j] + 1
+          );
+        }
+      }
+    }
+    
+    return matrix[str2.length][str1.length];
   }
 
   async matchMeetingToContact(participantEmail: string): Promise<MatchResult | null> {
