@@ -249,8 +249,83 @@ Only include information that is explicitly mentioned or can be reasonably infer
       console.log('Cleaned JSON text length:', jsonText.length);
       console.log('JSON preview:', jsonText.substring(0, 300) + '...');
       
-      // Parse the JSON response
-      const analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
+      // Try to fix common JSON issues before parsing
+      let fixedText = jsonText;
+      
+      // Fix trailing commas in arrays and objects
+      fixedText = fixedText.replace(/,(\s*[}\]])/g, '$1');
+      
+      // Fix missing commas between array elements (common AI mistake)
+      fixedText = fixedText.replace(/"\s*\n\s*"/g, '",\n      "');
+      fixedText = fixedText.replace(/"\s*\n\s*\]/g, '"\n    ]');
+      
+      // Fix missing commas between object properties
+      fixedText = fixedText.replace(/"\s*\n\s*"/g, '",\n    "');
+      
+      // Fix unclosed strings (add missing quotes)
+      const lines = fixedText.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.includes('"') && !line.endsWith('",') && !line.endsWith('"') && !line.endsWith('"]') && !line.endsWith('}')) {
+          if (line.split('"').length % 2 === 0) { // odd number of quotes means unclosed string
+            lines[i] = line + '"';
+          }
+        }
+      }
+      fixedText = lines.join('\n');
+      
+      // Fix incomplete JSON at the end
+      if (!fixedText.trim().endsWith('}')) {
+        console.log('JSON appears incomplete, attempting to fix...');
+        
+        // Try to find the last complete field
+        const lastCompleteIndex = Math.max(
+          fixedText.lastIndexOf('"]'),
+          fixedText.lastIndexOf('"}'),
+          fixedText.lastIndexOf('}]')
+        );
+        
+        if (lastCompleteIndex > 0) {
+          // Truncate at the last complete field and add necessary closing
+          fixedText = fixedText.substring(0, lastCompleteIndex + 2);
+          
+          // Count open/close braces to determine missing closing braces
+          const openBraces = (fixedText.match(/\{/g) || []).length;
+          const closeBraces = (fixedText.match(/\}/g) || []).length;
+          const missingBraces = openBraces - closeBraces;
+          
+          if (missingBraces > 0) {
+            fixedText += '\n' + '}'.repeat(missingBraces);
+          }
+        }
+      }
+      
+      console.log('Fixed JSON text length:', fixedText.length);
+      console.log('Fixed JSON preview:', fixedText.substring(0, 500) + '...');
+      
+      // Parse the JSON response with retries
+      let analysisResult: SalesAnalysisResult;
+      try {
+        analysisResult = JSON.parse(fixedText) as SalesAnalysisResult;
+      } catch (parseError) {
+        console.log('First parse attempt failed, trying alternative fix...');
+        
+        // If initial parsing fails, try a more aggressive fix
+        // Remove any trailing incomplete content after the last }
+        const lastBraceIndex = fixedText.lastIndexOf('}');
+        if (lastBraceIndex > 0) {
+          const truncatedJson = fixedText.substring(0, lastBraceIndex + 1);
+          try {
+            analysisResult = JSON.parse(truncatedJson) as SalesAnalysisResult;
+            console.log('Successfully parsed truncated JSON');
+          } catch (secondError) {
+            console.log('Truncated parse also failed, throwing original error');
+            throw parseError;
+          }
+        } else {
+          throw parseError;
+        }
+      }
       
       console.log('Successfully parsed JSON response');
       
