@@ -173,6 +173,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     setStreamingProgress({ step: 'initializing', progress: 0, details: 'Starting analysis...', timestamp: new Date().toISOString() });
 
     const eventSource = new EventSource(`/api/sales-analysis/meetings/${meetingId}/analyze-stream`);
+    let isCompleted = false;
     
     eventSource.onmessage = (event) => {
       try {
@@ -187,6 +188,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
       try {
         const result = JSON.parse(event.data);
         console.log('Analysis complete:', result);
+        isCompleted = true;
         setIsStreaming(false);
         setStreamingProgress(null);
         
@@ -204,7 +206,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     });
 
     eventSource.addEventListener('error', (event) => {
-      console.error('Streaming analysis error:', event);
+      console.error('Streaming analysis error event:', event);
       try {
         const errorData = JSON.parse(event.data);
         setStreamingProgress({ 
@@ -225,15 +227,26 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
       eventSource.close();
     });
 
-    eventSource.onerror = () => {
-      setStreamingProgress({ 
-        step: 'error', 
-        progress: 0, 
-        details: 'Connection lost during analysis',
-        timestamp: new Date().toISOString()
-      });
-      setIsStreaming(false);
-      eventSource.close();
+    eventSource.onerror = (error) => {
+      console.error('EventSource onerror:', error);
+      console.log('EventSource readyState:', eventSource.readyState);
+      console.log('Analysis completed flag:', isCompleted);
+      
+      // Only show error if the connection failed and analysis wasn't completed
+      if (!isCompleted && eventSource.readyState !== EventSource.OPEN) {
+        setStreamingProgress({ 
+          step: 'error', 
+          progress: 0, 
+          details: 'Connection lost during analysis',
+          timestamp: new Date().toISOString()
+        });
+        setIsStreaming(false);
+      }
+      
+      // Clean up
+      if (eventSource.readyState !== EventSource.CLOSED) {
+        eventSource.close();
+      }
     };
   };
 
