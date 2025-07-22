@@ -20,27 +20,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const queryClient = useQueryClient();
 
-  const { isLoading } = useQuery({
+  const { isLoading, data } = useQuery({
     queryKey: ['/api/auth/me'],
     queryFn: async () => {
       try {
         const response = await apiRequest('GET', '/api/auth/me');
         if (response.ok) {
           const data = await response.json();
-          setUser(data.user);
           return data.user;
         } else {
-          setUser(null);
           return null;
         }
       } catch {
-        setUser(null);
         return null;
       }
     },
     retry: false,
     refetchOnWindowFocus: false,
   });
+
+  // Keep local state in sync with query data
+  useEffect(() => {
+    setUser(data || null);
+  }, [data]);
 
   const login = (user: User) => {
     setUser(user);
