@@ -1,0 +1,302 @@
+import { db } from '../db.js';
+import { zoomCredentials, zoomAccountUsers, meetings, InsertZoomAccountUsers } from '../../shared/schema.js';
+import { eq, and } from 'drizzle-orm';
+
+interface ZoomUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  display_name: string;
+  type: number; // 1=Basic, 2=Licensed, 3=On-prem
+  status: string; // active, inactive, pending
+  department?: string;
+}
+
+interface ZoomUsersResponse {
+  page_count: number;
+  page_number: number;
+  page_size: number;
+  total_records: number;
+  users: ZoomUser[];
+}
+
+interface ZoomRecording {
+  uuid: string;
+  id: number;
+  account_id: string;
+  host_id: string;
+  host_email: string;
+  topic: string;
+  type: number;
+  start_time: string;
+  duration: number;
+  total_size: number;
+  recording_count: number;
+  share_url?: string;
+  recording_files?: Array<{
+    id: string;
+    meeting_id: string;
+    recording_start: string;
+    recording_end: string;
+    file_type: string;
+    file_size: number;
+    play_url?: string;
+    download_url?: string;
+  }>;
+}
+
+interface ZoomRecordingsResponse {
+  from: string;
+  to: string;
+  page_count: number;
+  page_number: number;
+  page_size: number;
+  total_records: number;
+  meetings: ZoomRecording[];
+}
+
+export class ZoomAccountService {
+  private async makeZoomRequest(endpoint: string, accessToken: string): Promise<any> {
+    const response = await fetch(`https://api.zoom.us/v2${endpoint}`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Unknown error' }));
+      throw new Error(`Zoom API error: ${error.message || response.statusText}`);
+    }
+
+    return response.json();
+  }
+
+  async syncAccountUsers(userId: number): Promise<{ success: boolean; users: ZoomUser[]; message: string }> {
+    try {
+      // Get account-level credentials
+      const credentials = await db
+        .select()
+        .from(zoomCredentials)
+        .where(and(
+          eq(zoomCredentials.userId, userId),
+          eq(zoomCredentials.authType, 'account')
+        ))
+        .limit(1);
+
+      if (!credentials.length || !credentials[0].accessToken) {
+        return { success: false, users: [], message: 'No account-level credentials found' };
+      }
+
+      const creds = credentials[0];
+      
+      // Fetch all users from the Zoom account
+      let allUsers: ZoomUser[] = [];
+      let pageNumber = 1;
+      let hasMorePages = true;
+
+      while (hasMorePages) {
+        const response: ZoomUsersResponse = await this.makeZoomRequest(
+          `/users?status=active&page_size=300&page_number=${pageNumber}`,
+          creds.accessToken!
+        );
+
+        allUsers = allUsers.concat(response.users);
+        
+        hasMorePages = response.page_number < response.page_count;
+        pageNumber++;
+      }
+
+      // Store users in database
+      const accountId = creds.zoomAccountId!;
+      
+      for (const user of allUsers) {
+        const userData: InsertZoomAccountUsers = {
+          zoomAccountId: accountId,
+          zoomUserId: user.id,
+          email: user.email,
+          firstName: user.first_name,
+          lastName: user.last_name,
+          displayName: user.display_name,
+          userType: this.mapUserType(user.type),
+          status: user.status,
+          department: user.department,
+        };
+
+        // Upsert user data
+        await db
+          .insert(zoomAccountUsers)
+          .values(userData)
+          .onConflictDoUpdate({
+            target: [zoomAccountUsers.zoomUserId, zoomAccountUsers.zoomAccountId],
+            set: {
+              email: userData.email,
+              firstName: userData.firstName,
+              lastName: userData.lastName,
+              displayName: userData.displayName,
+              userType: userData.userType,
+              status: userData.status,
+              department: userData.department,
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      return { 
+        success: true, 
+        users: allUsers, 
+        message: `Successfully synced ${allUsers.length} users from account` 
+      };
+
+    } catch (error) {
+      console.error('Error syncing account users:', error);
+      return { 
+        success: false, 
+        users: [], 
+        message: error instanceof Error ? error.message : 'Unknown error occurred' 
+      };
+    }
+  }
+
+  async syncAllUsersRecordings(userId: number, dateFrom?: string, dateTo?: string): Promise<{ success: boolean; meetings: any[]; message: string }> {
+    try {
+      // Get account-level credentials
+      const credentials = await db
+        .select()
+        .from(zoomCredentials)
+        .where(and(
+          eq(zoomCredentials.userId, userId),
+          eq(zoomCredentials.authType, 'account')
+        ))
+        .limit(1);
+
+      if (!credentials.length || !credentials[0].accessToken) {
+        return { success: false, meetings: [], message: 'No account-level credentials found' };
+      }
+
+      const creds = credentials[0];
+      const accountId = creds.zoomAccountId!;
+
+      // Get all users for this account
+      const accountUsers = await db
+        .select()
+        .from(zoomAccountUsers)
+        .where(eq(zoomAccountUsers.zoomAccountId, accountId));
+
+      if (!accountUsers.length) {
+        return { success: false, meetings: [], message: 'No users found. Please sync account users first.' };
+      }
+
+      // Set date range (default to last 30 days)
+      const fromDate = dateFrom || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const toDate = dateTo || new Date().toISOString().split('T')[0];
+
+      let allMeetings: any[] = [];
+
+      // Fetch recordings for each user
+      for (const user of accountUsers) {
+        try {
+          console.log(`Fetching recordings for user: ${user.email} (${user.zoomUserId})`);
+          
+          const response: ZoomRecordingsResponse = await this.makeZoomRequest(
+            `/users/${user.zoomUserId}/recordings?from=${fromDate}&to=${toDate}&page_size=300`,
+            creds.accessToken!
+          );
+
+          if (response.meetings && response.meetings.length > 0) {
+            // Store meetings in database
+            for (const meeting of response.meetings) {
+              const meetingData = {
+                userId: userId,
+                zoomUserId: user.zoomUserId,
+                zoomAccountId: accountId,
+                zoomMeetingId: meeting.uuid,
+                title: meeting.topic,
+                startTime: new Date(meeting.start_time),
+                duration: meeting.duration * 60, // Convert minutes to seconds
+                participants: [], // Will be populated when we fetch participant details
+                status: 'pending' as const,
+              };
+
+              // Insert meeting if it doesn't exist
+              await db
+                .insert(meetings)
+                .values(meetingData)
+                .onConflictDoNothing();
+            }
+
+            allMeetings = allMeetings.concat(response.meetings.map(meeting => ({
+              ...meeting,
+              hostUser: user
+            })));
+          }
+        } catch (userError) {
+          console.error(`Error fetching recordings for user ${user.email}:`, userError);
+          // Continue with next user instead of failing completely
+        }
+      }
+
+      return {
+        success: true,
+        meetings: allMeetings,
+        message: `Successfully synced ${allMeetings.length} recordings from ${accountUsers.length} users`
+      };
+
+    } catch (error) {
+      console.error('Error syncing all users recordings:', error);
+      return {
+        success: false,
+        meetings: [],
+        message: error instanceof Error ? error.message : 'Unknown error occurred'
+      };
+    }
+  }
+
+  async getAccountUsers(userId: number): Promise<{ success: boolean; users: any[]; message: string }> {
+    try {
+      const credentials = await db
+        .select()
+        .from(zoomCredentials)
+        .where(and(
+          eq(zoomCredentials.userId, userId),
+          eq(zoomCredentials.authType, 'account')
+        ))
+        .limit(1);
+
+      if (!credentials.length) {
+        return { success: false, users: [], message: 'No account-level credentials found' };
+      }
+
+      const accountUsers = await db
+        .select()
+        .from(zoomAccountUsers)
+        .where(eq(zoomAccountUsers.zoomAccountId, credentials[0].zoomAccountId!));
+
+      return {
+        success: true,
+        users: accountUsers,
+        message: `Found ${accountUsers.length} users in account`
+      };
+
+    } catch (error) {
+      console.error('Error getting account users:', error);
+      return {
+        success: false,
+        users: [],
+        message: error instanceof Error ? error.message : 'Unknown error occurred'
+      };
+    }
+  }
+
+  private mapUserType(type: number): string {
+    switch (type) {
+      case 1: return 'basic';
+      case 2: return 'licensed';
+      case 3: return 'on_prem';
+      default: return 'unknown';
+    }
+  }
+}
+
+export const zoomAccountService = new ZoomAccountService();

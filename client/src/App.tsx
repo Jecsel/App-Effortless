@@ -9,6 +9,7 @@ import Dashboard from "@/pages/dashboard";
 import Meetings from "@/pages/meetings";
 import Analytics from "@/pages/analytics";
 import Setup from "@/pages/setup";
+import { AccountPage } from "@/pages/account";
 import LoginPage from "@/pages/login";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
@@ -33,6 +34,7 @@ function ProtectedRouter() {
       <Route path="/meetings" component={Meetings} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/setup" component={Setup} />
+      <Route path="/account" component={AccountPage} />
       <Route path="/login">
         {/* Redirect logged-in users away from login page */}
         <Dashboard />

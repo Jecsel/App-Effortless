@@ -38,6 +38,9 @@ export default function Header() {
               <Link href="/setup" className={`${isActive('/setup') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Setup
               </Link>
+              <Link href="/account" className={`${isActive('/account') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Account
+              </Link>
             </nav>
           </div>
           <div className="flex items-center space-x-4">

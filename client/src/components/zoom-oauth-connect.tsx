@@ -198,12 +198,40 @@ export default function ZoomOAuthConnect() {
               <div className="flex items-start space-x-3">
                 <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
                 <div className="flex-1">
-                  <h4 className="font-medium text-blue-900">Quick Setup</h4>
+                  <h4 className="font-medium text-blue-900">Authentication Options</h4>
                   <p className="text-sm text-blue-700 mt-1">
-                    Click "Connect Zoom Account" to authorize this app to access your meetings. 
-                    You'll be redirected to Zoom's secure login page.
+                    Connect your individual Zoom account or use account-level admin access to manage all users' recordings.
                   </p>
                 </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Connection Type:</p>
+              <div className="flex space-x-2">
+                <input
+                  type="radio"
+                  id="individual"
+                  name="authType"
+                  value="individual"
+                  defaultChecked
+                  className="mt-1"
+                />
+                <label htmlFor="individual" className="text-sm">
+                  <strong>Individual User:</strong> Access your personal meetings and recordings
+                </label>
+              </div>
+              <div className="flex space-x-2">
+                <input
+                  type="radio"
+                  id="account"
+                  name="authType" 
+                  value="account"
+                  className="mt-1"
+                />
+                <label htmlFor="account" className="text-sm">
+                  <strong>Account Admin:</strong> Access recordings from all users in your organization (requires admin permissions)
+                </label>
               </div>
             </div>
 

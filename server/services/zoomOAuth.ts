@@ -35,17 +35,24 @@ export class ZoomOAuthService {
   /**
    * Generate the OAuth authorization URL
    */
-  getAuthUrl(state?: string): string {
+  getAuthUrl(state?: string, isAccountLevel: boolean = false): string {
     console.log('Using redirect URI:', this.config.redirectUri);
+    
+    // Account-level scopes include admin permissions for all users
+    const scopes = isAccountLevel 
+      ? 'user:read meeting:read recording:read report:read account:read user:read:admin meeting:read:admin recording:read:admin'
+      : 'user:read meeting:read recording:read report:read';
+    
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: this.config.clientId,
       redirect_uri: this.config.redirectUri,
-      scope: 'user:read meeting:read recording:read report:read',
+      scope: scopes,
       state: state || '',
     });
 
     const authUrl = `https://zoom.us/oauth/authorize?${params.toString()}`;
+    console.log('Account-level auth:', isAccountLevel);
     console.log('Generated auth URL:', authUrl);
     return authUrl;
   }
@@ -115,6 +122,32 @@ export class ZoomOAuthService {
     }
 
     return response.json();
+  }
+
+  /**
+   * Check if user has account-level admin permissions
+   */
+  async checkAccountPermissions(accessToken: string): Promise<{ isAdmin: boolean; accountId?: string }> {
+    try {
+      // Try to access account-level endpoint
+      const response = await fetch('https://api.zoom.us/v2/accounts', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return {
+          isAdmin: true,
+          accountId: data.accounts?.[0]?.id || data.account_id
+        };
+      } else {
+        return { isAdmin: false };
+      }
+    } catch (error) {
+      return { isAdmin: false };
+    }
   }
 
   /**

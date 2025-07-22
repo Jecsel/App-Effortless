@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
+import { zoomAccountService } from "./services/zoomAccountService";
 import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
 import { zoomOAuth } from "./services/zoomOAuth";
@@ -563,6 +564,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Sync error:', error);
       res.status(500).json({ message: "Failed to sync meetings" });
+    }
+  });
+
+  // Account-level endpoints for admin access
+  app.post("/api/account/users/sync", requireAuth, async (req: any, res) => {
+    try {
+      const result = await zoomAccountService.syncAccountUsers(req.user.id);
+      if (result.success) {
+        res.json({
+          message: result.message,
+          users: result.users
+        });
+      } else {
+        res.status(400).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error('Error syncing account users:', error);
+      res.status(500).json({ message: "Failed to sync account users" });
+    }
+  });
+
+  app.get("/api/account/users", requireAuth, async (req: any, res) => {
+    try {
+      const result = await zoomAccountService.getAccountUsers(req.user.id);
+      if (result.success) {
+        res.json({ users: result.users });
+      } else {
+        res.status(404).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error('Error getting account users:', error);
+      res.status(500).json({ message: "Failed to get account users" });
+    }
+  });
+
+  app.post("/api/account/recordings/sync", requireAuth, async (req: any, res) => {
+    try {
+      const { dateFrom, dateTo } = req.body;
+      const result = await zoomAccountService.syncAllUsersRecordings(req.user.id, dateFrom, dateTo);
+      if (result.success) {
+        res.json({
+          message: result.message,
+          meetings: result.meetings
+        });
+      } else {
+        res.status(400).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error('Error syncing all users recordings:', error);
+      res.status(500).json({ message: "Failed to sync recordings from all users" });
     }
   });
 

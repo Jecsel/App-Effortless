@@ -23,13 +23,33 @@ export const zoomCredentials = pgTable("zoom_credentials", {
   accountId: text("account_id"),
   clientId: text("client_id"),
   clientSecret: text("client_secret"),
-  authType: text("auth_type").notNull().default("oauth"), // 'oauth' or 'server_to_server'
+  authType: text("auth_type").notNull().default("oauth"), // 'oauth' or 'server_to_server' or 'account'
+  isAccountAdmin: boolean("is_account_admin").default(false), // Track if this is account-level access
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// New table to track all users in a Zoom account
+export const zoomAccountUsers = pgTable("zoom_account_users", {
+  id: serial("id").primaryKey(),
+  zoomAccountId: text("zoom_account_id").notNull(), // Which account they belong to
+  zoomUserId: text("zoom_user_id").notNull(), // Individual Zoom user ID
+  email: text("email").notNull(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  displayName: text("display_name"),
+  userType: text("user_type"), // 'basic', 'licensed', 'on_prem'
+  status: text("status"), // 'active', 'inactive', 'pending'
+  department: text("department"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const meetings = pgTable("meetings", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(),
+  userId: integer("user_id").notNull(), // Our app user who owns the credential
+  zoomUserId: text("zoom_user_id"), // Which Zoom user hosted the meeting
+  zoomAccountId: text("zoom_account_id"), // Which Zoom account the meeting belongs to
   zoomMeetingId: text("zoom_meeting_id").notNull(),
   title: text("title").notNull(),
   startTime: timestamp("start_time").notNull(),
@@ -114,8 +134,22 @@ export const insertServerToServerCredentialsSchema = createInsertSchema(zoomCred
   authType: true,
 });
 
+export const insertZoomAccountUsersSchema = createInsertSchema(zoomAccountUsers).pick({
+  zoomAccountId: true,
+  zoomUserId: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  displayName: true,
+  userType: true,
+  status: true,
+  department: true,
+});
+
 export const insertMeetingSchema = createInsertSchema(meetings).pick({
   userId: true,
+  zoomUserId: true,
+  zoomAccountId: true,
   zoomMeetingId: true,
   title: true,
   startTime: true,
@@ -179,6 +213,8 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertZoomCredentials = z.infer<typeof insertZoomCredentialsSchema>;
 export type ZoomCredentials = typeof zoomCredentials.$inferSelect;
+export type InsertZoomAccountUsers = z.infer<typeof insertZoomAccountUsersSchema>;
+export type ZoomAccountUsers = typeof zoomAccountUsers.$inferSelect;
 export type InsertMeeting = z.infer<typeof insertMeetingSchema>;
 export type Meeting = typeof meetings.$inferSelect;
 export type InsertTranscript = z.infer<typeof insertTranscriptSchema>;

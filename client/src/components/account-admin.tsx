@@ -1,0 +1,288 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { Users, Building2, Download, RefreshCw, Calendar, CheckCircle } from "lucide-react";
+
+interface AccountUser {
+  id: number;
+  zoomUserId: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  displayName?: string;
+  userType?: string;
+  status?: string;
+  department?: string;
+  lastSyncedAt?: string;
+}
+
+export function AccountAdmin() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
+
+  // Query account users
+  const { data: usersData, isLoading: usersLoading } = useQuery({
+    queryKey: ['/api/account/users'],
+    enabled: true,
+  });
+
+  // Sync account users mutation
+  const syncUsersMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/account/users/sync');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Users Synced",
+        description: data.message || `${data.users?.length || 0} users synced from account`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/account/users'] });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Sync Error",
+        description: error.message || "Failed to sync account users",
+      });
+    },
+  });
+
+  // Sync all recordings mutation
+  const syncRecordingsMutation = useMutation({
+    mutationFn: async ({ dateFrom, dateTo }: { dateFrom?: string; dateTo?: string }) => {
+      const response = await apiRequest('POST', '/api/account/recordings/sync', {
+        body: JSON.stringify({ dateFrom, dateTo }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Recordings Synced",
+        description: data.message || `${data.meetings?.length || 0} recordings synced from all users`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Sync Error",
+        description: error.message || "Failed to sync recordings from all users",
+      });
+    },
+  });
+
+  const users: AccountUser[] = usersData?.users || [];
+
+  const handleSyncRecordings = () => {
+    const fromDate = dateFrom || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const toDate = dateTo || new Date().toISOString().split('T')[0];
+    
+    syncRecordingsMutation.mutate({ dateFrom: fromDate, dateTo: toDate });
+  };
+
+  const getUserTypeBadge = (userType?: string) => {
+    const colors = {
+      licensed: 'bg-green-100 text-green-800',
+      basic: 'bg-blue-100 text-blue-800',
+      on_prem: 'bg-purple-100 text-purple-800',
+    };
+    
+    return (
+      <Badge className={colors[userType as keyof typeof colors] || 'bg-gray-100 text-gray-800'}>
+        {userType || 'unknown'}
+      </Badge>
+    );
+  };
+
+  const getStatusBadge = (status?: string) => {
+    const colors = {
+      active: 'bg-green-100 text-green-800',
+      inactive: 'bg-red-100 text-red-800',
+      pending: 'bg-yellow-100 text-yellow-800',
+    };
+    
+    return (
+      <Badge className={colors[status as keyof typeof colors] || 'bg-gray-100 text-gray-800'}>
+        {status || 'unknown'}
+      </Badge>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Account Overview */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center space-x-2">
+            <Building2 className="h-5 w-5 text-primary" />
+            <CardTitle>Account Management</CardTitle>
+          </div>
+          <CardDescription>
+            Manage all users and recordings across your entire Zoom account
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <div className="flex items-center space-x-2">
+                <Users className="h-5 w-5 text-blue-600" />
+                <div>
+                  <p className="text-sm text-blue-600">Total Users</p>
+                  <p className="text-2xl font-bold text-blue-900">{users.length}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 bg-green-50 rounded-lg">
+              <div className="flex items-center space-x-2">
+                <CheckCircle className="h-5 w-5 text-green-600" />
+                <div>
+                  <p className="text-sm text-green-600">Active Users</p>
+                  <p className="text-2xl font-bold text-green-900">
+                    {users.filter(u => u.status === 'active').length}
+                  </p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="p-4 bg-purple-50 rounded-lg">
+              <div className="flex items-center space-x-2">
+                <Download className="h-5 w-5 text-purple-600" />
+                <div>
+                  <p className="text-sm text-purple-600">Licensed Users</p>
+                  <p className="text-2xl font-bold text-purple-900">
+                    {users.filter(u => u.userType === 'licensed').length}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex space-x-3">
+            <Button
+              onClick={() => syncUsersMutation.mutate()}
+              disabled={syncUsersMutation.isPending}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${syncUsersMutation.isPending ? 'animate-spin' : ''}`} />
+              {syncUsersMutation.isPending ? "Syncing Users..." : "Sync All Users"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recording Sync */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center space-x-2">
+            <Download className="h-5 w-5 text-primary" />
+            <CardTitle>Bulk Recording Sync</CardTitle>
+          </div>
+          <CardDescription>
+            Download recordings and transcripts from all users in your account
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium">From Date</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">To Date</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="w-full mt-1 px-3 py-2 border border-gray-300 rounded-md"
+              />
+            </div>
+          </div>
+
+          <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+            <div className="flex items-start space-x-3">
+              <Calendar className="h-5 w-5 text-amber-600 mt-0.5" />
+              <div className="flex-1">
+                <h4 className="font-medium text-amber-900">Bulk Sync Information</h4>
+                <p className="text-sm text-amber-700 mt-1">
+                  This will retrieve recordings from all {users.length} users in your account. 
+                  If no date range is selected, it will sync the last 30 days. This process may take several minutes.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <Button
+            onClick={handleSyncRecordings}
+            disabled={syncRecordingsMutation.isPending || users.length === 0}
+            className="w-full"
+          >
+            {syncRecordingsMutation.isPending ? "Syncing Recordings..." : "Sync All User Recordings"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Users List */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center space-x-2">
+            <Users className="h-5 w-5 text-primary" />
+            <CardTitle>Account Users</CardTitle>
+          </div>
+          <CardDescription>
+            All users in your Zoom account with their current status
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {usersLoading ? (
+            <div className="text-center py-8">
+              <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />
+              <p>Loading users...</p>
+            </div>
+          ) : users.length === 0 ? (
+            <div className="text-center py-8">
+              <Users className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+              <p className="text-gray-500">No users found. Click "Sync All Users" to get started.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {users.map((user) => (
+                <div key={user.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-3">
+                      <div>
+                        <p className="font-medium">{user.displayName || `${user.firstName} ${user.lastName}`.trim() || user.email}</p>
+                        <p className="text-sm text-gray-500">{user.email}</p>
+                        {user.department && (
+                          <p className="text-xs text-gray-400">{user.department}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-center space-x-2">
+                    {getUserTypeBadge(user.userType)}
+                    {getStatusBadge(user.status)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
