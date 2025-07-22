@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { ExternalLink, CheckCircle, AlertCircle, Settings, Unlink } from "lucide-react";
+import { ExternalLink, CheckCircle, AlertCircle, Settings, Unlink, RefreshCw } from "lucide-react";
 
 interface ZoomCredentials {
   id: number;
@@ -106,6 +106,28 @@ export default function ZoomOAuthConnect() {
 
   const isConnected = credentials && credentials.authType === 'oauth';
 
+  const syncMeetingsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/meetings/sync');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Sync Complete",
+        description: data.message || `${data.meetings?.length || 0} new meetings synced with attendee email data`,
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard'] });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Sync Error",
+        description: error.message || "Failed to sync meetings",
+      });
+    },
+  });
+
   return (
     <Card>
       <CardHeader>
@@ -150,14 +172,24 @@ export default function ZoomOAuthConnect() {
 
             <div className="flex space-x-3">
               <Button
+                onClick={() => syncMeetingsMutation.mutate()}
+                disabled={syncMeetingsMutation.isPending}
+                className="flex-1"
+              >
+                {syncMeetingsMutation.isPending ? "Syncing..." : "Sync Meetings"}
+              </Button>
+              <Button
                 variant="outline"
                 onClick={handleDisconnect}
                 disabled={disconnectMutation.isPending}
-                className="flex-1"
               >
                 <Unlink className="h-4 w-4 mr-2" />
-                {disconnectMutation.isPending ? "Disconnecting..." : "Disconnect Account"}
+                {disconnectMutation.isPending ? "Disconnecting..." : "Disconnect"}
               </Button>
+            </div>
+            
+            <div className="text-xs text-gray-500 mt-2">
+              <strong>Enhanced Features:</strong> Attendee emails, join/leave times, and detailed participation data will be automatically retrieved for synced meetings.
             </div>
           </div>
         ) : (
