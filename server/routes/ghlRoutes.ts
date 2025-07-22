@@ -46,20 +46,32 @@ router.post('/sync-opportunities', requireAuth, async (req, res) => {
 // Get GHL contacts with optional search
 router.get('/contacts', requireAuth, async (req, res) => {
   try {
-    const { search, limit = '50' } = req.query;
+    const { search, limit = '500' } = req.query;
     
-    let query = db.select().from(ghlContacts);
+    // Map database columns to frontend interface
+    const contacts = await db.select({
+      id: ghlContacts.id,
+      ghlContactId: ghlContacts.ghlContactId,
+      firstName: ghlContacts.firstName,
+      lastName: ghlContacts.lastName,
+      email: ghlContacts.email,
+      phone: ghlContacts.phone,
+      companyName: ghlContacts.companyName,
+      source: ghlContacts.source,
+      tags: ghlContacts.tags,
+      locationId: ghlContacts.locationId,
+      createdAt: ghlContacts.createdAt,
+      updatedAt: ghlContacts.updatedAt,
+    })
+    .from(ghlContacts)
+    .limit(parseInt(limit as string));
     
-    if (search) {
-      // Add search functionality later
-    }
-    
-    const contacts = await query.limit(parseInt(limit as string));
-    
-    res.json({ contacts });
+    // Return contacts directly (not wrapped in object)
+    res.json(contacts);
   } catch (error) {
+    console.error('Error fetching GHL contacts:', error);
     res.status(500).json({
-      message: error instanceof Error ? error.message : 'Unknown error'
+      message: error instanceof Error ? error.message : 'Failed to fetch contacts'
     });
   }
 });
