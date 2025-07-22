@@ -5,6 +5,7 @@ import { Download, X } from "lucide-react";
 import LoadingOverlay from "@/components/loading-overlay";
 import type { Meeting } from "@shared/schema";
 import MeetingParticipants from "@/components/meeting-participants";
+import MeetingContacts from "@/components/meeting-contacts";
 
 interface TranscriptModalProps {
   meeting: Meeting;
@@ -96,21 +97,29 @@ export default function TranscriptModal({ meeting, onClose }: TranscriptModalPro
         ) : (
           <>
             <div className="overflow-y-auto flex-1" style={{ maxHeight: 'calc(90vh - 200px)' }}>
-              {/* Meeting Participants Section */}
-              {meeting.participants && meeting.participants.length > 0 && (
-                <div className="p-6 border-b">
-                  <MeetingParticipants 
-                    participants={meeting.participants.map(p => ({
-                      name: p.name,
-                      email: p.email || null,
-                      duration: undefined, // Will be enhanced when syncing new meetings
-                      joinTime: undefined,
-                      leaveTime: undefined
-                    }))} 
-                    meetingTitle={meeting.title}
-                  />
+              {/* Meeting Information Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 p-6 border-b">
+                {/* Meeting Participants Section */}
+                {meeting.participants && meeting.participants.length > 0 && (
+                  <div>
+                    <MeetingParticipants 
+                      participants={meeting.participants.map(p => ({
+                        name: p.name,
+                        email: p.email || null,
+                        duration: undefined, // Will be enhanced when syncing new meetings
+                        joinTime: undefined,
+                        leaveTime: undefined
+                      }))} 
+                      meetingTitle={meeting.title}
+                    />
+                  </div>
+                )}
+                
+                {/* Linked Contacts Section */}
+                <div>
+                  <MeetingContacts meetingId={meeting.id} />
                 </div>
-              )}
+              </div>
               
               <div className="space-y-4 p-6">
                 {transcript.content && transcript.content.map((entry: any, index: number) => (

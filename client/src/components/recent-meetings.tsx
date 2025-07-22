@@ -1,15 +1,39 @@
 import { useState } from "react";
-import { Search, Video, Download, Eye } from "lucide-react";
+import { Search, Video, Download, Eye, Users, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { useQuery } from "@tanstack/react-query";
 import TranscriptModal from "@/components/transcript-modal";
 import { SalesAnalysisModal } from "@/components/sales-analysis-modal";
 import type { Meeting } from "@shared/schema";
 
 interface RecentMeetingsProps {
   meetings: Meeting[];
+}
+
+// Component to show linked contacts for a meeting in the table
+function MeetingContactsBadge({ meetingId }: { meetingId: number }) {
+  const { data: response } = useQuery({
+    queryKey: [`/api/ghl/meetings/${meetingId}/links`],
+    enabled: !!meetingId,
+  });
+
+  const links = response?.links || [];
+  
+  if (links.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center mt-1 space-x-1">
+      <Link className="h-3 w-3 text-green-600" />
+      <Badge variant="secondary" className="text-xs bg-green-100 text-green-800">
+        {links.length} contact{links.length !== 1 ? 's' : ''} linked
+      </Badge>
+    </div>
+  );
 }
 
 export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
@@ -185,29 +209,32 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                       {formatDuration(meeting.duration)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex -space-x-2">
-                        {meeting.participants.slice(0, 3).map((participant, index) => {
-                          // Handle both string participants and object participants
-                          const name = typeof participant === 'string' ? participant : participant?.name || 'Unknown';
-                          const initials = name.split(' ').map(n => n[0] || '').join('').toUpperCase().slice(0, 2);
-                          return (
-                            <div
-                              key={index}
-                              className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white"
-                            >
-                              <span className="text-xs font-medium text-gray-700">
-                                {initials || '??'}
+                      <div>
+                        <div className="flex -space-x-2 mb-1">
+                          {meeting.participants.slice(0, 3).map((participant, index) => {
+                            // Handle both string participants and object participants
+                            const name = typeof participant === 'string' ? participant : participant?.name || 'Unknown';
+                            const initials = name.split(' ').map(n => n[0] || '').join('').toUpperCase().slice(0, 2);
+                            return (
+                              <div
+                                key={index}
+                                className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-300 ring-2 ring-white"
+                              >
+                                <span className="text-xs font-medium text-gray-700">
+                                  {initials || '??'}
+                                </span>
+                              </div>
+                            );
+                          })}
+                          {meeting.participants.length > 3 && (
+                            <div className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-500 ring-2 ring-white">
+                              <span className="text-xs font-medium text-white">
+                                +{meeting.participants.length - 3}
                               </span>
                             </div>
-                          );
-                        })}
-                        {meeting.participants.length > 3 && (
-                          <div className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-500 ring-2 ring-white">
-                            <span className="text-xs font-medium text-white">
-                              +{meeting.participants.length - 3}
-                            </span>
-                          </div>
-                        )}
+                          )}
+                        </div>
+                        <MeetingContactsBadge meetingId={meeting.id} />
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
