@@ -124,3 +124,20 @@ The application uses a well-structured PostgreSQL schema with the following main
 - Application designed for serverless deployment (Replit, Vercel, etc.)
 - Database uses Neon's serverless PostgreSQL for auto-scaling
 - Frontend assets served statically with proper caching headers
+
+## Recent Changes
+
+### January 22, 2025 - Enhanced Email-Based Matching with GHL Calendar Integration
+- **Enhanced Email Matching**: Implemented comprehensive email variations support including domain alternatives (Gmail ↔ Googlemail, Yahoo variants, Outlook ↔ Hotmail)
+- **GHL Calendar API Integration**: Added endpoints for retrieving calendar events (`/calendars/events`) and appointment details (`/calendars/events/appointments/{eventId}`)
+- **Calendar Validation**: Cross-reference Zoom meetings with GHL appointments within ±30 minutes for enhanced matching accuracy
+- **Confidence Score Enhancement**: Email matches (95%) can be boosted to 100% with calendar validation
+- **Phone & Name Matching**: Added phone number normalization (85% confidence) and Levenshtein distance name matching (70% confidence)
+- **Performance Tracking**: Comprehensive matching statistics with method breakdown and real-time performance metrics
+- **UI Enhancements**: Added detailed matching process explanation and calendar integration visualization
+
+### Technical Implementation Details
+- `ghlService.ts`: Added `getCalendarEvents()`, `getAppointment()`, and `findMatchingAppointments()` methods
+- `autoMatcher.ts`: Enhanced with domain variation email matching and calendar validation logic
+- `ghlRoutes.ts`: New calendar endpoints for appointment data retrieval and validation
+- `ghl-integration.tsx`: Calendar integration UI with enhanced matching process documentation

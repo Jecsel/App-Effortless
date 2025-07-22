@@ -176,6 +176,121 @@ export class GHLService {
     }
   }
 
+  /**
+   * Get calendar events from GHL within a date range
+   */
+  async getCalendarEvents(
+    startTime: string, 
+    endTime: string, 
+    calendarId?: string, 
+    userId?: string
+  ): Promise<{ success: boolean; events: any[]; message?: string }> {
+    try {
+      let url = `/calendars/events?locationId=${this.locationId}&startTime=${startTime}&endTime=${endTime}`;
+      
+      // Add optional parameters
+      if (calendarId) url += `&calendarId=${calendarId}`;
+      if (userId) url += `&userId=${userId}`;
+      
+      const response = await this.makeGHLRequest(url);
+      
+      return {
+        success: true,
+        events: response.events || [],
+        message: `Retrieved ${response.events?.length || 0} calendar events`
+      };
+    } catch (error) {
+      console.error('Error fetching calendar events:', error);
+      return {
+        success: false,
+        events: [],
+        message: `Failed to fetch calendar events: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  /**
+   * Get specific appointment details by ID
+   */
+  async getAppointment(eventId: string): Promise<{ success: boolean; event?: any; message?: string }> {
+    try {
+      const response = await this.makeGHLRequest(`/calendars/events/appointments/${eventId}`);
+      
+      return {
+        success: true,
+        event: response.event,
+        message: 'Appointment details retrieved successfully'
+      };
+    } catch (error) {
+      console.error('Error fetching appointment:', error);
+      return {
+        success: false,
+        message: `Failed to fetch appointment: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
+  /**
+   * Find calendar appointments that may correspond to a Zoom meeting
+   */
+  async findMatchingAppointments(
+    meetingStartTime: Date, 
+    meetingEndTime: Date,
+    contactEmail?: string,
+    contactId?: string
+  ): Promise<{ success: boolean; matches: any[]; message?: string }> {
+    try {
+      // Search for appointments within a 2-hour window around the meeting time
+      const searchStart = new Date(meetingStartTime.getTime() - 2 * 60 * 60 * 1000); // 2 hours before
+      const searchEnd = new Date(meetingEndTime.getTime() + 2 * 60 * 60 * 1000); // 2 hours after
+      
+      const startTimeMs = searchStart.getTime().toString();
+      const endTimeMs = searchEnd.getTime().toString();
+      
+      const calendarResult = await this.getCalendarEvents(startTimeMs, endTimeMs);
+      
+      if (!calendarResult.success) {
+        return calendarResult;
+      }
+      
+      // Filter appointments that might match the Zoom meeting
+      const potentialMatches = calendarResult.events.filter(event => {
+        const eventStart = new Date(event.startTime);
+        const eventEnd = new Date(event.endTime);
+        
+        // Check time overlap (within 30 minutes)
+        const timeDiff = Math.abs(eventStart.getTime() - meetingStartTime.getTime());
+        const withinTimeWindow = timeDiff <= 30 * 60 * 1000; // 30 minutes
+        
+        // Check contact match if available
+        let contactMatches = true;
+        if (contactEmail && event.contactId) {
+          // This would require additional contact lookup
+          contactMatches = true; // Placeholder for now
+        }
+        if (contactId) {
+          contactMatches = event.contactId === contactId;
+        }
+        
+        return withinTimeWindow && contactMatches;
+      });
+      
+      return {
+        success: true,
+        matches: potentialMatches,
+        message: `Found ${potentialMatches.length} potential appointment matches`
+      };
+      
+    } catch (error) {
+      console.error('Error finding matching appointments:', error);
+      return {
+        success: false,
+        matches: [],
+        message: `Failed to find matching appointments: ${error instanceof Error ? error.message : 'Unknown error'}`
+      };
+    }
+  }
+
   async matchMeetingToContact(participantEmail: string): Promise<MatchResult | null> {
     try {
       // Search for contact by email in GHL

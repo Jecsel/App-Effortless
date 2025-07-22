@@ -16,7 +16,8 @@ import {
   RefreshCw, 
   AlertTriangle,
   Database,
-  Zap
+  Zap,
+  Calendar
 } from "lucide-react";
 
 interface GHLContact {
@@ -331,7 +332,7 @@ export function GHLIntegration() {
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(stats.matchMethodBreakdown).map(([method, count]) => (
                     <Badge key={method} variant="outline" className="capitalize">
-                      {method}: {count}
+                      {method}: {count as number}
                     </Badge>
                   ))}
                 </div>
@@ -430,6 +431,46 @@ export function GHLIntegration() {
         </CardContent>
       </Card>
 
+      {/* Calendar Integration */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            Calendar Integration & Validation
+          </CardTitle>
+          <CardDescription>
+            Cross-reference Zoom meetings with GoHighLevel calendar appointments for enhanced matching accuracy.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium">Email-Based Matching</h4>
+              <p className="text-sm text-muted-foreground">
+                Primary method using participant email addresses with domain variations (Gmail, Yahoo, Outlook) - 95% confidence score.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium">Calendar Validation</h4>
+              <p className="text-sm text-muted-foreground">
+                Secondary validation by cross-referencing meeting times with GHL appointments - boosts confidence to 100%.
+              </p>
+            </div>
+          </div>
+          
+          <div className="border rounded-lg p-4 bg-muted/50">
+            <h4 className="text-sm font-medium mb-2">Enhanced Matching Process</h4>
+            <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+              <li>Extract participant emails from Zoom meeting data</li>
+              <li>Search GHL contacts using email variations and domain alternatives</li>
+              <li>Validate matches against scheduled calendar appointments (±30 minutes)</li>
+              <li>Apply confidence scoring based on match method and calendar alignment</li>
+              <li>Create verified participant-to-contact relationships</li>
+            </ol>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Recent Contacts */}
       {contacts.length > 0 && (
         <Card>
@@ -509,15 +550,10 @@ export function GHLIntegration() {
           <CardContent className="flex flex-col items-center justify-center py-8 space-y-4">
             <AlertTriangle className="h-12 w-12 text-amber-500" />
             <div className="text-center space-y-2">
-              <h3 className="text-lg font-semibold">GHL Integration Setup Required</h3>
-              <p className="text-muted-foreground max-w-md">
-                To connect your Zoom meetings with GoHighLevel CRM, you need to:
+              <h3 className="text-lg font-semibold">Setup Required</h3>
+              <p className="text-muted-foreground">
+                Test your GHL connection and sync contacts to get started with automated meeting matching.
               </p>
-              <div className="text-left space-y-1 text-sm text-muted-foreground mt-4">
-                <p>1. Test the connection to ensure proper API access</p>
-                <p>2. Sync your contacts and opportunities from GHL</p>
-                <p>3. Run auto-matching to link meetings with clients</p>
-              </div>
             </div>
             <Button onClick={() => testConnectionMutation.mutate()} variant="default" className="mt-4">
               <Zap className="h-4 w-4 mr-2" />

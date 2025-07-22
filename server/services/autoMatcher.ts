@@ -1,6 +1,7 @@
 import { db } from '../db';
 import { meetings, ghlContacts, meetingClientLinks } from '../../shared/schema';
 import { eq, and, notExists, sql } from 'drizzle-orm';
+import { ghlService } from './ghlService';
 
 interface MatchingResult {
   totalProcessed: number;

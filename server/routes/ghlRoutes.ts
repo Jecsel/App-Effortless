@@ -420,4 +420,79 @@ router.post('/meetings/:id/sync-transcript', requireAuth, async (req, res) => {
   }
 });
 
+// Get GHL calendar events
+router.get('/calendar-events', requireAuth, async (req, res) => {
+  try {
+    const { startTime, endTime, calendarId, userId } = req.query;
+    
+    if (!startTime || !endTime) {
+      return res.status(400).json({
+        success: false,
+        message: 'startTime and endTime are required'
+      });
+    }
+    
+    const result = await ghlService.getCalendarEvents(
+      startTime as string,
+      endTime as string,
+      calendarId as string,
+      userId as string
+    );
+    
+    res.json(result);
+  } catch (error) {
+    console.error('Error fetching calendar events:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch calendar events'
+    });
+  }
+});
+
+// Get specific appointment details
+router.get('/appointment/:eventId', requireAuth, async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    
+    const result = await ghlService.getAppointment(eventId);
+    
+    res.json(result);
+  } catch (error) {
+    console.error('Error fetching appointment:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch appointment details'
+    });
+  }
+});
+
+// Find matching appointments for a meeting
+router.post('/find-matching-appointments', requireAuth, async (req, res) => {
+  try {
+    const { meetingStartTime, meetingEndTime, contactEmail, contactId } = req.body;
+    
+    if (!meetingStartTime || !meetingEndTime) {
+      return res.status(400).json({
+        success: false,
+        message: 'meetingStartTime and meetingEndTime are required'
+      });
+    }
+    
+    const result = await ghlService.findMatchingAppointments(
+      new Date(meetingStartTime),
+      new Date(meetingEndTime),
+      contactEmail,
+      contactId
+    );
+    
+    res.json(result);
+  } catch (error) {
+    console.error('Error finding matching appointments:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to find matching appointments'
+    });
+  }
+});
+
 export default router;
