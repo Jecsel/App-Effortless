@@ -127,13 +127,21 @@ export class ZoomAccountService {
           department: user.department,
         };
 
-        // Upsert user data
-        await db
-          .insert(zoomAccountUsers)
-          .values(userData)
-          .onConflictDoUpdate({
-            target: [zoomAccountUsers.zoomUserId, zoomAccountUsers.zoomAccountId],
-            set: {
+        // Check if user already exists
+        const existingUser = await db
+          .select()
+          .from(zoomAccountUsers)
+          .where(and(
+            eq(zoomAccountUsers.zoomAccountId, accountId),
+            eq(zoomAccountUsers.zoomUserId, user.id)
+          ))
+          .limit(1);
+
+        if (existingUser.length > 0) {
+          // Update existing user
+          await db
+            .update(zoomAccountUsers)
+            .set({
               email: userData.email,
               firstName: userData.firstName,
               lastName: userData.lastName,
@@ -141,9 +149,17 @@ export class ZoomAccountService {
               userType: userData.userType,
               status: userData.status,
               department: userData.department,
+              lastSyncedAt: new Date(),
               updatedAt: new Date(),
-            },
-          });
+            })
+            .where(and(
+              eq(zoomAccountUsers.zoomAccountId, accountId),
+              eq(zoomAccountUsers.zoomUserId, user.id)
+            ));
+        } else {
+          // Insert new user
+          await db.insert(zoomAccountUsers).values(userData);
+        }
       }
 
       return { 
