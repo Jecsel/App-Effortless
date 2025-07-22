@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import MeetingDetailsModal from "./meeting-details-modal";
 import { 
   Users, 
   Mail, 
@@ -54,7 +55,14 @@ interface MeetingLink {
   confidenceScore: number;
   matchMethod: string;
   verifiedByUser: boolean;
-  meeting: Meeting;
+  meeting: {
+    id: number;
+    title: string;
+    startTime: string;
+    duration: number;
+    participants: Array<{name: string; email?: string}>;
+    zoomMeetingId: string;
+  };
 }
 
 interface CustomerDetailsModalProps {
@@ -65,6 +73,7 @@ interface CustomerDetailsModalProps {
 
 export default function CustomerDetailsModal({ customer, isOpen, onClose }: CustomerDetailsModalProps) {
   const [linkingMode, setLinkingMode] = useState(false);
+  const [selectedMeeting, setSelectedMeeting] = useState<MeetingLink | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -197,8 +206,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                   <div className="flex items-center space-x-3">
                     <ExternalLink className="h-4 w-4 text-gray-500" />
                     <div>
-                      <p className="text-sm font-medium">Source</p>
+                      <p className="text-sm font-medium">GHL Source</p>
                       <p className="text-sm text-gray-600">{customer.source}</p>
+                      <p className="text-xs text-gray-400">From GoHighLevel CRM</p>
                     </div>
                   </div>
                 )}
@@ -302,9 +312,14 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                           }`}
                         >
                           <div className="flex items-start justify-between mb-2">
-                            <h4 className="font-medium text-sm truncate flex-1">
-                              {link.meeting.title}
-                            </h4>
+                            <div className="flex-1 pr-2">
+                              <h4 className="font-medium text-sm truncate">
+                                {link.meeting.title}
+                              </h4>
+                              <p className="text-xs text-gray-500 mt-0.5">
+                                Zoom Meeting • Actual Call Title
+                              </p>
+                            </div>
                             <Badge 
                               variant="outline" 
                               className={`text-xs ml-2 ${getConfidenceColor(link.confidenceScore)}`}
@@ -338,7 +353,12 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                                 </Badge>
                               )}
                             </div>
-                            <Button variant="ghost" size="sm" className="text-xs">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-xs"
+                              onClick={() => setSelectedMeeting(link)}
+                            >
                               View Details
                             </Button>
                           </div>
@@ -352,6 +372,13 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
           </div>
         </div>
       </DialogContent>
+
+      {/* Meeting Details Modal */}
+      <MeetingDetailsModal
+        meetingLink={selectedMeeting}
+        isOpen={!!selectedMeeting}
+        onClose={() => setSelectedMeeting(null)}
+      />
     </Dialog>
   );
 }
