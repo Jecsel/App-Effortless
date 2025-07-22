@@ -185,7 +185,6 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                         variant="ghost"
                         size="sm"
                         onClick={() => setSelectedMeeting(meeting)}
-                        disabled={meeting.status !== 'completed'}
                         className="text-primary hover:text-primary-dark"
                       >
                         <Eye className="h-4 w-4 mr-1" />
