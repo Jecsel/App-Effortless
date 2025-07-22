@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth with credentials securely stored in Replit Secrets for enhanced security. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data.
+**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth with credentials securely stored in Replit Secrets for enhanced security. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data. **Transcript access confirmed** - VTT transcript files are available via recording files endpoint using existing `recording:read:admin` scope.
 
 ## User Preferences
 
@@ -49,6 +49,7 @@ The application uses a well-structured PostgreSQL schema with the following main
 ### Zoom Integration
 - **Server-to-Server Authentication**: Direct API access using account-level credentials stored in Secrets
 - **Meeting Sync**: Automated fetching of meeting recordings and transcripts with participant email retrieval
+- **Transcript Processing**: Downloads VTT transcript files from recording files array, supports WEBVTT format parsing
 - **Credential Management**: Secure credential storage via Replit Secrets (ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET)
 - **Enhanced Features**: Attendee email addresses, join/leave times, and detailed participation data
 

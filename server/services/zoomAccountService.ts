@@ -270,36 +270,47 @@ export class ZoomAccountService {
                 console.log(`Attempting to download transcript for meeting: ${meeting.topic} (${meeting.uuid})`);
                 
                 try {
-                  // Try to download transcript - note: requires cloud_recording:read:meeting_transcript scope
-                  const transcriptResponse = await this.makeZoomRequest(
-                    `/meetings/${meeting.uuid}/recordings/transcript`,
+                  // Method 1: Check for transcript files in recording files array
+                  const recordingResponse = await this.makeZoomRequest(
+                    `/meetings/${meeting.uuid}/recordings`,
                     accessToken
                   );
                   
-                  if (transcriptResponse && transcriptResponse.download_url) {
-                    // Download the actual transcript file
-                    const transcriptFileResponse = await fetch(transcriptResponse.download_url, {
-                      headers: { 'Authorization': `Bearer ${accessToken}` }
-                    });
+                  if (recordingResponse && recordingResponse.recording_files) {
+                    // Look for transcript files in the recording files
+                    const transcriptFile = recordingResponse.recording_files.find(
+                      (file: any) => file.file_type === 'TRANSCRIPT' && file.status === 'completed'
+                    );
                     
-                    if (transcriptFileResponse.ok) {
-                      const transcriptText = await transcriptFileResponse.text();
+                    if (transcriptFile && transcriptFile.download_url) {
+                      console.log(`Found transcript file for: ${meeting.topic}`);
                       
-                      // Parse and store transcript
-                      const parsedTranscript = this.parseTranscript(transcriptText);
-                      
-                      await db.insert(transcripts).values({
-                        meetingId: meetingId,
-                        content: parsedTranscript,
-                        rawText: transcriptText,
+                      // Download the transcript file
+                      const transcriptFileResponse = await fetch(transcriptFile.download_url, {
+                        headers: { 'Authorization': `Bearer ${accessToken}` }
                       });
                       
-                      console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+                      if (transcriptFileResponse.ok) {
+                        const transcriptText = await transcriptFileResponse.text();
+                        
+                        // Parse and store transcript
+                        const parsedTranscript = this.parseTranscript(transcriptText);
+                        
+                        await db.insert(transcripts).values({
+                          meetingId: meetingId,
+                          content: parsedTranscript,
+                          rawText: transcriptText,
+                        });
+                        
+                        console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+                      }
+                    } else {
+                      console.log(`⚠ No transcript file found for: ${meeting.topic}`);
                     }
                   }
                 } catch (transcriptError: any) {
-                  console.log(`⚠ No transcript available for: ${meeting.topic} - ${transcriptError.message}`);
-                  // Continue with next meeting even if transcript fails
+                  console.log(`⚠ Error checking transcript for: ${meeting.topic} - ${transcriptError.message}`);
+                  // Continue with next meeting even if transcript check fails
                 }
               }
             }
