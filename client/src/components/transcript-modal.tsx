@@ -46,7 +46,7 @@ export default function TranscriptModal({ meeting, onClose }: TranscriptModalPro
   };
 
   const downloadTranscript = () => {
-    if (!transcript) return;
+    if (!transcript || !transcript.content) return;
     
     const content = transcript.content.map((entry: any) => 
       `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`
@@ -113,7 +113,7 @@ export default function TranscriptModal({ meeting, onClose }: TranscriptModalPro
               )}
               
               <div className="space-y-4 p-6">
-                {transcript.content.map((entry: any, index: number) => (
+                {transcript.content && transcript.content.map((entry: any, index: number) => (
                   <div key={index} className="flex space-x-4">
                     <div className="flex-shrink-0">
                       <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
@@ -130,7 +130,7 @@ export default function TranscriptModal({ meeting, onClose }: TranscriptModalPro
                       <p className="text-sm text-gray-700">{entry.text}</p>
                     </div>
                   </div>
-                ))}
+                )) || <p className="text-gray-500">No transcript content available</p>}
               </div>
             </div>
             
@@ -140,7 +140,7 @@ export default function TranscriptModal({ meeting, onClose }: TranscriptModalPro
                   <span>Duration: {formatDuration(meeting.duration)}</span>
                   <span>•</span>
                   <span>{meeting.participants.length} Participants</span>
-                  {analysis && (
+                  {analysis && analysis.talkTimeRatio && (
                     <>
                       <span>•</span>
                       <span>Talk Ratio: {Math.round(analysis.talkTimeRatio)}% Customer</span>
