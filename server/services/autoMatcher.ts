@@ -126,7 +126,35 @@ export class AutoMatcher {
       }
     }
 
-    // Strategy 2: Title + Calendar matching (85% confidence - high reliability)
+    // Strategy 2A: Direct title-to-name matching (85% confidence - bypasses calendar API issues)
+    if (meeting.title) {
+      try {
+        const directTitleMatch = await this.findContactByDirectTitleMatch(meeting.title);
+        if (directTitleMatch) {
+          const success = await this.createMeetingLink(
+            meeting.id,
+            directTitleMatch.id,
+            'participant',
+            85,
+            'title_direct'
+          );
+          
+          if (success) {
+            console.log(`📝 Direct title match found: "${meeting.title}" -> ${directTitleMatch.firstName} ${directTitleMatch.lastName} (85% confidence)`);
+            return {
+              success: true,
+              contactId: directTitleMatch.id,
+              confidenceScore: 85,
+              matchMethod: 'title_direct'
+            };
+          }
+        }
+      } catch (error) {
+        console.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
+      }
+    }
+
+    // Strategy 2B: Title + Calendar matching (85% confidence - high reliability)
     if (meeting.title && meeting.startTime) {
       try {
         const titleMatch = await ghlService.findContactByTitleMatch(

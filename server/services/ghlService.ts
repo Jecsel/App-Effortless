@@ -322,34 +322,96 @@ export class GHLService {
   }
 
   /**
-   * Calculate similarity between two titles using normalized string comparison
+   * Calculate similarity between meeting title and contact name with smart name extraction
    */
-  private calculateTitleSimilarity(title1: string, title2: string): number {
-    if (!title1 || !title2) return 0;
+  private calculateTitleSimilarity(meetingTitle: string, contactName: string): number {
+    if (!meetingTitle || !contactName) return 0;
     
-    // Normalize titles (lowercase, remove common words, trim whitespace)
-    const normalize = (str: string) => {
+    // Extract name from meeting title using multiple strategies
+    const extractedNames = this.extractNamesFromTitle(meetingTitle);
+    
+    // Normalize contact name
+    const normalizeContact = (str: string) => {
       return str.toLowerCase()
-        .replace(/\b(meeting|call|session|with|and|the|a|an)\b/g, '')
-        .replace(/[^\w\s]/g, '')
-        .trim()
-        .split(/\s+/)
-        .filter(word => word.length > 2)
-        .join(' ');
+        .replace(/[^\w\s&]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     };
     
-    const norm1 = normalize(title1);
-    const norm2 = normalize(title2);
+    const normalizedContact = normalizeContact(contactName);
     
-    if (!norm1 || !norm2) return 0;
+    // Test each extracted name against the contact name
+    let bestSimilarity = 0;
     
-    // Calculate Levenshtein distance for similarity
-    const distance = this.calculateLevenshteinDistance(norm1, norm2);
-    const maxLength = Math.max(norm1.length, norm2.length);
+    for (const extractedName of extractedNames) {
+      const normalizedExtracted = normalizeContact(extractedName);
+      
+      // Calculate Levenshtein similarity
+      const distance = this.calculateLevenshteinDistance(normalizedExtracted, normalizedContact);
+      const maxLength = Math.max(normalizedExtracted.length, normalizedContact.length);
+      
+      if (maxLength > 0) {
+        const similarity = 1 - (distance / maxLength);
+        bestSimilarity = Math.max(bestSimilarity, similarity);
+      }
+      
+      // Also check if contact name is contained within the extracted name or vice versa
+      if (normalizedExtracted.includes(normalizedContact) || normalizedContact.includes(normalizedExtracted)) {
+        bestSimilarity = Math.max(bestSimilarity, 0.8); // High confidence for containment
+      }
+    }
     
-    if (maxLength === 0) return 1;
+    // If no names were extracted, fall back to basic title comparison
+    if (extractedNames.length === 0) {
+      const normalizedTitle = normalizeContact(meetingTitle);
+      if (normalizedTitle.includes(normalizedContact) || normalizedContact.includes(normalizedTitle)) {
+        bestSimilarity = 0.4; // Lower confidence for full title comparison
+      }
+    }
     
-    return 1 - (distance / maxLength);
+    return bestSimilarity;
+  }
+
+  /**
+   * Extract potential names from meeting title
+   */
+  private extractNamesFromTitle(title: string): string[] {
+    const names: string[] = [];
+    
+    // Special handling for "TradieVA Strategy Session" pattern - most specific first
+    const tradiePattern = /TradieVA\s+Strategy\s+Session[^-]*-\s*(.+?)(?:\s*\(|$)/i;
+    const tradieMatch = tradiePattern.exec(title);
+    if (tradieMatch) {
+      const name = tradieMatch[1].trim();
+      if (name.length > 2) {
+        names.push(name);
+      }
+    }
+    
+    // Common patterns for extracting names from meeting titles
+    const patterns = [
+      // "Title - Name" or "Title: Name"
+      /[-:]\s*(.+?)(?:\s*\(|$)/g,
+      // "Name's meeting" or "Meeting with Name"
+      /(?:with\s+|'s\s+)([A-Za-z\s&]+?)(?:\s|$)/gi,
+      // Names in parentheses
+      /\(([A-Za-z\s&]+?)\)/g,
+      // Last part after common separators
+      /(?:[-–—]|with)\s*([A-Za-z\s&]+?)$/gi
+    ];
+    
+    for (const pattern of patterns) {
+      let match;
+      pattern.lastIndex = 0; // Reset regex state
+      while ((match = pattern.exec(title)) !== null) {
+        const name = match[1].trim();
+        if (name.length > 2 && !this.isCommonWord(name)) {
+          names.push(name);
+        }
+      }
+    }
+    
+    return [...new Set(names)];
   }
 
   /**
@@ -377,22 +439,57 @@ export class GHLService {
         };
       }
       
-      // Get the best matching appointment (highest title similarity)
+      // For title+calendar matching, we also need to try direct contact name matching
+      // since appointments might not have detailed titles
+      console.log(`📅 Found ${appointmentMatches.matches.length} appointment matches for "${meetingTitle}"`);
+      
       let bestMatch = appointmentMatches.matches[0];
       let bestSimilarity = 0;
+      let bestContact = null;
       
+      // Try to match against contact names from appointments
       for (const appointment of appointmentMatches.matches) {
-        if (appointment.title) {
-          const similarity = this.calculateTitleSimilarity(meetingTitle, appointment.title);
-          if (similarity > bestSimilarity) {
-            bestSimilarity = similarity;
-            bestMatch = appointment;
+        if (appointment.contactId) {
+          try {
+            const contactDetails = await this.getContactById(appointment.contactId);
+            if (contactDetails.success && contactDetails.contact) {
+              const contact = contactDetails.contact;
+              const fullName = `${contact.firstName} ${contact.lastName}`.trim();
+              
+              // Calculate similarity between meeting title and contact name
+              const nameSimilarity = this.calculateTitleSimilarity(meetingTitle, fullName);
+              
+              console.log(`  📝 Checking "${fullName}" vs "${meetingTitle}": ${Math.round(nameSimilarity * 100)}% similarity`);
+              
+              if (nameSimilarity > bestSimilarity) {
+                bestSimilarity = nameSimilarity;
+                bestMatch = appointment;
+                bestContact = contact;
+              }
+            }
+          } catch (error) {
+            console.error(`Error getting contact details for ${appointment.contactId}:`, error);
           }
         }
       }
       
-      // If we have a contactId from the appointment, get the contact details
-      if (bestMatch.contactId) {
+      // Use the best contact found (if any)
+      if (bestContact && bestSimilarity > 0.6) { // 60% threshold for title matching
+        const confidence = Math.round(bestSimilarity * 85); // Max 85% for title+calendar matches
+        
+        console.log(`✅ Title+Calendar match found: "${meetingTitle}" -> "${bestContact.firstName} ${bestContact.lastName}" (${confidence}% confidence)`);
+        
+        return {
+          success: true,
+          contact: bestContact,
+          confidence,
+          method: 'title_calendar',
+          message: `Found contact via calendar title match (${confidence}% confidence)`
+        };
+      }
+      
+      // Fallback: if we have an appointment but low similarity, still try the contactId
+      if (bestMatch.contactId && !bestContact) {
         const contactDetails = await this.getContactById(bestMatch.contactId);
         
         if (contactDetails.success && contactDetails.contact) {
@@ -403,7 +500,7 @@ export class GHLService {
             contact: contactDetails.contact,
             confidence,
             method: 'title_calendar',
-            message: `Found contact via calendar title match (${confidence}% confidence)`
+            message: `Found contact via calendar appointment (${confidence}% confidence)`
           };
         }
       }
