@@ -39,7 +39,8 @@ export default function MeetingParticipants({ participants, meetingTitle }: Meet
   };
 
   const getInitials = (name: string) => {
-    return name.split(' ').map(word => word[0]).join('').toUpperCase().slice(0, 2);
+    if (!name || typeof name !== 'string') return '??';
+    return name.split(' ').map(word => word[0] || '').join('').toUpperCase().slice(0, 2) || '??';
   };
 
   const hasDetailedInfo = participants.some(p => p.duration || p.joinTime || p.leaveTime);
@@ -82,9 +83,9 @@ export default function MeetingParticipants({ participants, meetingTitle }: Meet
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center space-x-2 mb-1">
                     <h4 className="font-medium text-gray-900 truncate">
-                      {participant.name}
+                      {participant.name || 'Unknown Participant'}
                     </h4>
-                    {participant.name.toLowerCase().includes('host') && (
+                    {participant.name && participant.name.toLowerCase().includes('host') && (
                       <Badge variant="outline" className="text-xs">
                         Host
                       </Badge>
