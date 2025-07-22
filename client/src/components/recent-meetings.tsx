@@ -229,7 +229,7 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                         meetingId={meeting.id}
                         meetingTitle={meeting.title}
                         isTradieVA={meeting.title.toLowerCase().includes('tradieva strategy session')}
-                        hasTranscript={meeting.hasTranscript}
+                        hasTranscript={!!meeting.hasTranscript}
                       />
                       <Button
                         variant="ghost"
