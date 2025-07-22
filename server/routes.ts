@@ -6,7 +6,7 @@ import { analysisService } from "./services/analysisService";
 import { zoomAccountService } from "./services/zoomAccountService";
 import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
-import { zoomOAuth } from "./services/zoomOAuth";
+
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Authentication endpoints
@@ -81,115 +81,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Zoom OAuth endpoints - Admin only
-  app.get("/api/auth/zoom/connect", requireAuth, async (req: any, res) => {
+  // Zoom disconnect endpoint - Admin only  
+  app.post("/api/auth/zoom/disconnect", requireAuth, async (req: any, res) => {
     try {
-      if (!zoomOAuth.isConfigured()) {
-        return res.status(500).json({ 
-          message: "OAuth not configured. Please set ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET environment variables." 
-        });
-      }
-
       // Check if user is authorized super admin
       const user = await storage.getUser(req.user.id);
       if (!user || user.username !== 'effortless@processperfect.com.au') {
         return res.status(403).json({
-          message: "Access denied. Account-level Zoom integration is restricted to authorized administrators only."
+          message: "Access denied. Only authorized administrators can disconnect Zoom integration."
         });
       }
 
-      // Always use account-level authentication
-      const state = `user_${req.user.id}_${Date.now()}_account`;
-      const authUrl = zoomOAuth.getAuthUrl(state, true);
-      res.json({ authUrl, state });
-    } catch (error) {
-      console.error('Error generating auth URL:', error);
-      res.status(500).json({ message: "Failed to generate authorization URL" });
-    }
-  });
-
-  app.get("/api/auth/zoom/callback", async (req, res) => {
-    try {
-      const { code, state, error } = req.query;
-
-      if (error) {
-        return res.redirect(`/?error=oauth_denied&message=${encodeURIComponent(error as string)}`);
-      }
-
-      if (!code || !state) {
-        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Missing authorization code or state')}`);
-      }
-
-      // Extract user ID and check if account-level
-      const stateMatch = (state as string).match(/^user_(\d+)_(.+?)(_account)?$/);
-      if (!stateMatch) {
-        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Invalid state parameter')}`);
-      }
-
-      const userId = parseInt(stateMatch[1]);
-      const isAccountLevel = (state as string).includes('_account');
-      
-      // Verify this is still the authorized super admin
-      const user = await storage.getUser(userId);
-      if (!user || user.username !== 'effortless@processperfect.com.au') {
-        return res.redirect(`/?error=oauth_error&message=${encodeURIComponent('Unauthorized access')}`);
-      }
-      
-      // Exchange code for tokens
-      const tokenData = await zoomOAuth.exchangeCodeForTokens(code as string);
-      
-      // Get user info
-      const userInfo = await zoomOAuth.getUserInfo(tokenData.access_token);
-      
-      // Check account permissions (always account-level now)
-      const permissions = await zoomOAuth.checkAccountPermissions(tokenData.access_token);
-      const isAccountAdmin = permissions.isAdmin;
-      const accountId = permissions.accountId || userInfo.account_id;
-      
-      // Store OAuth credentials - always account-level
-      const credentials = {
-        userId,
-        zoomUserId: userInfo.id,
-        zoomAccountId: accountId,
-        accessToken: tokenData.access_token,
-        refreshToken: tokenData.refresh_token,
-        tokenExpiry: new Date(Date.now() + tokenData.expires_in * 1000),
-        scope: tokenData.scope,
-        authType: 'account' as const,
-        isAccountAdmin,
-      };
-
-      // Check if credentials already exist for this user
-      const existing = await storage.getZoomCredentials(userId);
-      if (existing) {
-        await storage.updateZoomCredentials(userId, credentials);
-      } else {
-        await storage.createZoomCredentials(credentials);
-      }
-
-      res.redirect(`/?success=zoom_connected&message=${encodeURIComponent('Zoom account connected successfully')}`);
-    } catch (error) {
-      console.error('OAuth callback error:', error);
-      res.redirect(`/?error=oauth_error&message=${encodeURIComponent(error instanceof Error ? error.message : 'OAuth failed')}`);
-    }
-  });
-
-  app.post("/api/auth/zoom/disconnect", requireAuth, async (req: any, res) => {
-    try {
       const credentials = await storage.getZoomCredentials(req.user.id);
       
       if (!credentials) {
         return res.status(404).json({ message: "No Zoom connection found" });
-      }
-
-      // Revoke the token if it's OAuth
-      if (credentials.authType === 'oauth' && credentials.accessToken) {
-        try {
-          await zoomOAuth.revokeToken(credentials.accessToken);
-        } catch (error) {
-          console.warn('Failed to revoke token:', error);
-          // Continue with local cleanup even if revocation fails
-        }
       }
 
       // Remove credentials from database

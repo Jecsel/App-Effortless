@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import LoadingOverlay from "@/components/loading-overlay";
 import ErrorToast from "@/components/error-toast";
-import ZoomOAuthConnect from "@/components/zoom-oauth-connect";
+
 import { useAuth } from "@/hooks/use-auth";
 
 export default function Setup() {
@@ -27,31 +27,7 @@ export default function Setup() {
   
   const isSuperAdmin = user?.username === 'effortless@processperfect.com.au';
 
-  // Handle OAuth callback messages
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const success = urlParams.get('success');
-    const error = urlParams.get('error');
-    const message = urlParams.get('message');
 
-    if (success === 'zoom_connected') {
-      toast({
-        title: "Success",
-        description: decodeURIComponent(message || 'Zoom account connected successfully'),
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/zoom/credentials'] });
-      // Clean up URL
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else if (error) {
-      toast({
-        variant: "destructive",
-        title: "Connection Error",
-        description: decodeURIComponent(message || 'Failed to connect Zoom account'),
-      });
-      // Clean up URL
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }, [toast, queryClient]);
 
   const { data: existingCredentials, isLoading } = useQuery({
     queryKey: ['/api/zoom/credentials'],
@@ -170,19 +146,16 @@ export default function Setup() {
         </Card>
       )}
 
-      {/* OAuth Zoom Integration - Super Admin Only */}
-      {isSuperAdmin && <ZoomOAuthConnect />}
-
-      {/* Manual Server-to-Server Configuration - Super Admin Only */}
+      {/* Account-Level Server-to-Server Configuration - Super Admin Only */}
       {isSuperAdmin && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
-              Manual Account-Level Configuration
+              Account-Level Zoom Integration
             </CardTitle>
             <CardDescription>
-              Configure account-level access using Server-to-Server OAuth credentials for full organization control
+              Configure account-level access to manage recordings and meetings from all users in your Zoom organization
             </CardDescription>
           </CardHeader>
           <CardContent>

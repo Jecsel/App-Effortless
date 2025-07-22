@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data. Individual user authentication has been removed in favor of centralized admin control.
+**Current Status**: Application is fully functional with account-level Zoom integration restricted to super admin (effortless@processperfect.com.au) only. The system uses Server-to-Server OAuth for direct credential configuration without browser redirects. Supports bulk recording retrieval from all users in the Zoom organization with enhanced participant email data.
 
 ## User Preferences
 
