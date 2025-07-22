@@ -50,7 +50,7 @@ export const meetings = pgTable("meetings", {
   userId: integer("user_id").notNull(), // Our app user who owns the credential
   zoomUserId: text("zoom_user_id"), // Which Zoom user hosted the meeting
   zoomAccountId: text("zoom_account_id"), // Which Zoom account the meeting belongs to
-  zoomMeetingId: text("zoom_meeting_id").notNull(),
+  zoomMeetingId: text("zoom_meeting_id").notNull().unique(),
   title: text("title").notNull(),
   startTime: timestamp("start_time").notNull(),
   duration: integer("duration").notNull(), // in seconds

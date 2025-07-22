@@ -104,10 +104,22 @@ export class DatabaseStorage implements IStorage {
   async getMeetings(userId: number): Promise<Meeting[]> {
     // For now, return all meetings since we have real synced data not associated with specific users
     // This allows the super admin to see all TradieVA meetings
-    return await db
+    // With the unique constraint, duplicates should not exist, but this ensures uniqueness at API level
+    const allMeetings = await db
       .select()
       .from(meetings)
       .orderBy(desc(meetings.startTime));
+    
+    // Extra safety: deduplicate by zoomMeetingId (though this should not be needed with unique constraint)
+    const uniqueMeetings = allMeetings.reduce((acc, meeting) => {
+      const existing = acc.find(m => m.zoomMeetingId === meeting.zoomMeetingId);
+      if (!existing) {
+        acc.push(meeting);
+      }
+      return acc;
+    }, [] as Meeting[]);
+    
+    return uniqueMeetings;
   }
 
   async getMeetingById(id: number): Promise<Meeting | undefined> {
@@ -124,6 +136,16 @@ export class DatabaseStorage implements IStorage {
     const [meeting] = await db
       .insert(meetings)
       .values(insertMeeting)
+      .onConflictDoUpdate({
+        target: meetings.zoomMeetingId,
+        set: {
+          title: insertMeeting.title,
+          startTime: insertMeeting.startTime,
+          duration: insertMeeting.duration,
+          participants: insertMeeting.participants as any,
+          status: insertMeeting.status,
+        }
+      })
       .returning();
     return meeting;
   }
