@@ -1,18 +1,37 @@
 import { db } from "./db";
 import { users, meetings, transcripts, analyses } from "@shared/schema";
+import { eq } from "drizzle-orm";
 
 export async function initializeSampleData() {
+  // Skip sample data initialization in production
+  if (process.env.NODE_ENV === 'production') {
+    console.log('⏭️ Skipping sample data initialization in production mode');
+    return;
+  }
+
   // Check if sample data already exists
   const existingMeetings = await db.select().from(meetings).limit(1);
   if (existingMeetings.length > 0) {
+    console.log('📋 Sample data already exists, skipping initialization');
     return; // Sample data already exists
   }
 
-  // Create a sample user
-  const [sampleUser] = await db.insert(users).values({
-    username: "demo",
-    password: "demo123", // This is just for demonstration purposes
-  }).returning();
+  try {
+    // Check if demo user already exists
+    const existingUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+    let sampleUser;
+    
+    if (existingUsers.length > 0) {
+      sampleUser = existingUsers[0];
+      console.log('👤 Using existing demo user');
+    } else {
+      // Create a sample user only if it doesn't exist
+      [sampleUser] = await db.insert(users).values({
+        username: "demo",
+        password: "demo123", // This is just for demonstration purposes
+      }).returning();
+      console.log('👤 Created demo user for sample data');
+    }
 
   // Sample meetings data
   const sampleMeetings = [
@@ -56,24 +75,30 @@ export async function initializeSampleData() {
     }
   ];
 
-  // Create sample meetings
-  for (const meetingData of sampleMeetings) {
-    const [meeting] = await db.insert(meetings).values(meetingData).returning();
+    // Create sample meetings
+    for (const meetingData of sampleMeetings) {
+      const [meeting] = await db.insert(meetings).values(meetingData).returning();
 
-    // Create sample transcript
-    const sampleTranscriptContent = generateSampleTranscript(meetingData.title, meetingData.participants);
-    const [transcript] = await db.insert(transcripts).values({
-      meetingId: meeting.id,
-      content: sampleTranscriptContent,
-      rawText: sampleTranscriptContent.map(entry => `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`).join('\n'),
-    }).returning();
+      // Create sample transcript
+      const sampleTranscriptContent = generateSampleTranscript(meetingData.title, meetingData.participants);
+      const [transcript] = await db.insert(transcripts).values({
+        meetingId: meeting.id,
+        content: sampleTranscriptContent,
+        rawText: sampleTranscriptContent.map(entry => `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`).join('\n'),
+      }).returning();
 
-    // Create sample analysis
-    const analysis = generateSampleAnalysis(sampleTranscriptContent, meetingData.participants);
-    await db.insert(analyses).values({
-      meetingId: meeting.id,
-      ...analysis,
-    });
+      // Create sample analysis
+      const analysis = generateSampleAnalysis(sampleTranscriptContent, meetingData.participants);
+      await db.insert(analyses).values({
+        meetingId: meeting.id,
+        ...analysis,
+      });
+    }
+    
+    console.log('✅ Sample data initialization completed successfully');
+  } catch (error) {
+    console.error('❌ Sample data initialization failed:', error);
+    // Don't throw the error - let the app continue without sample data
   }
 }
 
