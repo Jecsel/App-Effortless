@@ -1,14 +1,39 @@
 import { Router } from 'express';
 import { opportunityMappingService } from '../services/opportunityMappingService';
+import { ghlOpportunityMappingService } from '../services/ghlOpportunityMappingService';
 
 const router = Router();
 
-// Process meetings for opportunity mapping
+// Process meetings for opportunity mapping using GHL APIs
 router.post('/process', async (req, res) => {
+  try {
+    const { limit = 25, forceRefresh = false, meetingIds } = req.body;
+    
+    console.log(`🎯 Processing ${limit} meetings for GHL-based opportunity mapping...`);
+    const results = await ghlOpportunityMappingService.runGhlOpportunityMapping({
+      limit,
+      forceRefresh,
+      meetingIds
+    });
+    
+    console.log(`✅ ${results.summary}`);
+    
+    res.json(results);
+  } catch (error) {
+    console.error('Error processing meetings for GHL opportunity mapping:', error);
+    res.status(500).json({ 
+      error: 'Failed to process meetings',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Legacy process endpoint (for backward compatibility)
+router.post('/process-legacy', async (req, res) => {
   try {
     const { limit = 25 } = req.body;
     
-    console.log(`🎯 Processing ${limit} meetings for opportunity mapping...`);
+    console.log(`🎯 Processing ${limit} meetings for legacy opportunity mapping...`);
     const results = await opportunityMappingService.processMeetingsForOpportunityMapping(limit);
     
     console.log(`✅ Processed ${results.processed} meetings - Mapped: ${results.mapped}, Unmapped: ${results.unmapped}`);

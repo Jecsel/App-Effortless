@@ -578,12 +578,26 @@ export default function OpportunityMapping() {
     queryKey: ['/api/opportunity-mapping/pipeline-mappings']
   });
 
-  // Process meetings mutation
+  // GHL-based opportunity mapping mutation
+  const ghlOpportunityMapping = useMutation({
+    mutationFn: async (options: { limit?: number; forceRefresh?: boolean }) => {
+      return apiRequest('/api/opportunity-mapping/process', {
+        method: 'POST',
+        body: JSON.stringify(options)
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/opportunity-mapping/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/opportunity-mapping/pipeline-mappings'] });
+    }
+  });
+
+  // Legacy process meetings mutation
   const processMeetingsMutation = useMutation({
     mutationFn: async (limit: number) => {
-      return apiRequest('/api/opportunity-mapping/process-meetings', {
+      return apiRequest('/api/opportunity-mapping/process-legacy', {
         method: 'POST',
-        data: { limit }
+        body: JSON.stringify({ limit })
       });
     },
     onSuccess: () => {
@@ -610,14 +624,25 @@ export default function OpportunityMapping() {
             Link Zoom meetings to GHL opportunities using AI-powered mapping strategies
           </p>
         </div>
-        <Button 
-          onClick={() => processMeetingsMutation.mutate(25)}
-          disabled={processMeetingsMutation.isPending}
-          className="flex items-center gap-2"
-        >
-          <TrendingUp className="h-4 w-4" />
-          {processMeetingsMutation.isPending ? 'Processing...' : 'Process Meetings'}
-        </Button>
+        <div className="flex gap-3">
+          <Button 
+            onClick={() => ghlOpportunityMapping.mutate({ limit: 25, forceRefresh: false })}
+            disabled={ghlOpportunityMapping.isPending}
+            className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700"
+          >
+            <Target className="h-4 w-4" />
+            {ghlOpportunityMapping.isPending ? 'Running GHL Mapping...' : 'Run GHL Opportunity Mapping'}
+          </Button>
+          <Button 
+            onClick={() => processMeetingsMutation.mutate(25)}
+            disabled={processMeetingsMutation.isPending}
+            variant="outline"
+            className="flex items-center gap-2"
+          >
+            <TrendingUp className="h-4 w-4" />
+            {processMeetingsMutation.isPending ? 'Processing...' : 'Legacy Process'}
+          </Button>
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
