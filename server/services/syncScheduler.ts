@@ -101,6 +101,15 @@ export class SyncScheduler {
       clearInterval(this.intervals.get(key)!);
     }
 
+    // Check if sync is overdue and run immediately
+    const now = new Date();
+    if (schedule.nextRunAt && schedule.nextRunAt <= now) {
+      console.log(`🚨 ${schedule.syncType} sync is overdue for user ${schedule.userId}, running immediately`);
+      // Run overdue sync immediately but don't await it
+      this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled')
+        .catch(error => console.error(`Failed overdue sync:`, error));
+    }
+
     const interval = setInterval(async () => {
       await this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled');
     }, schedule.intervalMinutes * 60 * 1000);
@@ -181,11 +190,21 @@ export class SyncScheduler {
         })
         .where(eq(syncHistory.id, historyRecord.id));
 
-      // Update schedule's last run time
+      // Update schedule's last run time and calculate next run based on the actual interval
+      const scheduleRecord = await db.select()
+        .from(syncSchedule)
+        .where(and(
+          eq(syncSchedule.userId, userId),
+          eq(syncSchedule.syncType, syncType)
+        ))
+        .limit(1);
+      
+      const intervalMinutes = scheduleRecord.length > 0 ? scheduleRecord[0].intervalMinutes : (syncType === 'zoom' ? 15 : 30);
+      
       await db.update(syncSchedule)
         .set({
           lastRunAt: new Date(),
-          nextRunAt: new Date(Date.now() + (syncType === 'zoom' ? 15 : 30) * 60 * 1000),
+          nextRunAt: new Date(Date.now() + intervalMinutes * 60 * 1000),
           updatedAt: new Date(),
         })
         .where(and(
