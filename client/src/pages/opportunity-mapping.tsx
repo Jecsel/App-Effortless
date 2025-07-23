@@ -37,8 +37,80 @@ interface MappingStats {
   contactDateLinks: number;
 }
 
+// Calendar Health Component
+function CalendarHealthCard() {
+  const { data: calendarHealth, isLoading } = useQuery({
+    queryKey: ['/api/opportunity-mapping/calendar-health'],
+    refetchInterval: 30000 // Refresh every 30 seconds
+  });
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Calendar Integration Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="animate-pulse">
+            <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+            <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Calendar className="h-5 w-5" />
+          Calendar Integration Status
+        </CardTitle>
+        <CardDescription>
+          Real-time status of GHL calendar and opportunity integration
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className={`w-3 h-3 rounded-full ${calendarHealth?.calendar.accessible ? 'bg-green-500' : 'bg-red-500'}`}></div>
+              <span className="text-sm font-medium">Calendar Access</span>
+            </div>
+            <div className="text-xs text-gray-600">
+              {calendarHealth?.calendar.eventsFound || 0} events found
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className={`w-3 h-3 rounded-full ${calendarHealth?.opportunities.accessible ? 'bg-green-500' : 'bg-red-500'}`}></div>
+              <span className="text-sm font-medium">Opportunities</span>
+            </div>
+            <div className="text-xs text-gray-600">
+              {calendarHealth?.opportunities.count || 0} opportunities accessible
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className={`w-3 h-3 rounded-full ${calendarHealth?.overall.healthy ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
+              <span className="text-sm font-medium">Overall Health</span>
+            </div>
+            <div className="text-xs text-gray-600">
+              {calendarHealth?.overall.healthy ? 'All systems operational' : 'Some issues detected'}
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function OpportunityMapping() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [testMeetingId, setTestMeetingId] = useState<number | null>(null);
   const queryClient = useQueryClient();
 
   // Fetch pipeline mappings
@@ -65,6 +137,15 @@ export default function OpportunityMapping() {
       return apiRequest('/api/pipeline-mapping/test-mapping', {
         method: 'POST',
         body: JSON.stringify({ meetingTitle })
+      });
+    }
+  });
+
+  // Test calendar integration mutation
+  const testCalendarMutation = useMutation({
+    mutationFn: async (meetingId: number) => {
+      return apiRequest(`/api/opportunity-mapping/test-calendar/${meetingId}`, {
+        method: 'POST'
       });
     }
   });
@@ -121,6 +202,9 @@ export default function OpportunityMapping() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
+          {/* Calendar Health Status */}
+          <CalendarHealthCard />
+          
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -356,59 +440,138 @@ export default function OpportunityMapping() {
         </TabsContent>
 
         <TabsContent value="test-mapping" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Test Pipeline Mapping</CardTitle>
-              <CardDescription>
-                Test how meeting titles would be mapped to pipeline stages
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {[
-                    'TradieVA Strategy Session - John Doe',
-                    'TradieVA Follow Up - Jane Smith',
-                    'TradieVA Kick-off Meeting - ACME Corp',
-                    'Email Implementation Session - TradieVA',
-                    'Client Interview - TradieVA Position',
-                    'TradieVA Debrief - Q4 Review'
-                  ].map((title, index) => (
-                    <div key={index} className="border rounded-lg p-3">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-medium truncate">{title}</span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => testMappingMutation.mutate(title)}
-                          disabled={testMappingMutation.isPending}
-                        >
-                          Test
-                        </Button>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Pipeline Mapping Tests */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Test Pipeline Mapping</CardTitle>
+                <CardDescription>
+                  Test how meeting titles would be mapped to pipeline stages
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    {[
+                      'TradieVA Strategy Session - John Doe',
+                      'TradieVA Follow Up - Jane Smith', 
+                      'TradieVA Kick-off Meeting - ACME Corp',
+                      'Email Implementation Session - TradieVA'
+                    ].map((title, index) => (
+                      <div key={index} className="border rounded-lg p-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium truncate">{title}</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => testMappingMutation.mutate(title)}
+                            disabled={testMappingMutation.isPending}
+                          >
+                            Test
+                          </Button>
+                        </div>
+                        
+                        {testMappingMutation.data && testMappingMutation.variables === title && (
+                          <div className="mt-2 pt-2 border-t">
+                            {testMappingMutation.data.hasMapping ? (
+                              <div className="space-y-1">
+                                <Badge className="bg-blue-100 text-blue-800">
+                                  {testMappingMutation.data.mapping.pipelineStage}
+                                </Badge>
+                                <div className="text-xs text-gray-600">
+                                  Confidence: {testMappingMutation.data.mapping.confidence}%
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-xs text-red-600">No mapping found</div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Calendar Integration Tests */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Test Calendar Integration</CardTitle>
+                <CardDescription>
+                  Test calendar appointment and opportunity linking for real meetings
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 mb-4">
+                    <input
+                      type="number"
+                      placeholder="Meeting ID"
+                      className="border rounded px-3 py-2 text-sm flex-1"
+                      value={testMeetingId || ''}
+                      onChange={(e) => setTestMeetingId(e.target.value ? parseInt(e.target.value) : null)}
+                    />
+                    <Button
+                      onClick={() => testMeetingId && testCalendarMutation.mutate(testMeetingId)}
+                      disabled={!testMeetingId || testCalendarMutation.isPending}
+                      className="flex items-center gap-2"
+                    >
+                      <Calendar className="h-4 w-4" />
+                      Test
+                    </Button>
+                  </div>
+
+                  {testCalendarMutation.data && (
+                    <div className="space-y-3 border rounded-lg p-3 bg-gray-50">
+                      <div className="font-medium text-sm">
+                        Meeting: {testCalendarMutation.data.meeting?.title}
                       </div>
                       
-                      {testMappingMutation.data && testMappingMutation.variables === title && (
-                        <div className="mt-2 pt-2 border-t">
-                          {testMappingMutation.data.hasMapping ? (
-                            <div className="space-y-1">
-                              <Badge className="bg-blue-100 text-blue-800">
-                                {testMappingMutation.data.mapping.pipelineStage}
-                              </Badge>
-                              <div className="text-xs text-gray-600">
-                                Confidence: {testMappingMutation.data.mapping.confidence}%
+                      <div className="text-xs text-gray-600">
+                        {testCalendarMutation.data.message}
+                      </div>
+
+                      {testCalendarMutation.data.appointments?.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium">Calendar Appointments:</div>
+                          {testCalendarMutation.data.appointments.map((apt: any, idx: number) => (
+                            <div key={idx} className="text-xs bg-white p-2 rounded border">
+                              <div className="font-medium">{apt.title}</div>
+                              <div className="text-gray-500">{new Date(apt.startTime).toLocaleString()}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {testCalendarMutation.data.opportunityLinks?.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-sm font-medium">Opportunity Links:</div>
+                          {testCalendarMutation.data.opportunityLinks
+                            .filter((link: any) => link.opportunity)
+                            .map((link: any, idx: number) => (
+                            <div key={idx} className="text-xs bg-white p-2 rounded border">
+                              <div className="font-medium">{link.opportunity.name}</div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-xs">
+                                  {link.linkMethod}
+                                </Badge>
+                                <span className="text-gray-500">{link.confidence}% confidence</span>
                               </div>
                             </div>
-                          ) : (
-                            <div className="text-xs text-red-600">No mapping found</div>
-                          )}
+                          ))}
                         </div>
                       )}
                     </div>
-                  ))}
+                  )}
+
+                  <div className="text-xs text-gray-500">
+                    Enter a meeting ID to test calendar appointment linking and opportunity detection
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

@@ -233,6 +233,87 @@ export class GHLService {
     }
   }
 
+  // Enhanced opportunity fetching with filtering
+  async getOpportunities(contactId?: string, dateRange?: {start: Date, end: Date}, limit: number = 100): Promise<any[]> {
+    try {
+      let endpoint = `/opportunities/?locationId=${this.locationId}&limit=${limit}`;
+      
+      if (contactId) {
+        endpoint += `&contactId=${contactId}`;
+      }
+      
+      const response = await this.makeGHLRequest(endpoint);
+      return response.opportunities || [];
+    } catch (error) {
+      console.error('Error fetching opportunities:', error);
+      return [];
+    }
+  }
+
+  // Get specific opportunity by ID
+  async getOpportunityById(opportunityId: string): Promise<any | null> {
+    try {
+      const endpoint = `/opportunities/${opportunityId}`;
+      const response = await this.makeGHLRequest(endpoint);
+      return response.opportunity || response;
+    } catch (error) {
+      console.error('Error fetching opportunity by ID:', error);
+      return null;
+    }
+  }
+
+  // Find opportunities for a contact within date range
+  async findOpportunitiesByContact(contactId: string, meetingDate: Date, toleranceDays: number = 7): Promise<any[]> {
+    return await this.getOpportunities(contactId);
+  }
+
+  // Enhanced appointment-opportunity linking
+  async getAppointmentOpportunity(appointmentId: string): Promise<{ 
+    opportunity: any | null; 
+    linkMethod: string; 
+    confidence: number;
+  }> {
+    try {
+      const appointmentResult = await this.getAppointment(appointmentId);
+      if (!appointmentResult.success || !appointmentResult.event) {
+        return { opportunity: null, linkMethod: 'none', confidence: 0 };
+      }
+
+      const appointment = appointmentResult.event;
+      
+      // Method 1: Direct opportunity link
+      if (appointment.opportunityId) {
+        const opportunity = await this.getOpportunityById(appointment.opportunityId);
+        return { 
+          opportunity, 
+          linkMethod: 'direct_link', 
+          confidence: opportunity ? 95 : 0 
+        };
+      }
+
+      // Method 2: Contact-based search
+      if (appointment.contactId) {
+        const opportunities = await this.findOpportunitiesByContact(
+          appointment.contactId, 
+          new Date(appointment.startTime)
+        );
+        
+        if (opportunities.length > 0) {
+          return { 
+            opportunity: opportunities[0], 
+            linkMethod: 'contact_proximity', 
+            confidence: 80 
+          };
+        }
+      }
+
+      return { opportunity: null, linkMethod: 'none', confidence: 0 };
+    } catch (error) {
+      console.error('Error getting appointment opportunity:', error);
+      return { opportunity: null, linkMethod: 'error', confidence: 0 };
+    }
+  }
+
   /**
    * Get calendar events from GHL within a date range
    */

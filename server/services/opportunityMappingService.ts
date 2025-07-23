@@ -115,9 +115,11 @@ export class OpportunityMappingService {
     };
   }
 
-  // Strategy 2: Calendar Integration
+  // Strategy 2: Enhanced Calendar Integration
   private async mapViaCalendarIntegration(meetingData: any): Promise<any> {
     try {
+      console.log(`🔍 Calendar integration for meeting: "${meetingData.title}"`);
+      
       // Find calendar appointments that match this meeting
       const matchResult = await ghlService.findMatchingAppointments(
         new Date(meetingData.startTime),
@@ -126,6 +128,7 @@ export class OpportunityMappingService {
       );
 
       if (!matchResult.success || matchResult.matches.length === 0) {
+        console.log(`⚠️ No calendar appointments found for: ${meetingData.title}`);
         return {
           success: false,
           mappings: [],
@@ -135,43 +138,55 @@ export class OpportunityMappingService {
         };
       }
 
+      console.log(`📅 Found ${matchResult.matches.length} calendar appointments`);
       const mappings = [];
+      
       for (const appointment of matchResult.matches) {
-        // Try to get the opportunity linked to this appointment
-        const opportunity = await ghlService.getAppointmentOpportunity(appointment.id);
+        // Enhanced opportunity linking with confidence scoring
+        const opportunityLink = await ghlService.getAppointmentOpportunity(appointment.id);
         
-        if (opportunity) {
+        if (opportunityLink.opportunity) {
           const calendarMapping = {
             meetingId: meetingData.id,
             appointmentId: appointment.id,
-            opportunityId: opportunity.id,
-            meetingStage: this.inferStageFromOpportunity(opportunity),
-            confidence: 90,
-            matchMethod: 'calendar_link',
+            opportunityId: opportunityLink.opportunity.id,
+            meetingStage: this.inferStageFromOpportunity(opportunityLink.opportunity),
+            confidence: opportunityLink.confidence,
+            matchMethod: `calendar_${opportunityLink.linkMethod}`,
             impactType: 'positive',
-            outcomeNotes: `Linked via calendar appointment: ${appointment.title}`,
+            outcomeNotes: `Linked via ${opportunityLink.linkMethod}: ${appointment.title}`,
             calendarInfo: {
               appointmentTitle: appointment.title,
               appointmentTime: appointment.startTime,
-              opportunityName: opportunity.name,
-              opportunityValue: opportunity.monetaryValue
+              opportunityName: opportunityLink.opportunity.name,
+              opportunityValue: opportunityLink.opportunity.monetaryValue,
+              linkMethod: opportunityLink.linkMethod,
+              linkConfidence: opportunityLink.confidence
             }
           };
           mappings.push(calendarMapping);
+          console.log(`✅ Mapped appointment "${appointment.title}" to opportunity "${opportunityLink.opportunity.name}" (${opportunityLink.confidence}%)`);
+        } else {
+          console.log(`⚠️ Appointment "${appointment.title}" found but no linked opportunity`);
         }
       }
+
+      const bestConfidence = mappings.length > 0 
+        ? Math.max(...mappings.map(m => m.confidence))
+        : 0;
 
       return {
         success: mappings.length > 0,
         mappings,
         method: 'calendar_link',
-        confidence: mappings.length > 0 ? 90 : 0,
+        confidence: bestConfidence,
         message: mappings.length > 0 
-          ? `Found ${mappings.length} calendar-linked opportunities`
+          ? `Found ${mappings.length} calendar-linked opportunities (best: ${bestConfidence}%)`
           : 'Calendar appointments found but no linked opportunities'
       };
 
     } catch (error) {
+      console.error('Calendar integration error:', error);
       return {
         success: false,
         mappings: [],
