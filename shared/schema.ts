@@ -327,6 +327,67 @@ export const meetingClientLinks = pgTable('meeting_client_links', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+// Opportunity Mappings with Manual Override Support
+export const opportunityMappings = pgTable('opportunity_mappings', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
+  opportunityId: text('opportunity_id'),
+  pipelineStage: text('pipeline_stage').notNull(),
+  confidence: integer('confidence').notNull(),
+  mappingMethod: text('mapping_method').notNull(), // 'pipeline_mapping', 'calendar_link', 'contact_date', 'manual_override'
+  impactType: text('impact_type').notNull(), // 'positive', 'neutral', 'negative'
+  outcomeNotes: text('outcome_notes'),
+  isManualOverride: boolean('is_manual_override').default(false).notNull(),
+  overriddenBy: integer('overridden_by').references(() => users.id),
+  overrideReason: text('override_reason'),
+  originalMappingId: integer('original_mapping_id'), // Reference to the original mapping this overrides
+  isActive: boolean('is_active').default(true).notNull(), // For soft deletion when overridden
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull()
+});
+
+// Manual Override History for Audit Trail
+export const mappingOverrideHistory = pgTable('mapping_override_history', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
+  originalMappingId: integer('original_mapping_id').references(() => opportunityMappings.id),
+  newMappingId: integer('new_mapping_id').references(() => opportunityMappings.id),
+  overriddenBy: integer('overridden_by').references(() => users.id).notNull(),
+  overrideReason: text('override_reason').notNull(),
+  previousStage: text('previous_stage'),
+  newStage: text('new_stage'),
+  actionType: text('action_type').notNull(), // 'override', 'correct', 'reject', 'approve'
+  metadata: json('metadata'), // Additional context
+  createdAt: timestamp('created_at').defaultNow().notNull()
+});
+
+// Insert schemas for new tables (defined after table definitions)
+export const insertOpportunityMappingSchema = createInsertSchema(opportunityMappings).pick({
+  meetingId: true,
+  opportunityId: true,
+  pipelineStage: true,
+  confidence: true,
+  mappingMethod: true,
+  impactType: true,
+  outcomeNotes: true,
+  isManualOverride: true,
+  overriddenBy: true,
+  overrideReason: true,
+  originalMappingId: true,
+});
+
+export const insertMappingOverrideHistorySchema = createInsertSchema(mappingOverrideHistory).pick({
+  meetingId: true,
+  originalMappingId: true,
+  newMappingId: true,
+  overriddenBy: true,
+  overrideReason: true,
+  previousStage: true,
+  newStage: true,
+  actionType: true,
+  metadata: true,
+});
+
 export const meetingOpportunityLinks = pgTable('meeting_opportunity_links', {
   id: serial('id').primaryKey(),
   meetingId: integer('meeting_id').references(() => meetings.id).notNull(),

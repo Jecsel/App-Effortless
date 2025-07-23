@@ -190,4 +190,200 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+// Manual Override Routes
+
+// Create a manual override for a meeting's opportunity mapping
+router.post('/manual-override/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const {
+      newPipelineStage,
+      newOpportunityId,
+      newImpactType,
+      overrideReason,
+      newOutcomeNotes
+    } = req.body;
+
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+
+    if (!newPipelineStage || !overrideReason || !newImpactType) {
+      return res.status(400).json({ 
+        error: 'Missing required fields: newPipelineStage, overrideReason, newImpactType' 
+      });
+    }
+
+    // TODO: Get actual user ID from session/auth
+    const userId = 3; // Placeholder - should come from authenticated user
+
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    const result = await manualOverrideService.createManualOverride({
+      meetingId,
+      newPipelineStage,
+      newOpportunityId,
+      newImpactType,
+      overrideReason,
+      overriddenBy: userId,
+      newOutcomeNotes
+    });
+
+    if (result.success) {
+      res.status(201).json(result);
+    } else {
+      res.status(400).json(result);
+    }
+
+  } catch (error) {
+    console.error('Error creating manual override:', error);
+    res.status(500).json({ 
+      error: 'Failed to create manual override',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Get current mapping and override history for a meeting
+router.get('/meeting/:meetingId/mapping-details', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    
+    const [currentMapping, overrideHistory] = await Promise.all([
+      manualOverrideService.getCurrentMapping(meetingId),
+      manualOverrideService.getOverrideHistory(meetingId)
+    ]);
+
+    // Get meeting details
+    const { db } = await import('../db');
+    const { meetings } = await import('../../shared/schema');
+    const { eq } = await import('drizzle-orm');
+    
+    const meeting = await db.select().from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    res.json({
+      meeting: meeting[0] || null,
+      currentMapping,
+      overrideHistory,
+      hasOverrides: overrideHistory.length > 0,
+      canOverride: true // Could be based on user permissions
+    });
+
+  } catch (error) {
+    console.error('Error getting mapping details:', error);
+    res.status(500).json({ 
+      error: 'Failed to get mapping details',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Approve an automatic mapping
+router.post('/approve/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { approvalNote } = req.body;
+
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+
+    const userId = 3; // TODO: Get from auth
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    
+    const result = await manualOverrideService.approveMapping(meetingId, userId, approvalNote);
+    
+    if (result.success) {
+      res.json(result);
+    } else {
+      res.status(400).json(result);
+    }
+
+  } catch (error) {
+    console.error('Error approving mapping:', error);
+    res.status(500).json({ 
+      error: 'Failed to approve mapping',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Reject an automatic mapping
+router.post('/reject/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { rejectionReason } = req.body;
+
+    if (isNaN(meetingId) || !rejectionReason) {
+      return res.status(400).json({ error: 'Invalid meeting ID or missing rejection reason' });
+    }
+
+    const userId = 3; // TODO: Get from auth
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    
+    const result = await manualOverrideService.rejectMapping(meetingId, userId, rejectionReason);
+    
+    if (result.success) {
+      res.json(result);
+    } else {
+      res.status(400).json(result);
+    }
+
+  } catch (error) {
+    console.error('Error rejecting mapping:', error);
+    res.status(500).json({ 
+      error: 'Failed to reject mapping',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Get mappings that need review (low confidence)
+router.get('/review-queue', async (req, res) => {
+  try {
+    const threshold = parseInt(req.query.confidenceThreshold as string) || 75;
+    
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    const mappingsNeedingReview = await manualOverrideService.getMappingsRequiringReview(threshold);
+
+    res.json({
+      mappings: mappingsNeedingReview,
+      count: mappingsNeedingReview.length,
+      threshold,
+      message: `Found ${mappingsNeedingReview.length} mappings below ${threshold}% confidence`
+    });
+
+  } catch (error) {
+    console.error('Error getting review queue:', error);
+    res.status(500).json({ 
+      error: 'Failed to get review queue',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Get override statistics
+router.get('/override-stats', async (req, res) => {
+  try {
+    const { manualOverrideService } = await import('../services/manualOverrideService');
+    const stats = await manualOverrideService.getOverrideStatistics();
+
+    res.json(stats);
+
+  } catch (error) {
+    console.error('Error getting override statistics:', error);
+    res.status(500).json({ 
+      error: 'Failed to get override statistics',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;

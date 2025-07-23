@@ -61,50 +61,486 @@ function CalendarHealthCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Calendar className="h-5 w-5" />
-          Calendar Integration Status
-        </CardTitle>
-        <CardDescription>
-          Real-time status of GHL calendar and opportunity integration
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${calendarHealth?.calendar.accessible ? 'bg-green-500' : 'bg-red-500'}`}></div>
-              <span className="text-sm font-medium">Calendar Access</span>
-            </div>
-            <div className="text-xs text-gray-600">
-              {calendarHealth?.calendar.eventsFound || 0} events found
-            </div>
-          </div>
-          
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${calendarHealth?.opportunities.accessible ? 'bg-green-500' : 'bg-red-500'}`}></div>
-              <span className="text-sm font-medium">Opportunities</span>
-            </div>
-            <div className="text-xs text-gray-600">
-              {calendarHealth?.opportunities.count || 0} opportunities accessible
-            </div>
-          </div>
-          
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <div className={`w-3 h-3 rounded-full ${calendarHealth?.overall.healthy ? 'bg-green-500' : 'bg-yellow-500'}`}></div>
-              <span className="text-sm font-medium">Overall Health</span>
-            </div>
-            <div className="text-xs text-gray-600">
-              {calendarHealth?.overall.healthy ? 'All systems operational' : 'Some issues detected'}
-            </div>
-          </div>
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Opportunity Mapping</h1>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">
+            Link Zoom meetings to GHL opportunities using AI-powered mapping strategies
+          </p>
         </div>
-      </CardContent>
-    </Card>
+        <Button 
+          onClick={() => processMeetingsMutation.mutate(25)}
+          disabled={processMeetingsMutation.isPending}
+          className="flex items-center gap-2"
+        >
+          <TrendingUp className="h-4 w-4" />
+          {processMeetingsMutation.isPending ? 'Processing...' : 'Process Meetings'}
+        </Button>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="pipeline-mappings">Pipeline Mappings</TabsTrigger>
+          <TabsTrigger value="recent-mappings">Recent Mappings</TabsTrigger>
+          <TabsTrigger value="test-mapping">Test Mapping</TabsTrigger>
+          <TabsTrigger value="manual-overrides">Manual Overrides</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-6">
+          {/* Calendar Health Status */}
+          <CalendarHealthCard />
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Total Meetings</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats?.totalMeetings || 0}</div>
+                <p className="text-xs text-gray-600">Processed for mapping</p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Mapped Successfully</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">{stats?.mappedMeetings || 0}</div>
+                <p className="text-xs text-gray-600">
+                  {stats?.totalMeetings ? Math.round((stats.mappedMeetings / stats.totalMeetings) * 100) : 0}% success rate
+                </p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Average Confidence</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats?.averageConfidence || 0}%</div>
+                <p className="text-xs text-gray-600">Mapping accuracy</p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Pipeline Mappings</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-blue-600">{stats?.pipelineMappings || 0}</div>
+                <p className="text-xs text-gray-600">Direct pattern matches</p>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="pipeline-mappings" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Pipeline Mapping Configuration</CardTitle>
+              <CardDescription>
+                Automatic mapping rules based on meeting title patterns
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {pipelineMappings.map((mapping, index) => (
+                  <div key={index} className="border rounded-lg p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="font-medium">{mapping.meetingTitlePattern}</div>
+                      <Badge variant="outline">{mapping.confidence}% confidence</Badge>
+                    </div>
+                    <div className="text-sm text-gray-600">
+                      Maps to: <span className="font-medium">{mapping.pipelineStage}</span>
+                      {mapping.opportunityStatus && (
+                        <span> | Status: <span className="font-medium">{mapping.opportunityStatus}</span></span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${mapping.isActive ? 'bg-green-500' : 'bg-gray-400'}`}></div>
+                      <span className="text-xs text-gray-500">
+                        {mapping.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="recent-mappings" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Opportunity Mappings</CardTitle>
+              <CardDescription>
+                Latest meetings mapped to GHL opportunities
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center text-gray-500 py-8">
+                Recent mappings will appear here once meetings are processed
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="test-mapping" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Test Mapping Engine</CardTitle>
+              <CardDescription>
+                Test how meeting titles get mapped to pipeline stages
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium">Test Meeting Title</label>
+                  <input
+                    type="text"
+                    className="w-full border rounded px-3 py-2 mt-1"
+                    placeholder="Enter a meeting title to test..."
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter') {
+                        testMappingMutation.mutate(e.currentTarget.value);
+                      }
+                    }}
+                  />
+                </div>
+                
+                <Button
+                  onClick={() => {
+                    const input = document.querySelector('input') as HTMLInputElement;
+                    if (input?.value) {
+                      testMappingMutation.mutate(input.value);
+                    }
+                  }}
+                  disabled={testMappingMutation.isPending}
+                >
+                  {testMappingMutation.isPending ? 'Testing...' : 'Test Mapping'}
+                </Button>
+
+                {testMappingMutation.data && (
+                  <div className="mt-4 p-4 border rounded-lg bg-gray-50">
+                    <div className="text-sm font-medium mb-2">Mapping Result:</div>
+                    <pre className="text-xs overflow-auto">
+                      {JSON.stringify(testMappingMutation.data, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="manual-overrides" className="space-y-4">
+          <ManualOverrideInterface />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// Manual Override Interface Component
+function ManualOverrideInterface() {
+  const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
+  const [overrideForm, setOverrideForm] = useState({
+    newPipelineStage: '',
+    newImpactType: 'positive' as 'positive' | 'neutral' | 'negative',
+    overrideReason: '',
+    newOutcomeNotes: ''
+  });
+
+  // Get mappings needing review
+  const { data: reviewQueue, refetch: refetchReviewQueue } = useQuery({
+    queryKey: ['/api/opportunity-mapping/review-queue'],
+    refetchInterval: 60000 // Refresh every minute
+  });
+
+  // Get override statistics
+  const { data: overrideStats } = useQuery({
+    queryKey: ['/api/opportunity-mapping/override-stats']
+  });
+
+  // Get mapping details for selected meeting
+  const { data: mappingDetails, refetch: refetchMappingDetails } = useQuery({
+    queryKey: ['/api/opportunity-mapping/meeting', selectedMeetingId, 'mapping-details'],
+    enabled: !!selectedMeetingId
+  });
+
+  // Manual override mutation
+  const overrideMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return apiRequest(`/api/opportunity-mapping/manual-override/${selectedMeetingId}`, {
+        method: 'POST',
+        data
+      });
+    },
+    onSuccess: () => {
+      refetchReviewQueue();
+      refetchMappingDetails();
+      setOverrideForm({
+        newPipelineStage: '',
+        newImpactType: 'positive',
+        overrideReason: '',
+        newOutcomeNotes: ''
+      });
+    }
+  });
+
+  // Approve mapping mutation
+  const approveMutation = useMutation({
+    mutationFn: async ({ meetingId, approvalNote }: { meetingId: number; approvalNote?: string }) => {
+      return apiRequest(`/api/opportunity-mapping/approve/${meetingId}`, {
+        method: 'POST',
+        data: { approvalNote }
+      });
+    },
+    onSuccess: () => {
+      refetchReviewQueue();
+      refetchMappingDetails();
+    }
+  });
+
+  // Reject mapping mutation
+  const rejectMutation = useMutation({
+    mutationFn: async ({ meetingId, rejectionReason }: { meetingId: number; rejectionReason: string }) => {
+      return apiRequest(`/api/opportunity-mapping/reject/${meetingId}`, {
+        method: 'POST',
+        data: { rejectionReason }
+      });
+    },
+    onSuccess: () => {
+      refetchReviewQueue();
+      refetchMappingDetails();
+    }
+  });
+
+  const handleOverrideSubmit = () => {
+    if (!selectedMeetingId || !overrideForm.newPipelineStage || !overrideForm.overrideReason) {
+      return;
+    }
+
+    overrideMutation.mutate(overrideForm);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Override Statistics */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Manual Override Statistics</CardTitle>
+          <CardDescription>
+            Overview of manual corrections and approvals
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="space-y-2">
+              <div className="text-2xl font-bold">{overrideStats?.totalOverrides || 0}</div>
+              <div className="text-sm text-gray-600">Total Overrides</div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-2xl font-bold text-green-600">{overrideStats?.approvals || 0}</div>
+              <div className="text-sm text-gray-600">Approvals</div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-2xl font-bold text-red-600">{overrideStats?.rejections || 0}</div>
+              <div className="text-sm text-gray-600">Rejections</div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-2xl font-bold text-blue-600">{overrideStats?.corrections || 0}</div>
+              <div className="text-sm text-gray-600">Corrections</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Review Queue */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Mappings Needing Review</CardTitle>
+            <CardDescription>
+              Low confidence mappings that may need manual correction
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {reviewQueue?.mappings?.length > 0 ? (
+                reviewQueue.mappings.map((item: any, idx: number) => (
+                  <div key={idx} className="border rounded-lg p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm truncate">
+                        {item.meeting?.title || 'Unknown Meeting'}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedMeetingId(item.mapping.meetingId)}
+                      >
+                        Review
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs text-gray-600">
+                      <span>Stage: {item.mapping.pipelineStage}</span>
+                      <span>Confidence: {item.mapping.confidence}%</span>
+                      <span>Method: {item.mapping.mappingMethod}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center text-gray-500 py-8">
+                  No mappings need review at this time
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Manual Override Form */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Manual Override</CardTitle>
+            <CardDescription>
+              {selectedMeetingId ? `Override mapping for Meeting ID: ${selectedMeetingId}` : 'Select a meeting to override its mapping'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {selectedMeetingId ? (
+              <div className="space-y-4">
+                {/* Current Mapping Info */}
+                {mappingDetails?.currentMapping && (
+                  <div className="bg-gray-50 p-3 rounded border">
+                    <div className="text-sm font-medium mb-2">Current Mapping:</div>
+                    <div className="space-y-1 text-xs">
+                      <div>Stage: <Badge variant="outline">{mappingDetails.currentMapping.pipelineStage}</Badge></div>
+                      <div>Confidence: {mappingDetails.currentMapping.confidence}%</div>
+                      <div>Method: {mappingDetails.currentMapping.mappingMethod}</div>
+                      {mappingDetails.currentMapping.isManualOverride && (
+                        <div className="text-blue-600">✓ Manual Override</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Override Form */}
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-medium">New Pipeline Stage</label>
+                    <select
+                      className="w-full border rounded px-3 py-2 text-sm mt-1"
+                      value={overrideForm.newPipelineStage}
+                      onChange={(e) => setOverrideForm({...overrideForm, newPipelineStage: e.target.value})}
+                    >
+                      <option value="">Select stage...</option>
+                      <option value="discovery">Discovery</option>
+                      <option value="proposal">Proposal</option>
+                      <option value="negotiation">Negotiation</option>
+                      <option value="implementation">Implementation</option>
+                      <option value="closed_won">Closed Won</option>
+                      <option value="closed_lost">Closed Lost</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Impact Type</label>
+                    <select
+                      className="w-full border rounded px-3 py-2 text-sm mt-1"
+                      value={overrideForm.newImpactType}
+                      onChange={(e) => setOverrideForm({...overrideForm, newImpactType: e.target.value as any})}
+                    >
+                      <option value="positive">Positive</option>
+                      <option value="neutral">Neutral</option>
+                      <option value="negative">Negative</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Override Reason</label>
+                    <textarea
+                      className="w-full border rounded px-3 py-2 text-sm mt-1"
+                      placeholder="Why is this override necessary?"
+                      value={overrideForm.overrideReason}
+                      onChange={(e) => setOverrideForm({...overrideForm, overrideReason: e.target.value})}
+                      rows={3}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Additional Notes (Optional)</label>
+                    <textarea
+                      className="w-full border rounded px-3 py-2 text-sm mt-1"
+                      placeholder="Additional context or notes"
+                      value={overrideForm.newOutcomeNotes}
+                      onChange={(e) => setOverrideForm({...overrideForm, newOutcomeNotes: e.target.value})}
+                      rows={2}
+                    />
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      onClick={handleOverrideSubmit}
+                      disabled={!overrideForm.newPipelineStage || !overrideForm.overrideReason || overrideMutation.isPending}
+                      className="flex-1"
+                    >
+                      {overrideMutation.isPending ? 'Creating Override...' : 'Create Override'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedMeetingId(null);
+                        setOverrideForm({
+                          newPipelineStage: '',
+                          newImpactType: 'positive',
+                          overrideReason: '',
+                          newOutcomeNotes: ''
+                        });
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                {mappingDetails?.currentMapping && !mappingDetails.currentMapping.isManualOverride && (
+                  <div className="border-t pt-4">
+                    <div className="text-sm font-medium mb-2">Quick Actions:</div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="default"
+                        onClick={() => approveMutation.mutate({ meetingId: selectedMeetingId, approvalNote: 'Approved via manual override interface' })}
+                        disabled={approveMutation.isPending}
+                      >
+                        ✓ Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => rejectMutation.mutate({ meetingId: selectedMeetingId, rejectionReason: 'Rejected via manual override interface' })}
+                        disabled={rejectMutation.isPending}
+                      >
+                        ✗ Reject
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center text-gray-500 py-8">
+                Select a meeting from the review queue to start overriding its mapping
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
 
@@ -113,8 +549,13 @@ export default function OpportunityMapping() {
   const [testMeetingId, setTestMeetingId] = useState<number | null>(null);
   const queryClient = useQueryClient();
 
+  // Stats query
+  const { data: stats, isLoading } = useQuery({
+    queryKey: ['/api/opportunity-mapping/stats']
+  });
+
   // Fetch pipeline mappings
-  const { data: pipelineMappings = [], isLoading: loadingMappings } = useQuery<PipelineMapping[]>({
+  const { data: pipelineMappings = [] } = useQuery<PipelineMapping[]>({
     queryKey: ['/api/pipeline-mapping/mappings'],
   });
 
@@ -123,7 +564,7 @@ export default function OpportunityMapping() {
     mutationFn: async (limit: number = 25) => {
       return apiRequest('/api/opportunity-mapping/process', {
         method: 'POST',
-        body: JSON.stringify({ limit })
+        data: { limit }
       });
     },
     onSuccess: () => {
@@ -136,7 +577,7 @@ export default function OpportunityMapping() {
     mutationFn: async (meetingTitle: string) => {
       return apiRequest('/api/pipeline-mapping/test-mapping', {
         method: 'POST',
-        body: JSON.stringify({ meetingTitle })
+        data: { meetingTitle }
       });
     }
   });
@@ -145,10 +586,22 @@ export default function OpportunityMapping() {
   const testCalendarMutation = useMutation({
     mutationFn: async (meetingId: number) => {
       return apiRequest(`/api/opportunity-mapping/test-calendar/${meetingId}`, {
-        method: 'POST'
+        method: 'GET'
       });
     }
   });
+
+  if (isLoading) {
+    return (
+      <div className="p-6">
+        <div className="animate-pulse">
+          <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
+          <div className="h-4 bg-gray-200 rounded w-full mb-2"></div>
+          <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+        </div>
+      </div>
+    );
+  }
 
   const getConfidenceColor = (confidence: number) => {
     if (confidence >= 85) return 'bg-green-500';
@@ -194,11 +647,12 @@ export default function OpportunityMapping() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pipeline-mappings">Pipeline Mappings</TabsTrigger>
           <TabsTrigger value="recent-mappings">Recent Mappings</TabsTrigger>
           <TabsTrigger value="test-mapping">Test Mapping</TabsTrigger>
+          <TabsTrigger value="manual-overrides">Manual Overrides</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -572,6 +1026,10 @@ export default function OpportunityMapping() {
               </CardContent>
             </Card>
           </div>
+        </TabsContent>
+
+        <TabsContent value="manual-overrides" className="space-y-4">
+          <ManualOverrideInterface />
         </TabsContent>
       </Tabs>
     </div>
