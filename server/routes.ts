@@ -11,6 +11,7 @@ import salesAnalysisRoutes from "./routes/salesAnalysisRoutes";
 import { streamingAnalysisRoutes } from "./routes/streamingAnalysisRoutes";
 import shareAnalysisRoutes from "./routes/shareAnalysisRoutes";
 import chatbotRoutes from "./routes/chatbotRoutes";
+import versionedAnalysisRoutes from "./routes/versionedAnalysisRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings } from '../shared/schema';
@@ -618,16 +619,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const meetings = await storage.getMeetings(userId);
       const analyses = await storage.getAnalysesByUserId(userId);
       
-      // Also get TradieVA sales analyses for enhanced dashboard
+      // Also get TradieVA sales analyses for enhanced dashboard  
       const tradievaAnalyses = await db.select({
         id: salesAnalyses.id,
         meetingId: salesAnalyses.meetingId,
+        version: salesAnalyses.version,
         overallConfidence: salesAnalyses.overallConfidence,
         analyzedAt: salesAnalyses.analyzedAt,
-        meeting: {
-          title: meetings.title,
-          startTime: meetings.startTime
-        }
+        title: meetings.title,
+        startTime: meetings.startTime
       })
       .from(salesAnalyses)
       .innerJoin(meetings, eq(salesAnalyses.meetingId, meetings.id))
@@ -709,6 +709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/sales-analysis', streamingAnalysisRoutes);
   app.use('/api/share-analysis', shareAnalysisRoutes);
   app.use('/api/chatbot', chatbotRoutes);
+  app.use('/api/versioned-analysis', versionedAnalysisRoutes);
 
   // Update sales analysis endpoint
   app.put("/api/sales-analysis/meetings/:meetingId/update", async (req, res) => {
