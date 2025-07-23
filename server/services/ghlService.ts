@@ -61,6 +61,119 @@ export class GHLService {
     return this.locationId;
   }
 
+  // Test different opportunities endpoint patterns
+  async testOpportunitiesEndpoints(contactId: string): Promise<{
+    method: string;
+    success: boolean;
+    data?: any;
+    error?: string;
+  }[]> {
+    const results = [];
+    const ghlContactId = contactId; // Assuming this is the GHL contact ID
+
+    // Method 1: /opportunities?contactId={contactId}
+    try {
+      console.log(`🔍 Testing Method 1: /opportunities?contactId=${ghlContactId}`);
+      const data = await this.makeGHLRequest(`/opportunities?contactId=${ghlContactId}&locationId=${this.locationId}`);
+      results.push({
+        method: '/opportunities?contactId={contactId}',
+        success: true,
+        data
+      });
+      console.log(`✅ Method 1 SUCCESS: Found ${data.opportunities?.length || 0} opportunities`);
+    } catch (error) {
+      results.push({
+        method: '/opportunities?contactId={contactId}',
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.log(`❌ Method 1 FAILED: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+
+    // Method 2: /contacts/{contactId}/opportunities
+    try {
+      console.log(`🔍 Testing Method 2: /contacts/${ghlContactId}/opportunities`);
+      const data = await this.makeGHLRequest(`/contacts/${ghlContactId}/opportunities?locationId=${this.locationId}`);
+      results.push({
+        method: '/contacts/{contactId}/opportunities',
+        success: true,
+        data
+      });
+      console.log(`✅ Method 2 SUCCESS: Found ${data.opportunities?.length || 0} opportunities`);
+    } catch (error) {
+      results.push({
+        method: '/contacts/{contactId}/opportunities',
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.log(`❌ Method 2 FAILED: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+
+    // Method 3: /opportunities?locationId={locationId}&contactId={contactId}
+    try {
+      console.log(`🔍 Testing Method 3: /opportunities?locationId=${this.locationId}&contactId=${ghlContactId}`);
+      const data = await this.makeGHLRequest(`/opportunities?locationId=${this.locationId}&contactId=${ghlContactId}`);
+      results.push({
+        method: '/opportunities?locationId={locationId}&contactId={contactId}',
+        success: true,
+        data
+      });
+      console.log(`✅ Method 3 SUCCESS: Found ${data.opportunities?.length || 0} opportunities`);
+    } catch (error) {
+      results.push({
+        method: '/opportunities?locationId={locationId}&contactId={contactId}',
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.log(`❌ Method 3 FAILED: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+
+    // Method 4: Basic /opportunities endpoint (for comparison)
+    try {
+      console.log(`🔍 Testing Method 4: /opportunities (basic)`);
+      const data = await this.makeGHLRequest(`/opportunities?locationId=${this.locationId}&limit=5`);
+      results.push({
+        method: '/opportunities (basic)',
+        success: true,
+        data
+      });
+      console.log(`✅ Method 4 SUCCESS: Found ${data.opportunities?.length || 0} opportunities`);
+    } catch (error) {
+      results.push({
+        method: '/opportunities (basic)',
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.log(`❌ Method 4 FAILED: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+
+    return results;
+  }
+
+  // If any opportunities endpoint works, use it to get contact opportunities
+  async getContactOpportunities(contactId: string): Promise<any[]> {
+    try {
+      // Try Method 1 first (most likely to work if any do)
+      const data = await this.makeGHLRequest(`/opportunities?contactId=${contactId}&locationId=${this.locationId}`);
+      return data.opportunities || [];
+    } catch (error1) {
+      try {
+        // Try Method 2
+        const data = await this.makeGHLRequest(`/contacts/${contactId}/opportunities?locationId=${this.locationId}`);
+        return data.opportunities || [];
+      } catch (error2) {
+        try {
+          // Try Method 3
+          const data = await this.makeGHLRequest(`/opportunities?locationId=${this.locationId}&contactId=${contactId}`);
+          return data.opportunities || [];
+        } catch (error3) {
+          console.log(`❌ All opportunities endpoints failed for contact ${contactId}`);
+          return [];
+        }
+      }
+    }
+  }
+
   async testConnection(): Promise<{ success: boolean; message: string; locationId?: string }> {
     try {
       // Test contacts endpoint with location ID

@@ -648,4 +648,63 @@ router.post('/test-title-match/:meetingId', requireAuth, async (req, res) => {
   }
 });
 
+// Test opportunities endpoints with different patterns
+router.post('/test-opportunities/:contactId', async (req, res) => {
+  try {
+    const { contactId } = req.params;
+    
+    console.log(`🧪 Testing opportunities endpoints for contact: ${contactId}`);
+    
+    const results = await ghlService.testOpportunitiesEndpoints(contactId);
+    
+    console.log(`📊 Test Results Summary:`);
+    results.forEach(result => {
+      console.log(`   ${result.success ? '✅' : '❌'} ${result.method}`);
+    });
+    
+    res.json({
+      contactId,
+      results,
+      summary: {
+        total: results.length,
+        successful: results.filter(r => r.success).length,
+        failed: results.filter(r => !r.success).length
+      }
+    });
+    
+  } catch (error) {
+    console.error('Error testing opportunities endpoints:', error);
+    res.status(500).json({ 
+      error: 'Failed to test opportunities endpoints',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Get opportunities for a specific contact (using working endpoint)
+router.get('/contact/:contactId/opportunities', async (req, res) => {
+  try {
+    const { contactId } = req.params;
+    
+    console.log(`🎯 Getting opportunities for contact: ${contactId}`);
+    
+    const opportunities = await ghlService.getContactOpportunities(contactId);
+    
+    console.log(`📈 Found ${opportunities.length} opportunities for contact ${contactId}`);
+    
+    res.json({
+      contactId,
+      opportunities,
+      count: opportunities.length
+    });
+    
+  } catch (error) {
+    console.error('Error getting contact opportunities:', error);
+    res.status(500).json({ 
+      error: 'Failed to get contact opportunities',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;
