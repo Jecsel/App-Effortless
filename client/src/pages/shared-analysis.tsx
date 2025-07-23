@@ -33,30 +33,30 @@ interface ConfidenceScoreProps {
 }
 
 function ConfidenceScore({ score }: ConfidenceScoreProps) {
-  const getConfidenceColor = (score: number) => {
-    // Handle both decimal (0.88) and percentage (88) formats
-    const normalizedScore = score > 1 ? score / 100 : score;
-    if (normalizedScore >= 0.8) return 'bg-green-500';
-    if (normalizedScore >= 0.6) return 'bg-yellow-500';
+  // Convert decimal score (0.88) to percentage (88)
+  const percentageScore = score > 1 ? score : score * 100;
+  
+  const getConfidenceColor = (percentage: number) => {
+    if (percentage >= 80) return 'bg-green-500';
+    if (percentage >= 60) return 'bg-yellow-500';
     return 'bg-red-500';
   };
 
-  const getConfidenceLabel = (score: number) => {
-    // Handle both decimal (0.88) and percentage (88) formats
-    const normalizedScore = score > 1 ? score / 100 : score;
-    if (normalizedScore >= 0.8) return 'High';
-    if (normalizedScore >= 0.6) return 'Medium';
+  const getConfidenceLabel = (percentage: number) => {
+    if (percentage >= 80) return 'High';
+    if (percentage >= 60) return 'Medium';
     return 'Low';
   };
 
   return (
     <div className="flex items-center gap-2">
-      <div className="flex items-center gap-1">
-        <div className={`w-2 h-2 rounded-full ${getConfidenceColor(score > 1 ? score / 100 : score)}`} />
-        <span className="text-sm text-gray-600">
-          {getConfidenceLabel(score)} ({Math.round(score > 1 ? score : score * 100)}%)
-        </span>
+      <div className="w-16 bg-gray-200 rounded-full h-2">
+        <div 
+          className={`h-2 rounded-full ${getConfidenceColor(percentageScore)}`}
+          style={{ width: `${Math.min(percentageScore, 100)}%` }}
+        />
       </div>
+      <span className="text-sm font-medium">{Math.round(percentageScore)}%</span>
     </div>
   );
 }

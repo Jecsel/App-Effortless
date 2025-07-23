@@ -70,9 +70,12 @@ interface SharedAnalysisData {
 }
 
 function ConfidenceScore({ score }: { score: number }) {
-  const getColor = (score: number) => {
-    if (score >= 80) return 'bg-green-500';
-    if (score >= 60) return 'bg-yellow-500';
+  // Convert decimal score (0.88) to percentage (88)
+  const percentageScore = score > 1 ? score : score * 100;
+  
+  const getColor = (percentage: number) => {
+    if (percentage >= 80) return 'bg-green-500';
+    if (percentage >= 60) return 'bg-yellow-500';
     return 'bg-red-500';
   };
 
@@ -80,11 +83,11 @@ function ConfidenceScore({ score }: { score: number }) {
     <div className="flex items-center gap-2">
       <div className="w-16 bg-gray-200 rounded-full h-2">
         <div 
-          className={`h-2 rounded-full ${getColor(score)}`}
-          style={{ width: `${score}%` }}
+          className={`h-2 rounded-full ${getColor(percentageScore)}`}
+          style={{ width: `${Math.min(percentageScore, 100)}%` }}
         />
       </div>
-      <span className="text-sm font-medium">{score}%</span>
+      <span className="text-sm font-medium">{Math.round(percentageScore)}%</span>
     </div>
   );
 }
@@ -269,7 +272,7 @@ export default function SharedAnalysisPage() {
               Analysis Complete
             </Badge>
             <Badge variant="outline">
-              {Math.round(displayAnalysis.overallConfidence)}% Confidence
+              {Math.round(displayAnalysis.overallConfidence > 1 ? displayAnalysis.overallConfidence : displayAnalysis.overallConfidence * 100)}% Confidence
             </Badge>
             <span className="text-sm text-gray-500">
               Expires: {formatDate(expiresAt)}
