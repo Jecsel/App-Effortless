@@ -30,6 +30,7 @@ function MeetingDetailsModal({ meeting, isOpen, onClose }: {
 
   const ghlDetails = ghlLinks?.links?.[0];
   const contact = ghlDetails?.contact;
+  const opportunities = ghlDetails?.opportunities || [];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -131,6 +132,45 @@ function MeetingDetailsModal({ meeting, isOpen, onClose }: {
                     <Badge variant="secondary" className="text-xs">
                       User Verified
                     </Badge>
+                  </div>
+                )}
+                
+                {/* Opportunity Information */}
+                {opportunities && opportunities.length > 0 ? (
+                  <div className="mt-3 pt-3 border-t border-purple-200">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Target className="h-4 w-4 text-purple-600" />
+                      <span className="font-medium">Linked Opportunities:</span>
+                    </div>
+                    <div className="space-y-2">
+                      {opportunities.slice(0, 2).map((opportunity: any, index: number) => (
+                        <div key={index} className="bg-purple-100 p-2 rounded border">
+                          <div className="flex items-center gap-2">
+                            <Hash className="h-3 w-3 text-purple-500" />
+                            <span className="font-mono text-xs">{opportunity.ghlOpportunityId}</span>
+                          </div>
+                          <div className="font-medium text-sm">{opportunity.name}</div>
+                          <div className="flex items-center justify-between text-xs text-purple-700">
+                            <span>Status: {opportunity.status}</span>
+                            {opportunity.monetaryValue && (
+                              <span>${opportunity.monetaryValue}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {opportunities.length > 2 && (
+                        <div className="text-xs text-purple-600">
+                          +{opportunities.length - 2} more opportunities
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 pt-3 border-t border-purple-200">
+                    <div className="flex items-center gap-2 text-sm text-purple-600">
+                      <AlertCircle className="h-4 w-4" />
+                      <span>No opportunities linked to this contact</span>
+                    </div>
                   </div>
                 )}
               </div>

@@ -121,11 +121,12 @@ router.get('/opportunities', requireAuth, async (req, res) => {
   }
 });
 
-// Get meeting-client links for a specific meeting
+// Get meeting-client links for a specific meeting with opportunity data
 router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
   try {
     const { meetingId } = req.params;
     
+    // Get contact links
     const links = await db.select({
       id: meetingClientLinks.id,
       contactId: meetingClientLinks.ghlContactId,
@@ -135,6 +136,7 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
       verifiedByUser: meetingClientLinks.verifiedByUser,
       contact: {
         id: ghlContacts.id,
+        ghlContactId: ghlContacts.ghlContactId,
         firstName: ghlContacts.firstName,
         lastName: ghlContacts.lastName,
         email: ghlContacts.email,
@@ -144,9 +146,58 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
     .from(meetingClientLinks)
     .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
     .where(eq(meetingClientLinks.meetingId, parseInt(meetingId)));
+
+    // Get opportunity links for this meeting
+    const { meetingOpportunityLinks } = await import('../../shared/schema');
+    const opportunityLinks = await db.select({
+      id: meetingOpportunityLinks.id,
+      meetingId: meetingOpportunityLinks.meetingId,
+      ghlOpportunityId: meetingOpportunityLinks.ghlOpportunityId,
+      meetingStage: meetingOpportunityLinks.meetingStage,
+      confidence: meetingOpportunityLinks.confidence,
+      matchMethod: meetingOpportunityLinks.matchMethod,
+      opportunity: {
+        id: ghlOpportunities.id,
+        ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
+        name: ghlOpportunities.name,
+        monetaryValue: ghlOpportunities.monetaryValue,
+        status: ghlOpportunities.status,
+        pipelineStageId: ghlOpportunities.pipelineStageId,
+        contactId: ghlOpportunities.contactId
+      }
+    })
+    .from(meetingOpportunityLinks)
+    .leftJoin(ghlOpportunities, eq(meetingOpportunityLinks.ghlOpportunityId, ghlOpportunities.id))
+    .where(eq(meetingOpportunityLinks.meetingId, parseInt(meetingId)));
+
+    // For contacts that don't have direct opportunity links, try to find opportunities by contact
+    const enrichedLinks = await Promise.all(links.map(async (link) => {
+      // Check if this contact has any opportunities
+      const contactOpportunities = await db.select({
+        id: ghlOpportunities.id,
+        ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
+        name: ghlOpportunities.name,
+        monetaryValue: ghlOpportunities.monetaryValue,
+        status: ghlOpportunities.status,
+        pipelineStageId: ghlOpportunities.pipelineStageId
+      })
+      .from(ghlOpportunities)
+      .where(eq(ghlOpportunities.contactId, link.contact.id))
+      .limit(3); // Get up to 3 most recent opportunities for this contact
+
+      return {
+        ...link,
+        opportunities: contactOpportunities
+      };
+    }));
     
-    res.json({ links });
+    res.json({ 
+      links: enrichedLinks, 
+      opportunityLinks,
+      hasDirectOpportunityLinks: opportunityLinks.length > 0
+    });
   } catch (error) {
+    console.error('Error fetching meeting links:', error);
     res.status(500).json({
       message: error instanceof Error ? error.message : 'Unknown error'
     });
@@ -541,10 +592,11 @@ router.post('/test-title-match/:meetingId', requireAuth, async (req, res) => {
     }
     
     // Test title-based matching
+    const endTime = new Date(meetingData.startTime.getTime() + meetingData.duration * 60 * 1000);
     const titleMatch = await ghlService.findContactByTitleMatch(
       meetingData.title,
       new Date(meetingData.startTime),
-      new Date(meetingData.endTime || meetingData.startTime)
+      endTime
     );
     
     if (titleMatch.success && titleMatch.contact) {
