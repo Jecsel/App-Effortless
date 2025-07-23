@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
-import { TradieVAAnalysis } from '@/shared/schema';
+import { TradieVAAnalysis } from '@shared/schema';
 import { AnalysisChatbot } from '@/components/analysis-chatbot';
 
 interface SharedAnalysisData {
@@ -92,10 +92,11 @@ export default function SharedAnalysisPage() {
 
   // Initialize current analysis state  
   useEffect(() => {
-    if (sharedData?.analysis && !currentAnalysis) {
-      setCurrentAnalysis(sharedData.analysis);
+    const data = sharedData as SharedAnalysisData;
+    if (data?.analysis && !currentAnalysis) {
+      setCurrentAnalysis(data.analysis);
     }
-  }, [sharedData?.analysis, currentAnalysis]);
+  }, [sharedData, currentAnalysis]);
 
   // Handler for updating analysis from chatbot
   const handleAnalysisUpdate = (updatedAnalysis: TradieVAAnalysis) => {
@@ -225,7 +226,7 @@ export default function SharedAnalysisPage() {
                 <CardContent>
                   <h4 className="text-sm font-medium mb-2">Missing Information:</h4>
                   <div className="flex flex-wrap gap-1">
-                    {displayAnalysis.missingInformation.map((info, index) => (
+                    {displayAnalysis.missingInformation.map((info: string, index: number) => (
                       <Badge key={index} variant="outline">{info}</Badge>
                     ))}
                   </div>
@@ -246,7 +247,7 @@ export default function SharedAnalysisPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {(displayAnalysis.currentChallenges?.challenges || []).map((challenge, index) => (
+                  {(displayAnalysis.currentChallenges?.challenges || []).map((challenge: string, index: number) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
                       {challenge}
@@ -270,7 +271,7 @@ export default function SharedAnalysisPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {(displayAnalysis.companyValues?.values || []).map((value, index) => (
+                  {(displayAnalysis.companyValues?.values || []).map((value: string, index: number) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
                       {value}
@@ -294,29 +295,41 @@ export default function SharedAnalysisPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h4 className="font-medium mb-2">Core Responsibilities:</h4>
+                  <h4 className="font-medium mb-2">Core Outcomes:</h4>
                   <ul className="space-y-1">
-                    {(displayAnalysis.roleSpecifications?.coreResponsibilities || []).map((responsibility, index) => (
+                    {(displayAnalysis.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
-                        <span className="text-sm">{responsibility}</span>
+                        <span className="text-sm">{outcome}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Required Skills:</h4>
+                  <h4 className="font-medium mb-2">Key Performance Indicators:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {(displayAnalysis.roleSpecifications?.requiredSkills || []).map((skill, index) => (
-                      <Badge key={index} variant="outline">{skill}</Badge>
+                    {(displayAnalysis.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
+                      <Badge key={index} variant="outline">{kpi}</Badge>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Experience Level:</h4>
-                  <Badge variant="secondary">{displayAnalysis.roleSpecifications?.experienceLevel || 'Not specified'}</Badge>
+                  <h4 className="font-medium mb-2">Reporting Structure:</h4>
+                  <Badge variant="secondary">{displayAnalysis.roleSpecifications?.reportingStructure || 'Not specified'}</Badge>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Communication Cadence:</h4>
+                  <Badge variant="outline">{displayAnalysis.roleSpecifications?.communicationCadence || 'Not specified'}</Badge>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Growth Path:</h4>
+                  <p className="text-sm bg-gray-50 p-2 rounded">
+                    {displayAnalysis.roleSpecifications?.growthPath || 'Not specified'}
+                  </p>
                 </div>
 
                 <KeyQuotes quotes={displayAnalysis.roleSpecifications?.keyQuotes || []} />
@@ -343,25 +356,58 @@ export default function SharedAnalysisPage() {
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Key Requirements:</h4>
+                  <h4 className="font-medium mb-2">Company Context:</h4>
+                  <p className="text-sm bg-gray-50 p-2 rounded">
+                    {displayAnalysis.jobDescription?.companyContext || 'Not specified'}
+                  </p>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Primary Responsibilities:</h4>
                   <ul className="space-y-1">
-                    {(displayAnalysis.jobDescription?.keyRequirements || []).map((requirement, index) => (
+                    {(displayAnalysis.jobDescription?.primaryResponsibilities || []).map((responsibility: string, index: number) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                        <span className="text-sm">{requirement}</span>
+                        <span className="text-sm">{responsibility}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Compensation Range:</h4>
-                  <Badge variant="secondary">{displayAnalysis.jobDescription?.compensationRange || 'Not specified'}</Badge>
+                  <h4 className="font-medium mb-2">Required Qualifications:</h4>
+                  <ul className="space-y-1">
+                    {(displayAnalysis.jobDescription?.requiredQualifications || []).map((qual: string, index: number) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="w-2 h-2 bg-green-600 rounded-full mt-2 flex-shrink-0" />
+                        <span className="text-sm">{qual}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Work Arrangement:</h4>
-                  <Badge variant="outline">{displayAnalysis.jobDescription?.workArrangement || 'Not specified'}</Badge>
+                  <h4 className="font-medium mb-2">Preferred Qualifications:</h4>
+                  <ul className="space-y-1">
+                    {(displayAnalysis.jobDescription?.preferredQualifications || []).map((pref: string, index: number) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0" />
+                        <span className="text-sm">{pref}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Performance Expectations:</h4>
+                  <ul className="space-y-1">
+                    {(displayAnalysis.jobDescription?.performanceExpectations || []).map((expectation: string, index: number) => (
+                      <li key={index} className="flex items-start gap-2">
+                        <span className="w-2 h-2 bg-green-300 rounded-full mt-2 flex-shrink-0" />
+                        <span className="text-sm">{expectation}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 <KeyQuotes quotes={displayAnalysis.jobDescription?.keyQuotes || []} />
@@ -381,10 +427,30 @@ export default function SharedAnalysisPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h4 className="font-medium mb-2">Core Competencies:</h4>
+                  <h4 className="font-medium mb-2">Technical Skills:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {(displayAnalysis.talentProfile?.coreCompetencies || []).map((competency, index) => (
-                      <Badge key={index} variant="outline">{competency}</Badge>
+                    {(displayAnalysis.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
+                      <Badge key={index} variant="outline">
+                        {typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Industry Experience:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {(displayAnalysis.talentProfile?.industryExperience || []).map((exp: string, index: number) => (
+                      <Badge key={index} variant="outline">{exp}</Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-2">Work Style Preferences:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {(displayAnalysis.talentProfile?.workStylePreferences || []).map((style: string, index: number) => (
+                      <Badge key={index} variant="outline">{style}</Badge>
                     ))}
                   </div>
                 </div>
@@ -392,7 +458,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Learning Agility Requirements:</h4>
                   <ul className="space-y-1">
-                    {(displayAnalysis.talentProfile?.learningAgilityRequirements || []).map((requirement, index) => (
+                    {(displayAnalysis.talentProfile?.learningAgilityRequirements || []).map((requirement: string, index: number) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-orange-500 rounded-full mt-2 flex-shrink-0" />
                         <span className="text-sm">{requirement}</span>
@@ -404,7 +470,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Personality Traits:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {(displayAnalysis.talentProfile?.personalityTraits || []).map((trait, index) => (
+                    {(displayAnalysis.talentProfile?.personalityTraits || []).map((trait: string, index: number) => (
                       <Badge key={index} variant="outline">{trait}</Badge>
                     ))}
                   </div>

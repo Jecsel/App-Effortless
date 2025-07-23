@@ -428,3 +428,9 @@ export const insertAnalysisShareLinkSchema = createInsertSchema(analysisShareLin
 
 export type InsertAnalysisShareLink = z.infer<typeof insertAnalysisShareLinkSchema>;
 export type AnalysisShareLink = typeof analysisShareLinks.$inferSelect;
+
+export type InsertSalesAnalysis = z.infer<typeof insertSalesAnalysisSchema>;
+export type SalesAnalysis = typeof salesAnalyses.$inferSelect;
+
+// Alias for backward compatibility
+export type TradieVAAnalysis = SalesAnalysis;
