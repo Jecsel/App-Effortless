@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Search, Video, Download, Eye, Users, Link } from "lucide-react";
+import { Search, Video, Download, Eye, Users, Link, Calendar, Clock, Hash, Mail, User, Target, TrendingUp, MapPin, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useQuery } from "@tanstack/react-query";
 import TranscriptModal from "@/components/transcript-modal";
 import { SalesAnalysisModal } from "@/components/sales-analysis-modal";
@@ -11,6 +12,141 @@ import type { Meeting } from "@shared/schema";
 
 interface RecentMeetingsProps {
   meetings: Meeting[];
+}
+
+// Meeting Details Modal Component for /meetings page
+function MeetingDetailsModal({ meeting, isOpen, onClose }: { 
+  meeting: Meeting | null; 
+  isOpen: boolean; 
+  onClose: () => void; 
+}) {
+  // Fetch GHL details for the meeting
+  const { data: ghlLinks } = useQuery({
+    queryKey: [`/api/ghl/meetings/${meeting?.id}/links`],
+    enabled: isOpen && !!meeting?.id
+  });
+
+  if (!meeting) return null;
+
+  const ghlDetails = ghlLinks?.links?.[0];
+  const contact = ghlDetails?.contact;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Calendar className="h-5 w-5" />
+            Meeting Details
+          </DialogTitle>
+          <DialogDescription>
+            Complete information about this Zoom meeting and associated GHL data
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-6">
+          {/* Meeting Information */}
+          <div className="bg-blue-50 p-4 rounded-lg">
+            <h3 className="font-medium text-lg mb-3 text-blue-900">Meeting Information</h3>
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="font-medium min-w-16">Title:</span>
+                <span>{meeting.title}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">Host:</span>
+                <span>{meeting.hostName || 'Not available'}</span>
+                {meeting.hostEmail && (
+                  <span className="text-gray-600">({meeting.hostEmail})</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">Date:</span>
+                <span>{new Date(meeting.startTime).toLocaleDateString()}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">Time:</span>
+                <span>{new Date(meeting.startTime).toLocaleTimeString()}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Hash className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">ID:</span>
+                <span className="font-mono text-xs">{meeting.id}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Hash className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">Zoom ID:</span>
+                <span className="font-mono text-xs">{meeting.zoomMeetingId}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-blue-600" />
+                <span className="font-medium min-w-16">Duration:</span>
+                <span>{Math.round(meeting.duration / 60)} minutes</span>
+              </div>
+            </div>
+          </div>
+
+          {/* GHL Details */}
+          <div className="bg-purple-50 p-4 rounded-lg">
+            <h3 className="font-medium text-lg mb-3 text-purple-900">GHL Details</h3>
+            {ghlDetails && contact ? (
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Hash className="h-4 w-4 text-purple-600" />
+                  <span className="font-medium min-w-24">Contact ID:</span>
+                  <span className="font-mono text-xs">{ghlDetails.contactId}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-purple-600" />
+                  <span className="font-medium min-w-24">Contact Name:</span>
+                  <span>{contact.firstName && contact.lastName ? `${contact.firstName} ${contact.lastName}` : 'Not available'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-purple-600" />
+                  <span className="font-medium min-w-24">Contact Email:</span>
+                  <span>{contact.email || 'Not available'}</span>
+                </div>
+                {contact.companyName && (
+                  <div className="flex items-center gap-2">
+                    <Target className="h-4 w-4 text-purple-600" />
+                    <span className="font-medium min-w-24">Company:</span>
+                    <span>{contact.companyName}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 text-purple-600" />
+                  <span className="font-medium min-w-24">Confidence:</span>
+                  <span>{ghlDetails.confidenceScore || 0}%</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-purple-600" />
+                  <span className="font-medium min-w-24">Match Method:</span>
+                  <span className="capitalize">{ghlDetails.matchMethod}</span>
+                </div>
+                {ghlDetails.verifiedByUser && (
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="text-xs">
+                      User Verified
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm text-gray-600">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>No GHL contact link found for this meeting</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 // Component to show linked contacts for a meeting in the table
@@ -64,6 +200,13 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
+  const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+
+  const handleMeetingTitleClick = (meeting: Meeting) => {
+    setSelectedMeetingForDetails(meeting);
+    setIsDetailsModalOpen(true);
+  };
 
   const filteredMeetings = meetings.filter(meeting => {
     const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
@@ -219,7 +362,12 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                           <Video className="text-primary w-4 h-4" />
                         </div>
                         <div>
-                          <div className="text-sm font-medium text-gray-900">{meeting.title}</div>
+                          <button
+                            onClick={() => handleMeetingTitleClick(meeting)}
+                            className="text-sm font-medium text-gray-900 hover:text-blue-600 transition-colors cursor-pointer text-left"
+                          >
+                            {meeting.title}
+                          </button>
                           <div className="text-sm text-gray-500">ID: {meeting.zoomMeetingId}</div>
                         </div>
                       </div>
@@ -305,6 +453,13 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
           onClose={() => setSelectedMeeting(null)}
         />
       )}
+
+      {/* Meeting Details Modal */}
+      <MeetingDetailsModal 
+        meeting={selectedMeetingForDetails}
+        isOpen={isDetailsModalOpen}
+        onClose={() => setIsDetailsModalOpen(false)}
+      />
     </section>
   );
 }
