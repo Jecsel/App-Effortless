@@ -295,6 +295,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get fresh access token
       let accessToken = credentials.accessToken;
       if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Incomplete Zoom credentials" });
+        }
         accessToken = await zoomService.getAccessToken(
           credentials.accountId,
           credentials.clientId,
@@ -378,6 +381,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get fresh access token
       let accessToken = credentials.accessToken;
       if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Incomplete Zoom credentials" });
+        }
         accessToken = await zoomService.getAccessToken(
           credentials.accountId,
           credentials.clientId,
@@ -483,6 +489,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Refresh token if expired
       if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Incomplete Zoom credentials" });
+        }
         accessToken = await zoomService.getAccessToken(
           credentials.accountId,
           credentials.clientId,

@@ -2,22 +2,54 @@ import { db } from "./db";
 import { users, meetings, transcripts, analyses } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
-export async function initializeSampleData() {
-  // Skip sample data initialization in production
+/**
+ * Checks if the current environment should initialize sample data
+ * Returns false for production environments or when real users exist
+ */
+function shouldInitializeSampleData(): boolean {
+  // Never initialize in production
   if (process.env.NODE_ENV === 'production') {
-    console.log('⏭️ Skipping sample data initialization in production mode');
+    return false;
+  }
+  
+  // Only initialize if explicitly in development
+  if (process.env.NODE_ENV !== 'development') {
+    return false;
+  }
+  
+  // Additional check for Replit deployment environment
+  if (process.env.REPLIT_DEPLOYMENT === 'true' || process.env.REPLIT_ENVIRONMENT === 'production') {
+    return false;
+  }
+  
+  return true;
+}
+
+export async function initializeSampleData() {
+  // Comprehensive environment checks to prevent deployment crashes
+  if (!shouldInitializeSampleData()) {
+    console.log('⏭️ Skipping sample data initialization (production environment detected)');
     return;
   }
 
-  // Check if sample data already exists
-  const existingMeetings = await db.select().from(meetings).limit(1);
-  if (existingMeetings.length > 0) {
-    console.log('📋 Sample data already exists, skipping initialization');
-    return; // Sample data already exists
-  }
-
   try {
-    // Check if demo user already exists
+    // Check if any real users already exist (production users)
+    const existingRealUsers = await db.select().from(users).limit(5);
+    if (existingRealUsers.some(user => user.username.includes('@'))) {
+      console.log('👥 Real production users detected, skipping sample data initialization');
+      return;
+    }
+
+    // Check if sample data already exists
+    const existingMeetings = await db.select().from(meetings).limit(1);
+    if (existingMeetings.length > 0) {
+      console.log('📋 Sample data already exists, skipping initialization');
+      return;
+    }
+
+    console.log('🔄 Initializing sample data for development environment...');
+
+    // Check if demo user already exists and handle gracefully
     const existingUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
     let sampleUser;
     
@@ -25,12 +57,34 @@ export async function initializeSampleData() {
       sampleUser = existingUsers[0];
       console.log('👤 Using existing demo user');
     } else {
-      // Create a sample user only if it doesn't exist
-      [sampleUser] = await db.insert(users).values({
-        username: "demo",
-        password: "demo123", // This is just for demonstration purposes
-      }).returning();
-      console.log('👤 Created demo user for sample data');
+      try {
+        // Create a sample user only if it doesn't exist
+        [sampleUser] = await db.insert(users).values({
+          username: "demo",
+          password: "demo123", // This is just for demonstration purposes
+        }).returning();
+        console.log('👤 Created demo user for sample data');
+      } catch (userCreationError: any) {
+        // Handle duplicate key error gracefully
+        if (userCreationError.code === '23505' || userCreationError.message?.includes('unique')) {
+          console.log('👤 Demo user already exists (handled duplicate key error), fetching existing user...');
+          const fetchedUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+          if (fetchedUsers.length > 0) {
+            sampleUser = fetchedUsers[0];
+          } else {
+            console.log('❌ Unable to create or fetch demo user, skipping sample data initialization');
+            return;
+          }
+        } else {
+          throw userCreationError; // Re-throw if it's not a duplicate key error
+        }
+      }
+    }
+
+    // Final validation that we have a valid sample user before proceeding
+    if (!sampleUser || !sampleUser.id) {
+      console.log('❌ No valid sample user available, skipping sample data initialization');
+      return;
     }
 
   // Sample meetings data
@@ -75,29 +129,34 @@ export async function initializeSampleData() {
     }
   ];
 
-    // Create sample meetings
+    // Create sample meetings with additional error handling
     for (const meetingData of sampleMeetings) {
-      const [meeting] = await db.insert(meetings).values(meetingData).returning();
+      try {
+        const [meeting] = await db.insert(meetings).values(meetingData).returning();
 
-      // Create sample transcript
-      const sampleTranscriptContent = generateSampleTranscript(meetingData.title, meetingData.participants);
-      const [transcript] = await db.insert(transcripts).values({
-        meetingId: meeting.id,
-        content: sampleTranscriptContent,
-        rawText: sampleTranscriptContent.map(entry => `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`).join('\n'),
-      }).returning();
+        // Create sample transcript
+        const sampleTranscriptContent = generateSampleTranscript(meetingData.title, meetingData.participants);
+        const [transcript] = await db.insert(transcripts).values({
+          meetingId: meeting.id,
+          content: sampleTranscriptContent,
+          rawText: sampleTranscriptContent.map(entry => `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`).join('\n'),
+        }).returning();
 
-      // Create sample analysis
-      const analysis = generateSampleAnalysis(sampleTranscriptContent, meetingData.participants);
-      await db.insert(analyses).values({
-        meetingId: meeting.id,
-        ...analysis,
-      });
+        // Create sample analysis
+        const analysis = generateSampleAnalysis(sampleTranscriptContent, meetingData.participants);
+        await db.insert(analyses).values({
+          meetingId: meeting.id,
+          ...analysis,
+        });
+      } catch (meetingError: any) {
+        console.log(`⚠️ Failed to create sample meeting "${meetingData.title}":`, meetingError.message);
+        // Continue with other meetings even if one fails
+      }
     }
     
     console.log('✅ Sample data initialization completed successfully');
-  } catch (error) {
-    console.error('❌ Sample data initialization failed:', error);
+  } catch (error: any) {
+    console.error('❌ Sample data initialization failed:', error.message || error);
     // Don't throw the error - let the app continue without sample data
   }
 }

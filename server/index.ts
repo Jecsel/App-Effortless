@@ -65,11 +65,13 @@ app.use((req, res, next) => {
 
 (async () => {
   // Initialize sample data for demonstration (development only)
+  // Wrapped in additional safeguards to prevent deployment crashes
   try {
     await initializeSampleData();
-  } catch (error) {
-    console.error('Sample data initialization failed, continuing with startup:', error);
-    // Don't let sample data issues prevent the app from starting
+  } catch (error: any) {
+    console.error('Sample data initialization failed, continuing with startup:', error?.message || error);
+    // Ensure app startup continues regardless of sample data issues
+    // This is critical for production deployments
   }
   
   const server = await registerRoutes(app);
