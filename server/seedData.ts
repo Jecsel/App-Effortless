@@ -35,52 +35,76 @@ function logDeploymentContext(): void {
  * Returns false for production environments or when real users exist
  */
 function shouldInitializeSampleData(): boolean {
-  // Never initialize in production
-  if (process.env.NODE_ENV === 'production') {
-    console.log('🚫 Production environment detected (NODE_ENV=production), skipping sample data');
-    return false;
-  }
+  // CRITICAL: Never initialize sample data under ANY of these conditions
   
-  // Check for any deployment-related environment variables
-  const deploymentIndicators = [
-    process.env.REPLIT_DEPLOYMENT === 'true',
-    process.env.REPLIT_ENVIRONMENT === 'production',
+  // Condition 1: Any production environment indicator
+  const productionIndicators = [
     process.env.NODE_ENV === 'production',
-    // Check if we're in a deployment context (common deployment indicators)
-    !!process.env.DEPLOYMENT_ID,
-    !!process.env.REPL_DEPLOYMENT,
+    process.env.REPLIT_ENVIRONMENT === 'production',
+    process.env.REPLIT_DEPLOYMENT === 'true',
     process.env.ENVIRONMENT === 'production',
     process.env.ENV === 'production',
-    // Check if DATABASE_URL looks like a production database
-    process.env.DATABASE_URL && process.env.DATABASE_URL.includes('replit.com')
+    !!process.env.DEPLOYMENT_ID,
+    !!process.env.REPL_DEPLOYMENT
   ];
 
-  if (deploymentIndicators.some(indicator => indicator)) {
-    console.log('🚫 Deployment environment detected, skipping sample data initialization');
-    console.log('Environment variables:', {
+  if (productionIndicators.some(indicator => indicator)) {
+    console.log('🚫 PRODUCTION ENVIRONMENT DETECTED - Sample data initialization BLOCKED');
+    console.log('Production indicators found:', {
       NODE_ENV: process.env.NODE_ENV,
-      REPLIT_DEPLOYMENT: process.env.REPLIT_DEPLOYMENT,
       REPLIT_ENVIRONMENT: process.env.REPLIT_ENVIRONMENT,
-      DATABASE_URL_HOST: process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'none'
+      REPLIT_DEPLOYMENT: process.env.REPLIT_DEPLOYMENT,
+      DEPLOYMENT_ID: !!process.env.DEPLOYMENT_ID,
+      REPL_DEPLOYMENT: !!process.env.REPL_DEPLOYMENT
     });
     return false;
   }
-  
-  // Only initialize if explicitly in development OR if no NODE_ENV is set (local development)
-  const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
-  
-  if (!isDevelopment) {
-    console.log('🚫 Not in development environment, skipping sample data');
+
+  // Condition 2: Database host indicates production/deployment
+  if (process.env.DATABASE_URL) {
+    try {
+      const dbUrl = new URL(process.env.DATABASE_URL);
+      const isProductionDB = dbUrl.hostname.includes('neon.tech') || 
+                            dbUrl.hostname.includes('replit.com') ||
+                            dbUrl.hostname.includes('aws') ||
+                            dbUrl.hostname.includes('vercel');
+      
+      if (isProductionDB) {
+        console.log('🚫 PRODUCTION DATABASE DETECTED - Sample data initialization BLOCKED');
+        console.log('Database host:', dbUrl.hostname);
+        return false;
+      }
+    } catch (e) {
+      console.log('⚠️ Could not parse DATABASE_URL, defaulting to safe mode (no sample data)');
+      return false;
+    }
+  }
+
+  // Condition 3: Only allow if explicitly in local development
+  const isLocalDevelopment = process.env.NODE_ENV === 'development' && 
+                             !process.env.REPLIT_ENVIRONMENT &&
+                             !process.env.REPLIT_DEPLOYMENT &&
+                             !process.env.DATABASE_URL?.includes('.neon.tech');
+
+  if (!isLocalDevelopment) {
+    console.log('🚫 NOT LOCAL DEVELOPMENT - Sample data initialization BLOCKED');
     return false;
   }
   
-  console.log('✅ Development environment confirmed, sample data initialization allowed');
+  console.log('✅ Local development environment confirmed, sample data initialization ALLOWED');
   return true;
 }
 
 export async function initializeSampleData() {
   // Always log deployment context for maximum visibility
   logDeploymentContext();
+  
+  // ULTIMATE FAIL-SAFE: Block ALL sample data in ANY Replit deployment environment
+  if (process.env.REPLIT_ENVIRONMENT) {
+    console.log('🚫 ULTIMATE FAIL-SAFE: REPLIT_ENVIRONMENT detected - COMPLETELY BLOCKING sample data');
+    console.log('   This is a Replit deployment environment, NO sample data will be initialized');
+    return;
+  }
   
   // Comprehensive environment checks to prevent deployment crashes
   if (!shouldInitializeSampleData()) {
@@ -89,12 +113,21 @@ export async function initializeSampleData() {
   }
 
   try {
-    // Multiple layers of safety checks to prevent deployment crashes
+    // CRITICAL FAIL-SAFE: Check database state before any operations
+    console.log('🔍 Performing critical database safety check...');
     
-    // Layer 1: Check if any users exist at all (indicates this isn't a fresh database)
+    // Layer 1: Check if ANY users exist (most important check)
     const allUsers = await db.select().from(users).limit(1);
     if (allUsers.length > 0) {
-      console.log('👥 Database already contains users, skipping sample data initialization');
+      console.log('🚫 CRITICAL SAFETY: Database contains existing users - SAMPLE DATA BLOCKED');
+      console.log('   User count check: Found existing users, this is NOT a fresh database');
+      return;
+    }
+
+    // Layer 2: Double-check specifically for demo user (race condition protection)
+    const demoUserCheck = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+    if (demoUserCheck.length > 0) {
+      console.log('🚫 CRITICAL SAFETY: Demo user already exists - SAMPLE DATA BLOCKED');
       return;
     }
 
