@@ -3,6 +3,7 @@ import { syncHistory, syncSchedule, type InsertSyncHistory, type InsertSyncSched
 import { eq, and, lt } from 'drizzle-orm';
 import { ZoomService } from './zoomService';
 import { GHLService } from './ghlService';
+import { dbHealthChecker } from '../utils/dbHealthCheck';
 // import { AutoMatcherService } from './autoMatcher'; // TODO: Fix import path
 
 interface SyncResult {
@@ -110,6 +111,21 @@ export class SyncScheduler {
 
   async executeSync(userId: number, syncType: 'zoom' | 'ghl', triggerType: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult> {
     const syncKey = `${userId}-${syncType}`;
+    
+    // Check database health before starting sync
+    const dbHealthy = await dbHealthChecker.checkHealth();
+    if (!dbHealthy) {
+      console.log(`❌ Database unhealthy, skipping ${syncType} sync for user ${userId}`);
+      return {
+        success: false,
+        itemsProcessed: 0,
+        itemsAdded: 0,
+        itemsUpdated: 0,
+        itemsSkipped: 0,
+        duration: 0,
+        errorMessage: 'Database connection unavailable'
+      };
+    }
     
     // Prevent concurrent syncs of the same type
     if (this.runningSync.has(syncKey)) {

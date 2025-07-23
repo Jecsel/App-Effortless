@@ -19,9 +19,33 @@ import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings } from '../shared/schema';
 import { eq } from 'drizzle-orm';
+import { dbHealthChecker } from './utils/dbHealthCheck';
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Health check endpoint
+  app.get("/api/health", async (req, res) => {
+    try {
+      const dbHealthy = await dbHealthChecker.checkHealth();
+      const status = {
+        status: dbHealthy ? 'healthy' : 'unhealthy',
+        timestamp: new Date().toISOString(),
+        database: dbHealthy ? 'connected' : 'disconnected',
+        version: '1.0.0'
+      };
+      
+      res.status(dbHealthy ? 200 : 503).json(status);
+    } catch (error) {
+      res.status(503).json({
+        status: 'unhealthy',
+        timestamp: new Date().toISOString(),
+        database: 'error',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        version: '1.0.0'
+      });
+    }
+  });
+
   // Authentication endpoints
   app.post("/api/auth/register", async (req, res) => {
     try {

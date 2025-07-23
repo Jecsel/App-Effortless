@@ -12,12 +12,23 @@ router.get('/meetings/:meetingId/analyze-stream', async (req, res) => {
     return res.status(400).json({ message: 'Invalid meeting ID' });
   }
 
-  // Set up Server-Sent Events
+  // Set up Server-Sent Events with enhanced headers
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
-    'Access-Control-Allow-Origin': '*'
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Cache-Control',
+    'X-Accel-Buffering': 'no' // Disable Nginx buffering
+  });
+
+  // Handle client disconnection
+  req.on('close', () => {
+    console.log('Client disconnected from streaming analysis');
+  });
+
+  req.on('error', (error) => {
+    console.error('Streaming request error:', error);
   });
 
   const sendProgress = (step: string, progress: number, details?: string) => {
