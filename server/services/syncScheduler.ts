@@ -45,35 +45,49 @@ export class SyncScheduler {
   }
 
   private async ensureDefaultSchedules(): Promise<void> {
-    // Check if default schedules exist
-    const existingSchedules = await db.select().from(syncSchedule);
-    
-    const defaults: InsertSyncSchedule[] = [
-      {
-        userId: 1, // Default user
-        syncType: 'zoom',
-        intervalMinutes: 15,
-        isActive: true,
-        nextRunAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes from now
-      },
-      {
-        userId: 1, // Default user
-        syncType: 'ghl',
-        intervalMinutes: 30,
-        isActive: true,
-        nextRunAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes from now
-      },
-    ];
-
-    for (const defaultSchedule of defaults) {
-      const existing = existingSchedules.find(
-        s => s.userId === defaultSchedule.userId && s.syncType === defaultSchedule.syncType
-      );
+    try {
+      // Get the first user from the database (authenticated user)
+      const users = await db.select().from(require('../../shared/schema').users).limit(1);
       
-      if (!existing) {
-        await db.insert(syncSchedule).values(defaultSchedule);
-        console.log(`📅 Created default ${defaultSchedule.syncType} schedule`);
+      if (users.length === 0) {
+        console.log('⚠️ No users found, skipping sync schedule initialization');
+        return;
       }
+      
+      const userId = users[0].id;
+      
+      // Check if schedules exist for this user
+      const existingSchedules = await db.select().from(syncSchedule).where(eq(syncSchedule.userId, userId));
+      
+      const defaults: InsertSyncSchedule[] = [
+        {
+          userId,
+          syncType: 'zoom',
+          intervalMinutes: 15,
+          isActive: true,
+          nextRunAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes from now
+        },
+        {
+          userId,
+          syncType: 'ghl',
+          intervalMinutes: 30,
+          isActive: true,
+          nextRunAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes from now
+        },
+      ];
+
+      for (const defaultSchedule of defaults) {
+        const existing = existingSchedules.find(
+          s => s.syncType === defaultSchedule.syncType
+        );
+        
+        if (!existing) {
+          await db.insert(syncSchedule).values(defaultSchedule);
+          console.log(`📅 Created default ${defaultSchedule.syncType} schedule for user ${userId}`);
+        }
+      }
+    } catch (error) {
+      console.error('Error ensuring default schedules:', error);
     }
   }
 
