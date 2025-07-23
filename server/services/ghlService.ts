@@ -26,13 +26,11 @@ export class GHLService {
   private locationId: string;
 
   constructor() {
-    this.accessToken = process.env.GHL_ACCESS_TOKEN || '';
-    this.locationId = process.env.GHL_LOCATION_ID || '';
+    // Try both GHL_API_KEY and GHL_ACCESS_TOKEN for backward compatibility
+    this.accessToken = process.env.GHL_API_KEY || process.env.GHL_ACCESS_TOKEN || '';
+    this.locationId = process.env.GHL_LOCATION_ID || 'lYTmNQLXempcoysCpeaw'; // From JWT payload
     if (!this.accessToken) {
-      throw new Error('GHL_ACCESS_TOKEN environment variable is required');
-    }
-    if (!this.locationId) {
-      throw new Error('GHL_LOCATION_ID environment variable is required');
+      throw new Error('GHL_API_KEY or GHL_ACCESS_TOKEN environment variable is required');
     }
   }
 
