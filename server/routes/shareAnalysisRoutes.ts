@@ -10,7 +10,7 @@ const router = Router();
 router.post('/meetings/:meetingId/share', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { expiresInDays = 30 } = req.body;
+    const { expiresInDays = 10 } = req.body;
 
     // Check if meeting has analysis
     const analysis = await db.select()
@@ -81,6 +81,8 @@ router.get('/share/:token', async (req, res) => {
       meetingId: analysisShareLinks.meetingId,
       expiresAt: analysisShareLinks.expiresAt,
       accessCount: analysisShareLinks.accessCount,
+      isAccepted: analysisShareLinks.isAccepted,
+      acceptedAt: analysisShareLinks.acceptedAt,
       meeting: {
         id: meetings.id,
         title: meetings.title,
@@ -103,11 +105,18 @@ router.get('/share/:token', async (req, res) => {
 
     const link = shareLink[0];
 
-    // Check if link has expired
+    // Check if link has expired or been accepted
     if (link.expiresAt && new Date() > link.expiresAt) {
       return res.status(410).json({
         success: false,
         message: 'Share link has expired'
+      });
+    }
+
+    if (link.isAccepted) {
+      return res.status(410).json({
+        success: false,
+        message: 'Share link has been accepted and is no longer valid'
       });
     }
 
@@ -137,13 +146,72 @@ router.get('/share/:token', async (req, res) => {
       meeting: link.meeting,
       analysis: analysis[0],
       accessCount: (link.accessCount || 0) + 1,
-      expiresAt: link.expiresAt
+      expiresAt: link.expiresAt,
+      isAccepted: link.isAccepted,
+      acceptedAt: link.acceptedAt
     });
   } catch (error) {
     console.error('Error accessing shared analysis:', error);
     res.status(500).json({
       success: false,
       message: 'Failed to access shared analysis'
+    });
+  }
+});
+
+// Accept a shared analysis (expires the link)
+router.post('/share/:token/accept', async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    // Find the share link
+    const shareLink = await db.select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const link = shareLink[0];
+
+    // Check if link has already expired
+    if (link.expiresAt && new Date() > link.expiresAt) {
+      return res.status(410).json({
+        success: false,
+        message: 'Share link has expired'
+      });
+    }
+
+    // Check if already accepted
+    if (link.isAccepted) {
+      return res.status(410).json({
+        success: false,
+        message: 'Share link has already been accepted'
+      });
+    }
+
+    // Mark as accepted
+    await db.update(analysisShareLinks)
+      .set({
+        isAccepted: true,
+        acceptedAt: new Date()
+      })
+      .where(eq(analysisShareLinks.shareToken, token));
+
+    res.json({
+      success: true,
+      message: 'Analysis accepted successfully'
+    });
+  } catch (error) {
+    console.error('Error accepting shared analysis:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to accept shared analysis'
     });
   }
 });

@@ -80,6 +80,8 @@ export const analysisShareLinks = pgTable("analysis_share_links", {
   expiresAt: timestamp("expires_at"),
   accessCount: integer("access_count").default(0),
   lastAccessedAt: timestamp("last_accessed_at"),
+  isAccepted: boolean("is_accepted").default(false),
+  acceptedAt: timestamp("accepted_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

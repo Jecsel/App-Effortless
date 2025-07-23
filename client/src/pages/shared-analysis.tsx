@@ -1,14 +1,17 @@
 import { useParams } from 'wouter';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { AnalysisChatbot } from '@/components/analysis-chatbot';
 import AnalysisFeedback from '@/components/analysis-feedback';
+import { apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 
 interface SharedAnalysisData {
   meeting: {
@@ -21,6 +24,8 @@ interface SharedAnalysisData {
   analysis: TradieVAAnalysis;
   accessCount: number;
   expiresAt: string;
+  isAccepted: boolean;
+  acceptedAt: string | null;
 }
 
 interface ConfidenceScoreProps {
@@ -80,15 +85,50 @@ function KeyQuotes({ quotes }: KeyQuotesProps) {
 export default function SharedAnalysisPage() {
   const { token } = useParams<{ token: string }>();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   
   // All hooks must be declared at the top level, before any conditional logic
   const [currentAnalysis, setCurrentAnalysis] = useState<TradieVAAnalysis | null>(null);
+  const [hasFeedbackSubmitted, setHasFeedbackSubmitted] = useState(false);
 
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
     enabled: !!token,
     staleTime: 0, // Always refetch fresh data
     gcTime: 0, // Don't cache data
+  });
+
+  // Check for existing feedback to determine if Accept button should be shown
+  const { data: existingFeedback } = useQuery({
+    queryKey: ['/api/analysis-feedback/meetings', sharedData ? (sharedData as SharedAnalysisData).meeting.id : null, 'feedback'],
+    enabled: !!(sharedData && (sharedData as SharedAnalysisData).meeting.id),
+    staleTime: 5000, // Cache for 5 seconds
+  });
+
+  // Accept analysis mutation
+  const acceptAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest(`/api/share-analysis/share/${token}/accept`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Analysis Accepted",
+        description: "Thank you for accepting the analysis. This link is now expired."
+      });
+      // Refetch to get updated data
+      queryClient.invalidateQueries({ 
+        queryKey: [`/api/share-analysis/share/${token}`] 
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to accept analysis. Please try again.",
+        variant: "destructive"
+      });
+    }
   });
 
   // Initialize current analysis state  
@@ -136,7 +176,7 @@ export default function SharedAnalysisPage() {
     );
   }
 
-  const { meeting, analysis, accessCount, expiresAt } = sharedData as SharedAnalysisData;
+  const { meeting, analysis, accessCount, expiresAt, isAccepted, acceptedAt } = sharedData as SharedAnalysisData;
 
   // No analysis check
   if (!analysis) {
@@ -483,26 +523,70 @@ export default function SharedAnalysisPage() {
           </div>
         </ScrollArea>
 
-        {/* Enhanced Feedback System */}
-        <div className="space-y-6">
-          <div className="border-t pt-8">
-            <h2 className="text-2xl font-bold mb-6">Improve This Analysis</h2>
-            <AnalysisFeedback
-              meetingId={meeting.id}
-              token={token!}
-              analysis={displayAnalysis}
-              onAnalysisUpdate={handleAnalysisUpdate}
-            />
+        {/* Accept Analysis Button - Show only when no feedback has been submitted and not already accepted */}
+        {!isAccepted && (!existingFeedback || (Array.isArray(existingFeedback) && existingFeedback.length === 0)) && (
+          <div className="border-t pt-8 pb-6">
+            <Card className="border-green-200 bg-green-50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-green-700">
+                  <CheckCircle className="h-5 w-5" />
+                  Accept This Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-green-600 mb-4">
+                  Are you satisfied with this analysis? If you accept it, this share link will expire immediately.
+                </p>
+                <Button
+                  onClick={() => acceptAnalysisMutation.mutate()}
+                  disabled={acceptAnalysisMutation.isPending}
+                  className="bg-green-600 hover:bg-green-700 text-white"
+                >
+                  {acceptAnalysisMutation.isPending ? 'Accepting...' : 'Accept Analysis'}
+                </Button>
+              </CardContent>
+            </Card>
           </div>
-        </div>
+        )}
 
-        {/* AI Chatbot for Analysis Validation */}
-        <AnalysisChatbot
-          meetingId={meeting.id}
-          analysis={displayAnalysis}
-          token={token!}
-          onAnalysisUpdate={handleAnalysisUpdate}
-        />
+        {/* Accepted Status */}
+        {isAccepted && (
+          <div className="border-t pt-8 pb-6">
+            <Card className="border-gray-200 bg-gray-50">
+              <CardContent className="pt-6">
+                <div className="flex items-center gap-2 text-gray-600">
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <span>This analysis was accepted on {acceptedAt ? formatDate(acceptedAt) : 'Unknown date'}</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* Enhanced Feedback System - Show only when not accepted */}
+        {!isAccepted && (
+          <div className="space-y-6">
+            <div className="border-t pt-8">
+              <h2 className="text-2xl font-bold mb-6">Improve This Analysis</h2>
+              <AnalysisFeedback
+                meetingId={meeting.id}
+                token={token!}
+                analysis={displayAnalysis}
+                onAnalysisUpdate={handleAnalysisUpdate}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* AI Chatbot for Analysis Validation - Show only when not accepted */}
+        {!isAccepted && (
+          <AnalysisChatbot
+            meetingId={meeting.id}
+            analysis={displayAnalysis}
+            token={token!}
+            onAnalysisUpdate={handleAnalysisUpdate}
+          />
+        )}
       </div>
     </div>
   );
