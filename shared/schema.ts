@@ -517,3 +517,62 @@ export type SalesAnalysis = typeof salesAnalyses.$inferSelect;
 
 // Alias for backward compatibility
 export type TradieVAAnalysis = SalesAnalysis;
+
+// Sync Management Tables
+export const syncHistory = pgTable('sync_history', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id).notNull(),
+  syncType: text('sync_type').notNull(), // 'zoom', 'ghl'
+  status: text('status').notNull(), // 'running', 'completed', 'failed'
+  itemsProcessed: integer('items_processed').default(0),
+  itemsAdded: integer('items_added').default(0),
+  itemsUpdated: integer('items_updated').default(0),
+  itemsSkipped: integer('items_skipped').default(0),
+  errorMessage: text('error_message'),
+  startedAt: timestamp('started_at').defaultNow().notNull(),
+  completedAt: timestamp('completed_at'),
+  duration: integer('duration'), // in seconds
+  triggerType: text('trigger_type').notNull(), // 'manual', 'scheduled', 'startup'
+});
+
+export const syncSchedule = pgTable('sync_schedule', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id).notNull(),
+  syncType: text('sync_type').notNull(), // 'zoom', 'ghl'
+  intervalMinutes: integer('interval_minutes').notNull(),
+  isActive: boolean('is_active').default(true),
+  lastRunAt: timestamp('last_run_at'),
+  nextRunAt: timestamp('next_run_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+// Insert schemas for sync tables
+export const insertSyncHistorySchema = createInsertSchema(syncHistory).pick({
+  userId: true,
+  syncType: true,
+  status: true,
+  itemsProcessed: true,
+  itemsAdded: true,
+  itemsUpdated: true,
+  itemsSkipped: true,
+  errorMessage: true,
+  completedAt: true,
+  duration: true,
+  triggerType: true,
+});
+
+export const insertSyncScheduleSchema = createInsertSchema(syncSchedule).pick({
+  userId: true,
+  syncType: true,
+  intervalMinutes: true,
+  isActive: true,
+  lastRunAt: true,
+  nextRunAt: true,
+});
+
+// Sync table types
+export type SyncHistory = typeof syncHistory.$inferSelect;
+export type InsertSyncHistory = z.infer<typeof insertSyncHistorySchema>;
+export type SyncSchedule = typeof syncSchedule.$inferSelect;
+export type InsertSyncSchedule = z.infer<typeof insertSyncScheduleSchema>;

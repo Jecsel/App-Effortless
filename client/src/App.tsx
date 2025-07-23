@@ -15,6 +15,7 @@ import Customers from "@/pages/customers";
 import AutoMatchPage from "@/pages/auto-match";
 import OpportunityMapping from "@/pages/opportunity-mapping";
 import SharedAnalysisPage from "@/pages/shared-analysis";
+import SyncManagement from "@/pages/sync-management";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -40,6 +41,7 @@ function ProtectedRouter() {
       <Route path="/analytics" component={Analytics} />
       <Route path="/auto-match" component={AutoMatchPage} />
       <Route path="/opportunity-mapping" component={OpportunityMapping} />
+      <Route path="/sync-management" component={SyncManagement} />
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
       <Route path="/login">
