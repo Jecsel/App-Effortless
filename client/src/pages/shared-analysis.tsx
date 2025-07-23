@@ -28,23 +28,27 @@ interface ConfidenceScoreProps {
 
 function ConfidenceScore({ score }: ConfidenceScoreProps) {
   const getConfidenceColor = (score: number) => {
-    if (score >= 0.8) return 'bg-green-500';
-    if (score >= 0.6) return 'bg-yellow-500';
+    // Handle both decimal (0.88) and percentage (88) formats
+    const normalizedScore = score > 1 ? score / 100 : score;
+    if (normalizedScore >= 0.8) return 'bg-green-500';
+    if (normalizedScore >= 0.6) return 'bg-yellow-500';
     return 'bg-red-500';
   };
 
   const getConfidenceLabel = (score: number) => {
-    if (score >= 0.8) return 'High';
-    if (score >= 0.6) return 'Medium';
+    // Handle both decimal (0.88) and percentage (88) formats
+    const normalizedScore = score > 1 ? score / 100 : score;
+    if (normalizedScore >= 0.8) return 'High';
+    if (normalizedScore >= 0.6) return 'Medium';
     return 'Low';
   };
 
   return (
     <div className="flex items-center gap-2">
       <div className="flex items-center gap-1">
-        <div className={`w-2 h-2 rounded-full ${getConfidenceColor(score)}`} />
+        <div className={`w-2 h-2 rounded-full ${getConfidenceColor(score > 1 ? score / 100 : score)}`} />
         <span className="text-sm text-gray-600">
-          {getConfidenceLabel(score)} ({Math.round(score * 100)}%)
+          {getConfidenceLabel(score)} ({Math.round(score > 1 ? score : score * 100)}%)
         </span>
       </div>
     </div>
