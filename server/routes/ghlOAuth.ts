@@ -1,8 +1,8 @@
 import { Express } from "express";
 
 export function registerGHLOAuthRoutes(app: Express) {
-  // GHL OAuth callback endpoint
-  app.get("/api/auth/ghl/callback", async (req, res) => {
+  // OAuth callback endpoint for CRM integration
+  app.get("/api/auth/crm/callback", async (req, res) => {
     try {
       const { code, location_id, state } = req.query;
       
@@ -79,7 +79,7 @@ export function registerGHLOAuthRoutes(app: Express) {
   });
 
   // Generate OAuth authorization URL
-  app.get("/api/auth/ghl/authorize", (req, res) => {
+  app.get("/api/auth/crm/authorize", (req, res) => {
     const clientId = process.env.GHL_CLIENT_ID;
     const redirectUri = process.env.GHL_REDIRECT_URI;
     
@@ -114,8 +114,8 @@ export function registerGHLOAuthRoutes(app: Express) {
     });
   });
 
-  // Test current GHL token
-  app.get("/api/auth/ghl/test", async (req, res) => {
+  // Test current CRM token
+  app.get("/api/auth/crm/test", async (req, res) => {
     try {
       const token = process.env.GHL_API_KEY;
       if (!token) {
