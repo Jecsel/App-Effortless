@@ -13,6 +13,7 @@ import shareAnalysisRoutes from "./routes/shareAnalysisRoutes";
 import chatbotRoutes from "./routes/chatbotRoutes";
 import versionedAnalysisRoutes from "./routes/versionedAnalysisRoutes";
 import pipelineMappingRoutes from "./routes/pipelineMappingRoutes";
+import opportunityMappingRoutes from "./routes/opportunityMappingRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings } from '../shared/schema';
@@ -698,6 +699,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/chatbot', chatbotRoutes);
   app.use('/api/versioned-analysis', versionedAnalysisRoutes);
   app.use('/api/pipeline-mapping', pipelineMappingRoutes);
+  app.use('/api/opportunity-mapping', opportunityMappingRoutes);
 
   // Update sales analysis endpoint
   app.put("/api/sales-analysis/meetings/:meetingId/update", async (req, res) => {
