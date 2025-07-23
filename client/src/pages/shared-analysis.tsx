@@ -1,59 +1,13 @@
+import { useParams } from 'wouter';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
-import { useLocation } from 'wouter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Progress } from '@/components/ui/progress';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
-import { useToast } from '@/hooks/use-toast';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Eye, Clock, Copy, ExternalLink } from 'lucide-react';
-import { EditAnalysisModal } from '@/components/edit-analysis-modal';
-
-interface SalesAnalysisResult {
-  currentChallenges: {
-    challenges: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  companyValues: {
-    values: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  roleSpecifications: {
-    coreOutcomes: string[];
-    kpis: string[];
-    reportingStructure: string;
-    communicationCadence: string;
-    growthPath: string;
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  jobDescription: {
-    positionTitle: string;
-    companyContext: string;
-    primaryResponsibilities: string[];
-    requiredQualifications: string[];
-    preferredQualifications: string[];
-    performanceExpectations: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  talentProfile: {
-    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
-    industryExperience: string[];
-    personalityTraits: string[];
-    workStylePreferences: string[];
-    learningAgilityRequirements: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  overallConfidence: number;
-  missingInformation: string[];
-}
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye } from 'lucide-react';
+import { formatDate, formatDuration } from '@/lib/utils';
+import { TradieVAAnalysis } from '@/shared/schema';
+import { AnalysisChatbot } from '@/components/analysis-chatbot';
 
 interface SharedAnalysisData {
   meeting: {
@@ -61,42 +15,55 @@ interface SharedAnalysisData {
     title: string;
     startTime: string;
     duration: number;
-    participants: Array<{name: string; email?: string}>;
+    participants: Array<{ name: string; email: string }>;
   };
-  analysis: SalesAnalysisResult;
+  analysis: TradieVAAnalysis;
   accessCount: number;
   expiresAt: string;
 }
 
-function ConfidenceScore({ score }: { score: number }) {
-  const getColor = (score: number) => {
-    if (score >= 80) return 'bg-green-500';
-    if (score >= 60) return 'bg-yellow-500';
+interface ConfidenceScoreProps {
+  score: number;
+}
+
+function ConfidenceScore({ score }: ConfidenceScoreProps) {
+  const getConfidenceColor = (score: number) => {
+    if (score >= 0.8) return 'bg-green-500';
+    if (score >= 0.6) return 'bg-yellow-500';
     return 'bg-red-500';
+  };
+
+  const getConfidenceLabel = (score: number) => {
+    if (score >= 0.8) return 'High';
+    if (score >= 0.6) return 'Medium';
+    return 'Low';
   };
 
   return (
     <div className="flex items-center gap-2">
-      <div className="w-16 bg-gray-200 rounded-full h-2">
-        <div 
-          className={`h-2 rounded-full ${getColor(score)}`}
-          style={{ width: `${score}%` }}
-        />
+      <div className="flex items-center gap-1">
+        <div className={`w-2 h-2 rounded-full ${getConfidenceColor(score)}`} />
+        <span className="text-sm text-gray-600">
+          {getConfidenceLabel(score)} ({Math.round(score * 100)}%)
+        </span>
       </div>
-      <span className="text-sm font-medium">{score}%</span>
     </div>
   );
 }
 
-function KeyQuotes({ quotes }: { quotes: string[] }) {
+interface KeyQuotesProps {
+  quotes: string[];
+}
+
+function KeyQuotes({ quotes }: KeyQuotesProps) {
   if (!quotes || quotes.length === 0) return null;
 
   return (
-    <div className="mt-3">
-      <h5 className="text-sm font-medium mb-2 text-gray-600">Key Quotes:</h5>
-      <div className="space-y-1">
+    <div className="mt-4 p-3 bg-blue-50 rounded-lg">
+      <h4 className="text-sm font-medium mb-2 text-blue-900">Key Quotes:</h4>
+      <div className="space-y-2">
         {quotes.map((quote, index) => (
-          <blockquote key={index} className="text-sm italic text-gray-500 border-l-2 border-gray-200 pl-2">
+          <blockquote key={index} className="text-sm italic text-blue-800 border-l-2 border-blue-300 pl-3">
             "{quote}"
           </blockquote>
         ))}
@@ -105,70 +72,49 @@ function KeyQuotes({ quotes }: { quotes: string[] }) {
   );
 }
 
-export default function SharedAnalysisPage() {
-  const [location] = useLocation();
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const { toast } = useToast();
+export function SharedAnalysisPage() {
+  const { token } = useParams<{ token: string }>();
   const queryClient = useQueryClient();
+  
+  // All hooks must be declared at the top level, before any conditional logic
+  const [currentAnalysis, setCurrentAnalysis] = useState<TradieVAAnalysis | null>(null);
 
-  // Extract token from URL path
-  const token = location.split('/share/')[1];
-
-  // Query for shared analysis data
-  const { data: sharedData, isLoading, error } = useQuery({
+  const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
     enabled: !!token,
-    retry: false,
   });
 
-  // Function to format date
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+  // Initialize current analysis state  
+  useEffect(() => {
+    if (sharedData?.analysis && !currentAnalysis) {
+      setCurrentAnalysis(sharedData.analysis);
+    }
+  }, [sharedData?.analysis, currentAnalysis]);
+
+  // Handler for updating analysis from chatbot
+  const handleAnalysisUpdate = (updatedAnalysis: TradieVAAnalysis) => {
+    setCurrentAnalysis(updatedAnalysis);
+    
+    // Also invalidate the query to refetch fresh data
+    queryClient.invalidateQueries({ 
+      queryKey: [`/api/share-analysis/share/${token}`] 
     });
   };
 
-  // Function to format duration
-  const formatDuration = (seconds: number) => {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return `${minutes}m ${remainingSeconds}s`;
-  };
-
-  // Copy current URL to clipboard
-  const copyCurrentUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast({
-        title: "Link copied",
-        description: "Share link copied to clipboard"
-      });
-    } catch (error) {
-      toast({
-        title: "Failed to copy",
-        description: "Please copy the link manually",
-        variant: "destructive"
-      });
-    }
-  };
-
+  // Loading state
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-500 mx-auto mb-4" />
-          <p>Loading shared analysis...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading analysis...</p>
         </div>
       </div>
     );
   }
 
-  if (error || !sharedData?.success) {
+  // Error state
+  if (error || !sharedData) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center max-w-md">
@@ -177,9 +123,6 @@ export default function SharedAnalysisPage() {
           <p className="text-gray-600 mb-4">
             This share link may have expired or is no longer valid.
           </p>
-          <Button variant="outline" onClick={() => window.close()}>
-            Close
-          </Button>
         </div>
       </div>
     );
@@ -187,48 +130,71 @@ export default function SharedAnalysisPage() {
 
   const { meeting, analysis, accessCount, expiresAt } = sharedData as SharedAnalysisData;
 
+  // No analysis check
+  if (!analysis) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h1 className="text-xl font-semibold mb-2">Analysis Not Available</h1>
+          <p className="text-gray-600 mb-4">
+            No analysis data found for this meeting.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Use current analysis if available, fallback to original
+  const displayAnalysis = currentAnalysis || analysis;
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto p-6">
-        {/* Header */}
-        <div className="bg-white rounded-lg shadow-sm border mb-6 p-6">
+        {/* Header Section */}
+        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-start justify-between mb-4">
             <div>
               <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                Sales Analysis: {meeting.title}
+                {meeting.title}
               </h1>
-              <div className="flex items-center gap-4 text-sm text-gray-600">
+              <div className="flex items-center gap-6 text-sm text-gray-600">
                 <div className="flex items-center gap-1">
-                  <Clock className="w-4 h-4" />
+                  <Calendar className="w-4 h-4" />
                   {formatDate(meeting.startTime)}
                 </div>
-                <div>Duration: {formatDuration(meeting.duration)}</div>
+                <div className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {formatDuration(meeting.duration)}
+                </div>
                 <div className="flex items-center gap-1">
                   <Eye className="w-4 h-4" />
-                  Viewed {accessCount} time{accessCount !== 1 ? 's' : ''}
+                  {accessCount} views
                 </div>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={copyCurrentUrl}
-              >
-                <Copy className="w-4 h-4 mr-2" />
-                Copy Link
-              </Button>
-            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
-              <CheckCircle2 className="w-3 h-3 mr-1" />
-              Analysis Complete
-            </Badge>
-            <Badge variant="outline">
-              {Math.round(analysis.overallConfidence)}% Confidence
-            </Badge>
+          {/* Participants */}
+          {meeting.participants && meeting.participants.length > 0 && (
+            <div className="mb-4">
+              <h3 className="text-sm font-medium text-gray-700 mb-2">Participants:</h3>
+              <div className="flex flex-wrap gap-2">
+                {meeting.participants.map((participant, index) => (
+                  <Badge key={index} variant="outline" className="flex items-center gap-1">
+                    <User className="w-3 h-3" />
+                    {participant.name}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Share Info */}
+          <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+            <span className="text-sm text-gray-500">
+              This shared analysis is public and accessible via this link
+            </span>
             <span className="text-sm text-gray-500">
               Expires: {formatDate(expiresAt)}
             </span>
@@ -246,14 +212,14 @@ export default function SharedAnalysisPage() {
                     <TrendingUp className="w-5 h-5" />
                     Overall Analysis Confidence
                   </span>
-                  <ConfidenceScore score={analysis.overallConfidence} />
+                  <ConfidenceScore score={displayAnalysis.overallConfidence} />
                 </CardTitle>
               </CardHeader>
-              {analysis.missingInformation.length > 0 && (
+              {displayAnalysis.missingInformation.length > 0 && (
                 <CardContent>
                   <h4 className="text-sm font-medium mb-2">Missing Information:</h4>
                   <div className="flex flex-wrap gap-1">
-                    {analysis.missingInformation.map((info, index) => (
+                    {displayAnalysis.missingInformation.map((info, index) => (
                       <Badge key={index} variant="outline">{info}</Badge>
                     ))}
                   </div>
@@ -269,19 +235,19 @@ export default function SharedAnalysisPage() {
                     <Target className="w-5 h-5 text-red-500" />
                     Current Challenges
                   </span>
-                  <ConfidenceScore score={analysis.currentChallenges.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.currentChallenges.confidenceScore} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {analysis.currentChallenges.challenges.map((challenge, index) => (
+                  {displayAnalysis.currentChallenges.challenges.map((challenge, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
                       {challenge}
                     </li>
                   ))}
                 </ul>
-                <KeyQuotes quotes={analysis.currentChallenges.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.currentChallenges.keyQuotes} />
               </CardContent>
             </Card>
 
@@ -293,19 +259,19 @@ export default function SharedAnalysisPage() {
                     <Users className="w-5 h-5 text-blue-500" />
                     Company Values
                   </span>
-                  <ConfidenceScore score={analysis.companyValues.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.companyValues.confidenceScore} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {analysis.companyValues.values.map((value, index) => (
+                  {displayAnalysis.companyValues.values.map((value, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
                       {value}
                     </li>
                   ))}
                 </ul>
-                <KeyQuotes quotes={analysis.companyValues.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.companyValues.keyQuotes} />
               </CardContent>
             </Card>
 
@@ -317,50 +283,37 @@ export default function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-purple-500" />
                     Role Specifications
                   </span>
-                  <ConfidenceScore score={analysis.roleSpecifications.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.roleSpecifications.confidenceScore} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h4 className="font-medium mb-2">Core Outcomes:</h4>
+                  <h4 className="font-medium mb-2">Core Responsibilities:</h4>
                   <ul className="space-y-1">
-                    {analysis.roleSpecifications.coreOutcomes.map((outcome, index) => (
+                    {displayAnalysis.roleSpecifications.coreResponsibilities.map((responsibility, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
-                        {outcome}
+                        <span className="text-sm">{responsibility}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Key Performance Indicators:</h4>
-                  <ul className="space-y-1">
-                    {analysis.roleSpecifications.kpis.map((kpi, index) => (
-                      <li key={index} className="flex items-start gap-2">
-                        <span className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
-                        {kpi}
-                      </li>
+                  <h4 className="font-medium mb-2">Required Skills:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {displayAnalysis.roleSpecifications.requiredSkills.map((skill, index) => (
+                      <Badge key={index} variant="outline">{skill}</Badge>
                     ))}
-                  </ul>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <h4 className="font-medium mb-1">Reporting Structure:</h4>
-                    <p className="text-sm text-gray-600">{analysis.roleSpecifications.reportingStructure}</p>
-                  </div>
-                  <div>
-                    <h4 className="font-medium mb-1">Communication Cadence:</h4>
-                    <p className="text-sm text-gray-600">{analysis.roleSpecifications.communicationCadence}</p>
-                  </div>
-                  <div>
-                    <h4 className="font-medium mb-1">Growth Path:</h4>
-                    <p className="text-sm text-gray-600">{analysis.roleSpecifications.growthPath}</p>
                   </div>
                 </div>
 
-                <KeyQuotes quotes={analysis.roleSpecifications.keyQuotes} />
+                <div>
+                  <h4 className="font-medium mb-2">Experience Level:</h4>
+                  <Badge variant="secondary">{displayAnalysis.roleSpecifications.experienceLevel}</Badge>
+                </div>
+
+                <KeyQuotes quotes={displayAnalysis.roleSpecifications.keyQuotes} />
               </CardContent>
             </Card>
 
@@ -370,73 +323,42 @@ export default function SharedAnalysisPage() {
                 <CardTitle className="flex items-center justify-between">
                   <span className="flex items-center gap-2">
                     <FileText className="w-5 h-5 text-green-500" />
-                    Job Description
+                    Job Description Summary
                   </span>
-                  <ConfidenceScore score={analysis.jobDescription.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.jobDescription.confidenceScore} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h4 className="font-medium mb-1">Position Title:</h4>
-                  <p className="text-sm">{analysis.jobDescription.positionTitle}</p>
+                  <h4 className="font-medium mb-2">Position Title:</h4>
+                  <p className="text-sm bg-gray-50 p-2 rounded">
+                    {displayAnalysis.jobDescription.positionTitle}
+                  </p>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-1">Company Context:</h4>
-                  <p className="text-sm text-gray-600">{analysis.jobDescription.companyContext}</p>
-                </div>
-
-                <div>
-                  <h4 className="font-medium mb-2">Primary Responsibilities:</h4>
+                  <h4 className="font-medium mb-2">Key Requirements:</h4>
                   <ul className="space-y-1">
-                    {analysis.jobDescription.primaryResponsibilities.map((responsibility, index) => (
+                    {displayAnalysis.jobDescription.keyRequirements.map((requirement, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                        {responsibility}
+                        <span className="text-sm">{requirement}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <h4 className="font-medium mb-2">Required Qualifications:</h4>
-                    <ul className="space-y-1">
-                      {analysis.jobDescription.requiredQualifications.map((qualification, index) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-sm">{qualification}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div>
-                    <h4 className="font-medium mb-2">Preferred Qualifications:</h4>
-                    <ul className="space-y-1">
-                      {analysis.jobDescription.preferredQualifications.map((qualification, index) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-gray-400 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-sm">{qualification}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                <div>
+                  <h4 className="font-medium mb-2">Compensation Range:</h4>
+                  <Badge variant="secondary">{displayAnalysis.jobDescription.compensationRange}</Badge>
                 </div>
 
                 <div>
-                  <h4 className="font-medium mb-2">Performance Expectations:</h4>
-                  <ul className="space-y-1">
-                    {analysis.jobDescription.performanceExpectations.map((expectation, index) => (
-                      <li key={index} className="flex items-start gap-2">
-                        <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                        {expectation}
-                      </li>
-                    ))}
-                  </ul>
+                  <h4 className="font-medium mb-2">Work Arrangement:</h4>
+                  <Badge variant="outline">{displayAnalysis.jobDescription.workArrangement}</Badge>
                 </div>
 
-                <KeyQuotes quotes={analysis.jobDescription.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.jobDescription.keyQuotes} />
               </CardContent>
             </Card>
 
@@ -445,41 +367,18 @@ export default function SharedAnalysisPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between">
                   <span className="flex items-center gap-2">
-                    <Users className="w-5 h-5 text-orange-500" />
+                    <User className="w-5 h-5 text-orange-500" />
                     Ideal Talent Profile
                   </span>
-                  <ConfidenceScore score={analysis.talentProfile.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.talentProfile.confidenceScore} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h4 className="font-medium mb-2">Technical Skills:</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {analysis.talentProfile.technicalSkills.map((skill, index) => (
-                      <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                        <span className="text-sm">{skill.skill}</span>
-                        <Badge variant="outline" className="text-xs">
-                          {skill.proficiencyLevel}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="font-medium mb-2">Industry Experience:</h4>
+                  <h4 className="font-medium mb-2">Core Competencies:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {analysis.talentProfile.industryExperience.map((experience, index) => (
-                      <Badge key={index} variant="outline">{experience}</Badge>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="font-medium mb-2">Work Style Preferences:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {analysis.talentProfile.workStylePreferences.map((preference, index) => (
-                      <Badge key={index} variant="outline">{preference}</Badge>
+                    {displayAnalysis.talentProfile.coreCompetencies.map((competency, index) => (
+                      <Badge key={index} variant="outline">{competency}</Badge>
                     ))}
                   </div>
                 </div>
@@ -487,7 +386,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Learning Agility Requirements:</h4>
                   <ul className="space-y-1">
-                    {analysis.talentProfile.learningAgilityRequirements.map((requirement, index) => (
+                    {displayAnalysis.talentProfile.learningAgilityRequirements.map((requirement, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-orange-500 rounded-full mt-2 flex-shrink-0" />
                         <span className="text-sm">{requirement}</span>
@@ -499,17 +398,25 @@ export default function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Personality Traits:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {analysis.talentProfile.personalityTraits.map((trait, index) => (
+                    {displayAnalysis.talentProfile.personalityTraits.map((trait, index) => (
                       <Badge key={index} variant="outline">{trait}</Badge>
                     ))}
                   </div>
                 </div>
 
-                <KeyQuotes quotes={analysis.talentProfile.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.talentProfile.keyQuotes} />
               </CardContent>
             </Card>
           </div>
         </ScrollArea>
+
+        {/* AI Chatbot for Analysis Validation */}
+        <AnalysisChatbot
+          meetingId={meeting.id}
+          analysis={displayAnalysis}
+          token={token!}
+          onAnalysisUpdate={handleAnalysisUpdate}
+        />
       </div>
     </div>
   );
