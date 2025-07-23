@@ -83,6 +83,19 @@ export const analysisShareLinks = pgTable("analysis_share_links", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Analysis feedback for improving future analyses
+export const analysisFeedback = pgTable("analysis_feedback", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull(),
+  analysisVersion: integer("analysis_version").notNull().default(1),
+  sectionType: text("section_type").notNull(), // 'currentChallenges', 'companyValues', etc.
+  feedbackText: text("feedback_text").notNull(),
+  feedbackType: text("feedback_type").notNull(), // 'improvement', 'correction', 'addition'
+  isResolved: boolean("is_resolved").default(false),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  sessionId: text("session_id"), // Optional session tracking
+});
+
 export const salesAnalyses = pgTable("sales_analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -511,6 +524,19 @@ export const insertAnalysisShareLinkSchema = createInsertSchema(analysisShareLin
 
 export type InsertAnalysisShareLink = z.infer<typeof insertAnalysisShareLinkSchema>;
 export type AnalysisShareLink = typeof analysisShareLinks.$inferSelect;
+
+// Analysis feedback schemas
+export const insertAnalysisFeedbackSchema = createInsertSchema(analysisFeedback).pick({
+  meetingId: true,
+  analysisVersion: true,
+  sectionType: true,
+  feedbackText: true,
+  feedbackType: true,
+  sessionId: true,
+});
+
+export type InsertAnalysisFeedback = z.infer<typeof insertAnalysisFeedbackSchema>;
+export type AnalysisFeedback = typeof analysisFeedback.$inferSelect;
 
 export type InsertSalesAnalysis = z.infer<typeof insertSalesAnalysisSchema>;
 export type SalesAnalysis = typeof salesAnalyses.$inferSelect;

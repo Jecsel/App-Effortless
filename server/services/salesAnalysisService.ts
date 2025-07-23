@@ -86,6 +86,141 @@ class SalesAnalysisService {
     }
   }
 
+  // Method for analyzing with feedback incorporation
+  async analyzeTradieVAMeetingWithFeedback(
+    transcriptText: string,
+    meetingTitle: string,
+    feedbackContext: Array<{ section: string; feedback: string; type: string }>,
+    improvementAreas: string[]
+  ): Promise<SalesAnalysisResult> {
+    const feedbackInstructions = feedbackContext.length > 0 
+      ? `\n\nIMPORTANT: Previous analysis feedback to incorporate:
+${feedbackContext.map(f => `- ${f.section}: ${f.feedback} (${f.type})`).join('\n')}
+
+Please address these feedback points in your new analysis.`
+      : '';
+
+    const improvementInstructions = improvementAreas.length > 0
+      ? `\n\nSpecific areas to focus on for improvement:
+${improvementAreas.map(area => `- ${area}`).join('\n')}`
+      : '';
+
+    const enhancedPrompt = `You are an expert business analyst specializing in TradieVA (Virtual Assistant) strategy sessions. Your task is to analyze this meeting transcript and extract key business intelligence insights, incorporating previous feedback.${feedbackInstructions}${improvementInstructions}
+
+Meeting: ${meetingTitle}
+
+Transcript:
+${transcriptText}
+
+Focus on:
+- Current business pain points and operational challenges
+- What the company values and their culture
+- Specific deliverables and performance expectations for the VA
+- Detailed job requirements and qualifications
+- Ideal candidate characteristics and skills
+
+Please address any feedback provided and improve upon previous analysis. Only include information that is explicitly mentioned or can be reasonably inferred from the conversation. Use direct quotes from the transcript to support your analysis.`;
+
+    // Create custom analysis for feedback integration
+    const analysisPrompt = enhancedPrompt + `
+
+Please return your analysis in the following JSON structure:
+
+{
+  "currentChallenges": {
+    "challenges": ["challenge1", "challenge2", ...],
+    "confidenceScore": 75,
+    "keyQuotes": ["Quote about challenges"]
+  },
+  "companyValues": {
+    "values": ["value1", "value2", ...],
+    "confidenceScore": 80,
+    "keyQuotes": ["Quote about company values"]
+  },
+  "roleSpecifications": {
+    "coreOutcomes": ["outcome1", "outcome2", ...],
+    "kpis": ["kpi1", "kpi2", ...],
+    "reportingStructure": "description of reporting",
+    "communicationCadence": "frequency and style",
+    "growthPath": "career progression path",
+    "confidenceScore": 75,
+    "keyQuotes": ["Quote about role expectations"]
+  },
+  "jobDescription": {
+    "positionTitle": "Specific title for the VA role",
+    "companyContext": "Brief description of the company",
+    "primaryResponsibilities": ["Responsibility 1", "Responsibility 2"],
+    "requiredQualifications": ["Must-have qualification 1"],
+    "preferredQualifications": ["Nice-to-have qualification 1"],
+    "performanceExpectations": ["Expectation 1", "Expectation 2"],
+    "confidenceScore": 90,
+    "keyQuotes": ["Quote about job requirements"]
+  },
+  "talentProfile": {
+    "technicalSkills": [
+      {"skill": "Skill name", "proficiencyLevel": "Basic/Intermediate/Advanced"},
+      {"skill": "Another skill", "proficiencyLevel": "Intermediate"}
+    ],
+    "industryExperience": ["Experience requirement 1"],
+    "personalityTraits": ["Trait 1", "Trait 2"],
+    "workStylePreferences": ["Preference 1", "Preference 2"],
+    "learningAgilityRequirements": ["Learning requirement 1"],
+    "confidenceScore": 80,
+    "keyQuotes": ["Quote about desired candidate profile"]
+  },
+  "overallConfidence": 82,
+  "missingInformation": ["Information category that wasn't discussed"]
+}`;
+
+    try {
+      console.log('Calling Anthropic API with feedback integration for:', meetingTitle);
+      
+      const response = await this.anthropic.messages.create({
+        model: DEFAULT_MODEL_STR,
+        max_tokens: 4000,
+        temperature: 0.1,
+        messages: [{
+          role: 'user',
+          content: analysisPrompt
+        }]
+      });
+
+      const content = response.content[0];
+      if (content.type !== 'text') {
+        throw new Error('Unexpected response type from Anthropic API');
+      }
+
+      // Parse the JSON response with error handling
+      let jsonText = content.text;
+      
+      // Clean response
+      if (jsonText.includes('```json')) {
+        jsonText = jsonText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+      } else if (jsonText.includes('```')) {
+        jsonText = jsonText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+      }
+      
+      jsonText = jsonText.trim();
+      
+      let analysisResult: SalesAnalysisResult;
+      try {
+        analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
+      } catch (parseError) {
+        console.log('JSON parsing failed, attempting to fix...');
+        // Fix common JSON issues
+        const fixedJson = jsonText.replace(/,(\s*[}\]])/g, '$1');
+        analysisResult = JSON.parse(fixedJson) as SalesAnalysisResult;
+      }
+
+      console.log('✅ Analysis with feedback completed successfully');
+      return analysisResult;
+
+    } catch (error) {
+      console.error('Error in Anthropic analysis with feedback:', error);
+      throw error;
+    }
+  }
+
   private async analyzeTradieVAMeetingById(meetingId: number): Promise<SalesAnalysisResult | null> {
     try {
       // Get meeting and transcript data

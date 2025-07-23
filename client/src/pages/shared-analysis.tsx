@@ -8,6 +8,7 @@ import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { AnalysisChatbot } from '@/components/analysis-chatbot';
+import AnalysisFeedback from '@/components/analysis-feedback';
 
 interface SharedAnalysisData {
   meeting: {
@@ -481,6 +482,19 @@ export default function SharedAnalysisPage() {
             </Card>
           </div>
         </ScrollArea>
+
+        {/* Enhanced Feedback System */}
+        <div className="space-y-6">
+          <div className="border-t pt-8">
+            <h2 className="text-2xl font-bold mb-6">Improve This Analysis</h2>
+            <AnalysisFeedback
+              meetingId={meeting.id}
+              token={token!}
+              analysis={displayAnalysis}
+              onAnalysisUpdate={handleAnalysisUpdate}
+            />
+          </div>
+        </div>
 
         {/* AI Chatbot for Analysis Validation */}
         <AnalysisChatbot
