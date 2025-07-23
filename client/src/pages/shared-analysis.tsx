@@ -82,6 +82,8 @@ export default function SharedAnalysisPage() {
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
     enabled: !!token,
+    staleTime: 0, // Always refetch fresh data
+    gcTime: 0, // Don't cache data
   });
 
   // Initialize current analysis state  

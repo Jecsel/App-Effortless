@@ -127,6 +127,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 23, 2025 - Interactive AI Chatbot and Confidence Score Calibration
+- **Interactive AI Chatbot**: Complete implementation of AI-powered analysis validation chatbot using Anthropic Claude 4.0 Sonnet
+- **Floating Chat Interface**: Professional floating "AI Assistant" button with guided conversation workflow on shared analysis pages
+- **Real-time Analysis Updates**: Section-by-section editing capabilities with JSON interface and database synchronization
+- **Re-analysis Functionality**: Complete meeting re-analysis triggered by user feedback through chatbot interface
+- **Confidence Score Calibration**: Enhanced analysis quality with 90% maximum confidence cap for realistic accuracy representation
+- **Enhanced Analysis Quality**: Improved company values, talent profile insights, and KPI definitions while maintaining data integrity
+
 ### January 22, 2025 - Shareable Magic Links and Enhanced Analysis Features
 - **Shareable Magic Links**: Complete implementation of secure, time-limited share links for sales call analysis results
 - **Enhanced JSON Parsing**: Robust error handling for AI-generated analysis with automatic JSON correction and retry logic
