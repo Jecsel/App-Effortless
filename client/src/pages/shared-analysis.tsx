@@ -72,7 +72,7 @@ function KeyQuotes({ quotes }: KeyQuotesProps) {
   );
 }
 
-export function SharedAnalysisPage() {
+export default function SharedAnalysisPage() {
   const { token } = useParams<{ token: string }>();
   const queryClient = useQueryClient();
   
@@ -215,7 +215,7 @@ export function SharedAnalysisPage() {
                   <ConfidenceScore score={displayAnalysis.overallConfidence} />
                 </CardTitle>
               </CardHeader>
-              {displayAnalysis.missingInformation.length > 0 && (
+              {displayAnalysis.missingInformation && displayAnalysis.missingInformation.length > 0 && (
                 <CardContent>
                   <h4 className="text-sm font-medium mb-2">Missing Information:</h4>
                   <div className="flex flex-wrap gap-1">
@@ -235,19 +235,19 @@ export function SharedAnalysisPage() {
                     <Target className="w-5 h-5 text-red-500" />
                     Current Challenges
                   </span>
-                  <ConfidenceScore score={displayAnalysis.currentChallenges.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.currentChallenges?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {displayAnalysis.currentChallenges.challenges.map((challenge, index) => (
+                  {(displayAnalysis.currentChallenges?.challenges || []).map((challenge, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
                       {challenge}
                     </li>
                   ))}
                 </ul>
-                <KeyQuotes quotes={displayAnalysis.currentChallenges.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.currentChallenges?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -259,19 +259,19 @@ export function SharedAnalysisPage() {
                     <Users className="w-5 h-5 text-blue-500" />
                     Company Values
                   </span>
-                  <ConfidenceScore score={displayAnalysis.companyValues.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.companyValues?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {displayAnalysis.companyValues.values.map((value, index) => (
+                  {(displayAnalysis.companyValues?.values || []).map((value, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
                       {value}
                     </li>
                   ))}
                 </ul>
-                <KeyQuotes quotes={displayAnalysis.companyValues.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.companyValues?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -283,14 +283,14 @@ export function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-purple-500" />
                     Role Specifications
                   </span>
-                  <ConfidenceScore score={displayAnalysis.roleSpecifications.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.roleSpecifications?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
                   <h4 className="font-medium mb-2">Core Responsibilities:</h4>
                   <ul className="space-y-1">
-                    {displayAnalysis.roleSpecifications.coreResponsibilities.map((responsibility, index) => (
+                    {(displayAnalysis.roleSpecifications?.coreResponsibilities || []).map((responsibility, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
                         <span className="text-sm">{responsibility}</span>
@@ -302,7 +302,7 @@ export function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Required Skills:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {displayAnalysis.roleSpecifications.requiredSkills.map((skill, index) => (
+                    {(displayAnalysis.roleSpecifications?.requiredSkills || []).map((skill, index) => (
                       <Badge key={index} variant="outline">{skill}</Badge>
                     ))}
                   </div>
@@ -310,10 +310,10 @@ export function SharedAnalysisPage() {
 
                 <div>
                   <h4 className="font-medium mb-2">Experience Level:</h4>
-                  <Badge variant="secondary">{displayAnalysis.roleSpecifications.experienceLevel}</Badge>
+                  <Badge variant="secondary">{displayAnalysis.roleSpecifications?.experienceLevel || 'Not specified'}</Badge>
                 </div>
 
-                <KeyQuotes quotes={displayAnalysis.roleSpecifications.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.roleSpecifications?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -325,21 +325,21 @@ export function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-green-500" />
                     Job Description Summary
                   </span>
-                  <ConfidenceScore score={displayAnalysis.jobDescription.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.jobDescription?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
                   <h4 className="font-medium mb-2">Position Title:</h4>
                   <p className="text-sm bg-gray-50 p-2 rounded">
-                    {displayAnalysis.jobDescription.positionTitle}
+                    {displayAnalysis.jobDescription?.positionTitle || 'Not specified'}
                   </p>
                 </div>
 
                 <div>
                   <h4 className="font-medium mb-2">Key Requirements:</h4>
                   <ul className="space-y-1">
-                    {displayAnalysis.jobDescription.keyRequirements.map((requirement, index) => (
+                    {(displayAnalysis.jobDescription?.keyRequirements || []).map((requirement, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
                         <span className="text-sm">{requirement}</span>
@@ -350,15 +350,15 @@ export function SharedAnalysisPage() {
 
                 <div>
                   <h4 className="font-medium mb-2">Compensation Range:</h4>
-                  <Badge variant="secondary">{displayAnalysis.jobDescription.compensationRange}</Badge>
+                  <Badge variant="secondary">{displayAnalysis.jobDescription?.compensationRange || 'Not specified'}</Badge>
                 </div>
 
                 <div>
                   <h4 className="font-medium mb-2">Work Arrangement:</h4>
-                  <Badge variant="outline">{displayAnalysis.jobDescription.workArrangement}</Badge>
+                  <Badge variant="outline">{displayAnalysis.jobDescription?.workArrangement || 'Not specified'}</Badge>
                 </div>
 
-                <KeyQuotes quotes={displayAnalysis.jobDescription.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.jobDescription?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -370,14 +370,14 @@ export function SharedAnalysisPage() {
                     <User className="w-5 h-5 text-orange-500" />
                     Ideal Talent Profile
                   </span>
-                  <ConfidenceScore score={displayAnalysis.talentProfile.confidenceScore} />
+                  <ConfidenceScore score={displayAnalysis.talentProfile?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
                   <h4 className="font-medium mb-2">Core Competencies:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {displayAnalysis.talentProfile.coreCompetencies.map((competency, index) => (
+                    {(displayAnalysis.talentProfile?.coreCompetencies || []).map((competency, index) => (
                       <Badge key={index} variant="outline">{competency}</Badge>
                     ))}
                   </div>
@@ -386,7 +386,7 @@ export function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Learning Agility Requirements:</h4>
                   <ul className="space-y-1">
-                    {displayAnalysis.talentProfile.learningAgilityRequirements.map((requirement, index) => (
+                    {(displayAnalysis.talentProfile?.learningAgilityRequirements || []).map((requirement, index) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-orange-500 rounded-full mt-2 flex-shrink-0" />
                         <span className="text-sm">{requirement}</span>
@@ -398,13 +398,13 @@ export function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium mb-2">Personality Traits:</h4>
                   <div className="flex flex-wrap gap-2">
-                    {displayAnalysis.talentProfile.personalityTraits.map((trait, index) => (
+                    {(displayAnalysis.talentProfile?.personalityTraits || []).map((trait, index) => (
                       <Badge key={index} variant="outline">{trait}</Badge>
                     ))}
                   </div>
                 </div>
 
-                <KeyQuotes quotes={displayAnalysis.talentProfile.keyQuotes} />
+                <KeyQuotes quotes={displayAnalysis.talentProfile?.keyQuotes || []} />
               </CardContent>
             </Card>
           </div>
