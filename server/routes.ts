@@ -156,6 +156,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get a fresh access token
       let accessToken;
       try {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Missing Zoom credentials" });
+        }
         accessToken = await zoomService.getAccessToken(
           credentials.accountId,
           credentials.clientId,

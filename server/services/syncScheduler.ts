@@ -101,7 +101,7 @@ export class SyncScheduler {
     }
 
     const interval = setInterval(async () => {
-      await this.executeSync(schedule.userId, schedule.syncType, 'scheduled');
+      await this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled');
     }, schedule.intervalMinutes * 60 * 1000);
 
     this.intervals.set(key, interval);
