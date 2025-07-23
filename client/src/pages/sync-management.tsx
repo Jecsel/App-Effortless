@@ -49,6 +49,7 @@ interface SyncSchedule {
   isActive: boolean;
   lastRunAt?: string;
   nextRunAt?: string;
+  lastSyncTimestamp?: string;
   createdAt: string;
   updatedAt: string;
 }

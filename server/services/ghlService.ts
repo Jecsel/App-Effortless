@@ -213,6 +213,7 @@ export class GHLService {
 
   async syncContacts(options: {
     maxContacts?: number;
+    since?: Date; // For incremental sync - only fetch contacts updated after this date
     onProgress?: (progress: { current: number; total: number; currentContact: string }) => void;
   } = {}): Promise<{ 
     success: boolean; 
@@ -222,7 +223,7 @@ export class GHLService {
     errors: string[];
     message: string;
   }> {
-    const { maxContacts = 2000, onProgress } = options;
+    const { maxContacts = 2000, since, onProgress } = options;
     
     try {
       let contactsSynced = 0;
@@ -233,7 +234,8 @@ export class GHLService {
       let startAfterId = null;
       const limit = 100;
 
-      console.log(`🔄 Starting comprehensive GHL contact sync (max: ${maxContacts})`);
+      const syncType = since ? 'incremental' : 'comprehensive';
+      console.log(`🔄 Starting ${syncType} GHL contact sync (max: ${maxContacts}${since ? `, since: ${since.toISOString()}` : ''})`);
 
       while (totalProcessed < maxContacts) {
         let url = `/contacts/?locationId=${this.locationId}&limit=${limit}`;
@@ -241,6 +243,11 @@ export class GHLService {
         // Add pagination parameters if available
         if (startAfter && startAfterId) {
           url += `&startAfter=${startAfter}&startAfterId=${startAfterId}`;
+        }
+        
+        // For incremental sync, add date filter (if no pagination yet)
+        if (since && !startAfter) {
+          url += `&startAfter=${Math.floor(since.getTime())}`;
         }
         
         console.log(`📡 Fetching contacts from GHL: ${url}`);

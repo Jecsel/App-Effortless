@@ -571,6 +571,7 @@ export const syncSchedule = pgTable('sync_schedule', {
   isActive: boolean('is_active').default(true),
   lastRunAt: timestamp('last_run_at'),
   nextRunAt: timestamp('next_run_at'),
+  lastSyncTimestamp: timestamp('last_sync_timestamp'), // Track last successful sync for incremental updates
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -597,6 +598,7 @@ export const insertSyncScheduleSchema = createInsertSchema(syncSchedule).pick({
   isActive: true,
   lastRunAt: true,
   nextRunAt: true,
+  lastSyncTimestamp: true,
 });
 
 // Sync table types

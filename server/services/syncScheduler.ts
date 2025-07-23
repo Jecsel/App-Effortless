@@ -201,12 +201,19 @@ export class SyncScheduler {
       
       const intervalMinutes = scheduleRecord.length > 0 ? scheduleRecord[0].intervalMinutes : (syncType === 'zoom' ? 15 : 30);
       
+      const updateData: any = {
+        lastRunAt: new Date(),
+        nextRunAt: new Date(Date.now() + intervalMinutes * 60 * 1000),
+        updatedAt: new Date(),
+      };
+      
+      // Update last sync timestamp if the sync was successful
+      if (result.success) {
+        updateData.lastSyncTimestamp = new Date();
+      }
+      
       await db.update(syncSchedule)
-        .set({
-          lastRunAt: new Date(),
-          nextRunAt: new Date(Date.now() + intervalMinutes * 60 * 1000),
-          updatedAt: new Date(),
-        })
+        .set(updateData)
         .where(and(
           eq(syncSchedule.userId, userId),
           eq(syncSchedule.syncType, syncType)
@@ -252,14 +259,44 @@ export class SyncScheduler {
     const zoomService = new ZoomService();
     
     try {
-      // Simplified zoom sync for now - TODO: implement proper sync
-      console.log(`📹 Starting Zoom sync for user ${userId}`);
+      // Get last sync timestamp for incremental sync
+      const scheduleRecord = await db.select()
+        .from(syncSchedule)
+        .where(and(
+          eq(syncSchedule.userId, userId),
+          eq(syncSchedule.syncType, 'zoom')
+        ))
+        .limit(1);
       
+      const lastSyncTimestamp = scheduleRecord[0]?.lastSyncTimestamp;
+      
+      console.log(`📹 Starting ${lastSyncTimestamp ? 'incremental' : 'full'} Zoom sync for user ${userId}${lastSyncTimestamp ? ` since ${lastSyncTimestamp.toISOString()}` : ''}`);
+      
+      // Get Zoom credentials from environment
+      const accountId = process.env.ZOOM_ACCOUNT_ID;
+      const clientId = process.env.ZOOM_CLIENT_ID;
+      const clientSecret = process.env.ZOOM_CLIENT_SECRET;
+      
+      if (!accountId || !clientId || !clientSecret) {
+        throw new Error('Zoom credentials not configured');
+      }
+      
+      // Get access token and fetch meetings
+      const accessToken = await zoomService.getAccessToken(accountId, clientId, clientSecret);
+      
+      // For incremental sync, only fetch meetings from last sync date
+      const fromDate = lastSyncTimestamp ? lastSyncTimestamp.toISOString().split('T')[0] : undefined;
+      const meetings = await zoomService.getMeetings(accessToken, fromDate);
+      
+      console.log(`📹 Found ${meetings.length} ${lastSyncTimestamp ? 'new/updated' : ''} meetings from Zoom`);
+      
+      // TODO: Process and store meetings in database
+      // For now, return basic metrics
       return {
         success: true,
-        itemsProcessed: 0,
-        itemsAdded: 0,
-        itemsUpdated: 0,
+        itemsProcessed: meetings.length,
+        itemsAdded: 0, // Would track new meetings
+        itemsUpdated: 0, // Would track updated meetings
         itemsSkipped: 0,
         duration: 0, // Will be set by caller
       };
@@ -272,15 +309,31 @@ export class SyncScheduler {
     const ghlService = new GHLService();
     
     try {
-      // Sync GHL contacts first
-      const contactResult = await ghlService.syncContacts();
+      // Get last sync timestamp for incremental sync
+      const scheduleRecord = await db.select()
+        .from(syncSchedule)
+        .where(and(
+          eq(syncSchedule.userId, userId),
+          eq(syncSchedule.syncType, 'ghl')
+        ))
+        .limit(1);
+      
+      const lastSyncTimestamp = scheduleRecord[0]?.lastSyncTimestamp;
+      
+      console.log(`🔄 Starting ${lastSyncTimestamp ? 'incremental' : 'full'} GHL sync for user ${userId}${lastSyncTimestamp ? ` since ${lastSyncTimestamp.toISOString()}` : ''}`);
+      
+      // Sync GHL contacts with incremental option
+      const contactResult = await ghlService.syncContacts({
+        maxContacts: lastSyncTimestamp ? 500 : 2000, // Limit for incremental syncs
+        since: lastSyncTimestamp || undefined
+      });
       
       // TODO: Add auto-matching after contact sync
       // const autoMatcher = new AutoMatcherService();
       // const matchResult = await autoMatcher.runComprehensiveMatching();
       
       return {
-        success: true,
+        success: contactResult.success,
         itemsProcessed: contactResult.totalProcessed || 0,
         itemsAdded: contactResult.contactsSynced || 0,
         itemsUpdated: contactResult.contactsUpdated || 0,
