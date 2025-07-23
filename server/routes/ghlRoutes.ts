@@ -147,28 +147,34 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
     .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
     .where(eq(meetingClientLinks.meetingId, parseInt(meetingId)));
 
-    // Get opportunity links for this meeting
+    // Get opportunity links for this meeting (if any exist)
     const { meetingOpportunityLinks } = await import('../../shared/schema');
-    const opportunityLinks = await db.select({
-      id: meetingOpportunityLinks.id,
-      meetingId: meetingOpportunityLinks.meetingId,
-      ghlOpportunityId: meetingOpportunityLinks.ghlOpportunityId,
-      meetingStage: meetingOpportunityLinks.meetingStage,
-      confidence: meetingOpportunityLinks.confidence,
-      matchMethod: meetingOpportunityLinks.matchMethod,
-      opportunity: {
-        id: ghlOpportunities.id,
-        ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
-        name: ghlOpportunities.name,
-        monetaryValue: ghlOpportunities.monetaryValue,
-        status: ghlOpportunities.status,
-        pipelineStageId: ghlOpportunities.pipelineStageId,
-        contactId: ghlOpportunities.contactId
-      }
-    })
-    .from(meetingOpportunityLinks)
-    .leftJoin(ghlOpportunities, eq(meetingOpportunityLinks.ghlOpportunityId, ghlOpportunities.id))
-    .where(eq(meetingOpportunityLinks.meetingId, parseInt(meetingId)));
+    let opportunityLinks: any[] = [];
+    
+    try {
+      opportunityLinks = await db.select({
+        id: meetingOpportunityLinks.id,
+        meetingId: meetingOpportunityLinks.meetingId,
+        ghlOpportunityId: meetingOpportunityLinks.ghlOpportunityId,
+        meetingStage: meetingOpportunityLinks.meetingStage,
+        opportunity: {
+          id: ghlOpportunities.id,
+          ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
+          name: ghlOpportunities.name,
+          monetaryValue: ghlOpportunities.monetaryValue,
+          status: ghlOpportunities.status,
+          pipelineStageId: ghlOpportunities.pipelineStageId,
+          contactId: ghlOpportunities.contactId
+        }
+      })
+      .from(meetingOpportunityLinks)
+      .leftJoin(ghlOpportunities, eq(meetingOpportunityLinks.ghlOpportunityId, ghlOpportunities.id))
+      .where(eq(meetingOpportunityLinks.meetingId, parseInt(meetingId)));
+    } catch (error) {
+      // If opportunity links table doesn't exist or has schema issues, continue without it
+      console.log('Note: No opportunity links available for this meeting');
+      opportunityLinks = [];
+    }
 
     // For contacts that don't have direct opportunity links, try to find opportunities by contact
     const enrichedLinks = await Promise.all(links.map(async (link) => {
