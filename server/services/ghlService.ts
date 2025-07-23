@@ -26,9 +26,10 @@ export class GHLService {
   private locationId: string;
 
   constructor() {
-    // Try both GHL_API_KEY and GHL_ACCESS_TOKEN for backward compatibility
-    this.accessToken = process.env.GHL_API_KEY || process.env.GHL_ACCESS_TOKEN || '';
-    this.locationId = process.env.GHL_LOCATION_ID || 'lYTmNQLXempcoysCpeaw'; // From JWT payload
+    // Use GHL_ACCESS_TOKEN first (the working API token), then fallback to GHL_API_KEY
+    this.accessToken = process.env.GHL_ACCESS_TOKEN || process.env.GHL_API_KEY || '';
+    this.locationId = process.env.GHL_LOCATION_ID || 'lYTmNQLXempcoysCpeaw';
+    
     if (!this.accessToken) {
       throw new Error('GHL_API_KEY or GHL_ACCESS_TOKEN environment variable is required');
     }
@@ -622,6 +623,18 @@ export class GHLService {
   }
 
   /**
+   * Check if a word is a common word that shouldn't be considered a name
+   */
+  private isCommonWord(word: string): boolean {
+    const commonWords = new Set([
+      'meeting', 'session', 'call', 'discussion', 'with', 'and', 'the', 'a', 'an',
+      'strategy', 'consultation', 'appointment', 'interview', 'demo', 'review',
+      'followup', 'follow', 'up', 'check', 'in', 'touchbase', 'touch', 'base'
+    ]);
+    return commonWords.has(word.toLowerCase());
+  }
+
+  /**
    * Extract potential names from meeting title
    */
   private extractNamesFromTitle(title: string): string[] {
@@ -660,7 +673,7 @@ export class GHLService {
       }
     }
     
-    return [...new Set(names)];
+    return Array.from(new Set(names));
   }
 
   /**
@@ -870,11 +883,11 @@ export class GHLService {
     }
   }
 
-  async getContactOpportunities(contactId: string): Promise<GhlOpportunity[]> {
+  async getContactOpportunitiesFromDB(contactId: string): Promise<GhlOpportunity[]> {
     try {
       return await db.select().from(ghlOpportunities).where(eq(ghlOpportunities.contactId, parseInt(contactId)));
     } catch (error) {
-      console.error('Error getting contact opportunities:', error);
+      console.error('Error getting contact opportunities from DB:', error);
       return [];
     }
   }
