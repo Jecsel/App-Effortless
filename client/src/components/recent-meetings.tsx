@@ -382,21 +382,21 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-[1400px] w-full divide-y divide-gray-200">
+            <table className="min-w-[1700px] w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[350px]">Meeting</th>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[180px]">Date & Time</th>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[120px]">Duration</th>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[250px]">Participants</th>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[140px]">Status</th>
-                  <th className="px-8 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[300px]">Actions</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[400px]">Meeting</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[200px]">Date & Time</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[140px]">Duration</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[300px]">Participants</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[160px]">Status</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[360px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredMeetings.map((meeting) => (
                   <tr key={meeting.id} className="hover:bg-gray-50">
-                    <td className="px-8 py-5 whitespace-nowrap">
+                    <td className="px-6 py-5 whitespace-nowrap">
                       <div className="flex items-center">
                         <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
                           <Video className="text-primary w-4 h-4" />
@@ -412,14 +412,14 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                         </div>
                       </div>
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap">
+                    <td className="px-6 py-5 whitespace-nowrap">
                       <div className="text-sm text-gray-900">{formatDate(meeting.startTime)}</div>
                       <div className="text-sm text-gray-500">{formatTime(meeting.startTime)}</div>
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm text-gray-900">
                       {formatDuration(meeting.duration)}
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap">
+                    <td className="px-6 py-5 whitespace-nowrap">
                       <div>
                         <div className="flex -space-x-2 mb-1">
                           {meeting.participants.slice(0, 3).map((participant, index) => {
@@ -448,12 +448,12 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
                         <MeetingContactsBadge meetingId={meeting.id} />
                       </div>
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap">
+                    <td className="px-6 py-5 whitespace-nowrap">
                       <Badge className={getStatusColor(meeting.status)}>
                         {getStatusText(meeting.status)}
                       </Badge>
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap text-sm font-medium space-x-2">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm font-medium space-x-2">
                       <Button
                         variant="ghost"
                         size="sm"
