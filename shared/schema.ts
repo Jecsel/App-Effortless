@@ -332,10 +332,23 @@ export const meetingOpportunityLinks = pgTable('meeting_opportunity_links', {
   meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
   ghlOpportunityId: integer('ghl_opportunity_id').references(() => ghlOpportunities.id).notNull(),
   meetingStage: text('meeting_stage').notNull(), // 'discovery', 'demo', 'negotiation', 'closing', 'follow_up'
+  confidence: integer('confidence'), // 1-100
+  matchMethod: text('match_method'), // 'pipeline_mapping', 'calendar_link', 'contact_date'
   impactType: text('impact_type'), // 'positive', 'neutral', 'negative'
   outcomeNotes: text('outcome_notes'),
   nextSteps: text('next_steps'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// Pipeline mapping configuration for automatic opportunity linking
+export const pipelineMappings = pgTable('pipeline_mappings', {
+  id: serial('id').primaryKey(),
+  meetingTitlePattern: text('meeting_title_pattern').notNull(), // regex pattern
+  pipelineStage: text('pipeline_stage').notNull(),
+  opportunityStatus: text('opportunity_status'),
+  confidence: integer('confidence').notNull(),
+  isActive: boolean('is_active').default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull()
 });
 
 // Create insert schemas for GHL tables
@@ -357,6 +370,11 @@ export const insertMeetingClientLinkSchema = createInsertSchema(meetingClientLin
 });
 
 export const insertMeetingOpportunityLinkSchema = createInsertSchema(meetingOpportunityLinks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPipelineMappingSchema = createInsertSchema(pipelineMappings).omit({
   id: true,
   createdAt: true,
 });
@@ -402,11 +420,13 @@ export type GhlContact = typeof ghlContacts.$inferSelect;
 export type GhlOpportunity = typeof ghlOpportunities.$inferSelect;
 export type MeetingClientLink = typeof meetingClientLinks.$inferSelect;
 export type MeetingOpportunityLink = typeof meetingOpportunityLinks.$inferSelect;
+export type PipelineMapping = typeof pipelineMappings.$inferSelect;
 
 export type InsertGhlContact = z.infer<typeof insertGhlContactSchema>;
 export type InsertGhlOpportunity = z.infer<typeof insertGhlOpportunitySchema>;
 export type InsertMeetingClientLink = z.infer<typeof insertMeetingClientLinkSchema>;
 export type InsertMeetingOpportunityLink = z.infer<typeof insertMeetingOpportunityLinkSchema>;
+export type InsertPipelineMapping = z.infer<typeof insertPipelineMappingSchema>;
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
