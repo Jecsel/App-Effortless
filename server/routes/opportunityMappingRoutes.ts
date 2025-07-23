@@ -123,41 +123,60 @@ router.post('/test-calendar/:meetingId', async (req, res) => {
 // Get calendar integration health status
 router.get('/calendar-health', async (req, res) => {
   try {
-    const { ghlService } = await import('../services/ghlService');
+    // Check if required environment variables are present
+    const ghlAccessToken = process.env.GHL_ACCESS_TOKEN;
+    const ghlLocationId = process.env.GHL_LOCATION_ID;
     
-    // Test calendar access
-    const testDate = new Date();
-    const startTime = (testDate.getTime() - 24 * 60 * 60 * 1000).toString(); // 24 hours ago
-    const endTime = testDate.getTime().toString();
+    if (!ghlAccessToken || !ghlLocationId) {
+      return res.json({
+        connected: false,
+        error: `Missing GHL credentials: ${!ghlAccessToken ? 'GHL_ACCESS_TOKEN' : ''} ${!ghlLocationId ? 'GHL_LOCATION_ID' : ''}`.trim(),
+        requiresSetup: true
+      });
+    }
+    
+    const { ghlService } = await import('../services/ghlService');
     
     let connected = false;
     let lastSync = undefined;
     let error = undefined;
     
     try {
-      const calendarTest = await ghlService.getCalendarEvents(startTime, endTime);
-      connected = calendarTest.success;
+      // Test basic GHL connection first
+      const connectionTest = await ghlService.testConnection();
+      connected = connectionTest.success;
+      
       if (connected) {
         lastSync = new Date().toISOString();
       } else {
-        error = calendarTest.message || 'Calendar test failed';
+        error = connectionTest.message;
       }
     } catch (err) {
       connected = false;
-      error = err instanceof Error ? err.message : 'Unknown calendar error';
+      const errorMessage = err instanceof Error ? err.message : 'Unknown calendar error';
+      
+      if (errorMessage.includes('User with id') && errorMessage.includes('not found')) {
+        error = 'GHL Location ID is invalid or user access has been revoked';
+      } else if (errorMessage.includes('401')) {
+        error = 'GHL Access Token is invalid or expired';
+      } else {
+        error = errorMessage;
+      }
     }
     
     res.json({
       connected,
       lastSync,
-      error
+      error,
+      requiresSetup: !connected
     });
 
   } catch (error) {
     console.error('Error checking calendar health:', error);
     res.json({
       connected: false,
-      error: error instanceof Error ? error.message : 'Failed to check calendar health'
+      error: 'Failed to initialize GHL service - check server configuration',
+      requiresSetup: true
     });
   }
 });

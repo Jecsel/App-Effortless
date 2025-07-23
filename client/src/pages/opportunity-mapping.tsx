@@ -41,6 +41,7 @@ interface CalendarHealth {
   connected: boolean;
   lastSync?: string;
   error?: string;
+  requiresSetup?: boolean;
 }
 
 interface OverrideStats {
@@ -121,6 +122,11 @@ function CalendarHealthCard() {
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
                 {calendarHealth.error}
+                {calendarHealth.requiresSetup && (
+                  <div className="mt-2 text-sm">
+                    <strong>Setup Required:</strong> Please configure GHL_ACCESS_TOKEN in your environment settings to enable calendar integration.
+                  </div>
+                )}
               </AlertDescription>
             </Alert>
           )}
