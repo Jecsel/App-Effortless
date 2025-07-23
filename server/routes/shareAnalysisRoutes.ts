@@ -10,7 +10,7 @@ const router = Router();
 router.post('/meetings/:meetingId/share', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { expiresInDays = 10 } = req.body;
+    const { expiresInDays = 30 } = req.body;
 
     // Check if meeting has analysis
     const analysis = await db.select()
