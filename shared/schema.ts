@@ -86,6 +86,7 @@ export const analysisShareLinks = pgTable("analysis_share_links", {
 export const salesAnalyses = pgTable("sales_analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
+  version: integer("version").notNull().default(1),
   currentChallenges: json("current_challenges").$type<{
     challenges: string[];
     confidenceScore: number;
@@ -234,6 +235,7 @@ export const insertAnalysisSchema = createInsertSchema(analyses).pick({
 
 export const insertSalesAnalysisSchema = createInsertSchema(salesAnalyses).pick({
   meetingId: true,
+  version: true,
   currentChallenges: true,
   companyValues: true,
   roleSpecifications: true,

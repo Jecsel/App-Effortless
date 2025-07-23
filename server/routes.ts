@@ -12,6 +12,9 @@ import { streamingAnalysisRoutes } from "./routes/streamingAnalysisRoutes";
 import shareAnalysisRoutes from "./routes/shareAnalysisRoutes";
 import chatbotRoutes from "./routes/chatbotRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
+import { db } from './db';
+import { salesAnalyses, meetings } from '../shared/schema';
+import { eq } from 'drizzle-orm';
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -614,9 +617,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = parseInt(req.params.userId);
       const meetings = await storage.getMeetings(userId);
       const analyses = await storage.getAnalysesByUserId(userId);
+      
+      // Also get TradieVA sales analyses for enhanced dashboard
+      const tradievaAnalyses = await db.select({
+        id: salesAnalyses.id,
+        meetingId: salesAnalyses.meetingId,
+        overallConfidence: salesAnalyses.overallConfidence,
+        analyzedAt: salesAnalyses.analyzedAt,
+        meeting: {
+          title: meetings.title,
+          startTime: meetings.startTime
+        }
+      })
+      .from(salesAnalyses)
+      .innerJoin(meetings, eq(salesAnalyses.meetingId, meetings.id))
+      .where(eq(meetings.userId, userId))
+      .orderBy(salesAnalyses.analyzedAt)
+      .limit(10);
 
       const stats = {
         totalCalls: meetings.length,
+        totalAnalyses: analyses.length + tradievaAnalyses.length,
         avgTalkRatio: analyses.length > 0 
           ? Math.round(analyses.reduce((sum, a) => sum + a.talkTimeRatio, 0) / analyses.length)
           : 0,
@@ -626,14 +647,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         avgDuration: meetings.length > 0
           ? Math.round(meetings.reduce((sum, m) => sum + m.duration, 0) / meetings.length / 60)
           : 0,
+        avgConfidence: tradievaAnalyses.length > 0
+          ? Math.round(tradievaAnalyses.reduce((sum, a) => sum + a.overallConfidence, 0) / tradievaAnalyses.length)
+          : 0,
       };
 
       res.json({
         stats,
         recentMeetings: meetings.slice(0, 10),
         analyses: analyses.slice(0, 5),
+        salesAnalyses: tradievaAnalyses,
       });
     } catch (error) {
+      console.error('Dashboard error:', error);
       res.status(500).json({ message: "Failed to get dashboard data" });
     }
   });
