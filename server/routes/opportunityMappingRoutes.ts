@@ -212,35 +212,14 @@ router.get('/stats', async (req, res) => {
 // Get pipeline mappings
 router.get('/pipeline-mappings', async (req, res) => {
   try {
-    const { pipelineMappingService } = await import('../services/pipelineMappingService');
-    // For now return default mappings, the service method will be implemented properly
-    const mappings = [
-      {
-        id: 1,
-        meetingTitlePattern: '.*Strategy Session.*',
-        pipelineStage: 'Discovery',
-        opportunityStatus: 'open',
-        confidence: 85,
-        isActive: true
-      },
-      {
-        id: 2,
-        meetingTitlePattern: '.*Follow Up.*',
-        pipelineStage: 'Proposal',
-        opportunityStatus: 'open',
-        confidence: 80,
-        isActive: true
-      },
-      {
-        id: 3,
-        meetingTitlePattern: '.*Kick[\\s-]?off.*',
-        pipelineStage: 'Closed Won',
-        opportunityStatus: 'won',
-        confidence: 90,
-        isActive: true
-      }
-    ];
-    res.json(mappings);
+    const { PipelineMappingService } = await import('../services/pipelineMappingService');
+    const pipelineMappingService = new PipelineMappingService();
+    await pipelineMappingService.initializeDefaultMappings();
+    
+    // Get recent meetings with their pipeline mappings and host information
+    const meetingsWithMappings = await pipelineMappingService.getMeetingsWithPipelineMappings(20);
+
+    res.json(meetingsWithMappings);
   } catch (error) {
     console.error('Error fetching pipeline mappings:', error);
     res.status(500).json({ 

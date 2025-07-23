@@ -11,11 +11,19 @@ import { apiRequest } from '@/lib/queryClient';
 
 interface PipelineMapping {
   id: number;
-  meetingTitlePattern: string;
-  pipelineStage: string;
-  opportunityStatus: string;
-  confidence: number;
-  isActive: boolean;
+  title: string;
+  startTime: string;
+  duration: number;
+  status: string;
+  hostName: string;
+  hostEmail?: string;
+  hostDepartment?: string;
+  hostUserType?: string;
+  pipelineMapping?: {
+    stage: string;
+    confidence: number;
+    opportunityStatus: string;
+  } | null;
 }
 
 interface OpportunityMapping {
@@ -452,33 +460,80 @@ export default function OpportunityMapping() {
         <TabsContent value="pipeline-mappings" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Pipeline Mapping Configuration</CardTitle>
+              <CardTitle>Recent Meetings with Pipeline Mappings</CardTitle>
               <CardDescription>
-                Automatic mapping rules based on meeting title patterns
+                Zoom meetings analyzed for automatic pipeline stage mapping with host information
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {pipelineMappings.map((mapping: PipelineMapping, index: number) => (
-                  <div key={index} className="border rounded-lg p-4 space-y-2">
+                {pipelineMappings.map((meeting: PipelineMapping, index: number) => (
+                  <div key={index} className="border rounded-lg p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="font-medium">{mapping.meetingTitlePattern}</div>
-                      <Badge variant="outline">{mapping.confidence}% confidence</Badge>
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      Maps to: <span className="font-medium">{mapping.pipelineStage}</span>
-                      {mapping.opportunityStatus && (
-                        <span> | Status: <span className="font-medium">{mapping.opportunityStatus}</span></span>
+                      <div className="flex-1">
+                        <div className="font-medium text-lg">{meeting.title}</div>
+                        <div className="text-sm text-gray-600 mt-1">
+                          {new Date(meeting.startTime).toLocaleString()} • {Math.round(meeting.duration / 60)} minutes
+                        </div>
+                      </div>
+                      {meeting.pipelineMapping && (
+                        <Badge variant="outline">{meeting.pipelineMapping.confidence}% confidence</Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${mapping.isActive ? 'bg-green-500' : 'bg-gray-400'}`}></div>
-                      <span className="text-xs text-gray-500">
-                        {mapping.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                    
+                    {/* Host Information */}
+                    <div className="flex items-center gap-4 text-sm bg-gray-50 p-3 rounded">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-blue-500" />
+                        <span className="font-medium">Host:</span>
+                        <span>{meeting.hostName}</span>
+                      </div>
+                      {meeting.hostEmail && (
+                        <div className="text-gray-600">
+                          {meeting.hostEmail}
+                        </div>
+                      )}
+                      {meeting.hostDepartment && (
+                        <div className="text-gray-600">
+                          {meeting.hostDepartment}
+                        </div>
+                      )}
+                      {meeting.hostUserType && (
+                        <Badge variant="secondary" className="text-xs">
+                          {meeting.hostUserType}
+                        </Badge>
+                      )}
                     </div>
+
+                    {/* Pipeline Mapping */}
+                    {meeting.pipelineMapping ? (
+                      <div className="text-sm text-gray-600 bg-green-50 p-3 rounded">
+                        <div className="flex items-center gap-2 mb-1">
+                          <MapPin className="h-4 w-4 text-green-500" />
+                          <span className="font-medium">Pipeline Stage:</span>
+                          <span className="font-medium text-green-700">{meeting.pipelineMapping.stage}</span>
+                        </div>
+                        <div>
+                          Status: <span className="font-medium">{meeting.pipelineMapping.opportunityStatus}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-gray-500 bg-gray-50 p-3 rounded">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4" />
+                          <span>No pipeline mapping found for this meeting</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
+                
+                {pipelineMappings.length === 0 && (
+                  <div className="text-center text-gray-500 py-8">
+                    <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p>No meetings found. Pipeline mappings will appear here once meetings are processed.</p>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { pipelineMappings, meetingOpportunityLinks, meetings, ghlOpportunities } from '../../shared/schema';
+import { pipelineMappings, meetingOpportunityLinks, meetings, ghlOpportunities, zoomAccountUsers } from '../../shared/schema';
 import { eq, and, like, isNull } from 'drizzle-orm';
 import type { InsertPipelineMapping, InsertMeetingOpportunityLink } from '../../shared/schema';
 
@@ -157,6 +157,52 @@ export class PipelineMappingService {
   async getAllMappings() {
     return await db.select().from(pipelineMappings)
       .where(eq(pipelineMappings.isActive, true));
+  }
+
+  // Get meetings with host information and pipeline mappings
+  async getMeetingsWithPipelineMappings(limit: number = 20) {
+    const result = await db.select({
+      id: meetings.id,
+      title: meetings.title,
+      startTime: meetings.startTime,
+      duration: meetings.duration,
+      zoomUserId: meetings.zoomUserId,
+      zoomAccountId: meetings.zoomAccountId,
+      status: meetings.status,
+      // Host information
+      hostEmail: zoomAccountUsers.email,
+      hostFirstName: zoomAccountUsers.firstName,
+      hostLastName: zoomAccountUsers.lastName,
+      hostDisplayName: zoomAccountUsers.displayName,
+      hostDepartment: zoomAccountUsers.department,
+      hostUserType: zoomAccountUsers.userType,
+      hostStatus: zoomAccountUsers.status
+    })
+    .from(meetings)
+    .leftJoin(zoomAccountUsers, eq(meetings.zoomUserId, zoomAccountUsers.zoomUserId))
+    .orderBy(meetings.startTime)
+    .limit(limit);
+
+    // Add pipeline mapping information
+    const meetingsWithMappings = await Promise.all(
+      result.map(async (meeting) => {
+        const mapping = await this.findPipelineMapping(meeting.title);
+        return {
+          ...meeting,
+          hostName: meeting.hostDisplayName || 
+                   (meeting.hostFirstName && meeting.hostLastName ? 
+                    `${meeting.hostFirstName} ${meeting.hostLastName}` : 
+                    meeting.hostEmail?.split('@')[0] || 'Unknown Host'),
+          pipelineMapping: mapping ? {
+            stage: mapping.pipelineStage,
+            confidence: mapping.confidence,
+            opportunityStatus: mapping.opportunityStatus
+          } : null
+        };
+      })
+    );
+
+    return meetingsWithMappings;
   }
 
   // Create new pipeline mapping
