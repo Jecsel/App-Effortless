@@ -3,29 +3,85 @@ import { users, meetings, transcripts, analyses } from "@shared/schema";
 import { eq } from "drizzle-orm";
 
 /**
+ * Comprehensive deployment safety check to log environment and prevent crashes
+ */
+function logDeploymentContext(): void {
+  console.log('🔍 === DEPLOYMENT SAFETY CHECK ===');
+  console.log('Environment Variables:');
+  console.log('  NODE_ENV:', process.env.NODE_ENV || 'undefined');
+  console.log('  REPLIT_DEPLOYMENT:', process.env.REPLIT_DEPLOYMENT || 'undefined');
+  console.log('  REPLIT_ENVIRONMENT:', process.env.REPLIT_ENVIRONMENT || 'undefined');
+  console.log('  DEPLOYMENT_ID:', process.env.DEPLOYMENT_ID || 'undefined');
+  console.log('  REPL_DEPLOYMENT:', process.env.REPL_DEPLOYMENT || 'undefined');
+  console.log('  ENVIRONMENT:', process.env.ENVIRONMENT || 'undefined');
+  console.log('  ENV:', process.env.ENV || 'undefined');
+  console.log('  DATABASE_URL exists:', !!process.env.DATABASE_URL);
+  
+  if (process.env.DATABASE_URL) {
+    try {
+      const dbUrl = new URL(process.env.DATABASE_URL);
+      console.log('  DATABASE_HOST:', dbUrl.hostname);
+      console.log('  DATABASE_IS_REPLIT:', dbUrl.hostname.includes('replit.com'));
+    } catch (e) {
+      console.log('  DATABASE_URL_PARSE_ERROR:', e instanceof Error ? e.message : 'unknown');
+    }
+  }
+  
+  console.log('=================================');
+}
+
+/**
  * Checks if the current environment should initialize sample data
  * Returns false for production environments or when real users exist
  */
 function shouldInitializeSampleData(): boolean {
   // Never initialize in production
   if (process.env.NODE_ENV === 'production') {
+    console.log('🚫 Production environment detected (NODE_ENV=production), skipping sample data');
     return false;
   }
   
-  // Only initialize if explicitly in development
-  if (process.env.NODE_ENV !== 'development') {
+  // Check for any deployment-related environment variables
+  const deploymentIndicators = [
+    process.env.REPLIT_DEPLOYMENT === 'true',
+    process.env.REPLIT_ENVIRONMENT === 'production',
+    process.env.NODE_ENV === 'production',
+    // Check if we're in a deployment context (common deployment indicators)
+    !!process.env.DEPLOYMENT_ID,
+    !!process.env.REPL_DEPLOYMENT,
+    process.env.ENVIRONMENT === 'production',
+    process.env.ENV === 'production',
+    // Check if DATABASE_URL looks like a production database
+    process.env.DATABASE_URL && process.env.DATABASE_URL.includes('replit.com')
+  ];
+
+  if (deploymentIndicators.some(indicator => indicator)) {
+    console.log('🚫 Deployment environment detected, skipping sample data initialization');
+    console.log('Environment variables:', {
+      NODE_ENV: process.env.NODE_ENV,
+      REPLIT_DEPLOYMENT: process.env.REPLIT_DEPLOYMENT,
+      REPLIT_ENVIRONMENT: process.env.REPLIT_ENVIRONMENT,
+      DATABASE_URL_HOST: process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : 'none'
+    });
     return false;
   }
   
-  // Additional check for Replit deployment environment
-  if (process.env.REPLIT_DEPLOYMENT === 'true' || process.env.REPLIT_ENVIRONMENT === 'production') {
+  // Only initialize if explicitly in development OR if no NODE_ENV is set (local development)
+  const isDevelopment = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
+  
+  if (!isDevelopment) {
+    console.log('🚫 Not in development environment, skipping sample data');
     return false;
   }
   
+  console.log('✅ Development environment confirmed, sample data initialization allowed');
   return true;
 }
 
 export async function initializeSampleData() {
+  // Always log deployment context for maximum visibility
+  logDeploymentContext();
+  
   // Comprehensive environment checks to prevent deployment crashes
   if (!shouldInitializeSampleData()) {
     console.log('⏭️ Skipping sample data initialization (production environment detected)');
@@ -33,14 +89,23 @@ export async function initializeSampleData() {
   }
 
   try {
-    // Check if any real users already exist (production users)
+    // Multiple layers of safety checks to prevent deployment crashes
+    
+    // Layer 1: Check if any users exist at all (indicates this isn't a fresh database)
+    const allUsers = await db.select().from(users).limit(1);
+    if (allUsers.length > 0) {
+      console.log('👥 Database already contains users, skipping sample data initialization');
+      return;
+    }
+
+    // Layer 2: Check if any real users already exist (production users)
     const existingRealUsers = await db.select().from(users).limit(5);
     if (existingRealUsers.some(user => user.username.includes('@'))) {
       console.log('👥 Real production users detected, skipping sample data initialization');
       return;
     }
 
-    // Check if sample data already exists
+    // Layer 3: Check if sample data already exists
     const existingMeetings = await db.select().from(meetings).limit(1);
     if (existingMeetings.length > 0) {
       console.log('📋 Sample data already exists, skipping initialization');
@@ -49,36 +114,58 @@ export async function initializeSampleData() {
 
     console.log('🔄 Initializing sample data for development environment...');
 
-    // Check if demo user already exists and handle gracefully
-    const existingUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+    // Enhanced user creation with multiple fallback strategies
     let sampleUser;
     
-    if (existingUsers.length > 0) {
-      sampleUser = existingUsers[0];
-      console.log('👤 Using existing demo user');
-    } else {
-      try {
-        // Create a sample user only if it doesn't exist
-        [sampleUser] = await db.insert(users).values({
-          username: "demo",
-          password: "demo123", // This is just for demonstration purposes
-        }).returning();
-        console.log('👤 Created demo user for sample data');
-      } catch (userCreationError: any) {
-        // Handle duplicate key error gracefully
-        if (userCreationError.code === '23505' || userCreationError.message?.includes('unique')) {
-          console.log('👤 Demo user already exists (handled duplicate key error), fetching existing user...');
-          const fetchedUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
-          if (fetchedUsers.length > 0) {
-            sampleUser = fetchedUsers[0];
+    try {
+      // Strategy 1: Check if demo user exists first
+      const existingDemoUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+      
+      if (existingDemoUsers.length > 0) {
+        sampleUser = existingDemoUsers[0];
+        console.log('👤 Using existing demo user');
+      } else {
+        // Strategy 2: Attempt to create demo user with upsert-like behavior
+        try {
+          [sampleUser] = await db.insert(users).values({
+            username: "demo",
+            password: "demo123", // This is just for demonstration purposes
+          }).returning();
+          console.log('👤 Created demo user for sample data');
+        } catch (userCreationError: any) {
+          // Strategy 3: Handle any database constraint errors
+          console.log('⚠️ User creation error:', userCreationError.message);
+          
+          if (userCreationError.code === '23505' || 
+              userCreationError.message?.includes('unique') ||
+              userCreationError.message?.includes('duplicate') ||
+              userCreationError.constraint?.includes('unique')) {
+            
+            console.log('👤 Demo user constraint violation detected, attempting to fetch existing user...');
+            
+            // Try to fetch the existing user again (race condition handling)
+            const refetchedUsers = await db.select().from(users).where(eq(users.username, 'demo')).limit(1);
+            if (refetchedUsers.length > 0) {
+              sampleUser = refetchedUsers[0];
+              console.log('👤 Successfully retrieved existing demo user after constraint error');
+            } else {
+              console.log('❌ Unable to create or fetch demo user, database might be in inconsistent state');
+              console.log('❌ Skipping sample data initialization to prevent deployment crash');
+              return;
+            }
           } else {
-            console.log('❌ Unable to create or fetch demo user, skipping sample data initialization');
+            // For any other database error, don't crash the app
+            console.error('❌ Unexpected database error during user creation:', userCreationError.message);
+            console.log('❌ Skipping sample data initialization to prevent deployment crash');
             return;
           }
-        } else {
-          throw userCreationError; // Re-throw if it's not a duplicate key error
         }
       }
+    } catch (dbError: any) {
+      // Catch-all for any database connection or query errors
+      console.error('❌ Database error during sample data initialization:', dbError.message);
+      console.log('❌ Skipping sample data initialization to prevent deployment crash');
+      return;
     }
 
     // Final validation that we have a valid sample user before proceeding

@@ -65,13 +65,25 @@ app.use((req, res, next) => {
 
 (async () => {
   // Initialize sample data for demonstration (development only)
-  // Wrapped in additional safeguards to prevent deployment crashes
+  // Multiple layers of error handling to prevent deployment crashes
   try {
+    console.log('🚀 Starting sample data initialization check...');
     await initializeSampleData();
+    console.log('✅ Sample data initialization completed successfully');
   } catch (error: any) {
-    console.error('Sample data initialization failed, continuing with startup:', error?.message || error);
+    console.error('❌ Sample data initialization failed, continuing with startup:', error?.message || error);
+    console.error('❌ Stack trace:', error?.stack);
+    
+    // Log additional context for debugging
+    console.log('🔍 Environment context:', {
+      NODE_ENV: process.env.NODE_ENV,
+      DATABASE_URL_EXISTS: !!process.env.DATABASE_URL,
+      REPLIT_DEPLOYMENT: process.env.REPLIT_DEPLOYMENT,
+      REPLIT_ENVIRONMENT: process.env.REPLIT_ENVIRONMENT
+    });
+    
     // Ensure app startup continues regardless of sample data issues
-    // This is critical for production deployments
+    // This is critical for production deployments - the app must start!
   }
   
   const server = await registerRoutes(app);
