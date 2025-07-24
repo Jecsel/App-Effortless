@@ -249,24 +249,38 @@ export default function SharedAnalysisPage() {
     } else {
       setEditingSection(section);
       // Initialize edited data with current section data
-      const currentData = currentAnalysis || analysis;
-      const currentSection = currentData?.[section as keyof TradieVAAnalysis];
-      setEditedData({ [section]: currentSection });
+      const analysisToUse = currentAnalysis || (sharedData as SharedAnalysisData)?.analysis;
+      const currentSection = analysisToUse?.[section as keyof TradieVAAnalysis];
+      
+      // Deep copy the section data to prevent reference issues
+      const sectionCopy = currentSection ? JSON.parse(JSON.stringify(currentSection)) : {};
+      setEditedData({ [section]: sectionCopy });
     }
   };
 
   const updateEditedItem = (section: string, field: string, items: string[]) => {
-    setEditedData((prev) => ({
-      ...prev,
-      [section]: {
-        ...prev[section],
-        [field]: items
-      }
-    }));
+    setEditedData((prev) => {
+      const updatedData = {
+        ...prev,
+        [section]: {
+          ...prev[section],
+          [field]: items
+        }
+      };
+      // Debug logging
+      console.log(`Updated ${section}.${field}:`, items);
+      console.log('Full edited data:', updatedData);
+      return updatedData;
+    });
   };
 
   const saveSection = (section: string) => {
-    if (!editedData[section]) {
+    console.log('Saving section:', section);
+    console.log('Current editedData:', editedData);
+    
+    const sectionData = editedData[section];
+    if (!sectionData) {
+      console.log('No section data found for:', section);
       toast({
         title: "No Changes",
         description: "No changes were made to save."
@@ -274,13 +288,17 @@ export default function SharedAnalysisPage() {
       return;
     }
 
+    console.log('Section data to save:', sectionData);
+
     // Update the current analysis with edited data
     setCurrentAnalysis((prev) => {
       if (!prev) return prev;
-      return {
+      const updated = {
         ...prev,
-        [section]: editedData[section]
+        [section]: sectionData
       };
+      console.log('Updated current analysis:', updated);
+      return updated;
     });
     
     setEditingSection(null);
