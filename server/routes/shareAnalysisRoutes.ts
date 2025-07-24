@@ -266,7 +266,6 @@ async function getGHLContactForMeeting(meetingId: number) {
     .limit(1);
 
     if (directLink.length > 0) {
-      console.log(`📧 Found direct GHL contact for meeting ${meetingId}:`, directLink[0].contact.email);
       return {
         ...directLink[0].contact,
         matchConfidence: directLink[0].confidence,
@@ -293,7 +292,6 @@ async function getGHLContactForMeeting(meetingId: number) {
           .limit(1);
 
         if (emailContact.length > 0) {
-          console.log(`📧 Found email-based GHL contact for meeting ${meetingId}:`, participant.email);
           return {
             ...emailContact[0],
             matchConfidence: 85, // Email-based match confidence

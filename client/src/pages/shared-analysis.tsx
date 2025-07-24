@@ -563,7 +563,6 @@ export default function SharedAnalysisPage() {
 
       // Priority 1: Use GHL contact data if available (most accurate)
       if (ghlContact) {
-        console.log('🎯 Using GHL contact data for pre-population:', ghlContact);
         contactData = {
           firstName: ghlContact.firstName || '',
           lastName: ghlContact.lastName || '',
@@ -577,7 +576,6 @@ export default function SharedAnalysisPage() {
         // Priority 2: Fallback to smart participant selection
         const bestParticipant = selectBestParticipant(meeting.participants);
         if (bestParticipant) {
-          console.log('📧 Using meeting participant data for pre-population:', bestParticipant);
           const nameParts = bestParticipant.name?.split(' ') || [];
           contactData = {
             firstName: nameParts[0] || '',
