@@ -5,7 +5,14 @@ interface TestModalProps {
 }
 
 export function TestModal({ isOpen, meetingTitle, onClose }: TestModalProps) {
-  if (!isOpen) return null;
+  console.log('TestModal render - isOpen:', isOpen, 'meetingTitle:', meetingTitle);
+  
+  if (!isOpen) {
+    console.log('TestModal not rendering - isOpen is false');
+    return null;
+  }
+
+  console.log('TestModal rendering!');
 
   return (
     <div className="fixed inset-0 z-50 bg-black bg-opacity-50 flex items-center justify-center">

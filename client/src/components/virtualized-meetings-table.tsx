@@ -176,9 +176,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
     console.log('Opening analysis for meeting:', meeting.id);
+    console.log('Current state - showAnalysisModal:', showAnalysisModal, 'selectedMeeting:', selectedMeeting?.id);
     setSelectedMeeting(meeting);
     setShowAnalysisModal(true);
-  }, []);
+    console.log('State after update - should be true and meeting:', meeting.id);
+  }, [showAnalysisModal, selectedMeeting]);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     console.log('View details for meeting:', meeting.id);
@@ -271,12 +273,18 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       {/* Test Modal for debugging */}
       <TestModal
         isOpen={showAnalysisModal && !!selectedMeeting}
-        meetingTitle={selectedMeeting?.title || ''}
+        meetingTitle={selectedMeeting?.title || 'No title'}
         onClose={() => {
+          console.log('Closing modal');
           setShowAnalysisModal(false);
           setSelectedMeeting(null);
         }}
       />
+      
+      {/* Debug info */}
+      <div style={{ position: 'fixed', top: '10px', right: '10px', background: 'yellow', padding: '10px', zIndex: 1000 }}>
+        Debug: Modal={showAnalysisModal ? 'true' : 'false'}, Meeting={selectedMeeting?.id || 'none'}
+      </div>
 
       {/* Analysis Modal - Backup */}
       {false && selectedMeeting && showAnalysisModal && (
