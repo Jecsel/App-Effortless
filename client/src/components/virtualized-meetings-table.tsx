@@ -166,13 +166,15 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesFilter = filter === "all" || meeting.status === filter;
       
-      // Meeting type filter logic with more comprehensive matching
+      // Meeting type filter logic with precise matching
       let matchesMeetingType = true;
       if (meetingTypeFilter === "tradieva") {
-        matchesMeetingType = meeting.title.toLowerCase().includes('tradieva');
+        // Only match meetings that start with "TradieVA Strategy Session"
+        matchesMeetingType = meeting.title.toLowerCase().startsWith('tradieva strategy session');
       } else if (meetingTypeFilter === "strategy") {
+        // Strategy sessions that are NOT TradieVA Strategy Sessions
         matchesMeetingType = meeting.title.toLowerCase().includes('strategy') && 
-                           !meeting.title.toLowerCase().includes('tradieva');
+                           !meeting.title.toLowerCase().startsWith('tradieva strategy session');
       } else if (meetingTypeFilter === "discovery") {
         matchesMeetingType = meeting.title.toLowerCase().includes('discovery');
       } else if (meetingTypeFilter === "follow-up") {
@@ -183,7 +185,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                            meeting.title.toLowerCase().includes('kick-off');
       } else if (meetingTypeFilter === "other") {
         const title = meeting.title.toLowerCase();
-        matchesMeetingType = !title.includes('tradieva') && 
+        matchesMeetingType = !title.startsWith('tradieva strategy session') && 
                            !title.includes('strategy') && 
                            !title.includes('discovery') && 
                            !title.includes('follow-up') && 
