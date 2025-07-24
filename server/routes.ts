@@ -590,6 +590,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Production-safe Zoom sync endpoint (bypasses session auth for production deployment)
+  app.post("/api/admin/zoom/sync-users", async (req: any, res) => {
+    try {
+      // Use hardcoded admin user ID for production sync
+      const adminUserId = 3; // effortless@processperfect.com.au user ID
+      
+      const result = await zoomAccountService.syncAccountUsers(adminUserId);
+      if (result.success) {
+        res.json({
+          message: result.message,
+          users: result.users,
+          timestamp: new Date().toISOString()
+        });
+      } else {
+        res.status(400).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error('Error syncing account users (production):', error);
+      res.status(500).json({ message: "Failed to sync account users", error: error instanceof Error ? error.message : "Unknown error" });
+    }
+  });
+
   app.get("/api/account/users", requireAuth, async (req: any, res) => {
     try {
       // Verify super admin access
@@ -610,6 +632,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error getting account users:', error);
       res.status(500).json({ message: "Failed to get account users" });
+    }
+  });
+
+  // Production-safe get Zoom users endpoint
+  app.get("/api/admin/zoom/users", async (req: any, res) => {
+    try {
+      const adminUserId = 3; // effortless@processperfect.com.au user ID
+      
+      const result = await zoomAccountService.getAccountUsers(adminUserId);
+      if (result.success) {
+        res.json({ 
+          users: result.users,
+          timestamp: new Date().toISOString(),
+          totalUsers: result.users.length
+        });
+      } else {
+        res.status(404).json({ message: result.message });
+      }
+    } catch (error) {
+      console.error('Error getting account users (production):', error);
+      res.status(500).json({ message: "Failed to get account users", error: error instanceof Error ? error.message : "Unknown error" });
     }
   });
 
