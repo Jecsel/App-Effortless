@@ -33,7 +33,8 @@ import {
   CheckCircle,
   FileText,
   AlertCircle,
-  Copy
+  Copy,
+  BarChart3
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -938,18 +939,18 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
               )}
 
               {/* Company Values */}
-              {selectedAnalysis.analysisData.companyValues?.values?.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-green-700">
-                      <Users className="h-5 w-5" />
-                      <span>Company Values</span>
-                      <Badge variant="outline" className="text-xs">
-                        {selectedAnalysis.analysisData.companyValues.confidenceScore}% confidence
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-green-700">
+                    <Users className="h-5 w-5" />
+                    <span>Company Values</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.companyValues?.confidenceScore || 0}% confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {selectedAnalysis.analysisData.companyValues?.values?.length > 0 ? (
                     <ul className="space-y-2">
                       {selectedAnalysis.analysisData.companyValues.values.map((value: string, index: number) => (
                         <li key={index} className="flex items-start space-x-2">
@@ -958,108 +959,259 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                         </li>
                       ))}
                     </ul>
-                  </CardContent>
-                </Card>
-              )}
+                  ) : (
+                    <div className="text-gray-500 italic">No company values identified in the conversation</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Role Specifications */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-orange-700">
+                    <Target className="h-5 w-5" />
+                    <span>Role Specifications</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.roleSpecifications?.confidenceScore || 0}% confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {selectedAnalysis.analysisData.roleSpecifications?.coreOutcomes?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-orange-600">Core Outcomes:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.roleSpecifications.coreOutcomes.map((outcome: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-orange-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700">{outcome}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No core outcomes identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.roleSpecifications?.kpis?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-orange-600">Key Performance Indicators:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.roleSpecifications.kpis.map((kpi: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-orange-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700">{kpi}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No KPIs identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.roleSpecifications?.reportingStructure ? (
+                    <div>
+                      <span className="font-medium text-orange-600">Reporting Structure: </span>
+                      <span className="text-gray-700">{selectedAnalysis.analysisData.roleSpecifications.reportingStructure}</span>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No reporting structure identified</div>
+                  )}
+                </CardContent>
+              </Card>
 
               {/* Job Description */}
-              {selectedAnalysis.analysisData.jobDescription && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-blue-700">
-                      <FileText className="h-5 w-5" />
-                      <span>Role Information</span>
-                      <Badge variant="outline" className="text-xs">
-                        {selectedAnalysis.analysisData.jobDescription.confidenceScore}% confidence
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {selectedAnalysis.analysisData.jobDescription.positionTitle && (
-                      <div>
-                        <span className="font-medium text-blue-600">Position: </span>
-                        <span className="text-gray-700">{selectedAnalysis.analysisData.jobDescription.positionTitle}</span>
-                      </div>
-                    )}
-                    {selectedAnalysis.analysisData.jobDescription.department && (
-                      <div>
-                        <span className="font-medium text-blue-600">Department: </span>
-                        <span className="text-gray-700">{selectedAnalysis.analysisData.jobDescription.department}</span>
-                      </div>
-                    )}
-                    {selectedAnalysis.analysisData.jobDescription.responsibilities?.length > 0 && (
-                      <div>
-                        <span className="font-medium text-blue-600">Key Responsibilities:</span>
-                        <ul className="mt-1 space-y-1">
-                          {selectedAnalysis.analysisData.jobDescription.responsibilities.map((resp: string, index: number) => (
-                            <li key={index} className="flex items-start space-x-2 ml-4">
-                              <span className="text-blue-600 font-bold mt-1">•</span>
-                              <span className="text-gray-700">{resp}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-blue-700">
+                    <FileText className="h-5 w-5" />
+                    <span>Job Description</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.jobDescription?.confidenceScore || 0}% confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {selectedAnalysis.analysisData.jobDescription?.positionTitle ? (
+                    <div>
+                      <span className="font-medium text-blue-600">Position: </span>
+                      <span className="text-gray-700">{selectedAnalysis.analysisData.jobDescription.positionTitle}</span>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No position title identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.jobDescription?.companyContext ? (
+                    <div>
+                      <span className="font-medium text-blue-600">Company Context: </span>
+                      <span className="text-gray-700">{selectedAnalysis.analysisData.jobDescription.companyContext}</span>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No company context identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.jobDescription?.primaryResponsibilities?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-blue-600">Primary Responsibilities:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.jobDescription.primaryResponsibilities.map((resp: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-blue-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700">{resp}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No primary responsibilities identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.jobDescription?.requiredQualifications?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-blue-600">Required Qualifications:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.jobDescription.requiredQualifications.map((qual: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-blue-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700">{qual}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No required qualifications identified</div>
+                  )}
+                </CardContent>
+              </Card>
 
               {/* Talent Profile */}
-              {selectedAnalysis.analysisData.talentProfile && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-purple-700">
-                      <TrendingUp className="h-5 w-5" />
-                      <span>Talent Profile</span>
-                      <Badge variant="outline" className="text-xs">
-                        {selectedAnalysis.analysisData.talentProfile.confidenceScore}% confidence
-                      </Badge>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {selectedAnalysis.analysisData.talentProfile.essentialSkills?.length > 0 && (
-                      <div>
-                        <span className="font-medium text-purple-600">Essential Skills:</span>
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          {selectedAnalysis.analysisData.talentProfile.essentialSkills.map((skill: string, index: number) => (
-                            <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                              {skill}
-                            </Badge>
-                          ))}
-                        </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-purple-700">
+                    <TrendingUp className="h-5 w-5" />
+                    <span>Talent Profile</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.talentProfile?.confidenceScore || 0}% confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {selectedAnalysis.analysisData.talentProfile?.technicalSkills?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-purple-600">Technical Skills:</span>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedAnalysis.analysisData.talentProfile.technicalSkills.map((skill: string, index: number) => (
+                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                            {skill}
+                          </Badge>
+                        ))}
                       </div>
-                    )}
-                    {selectedAnalysis.analysisData.talentProfile.experience && (
-                      <div>
-                        <span className="font-medium text-purple-600">Experience Level: </span>
-                        <span className="text-gray-700">{selectedAnalysis.analysisData.talentProfile.experience}</span>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No technical skills identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.talentProfile?.industryExperience?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-purple-600">Industry Experience:</span>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedAnalysis.analysisData.talentProfile.industryExperience.map((exp: string, index: number) => (
+                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                            {exp}
+                          </Badge>
+                        ))}
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No industry experience identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.talentProfile?.personalityTraits?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-purple-600">Personality Traits:</span>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedAnalysis.analysisData.talentProfile.personalityTraits.map((trait: string, index: number) => (
+                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                            {trait}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No personality traits identified</div>
+                  )}
+                  
+                  {selectedAnalysis.analysisData.talentProfile?.workStylePreferences?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-purple-600">Work Style Preferences:</span>
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {selectedAnalysis.analysisData.talentProfile.workStylePreferences.map((pref: string, index: number) => (
+                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                            {pref}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No work style preferences identified</div>
+                  )}
+                </CardContent>
+              </Card>
 
-              {/* Missing Information */}
-              {selectedAnalysis.missingInformation?.length > 0 && (
-                <Card className="border-orange-200">
-                  <CardHeader>
-                    <CardTitle className="flex items-center space-x-2 text-orange-700">
-                      <AlertCircle className="h-5 w-5" />
-                      <span>Missing Information</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-1">
-                      {selectedAnalysis.missingInformation.map((info: string, index: number) => (
-                        <li key={index} className="flex items-start space-x-2">
-                          <span className="text-orange-600 font-bold mt-1">•</span>
-                          <span className="text-gray-700">{info}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
-              )}
+              {/* Analysis Summary */}
+              <Card className="border-blue-200 bg-blue-50">
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-blue-700">
+                    <BarChart3 className="h-5 w-5" />
+                    <span>Analysis Summary</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.overallConfidence || 0}% overall confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="font-medium text-blue-600">Challenges Identified:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.currentChallenges?.challenges?.length || 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-blue-600">Company Values:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.companyValues?.values?.length || 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-blue-600">Role KPIs:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.roleSpecifications?.kpis?.length || 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-blue-600">Technical Skills:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.talentProfile?.technicalSkills?.length || 0}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {selectedAnalysis.analysisData.missingInformation?.length > 0 && (
+                    <div>
+                      <span className="font-medium text-orange-600">Missing Information:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.missingInformation.map((info: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-orange-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700 text-sm">{info}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
 
               {/* Action Buttons */}
               <div className="flex justify-between items-center pt-4 border-t">
