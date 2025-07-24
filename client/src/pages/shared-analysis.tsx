@@ -291,7 +291,17 @@ export default function SharedAnalysisPage() {
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Current Challenges</h4>
-                <ConfidenceScore score={displayAnalysis.currentChallenges?.confidenceScore || 0} />
+                <div className="flex items-center gap-2">
+                  <ConfidenceScore score={displayAnalysis.currentChallenges?.confidenceScore || 0} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs px-2 py-1 h-6"
+                    onClick={() => console.log('Update Current Challenges')}
+                  >
+                    Update
+                  </Button>
+                </div>
               </div>
               <div className="space-y-2">
                 {(displayAnalysis.currentChallenges?.challenges || []).map((challenge: string, index: number) => (
@@ -307,7 +317,17 @@ export default function SharedAnalysisPage() {
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Company Values</h4>
-                <ConfidenceScore score={displayAnalysis.companyValues?.confidenceScore || 0} />
+                <div className="flex items-center gap-2">
+                  <ConfidenceScore score={displayAnalysis.companyValues?.confidenceScore || 0} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs px-2 py-1 h-6"
+                    onClick={() => console.log('Update Company Values')}
+                  >
+                    Update
+                  </Button>
+                </div>
               </div>
               <div className="space-y-2">
                 {(displayAnalysis.companyValues?.values || []).map((value: string, index: number) => (
@@ -323,7 +343,17 @@ export default function SharedAnalysisPage() {
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Role Specifications</h4>
-                <ConfidenceScore score={displayAnalysis.roleSpecifications?.confidenceScore || 0} />
+                <div className="flex items-center gap-2">
+                  <ConfidenceScore score={displayAnalysis.roleSpecifications?.confidenceScore || 0} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs px-2 py-1 h-6"
+                    onClick={() => console.log('Update Role Specifications')}
+                  >
+                    Update
+                  </Button>
+                </div>
               </div>
               <div className="text-sm space-y-3">
                 <div>
@@ -355,7 +385,17 @@ export default function SharedAnalysisPage() {
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Talent Profile</h4>
-                <ConfidenceScore score={displayAnalysis.talentProfile?.confidenceScore || 0} />
+                <div className="flex items-center gap-2">
+                  <ConfidenceScore score={displayAnalysis.talentProfile?.confidenceScore || 0} />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="text-xs px-2 py-1 h-6"
+                    onClick={() => console.log('Update Talent Profile')}
+                  >
+                    Update
+                  </Button>
+                </div>
               </div>
               <div className="text-sm space-y-3">
                 <div>
@@ -385,7 +425,17 @@ export default function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-green-600 dark:text-green-400" />
                     Job Description Summary
                   </span>
-                  <ConfidenceScore score={displayAnalysis.jobDescription?.confidenceScore || 0} />
+                  <div className="flex items-center gap-2">
+                    <ConfidenceScore score={displayAnalysis.jobDescription?.confidenceScore || 0} />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs px-2 py-1 h-6"
+                      onClick={() => console.log('Update Job Description')}
+                    >
+                      Update
+                    </Button>
+                  </div>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
