@@ -1210,19 +1210,7 @@ export default function SharedAnalysisPage() {
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="flex justify-center gap-4 pt-6">
-              <Button
-                onClick={handleAnalyseAgain}
-                variant="outline"
-                size="lg"
-                className="flex items-center gap-2"
-                disabled={showProgressModal}
-              >
-                <RefreshCw className="w-4 h-4" />
-                Analyse Again
-              </Button>
-            </div>
+
 
             {/* Step 2 Navigation */}
             <div className="flex justify-between items-center pt-8 border-t">
