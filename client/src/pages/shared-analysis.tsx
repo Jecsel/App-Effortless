@@ -8,8 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
-import { AnalysisChatbot } from '@/components/analysis-chatbot';
-import AnalysisFeedback from '@/components/analysis-feedback';
+
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 
@@ -499,30 +498,7 @@ export default function SharedAnalysisPage() {
           </div>
         )}
 
-        {/* Enhanced Feedback System - Show only when not accepted */}
-        {!isAccepted && (
-          <div className="space-y-6">
-            <div className="border-t pt-8">
-              <h2 className="text-2xl font-bold mb-6">Improve This Analysis</h2>
-              <AnalysisFeedback
-                meetingId={meeting.id}
-                token={token!}
-                analysis={displayAnalysis}
-                onAnalysisUpdate={handleAnalysisUpdate}
-              />
-            </div>
-          </div>
-        )}
 
-        {/* AI Chatbot for Analysis Validation - Show only when not accepted */}
-        {!isAccepted && (
-          <AnalysisChatbot
-            meetingId={meeting.id}
-            analysis={displayAnalysis}
-            token={token!}
-            onAnalysisUpdate={handleAnalysisUpdate}
-          />
-        )}
       </div>
     </div>
   );
