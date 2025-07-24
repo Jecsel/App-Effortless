@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
-import { SalesAnalysisModal } from "./sales-analysis-modal";
+import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import type { Meeting } from "@shared/schema";
 
 interface VirtualizedMeetingsTableProps {
@@ -269,8 +269,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
       {/* Analysis Modal */}
       {selectedMeeting && showAnalysisModal && (
-        <SalesAnalysisModal
+        <SimpleAnalysisModal
           meetingId={selectedMeeting.id}
+          meetingTitle={selectedMeeting.title}
+          isOpen={showAnalysisModal}
           onClose={() => {
             setShowAnalysisModal(false);
             setSelectedMeeting(null);
