@@ -76,11 +76,17 @@ export default function MeetingDetailsTranscriptModal({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const entryRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  // Fetch transcript data first to avoid temporal dead zone
+  const { data: transcript, isLoading: transcriptLoading, error: transcriptError } = useQuery<Transcript>({
+    queryKey: ['/api/transcripts', meeting?.id],
+    enabled: isOpen && !!meeting?.id,
+  });
+
   // AI-powered context detection
-  const detectContextSections = useCallback((transcript: Transcript) => {
-    if (!transcript?.content?.length) return;
+  const detectContextSections = useCallback((transcriptData: Transcript) => {
+    if (!transcriptData?.content?.length) return;
     
-    const content = transcript.content;
+    const content = transcriptData.content;
     const sections = {
       start: 0,
       key_moments: [] as number[],
@@ -120,7 +126,7 @@ export default function MeetingDetailsTranscriptModal({
     setContextSections(sections);
   }, []);
 
-  // Search functionality  
+  // Search functionality - now transcript is available
   const searchResults = useCallback(() => {
     if (!searchTerm || !transcript?.content) return [];
     
@@ -177,12 +183,6 @@ export default function MeetingDetailsTranscriptModal({
     const targetIndex = currentIndex >= 0 ? searchMatches[currentIndex] : searchMatches[0];
     scrollToEntry(targetIndex);
   };
-
-  // Fetch transcript data
-  const { data: transcript, isLoading: transcriptLoading, error: transcriptError } = useQuery<Transcript>({
-    queryKey: ['/api/transcripts', meeting?.id],
-    enabled: isOpen && !!meeting?.id,
-  });
 
   // Detect context sections when transcript loads
   useEffect(() => {
