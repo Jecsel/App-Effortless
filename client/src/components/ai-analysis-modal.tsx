@@ -47,6 +47,8 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedAnalysis, setEditedAnalysis] = useState<AnalysisResult | null>(null);
 
   // WebSocket for real-time progress (disabled for debugging)
   // const { lastMessage } = useWebSocket(`ws://localhost:5000`);
@@ -123,8 +125,29 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
     if (existingAnalysis) {
       console.log('✅ Setting existing analysis:', existingAnalysis);
       setAnalysis(existingAnalysis);
+      setEditedAnalysis(existingAnalysis);
     }
   }, [existingAnalysis, meetingId]);
+
+  // Save analysis mutation
+  const saveAnalysisMutation = useMutation({
+    mutationFn: (updatedAnalysis: AnalysisResult) => {
+      console.log('💾 Saving updated analysis:', updatedAnalysis);
+      return apiRequest(`/api/sales-analysis/meetings/${meetingId}/update`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedAnalysis),
+        headers: { 'Content-Type': 'application/json' }
+      });
+    },
+    onSuccess: () => {
+      console.log('✅ Analysis saved successfully');
+      setAnalysis(editedAnalysis);
+      setIsEditing(false);
+    },
+    onError: (error) => {
+      console.error('❌ Failed to save analysis:', error);
+    }
+  });
 
   if (!isOpen) return null;
 
@@ -150,6 +173,93 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
         <span className="text-sm font-medium">{Math.round(percentage)}%</span>
       </div>
     );
+  };
+
+  const EditableList = ({ 
+    items, 
+    onUpdate, 
+    color = "blue" 
+  }: { 
+    items: string[]; 
+    onUpdate: (newItems: string[]) => void;
+    color?: string;
+  }) => {
+    const [newItem, setNewItem] = useState('');
+    
+    const addItem = () => {
+      if (newItem.trim()) {
+        onUpdate([...items, newItem.trim()]);
+        setNewItem('');
+      }
+    };
+    
+    const removeItem = (index: number) => {
+      onUpdate(items.filter((_, i) => i !== index));
+    };
+    
+    const updateItem = (index: number, value: string) => {
+      const updated = [...items];
+      updated[index] = value;
+      onUpdate(updated);
+    };
+
+    return (
+      <div className="space-y-2">
+        {items.map((item, index) => (
+          <div key={index} className="flex items-start gap-2">
+            <span className={`text-${color}-500 mt-1`}>•</span>
+            {isEditing ? (
+              <div className="flex-1 flex gap-2">
+                <input
+                  type="text"
+                  value={item}
+                  onChange={(e) => updateItem(index, e.target.value)}
+                  className="flex-1 px-2 py-1 border rounded text-sm"
+                />
+                <button
+                  onClick={() => removeItem(index)}
+                  className="text-red-500 hover:text-red-700 text-sm"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <span className="text-sm">{item}</span>
+            )}
+          </div>
+        ))}
+        {isEditing && (
+          <div className="flex gap-2">
+            <span className={`text-${color}-500 mt-1`}>•</span>
+            <input
+              type="text"
+              value={newItem}
+              onChange={(e) => setNewItem(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && addItem()}
+              placeholder="Add new item..."
+              className="flex-1 px-2 py-1 border rounded text-sm"
+            />
+            <button
+              onClick={addItem}
+              className="text-green-500 hover:text-green-700 text-sm"
+            >
+              +
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const handleSave = () => {
+    if (editedAnalysis) {
+      saveAnalysisMutation.mutate(editedAnalysis);
+    }
+  };
+
+  const handleCancel = () => {
+    setEditedAnalysis(analysis);
+    setIsEditing(false);
   };
 
   return (
@@ -195,108 +305,209 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
         )}
 
         {/* Analysis Results */}
-        {analysis ? (
+        {(analysis || editedAnalysis) ? (
           <div className="space-y-6">
+            {/* Edit Controls */}
+            {analysis && !isAnalyzing && (
+              <div className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                <span className="text-sm font-medium">
+                  {isEditing ? 'Editing Analysis' : 'Analysis Results'}
+                </span>
+                <div className="flex gap-2">
+                  {!isEditing ? (
+                    <button
+                      onClick={() => setIsEditing(true)}
+                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                    >
+                      Edit
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        onClick={handleCancel}
+                        className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleSave}
+                        disabled={saveAnalysisMutation.isPending}
+                        className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
+                      >
+                        {saveAnalysisMutation.isPending ? 'Saving...' : 'Save'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="grid md:grid-cols-2 gap-6">
               {/* Current Challenges */}
-              {analysis.currentChallenges && (
+              {(analysis?.currentChallenges || editedAnalysis?.currentChallenges) && (
                 <div className="p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="font-medium">Current Challenges</h4>
-                    <ConfidenceBar score={analysis.currentChallenges.confidenceScore || 0} />
+                    <ConfidenceBar score={
+                      (isEditing ? editedAnalysis : analysis)?.currentChallenges?.confidenceScore || 0
+                    } />
                   </div>
-                  <ul className="text-sm space-y-1">
-                    {analysis.currentChallenges.challenges.map((challenge, index) => (
-                      <li key={index} className="flex items-start gap-2">
-                        <span className="text-red-500 mt-1">•</span>
-                        {challenge}
-                      </li>
-                    ))}
-                  </ul>
+                  <EditableList
+                    items={(isEditing ? editedAnalysis : analysis)?.currentChallenges?.challenges || []}
+                    onUpdate={(newChallenges) => {
+                      if (editedAnalysis?.currentChallenges) {
+                        setEditedAnalysis({
+                          ...editedAnalysis,
+                          currentChallenges: {
+                            ...editedAnalysis.currentChallenges,
+                            challenges: newChallenges
+                          }
+                        });
+                      }
+                    }}
+                    color="red"
+                  />
                 </div>
               )}
 
               {/* Company Values */}
-              {analysis.companyValues && (
+              {(analysis?.companyValues || editedAnalysis?.companyValues) && (
                 <div className="p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="font-medium">Company Values</h4>
-                    <ConfidenceBar score={analysis.companyValues.confidenceScore || 0} />
+                    <ConfidenceBar score={
+                      (isEditing ? editedAnalysis : analysis)?.companyValues?.confidenceScore || 0
+                    } />
                   </div>
-                  <ul className="text-sm space-y-1">
-                    {analysis.companyValues.values.map((value, index) => (
-                      <li key={index} className="flex items-start gap-2">
-                        <span className="text-blue-500 mt-1">•</span>
-                        {value}
-                      </li>
-                    ))}
-                  </ul>
+                  <EditableList
+                    items={(isEditing ? editedAnalysis : analysis)?.companyValues?.values || []}
+                    onUpdate={(newValues) => {
+                      if (editedAnalysis?.companyValues) {
+                        setEditedAnalysis({
+                          ...editedAnalysis,
+                          companyValues: {
+                            ...editedAnalysis.companyValues,
+                            values: newValues
+                          }
+                        });
+                      }
+                    }}
+                    color="blue"
+                  />
                 </div>
               )}
 
               {/* Role Specifications */}
-              {analysis.roleSpecifications && (
+              {(analysis?.roleSpecifications || editedAnalysis?.roleSpecifications) && (
                 <div className="p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="font-medium">Role Specifications</h4>
-                    <ConfidenceBar score={analysis.roleSpecifications.confidenceScore || 0} />
+                    <ConfidenceBar score={
+                      (isEditing ? editedAnalysis : analysis)?.roleSpecifications?.confidenceScore || 0
+                    } />
                   </div>
-                  <div className="text-sm space-y-2">
+                  <div className="text-sm space-y-3">
                     <div>
                       <span className="font-medium">Core Outcomes:</span>
-                      <ul className="mt-1 space-y-1">
-                        {analysis.roleSpecifications.coreOutcomes.map((outcome, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-green-500 mt-1">•</span>
-                            {outcome}
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1">
+                        <EditableList
+                          items={(isEditing ? editedAnalysis : analysis)?.roleSpecifications?.coreOutcomes || []}
+                          onUpdate={(newOutcomes) => {
+                            if (editedAnalysis?.roleSpecifications) {
+                              setEditedAnalysis({
+                                ...editedAnalysis,
+                                roleSpecifications: {
+                                  ...editedAnalysis.roleSpecifications,
+                                  coreOutcomes: newOutcomes
+                                }
+                              });
+                            }
+                          }}
+                          color="green"
+                        />
+                      </div>
                     </div>
                     <div>
                       <span className="font-medium">KPIs:</span>
-                      <ul className="mt-1 space-y-1">
-                        {analysis.roleSpecifications.kpis.map((kpi, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-purple-500 mt-1">•</span>
-                            {kpi}
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1">
+                        <EditableList
+                          items={(isEditing ? editedAnalysis : analysis)?.roleSpecifications?.kpis || []}
+                          onUpdate={(newKpis) => {
+                            if (editedAnalysis?.roleSpecifications) {
+                              setEditedAnalysis({
+                                ...editedAnalysis,
+                                roleSpecifications: {
+                                  ...editedAnalysis.roleSpecifications,
+                                  kpis: newKpis
+                                }
+                              });
+                            }
+                          }}
+                          color="purple"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
               )}
 
               {/* Talent Profile */}
-              {analysis.talentProfile && (
+              {(analysis?.talentProfile || editedAnalysis?.talentProfile) && (
                 <div className="p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-3">
                     <h4 className="font-medium">Talent Profile</h4>
-                    <ConfidenceBar score={analysis.talentProfile.confidenceScore || 0} />
+                    <ConfidenceBar score={
+                      (isEditing ? editedAnalysis : analysis)?.talentProfile?.confidenceScore || 0
+                    } />
                   </div>
-                  <div className="text-sm space-y-2">
+                  <div className="text-sm space-y-3">
                     <div>
                       <span className="font-medium">Technical Skills:</span>
-                      <ul className="mt-1 space-y-1">
-                        {analysis.talentProfile.technicalSkills.map((skill, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-indigo-500 mt-1">•</span>
-                            {skill.skill} ({skill.proficiencyLevel})
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1">
+                        <EditableList
+                          items={(isEditing ? editedAnalysis : analysis)?.talentProfile?.technicalSkills?.map(
+                            skill => `${skill.skill} (${skill.proficiencyLevel})`
+                          ) || []}
+                          onUpdate={(newSkills) => {
+                            const parsedSkills = newSkills.map(skillStr => {
+                              const match = skillStr.match(/^(.+?)\s*\((.+?)\)$/);
+                              return match 
+                                ? { skill: match[1].trim(), proficiencyLevel: match[2].trim() }
+                                : { skill: skillStr, proficiencyLevel: 'Intermediate' };
+                            });
+                            if (editedAnalysis?.talentProfile) {
+                              setEditedAnalysis({
+                                ...editedAnalysis,
+                                talentProfile: {
+                                  ...editedAnalysis.talentProfile,
+                                  technicalSkills: parsedSkills
+                                }
+                              });
+                            }
+                          }}
+                          color="indigo"
+                        />
+                      </div>
                     </div>
                     <div>
                       <span className="font-medium">Personality Traits:</span>
-                      <ul className="mt-1 space-y-1">
-                        {analysis.talentProfile.personalityTraits.map((trait, index) => (
-                          <li key={index} className="flex items-start gap-2">
-                            <span className="text-orange-500 mt-1">•</span>
-                            {trait}
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="mt-1">
+                        <EditableList
+                          items={(isEditing ? editedAnalysis : analysis)?.talentProfile?.personalityTraits || []}
+                          onUpdate={(newTraits) => {
+                            if (editedAnalysis?.talentProfile) {
+                              setEditedAnalysis({
+                                ...editedAnalysis,
+                                talentProfile: {
+                                  ...editedAnalysis.talentProfile,
+                                  personalityTraits: newTraits
+                                }
+                              });
+                            }
+                          }}
+                          color="orange"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -351,7 +562,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
               Start AI Analysis
             </button>
           )}
-          {analysis && (
+          {analysis && !isEditing && (
             <button 
               onClick={handleAnalyze}
               disabled={isAnalyzing}
