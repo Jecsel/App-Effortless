@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Brain, X } from 'lucide-react';
 
@@ -13,6 +13,9 @@ interface SimpleAnalysisModalProps {
 export function SimpleAnalysisModal({ meetingId, meetingTitle, isOpen, onClose }: SimpleAnalysisModalProps) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
+  // Debug logging
+  console.log('SimpleAnalysisModal render:', { meetingId, meetingTitle, isOpen });
+
   const handleAnalyze = async () => {
     setIsAnalyzing(true);
     // Simulate analysis
@@ -22,6 +25,8 @@ export function SimpleAnalysisModal({ meetingId, meetingTitle, isOpen, onClose }
     }, 1000);
   };
 
+  console.log('Rendering modal with isOpen:', isOpen);
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl">
@@ -30,6 +35,9 @@ export function SimpleAnalysisModal({ meetingId, meetingTitle, isOpen, onClose }
             <Brain className="w-5 h-5" />
             AI Sales Analysis
           </DialogTitle>
+          <DialogDescription>
+            Analyze meeting conversations with AI to extract business insights and action items.
+          </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4">

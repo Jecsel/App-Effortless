@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
+import { TestModal } from "./test-modal";
 import type { Meeting } from "@shared/schema";
 
 interface VirtualizedMeetingsTableProps {
@@ -267,8 +268,18 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         </div>
       </CardContent>
 
-      {/* Analysis Modal */}
-      {selectedMeeting && showAnalysisModal && (
+      {/* Test Modal for debugging */}
+      <TestModal
+        isOpen={showAnalysisModal && !!selectedMeeting}
+        meetingTitle={selectedMeeting?.title || ''}
+        onClose={() => {
+          setShowAnalysisModal(false);
+          setSelectedMeeting(null);
+        }}
+      />
+
+      {/* Analysis Modal - Backup */}
+      {false && selectedMeeting && showAnalysisModal && (
         <SimpleAnalysisModal
           meetingId={selectedMeeting.id}
           meetingTitle={selectedMeeting.title}
