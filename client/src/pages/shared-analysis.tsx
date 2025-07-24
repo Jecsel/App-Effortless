@@ -286,6 +286,73 @@ export default function SharedAnalysisPage() {
     });
   };
 
+  // Re-analyze functionality
+  const reAnalyzeMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/meetings/${analysisToDisplay?.meetingId}/analyze`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        throw new Error('Failed to start re-analysis');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Re-analysis Started", 
+        description: "A fresh analysis is being generated. You'll be notified when it's complete."
+      });
+      queryClient.invalidateQueries({
+        queryKey: [`/api/share-analysis/share/${token}`]
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Re-analysis Failed",
+        description: error.message || "Failed to start re-analysis. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Confirm and submit functionality
+  const confirmSubmitMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/share-analysis/share/${token}/confirm`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          updatedAnalysis: currentAnalysis || analysisToDisplay
+        })
+      });
+      if (!response.ok) {
+        throw new Error('Failed to confirm and submit analysis');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Analysis Confirmed",
+        description: "Your analysis has been confirmed and all edits have been saved."
+      });
+      queryClient.invalidateQueries({
+        queryKey: [`/api/share-analysis/share/${token}`]
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Confirmation Failed",
+        description: error.message || "Failed to confirm analysis. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
   // Loading state
   if (isLoading) {
     return (
@@ -799,6 +866,39 @@ export default function SharedAnalysisPage() {
           </div>
         )}
 
+        {/* Action Buttons */}
+        <div className="border-t pt-8 pb-6">
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button
+              onClick={() => reAnalyzeMutation.mutate()}
+              disabled={reAnalyzeMutation.isPending}
+              variant="outline"
+              size="lg"
+              className="flex items-center gap-2 px-6 py-3"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              {reAnalyzeMutation.isPending ? 'Analyzing...' : 'Analyse Again'}
+            </Button>
+            
+            <Button
+              onClick={() => confirmSubmitMutation.mutate()}
+              disabled={confirmSubmitMutation.isPending}
+              size="lg"
+              className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              {confirmSubmitMutation.isPending ? 'Submitting...' : 'Confirm and Submit'}
+            </Button>
+          </div>
+          
+          <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
+            Use "Analyse Again" to generate a fresh analysis or "Confirm and Submit" to finalize your edits.
+          </p>
+        </div>
 
       </div>
     </div>
