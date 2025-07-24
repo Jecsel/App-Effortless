@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { analysisShareLinks, salesAnalyses, meetings } from '../../shared/schema';
-import { eq, and, gt } from 'drizzle-orm';
+import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts } from '../../shared/schema';
+import { eq, and, gt, desc } from 'drizzle-orm';
 import crypto from 'crypto';
 
 const router = Router();
@@ -134,6 +134,9 @@ router.get('/share/:token', async (req, res) => {
       });
     }
 
+    // Get GHL contact data for pre-filling contact form
+    const ghlContactData = await getGHLContactForMeeting(link.meetingId);
+
     // Update access count and last accessed time
     await db.update(analysisShareLinks)
       .set({
@@ -146,6 +149,7 @@ router.get('/share/:token', async (req, res) => {
       success: true,
       meeting: link.meeting,
       analysis: analysis[0],
+      ghlContact: ghlContactData,
       accessCount: (link.accessCount || 0) + 1,
       expiresAt: link.expiresAt,
       isAccepted: link.isAccepted,
@@ -237,5 +241,73 @@ router.delete('/meetings/:meetingId/share', async (req, res) => {
     });
   }
 });
+
+// Helper function to get best GHL contact match for a meeting
+async function getGHLContactForMeeting(meetingId: number) {
+  try {
+    // First try to get direct GHL contact link with highest confidence
+    const directLink = await db.select({
+      contact: {
+        ghlContactId: ghlContacts.ghlContactId,
+        firstName: ghlContacts.firstName,
+        lastName: ghlContacts.lastName,
+        email: ghlContacts.email,
+        phone: ghlContacts.phone,
+        companyName: ghlContacts.companyName,
+        customFields: ghlContacts.customFields
+      },
+      confidence: meetingClientLinks.confidenceScore,
+      matchMethod: meetingClientLinks.matchMethod
+    })
+    .from(meetingClientLinks)
+    .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+    .where(eq(meetingClientLinks.meetingId, meetingId))
+    .orderBy(desc(meetingClientLinks.confidenceScore))
+    .limit(1);
+
+    if (directLink.length > 0) {
+      console.log(`📧 Found direct GHL contact for meeting ${meetingId}:`, directLink[0].contact.email);
+      return {
+        ...directLink[0].contact,
+        matchConfidence: directLink[0].confidence,
+        matchMethod: directLink[0].matchMethod
+      };
+    }
+
+    // Fallback: try email-based matching with meeting participants
+    const meetingData = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (meetingData.length === 0) return null;
+
+    const participants = meetingData[0].participants as Array<{name: string, email?: string}>;
+    
+    // Find first participant with email that matches GHL contact
+    for (const participant of participants) {
+      if (participant.email) {
+        const emailContact = await db.select()
+          .from(ghlContacts)
+          .where(eq(ghlContacts.email, participant.email.toLowerCase()))
+          .limit(1);
+
+        if (emailContact.length > 0) {
+          console.log(`📧 Found email-based GHL contact for meeting ${meetingId}:`, participant.email);
+          return {
+            ...emailContact[0],
+            matchConfidence: 85, // Email-based match confidence
+            matchMethod: 'email_fallback'
+          };
+        }
+      }
+    }
+
+    return null;
+  } catch (error) {
+    console.error('Error fetching GHL contact for meeting:', error);
+    return null;
+  }
+}
 
 export default router;

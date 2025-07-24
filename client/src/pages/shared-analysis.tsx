@@ -203,6 +203,169 @@ function EditableList({
   );
 }
 
+// Helper function to select the best participant (not host/company email)
+function selectBestParticipant(participants: Array<{name: string, email?: string}>) {
+  if (!participants || participants.length === 0) return null;
+  
+  // Filter out likely company/host emails
+  const companyDomains = ['tradieva.com', 'gmail.com', 'outlook.com', 'hotmail.com'];
+  const externalParticipants = participants.filter(p => {
+    if (!p.email) return false;
+    const domain = p.email.split('@')[1]?.toLowerCase();
+    return domain && !companyDomains.includes(domain);
+  });
+  
+  // Return first external participant, or first participant if none found
+  return externalParticipants.length > 0 ? externalParticipants[0] : participants[0];
+}
+
+// Helper function to extract website from GHL contact
+function extractWebsiteFromGHLContact(ghlContact: any) {
+  if (!ghlContact) return '';
+  
+  // Check custom fields for website
+  if (ghlContact.customFields) {
+    const websiteFields = ['website', 'companyWebsite', 'url', 'domain'];
+    for (const field of websiteFields) {
+      if (ghlContact.customFields[field]) {
+        return ghlContact.customFields[field];
+      }
+    }
+  }
+  
+  // Derive from company name if available
+  if (ghlContact.companyName) {
+    const cleanName = ghlContact.companyName.toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/\s+/g, '');
+    return `https://www.${cleanName}.com.au`;
+  }
+  
+  return '';
+}
+
+// Helper function to extract industry from GHL contact
+function extractIndustryFromGHLContact(ghlContact: any) {
+  if (!ghlContact) return '';
+  
+  // Check custom fields for industry information
+  if (ghlContact.customFields) {
+    const industryFields = ['industry', 'businessType', 'sector', 'category'];
+    for (const field of industryFields) {
+      if (ghlContact.customFields[field]) {
+        return mapToTradieIndustry(ghlContact.customFields[field]);
+      }
+    }
+  }
+  
+  // Extract from tags if available
+  if (ghlContact.tags && Array.isArray(ghlContact.tags)) {
+    for (const tag of ghlContact.tags) {
+      const mappedIndustry = mapToTradieIndustry(tag);
+      if (mappedIndustry) return mappedIndustry;
+    }
+  }
+  
+  return '';
+}
+
+// Helper function to detect industry from analysis data
+function detectIndustryFromAnalysis(analysis: any) {
+  if (!analysis) return '';
+  
+  // Check for industry clues in company values and challenges
+  const textToAnalyze = [
+    ...(analysis.companyValues?.values || []),
+    ...(analysis.currentChallenges?.challenges || []),
+    ...(analysis.companyValues?.keyQuotes || []),
+    ...(analysis.currentChallenges?.keyQuotes || [])
+  ].join(' ').toLowerCase();
+  
+  // Define industry keywords mapping
+  const industryKeywords = {
+    'Plumbing & Gas': ['plumbing', 'plumber', 'gas', 'pipes', 'drainage', 'water'],
+    'Electrical & Solar': ['electrical', 'electrician', 'solar', 'power', 'wiring', 'electricity'],
+    'Building & Construction': ['building', 'construction', 'builder', 'renovation', 'development'],
+    'Carpentry & Joinery': ['carpentry', 'carpenter', 'joinery', 'timber', 'wood', 'cabinet'],
+    'Painting & Decorating': ['painting', 'painter', 'decorating', 'colour', 'interior'],
+    'Roofing & Guttering': ['roofing', 'roof', 'guttering', 'gutter', 'tiles'],
+    'Landscaping & Gardening': ['landscaping', 'gardening', 'garden', 'lawn', 'plants'],
+    'Pool & Spa Services': ['pool', 'spa', 'swimming', 'filtration', 'chlorine'],
+    'Air Conditioning & Heating': ['aircon', 'heating', 'cooling', 'hvac', 'temperature'],
+    'Pest Control': ['pest', 'termite', 'bug', 'insect', 'exterminate'],
+    'Security Systems': ['security', 'alarm', 'cctv', 'surveillance', 'monitoring'],
+    'Fencing & Gates': ['fencing', 'fence', 'gate', 'boundary', 'barrier'],
+    'Concreting & Paving': ['concrete', 'paving', 'driveway', 'slab', 'cement'],
+    'Cleaning Services': ['cleaning', 'cleaner', 'sanitize', 'maintenance'],
+    'Handyman Services': ['handyman', 'maintenance', 'repairs', 'fix', 'odd jobs']
+  };
+  
+  // Find industry with most keyword matches
+  let bestMatch = '';
+  let maxMatches = 0;
+  
+  for (const [industry, keywords] of Object.entries(industryKeywords)) {
+    const matches = keywords.filter(keyword => textToAnalyze.includes(keyword)).length;
+    if (matches > maxMatches) {
+      maxMatches = matches;
+      bestMatch = industry;
+    }
+  }
+  
+  return maxMatches > 0 ? bestMatch : '';
+}
+
+// Helper function to map various industry strings to our predefined categories
+function mapToTradieIndustry(industryString: string) {
+  if (!industryString) return '';
+  
+  const normalized = industryString.toLowerCase();
+  const tradieIndustries = [
+    'Plumbing & Gas', 'Electrical & Solar', 'Building & Construction', 'Carpentry & Joinery',
+    'Painting & Decorating', 'Roofing & Guttering', 'Tiling & Flooring', 'Landscaping & Gardening',
+    'Pool & Spa Services', 'Air Conditioning & Heating', 'Pest Control', 'Security Systems',
+    'Fencing & Gates', 'Concreting & Paving', 'Demolition & Excavation', 'Cleaning Services',
+    'Handyman Services', 'Glass & Glazing', 'Bathroom & Kitchen', 'Flooring Specialists'
+  ];
+  
+  // Direct match
+  for (const industry of tradieIndustries) {
+    if (normalized.includes(industry.toLowerCase())) {
+      return industry;
+    }
+  }
+  
+  // Keyword-based mapping
+  const mappings = {
+    'plumb': 'Plumbing & Gas',
+    'electric': 'Electrical & Solar',
+    'solar': 'Electrical & Solar',
+    'build': 'Building & Construction',
+    'construct': 'Building & Construction',
+    'paint': 'Painting & Decorating',
+    'roof': 'Roofing & Guttering',
+    'landscape': 'Landscaping & Gardening',
+    'garden': 'Landscaping & Gardening',
+    'pool': 'Pool & Spa Services',
+    'aircon': 'Air Conditioning & Heating',
+    'heating': 'Air Conditioning & Heating',
+    'pest': 'Pest Control',
+    'security': 'Security Systems',
+    'fence': 'Fencing & Gates',
+    'concrete': 'Concreting & Paving',
+    'clean': 'Cleaning Services',
+    'handyman': 'Handyman Services'
+  };
+  
+  for (const [keyword, industry] of Object.entries(mappings)) {
+    if (normalized.includes(keyword)) {
+      return industry;
+    }
+  }
+  
+  return '';
+}
+
 export default function SharedAnalysisPage() {
   const { token } = useParams<{ token: string }>();
   const queryClient = useQueryClient();
@@ -381,20 +544,55 @@ export default function SharedAnalysisPage() {
   });
 
   // ALL USEEFFECT HOOKS MUST BE DECLARED HERE AFTER OTHER HOOKS
-  // Initialize contact form with data from meeting participants
+  // Enhanced contact form data pre-population with GHL integration
   useEffect(() => {
     if (sharedData && !contactFormData.fullName) {
-      const { meeting } = sharedData as SharedAnalysisData;
+      const data = sharedData as SharedAnalysisData & { ghlContact?: any };
+      const meeting = data.meeting;
+      const ghlContact = data.ghlContact;
       
-      // Get the first participant that's not the host
-      const participant = meeting.participants?.[0];
-      
-      if (participant) {
-        setContactFormData(prev => ({
-          ...prev,
-          fullName: participant.name || '',
-          email: participant.email || '',
-        }));
+      let contactData = {
+        firstName: '',
+        lastName: '',
+        fullName: '',
+        email: '',
+        mobile: '',
+        companyWebsite: '',
+        industry: ''
+      };
+
+      // Priority 1: Use GHL contact data if available (most accurate)
+      if (ghlContact) {
+        console.log('🎯 Using GHL contact data for pre-population:', ghlContact);
+        contactData = {
+          firstName: ghlContact.firstName || '',
+          lastName: ghlContact.lastName || '',
+          fullName: `${ghlContact.firstName || ''} ${ghlContact.lastName || ''}`.trim(),
+          email: ghlContact.email || '',
+          mobile: ghlContact.phone || '',
+          companyWebsite: extractWebsiteFromGHLContact(ghlContact),
+          industry: extractIndustryFromGHLContact(ghlContact) || detectIndustryFromAnalysis(data.analysis)
+        };
+      } else {
+        // Priority 2: Fallback to smart participant selection
+        const bestParticipant = selectBestParticipant(meeting.participants);
+        if (bestParticipant) {
+          console.log('📧 Using meeting participant data for pre-population:', bestParticipant);
+          const nameParts = bestParticipant.name?.split(' ') || [];
+          contactData = {
+            firstName: nameParts[0] || '',
+            lastName: nameParts.slice(1).join(' ') || '',
+            fullName: bestParticipant.name || '',
+            email: bestParticipant.email || '',
+            mobile: '',
+            companyWebsite: '',
+            industry: detectIndustryFromAnalysis(data.analysis)
+          };
+        }
+      }
+
+      if (contactData.fullName || contactData.email) {
+        setContactFormData(prev => ({ ...prev, ...contactData }));
       }
     }
   }, [sharedData, contactFormData.fullName]);
@@ -726,17 +924,17 @@ export default function SharedAnalysisPage() {
                     <Target className="w-5 h-5 text-red-600 dark:text-red-400" />
                     Current Challenges
                   </span>
-                  <ConfidenceScore score={analysisToDisplay?.challengesConfidence || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.currentChallenges?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <EditableList
-                  items={analysisToDisplay?.currentChallenges || []}
+                  items={analysisToDisplay?.currentChallenges?.challenges || []}
                   onUpdate={(newItems) => updateAnalysisSection('currentChallenges', newItems)}
                   color="red"
                   isEditing={editingSection === 'currentChallenges'}
                 />
-                <KeyQuotes quotes={analysisToDisplay?.challengeQuotes || []} />
+                <KeyQuotes quotes={analysisToDisplay?.currentChallenges?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -748,17 +946,17 @@ export default function SharedAnalysisPage() {
                     <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
                     Company Values & Culture
                   </span>
-                  <ConfidenceScore score={analysisToDisplay?.valuesConfidence || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.companyValues?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <EditableList
-                  items={analysisToDisplay?.companyValues || []}
+                  items={analysisToDisplay?.companyValues?.values || []}
                   onUpdate={(newItems) => updateAnalysisSection('companyValues', newItems)}
                   color="green"
                   isEditing={editingSection === 'companyValues'}
                 />
-                <KeyQuotes quotes={analysisToDisplay?.valueQuotes || []} />
+                <KeyQuotes quotes={analysisToDisplay?.companyValues?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -770,17 +968,17 @@ export default function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                     Role Specifications
                   </span>
-                  <ConfidenceScore score={analysisToDisplay?.roleConfidence || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.roleSpecifications?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <EditableList
-                  items={analysisToDisplay?.roleSpecifications || []}
+                  items={analysisToDisplay?.roleSpecifications?.coreOutcomes || []}
                   onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
                   color="blue"
                   isEditing={editingSection === 'roleSpecifications'}
                 />
-                <KeyQuotes quotes={analysisToDisplay?.roleQuotes || []} />
+                <KeyQuotes quotes={analysisToDisplay?.roleSpecifications?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -792,17 +990,17 @@ export default function SharedAnalysisPage() {
                     <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                     Job Description
                   </span>
-                  <ConfidenceScore score={analysisToDisplay?.jobDescConfidence || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.jobDescription?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <EditableList
-                  items={analysisToDisplay?.jobDescription || []}
+                  items={analysisToDisplay?.jobDescription?.primaryResponsibilities || []}
                   onUpdate={(newItems) => updateAnalysisSection('jobDescription', newItems)}
                   color="purple"
                   isEditing={editingSection === 'jobDescription'}
                 />
-                <KeyQuotes quotes={analysisToDisplay?.jobDescQuotes || []} />
+                <KeyQuotes quotes={analysisToDisplay?.jobDescription?.keyQuotes || []} />
               </CardContent>
             </Card>
 
@@ -814,17 +1012,17 @@ export default function SharedAnalysisPage() {
                     <User className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                     Talent Profile
                   </span>
-                  <ConfidenceScore score={analysisToDisplay?.talentConfidence || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.talentProfile?.confidenceScore || 0} />
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <EditableList
-                  items={analysisToDisplay?.talentProfile || []}
+                  items={analysisToDisplay?.talentProfile?.personalityTraits || []}
                   onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
                   color="orange"
                   isEditing={editingSection === 'talentProfile'}
                 />
-                <KeyQuotes quotes={analysisToDisplay?.talentQuotes || []} />
+                <KeyQuotes quotes={analysisToDisplay?.talentProfile?.keyQuotes || []} />
               </CardContent>
             </Card>
 
