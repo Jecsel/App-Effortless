@@ -291,154 +291,88 @@ export default function SharedAnalysisPage() {
             {/* Current Challenges */}
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 bg-red-500 rounded-full" />
-                  Current Challenges
-                </h4>
+                <h4 className="font-medium text-gray-900 dark:text-white">Current Challenges</h4>
                 <ConfidenceScore score={displayAnalysis.currentChallenges?.confidenceScore || 0} />
               </div>
-              <ul className="space-y-2">
+              <div className="space-y-2">
                 {(displayAnalysis.currentChallenges?.challenges || []).map((challenge: string, index: number) => (
-                  <li key={index} className="flex items-start gap-2 text-sm">
-                    <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                    <span className="text-gray-700 dark:text-gray-300">{challenge}</span>
-                  </li>
-                ))}
-              </ul>
-              {displayAnalysis.currentChallenges?.keyQuotes && displayAnalysis.currentChallenges.keyQuotes.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <h5 className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Key Quotes:</h5>
-                  <div className="space-y-1">
-                    {displayAnalysis.currentChallenges.keyQuotes.map((quote: string, index: number) => (
-                      <p key={index} className="text-xs italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded">
-                        "{quote}"
-                      </p>
-                    ))}
+                  <div key={index} className="flex items-start gap-2">
+                    <span className="text-red-500 mt-1">•</span>
+                    <span className="text-sm text-gray-700 dark:text-gray-300">{challenge}</span>
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
 
             {/* Company Values */}
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 bg-blue-500 rounded-full" />
-                  Company Values
-                </h4>
+                <h4 className="font-medium text-gray-900 dark:text-white">Company Values</h4>
                 <ConfidenceScore score={displayAnalysis.companyValues?.confidenceScore || 0} />
               </div>
-              <ul className="space-y-2">
+              <div className="space-y-2">
                 {(displayAnalysis.companyValues?.values || []).map((value: string, index: number) => (
-                  <li key={index} className="flex items-start gap-2 text-sm">
-                    <span className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0" />
-                    <span className="text-gray-700 dark:text-gray-300">{value}</span>
-                  </li>
-                ))}
-              </ul>
-              {displayAnalysis.companyValues?.keyQuotes && displayAnalysis.companyValues.keyQuotes.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <h5 className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Key Quotes:</h5>
-                  <div className="space-y-1">
-                    {displayAnalysis.companyValues.keyQuotes.map((quote: string, index: number) => (
-                      <p key={index} className="text-xs italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded">
-                        "{quote}"
-                      </p>
-                    ))}
+                  <div key={index} className="flex items-start gap-2">
+                    <span className="text-blue-500 mt-1">•</span>
+                    <span className="text-sm text-gray-700 dark:text-gray-300">{value}</span>
                   </div>
-                </div>
-              )}
+                ))}
+              </div>
             </div>
 
             {/* Role Specifications */}
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 bg-green-500 rounded-full" />
-                  Role Specifications
-                </h4>
+                <h4 className="font-medium text-gray-900 dark:text-white">Role Specifications</h4>
                 <ConfidenceScore score={displayAnalysis.roleSpecifications?.confidenceScore || 0} />
               </div>
               <div className="text-sm space-y-3">
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Core Outcomes:</span>
-                  <div className="mt-1">
-                    <ul className="space-y-1">
-                      {(displayAnalysis.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-gray-600 dark:text-gray-400 text-xs">{outcome}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="mt-1 space-y-2">
+                    {(displayAnalysis.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="text-green-500 mt-1">•</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">{outcome}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">KPIs:</span>
-                  <div className="mt-1">
-                    <ul className="space-y-1">
-                      {(displayAnalysis.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-gray-600 dark:text-gray-400 text-xs">{kpi}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-              {displayAnalysis.roleSpecifications?.keyQuotes && displayAnalysis.roleSpecifications.keyQuotes.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <h5 className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Key Quotes:</h5>
-                  <div className="space-y-1">
-                    {displayAnalysis.roleSpecifications.keyQuotes.map((quote: string, index: number) => (
-                      <p key={index} className="text-xs italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded">
-                        "{quote}"
-                      </p>
+                  <div className="mt-1 space-y-2">
+                    {(displayAnalysis.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="text-purple-500 mt-1">•</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">{kpi}</span>
+                      </div>
                     ))}
                   </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {/* Talent Profile */}
             <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
               <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                  <span className="w-2 h-2 bg-green-500 rounded-full" />
-                  Talent Profile
-                </h4>
+                <h4 className="font-medium text-gray-900 dark:text-white">Talent Profile</h4>
                 <ConfidenceScore score={displayAnalysis.talentProfile?.confidenceScore || 0} />
               </div>
               <div className="text-sm space-y-3">
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Technical Skills:</span>
-                  <div className="mt-1">
-                    <ul className="space-y-1">
-                      {(displayAnalysis.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-gray-600 dark:text-gray-400 text-xs">
-                            {typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-              {displayAnalysis.talentProfile?.keyQuotes && displayAnalysis.talentProfile.keyQuotes.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <h5 className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Key Quotes:</h5>
-                  <div className="space-y-1">
-                    {displayAnalysis.talentProfile.keyQuotes.map((quote: string, index: number) => (
-                      <p key={index} className="text-xs italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-2 rounded">
-                        "{quote}"
-                      </p>
+                  <div className="mt-1 space-y-2">
+                    {(displayAnalysis.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="text-green-500 mt-1">•</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                          {typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill}
+                        </span>
+                      </div>
                     ))}
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           </div>
 
@@ -473,38 +407,38 @@ export default function SharedAnalysisPage() {
 
                 <div>
                   <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Primary Responsibilities:</h4>
-                  <ul className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                  <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
                     {(displayAnalysis.jobDescription?.primaryResponsibilities || []).map((responsibility: string, index: number) => (
-                      <li key={index} className="flex items-start gap-2">
-                        <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
+                      <div key={index} className="flex items-start gap-2">
+                        <span className="text-green-500 mt-1">•</span>
                         <span className="text-sm text-gray-600 dark:text-gray-300">{responsibility}</span>
-                      </li>
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Required Qualifications:</h4>
-                    <ul className="space-y-1 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                    <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
                       {(displayAnalysis.jobDescription?.requiredQualifications || []).map((qual: string, index: number) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-green-600 rounded-full mt-2 flex-shrink-0" />
+                        <div key={index} className="flex items-start gap-2">
+                          <span className="text-green-600 mt-1">•</span>
                           <span className="text-sm text-gray-600 dark:text-gray-300">{qual}</span>
-                        </li>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Preferred Qualifications:</h4>
-                    <ul className="space-y-1 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                    <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
                       {(displayAnalysis.jobDescription?.preferredQualifications || []).map((pref: string, index: number) => (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-green-400 rounded-full mt-2 flex-shrink-0" />
+                        <div key={index} className="flex items-start gap-2">
+                          <span className="text-green-400 mt-1">•</span>
                           <span className="text-sm text-gray-600 dark:text-gray-300">{pref}</span>
-                        </li>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 </div>
 
