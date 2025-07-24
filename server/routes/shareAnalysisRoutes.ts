@@ -406,21 +406,23 @@ Return your response as valid JSON in this exact format:
 {
   "jobDescription": {
     "primaryResponsibilities": ["responsibility 1", "responsibility 2", ...],
-    "confidenceScore": 0.85
+    "confidenceScore": 85
   },
   "talentProfile": {
     "personalityTraits": ["trait 1", "trait 2", ...],
-    "confidenceScore": 0.82
+    "confidenceScore": 82
   },
   "taskList": {
     "tasks": ["task 1", "task 2", ...],
-    "confidenceScore": 0.80
+    "confidenceScore": 80
   },
   "tools": {
     "recommendations": ["tool 1", "tool 2", ...],
-    "confidenceScore": 0.78
+    "confidenceScore": 78
   }
-}`
+}
+
+Note: Use confidence scores from 0-100 (not 0-1 decimals). Base scores on how well the confirmed inputs support each section.`
         }]
       })
     });
@@ -443,17 +445,31 @@ Return your response as valid JSON in this exact format:
       const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         analysisData = JSON.parse(jsonMatch[0]);
+        
+        // Convert confidence scores from 0-1 range to 0-100 percentage range
+        if (analysisData.jobDescription?.confidenceScore && analysisData.jobDescription.confidenceScore <= 1) {
+          analysisData.jobDescription.confidenceScore = Math.round(analysisData.jobDescription.confidenceScore * 100);
+        }
+        if (analysisData.talentProfile?.confidenceScore && analysisData.talentProfile.confidenceScore <= 1) {
+          analysisData.talentProfile.confidenceScore = Math.round(analysisData.talentProfile.confidenceScore * 100);
+        }
+        if (analysisData.taskList?.confidenceScore && analysisData.taskList.confidenceScore <= 1) {
+          analysisData.taskList.confidenceScore = Math.round(analysisData.taskList.confidenceScore * 100);
+        }
+        if (analysisData.tools?.confidenceScore && analysisData.tools.confidenceScore <= 1) {
+          analysisData.tools.confidenceScore = Math.round(analysisData.tools.confidenceScore * 100);
+        }
       } else {
         throw new Error('No valid JSON found in AI response');
       }
     } catch (parseError) {
       console.error('❌ Failed to parse AI response:', parseError);
-      // Fallback structure
+      // Fallback structure with proper percentage scores
       analysisData = {
-        jobDescription: { primaryResponsibilities: ['Analysis in progress...'], confidenceScore: 0.5 },
-        talentProfile: { personalityTraits: ['Analysis in progress...'], confidenceScore: 0.5 },
-        taskList: { tasks: ['Analysis in progress...'], confidenceScore: 0.5 },
-        tools: { recommendations: ['Analysis in progress...'], confidenceScore: 0.5 }
+        jobDescription: { primaryResponsibilities: ['Analysis in progress...'], confidenceScore: 50 },
+        talentProfile: { personalityTraits: ['Analysis in progress...'], confidenceScore: 50 },
+        taskList: { tasks: ['Analysis in progress...'], confidenceScore: 50 },
+        tools: { recommendations: ['Analysis in progress...'], confidenceScore: 50 }
       };
     }
 
