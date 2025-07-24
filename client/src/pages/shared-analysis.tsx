@@ -19,7 +19,7 @@ import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 import { ProgressSteps } from '@/components/progress-steps';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 // Contact form schema
 const contactFormSchema = z.object({
@@ -1498,12 +1498,15 @@ export default function SharedAnalysisPage() {
 
         {/* Thank You & Calendar Booking Modal */}
         <Dialog open={showThankYouModal} onOpenChange={setShowThankYouModal}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-green-600">
                 <CheckCircle className="w-6 h-6" />
                 Thank You for Completing the Analysis!
               </DialogTitle>
+              <DialogDescription>
+                Your TradieVA analysis is complete. Book a kick-off meeting to discuss your results and next steps.
+              </DialogDescription>
             </DialogHeader>
             
             <div className="space-y-6 py-4">
@@ -1536,37 +1539,25 @@ export default function SharedAnalysisPage() {
               {/* Calendar Booking Section */}
               <div className="border-t pt-6">
                 <h3 className="text-lg font-semibold mb-4 text-center">
-                  Book Your Follow-Up Strategy Call
+                  Book Your Kick-off Meeting
                 </h3>
                 <p className="text-gray-600 dark:text-gray-300 text-center mb-6">
                   Let's discuss your analysis results and create a personalized VA recruitment plan. 
-                  This 30-minute call will help us understand your specific needs and timeline.
+                  This meeting will help us understand your specific needs and timeline.
                 </p>
                 
-                {/* Calendar Booking Options */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <Button
-                    onClick={() => window.open('https://calendly.com/tradieva/strategy-call', '_blank')}
-                    className="h-auto p-4 bg-blue-600 hover:bg-blue-700"
-                  >
-                    <div className="text-center">
-                      <Calendar className="w-5 h-5 mx-auto mb-2" />
-                      <div className="font-medium">30-Min Strategy Call</div>
-                      <div className="text-sm opacity-90">Discuss your VA requirements</div>
-                    </div>
-                  </Button>
-                  
-                  <Button
-                    onClick={() => window.open('https://calendly.com/tradieva/deep-dive', '_blank')}
-                    variant="outline"
-                    className="h-auto p-4 border-blue-200 hover:bg-blue-50"
-                  >
-                    <div className="text-center">
-                      <Users className="w-5 h-5 mx-auto mb-2" />
-                      <div className="font-medium">60-Min Deep Dive</div>
-                      <div className="text-sm opacity-75">Comprehensive VA planning session</div>
-                    </div>
-                  </Button>
+                {/* Embedded GHL Calendar */}
+                <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6">
+                  <iframe
+                    src="https://api.leadconnectorhq.com/widget/booking/Tg8EPG2CVEMkQ1J0F3yf"
+                    style={{
+                      width: '100%',
+                      height: '600px',
+                      border: 'none',
+                      borderRadius: '8px'
+                    }}
+                    title="Book Your Kick-off Meeting"
+                  />
                 </div>
 
                 {/* Alternative Contact Methods */}
@@ -1609,12 +1600,16 @@ export default function SharedAnalysisPage() {
                 </Button>
                 
                 <Button
-                  onClick={() => window.open('https://calendly.com/tradieva/strategy-call', '_blank')}
+                  onClick={() => {
+                    const calendarElement = document.querySelector('iframe[title="Book Your Kick-off Meeting"]');
+                    if (calendarElement) {
+                      calendarElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                  }}
                   className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
                 >
                   <Calendar className="w-4 h-4" />
-                  Book Strategy Call
-                  <ExternalLink className="w-3 h-3" />
+                  Book Kick-off Meeting
                 </Button>
               </div>
             </div>
