@@ -124,7 +124,181 @@ function KeyQuotes({ quotes }: KeyQuotesProps) {
   );
 }
 
-// EditableList component for inline editing
+// EditableSection component for section-based editing with individual update buttons
+function EditableSection({ 
+  title,
+  items, 
+  onUpdate, 
+  color = "blue",
+  icon: Icon,
+  confidenceScore = 0,
+  sectionKey,
+  editingSection,
+  setEditingSection
+}: { 
+  title: string;
+  items: string[]; 
+  onUpdate: (items: string[]) => void; 
+  color?: string;
+  icon: React.ComponentType<any>;
+  confidenceScore?: number;
+  sectionKey: string;
+  editingSection: string | null;
+  setEditingSection: (section: string | null) => void;
+}) {
+  const [editedItems, setEditedItems] = useState<string[]>(items);
+  const isEditing = editingSection === sectionKey;
+
+  useEffect(() => {
+    setEditedItems(items);
+  }, [items]);
+
+  const handleEdit = () => {
+    setEditingSection(sectionKey);
+    setEditedItems(items);
+  };
+
+  const handleSave = () => {
+    onUpdate(editedItems);
+    setEditingSection(null);
+  };
+
+  const handleCancel = () => {
+    setEditedItems(items);
+    setEditingSection(null);
+  };
+
+  const addItem = () => {
+    setEditedItems(prev => [...prev, '']);
+  };
+
+  const removeItem = (index: number) => {
+    setEditedItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const updateItem = (index: number, value: string) => {
+    setEditedItems(prev => prev.map((item, i) => i === index ? value : item));
+  };
+
+  const colorClasses = {
+    red: { 
+      bg: 'bg-red-50 dark:bg-red-950/20', 
+      border: 'border-red-200 dark:border-red-800', 
+      text: 'text-red-700 dark:text-red-400',
+      icon: 'text-red-600 dark:text-red-400'
+    },
+    green: { 
+      bg: 'bg-green-50 dark:bg-green-950/20', 
+      border: 'border-green-200 dark:border-green-800', 
+      text: 'text-green-700 dark:text-green-400',
+      icon: 'text-green-600 dark:text-green-400'
+    },
+    blue: { 
+      bg: 'bg-blue-50 dark:bg-blue-950/20', 
+      border: 'border-blue-200 dark:border-blue-800', 
+      text: 'text-blue-700 dark:text-blue-400',
+      icon: 'text-blue-600 dark:text-blue-400'
+    },
+    purple: { 
+      bg: 'bg-purple-50 dark:bg-purple-950/20', 
+      border: 'border-purple-200 dark:border-purple-800', 
+      text: 'text-purple-700 dark:text-purple-400',
+      icon: 'text-purple-600 dark:text-purple-400'
+    },
+    orange: { 
+      bg: 'bg-orange-50 dark:bg-orange-950/20', 
+      border: 'border-orange-200 dark:border-orange-800', 
+      text: 'text-orange-700 dark:text-orange-400',
+      icon: 'text-orange-600 dark:text-orange-400'
+    }
+  };
+
+  const classes = colorClasses[color as keyof typeof colorClasses];
+
+  return (
+    <Card className={`${classes.bg} ${classes.border} border shadow-sm`}>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center justify-between">
+          <span className="flex items-center gap-2">
+            <Icon className={`w-5 h-5 ${classes.icon}`} />
+            {title}
+          </span>
+          <div className="flex items-center gap-3">
+            <ConfidenceScore score={confidenceScore} />
+            {!isEditing && (
+              <Button
+                onClick={handleEdit}
+                variant="outline"
+                size="sm"
+                className="text-xs"
+              >
+                Update
+              </Button>
+            )}
+          </div>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {editedItems.map((item, index) => (
+            <div key={index} className={`p-3 rounded-lg border ${classes.border} ${classes.bg} flex items-center justify-between`}>
+              {isEditing ? (
+                <>
+                  <input
+                    type="text"
+                    value={item}
+                    onChange={(e) => updateItem(index, e.target.value)}
+                    className="flex-1 bg-transparent border-none outline-none text-sm font-medium text-gray-900 dark:text-gray-100"
+                    placeholder="Enter item..."
+                    autoFocus={index === editedItems.length - 1}
+                  />
+                  <button
+                    onClick={() => removeItem(index)}
+                    className="ml-2 text-red-500 hover:text-red-700"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <span className={`text-sm font-medium ${classes.text} flex items-center gap-2`}>• {item}</span>
+              )}
+            </div>
+          ))}
+          
+          {isEditing && (
+            <div className="flex gap-2 mt-4">
+              <Button
+                onClick={addItem}
+                variant="outline"
+                size="sm"
+                className="flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                Add Item
+              </Button>
+              <Button
+                onClick={handleSave}
+                size="sm"
+                className="bg-green-600 hover:bg-green-700 text-white"
+              >
+                Save
+              </Button>
+              <Button
+                onClick={handleCancel}
+                variant="outline"
+                size="sm"
+              >
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// Legacy EditableList component for backwards compatibility
 function EditableList({ 
   items, 
   onUpdate, 
@@ -915,114 +1089,74 @@ export default function SharedAnalysisPage() {
             </Card>
 
             {/* Current Challenges */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Target className="w-5 h-5 text-red-600 dark:text-red-400" />
-                    Current Challenges
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.currentChallenges?.confidenceScore || 0} />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditableList
-                  items={analysisToDisplay?.currentChallenges?.challenges || []}
-                  onUpdate={(newItems) => updateAnalysisSection('currentChallenges', newItems)}
-                  color="red"
-                  isEditing={editingSection === 'currentChallenges'}
-                />
-                <KeyQuotes quotes={analysisToDisplay?.currentChallenges?.keyQuotes || []} />
-              </CardContent>
-            </Card>
+            <EditableSection
+              title="Current Challenges"
+              items={analysisToDisplay?.currentChallenges?.challenges || []}
+              onUpdate={(newItems) => updateAnalysisSection('currentChallenges', newItems)}
+              color="red"
+              icon={Target}
+              confidenceScore={analysisToDisplay?.currentChallenges?.confidenceScore || 0}
+              sectionKey="currentChallenges"
+              editingSection={editingSection}
+              setEditingSection={setEditingSection}
+            />
+            <KeyQuotes quotes={analysisToDisplay?.currentChallenges?.keyQuotes || []} />
 
             {/* Company Values */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
-                    Company Values & Culture
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.companyValues?.confidenceScore || 0} />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditableList
-                  items={analysisToDisplay?.companyValues?.values || []}
-                  onUpdate={(newItems) => updateAnalysisSection('companyValues', newItems)}
-                  color="green"
-                  isEditing={editingSection === 'companyValues'}
-                />
-                <KeyQuotes quotes={analysisToDisplay?.companyValues?.keyQuotes || []} />
-              </CardContent>
-            </Card>
+            <EditableSection
+              title="Company Values & Culture"
+              items={analysisToDisplay?.companyValues?.values || []}
+              onUpdate={(newItems) => updateAnalysisSection('companyValues', newItems)}
+              color="green"
+              icon={Users}
+              confidenceScore={analysisToDisplay?.companyValues?.confidenceScore || 0}
+              sectionKey="companyValues"
+              editingSection={editingSection}
+              setEditingSection={setEditingSection}
+            />
+            <KeyQuotes quotes={analysisToDisplay?.companyValues?.keyQuotes || []} />
 
             {/* Role Specifications */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    Role Specifications
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.roleSpecifications?.confidenceScore || 0} />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditableList
-                  items={analysisToDisplay?.roleSpecifications?.coreOutcomes || []}
-                  onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
-                  color="blue"
-                  isEditing={editingSection === 'roleSpecifications'}
-                />
-                <KeyQuotes quotes={analysisToDisplay?.roleSpecifications?.keyQuotes || []} />
-              </CardContent>
-            </Card>
+            <EditableSection
+              title="Role Specifications"
+              items={analysisToDisplay?.roleSpecifications?.coreOutcomes || []}
+              onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
+              color="blue"
+              icon={FileText}
+              confidenceScore={analysisToDisplay?.roleSpecifications?.confidenceScore || 0}
+              sectionKey="roleSpecifications"
+              editingSection={editingSection}
+              setEditingSection={setEditingSection}
+            />
+            <KeyQuotes quotes={analysisToDisplay?.roleSpecifications?.keyQuotes || []} />
 
             {/* Job Description */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                    Job Description
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.jobDescription?.confidenceScore || 0} />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditableList
-                  items={analysisToDisplay?.jobDescription?.primaryResponsibilities || []}
-                  onUpdate={(newItems) => updateAnalysisSection('jobDescription', newItems)}
-                  color="purple"
-                  isEditing={editingSection === 'jobDescription'}
-                />
-                <KeyQuotes quotes={analysisToDisplay?.jobDescription?.keyQuotes || []} />
-              </CardContent>
-            </Card>
+            <EditableSection
+              title="Job Description"
+              items={analysisToDisplay?.jobDescription?.primaryResponsibilities || []}
+              onUpdate={(newItems) => updateAnalysisSection('jobDescription', newItems)}
+              color="purple"
+              icon={FileText}
+              confidenceScore={analysisToDisplay?.jobDescription?.confidenceScore || 0}
+              sectionKey="jobDescription"
+              editingSection={editingSection}
+              setEditingSection={setEditingSection}
+            />
+            <KeyQuotes quotes={analysisToDisplay?.jobDescription?.keyQuotes || []} />
 
             {/* Talent Profile */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <User className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-                    Talent Profile
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.talentProfile?.confidenceScore || 0} />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <EditableList
-                  items={analysisToDisplay?.talentProfile?.personalityTraits || []}
-                  onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
-                  color="orange"
-                  isEditing={editingSection === 'talentProfile'}
-                />
-                <KeyQuotes quotes={analysisToDisplay?.talentProfile?.keyQuotes || []} />
-              </CardContent>
-            </Card>
+            <EditableSection
+              title="Talent Profile"
+              items={analysisToDisplay?.talentProfile?.personalityTraits || []}
+              onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
+              color="orange"
+              icon={User}
+              confidenceScore={analysisToDisplay?.talentProfile?.confidenceScore || 0}
+              sectionKey="talentProfile"
+              editingSection={editingSection}
+              setEditingSection={setEditingSection}
+            />
+            <KeyQuotes quotes={analysisToDisplay?.talentProfile?.keyQuotes || []} />
 
             {/* Actions */}
             <div className="flex justify-center gap-4 pt-6">
