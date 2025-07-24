@@ -815,8 +815,9 @@ export default function SharedAnalysisPage() {
   }, [sharedData, currentAnalysis]);
 
   const progressSteps = [
-    'Welcome & Confirmation',
-    'Analysis Review', 
+    'Contact Details',
+    'Overview',
+    'Analysis Review',
     'Final Confirmation'
   ];
 
@@ -1131,6 +1132,91 @@ export default function SharedAnalysisPage() {
       
       case 2:
         return (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
+            <div className="max-w-2xl mx-auto text-center">
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                Ready for Analysis Review
+              </h2>
+              
+              <div className="space-y-6">
+                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-6">
+                  <Eye className="w-12 h-12 text-blue-500 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-200 mb-2">
+                    Analysis Complete
+                  </h3>
+                  <p className="text-blue-700 dark:text-blue-300">
+                    Your sales call has been analyzed across 5 key areas. Review and edit the insights before final confirmation.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Target className="w-4 h-4 text-red-500" />
+                      <span className="font-medium text-gray-900 dark:text-white">Current Challenges</span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Business obstacles and pain points</p>
+                  </div>
+                  
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Users className="w-4 h-4 text-green-500" />
+                      <span className="font-medium text-gray-900 dark:text-white">Company Values</span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Core principles and culture</p>
+                  </div>
+                  
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <FileText className="w-4 h-4 text-blue-500" />
+                      <span className="font-medium text-gray-900 dark:text-white">Role Specifications</span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Key requirements and outcomes</p>
+                  </div>
+                  
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <FileText className="w-4 h-4 text-purple-500" />
+                      <span className="font-medium text-gray-900 dark:text-white">Job Description</span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Responsibilities and duties</p>
+                  </div>
+                  
+                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 md:col-span-2">
+                    <div className="flex items-center gap-2 mb-2">
+                      <User className="w-4 h-4 text-orange-500" />
+                      <span className="font-medium text-gray-900 dark:text-white">Talent Profile</span>
+                    </div>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Personality traits and characteristics</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Step 2 Navigation */}
+              <div className="flex justify-between items-center pt-8 border-t">
+                <Button
+                  onClick={() => setProgressStep(1)}
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  ← Back to Contact Details
+                </Button>
+                
+                <Button
+                  onClick={() => setProgressStep(3)}
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  Review Analysis →
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
           <div className="space-y-6">
             {/* Overall Confidence */}
             <Card className="bg-white dark:bg-gray-800 shadow-sm">
@@ -1225,22 +1311,20 @@ export default function SharedAnalysisPage() {
               </div>
             </div>
 
-
-
-            {/* Step 2 Navigation */}
+            {/* Step 3 Navigation */}
             <div className="flex justify-between items-center pt-8 border-t">
               <Button
-                onClick={() => setProgressStep(1)}
+                onClick={() => setProgressStep(2)}
                 variant="outline"
                 size="lg"
                 className="flex items-center gap-2"
               >
-                ← Back to Welcome
+                ← Back to Overview
               </Button>
               
               <div className="flex gap-4">
                 <Button
-                  onClick={() => reAnalyzeMutation.mutate()}
+                  onClick={handleAnalyseAgain}
                   disabled={reAnalyzeMutation.isPending}
                   variant="outline"
                   size="lg"
@@ -1251,7 +1335,7 @@ export default function SharedAnalysisPage() {
                 </Button>
                 
                 <Button
-                  onClick={() => setProgressStep(3)}
+                  onClick={() => setProgressStep(4)}
                   size="lg"
                   className="flex items-center gap-2"
                 >
@@ -1262,7 +1346,7 @@ export default function SharedAnalysisPage() {
           </div>
         );
       
-      case 3:
+      case 4:
         return (
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
             <div className="max-w-2xl mx-auto text-center">
@@ -1294,7 +1378,7 @@ export default function SharedAnalysisPage() {
               {/* Navigation */}
               <div className="flex justify-between items-center pt-8 border-t">
                 <Button
-                  onClick={() => setProgressStep(2)}
+                  onClick={() => setProgressStep(3)}
                   variant="outline"
                   size="lg"
                   className="flex items-center gap-2"
@@ -1327,7 +1411,7 @@ export default function SharedAnalysisPage() {
         {/* Progress Steps */}
         <ProgressSteps 
           currentStep={progressStep}
-          totalSteps={3}
+          totalSteps={4}
           steps={progressSteps}
         />
         
