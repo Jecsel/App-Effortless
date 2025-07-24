@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -166,12 +166,30 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesFilter = filter === "all" || meeting.status === filter;
       
-      // Meeting type filter logic
+      // Meeting type filter logic with more comprehensive matching
       let matchesMeetingType = true;
       if (meetingTypeFilter === "tradieva") {
-        matchesMeetingType = meeting.title.toLowerCase().includes('tradieva strategy session');
+        matchesMeetingType = meeting.title.toLowerCase().includes('tradieva');
+      } else if (meetingTypeFilter === "strategy") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('strategy') && 
+                           !meeting.title.toLowerCase().includes('tradieva');
+      } else if (meetingTypeFilter === "discovery") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('discovery');
+      } else if (meetingTypeFilter === "follow-up") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('follow-up') || 
+                           meeting.title.toLowerCase().includes('followup');
+      } else if (meetingTypeFilter === "kickoff") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('kickoff') || 
+                           meeting.title.toLowerCase().includes('kick-off');
       } else if (meetingTypeFilter === "other") {
-        matchesMeetingType = !meeting.title.toLowerCase().includes('tradieva strategy session');
+        const title = meeting.title.toLowerCase();
+        matchesMeetingType = !title.includes('tradieva') && 
+                           !title.includes('strategy') && 
+                           !title.includes('discovery') && 
+                           !title.includes('follow-up') && 
+                           !title.includes('followup') && 
+                           !title.includes('kickoff') && 
+                           !title.includes('kick-off');
       }
       
       return matchesSearch && matchesFilter && matchesMeetingType;
@@ -235,13 +253,53 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           </Select>
 
           <Select value={meetingTypeFilter} onValueChange={setMeetingTypeFilter}>
-            <SelectTrigger className="w-full sm:w-36">
+            <SelectTrigger className="w-full sm:w-52">
+              <Video className="h-4 w-4 mr-2" />
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="tradieva">TradieVA Sessions</SelectItem>
-              <SelectItem value="other">Other Meetings</SelectItem>
+              <SelectItem value="all">
+                <div className="flex items-center">
+                  <Check className="h-4 w-4 mr-2 text-green-600" />
+                  All Types
+                </div>
+              </SelectItem>
+              <SelectItem value="tradieva">
+                <div className="flex items-center">
+                  <Tag className="h-4 w-4 mr-2 text-blue-600" />
+                  TradieVA Sessions
+                </div>
+              </SelectItem>
+              <SelectItem value="strategy">
+                <div className="flex items-center">
+                  <Building2 className="h-4 w-4 mr-2 text-purple-600" />
+                  Strategy Sessions
+                </div>
+              </SelectItem>
+              <SelectItem value="discovery">
+                <div className="flex items-center">
+                  <Search className="h-4 w-4 mr-2 text-green-600" />
+                  Discovery Calls
+                </div>
+              </SelectItem>
+              <SelectItem value="follow-up">
+                <div className="flex items-center">
+                  <Phone className="h-4 w-4 mr-2 text-orange-600" />
+                  Follow-up Calls
+                </div>
+              </SelectItem>
+              <SelectItem value="kickoff">
+                <div className="flex items-center">
+                  <Video className="h-4 w-4 mr-2 text-red-600" />
+                  Kickoff Meetings
+                </div>
+              </SelectItem>
+              <SelectItem value="other">
+                <div className="flex items-center">
+                  <Filter className="h-4 w-4 mr-2 text-gray-600" />
+                  Other Types
+                </div>
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
