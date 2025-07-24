@@ -110,7 +110,7 @@ function KeyQuotes({ quotes }: { quotes: string[] }) {
   );
 }
 
-export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTranscript = false }: SalesAnalysisModalProps) {
+export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTranscript = false, onClose }: SalesAnalysisModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
