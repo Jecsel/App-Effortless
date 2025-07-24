@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Calendar,
@@ -21,7 +22,17 @@ import {
   Download,
   Hash,
   RefreshCw,
-  FileText
+  FileText,
+  Search,
+  SkipBack,
+  SkipForward,
+  Play,
+  Pause,
+  Target,
+  Zap,
+  ArrowUp,
+  ArrowDown,
+  MapPin
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
@@ -50,12 +61,133 @@ export default function MeetingDetailsTranscriptModal({
   onClose 
 }: MeetingDetailsTranscriptModalProps) {
   const [activeTab, setActiveTab] = useState("details");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [contextSections, setContextSections] = useState<{
+    start: number;
+    key_moments: number[];
+    speaker_changes: number[];
+    questions: number[];
+    decisions: number[];
+    end: number;
+  } | null>(null);
+  
+  // Refs for scrolling
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const entryRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  // AI-powered context detection
+  const detectContextSections = useCallback((transcript: Transcript) => {
+    if (!transcript?.content?.length) return;
+    
+    const content = transcript.content;
+    const sections = {
+      start: 0,
+      key_moments: [] as number[],
+      speaker_changes: [] as number[],
+      questions: [] as number[],
+      decisions: [] as number[],
+      end: Math.max(0, content.length - 1)
+    };
+
+    let lastSpeaker = '';
+    
+    content.forEach((entry, index) => {
+      const text = entry.text.toLowerCase();
+      
+      // Detect speaker changes
+      if (entry.speaker !== lastSpeaker && lastSpeaker !== '') {
+        sections.speaker_changes.push(index);
+      }
+      lastSpeaker = entry.speaker;
+      
+      // Detect questions
+      if (text.includes('?') || text.match(/\b(what|how|why|when|where|who|can you|could you|would you)\b/)) {
+        sections.questions.push(index);
+      }
+      
+      // Detect decisions/agreements
+      if (text.match(/\b(decided|agreed|let's go|sounds good|perfect|great|that works|yes|absolutely|deal)\b/)) {
+        sections.decisions.push(index);
+      }
+      
+      // Detect key moments (pricing, timeline, next steps)
+      if (text.match(/\b(price|cost|budget|timeline|deadline|next step|follow up|action item|contract|proposal)\b/)) {
+        sections.key_moments.push(index);
+      }
+    });
+    
+    setContextSections(sections);
+  }, []);
+
+  // Search functionality
+  const searchResults = useCallback(() => {
+    if (!searchTerm || !transcript?.content) return [];
+    
+    return transcript.content
+      .map((entry, index) => ({
+        index,
+        entry,
+        relevance: entry.text.toLowerCase().includes(searchTerm.toLowerCase()) ? 1 : 0
+      }))
+      .filter(result => result.relevance > 0)
+      .map(result => result.index);
+  }, [searchTerm, transcript]);
+
+  // Scroll to specific entry
+  const scrollToEntry = useCallback((index: number) => {
+    if (entryRefs.current[index] && scrollContainerRef.current) {
+      entryRefs.current[index]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+      setHighlightedIndex(index);
+      
+      // Auto-remove highlight after 3 seconds
+      setTimeout(() => setHighlightedIndex(-1), 3000);
+    }
+  }, []);
+
+  // Navigation functions
+  const jumpToStart = () => scrollToEntry(0);
+  const jumpToEnd = () => scrollToEntry(Math.max(0, (transcript?.content?.length || 1) - 1));
+  const jumpToNextSpeakerChange = () => {
+    if (!contextSections?.speaker_changes.length) return;
+    const next = contextSections.speaker_changes.find(index => index > highlightedIndex);
+    if (next !== undefined) scrollToEntry(next);
+  };
+  const jumpToKeyMoment = () => {
+    if (!contextSections?.key_moments.length) return;
+    const next = contextSections.key_moments.find(index => index > highlightedIndex);
+    if (next !== undefined) scrollToEntry(next);
+  };
+  const jumpToQuestion = () => {
+    if (!contextSections?.questions.length) return;
+    const next = contextSections.questions.find(index => index > highlightedIndex);
+    if (next !== undefined) scrollToEntry(next);
+  };
+
+  // Search navigation
+  const searchMatches = searchResults();
+  const jumpToNextSearchResult = () => {
+    if (!searchMatches.length) return;
+    const currentIndex = searchMatches.findIndex(index => index > highlightedIndex);
+    const targetIndex = currentIndex >= 0 ? searchMatches[currentIndex] : searchMatches[0];
+    scrollToEntry(targetIndex);
+  };
 
   // Fetch transcript data
   const { data: transcript, isLoading: transcriptLoading, error: transcriptError } = useQuery<Transcript>({
     queryKey: ['/api/transcripts', meeting?.id],
     enabled: isOpen && !!meeting?.id,
   });
+
+  // Detect context sections when transcript loads
+  useEffect(() => {
+    if (transcript) {
+      detectContextSections(transcript);
+    }
+  }, [transcript, detectContextSections]);
 
   // Fetch GHL links for additional meeting context
   const { data: ghlLinks, isLoading: ghlLoading } = useQuery({
@@ -275,38 +407,160 @@ export default function MeetingDetailsTranscriptModal({
               </div>
             ) : (
               <>
-                {/* Transcript Header */}
-                <div className="flex items-center justify-between mb-4 p-3 bg-gray-50 rounded-lg flex-shrink-0">
-                  <div className="text-sm text-gray-600">
-                    <span className="font-medium">{transcript.content.length}</span> transcript entries
+                {/* Enhanced Transcript Header with Intelligent Navigation */}
+                <div className="space-y-3 mb-4 flex-shrink-0">
+                  {/* Top row - Info and Download */}
+                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="text-sm text-gray-600">
+                      <span className="font-medium">{transcript.content.length}</span> transcript entries
+                      {contextSections && (
+                        <span className="ml-2 text-xs">
+                          • {contextSections.key_moments.length} key moments 
+                          • {contextSections.questions.length} questions
+                        </span>
+                      )}
+                    </div>
+                    <Button variant="outline" size="sm" onClick={downloadTranscript}>
+                      <Download className="h-4 w-4 mr-1" />
+                      Download
+                    </Button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={downloadTranscript}>
-                    <Download className="h-4 w-4 mr-1" />
-                    Download
-                  </Button>
+
+                  {/* Search Bar */}
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <Input
+                        placeholder="Search transcript..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-10"
+                      />
+                    </div>
+                    {searchMatches.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={jumpToNextSearchResult}>
+                        <ArrowDown className="h-4 w-4 mr-1" />
+                        {searchMatches.length} matches
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Intelligent Navigation Controls */}
+                  <div className="flex flex-wrap gap-2 p-2 bg-blue-50 rounded-lg">
+                    <div className="text-xs font-medium text-blue-700 mb-1 w-full">Quick Navigate:</div>
+                    
+                    {/* Basic Navigation */}
+                    <Button variant="outline" size="sm" onClick={jumpToStart} className="text-xs h-8">
+                      <SkipBack className="h-3 w-3 mr-1" />
+                      Start
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={jumpToEnd} className="text-xs h-8">
+                      <SkipForward className="h-3 w-3 mr-1" />
+                      End
+                    </Button>
+
+                    {/* Smart Context Navigation */}
+                    {contextSections?.key_moments.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={jumpToKeyMoment} className="text-xs h-8">
+                        <Target className="h-3 w-3 mr-1" />
+                        Key Moment ({contextSections.key_moments.length})
+                      </Button>
+                    )}
+                    
+                    {contextSections?.questions.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={jumpToQuestion} className="text-xs h-8">
+                        <MessageSquare className="h-3 w-3 mr-1" />
+                        Question ({contextSections.questions.length})
+                      </Button>
+                    )}
+                    
+                    {contextSections?.speaker_changes.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={jumpToNextSpeakerChange} className="text-xs h-8">
+                        <Users className="h-3 w-3 mr-1" />
+                        Speaker Change ({contextSections.speaker_changes.length})
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
-                {/* Transcript Content - Simplified scrollable area */}
-                <div className="flex-1 overflow-y-auto min-h-0 pr-2">
+                {/* Transcript Content - Enhanced with highlighting and refs */}
+                <div ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0 pr-2">
                   <div className="space-y-4">
-                    {transcript.content.map((entry, index) => (
-                      <div key={index} className="flex space-x-4">
-                        <div className="flex-shrink-0">
-                          <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
-                            <span className="text-white text-xs font-medium">
-                              {getSpeakerInitials(entry.speaker)}
-                            </span>
+                    {transcript.content.map((entry, index) => {
+                      const isHighlighted = highlightedIndex === index;
+                      const isSearchMatch = searchMatches.includes(index);
+                      const isKeyMoment = contextSections?.key_moments.includes(index);
+                      const isQuestion = contextSections?.questions.includes(index);
+                      const isSpeakerChange = contextSections?.speaker_changes.includes(index);
+                      
+                      // Highlight search terms in text
+                      const highlightedText = searchTerm && isSearchMatch 
+                        ? entry.text.replace(
+                            new RegExp(`(${searchTerm})`, 'gi'),
+                            '<mark class="bg-yellow-200 px-1 rounded">$1</mark>'
+                          )
+                        : entry.text;
+
+                      return (
+                        <div 
+                          key={index} 
+                          ref={(el) => entryRefs.current[index] = el}
+                          className={`flex space-x-4 p-2 rounded-lg transition-all duration-300 ${
+                            isHighlighted 
+                              ? 'bg-blue-100 border-2 border-blue-300 shadow-lg' 
+                              : isSearchMatch 
+                                ? 'bg-yellow-50 border border-yellow-200'
+                                : isKeyMoment
+                                  ? 'bg-green-50 border-l-4 border-green-400'
+                                  : isQuestion
+                                    ? 'bg-purple-50 border-l-4 border-purple-400'  
+                                    : isSpeakerChange
+                                      ? 'bg-orange-50 border-l-4 border-orange-400'
+                                      : ''
+                          }`}
+                        >
+                          <div className="flex-shrink-0">
+                            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                              isHighlighted ? 'bg-blue-600' : 'bg-primary'
+                            }`}>
+                              <span className="text-white text-xs font-medium">
+                                {getSpeakerInitials(entry.speaker)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center space-x-2 mb-1">
+                              <span className="text-sm font-medium text-gray-900">{entry.speaker}</span>
+                              <span className="text-xs text-gray-500">{entry.timestamp}</span>
+                              
+                              {/* Context indicators */}
+                              {isKeyMoment && (
+                                <Badge variant="outline" className="text-xs bg-green-100 text-green-700">
+                                  <Target className="h-3 w-3 mr-1" />
+                                  Key
+                                </Badge>
+                              )}
+                              {isQuestion && (
+                                <Badge variant="outline" className="text-xs bg-purple-100 text-purple-700">
+                                  <MessageSquare className="h-3 w-3 mr-1" />
+                                  Question
+                                </Badge>
+                              )}
+                              {isSpeakerChange && (
+                                <Badge variant="outline" className="text-xs bg-orange-100 text-orange-700">
+                                  <Users className="h-3 w-3 mr-1" />
+                                  Speaker
+                                </Badge>
+                              )}
+                            </div>
+                            <p 
+                              className="text-sm text-gray-700 leading-relaxed"
+                              dangerouslySetInnerHTML={{ __html: highlightedText }}
+                            />
                           </div>
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-2 mb-1">
-                            <span className="text-sm font-medium text-gray-900">{entry.speaker}</span>
-                            <span className="text-xs text-gray-500">{entry.timestamp}</span>
-                          </div>
-                          <p className="text-sm text-gray-700 leading-relaxed">{entry.text}</p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </>
