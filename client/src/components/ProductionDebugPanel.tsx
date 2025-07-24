@@ -74,10 +74,16 @@ export function ProductionDebugPanel() {
   const fetchMetrics = async () => {
     try {
       const response = await fetch('/api/debug/metrics');
+      if (!response.ok) {
+        console.warn('Metrics endpoint error:', response.status);
+        setMetrics(null);
+        return;
+      }
       const data = await response.json();
       setMetrics(data);
     } catch (error) {
       console.error('Failed to fetch metrics:', error);
+      setMetrics(null);
     }
   };
 
@@ -286,7 +292,7 @@ export function ProductionDebugPanel() {
         </TabsContent>
 
         <TabsContent value="metrics" className="space-y-4">
-          {metrics && (
+          {metrics && metrics.system ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card>
                 <CardHeader>
@@ -295,15 +301,15 @@ export function ProductionDebugPanel() {
                 <CardContent className="space-y-2">
                   <div className="flex justify-between">
                     <span>Uptime:</span>
-                    <span>{formatUptime(metrics.system.uptime)}</span>
+                    <span>{formatUptime(metrics.system?.uptime || 0)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Memory Used:</span>
-                    <span>{formatMemory(metrics.system.memory.heapUsed)}</span>
+                    <span>{formatMemory(metrics.system?.memory?.heapUsed || 0)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Memory Total:</span>
-                    <span>{formatMemory(metrics.system.memory.heapTotal)}</span>
+                    <span>{formatMemory(metrics.system?.memory?.heapTotal || 0)}</span>
                   </div>
                 </CardContent>
               </Card>
@@ -315,19 +321,33 @@ export function ProductionDebugPanel() {
                 <CardContent className="space-y-2">
                   <div className="flex justify-between">
                     <span>Requests/min:</span>
-                    <span>{metrics.application.requestsPerMinute}</span>
+                    <span>{metrics.application?.requestsPerMinute || 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Avg Response Time:</span>
-                    <span>{Math.round(metrics.application.averageResponseTime)}ms</span>
+                    <span>{Math.round(metrics.application?.averageResponseTime || 0)}ms</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Error Rate:</span>
-                    <span>{metrics.application.errorRate.toFixed(1)}%</span>
+                    <span>{(metrics.application?.errorRate || 0).toFixed(1)}%</span>
                   </div>
                 </CardContent>
               </Card>
             </div>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>System Metrics</CardTitle>
+                <CardDescription>
+                  Metrics are currently unavailable
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-gray-600">
+                  System metrics endpoint is not responding. Basic monitoring is still available through logs and stats.
+                </p>
+              </CardContent>
+            </Card>
           )}
         </TabsContent>
 
