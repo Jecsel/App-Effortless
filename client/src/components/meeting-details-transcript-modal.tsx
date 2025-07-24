@@ -120,7 +120,7 @@ export default function MeetingDetailsTranscriptModal({
     setContextSections(sections);
   }, []);
 
-  // Search functionality
+  // Search functionality  
   const searchResults = useCallback(() => {
     if (!searchTerm || !transcript?.content) return [];
     
@@ -133,6 +133,9 @@ export default function MeetingDetailsTranscriptModal({
       .filter(result => result.relevance > 0)
       .map(result => result.index);
   }, [searchTerm, transcript]);
+
+  // Get search matches
+  const searchMatches = searchResults();
 
   // Scroll to specific entry
   const scrollToEntry = useCallback((index: number) => {
@@ -168,7 +171,6 @@ export default function MeetingDetailsTranscriptModal({
   };
 
   // Search navigation
-  const searchMatches = searchResults();
   const jumpToNextSearchResult = () => {
     if (!searchMatches.length) return;
     const currentIndex = searchMatches.findIndex(index => index > highlightedIndex);
@@ -484,7 +486,7 @@ export default function MeetingDetailsTranscriptModal({
                 </div>
 
                 {/* Transcript Content - Enhanced with highlighting and refs */}
-                <div ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0 pr-2">
+                <div ref={scrollContainerRef} className="flex-1 overflow-y-scroll min-h-0 pr-2 max-h-96">
                   <div className="space-y-4">
                     {transcript.content.map((entry, index) => {
                       const isHighlighted = highlightedIndex === index;
