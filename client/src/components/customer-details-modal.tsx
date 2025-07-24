@@ -142,6 +142,213 @@ interface CustomerDetailsModalProps {
   onClose: () => void;
 }
 
+// AI Analysis Tab Component
+function AIAnalysisTab({ customer, meetingLinks, onClose }: {
+  customer: GHLCustomer;
+  meetingLinks: MeetingLink[];
+  onClose: () => void;
+}) {
+  const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Filter TradieVA Strategy Session meetings
+  const tradievaStrategyMeetings = meetingLinks.filter(meetingLink =>
+    meetingLink.meeting.title.toLowerCase().includes('tradieva') &&
+    meetingLink.meeting.title.toLowerCase().includes('strategy')
+  );
+
+  // Start analysis mutation
+  const startAnalysisMutation = useMutation({
+    mutationFn: async (meetingId: number) => {
+      setIsAnalyzing(true);
+      return await apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: (result) => {
+      toast({
+        title: "Analysis Started",
+        description: "Sales analysis is now running for the selected meeting. You'll see results shortly.",
+      });
+      // Invalidate analyses cache to refetch updated data
+      queryClient.invalidateQueries({ queryKey: [`/api/ghl/customers/${customer.id}/analyses`] });
+      setIsAnalyzing(false);
+    },
+    onError: (error) => {
+      toast({
+        title: "Analysis Failed",
+        description: error instanceof Error ? error.message : "Failed to start analysis",
+        variant: "destructive",
+      });
+      setIsAnalyzing(false);
+    }
+  });
+
+  const handleStartAnalysis = (meetingId: number) => {
+    setSelectedMeetingId(meetingId);
+    startAnalysisMutation.mutate(meetingId);
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const formatDuration = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center space-x-2">
+          <Target className="h-5 w-5 text-blue-600" />
+          <span>TradieVA Strategy Session Analysis</span>
+        </CardTitle>
+        <p className="text-sm text-gray-600">
+          Run AI-powered sales analysis on TradieVA Strategy Session meetings to extract insights, 
+          identify opportunities, and understand customer needs.
+        </p>
+      </CardHeader>
+      <CardContent>
+        {tradievaStrategyMeetings.length === 0 ? (
+          <div className="text-center py-8">
+            <Target className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-medium mb-2">No TradieVA Strategy Sessions Found</h3>
+            <p className="text-gray-600 mb-4">
+              This customer hasn't participated in any TradieVA Strategy Session meetings yet.
+            </p>
+            <Badge variant="outline" className="text-xs">
+              <Filter className="h-3 w-3 mr-1" />
+              Looking for meetings with "TradieVA" and "Strategy" in the title
+            </Badge>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h4 className="font-medium">
+                Available TradieVA Strategy Sessions ({tradievaStrategyMeetings.length})
+              </h4>
+              <Badge variant="secondary" className="text-xs">
+                <Brain className="h-3 w-3 mr-1" />
+                AI Analysis Ready
+              </Badge>
+            </div>
+
+            <ScrollArea className="h-[300px]">
+              <div className="space-y-3">
+                {tradievaStrategyMeetings.map((meetingLink) => (
+                  <Card key={meetingLink.id} className="border-l-4 border-l-blue-500">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h5 className="font-medium text-sm mb-2">
+                            {meetingLink.meeting.title}
+                          </h5>
+                          
+                          <div className="flex items-center space-x-4 text-xs text-gray-600 mb-3">
+                            <div className="flex items-center space-x-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>{formatDate(meetingLink.meeting.startTime)}</span>
+                            </div>
+                            <div className="flex items-center space-x-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{formatDuration(meetingLink.meeting.duration)}</span>
+                            </div>
+                            <div className="flex items-center space-x-1">
+                              <Users className="h-3 w-3" />
+                              <span>{meetingLink.meeting.participants.length} participants</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center space-x-2">
+                            <Badge 
+                              variant="outline" 
+                              className="text-xs bg-blue-50 text-blue-700"
+                            >
+                              <Tag className="h-3 w-3 mr-1" />
+                              TradieVA Strategy
+                            </Badge>
+                            <Badge 
+                              variant="outline" 
+                              className="text-xs"
+                            >
+                              Confidence: {meetingLink.confidenceScore}%
+                            </Badge>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col space-y-2 ml-4">
+                          <Button
+                            onClick={() => handleStartAnalysis(meetingLink.meeting.id)}
+                            disabled={isAnalyzing && selectedMeetingId === meetingLink.meeting.id}
+                            size="sm"
+                            className="whitespace-nowrap"
+                          >
+                            {isAnalyzing && selectedMeetingId === meetingLink.meeting.id ? (
+                              <>
+                                <div className="animate-spin h-3 w-3 mr-2 border border-white border-t-transparent rounded-full" />
+                                Analyzing...
+                              </>
+                            ) : (
+                              <>
+                                <Brain className="h-3 w-3 mr-2" />
+                                Run Analysis
+                              </>
+                            )}
+                          </Button>
+                          
+                          <Button
+                            onClick={() => window.open(`/meetings/${meetingLink.meeting.id}`, '_blank')}
+                            variant="outline"
+                            size="sm"
+                            className="whitespace-nowrap"
+                          >
+                            <ExternalLink className="h-3 w-3 mr-2" />
+                            View Meeting
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </ScrollArea>
+
+            <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+              <div className="flex items-start space-x-3">
+                <Target className="h-5 w-5 text-blue-600 mt-0.5" />
+                <div>
+                  <h5 className="font-medium text-blue-900 mb-1">AI Sales Analysis Features</h5>
+                  <ul className="text-sm text-blue-800 space-y-1">
+                    <li>• Extract customer pain points and challenges</li>
+                    <li>• Identify business opportunities and growth potential</li>
+                    <li>• Analyze company values and cultural fit</li>
+                    <li>• Generate actionable follow-up recommendations</li>
+                    <li>• Assess customer readiness and buying signals</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function CustomerDetailsModal({ customer, isOpen, onClose }: CustomerDetailsModalProps) {
   const [linkingMode, setLinkingMode] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState<MeetingLink | null>(null);
@@ -254,7 +461,7 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
         </DialogHeader>
 
         <Tabs defaultValue="contact" className="overflow-hidden">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="contact" className="flex items-center space-x-2">
               <Users className="h-4 w-4" />
               <span>Contact Info</span>
@@ -266,6 +473,10 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
             <TabsTrigger value="analyses" className="flex items-center space-x-2">
               <Brain className="h-4 w-4" />
               <span>Analysis ({customerAnalyses.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="ai-analysis" className="flex items-center space-x-2">
+              <Target className="h-4 w-4" />
+              <span>AI Analysis</span>
             </TabsTrigger>
           </TabsList>
 
@@ -644,6 +855,15 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </ScrollArea>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* AI Analysis Tab */}
+          <TabsContent value="ai-analysis" className="space-y-4 mt-6">
+            <AIAnalysisTab 
+              customer={customer} 
+              meetingLinks={meetingLinks} 
+              onClose={onClose}
+            />
           </TabsContent>
         </Tabs>
       </DialogContent>

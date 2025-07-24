@@ -68,28 +68,10 @@ router.get('/contacts', requireAuth, async (req, res) => {
   try {
     const { search, limit = '500' } = req.query;
     
-    // Get meeting counts and call types for each contact
+    // Get meeting counts for each contact (simplified for PostgreSQL compatibility)
     const meetingData = await db.select({
       contactId: meetingClientLinks.ghlContactId,
       meetingCount: sql<number>`COUNT(DISTINCT ${meetingClientLinks.meetingId})`,
-      callTypeCounts: sql<string>`
-        JSON_OBJECT(
-          'tradieva', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%tradieva%strategy%session%' THEN 1 ELSE 0 END),
-          'strategy', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%strategy%session%' AND LOWER(${meetings.title}) NOT LIKE '%tradieva%' THEN 1 ELSE 0 END),
-          'discovery', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%discovery%' THEN 1 ELSE 0 END),
-          'follow-up', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%follow%up%' OR LOWER(${meetings.title}) LIKE '%followup%' THEN 1 ELSE 0 END),
-          'kickoff', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%kick%off%' OR LOWER(${meetings.title}) LIKE '%kickoff%' THEN 1 ELSE 0 END),
-          'other', SUM(CASE WHEN NOT (
-            LOWER(${meetings.title}) LIKE '%tradieva%strategy%session%' OR
-            LOWER(${meetings.title}) LIKE '%strategy%session%' OR
-            LOWER(${meetings.title}) LIKE '%discovery%' OR
-            LOWER(${meetings.title}) LIKE '%follow%up%' OR
-            LOWER(${meetings.title}) LIKE '%followup%' OR
-            LOWER(${meetings.title}) LIKE '%kick%off%' OR
-            LOWER(${meetings.title}) LIKE '%kickoff%'
-          ) THEN 1 ELSE 0 END)
-        )
-      `
     })
     .from(meetingClientLinks)
     .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
@@ -116,11 +98,19 @@ router.get('/contacts', requireAuth, async (req, res) => {
     // Create a map of meeting data by contact ID
     const meetingDataMap = new Map();
     meetingData.forEach(data => {
-      const callTypes = JSON.parse(data.callTypeCounts || '{}');
+      // For now, provide empty call types - these will be populated later via client-side logic
+      const callTypes = {
+        tradieva: 0,
+        strategy: 0,
+        discovery: 0,
+        'follow-up': 0,
+        kickoff: 0,
+        other: 0
+      };
       meetingDataMap.set(data.contactId, {
         meetingCount: data.meetingCount,
         callTypes: callTypes,
-        hasCallType: (type: string) => callTypes[type] > 0
+        hasCallType: (type: string) => false // Simplified for now
       });
     });
 
