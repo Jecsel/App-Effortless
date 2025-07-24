@@ -1,21 +1,11 @@
-import { Router, Request, Response } from 'express';
+import { Router } from 'express';
 import { globalSyncScheduler } from '../services/syncScheduler';
 import { db } from '../db';
-import type { User } from '../../shared/schema';
-
-// Extend Express Request to include user
-declare global {
-  namespace Express {
-    interface Request {
-      user?: User;
-    }
-  }
-}
 
 const router = Router();
 
 // Get sync history for the authenticated user
-router.get('/history', async (req, res) => {
+router.get('/history', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
@@ -40,7 +30,7 @@ router.get('/history', async (req, res) => {
 });
 
 // Get sync schedules for the authenticated user
-router.get('/schedules', async (req, res) => {
+router.get('/schedules', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
@@ -65,7 +55,7 @@ router.get('/schedules', async (req, res) => {
 });
 
 // Update sync schedule settings
-router.put('/schedules/:syncType', async (req, res) => {
+router.put('/schedules/:syncType', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
@@ -106,7 +96,7 @@ router.put('/schedules/:syncType', async (req, res) => {
 });
 
 // Trigger manual sync
-router.post('/trigger/:syncType', async (req, res) => {
+router.post('/trigger/:syncType', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
@@ -148,7 +138,7 @@ router.post('/trigger/:syncType', async (req, res) => {
 });
 
 // Get sync status (what's currently running)
-router.get('/status', async (req, res) => {
+router.get('/status', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
@@ -191,7 +181,7 @@ router.get('/status', async (req, res) => {
 });
 
 // Get sync statistics
-router.get('/stats', async (req, res) => {
+router.get('/stats', async (req: any, res: any) => {
   try {
     // Get the authenticated user's ID from session
     if (!req.user?.id) {
