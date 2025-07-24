@@ -1496,154 +1496,46 @@ export default function SharedAnalysisPage() {
           currentStep={currentStep}
         />
 
-        {/* Thank You & Calendar Booking Modal */}
+        {/* Thank You Modal */}
         <Dialog open={showThankYouModal} onOpenChange={setShowThankYouModal}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-green-600">
                 <CheckCircle className="w-6 h-6" />
                 Thank You for Completing the Analysis!
               </DialogTitle>
               <DialogDescription className="text-gray-600">
-                Your TradieVA analysis is complete. Book a kick-off meeting to discuss your results and next steps.
+                Your TradieVA analysis is complete.
               </DialogDescription>
             </DialogHeader>
             
-            <div className="space-y-6 py-4">
-              {/* Thank You Message */}
-              <div className="text-center space-y-4">
+            <div className="py-6">
+              <div className="text-center">
                 <div className="bg-green-50 dark:bg-green-900/20 p-6 rounded-lg">
                   <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">
-                    Analysis Successfully Completed! 🎉
+                    🎉 Congratulations!
                   </h3>
                   <p className="text-green-700 dark:text-green-300">
-                    Thank you for taking the time to review and confirm your TradieVA hiring analysis. 
-                    Your confirmed inputs have generated a comprehensive job description and talent profile 
-                    that will help you find the perfect Virtual Assistant for your business.
+                    Your comprehensive TradieVA analysis has been completed and accepted. 
+                    We're excited to help you implement these insights and grow your business!
                   </p>
                 </div>
-                
-                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
-                  <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-2">
-                    What happens next?
-                  </h4>
-                  <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1 text-left">
-                    <li>• Our team will review your analysis results</li>
-                    <li>• We'll prepare a customized VA recruitment strategy</li>
-                    <li>• You'll receive candidate recommendations within 48 hours</li>
-                    <li>• We'll help you interview and onboard your perfect VA</li>
-                  </ul>
-                </div>
               </div>
+            </div>
 
-              {/* Calendar Booking Section */}
-              <div className="border-t pt-6">
-                <h3 className="text-lg font-semibold mb-4 text-center">
-                  Book Your Kick-off Meeting
-                </h3>
-                <p className="text-gray-600 dark:text-gray-300 text-center mb-6">
-                  Let's discuss your analysis results and create a personalized VA recruitment plan. 
-                  This meeting will help us understand your specific needs and timeline.
-                </p>
-                
-                {/* Embedded TradieVA Calendar */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6 p-4">
-                  <div 
-                    dangerouslySetInnerHTML={{
-                      __html: `
-                        <iframe 
-                          src="https://links.tradieva.com.au/widget/booking/7jipaYhtSSZN5Jjyvkdu" 
-                          style="width: 100%; border: none; overflow: hidden; min-height: 600px;" 
-                          scrolling="no" 
-                          id="f0pjVN84rKJWRHrGVgTI_1753344145315"
-                          title="Book Your Kick-off Meeting">
-                        </iframe>
-                        <script src="https://links.tradieva.com.au/js/form_embed.js" type="text/javascript"></script>
-                      `
-                    }}
-                  />
-                </div>
-
-                {/* Quick Action Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 mb-6">
-                  <Button
-                    onClick={() => window.open('tel:1800872343', '_self')}
-                    variant="outline"
-                    className="flex-1 flex items-center justify-center gap-2 h-12"
-                  >
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    Call Now: 1800 TRADIE
-                  </Button>
-                  <Button
-                    onClick={() => window.open('https://wa.me/61400123456', '_blank')}
-                    variant="outline"
-                    className="flex-1 flex items-center justify-center gap-2 h-12"
-                  >
-                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                    WhatsApp Chat
-                  </Button>
-                  <Button
-                    onClick={() => window.open('mailto:hello@tradieva.com', '_self')}
-                    variant="outline"
-                    className="flex-1 flex items-center justify-center gap-2 h-12"
-                  >
-                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                    Send Email
-                  </Button>
-                </div>
-
-                {/* Alternative Contact Methods */}
-                <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
-                  <h4 className="font-medium mb-3">Prefer to contact us directly?</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                      <span>Email: hello@tradieva.com</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <span>Phone: 1800 TRADIE VA</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
-                      <span>WhatsApp: +61 400 123 456</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
-                      <span>Website: tradieva.com</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex justify-between items-center pt-4 border-t">
-                <Button
-                  onClick={() => {
-                    acceptAnalysisMutation.mutate();
-                    setShowThankYouModal(false);
-                  }}
-                  disabled={acceptAnalysisMutation.isPending}
-                  variant="outline"
-                  className="flex items-center gap-2"
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  {acceptAnalysisMutation.isPending ? 'Finalizing...' : 'Complete & Close'}
-                </Button>
-                
-                <Button
-                  onClick={() => {
-                    const calendarFrame = document.getElementById('f0pjVN84rKJWRHrGVgTI_1753344145315');
-                    if (calendarFrame) {
-                      calendarFrame.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
-                  }}
-                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
-                >
-                  <Calendar className="w-4 h-4" />
-                  Book Kick-off Meeting
-                </Button>
-              </div>
+            <div className="flex justify-center pt-4 border-t">
+              <Button
+                onClick={() => {
+                  acceptAnalysisMutation.mutate();
+                  setShowThankYouModal(false);
+                }}
+                disabled={acceptAnalysisMutation.isPending}
+                size="lg"
+                className="px-8"
+              >
+                <CheckCircle className="w-4 h-4 mr-2" />
+                {acceptAnalysisMutation.isPending ? 'Finalizing...' : 'Complete and Close'}
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
