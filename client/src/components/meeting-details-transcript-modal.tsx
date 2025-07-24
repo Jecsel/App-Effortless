@@ -247,8 +247,8 @@ export default function MeetingDetailsTranscriptModal({
             </div>
           </TabsContent>
 
-          <TabsContent value="transcript" className="flex-1 overflow-hidden">
-            <div className="h-full flex flex-col">
+          <TabsContent value="transcript" className="flex-1 flex flex-col min-h-0">
+            <div className="flex-1 flex flex-col min-h-0">
               {transcriptLoading ? (
                 <div className="flex items-center justify-center flex-1">
                   <div className="text-center">
@@ -288,7 +288,7 @@ export default function MeetingDetailsTranscriptModal({
                   </div>
 
                   {/* Transcript Content */}
-                  <div className="flex-1 overflow-y-auto">
+                  <div className="flex-1 overflow-y-auto min-h-0">
                     <div className="space-y-4 pr-4">
                       {transcript.content.map((entry, index) => (
                         <div key={index} className="flex space-x-4">
