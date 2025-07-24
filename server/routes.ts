@@ -762,6 +762,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/opportunity-mapping', opportunityMappingRoutes);
   app.use('/api/sync', syncRoutes);
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
+  
+  // Debug and logging routes for production monitoring
+  const debugRoutes = await import('./routes/debugRoutes');
+  app.use('/api/debug', debugRoutes.default);
 
   // Update sales analysis endpoint
   app.put("/api/sales-analysis/meetings/:meetingId/update", async (req, res) => {

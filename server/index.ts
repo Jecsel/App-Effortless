@@ -121,6 +121,19 @@ app.use((req, res, next) => {
     // This is critical for production deployments - the app must start!
   }
   
+  // Initialize production logging
+  const { logger } = await import('./services/productionLogger');
+  const { enhancedRequestLogger } = await import('./middleware/loggingMiddleware');
+  
+  // Add comprehensive request logging
+  app.use(enhancedRequestLogger);
+  
+  logger.info('Application starting', {
+    nodeEnv: process.env.NODE_ENV,
+    port: config.port,
+    timestamp: new Date().toISOString()
+  });
+
   const server = await registerRoutes(app);
 
   // Initialize WebSocket service

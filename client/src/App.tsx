@@ -17,6 +17,7 @@ import OpportunityMapping from "@/pages/opportunity-mapping";
 import SharedAnalysisPage from "@/pages/shared-analysis";
 import SyncManagement from "@/pages/sync-management";
 import OAuthTest from "@/pages/oauth-test";
+import { DebugPage } from "@/pages/DebugPage";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -44,6 +45,7 @@ function ProtectedRouter() {
       <Route path="/opportunity-mapping" component={OpportunityMapping} />
       <Route path="/sync-management" component={SyncManagement} />
       <Route path="/oauth-test" component={OAuthTest} />
+      <Route path="/debug" component={DebugPage} />
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
       <Route path="/login">
