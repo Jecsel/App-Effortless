@@ -384,6 +384,40 @@ router.get('/customers/meeting-counts', requireAuth, async (req, res) => {
   }
 });
 
+// Get meeting details with call types for filtering
+router.get('/customers/meeting-details', requireAuth, async (req, res) => {
+  try {
+    const meetingDetails = await db.select({
+      contactId: meetingClientLinks.ghlContactId,
+      meetingTitle: meetings.title,
+      meetingType: sql<string>`
+        CASE 
+          WHEN LOWER(${meetings.title}) LIKE '%tradieva%strategy%session%' THEN 'tradieva'
+          WHEN LOWER(${meetings.title}) LIKE '%strategy%session%' THEN 'strategy'
+          WHEN LOWER(${meetings.title}) LIKE '%discovery%' THEN 'discovery'
+          WHEN LOWER(${meetings.title}) LIKE '%follow%up%' OR LOWER(${meetings.title}) LIKE '%followup%' THEN 'follow-up'
+          WHEN LOWER(${meetings.title}) LIKE '%kick%off%' OR LOWER(${meetings.title}) LIKE '%kickoff%' THEN 'kickoff'
+          WHEN LOWER(${meetings.title}) LIKE '%interview%' THEN 'interview'
+          WHEN LOWER(${meetings.title}) LIKE '%consultation%' THEN 'consultation'
+          WHEN LOWER(${meetings.title}) LIKE '%demo%' THEN 'demo'
+          WHEN LOWER(${meetings.title}) LIKE '%onboarding%' THEN 'onboarding'
+          ELSE 'other'
+        END
+      `,
+      meetingId: meetings.id,
+      startTime: meetings.startTime
+    })
+    .from(meetingClientLinks)
+    .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+    .orderBy(desc(meetings.startTime));
+
+    res.json(meetingDetails);
+  } catch (error) {
+    console.error('Error fetching meeting details:', error);
+    res.status(500).json({ error: 'Failed to fetch meeting details' });
+  }
+});
+
 // Auto-match customer to meetings by email/name
 router.post('/customers/:id/auto-match', async (req, res) => {
   try {

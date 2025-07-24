@@ -35,13 +35,16 @@ interface GHLCustomer {
   locationId: string;
   createdAt: string;
   updatedAt: string;
-  meetingCount?: number; // For showing customers with meetings
+  meetingCount?: number;
+  callTypes?: Record<string, number>;
+  hasCallType?: (type: string) => boolean;
 }
 
 export default function CustomersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [filterMode, setFilterMode] = useState<'all' | 'with-meetings' | 'without-meetings'>('all');
+  const [callTypeFilter, setCallTypeFilter] = useState<'all' | 'tradieva' | 'strategy' | 'discovery' | 'follow-up' | 'kickoff' | 'other'>('all');
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
   const { data: customers = [], isLoading, error } = useQuery<GHLCustomer[]>({
@@ -54,12 +57,28 @@ export default function CustomersPage() {
     enabled: customers.length > 0,
   });
 
-  // Enhance customers with meeting counts
+  // Get detailed meeting information for call type filtering
+  const { data: customerMeetingDetails = [] } = useQuery<{ contactId: number; meetingTitle: string; meetingType: string }[]>({
+    queryKey: ['/api/ghl/customers/meeting-details'],
+    enabled: customers.length > 0,
+  });
+
+  // Enhance customers with meeting counts and call type information
   const enhancedCustomers = (Array.isArray(customers) ? customers : []).map(customer => {
     const meetingData = customersWithMeetings.find(m => m.contactId === customer.id);
+    const customerMeetings = customerMeetingDetails.filter(m => m.contactId === customer.id);
+    
+    // Categorize meetings by type
+    const callTypes = customerMeetings.reduce((acc, meeting) => {
+      acc[meeting.meetingType] = (acc[meeting.meetingType] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
     return {
       ...customer,
       meetingCount: meetingData?.meetingCount || 0,
+      callTypes,
+      hasCallType: (type: string) => callTypes[type] > 0,
     };
   });
 
@@ -81,7 +100,17 @@ export default function CustomersPage() {
       (filterMode === 'with-meetings' && (customer.meetingCount || 0) > 0) ||
       (filterMode === 'without-meetings' && (customer.meetingCount || 0) === 0);
 
-    return matchesSearch && matchesFilter;
+    // Call type filter
+    const matchesCallType = 
+      callTypeFilter === 'all' ||
+      (callTypeFilter === 'tradieva' && customer.hasCallType('tradieva')) ||
+      (callTypeFilter === 'strategy' && customer.hasCallType('strategy')) ||
+      (callTypeFilter === 'discovery' && customer.hasCallType('discovery')) ||
+      (callTypeFilter === 'follow-up' && customer.hasCallType('follow-up')) ||
+      (callTypeFilter === 'kickoff' && customer.hasCallType('kickoff')) ||
+      (callTypeFilter === 'other' && customer.hasCallType('other'));
+
+    return matchesSearch && matchesFilter && matchesCallType;
   });
 
   // Statistics
@@ -243,6 +272,52 @@ export default function CustomersPage() {
             </SelectItem>
           </SelectContent>
         </Select>
+
+        <Select value={callTypeFilter} onValueChange={(value: any) => setCallTypeFilter(value)}>
+          <SelectTrigger className="w-full sm:w-52">
+            <Video className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Filter by call type" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Call Types</SelectItem>
+            <SelectItem value="tradieva">
+              <div className="flex items-center">
+                <Tag className="h-4 w-4 mr-2 text-blue-600" />
+                TradieVA Sessions
+              </div>
+            </SelectItem>
+            <SelectItem value="strategy">
+              <div className="flex items-center">
+                <Building2 className="h-4 w-4 mr-2 text-purple-600" />
+                Strategy Sessions
+              </div>
+            </SelectItem>
+            <SelectItem value="discovery">
+              <div className="flex items-center">
+                <Search className="h-4 w-4 mr-2 text-green-600" />
+                Discovery Calls
+              </div>
+            </SelectItem>
+            <SelectItem value="follow-up">
+              <div className="flex items-center">
+                <Phone className="h-4 w-4 mr-2 text-orange-600" />
+                Follow-up Calls
+              </div>
+            </SelectItem>
+            <SelectItem value="kickoff">
+              <div className="flex items-center">
+                <Video className="h-4 w-4 mr-2 text-red-600" />
+                Kickoff Meetings
+              </div>
+            </SelectItem>
+            <SelectItem value="other">
+              <div className="flex items-center">
+                <Filter className="h-4 w-4 mr-2 text-gray-600" />
+                Other Types
+              </div>
+            </SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Customer Grid/List */}
@@ -305,6 +380,48 @@ export default function CustomersPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Call Type Indicators */}
+                {customer.callTypes && Object.keys(customer.callTypes).length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-3">
+                    {customer.hasCallType('tradieva') && (
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                        <Tag className="h-3 w-3 mr-1" />
+                        TradieVA ({customer.callTypes.tradieva})
+                      </Badge>
+                    )}
+                    {customer.hasCallType('strategy') && (
+                      <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                        <Building2 className="h-3 w-3 mr-1" />
+                        Strategy ({customer.callTypes.strategy})
+                      </Badge>
+                    )}
+                    {customer.hasCallType('discovery') && (
+                      <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                        <Search className="h-3 w-3 mr-1" />
+                        Discovery ({customer.callTypes.discovery})
+                      </Badge>
+                    )}
+                    {customer.hasCallType('follow-up') && (
+                      <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700">
+                        <Phone className="h-3 w-3 mr-1" />
+                        Follow-up ({customer.callTypes['follow-up']})
+                      </Badge>
+                    )}
+                    {customer.hasCallType('kickoff') && (
+                      <Badge variant="outline" className="text-xs bg-red-50 text-red-700">
+                        <Video className="h-3 w-3 mr-1" />
+                        Kickoff ({customer.callTypes.kickoff})
+                      </Badge>
+                    )}
+                    {customer.hasCallType('other') && (
+                      <Badge variant="outline" className="text-xs bg-gray-50 text-gray-700">
+                        <Filter className="h-3 w-3 mr-1" />
+                        Other ({customer.callTypes.other})
+                      </Badge>
+                    )}
+                  </div>
+                )}
 
                 {/* Tags and Meeting Count */}
                 <div className="flex items-center justify-between mt-3">
@@ -389,6 +506,48 @@ export default function CustomersPage() {
                       )}
                     </div>
                     
+                    {/* Call Type Indicators for List View */}
+                    {customer.callTypes && Object.keys(customer.callTypes).length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {customer.hasCallType('tradieva') && (
+                          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                            <Tag className="h-3 w-3 mr-1" />
+                            TradieVA ({customer.callTypes.tradieva})
+                          </Badge>
+                        )}
+                        {customer.hasCallType('strategy') && (
+                          <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                            <Building2 className="h-3 w-3 mr-1" />
+                            Strategy ({customer.callTypes.strategy})
+                          </Badge>
+                        )}
+                        {customer.hasCallType('discovery') && (
+                          <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                            <Search className="h-3 w-3 mr-1" />
+                            Discovery ({customer.callTypes.discovery})
+                          </Badge>
+                        )}
+                        {customer.hasCallType('follow-up') && (
+                          <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700">
+                            <Phone className="h-3 w-3 mr-1" />
+                            Follow-up ({customer.callTypes['follow-up']})
+                          </Badge>
+                        )}
+                        {customer.hasCallType('kickoff') && (
+                          <Badge variant="outline" className="text-xs bg-red-50 text-red-700">
+                            <Video className="h-3 w-3 mr-1" />
+                            Kickoff ({customer.callTypes.kickoff})
+                          </Badge>
+                        )}
+                        {customer.hasCallType('other') && (
+                          <Badge variant="outline" className="text-xs bg-gray-50 text-gray-700">
+                            <Filter className="h-3 w-3 mr-1" />
+                            Other ({customer.callTypes.other})
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex flex-wrap gap-1">
                         {customer.tags && customer.tags.length > 0 && (
