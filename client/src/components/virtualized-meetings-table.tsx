@@ -10,6 +10,7 @@ import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
+import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import type { Meeting } from "@shared/schema";
 
 interface VirtualizedMeetingsTableProps {
@@ -152,6 +153,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
+  const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -185,7 +188,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     console.log('View details for meeting:', meeting.id);
-    alert(`Meeting Details\n\nTitle: ${meeting.title}\nID: ${meeting.id}\nDate: ${new Date(meeting.startTime).toLocaleDateString()}\nDuration: ${Math.round(meeting.duration / 60)} minutes\n\nThis would open a detailed modal in production.`);
+    setSelectedMeetingForDetails(meeting);
+    setShowDetailsModal(true);
   }, []);
 
   // Data to pass to virtualized rows
@@ -288,8 +292,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       {/* Analysis Modal - Backup */}
       {false && selectedMeeting && showAnalysisModal && (
         <SimpleAnalysisModal
-          meetingId={selectedMeeting.id}
-          meetingTitle={selectedMeeting.title}
+          meetingId={selectedMeeting?.id || 0}
+          meetingTitle={selectedMeeting?.title || 'No title'}
           isOpen={showAnalysisModal}
           onClose={() => {
             setShowAnalysisModal(false);
@@ -297,6 +301,16 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           }}
         />
       )}
+
+      {/* Meeting Details & Transcript Modal */}
+      <MeetingDetailsTranscriptModal
+        meeting={selectedMeetingForDetails}
+        isOpen={showDetailsModal}
+        onClose={() => {
+          setShowDetailsModal(false);
+          setSelectedMeetingForDetails(null);
+        }}
+      />
     </Card>
   );
 }
