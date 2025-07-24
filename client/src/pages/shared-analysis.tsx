@@ -1,19 +1,59 @@
 import { useParams } from 'wouter';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
-
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 import { ProgressSteps } from '@/components/progress-steps';
+
+// Contact form schema
+const contactFormSchema = z.object({
+  fullName: z.string().min(2, 'Full name must be at least 2 characters'),
+  email: z.string().email('Please enter a valid email address'),
+  mobile: z.string().min(10, 'Please enter a valid mobile number'),
+  companyWebsite: z.string().url('Please enter a valid website URL').optional().or(z.literal('')),
+  industry: z.string().min(1, 'Please select an industry'),
+});
+
+type ContactFormData = z.infer<typeof contactFormSchema>;
+
+// 20 Tradie Industry Categories
+const tradieIndustries = [
+  'Plumbing & Gas',
+  'Electrical & Solar',
+  'Building & Construction',
+  'Carpentry & Joinery',
+  'Painting & Decorating',
+  'Roofing & Guttering',
+  'Tiling & Flooring',
+  'Landscaping & Gardening',
+  'Pool & Spa Services',
+  'Air Conditioning & Heating',
+  'Pest Control',
+  'Security Systems',
+  'Fencing & Gates',
+  'Concreting & Paving',
+  'Demolition & Excavation',
+  'Cleaning Services',
+  'Handyman Services',
+  'Glass & Glazing',
+  'Insulation',
+  'Other Trade Services'
+];
 
 interface SharedAnalysisData {
   meeting: {
@@ -179,6 +219,7 @@ export default function SharedAnalysisPage() {
   
   // New step management state
   const [progressStep, setProgressStep] = useState(1);
+  const [contactConfirmed, setContactConfirmed] = useState(false);
   const [contactFormData, setContactFormData] = useState({
     firstName: '',
     lastName: '',
@@ -189,12 +230,19 @@ export default function SharedAnalysisPage() {
     industry: ''
   });
 
-  const progressSteps = [
-    'Welcome & Confirmation',
-    'Analysis Review', 
-    'Final Confirmation'
-  ];
+  // Create form with default values (moved to top with other hooks)
+  const form = useForm<ContactFormData>({
+    resolver: zodResolver(contactFormSchema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      mobile: '',
+      companyWebsite: '',
+      industry: '',
+    },
+  });
 
+  // ALL QUERY AND MUTATION HOOKS MUST BE DECLARED HERE AT TOP LEVEL
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
     enabled: !!token,
@@ -234,85 +282,6 @@ export default function SharedAnalysisPage() {
       });
     }
   });
-
-  const copyCurrentUrl = () => {
-    navigator.clipboard.writeText(window.location.href);
-    toast({
-      title: "Link copied!",
-      description: "Share link has been copied to clipboard",
-    });
-  };
-
-  // Initialize current analysis state  
-  useEffect(() => {
-    const data = sharedData as SharedAnalysisData;
-    if (data?.analysis && !currentAnalysis) {
-      setCurrentAnalysis(data.analysis);
-    }
-  }, [sharedData, currentAnalysis]);
-
-  // Handler for updating analysis from chatbot
-  const handleAnalysisUpdate = (updatedAnalysis: TradieVAAnalysis) => {
-    setCurrentAnalysis(updatedAnalysis);
-    
-    // Also invalidate the query to refetch fresh data
-    queryClient.invalidateQueries({ 
-      queryKey: [`/api/share-analysis/share/${token}`] 
-    });
-  };
-
-  const handleEditSection = (section: string) => {
-    if (editingSection === section) {
-      setEditingSection(null);
-      setEditedData({});
-    } else {
-      setEditingSection(section);
-      // Initialize edited data with current section data
-      const analysisToUse = currentAnalysis || (sharedData as SharedAnalysisData)?.analysis;
-      const currentSection = analysisToUse?.[section as keyof TradieVAAnalysis];
-      
-      // Deep copy the section data to prevent reference issues
-      const sectionCopy = currentSection ? JSON.parse(JSON.stringify(currentSection)) : {};
-      setEditedData({ [section]: sectionCopy });
-    }
-  };
-
-  const updateEditedItem = (section: string, field: string, items: string[]) => {
-    setEditedData((prev) => ({
-      ...prev,
-      [section]: {
-        ...prev[section],
-        [field]: items
-      }
-    }));
-  };
-
-  const saveSection = (section: string) => {
-    const sectionData = editedData[section];
-    if (!sectionData) {
-      toast({
-        title: "No Changes",
-        description: "No changes were made to save."
-      });
-      return;
-    }
-
-    // Update the current analysis with edited data
-    setCurrentAnalysis((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        [section]: sectionData
-      };
-    });
-    
-    setEditingSection(null);
-    setEditedData({});
-    toast({
-      title: "Section Updated",
-      description: "Your changes have been saved."
-    });
-  };
 
   // Re-analyze functionality with real-time progress
   const reAnalyzeMutation = useMutation({
@@ -381,7 +350,10 @@ export default function SharedAnalysisPage() {
         setAnalysisProgress(100);
         setCurrentStep('Analysis complete!');
         
-        // Close modal after a brief delay
+        // Update current analysis
+        setCurrentAnalysis(result.analysis);
+        
+        // Brief delay before closing modal
         setTimeout(() => {
           setShowProgressModal(false);
         }, 1000);
@@ -393,60 +365,164 @@ export default function SharedAnalysisPage() {
         throw error;
       }
     },
-    onSuccess: (data) => {
-      // Update the current analysis with fresh data
-      if (data?.analysis) {
-        setCurrentAnalysis(data.analysis);
-      }
-      
-      // Refresh the shared data
-      queryClient.invalidateQueries({
-        queryKey: [`/api/share-analysis/share/${token}`]
+    onSuccess: () => {
+      toast({
+        title: "Analysis Complete",
+        description: "The meeting has been re-analyzed with updated insights."
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
-        title: "Re-analysis Failed",
-        description: error.message || "Failed to start re-analysis. Please try again.",
+        title: "Analysis Failed",
+        description: error.message || "Failed to re-analyze the meeting. Please try again.",
         variant: "destructive"
       });
     }
   });
 
-  // Confirm and submit functionality
-  const confirmSubmitMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch(`/api/share-analysis/share/${token}/confirm`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          updatedAnalysis: currentAnalysis || analysisToDisplay
-        })
-      });
-      if (!response.ok) {
-        throw new Error('Failed to confirm and submit analysis');
+  // ALL USEEFFECT HOOKS MUST BE DECLARED HERE AFTER OTHER HOOKS
+  // Initialize contact form with data from meeting participants
+  useEffect(() => {
+    if (sharedData && !contactFormData.fullName) {
+      const { meeting } = sharedData as SharedAnalysisData;
+      
+      // Get the first participant that's not the host
+      const participant = meeting.participants?.[0];
+      
+      if (participant) {
+        setContactFormData(prev => ({
+          ...prev,
+          fullName: participant.name || '',
+          email: participant.email || '',
+        }));
       }
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Analysis Confirmed",
-        description: "Your analysis has been confirmed and all edits have been saved."
-      });
-      queryClient.invalidateQueries({
-        queryKey: [`/api/share-analysis/share/${token}`]
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Confirmation Failed",
-        description: error.message || "Failed to confirm analysis. Please try again.",
-        variant: "destructive"
-      });
     }
-  });
+  }, [sharedData, contactFormData.fullName]);
+
+  // Update form when contactFormData changes
+  useEffect(() => {
+    form.reset({
+      fullName: contactFormData.fullName,
+      email: contactFormData.email,
+      mobile: contactFormData.mobile,
+      companyWebsite: contactFormData.companyWebsite,
+      industry: contactFormData.industry,
+    });
+  }, [contactFormData, form]);
+
+  // Initialize current analysis state  
+  useEffect(() => {
+    const data = sharedData as SharedAnalysisData;
+    if (data?.analysis && !currentAnalysis) {
+      setCurrentAnalysis(data.analysis);
+    }
+  }, [sharedData, currentAnalysis]);
+
+  const progressSteps = [
+    'Welcome & Confirmation',
+    'Analysis Review', 
+    'Final Confirmation'
+  ];
+
+  const onContactFormSubmit = (data: ContactFormData) => {
+    setContactFormData({
+      ...contactFormData,
+      ...data
+    });
+    setContactConfirmed(true);
+    setProgressStep(2);
+    toast({
+      title: "Contact Information Confirmed",
+      description: "Thank you for confirming your details. Moving to analysis review...",
+    });
+  };
+
+  // Function to update analysis sections
+  const updateAnalysisSection = (section: string, items: string[]) => {
+    setCurrentAnalysis((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        [section]: items
+      };
+    });
+  };
+
+  // Handler for "Analyse Again" button
+  const handleAnalyseAgain = () => {
+    reAnalyzeMutation.mutate();
+  };
+
+  const copyCurrentUrl = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast({
+      title: "Link copied!",
+      description: "Share link has been copied to clipboard",
+    });
+  };
+
+  // Handler for updating analysis from chatbot
+  const handleAnalysisUpdate = (updatedAnalysis: TradieVAAnalysis) => {
+    setCurrentAnalysis(updatedAnalysis);
+    
+    // Also invalidate the query to refetch fresh data
+    queryClient.invalidateQueries({ 
+      queryKey: [`/api/share-analysis/share/${token}`] 
+    });
+  };
+
+  const handleEditSection = (section: string) => {
+    if (editingSection === section) {
+      setEditingSection(null);
+      setEditedData({});
+    } else {
+      setEditingSection(section);
+      // Initialize edited data with current section data
+      const analysisToUse = currentAnalysis || (sharedData as SharedAnalysisData)?.analysis;
+      const currentSection = analysisToUse?.[section as keyof TradieVAAnalysis];
+      
+      // Deep copy the section data to prevent reference issues
+      const sectionCopy = currentSection ? JSON.parse(JSON.stringify(currentSection)) : {};
+      setEditedData({ [section]: sectionCopy });
+    }
+  };
+
+  const updateEditedItem = (section: string, field: string, items: string[]) => {
+    setEditedData((prev) => ({
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: items
+      }
+    }));
+  };
+
+  const saveSection = (section: string) => {
+    const sectionData = editedData[section];
+    if (!sectionData) {
+      toast({
+        title: "No Changes",
+        description: "No changes were made to save."
+      });
+      return;
+    }
+
+    // Update the current analysis with edited data
+    setCurrentAnalysis((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        [section]: sectionData
+      };
+    });
+    
+    setEditingSection(null);
+    setEditedData({});
+    toast({
+      title: "Section Updated",
+      description: "Your changes have been saved."
+    });
+  };
 
   // Loading state
   if (isLoading) {
@@ -501,39 +577,117 @@ export default function SharedAnalysisPage() {
       case 1:
         return (
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
-            <div className="max-w-2xl mx-auto text-center">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
-                Welcome! 👋
-              </h2>
-              <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-                We'd like to share and confirm with you how we understand your current challenges and how we may be able to help you.
-              </p>
-              <p className="text-md text-gray-700 dark:text-gray-300 mb-8">
-                Please confirm if this information is correct:
-              </p>
-              
-              {/* Contact Form - Placeholder for now */}
-              <div className="text-left space-y-4 bg-gray-50 dark:bg-gray-700 p-6 rounded-lg">
-                <p className="text-sm text-gray-500 dark:text-gray-400">Contact form will be implemented in Phase 2</p>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
-                  Full name: [To be filled]<br/>
-                  Email: [To be filled]<br/>
-                  Mobile: [To be filled]<br/>
-                  Company Website: [To be filled]<br/>
-                  Industry: [To be selected from 20 tradie categories]
+            <div className="max-w-2xl mx-auto">
+              <div className="text-center mb-8">
+                <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                  Welcome! 👋
+                </h2>
+                <p className="text-lg text-gray-600 dark:text-gray-300 mb-4">
+                  We'd like to share and confirm with you how we understand your current challenges and how we may be able to help you.
+                </p>
+                <p className="text-md text-gray-700 dark:text-gray-300">
+                  Please confirm your contact information is correct:
                 </p>
               </div>
-              
-              {/* Navigation */}
-              <div className="flex justify-center mt-8">
-                <Button 
-                  onClick={() => setProgressStep(2)}
-                  size="lg"
-                  className="px-8"
-                >
-                  Continue to Analysis Review
-                </Button>
-              </div>
+
+              {/* Contact Form */}
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onContactFormSubmit)} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="fullName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Full Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter your full name" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email Address</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter your email" type="email" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="mobile"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Mobile Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter your mobile number" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="companyWebsite"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Company Website (Optional)</FormLabel>
+                          <FormControl>
+                            <Input placeholder="https://yourwebsite.com" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="industry"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Industry</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select your industry" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {tradieIndustries.map((industry) => (
+                              <SelectItem key={industry} value={industry}>
+                                {industry}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Navigation */}
+                  <div className="flex justify-center pt-6">
+                    <Button 
+                      type="submit"
+                      size="lg"
+                      className="px-8"
+                    >
+                      Confirm Details & Continue
+                    </Button>
+                  </div>
+                </form>
+              </Form>
             </div>
           </div>
         );
@@ -564,7 +718,130 @@ export default function SharedAnalysisPage() {
               )}
             </Card>
 
-            {/* Analysis sections will be added here - continuing with existing structure */}
+            {/* Current Challenges */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Target className="w-5 h-5 text-red-600 dark:text-red-400" />
+                    Current Challenges
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.challengesConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EditableList
+                  items={analysisToDisplay?.currentChallenges || []}
+                  onUpdate={(newItems) => updateAnalysisSection('currentChallenges', newItems)}
+                  color="red"
+                  isEditing={editingSection === 'currentChallenges'}
+                />
+                <KeyQuotes quotes={analysisToDisplay?.challengeQuotes || []} />
+              </CardContent>
+            </Card>
+
+            {/* Company Values */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
+                    Company Values & Culture
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.valuesConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EditableList
+                  items={analysisToDisplay?.companyValues || []}
+                  onUpdate={(newItems) => updateAnalysisSection('companyValues', newItems)}
+                  color="green"
+                  isEditing={editingSection === 'companyValues'}
+                />
+                <KeyQuotes quotes={analysisToDisplay?.valueQuotes || []} />
+              </CardContent>
+            </Card>
+
+            {/* Role Specifications */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    Role Specifications
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.roleConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EditableList
+                  items={analysisToDisplay?.roleSpecifications || []}
+                  onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
+                  color="blue"
+                  isEditing={editingSection === 'roleSpecifications'}
+                />
+                <KeyQuotes quotes={analysisToDisplay?.roleQuotes || []} />
+              </CardContent>
+            </Card>
+
+            {/* Job Description */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                    Job Description
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.jobDescConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EditableList
+                  items={analysisToDisplay?.jobDescription || []}
+                  onUpdate={(newItems) => updateAnalysisSection('jobDescription', newItems)}
+                  color="purple"
+                  isEditing={editingSection === 'jobDescription'}
+                />
+                <KeyQuotes quotes={analysisToDisplay?.jobDescQuotes || []} />
+              </CardContent>
+            </Card>
+
+            {/* Talent Profile */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <User className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                    Talent Profile
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.talentConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <EditableList
+                  items={analysisToDisplay?.talentProfile || []}
+                  onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
+                  color="orange"
+                  isEditing={editingSection === 'talentProfile'}
+                />
+                <KeyQuotes quotes={analysisToDisplay?.talentQuotes || []} />
+              </CardContent>
+            </Card>
+
+            {/* Actions */}
+            <div className="flex justify-center gap-4 pt-6">
+              <Button
+                onClick={handleAnalyseAgain}
+                variant="outline"
+                size="lg"
+                className="flex items-center gap-2"
+                disabled={showProgressModal}
+              >
+                <RefreshCw className="w-4 h-4" />
+                Analyse Again
+              </Button>
+            </div>
+
             {/* Step 2 Navigation */}
             <div className="flex justify-between items-center pt-8 border-t">
               <Button
@@ -732,8 +1009,8 @@ export default function SharedAnalysisPage() {
           progress={analysisProgress}
           currentStep={currentStep}
         />
-
       </div>
     </div>
   );
 }
+
