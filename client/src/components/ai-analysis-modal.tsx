@@ -53,22 +53,44 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
 
   // Check for existing analysis
   const { data: existingAnalysis } = useQuery({
-    queryKey: ['/api/analyses', meetingId],
-    enabled: isOpen && !isAnalyzing
+    queryKey: ['/api/meetings', meetingId, 'sales-analysis'],
+    enabled: isOpen && !isAnalyzing,
+    onSuccess: (data) => {
+      console.log('📥 Existing analysis query result:', data);
+    },
+    onError: (error) => {
+      console.log('📥 Existing analysis query error:', error);
+    }
   });
 
   // Analysis mutation
   const analyzeMutation = useMutation({
-    mutationFn: () => apiRequest(`/api/meetings/${meetingId}/analyze`, {
-      method: 'POST'
-    }),
+    mutationFn: () => {
+      console.log('🚀 Starting analysis for meeting:', meetingId);
+      return apiRequest(`/api/meetings/${meetingId}/analyze`, {
+        method: 'POST'
+      });
+    },
     onSuccess: (data) => {
-      setAnalysis(data);
+      console.log('✅ Analysis successful, received data:', data);
+      console.log('📊 Data type:', typeof data, 'Keys:', Object.keys(data || {}));
+      
+      // Extract the analysis from the wrapped response
+      const analysisData = data?.analysis || data;
+      console.log('🔧 Extracted analysis data:', analysisData);
+      console.log('🔧 Analysis data keys:', analysisData ? Object.keys(analysisData) : 'none');
+      
+      setAnalysis(analysisData);
       setIsAnalyzing(false);
       setStreamingProgress(null);
     },
     onError: (error) => {
-      console.error('Analysis failed:', error);
+      console.error('❌ Analysis failed:', error);
+      console.error('🔍 Error details:', {
+        message: error.message,
+        stack: error.stack,
+        name: error.name
+      });
       setIsAnalyzing(false);
       setStreamingProgress(null);
     }
@@ -93,17 +115,26 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   }, [lastMessage, meetingId]);
 
   useEffect(() => {
+    console.log('📥 Existing analysis check:', { 
+      existingAnalysis: !!existingAnalysis, 
+      meetingId,
+      analysisKeys: existingAnalysis ? Object.keys(existingAnalysis) : 'none'
+    });
     if (existingAnalysis) {
+      console.log('✅ Setting existing analysis:', existingAnalysis);
       setAnalysis(existingAnalysis);
     }
-  }, [existingAnalysis]);
+  }, [existingAnalysis, meetingId]);
 
   if (!isOpen) return null;
 
   const handleAnalyze = () => {
+    console.log('🎯 handleAnalyze called for meeting:', meetingId);
+    console.log('📊 Current state:', { isAnalyzing, analysis: !!analysis });
     setIsAnalyzing(true);
     setAnalysis(null);
     setStreamingProgress({ step: 'Initializing analysis...', progress: 0 });
+    console.log('📤 Triggering mutation...');
     analyzeMutation.mutate();
   };
 

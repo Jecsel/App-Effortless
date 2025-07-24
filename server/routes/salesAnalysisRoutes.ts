@@ -7,21 +7,31 @@ const router = Router();
 // Get sales analysis for a specific meeting
 router.get('/meetings/:id/sales-analysis', requireAuth, async (req, res) => {
   try {
+    console.log('📋 [API] Get analysis endpoint called for meeting:', req.params.id);
     const meetingId = parseInt(req.params.id);
     
     if (isNaN(meetingId)) {
+      console.log('❌ [API] Invalid meeting ID:', req.params.id);
       return res.status(400).json({ message: 'Invalid meeting ID' });
     }
 
+    console.log('🔍 [API] Fetching existing analysis for meeting:', meetingId);
     const analysis = await salesAnalysisService.getAnalysisForMeeting(meetingId);
     
+    console.log('📊 [API] Existing analysis result:', {
+      hasAnalysis: !!analysis,
+      analysisKeys: analysis ? Object.keys(analysis) : 'null'
+    });
+    
     if (!analysis) {
+      console.log('📭 [API] No existing analysis found');
       return res.status(404).json({ message: 'Sales analysis not found' });
     }
 
+    console.log('✅ [API] Returning existing analysis');
     res.json(analysis);
   } catch (error) {
-    console.error('Error getting sales analysis:', error);
+    console.error('❌ [API] Error getting sales analysis:', error);
     res.status(500).json({ message: 'Failed to get sales analysis' });
   }
 });
@@ -29,20 +39,35 @@ router.get('/meetings/:id/sales-analysis', requireAuth, async (req, res) => {
 // Analyze a specific TradieVA Strategy Session meeting
 router.post('/meetings/:id/analyze', requireAuth, async (req, res) => {
   try {
+    console.log('🔍 [API] Analysis endpoint called for meeting:', req.params.id);
     const meetingId = parseInt(req.params.id);
     
     if (isNaN(meetingId)) {
+      console.log('❌ [API] Invalid meeting ID:', req.params.id);
       return res.status(400).json({ message: 'Invalid meeting ID' });
     }
 
+    console.log('🚀 [API] Starting analysis for meeting:', meetingId);
     const analysis = await salesAnalysisService.analyzeTradieVAMeeting(meetingId);
     
+    console.log('📊 [API] Analysis result:', {
+      hasAnalysis: !!analysis,
+      analysisKeys: analysis ? Object.keys(analysis) : 'null',
+      analysisType: typeof analysis
+    });
+    
     if (!analysis) {
+      console.log('❌ [API] No analysis returned from service');
       return res.status(400).json({ 
         message: 'Unable to analyze meeting. Meeting may not be a TradieVA Strategy Session or may not have a transcript.' 
       });
     }
 
+    console.log('✅ [API] Sending response with analysis:', {
+      hasAnalysis: !!analysis,
+      analysisKeys: analysis ? Object.keys(analysis) : 'null'
+    });
+    
     res.json({
       message: 'Sales analysis completed successfully',
       analysis
