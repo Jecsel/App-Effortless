@@ -48,12 +48,12 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
 
-  // WebSocket for real-time progress
-  const { lastMessage } = useWebSocket(`ws://localhost:5000`);
+  // WebSocket for real-time progress (disabled for debugging)
+  // const { lastMessage } = useWebSocket(`ws://localhost:5000`);
 
   // Check for existing analysis
   const { data: existingAnalysis } = useQuery({
-    queryKey: ['/api/meetings', meetingId, 'sales-analysis'],
+    queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
     enabled: isOpen && !isAnalyzing,
     onSuccess: (data) => {
       console.log('📥 Existing analysis query result:', data);
@@ -67,7 +67,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const analyzeMutation = useMutation({
     mutationFn: () => {
       console.log('🚀 Starting analysis for meeting:', meetingId);
-      return apiRequest(`/api/meetings/${meetingId}/analyze`, {
+      return apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
         method: 'POST'
       });
     },
@@ -96,23 +96,23 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
     }
   });
 
-  // Handle WebSocket messages for progress updates
-  useEffect(() => {
-    if (lastMessage) {
-      try {
-        const data = JSON.parse(lastMessage.data);
-        if (data.type === 'analysis-progress' && data.meetingId === meetingId) {
-          setStreamingProgress({
-            step: data.step,
-            progress: data.progress,
-            details: data.details
-          });
-        }
-      } catch (error) {
-        // Ignore invalid JSON
-      }
-    }
-  }, [lastMessage, meetingId]);
+  // Handle WebSocket messages for progress updates (disabled for debugging)
+  // useEffect(() => {
+  //   if (lastMessage) {
+  //     try {
+  //       const data = JSON.parse(lastMessage.data);
+  //       if (data.type === 'analysis-progress' && data.meetingId === meetingId) {
+  //         setStreamingProgress({
+  //           step: data.step,
+  //           progress: data.progress,
+  //           details: data.details
+  //         });
+  //       }
+  //     } catch (error) {
+  //       // Ignore invalid JSON
+  //     }
+  //   }
+  // }, [lastMessage, meetingId]);
 
   useEffect(() => {
     console.log('📥 Existing analysis check:', { 
