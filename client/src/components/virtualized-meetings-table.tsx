@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
+import { AIAnalysisModal } from "./ai-analysis-modal";
 import type { Meeting } from "@shared/schema";
 
 interface VirtualizedMeetingsTableProps {
@@ -270,10 +271,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         </div>
       </CardContent>
 
-      {/* Test Modal for debugging */}
-      <TestModal
+      {/* AI Analysis Modal */}
+      <AIAnalysisModal
         isOpen={showAnalysisModal && !!selectedMeeting}
         meetingTitle={selectedMeeting?.title || 'No title'}
+        meetingId={selectedMeeting?.id || 0}
         onClose={() => {
           console.log('Closing modal');
           setShowAnalysisModal(false);
