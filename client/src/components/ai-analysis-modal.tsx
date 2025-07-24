@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useToast } from '@/hooks/use-toast';
@@ -55,6 +55,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   // WebSocket for real-time progress (disabled for debugging)
   // const { lastMessage } = useWebSocket(`ws://localhost:5000`);
@@ -62,13 +63,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   // Check for existing analysis
   const { data: existingAnalysis } = useQuery({
     queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
-    enabled: isOpen && !isAnalyzing,
-    onSuccess: (data) => {
-      console.log('📥 Existing analysis query result:', data);
-    },
-    onError: (error) => {
-      console.log('📥 Existing analysis query error:', error);
-    }
+    enabled: isOpen && !isAnalyzing
   });
 
   // Analysis mutation
@@ -76,7 +71,8 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
     mutationFn: () => {
       console.log('🚀 Starting analysis for meeting:', meetingId);
       return apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
-        method: 'POST'
+        method: 'POST',
+        data: {}
       });
     },
     onSuccess: (data) => {
@@ -91,6 +87,16 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
       setAnalysis(analysisData);
       setIsAnalyzing(false);
       setStreamingProgress(null);
+      
+      // Invalidate and refetch the analysis query to refresh the modal
+      queryClient.invalidateQueries({
+        queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis']
+      });
+      
+      toast({
+        title: "Analysis Complete",
+        description: "Meeting analysis has been updated successfully."
+      });
     },
     onError: (error) => {
       console.error('❌ Analysis failed:', error);
@@ -141,8 +147,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
       console.log('💾 Saving updated analysis:', updatedAnalysis);
       return apiRequest(`/api/sales-analysis/meetings/${meetingId}/update`, {
         method: 'PUT',
-        body: JSON.stringify(updatedAnalysis),
-        headers: { 'Content-Type': 'application/json' }
+        data: updatedAnalysis
       });
     },
     onSuccess: () => {
