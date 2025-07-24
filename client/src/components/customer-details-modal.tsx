@@ -1158,6 +1158,36 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </CardContent>
               </Card>
 
+              {/* Tools & Software */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-indigo-700">
+                    <Zap className="h-5 w-5" />
+                    <span>Tools & Software Recommendations</span>
+                    <Badge variant="outline" className="text-xs">
+                      {selectedAnalysis.analysisData.tools?.confidenceScore || 0}% confidence
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {selectedAnalysis.analysisData.tools?.recommendations?.length > 0 ? (
+                    <div>
+                      <span className="font-medium text-indigo-600">Recommended Tools:</span>
+                      <ul className="mt-1 space-y-1">
+                        {selectedAnalysis.analysisData.tools.recommendations.map((tool: string, index: number) => (
+                          <li key={index} className="flex items-start space-x-2 ml-4">
+                            <span className="text-indigo-600 font-bold mt-1">•</span>
+                            <span className="text-gray-700">{tool}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <div className="text-gray-500 italic">No specific tools or software recommendations identified</div>
+                  )}
+                </CardContent>
+              </Card>
+
               {/* Analysis Summary */}
               <Card className="border-blue-200 bg-blue-50">
                 <CardHeader>
@@ -1193,6 +1223,18 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                       <span className="font-medium text-blue-600">Technical Skills:</span>
                       <span className="text-gray-700 ml-2">
                         {selectedAnalysis.analysisData.talentProfile?.technicalSkills?.length || 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-blue-600">Tool Recommendations:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.tools?.recommendations?.length || 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="font-medium text-blue-600">Primary Responsibilities:</span>
+                      <span className="text-gray-700 ml-2">
+                        {selectedAnalysis.analysisData.jobDescription?.primaryResponsibilities?.length || 0}
                       </span>
                     </div>
                   </div>
