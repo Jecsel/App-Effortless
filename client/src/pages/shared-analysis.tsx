@@ -511,38 +511,61 @@ export default function SharedAnalysisPage() {
                 <h4 className="font-medium text-gray-900 dark:text-white">Role Specifications</h4>
                 <div className="flex items-center gap-2">
                   <ConfidenceScore score={analysisToDisplay?.roleSpecifications?.confidenceScore || 0} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs px-2 py-1 h-6"
-                    onClick={() => console.log('Update Role Specifications')}
-                  >
-                    Update
-                  </Button>
+                  {editingSection === 'roleSpecifications' ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => saveSection('roleSpecifications')}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => handleEditSection('roleSpecifications')}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs px-2 py-1 h-6"
+                      onClick={() => handleEditSection('roleSpecifications')}
+                    >
+                      Update
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="text-sm space-y-3">
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Core Outcomes:</span>
-                  <div className="mt-1 space-y-2">
-                    {(analysisToDisplay?.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="text-green-500 mt-1">•</span>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">{outcome}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <EditableList
+                    items={editingSection === 'roleSpecifications' ? 
+                      (editedData.roleSpecifications?.coreOutcomes || analysisToDisplay?.roleSpecifications?.coreOutcomes || []) :
+                      (analysisToDisplay?.roleSpecifications?.coreOutcomes || [])
+                    }
+                    onUpdate={(newItems) => updateEditedItem('roleSpecifications', 'coreOutcomes', newItems)}
+                    color="green"
+                    isEditing={editingSection === 'roleSpecifications'}
+                  />
                 </div>
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">KPIs:</span>
-                  <div className="mt-1 space-y-2">
-                    {(analysisToDisplay?.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="text-purple-500 mt-1">•</span>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">{kpi}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <EditableList
+                    items={editingSection === 'roleSpecifications' ? 
+                      (editedData.roleSpecifications?.kpis || analysisToDisplay?.roleSpecifications?.kpis || []) :
+                      (analysisToDisplay?.roleSpecifications?.kpis || [])
+                    }
+                    onUpdate={(newItems) => updateEditedItem('roleSpecifications', 'kpis', newItems)}
+                    color="purple"
+                    isEditing={editingSection === 'roleSpecifications'}
+                  />
                 </div>
               </div>
             </div>
@@ -553,29 +576,53 @@ export default function SharedAnalysisPage() {
                 <h4 className="font-medium text-gray-900 dark:text-white">Talent Profile</h4>
                 <div className="flex items-center gap-2">
                   <ConfidenceScore score={analysisToDisplay?.talentProfile?.confidenceScore || 0} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs px-2 py-1 h-6"
-                    onClick={() => console.log('Update Talent Profile')}
-                  >
-                    Update
-                  </Button>
+                  {editingSection === 'talentProfile' ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => saveSection('talentProfile')}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => handleEditSection('talentProfile')}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs px-2 py-1 h-6"
+                      onClick={() => handleEditSection('talentProfile')}
+                    >
+                      Update
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="text-sm space-y-3">
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Technical Skills:</span>
-                  <div className="mt-1 space-y-2">
-                    {(analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="text-green-500 mt-1">•</span>
-                        <span className="text-sm text-gray-600 dark:text-gray-400">
-                          {typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <EditableList
+                    items={editingSection === 'talentProfile' ? 
+                      (editedData.talentProfile?.technicalSkills || analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any) => 
+                        typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill
+                      ) :
+                      (analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any) => 
+                        typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill
+                      )
+                    }
+                    onUpdate={(newItems) => updateEditedItem('talentProfile', 'technicalSkills', newItems)}
+                    color="green"
+                    isEditing={editingSection === 'talentProfile'}
+                  />
                 </div>
               </div>
             </div>
@@ -593,14 +640,35 @@ export default function SharedAnalysisPage() {
                   </span>
                   <div className="flex items-center gap-2">
                     <ConfidenceScore score={analysisToDisplay?.jobDescription?.confidenceScore || 0} />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs px-2 py-1 h-6"
-                      onClick={() => console.log('Update Job Description')}
-                    >
-                      Update
-                    </Button>
+                    {editingSection === 'jobDescription' ? (
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs px-2 py-1 h-6"
+                          onClick={() => saveSection('jobDescription')}
+                        >
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs px-2 py-1 h-6"
+                          onClick={() => handleEditSection('jobDescription')}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => handleEditSection('jobDescription')}
+                      >
+                        Update
+                      </Button>
+                    )}
                   </div>
                 </CardTitle>
               </CardHeader>
@@ -622,37 +690,46 @@ export default function SharedAnalysisPage() {
 
                 <div>
                   <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Primary Responsibilities:</h4>
-                  <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                    {(analysisToDisplay?.jobDescription?.primaryResponsibilities || []).map((responsibility: string, index: number) => (
-                      <div key={index} className="flex items-start gap-2">
-                        <span className="text-green-500 mt-1">•</span>
-                        <span className="text-sm text-gray-600 dark:text-gray-300">{responsibility}</span>
-                      </div>
-                    ))}
+                  <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                    <EditableList
+                      items={editingSection === 'jobDescription' ? 
+                        (editedData.jobDescription?.primaryResponsibilities || analysisToDisplay?.jobDescription?.primaryResponsibilities || []) :
+                        (analysisToDisplay?.jobDescription?.primaryResponsibilities || [])
+                      }
+                      onUpdate={(newItems) => updateEditedItem('jobDescription', 'primaryResponsibilities', newItems)}
+                      color="green"
+                      isEditing={editingSection === 'jobDescription'}
+                    />
                   </div>
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Required Qualifications:</h4>
-                    <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      {(analysisToDisplay?.jobDescription?.requiredQualifications || []).map((qual: string, index: number) => (
-                        <div key={index} className="flex items-start gap-2">
-                          <span className="text-green-600 mt-1">•</span>
-                          <span className="text-sm text-gray-600 dark:text-gray-300">{qual}</span>
-                        </div>
-                      ))}
+                    <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                      <EditableList
+                        items={editingSection === 'jobDescription' ? 
+                          (editedData.jobDescription?.requiredQualifications || analysisToDisplay?.jobDescription?.requiredQualifications || []) :
+                          (analysisToDisplay?.jobDescription?.requiredQualifications || [])
+                        }
+                        onUpdate={(newItems) => updateEditedItem('jobDescription', 'requiredQualifications', newItems)}
+                        color="green"
+                        isEditing={editingSection === 'jobDescription'}
+                      />
                     </div>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Preferred Qualifications:</h4>
-                    <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      {(analysisToDisplay?.jobDescription?.preferredQualifications || []).map((pref: string, index: number) => (
-                        <div key={index} className="flex items-start gap-2">
-                          <span className="text-green-400 mt-1">•</span>
-                          <span className="text-sm text-gray-600 dark:text-gray-300">{pref}</span>
-                        </div>
-                      ))}
+                    <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
+                      <EditableList
+                        items={editingSection === 'jobDescription' ? 
+                          (editedData.jobDescription?.preferredQualifications || analysisToDisplay?.jobDescription?.preferredQualifications || []) :
+                          (analysisToDisplay?.jobDescription?.preferredQualifications || [])
+                        }
+                        onUpdate={(newItems) => updateEditedItem('jobDescription', 'preferredQualifications', newItems)}
+                        color="green"
+                        isEditing={editingSection === 'jobDescription'}
+                      />
                     </div>
                   </div>
                 </div>
