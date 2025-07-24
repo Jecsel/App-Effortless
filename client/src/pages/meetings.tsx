@@ -1,11 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { VirtualizedMeetingsTable } from "@/components/virtualized-meetings-table";
 import LoadingOverlay from "@/components/loading-overlay";
+import { useAuth } from "@/hooks/use-auth";
 import type { Meeting } from "@shared/schema";
 
 export default function Meetings() {
+  const { user } = useAuth();
+  
   const { data: meetings = [], isLoading, error } = useQuery<Meeting[]>({
-    queryKey: ['/api/meetings/1'], // Using hardcoded user ID for demo
+    queryKey: ['/api/meetings', user?.id],
+    enabled: !!user, // Only run query when user is authenticated
   });
 
   if (isLoading) {
