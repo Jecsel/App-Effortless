@@ -281,10 +281,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }}
       />
       
-      {/* Debug info */}
-      <div style={{ position: 'fixed', top: '10px', right: '10px', background: 'yellow', padding: '10px', zIndex: 1000 }}>
-        Debug: Modal={showAnalysisModal ? 'true' : 'false'}, Meeting={selectedMeeting?.id || 'none'}
-      </div>
+
 
       {/* Analysis Modal - Backup */}
       {false && selectedMeeting && showAnalysisModal && (
