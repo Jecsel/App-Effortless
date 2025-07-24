@@ -1499,7 +1499,7 @@ export default function SharedAnalysisPage() {
 
         {/* Calendar Booking Modal */}
         <Dialog open={showThankYouModal} onOpenChange={setShowThankYouModal}>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-5xl w-[95vw] max-h-[95vh] overflow-y-auto p-6">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-blue-600">
                 <Calendar className="w-6 h-6" />
@@ -1510,9 +1510,9 @@ export default function SharedAnalysisPage() {
               </DialogDescription>
             </DialogHeader>
             
-            <div className="py-6">
-              <div className="text-center mb-6">
-                <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-lg mb-6">
+            <div className="py-4">
+              <div className="text-center mb-4">
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg mb-4">
                   <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-200 mb-2">
                     📅 Ready to Get Started?
                   </h3>
@@ -1524,22 +1524,22 @@ export default function SharedAnalysisPage() {
               </div>
 
               {/* Embedded TradieVA Calendar */}
-              <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6 p-4">
-                <div 
-                  dangerouslySetInnerHTML={{
-                    __html: `
-                      <iframe 
-                        src="https://links.tradieva.com.au/widget/booking/7jipaYhtSSZN5Jjyvkdu" 
-                        style="width: 100%; border: none; overflow: hidden; min-height: 600px;" 
-                        scrolling="no" 
-                        id="tradieva_calendar_${Date.now()}"
-                        title="Book Your Kick-off Meeting"
-                        onload="window.calendarLoaded = true;">
-                      </iframe>
-                      <script src="https://links.tradieva.com.au/js/form_embed.js" type="text/javascript"></script>
-                    `
-                  }}
-                />
+              <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6 overflow-hidden">
+                <div className="relative w-full">
+                  <iframe 
+                    src="https://links.tradieva.com.au/widget/booking/7jipaYhtSSZN5Jjyvkdu" 
+                    className="w-full border-0 rounded-lg"
+                    style={{ 
+                      height: '650px',
+                      minHeight: '650px',
+                      maxHeight: '70vh'
+                    }}
+                    scrolling="auto" 
+                    title="Book Your Kick-off Meeting"
+                    allowFullScreen
+                  />
+                </div>
+                <script src="https://links.tradieva.com.au/js/form_embed.js" type="text/javascript" />
               </div>
 
               <div className="flex justify-between items-center pt-4 border-t">
