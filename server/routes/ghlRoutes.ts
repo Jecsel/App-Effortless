@@ -77,8 +77,8 @@ router.get('/contacts', requireAuth, async (req, res) => {
     .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
     .groupBy(meetingClientLinks.ghlContactId);
 
-    // Map database columns to frontend interface
-    const contacts = await db.select({
+    // Build base query
+    const baseQuery = db.select({
       id: ghlContacts.id,
       ghlContactId: ghlContacts.ghlContactId,
       firstName: ghlContacts.firstName,
@@ -92,8 +92,25 @@ router.get('/contacts', requireAuth, async (req, res) => {
       createdAt: ghlContacts.createdAt,
       updatedAt: ghlContacts.updatedAt,
     })
-    .from(ghlContacts)
-    .limit(parseInt(limit as string));
+    .from(ghlContacts);
+
+    // Apply search filter if provided and execute query
+    let contacts;
+    if (search && typeof search === 'string' && search.trim()) {
+      const searchTerm = `%${search.trim().toLowerCase()}%`;
+      contacts = await baseQuery.where(
+        sql`(
+          LOWER(${ghlContacts.firstName}) LIKE ${searchTerm} OR
+          LOWER(${ghlContacts.lastName}) LIKE ${searchTerm} OR
+          LOWER(${ghlContacts.email}) LIKE ${searchTerm} OR
+          LOWER(${ghlContacts.companyName}) LIKE ${searchTerm} OR
+          ${ghlContacts.phone} LIKE ${searchTerm} OR
+          LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) LIKE ${searchTerm}
+        )`
+      ).limit(parseInt(limit as string));
+    } else {
+      contacts = await baseQuery.limit(parseInt(limit as string));
+    }
 
     // Create a map of meeting data by contact ID
     const meetingDataMap = new Map();

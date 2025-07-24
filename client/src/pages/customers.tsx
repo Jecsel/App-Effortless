@@ -48,7 +48,20 @@ export default function CustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
   const { data: customers = [], isLoading, error } = useQuery<GHLCustomer[]>({
-    queryKey: ['/api/ghl/contacts'],
+    queryKey: ['/api/ghl/contacts', { search: searchQuery }],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) {
+        params.append('search', searchQuery.trim());
+      }
+      const response = await fetch(`/api/ghl/contacts?${params.toString()}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch customers');
+      }
+      return response.json();
+    }
   });
 
   // Get customers with meeting counts
