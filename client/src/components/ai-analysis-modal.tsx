@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { useToast } from '@/hooks/use-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 
 interface AIAnalysisModalProps {
   isOpen: boolean;
@@ -49,6 +52,9 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editedAnalysis, setEditedAnalysis] = useState<AnalysisResult | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const { toast } = useToast();
 
   // WebSocket for real-time progress (disabled for debugging)
   // const { lastMessage } = useWebSocket(`ws://localhost:5000`);
@@ -148,6 +154,51 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
       console.error('❌ Failed to save analysis:', error);
     }
   });
+
+  // Mutation to create share link
+  const createShareLinkMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
+        method: 'POST',
+        data: { expiresInDays: 30 }
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      setShareUrl(data.shareUrl);
+      setShowShareDialog(true);
+      toast({
+        title: "Share link created",
+        description: "Analysis link is ready to share"
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create share link",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Function to copy share URL to clipboard
+  const copyShareUrl = async () => {
+    if (shareUrl) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: "Link copied",
+          description: "Share link copied to clipboard"
+        });
+      } catch (error) {
+        toast({
+          title: "Failed to copy",
+          description: "Please copy the link manually",
+          variant: "destructive"
+        });
+      }
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -315,12 +366,24 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
                 </span>
                 <div className="flex gap-2">
                   {!isEditing ? (
-                    <button
-                      onClick={() => setIsEditing(true)}
-                      className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
-                    >
-                      Edit
-                    </button>
+                    <>
+                      <button
+                        onClick={() => createShareLinkMutation.mutate()}
+                        disabled={createShareLinkMutation.isPending}
+                        className="px-3 py-1 text-sm bg-gray-600 text-white rounded hover:bg-gray-700 disabled:opacity-50 flex items-center gap-1"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
+                        </svg>
+                        {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
+                      </button>
+                      <button
+                        onClick={() => setIsEditing(true)}
+                        className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700"
+                      >
+                        Edit
+                      </button>
+                    </>
                   ) : (
                     <>
                       <button
@@ -576,6 +639,70 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
           )}
         </div>
       </div>
+      
+      {/* Share Dialog */}
+      {showShareDialog && (
+        <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.367 2.684 3 3 0 00-5.367-2.684z" />
+                </svg>
+                Share Analysis
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600">
+                Share this analysis with others using the link below. The link will expire in 30 days.
+              </p>
+              
+              {shareUrl && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 p-3 bg-gray-50 rounded border">
+                    <input
+                      type="text"
+                      value={shareUrl}
+                      readOnly
+                      className="flex-1 bg-transparent text-sm border-none outline-none"
+                    />
+                    <Button
+                      onClick={copyShareUrl}
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                      </svg>
+                    </Button>
+                  </div>
+                  
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => setShowShareDialog(false)}
+                      variant="outline"
+                      className="flex-1"
+                    >
+                      Close
+                    </Button>
+                    <Button
+                      onClick={() => window.open(shareUrl, '_blank')}
+                      className="flex-1"
+                    >
+                      <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                      Open
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
