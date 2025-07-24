@@ -289,14 +289,16 @@ export default function SharedAnalysisPage() {
   // Re-analyze functionality
   const reAnalyzeMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/meetings/${analysisToDisplay?.meetingId}/analyze`, {
+      const response = await fetch(`/api/sales-analysis/meetings/${analysisToDisplay?.meetingId}/analyze`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        credentials: 'include',
       });
       if (!response.ok) {
-        throw new Error('Failed to start re-analysis');
+        const errorText = await response.text();
+        throw new Error(`Failed to start re-analysis: ${response.status} ${errorText}`);
       }
       return response.json();
     },
