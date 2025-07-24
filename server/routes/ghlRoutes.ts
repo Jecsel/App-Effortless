@@ -2,7 +2,7 @@ import express from 'express';
 import { requireAuth } from '../auth';
 import { ghlService } from '../services/ghlService';
 import { db } from '../db';
-import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings, transcripts } from '../../shared/schema';
+import { ghlContacts, ghlOpportunities, meetingClientLinks, meetings, transcripts, salesAnalyses } from '../../shared/schema';
 import { eq, and, like, desc, sql } from 'drizzle-orm';
 
 const router = express.Router();
@@ -329,6 +329,41 @@ router.get('/customers/:id/meetings', async (req, res) => {
   } catch (error) {
     console.error('Error fetching customer meetings:', error);
     res.status(500).json({ error: 'Failed to fetch meetings' });
+  }
+});
+
+// Get analysis data for a specific customer
+router.get('/customers/:id/analyses', async (req, res) => {
+  try {
+    const customerId = parseInt(req.params.id);
+    
+    // Get all analyses for meetings linked to this customer
+    const customerAnalyses = await db.select({
+      analysisId: salesAnalyses.id,
+      meetingId: salesAnalyses.meetingId,
+      overallConfidence: salesAnalyses.overallConfidence,
+      analysisData: {
+        currentChallenges: salesAnalyses.currentChallenges,
+        companyValues: salesAnalyses.companyValues,
+        roleSpecifications: salesAnalyses.roleSpecifications,
+        jobDescription: salesAnalyses.jobDescription,
+        talentProfile: salesAnalyses.talentProfile,
+        missingInformation: salesAnalyses.missingInformation
+      },
+      meetingTitle: meetings.title,
+      meetingDate: meetings.startTime,
+      analyzedAt: salesAnalyses.analyzedAt
+    })
+    .from(salesAnalyses)
+    .innerJoin(meetings, eq(salesAnalyses.meetingId, meetings.id))
+    .innerJoin(meetingClientLinks, eq(meetings.id, meetingClientLinks.meetingId))
+    .where(eq(meetingClientLinks.ghlContactId, customerId))
+    .orderBy(desc(salesAnalyses.analyzedAt));
+
+    res.json(customerAnalyses);
+  } catch (error) {
+    console.error('Error fetching customer analyses:', error);
+    res.status(500).json({ error: 'Failed to fetch analyses' });
   }
 });
 

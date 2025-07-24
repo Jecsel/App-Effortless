@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MeetingDetailsModal from "./meeting-details-modal";
 import { 
   Users, 
@@ -25,7 +26,11 @@ import {
   LinkIcon,
   Zap,
   Filter,
-  X
+  X,
+  Brain,
+  TrendingUp,
+  Target,
+  CheckCircle
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -79,6 +84,58 @@ interface MeetingLink {
   } | null;
 }
 
+interface SalesAnalysisResult {
+  currentChallenges: {
+    challenges: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  companyValues: {
+    values: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  roleSpecifications: {
+    coreOutcomes: string[];
+    kpis: string[];
+    reportingStructure: string;
+    communicationCadence: string;
+    growthPath: string;
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  jobDescription: {
+    positionTitle: string;
+    companyContext: string;
+    primaryResponsibilities: string[];
+    requiredQualifications: string[];
+    preferredQualifications: string[];
+    performanceExpectations: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  talentProfile: {
+    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
+    industryExperience: string[];
+    personalityTraits: string[];
+    workStylePreferences: string[];
+    learningAgilityRequirements: string[];
+    confidenceScore: number;
+    keyQuotes: string[];
+  };
+  overallConfidence: number;
+  missingInformation: string[];
+}
+
+interface AnalysisData {
+  meetingId: number;
+  meetingTitle: string;
+  meetingDate: string;
+  analysisId: number;
+  overallConfidence: number;
+  analysisData: SalesAnalysisResult;
+}
+
 interface CustomerDetailsModalProps {
   customer: GHLCustomer | null;
   isOpen: boolean;
@@ -119,6 +176,12 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
   // Fetch customer's linked meetings
   const { data: meetingLinks = [], isLoading: loadingMeetings } = useQuery<MeetingLink[]>({
     queryKey: [`/api/ghl/customers/${customer?.id}/meetings`],
+    enabled: !!customer?.id,
+  });
+
+  // Fetch customer's analysis data
+  const { data: customerAnalyses = [], isLoading: loadingAnalyses } = useQuery<AnalysisData[]>({
+    queryKey: [`/api/ghl/customers/${customer?.id}/analyses`],
     enabled: !!customer?.id,
   });
 
@@ -190,9 +253,24 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
           </DialogTitle>
         </DialogHeader>
 
-        <div className="grid md:grid-cols-2 gap-6 overflow-hidden">
-          {/* Customer Information Panel */}
-          <div className="space-y-4">
+        <Tabs defaultValue="contact" className="overflow-hidden">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="contact" className="flex items-center space-x-2">
+              <Users className="h-4 w-4" />
+              <span>Contact Info</span>
+            </TabsTrigger>
+            <TabsTrigger value="meetings" className="flex items-center space-x-2">
+              <Video className="h-4 w-4" />
+              <span>Meetings ({displayedMeetings.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="analyses" className="flex items-center space-x-2">
+              <Brain className="h-4 w-4" />
+              <span>Analysis ({customerAnalyses.length})</span>
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Contact Information Tab */}
+          <TabsContent value="contact" className="space-y-4 mt-6">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center space-x-2 text-lg">
@@ -270,10 +348,10 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </div>
               </CardContent>
             </Card>
-          </div>
+          </TabsContent>
 
-          {/* Meetings Panel */}
-          <div className="space-y-4">
+          {/* Meetings Tab */}
+          <TabsContent value="meetings" className="space-y-4 mt-6">
             <Card className="flex-1">
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -444,8 +522,130 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </ScrollArea>
               </CardContent>
             </Card>
-          </div>
-        </div>
+          </TabsContent>
+
+          {/* Analysis Tab */}
+          <TabsContent value="analyses" className="space-y-4 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2 text-lg">
+                  <Brain className="h-5 w-5" />
+                  <span>Analysis Results</span>
+                  <Badge variant="secondary">
+                    {customerAnalyses.length}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-[500px]">
+                  {loadingAnalyses ? (
+                    <div className="p-4 space-y-3">
+                      {[...Array(3)].map((_, i) => (
+                        <div key={i} className="animate-pulse">
+                          <div className="h-4 bg-gray-300 rounded mb-2"></div>
+                          <div className="h-3 bg-gray-200 rounded mb-1"></div>
+                          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : customerAnalyses.length === 0 ? (
+                    <div className="p-6 text-center text-gray-500">
+                      <Brain className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p className="text-sm">No analysis found</p>
+                      <p className="text-xs">This customer doesn't have any completed analyses yet</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-0">
+                      {customerAnalyses.map((analysis, index) => (
+                        <div 
+                          key={analysis.analysisId}
+                          className={`p-4 hover:bg-gray-50 transition-colors ${
+                            index !== customerAnalyses.length - 1 ? 'border-b' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex-1 pr-2">
+                              <h4 className="font-medium text-sm truncate">
+                                {analysis.meetingTitle}
+                              </h4>
+                              <div className="flex items-center space-x-3 text-xs text-gray-500 mt-1">
+                                <div className="flex items-center space-x-1">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>{formatDate(analysis.meetingDate)}</span>
+                                </div>
+                                <div className="flex items-center space-x-1">
+                                  <TrendingUp className="h-3 w-3" />
+                                  <span>Confidence: {analysis.overallConfidence}%</span>
+                                </div>
+                              </div>
+                            </div>
+                            <Badge 
+                              variant="outline" 
+                              className={`text-xs ml-2 ${getConfidenceColor(analysis.overallConfidence)}`}
+                            >
+                              {analysis.overallConfidence}%
+                            </Badge>
+                          </div>
+                          
+                          {/* Analysis Summary */}
+                          <div className="space-y-2 mb-3">
+                            {analysis.analysisData.jobDescription?.positionTitle && (
+                              <div className="flex items-center space-x-2 text-xs">
+                                <Target className="h-3 w-3 text-blue-500" />
+                                <span className="font-medium">Role:</span>
+                                <span className="text-gray-600">{analysis.analysisData.jobDescription.positionTitle}</span>
+                              </div>
+                            )}
+                            
+                            {analysis.analysisData.currentChallenges?.challenges?.length > 0 && (
+                              <div className="flex items-start space-x-2 text-xs">
+                                <span className="font-medium text-red-600 mt-0.5">Challenges:</span>
+                                <span className="text-gray-600">
+                                  {analysis.analysisData.currentChallenges.challenges.slice(0, 2).join(', ')}
+                                  {analysis.analysisData.currentChallenges.challenges.length > 2 && '...'}
+                                </span>
+                              </div>
+                            )}
+                            
+                            {analysis.analysisData.companyValues?.values?.length > 0 && (
+                              <div className="flex items-start space-x-2 text-xs">
+                                <span className="font-medium text-green-600 mt-0.5">Values:</span>
+                                <span className="text-gray-600">
+                                  {analysis.analysisData.companyValues.values.slice(0, 3).join(', ')}
+                                  {analysis.analysisData.companyValues.values.length > 3 && '...'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline" className="text-xs">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Completed
+                              </Badge>
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-xs"
+                              onClick={() => {
+                                // Open analysis details in new tab/modal
+                                window.open(`/analysis/${analysis.meetingId}`, '_blank');
+                              }}
+                            >
+                              View Analysis
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
 
       {/* Meeting Details Modal */}
