@@ -5,12 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
 import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
+import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 
 interface SharedAnalysisData {
   meeting: {
@@ -170,6 +172,9 @@ export default function SharedAnalysisPage() {
   const [hasFeedbackSubmitted, setHasFeedbackSubmitted] = useState(false);
   const [editingSection, setEditingSection] = useState<string | null>(null);
   const [editedData, setEditedData] = useState<Record<string, any>>({});
+  const [showProgressModal, setShowProgressModal] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [currentStep, setCurrentStep] = useState('Preparing analysis...');
 
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
@@ -286,27 +291,85 @@ export default function SharedAnalysisPage() {
     });
   };
 
-  // Re-analyze functionality
+  // Re-analyze functionality with real-time progress
   const reAnalyzeMutation = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/sales-analysis/meetings/${analysisToDisplay?.meetingId}/analyze`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-      });
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to start re-analysis: ${response.status} ${errorText}`);
+      // Show progress modal immediately
+      setShowProgressModal(true);
+      setAnalysisProgress(0);
+      setCurrentStep('Starting analysis...');
+
+      // Simulate progress updates
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 95) {
+            clearInterval(progressInterval);
+            return 95;
+          }
+          const increment = Math.random() * 15 + 5; // Random increment between 5-20
+          return Math.min(prev + increment, 95);
+        });
+      }, 1000);
+
+      // Update step messages during progress
+      const stepInterval = setInterval(() => {
+        const steps = [
+          'Preparing analysis...',
+          'Processing transcript...',
+          'Analyzing current challenges...',
+          'Extracting company values...',
+          'Identifying role specifications...',
+          'Building job description...',
+          'Creating talent profile...',
+          'Calculating confidence scores...',
+          'Finalizing results...'
+        ];
+        const randomStep = steps[Math.floor(Math.random() * steps.length)];
+        setCurrentStep(randomStep);
+      }, 2000);
+
+      try {
+        const response = await fetch(`/api/sales-analysis/meetings/${analysisToDisplay?.meetingId}/analyze`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        });
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Failed to start re-analysis: ${response.status} ${errorText}`);
+        }
+        
+        const result = await response.json();
+        
+        // Complete progress
+        clearInterval(progressInterval);
+        clearInterval(stepInterval);
+        setAnalysisProgress(100);
+        setCurrentStep('Analysis complete!');
+        
+        // Close modal after a brief delay
+        setTimeout(() => {
+          setShowProgressModal(false);
+        }, 1000);
+        
+        return result;
+      } catch (error) {
+        clearInterval(progressInterval);
+        clearInterval(stepInterval);
+        setShowProgressModal(false);
+        throw error;
       }
-      return response.json();
     },
-    onSuccess: () => {
-      toast({
-        title: "Re-analysis Started", 
-        description: "A fresh analysis is being generated. You'll be notified when it's complete."
-      });
+    onSuccess: (data) => {
+      // Update the current analysis with fresh data
+      if (data?.analysis) {
+        setCurrentAnalysis(data.analysis);
+      }
+      
+      // Refresh the shared data
       queryClient.invalidateQueries({
         queryKey: [`/api/share-analysis/share/${token}`]
       });
@@ -901,6 +964,14 @@ export default function SharedAnalysisPage() {
             Use "Analyse Again" to generate a fresh analysis or "Confirm and Submit" to finalize your edits.
           </p>
         </div>
+
+        {/* Analysis Progress Modal */}
+        <AnalysisProgressModal
+          isOpen={showProgressModal}
+          onClose={() => setShowProgressModal(false)}
+          progress={analysisProgress}
+          currentStep={currentStep}
+        />
 
       </div>
     </div>
