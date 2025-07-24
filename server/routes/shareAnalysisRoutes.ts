@@ -25,12 +25,13 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
       });
     }
 
-    // Check if there's an existing valid share link
+    // Check if there's an existing valid share link that hasn't been accepted
     const existingLink = await db.select()
       .from(analysisShareLinks)
       .where(and(
         eq(analysisShareLinks.meetingId, meetingId),
-        gt(analysisShareLinks.expiresAt, new Date())
+        gt(analysisShareLinks.expiresAt, new Date()),
+        eq(analysisShareLinks.isAccepted, false)
       ))
       .limit(1);
 
