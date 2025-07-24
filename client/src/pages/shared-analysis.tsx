@@ -1546,18 +1546,66 @@ export default function SharedAnalysisPage() {
                   This meeting will help us understand your specific needs and timeline.
                 </p>
                 
-                {/* Embedded GHL Calendar */}
-                <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6">
-                  <iframe
-                    src="https://api.leadconnectorhq.com/widget/booking/Tg8EPG2CVEMkQ1J0F3yf"
-                    style={{
-                      width: '100%',
-                      height: '600px',
-                      border: 'none',
-                      borderRadius: '8px'
-                    }}
-                    title="Book Your Kick-off Meeting"
-                  />
+                {/* Calendar Booking Options */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <Button
+                    onClick={() => window.open('https://app.gohighlevel.com/v2/preview/Tg8EPG2CVEMkQ1J0F3yf', '_blank')}
+                    className="h-auto p-6 bg-blue-600 hover:bg-blue-700"
+                  >
+                    <div className="text-center">
+                      <Calendar className="w-6 h-6 mx-auto mb-3" />
+                      <div className="font-semibold text-lg">30-Min Kick-off Meeting</div>
+                      <div className="text-sm opacity-90 mt-1">Discuss your analysis & next steps</div>
+                      <div className="flex items-center justify-center gap-1 mt-2 text-xs opacity-75">
+                        <ExternalLink className="w-3 h-3" />
+                        Opens in new window
+                      </div>
+                    </div>
+                  </Button>
+                  
+                  <Button
+                    onClick={() => window.open('https://calendly.com/tradieva/deep-dive', '_blank')}
+                    variant="outline"
+                    className="h-auto p-6 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/10"
+                  >
+                    <div className="text-center">
+                      <Users className="w-6 h-6 mx-auto mb-3" />
+                      <div className="font-semibold text-lg">60-Min Strategy Session</div>
+                      <div className="text-sm opacity-75 mt-1">Comprehensive VA planning</div>
+                      <div className="flex items-center justify-center gap-1 mt-2 text-xs opacity-60">
+                        <ExternalLink className="w-3 h-3" />
+                        Alternative option
+                      </div>
+                    </div>
+                  </Button>
+                </div>
+
+                {/* Quick Action Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3 mb-6">
+                  <Button
+                    onClick={() => window.open('tel:1800872343', '_self')}
+                    variant="outline"
+                    className="flex-1 flex items-center justify-center gap-2 h-12"
+                  >
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    Call Now: 1800 TRADIE
+                  </Button>
+                  <Button
+                    onClick={() => window.open('https://wa.me/61400123456', '_blank')}
+                    variant="outline"
+                    className="flex-1 flex items-center justify-center gap-2 h-12"
+                  >
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    WhatsApp Chat
+                  </Button>
+                  <Button
+                    onClick={() => window.open('mailto:hello@tradieva.com', '_self')}
+                    variant="outline"
+                    className="flex-1 flex items-center justify-center gap-2 h-12"
+                  >
+                    <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    Send Email
+                  </Button>
                 </div>
 
                 {/* Alternative Contact Methods */}
@@ -1600,16 +1648,12 @@ export default function SharedAnalysisPage() {
                 </Button>
                 
                 <Button
-                  onClick={() => {
-                    const calendarElement = document.querySelector('iframe[title="Book Your Kick-off Meeting"]');
-                    if (calendarElement) {
-                      calendarElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
-                  }}
+                  onClick={() => window.open('https://app.gohighlevel.com/v2/preview/Tg8EPG2CVEMkQ1J0F3yf', '_blank')}
                   className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
                 >
                   <Calendar className="w-4 h-4" />
                   Book Kick-off Meeting
+                  <ExternalLink className="w-3 h-3" />
                 </Button>
               </div>
             </div>
