@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { config } from '@/lib/config';
+import { productionUtils } from '@/utils/productionUtils';
 
 interface WebSocketMessage {
   type: string;
@@ -70,8 +72,19 @@ export function useWebSocket(
         }
       };
 
-      ws.current.onclose = () => {
+      ws.current.onclose = (event) => {
         setConnectionState('disconnected');
+        
+        // Enhanced logging for production debugging
+        if (productionUtils.isProduction()) {
+          console.log('WebSocket closed in production:', {
+            code: event.code,
+            reason: event.reason,
+            wasClean: event.wasClean,
+            url: url
+          });
+        }
+        
         onDisconnect?.();
         
         // Auto-reconnect logic
@@ -149,7 +162,7 @@ export function useAnalysisWebSocket(meetingId: number) {
   } | null>(null);
 
   const { sendMessage, connectionState, lastMessage } = useWebSocket(
-    `ws://localhost:5000/ws/analysis/${meetingId}`,
+    config.getWebSocketUrl(`/ws/analysis/${meetingId}`),
     {
       onMessage: (message) => {
         if (message.type === 'analysis_progress') {

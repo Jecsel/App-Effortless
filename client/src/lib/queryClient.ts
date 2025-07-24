@@ -16,9 +16,15 @@ export async function apiRequest(
 ): Promise<any> {
   const { method = "GET", data } = options;
   
-  const res = await fetch(url, {
+  // Ensure URL is relative for production
+  const apiUrl = url.startsWith('/') ? url : `/${url}`;
+  
+  const res = await fetch(apiUrl, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: {
+      ...(data ? { "Content-Type": "application/json" } : {}),
+      "Accept": "application/json"
+    },
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -33,8 +39,15 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+    // Ensure proper URL formatting for production
+    const url = queryKey.join("/") as string;
+    const apiUrl = url.startsWith('/') ? url : `/${url}`;
+    
+    const res = await fetch(apiUrl, {
       credentials: "include",
+      headers: {
+        "Accept": "application/json"
+      }
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

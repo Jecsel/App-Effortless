@@ -66,7 +66,7 @@ export default function OAuthTest() {
               <div>
                 <p className="font-medium">Redirect URI:</p>
                 <code className="text-sm bg-muted p-2 rounded block">
-                  https://workspace.effortlessva.repl.co/api/auth/crm/callback
+                  {typeof window !== 'undefined' ? `${window.location.origin}/api/auth/crm/callback` : '/api/auth/crm/callback'}
                 </code>
               </div>
               <div>

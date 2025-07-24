@@ -52,6 +52,9 @@ export interface IStorage {
   createSalesAnalysis(analysis: any): Promise<any>;
   updateSalesAnalysis(meetingId: number, analysis: any): Promise<any>;
   deleteSalesAnalysis(meetingId: number): Promise<void>;
+  
+  // User list method for health checks
+  getUsers(): Promise<User[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -218,6 +221,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSalesAnalysis(meetingId: number): Promise<void> {
     await db.delete(salesAnalyses).where(eq(salesAnalyses.meetingId, meetingId));
+  }
+  
+  // User list method for health checks
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users);
   }
 }
 

@@ -5,27 +5,62 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleData } from "./seedData";
 import passport from "./auth";
+import { config } from "./config/environment";
 
 const PgSession = ConnectPgSimple(session);
 
 const app = express();
+
+// Environment validation on startup
+const envValidation = config.validateEnvironment();
+if (!envValidation.valid) {
+  console.warn('⚠️ Missing environment variables:', envValidation.missing);
+  if (config.isProduction) {
+    console.error('❌ Production deployment requires all environment variables');
+  }
+}
+
+// CORS configuration using environment config
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  
+  // Use environment config for CORS origin
+  if (typeof config.cors.origin === 'function') {
+    if (config.cors.origin(origin)) {
+      res.header('Access-Control-Allow-Origin', origin || '*');
+    }
+  } else if (config.cors.origin === true) {
+    res.header('Access-Control-Allow-Origin', origin || '*');
+  }
+  
+  res.header('Access-Control-Allow-Credentials', config.cors.credentials.toString());
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(200);
+  } else {
+    next();
+  }
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Session configuration
+// Session configuration using environment config
 app.use(session({
   store: new PgSession({
-    conString: process.env.DATABASE_URL,
+    conString: config.database.url,
     tableName: 'session'
   }),
-  secret: process.env.SESSION_SECRET || 'your-secret-key-change-in-production',
+  secret: config.session.secret,
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: false, // Set to false for development, should be true in production with HTTPS
+    secure: config.session.secure,
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: 'lax'
+    sameSite: config.session.sameSite
   }
 }));
 
@@ -97,18 +132,6 @@ app.use((req, res, next) => {
     console.error('❌ Failed to initialize WebSocket service:', error);
   }
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-
-    // Check if headers have already been sent to prevent the error
-    if (!res.headersSent) {
-      res.status(status).json({ message });
-    }
-    
-    console.error('Express error handler:', err);
-  });
-
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
@@ -118,11 +141,17 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || '5000', 10);
+  // Use enhanced error handling AFTER setting up frontend routes
+  const { errorHandler, notFoundHandler } = await import('./middleware/errorHandler');
+  
+  // 404 handler for undefined routes (only for API routes)
+  app.use('/api/*', notFoundHandler);
+  
+  // Global error handler
+  app.use(errorHandler);
+
+  // Use environment config for port
+  const port = config.port;
   server.listen({
     port,
     host: "0.0.0.0",
