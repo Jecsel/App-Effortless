@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Search, Video, Download, Eye, Users, Link, Calendar, Clock, Hash, Mail, User, Target, TrendingUp, MapPin, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useQuery } from "@tanstack/react-query";
 import TranscriptModal from "@/components/transcript-modal";
 import { SalesAnalysisModal } from "@/components/sales-analysis-modal";
+import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import type { Meeting } from "@shared/schema";
 
 interface RecentMeetingsProps {
@@ -20,11 +21,9 @@ function MeetingDetailsModal({ meeting, isOpen, onClose }: {
   isOpen: boolean; 
   onClose: () => void; 
 }) {
-  // Fetch GHL details for the meeting
-  const { data: ghlLinks } = useQuery({
-    queryKey: [`/api/ghl/meetings/${meeting?.id}/links`],
-    enabled: isOpen && !!meeting?.id
-  });
+  // Use batch hook for better performance
+  const { data: batchData } = useBatchMeetingLinks(meeting?.id ? [meeting.id] : []);
+  const ghlLinks = meeting?.id ? batchData?.[meeting.id] : null;
 
   if (!meeting) return null;
 
@@ -191,12 +190,9 @@ function MeetingDetailsModal({ meeting, isOpen, onClose }: {
 
 // Component to show linked contacts for a meeting in the table
 function MeetingContactsBadge({ meetingId }: { meetingId: number }) {
-  const { data: response } = useQuery({
-    queryKey: [`/api/ghl/meetings/${meetingId}/links`],
-    enabled: !!meetingId,
-  });
-
-  const links = response?.links || [];
+  // Use batch hook for better performance
+  const { data: batchData } = useBatchMeetingLinks([meetingId]);
+  const links = batchData?.[meetingId]?.links || [];
   
   if (links.length === 0) {
     return null;
@@ -243,25 +239,31 @@ export default function RecentMeetings({ meetings }: RecentMeetingsProps) {
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
+  // Batch load all meeting links for better performance
+  const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
+  const { data: batchMeetingLinks, isLoading: batchLinksLoading } = useBatchMeetingLinks(meetingIds);
+
   const handleMeetingTitleClick = (meeting: Meeting) => {
     setSelectedMeetingForDetails(meeting);
     setIsDetailsModalOpen(true);
   };
 
-  const filteredMeetings = meetings.filter(meeting => {
-    const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = filter === "all" || meeting.status === filter;
-    
-    // Meeting type filter logic
-    let matchesMeetingType = true;
-    if (meetingTypeFilter === "tradieva") {
-      matchesMeetingType = meeting.title.toLowerCase().includes('tradieva strategy session');
-    } else if (meetingTypeFilter === "other") {
-      matchesMeetingType = !meeting.title.toLowerCase().includes('tradieva strategy session');
-    }
-    
-    return matchesSearch && matchesFilter && matchesMeetingType;
-  });
+  const filteredMeetings = useMemo(() => {
+    return meetings.filter(meeting => {
+      const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesFilter = filter === "all" || meeting.status === filter;
+      
+      // Meeting type filter logic
+      let matchesMeetingType = true;
+      if (meetingTypeFilter === "tradieva") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('tradieva strategy session');
+      } else if (meetingTypeFilter === "other") {
+        matchesMeetingType = !meeting.title.toLowerCase().includes('tradieva strategy session');
+      }
+      
+      return matchesSearch && matchesFilter && matchesMeetingType;
+    });
+  }, [meetings, searchTerm, filter, meetingTypeFilter]);
 
   const getStatusColor = (status: string) => {
     switch (status) {

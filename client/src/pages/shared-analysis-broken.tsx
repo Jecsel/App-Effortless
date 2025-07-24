@@ -199,10 +199,10 @@ export default function SharedAnalysisPage() {
 
   // Initialize current analysis state  
   useEffect(() => {
-    if (sharedData?.analysis && !currentAnalysis) {
-      setCurrentAnalysis(sharedData.analysis);
+    if ((sharedData as SharedAnalysisData)?.analysis && !currentAnalysis) {
+      setCurrentAnalysis((sharedData as SharedAnalysisData).analysis);
     }
-  }, [sharedData?.analysis, currentAnalysis]);
+  }, [sharedData, currentAnalysis]);
 
   // Handler for updating analysis from chatbot
   const handleAnalysisUpdate = (updatedAnalysis: SalesAnalysisResult) => {

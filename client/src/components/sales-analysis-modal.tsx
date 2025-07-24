@@ -130,7 +130,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     mutationFn: async () => {
       const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
         method: 'POST',
-        body: { expiresInDays: 30 }
+        data: { expiresInDays: 30 }
       });
       return response;
     },
@@ -211,7 +211,8 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     eventSource.addEventListener('error', (event) => {
       console.error('Streaming analysis error event:', event);
       try {
-        const errorData = JSON.parse(event.data);
+        const messageEvent = event as MessageEvent;
+        const errorData = JSON.parse(messageEvent.data);
         setStreamingProgress({ 
           step: 'error', 
           progress: 0, 
@@ -424,14 +425,14 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <TrendingUp className="w-5 h-5" />
                       Overall Analysis Confidence
                     </span>
-                    <ConfidenceScore score={analysis.overallConfidence} />
+                    <ConfidenceScore score={analysis?.overallConfidence || 0} />
                   </CardTitle>
                 </CardHeader>
-                {analysis.missingInformation.length > 0 && (
+                {analysis?.missingInformation && analysis.missingInformation.length > 0 && (
                   <CardContent>
                     <h4 className="text-sm font-medium mb-2">Missing Information:</h4>
                     <div className="flex flex-wrap gap-1">
-                      {analysis.missingInformation.map((info, index) => (
+                      {analysis.missingInformation.map((info: string, index: number) => (
                         <Badge key={index} variant="outline">{info}</Badge>
                       ))}
                     </div>
@@ -447,19 +448,19 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <Target className="w-5 h-5 text-red-500" />
                       Current Challenges
                     </span>
-                    <ConfidenceScore score={analysis.currentChallenges.confidenceScore} />
+                    <ConfidenceScore score={analysis?.currentChallenges?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2">
-                    {analysis.currentChallenges.challenges.map((challenge, index) => (
+                    {analysis?.currentChallenges?.challenges?.map((challenge: string, index: number) => (
                       <li key={index} className="flex items-start gap-2">
                         <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
                         {challenge}
                       </li>
                     ))}
                   </ul>
-                  <KeyQuotes quotes={analysis.currentChallenges.keyQuotes} />
+                  <KeyQuotes quotes={analysis?.currentChallenges?.keyQuotes || []} />
                 </CardContent>
               </Card>
 
@@ -471,16 +472,16 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <Users className="w-5 h-5 text-blue-500" />
                       Company Values
                     </span>
-                    <ConfidenceScore score={analysis.companyValues.confidenceScore} />
+                    <ConfidenceScore score={analysis?.companyValues?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap gap-2 mb-3">
-                    {analysis.companyValues.values.map((value, index) => (
+                    {analysis?.companyValues?.values?.map((value: string, index: number) => (
                       <Badge key={index} variant="secondary">{value}</Badge>
                     ))}
                   </div>
-                  <KeyQuotes quotes={analysis.companyValues.keyQuotes} />
+                  <KeyQuotes quotes={analysis?.companyValues?.keyQuotes || []} />
                 </CardContent>
               </Card>
 
@@ -492,14 +493,14 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <FileText className="w-5 h-5 text-purple-500" />
                       Role Specifications
                     </span>
-                    <ConfidenceScore score={analysis.roleSpecifications.confidenceScore} />
+                    <ConfidenceScore score={analysis?.roleSpecifications?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <h4 className="font-medium mb-2">Core Outcomes:</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
-                      {analysis.roleSpecifications.coreOutcomes.map((outcome, index) => (
+                      {analysis?.roleSpecifications?.coreOutcomes?.map((outcome: string, index: number) => (
                         <li key={index}>{outcome}</li>
                       ))}
                     </ul>
@@ -510,13 +511,13 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   <div>
                     <h4 className="font-medium mb-2">KPIs:</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
-                      {analysis.roleSpecifications.kpis.map((kpi, index) => (
+                      {analysis?.roleSpecifications?.kpis?.map((kpi: string, index: number) => (
                         <li key={index}>{kpi}</li>
                       ))}
                     </ul>
                   </div>
 
-                  {analysis.roleSpecifications.reportingStructure && (
+                  {analysis?.roleSpecifications?.reportingStructure && (
                     <>
                       <Separator />
                       <div>
@@ -526,7 +527,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     </>
                   )}
 
-                  {analysis.roleSpecifications.communicationCadence && (
+                  {analysis?.roleSpecifications?.communicationCadence && (
                     <>
                       <Separator />
                       <div>
@@ -536,7 +537,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     </>
                   )}
 
-                  <KeyQuotes quotes={analysis.roleSpecifications.keyQuotes} />
+                  <KeyQuotes quotes={analysis?.roleSpecifications?.keyQuotes || []} />
                 </CardContent>
               </Card>
 
@@ -548,18 +549,18 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <FileText className="w-5 h-5 text-green-500" />
                       Job Description
                     </span>
-                    <ConfidenceScore score={analysis.jobDescription.confidenceScore} />
+                    <ConfidenceScore score={analysis?.jobDescription?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <h4 className="font-medium mb-1">Position Title:</h4>
-                    <p className="text-sm font-medium text-blue-600">{analysis.jobDescription.positionTitle}</p>
+                    <p className="text-sm font-medium text-blue-600">{analysis?.jobDescription?.positionTitle}</p>
                   </div>
 
                   <div>
                     <h4 className="font-medium mb-2">Company Context:</h4>
-                    <p className="text-sm">{analysis.jobDescription.companyContext}</p>
+                    <p className="text-sm">{analysis?.jobDescription?.companyContext}</p>
                   </div>
 
                   <Separator />
@@ -567,7 +568,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   <div>
                     <h4 className="font-medium mb-2">Primary Responsibilities:</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
-                      {analysis.jobDescription.primaryResponsibilities.map((responsibility, index) => (
+                      {analysis?.jobDescription?.primaryResponsibilities?.map((responsibility: string, index: number) => (
                         <li key={index}>{responsibility}</li>
                       ))}
                     </ul>
@@ -579,7 +580,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <div>
                       <h4 className="font-medium mb-2">Required Qualifications:</h4>
                       <ul className="list-disc list-inside space-y-1 text-sm">
-                        {analysis.jobDescription.requiredQualifications.map((qual, index) => (
+                        {analysis?.jobDescription?.requiredQualifications?.map((qual: string, index: number) => (
                           <li key={index}>{qual}</li>
                         ))}
                       </ul>
@@ -588,14 +589,14 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <div>
                       <h4 className="font-medium mb-2">Preferred Qualifications:</h4>
                       <ul className="list-disc list-inside space-y-1 text-sm">
-                        {analysis.jobDescription.preferredQualifications.map((qual, index) => (
+                        {analysis?.jobDescription?.preferredQualifications?.map((qual: string, index: number) => (
                           <li key={index}>{qual}</li>
                         ))}
                       </ul>
                     </div>
                   </div>
 
-                  <KeyQuotes quotes={analysis.jobDescription.keyQuotes} />
+                  <KeyQuotes quotes={analysis?.jobDescription?.keyQuotes || []} />
                 </CardContent>
               </Card>
 
@@ -607,14 +608,14 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                       <Users className="w-5 h-5 text-orange-500" />
                       Ideal Talent Profile
                     </span>
-                    <ConfidenceScore score={analysis.talentProfile.confidenceScore} />
+                    <ConfidenceScore score={analysis?.talentProfile?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <h4 className="font-medium mb-2">Technical Skills:</h4>
                     <div className="space-y-2">
-                      {analysis.talentProfile.technicalSkills.map((skill, index) => (
+                      {analysis?.talentProfile?.technicalSkills?.map((skill: any, index: number) => (
                         <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
                           <span className="text-sm">{skill.skill}</span>
                           <Badge variant="outline" className="text-xs">
@@ -630,7 +631,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   <div>
                     <h4 className="font-medium mb-2">Industry Experience:</h4>
                     <div className="flex flex-wrap gap-2">
-                      {analysis.talentProfile.industryExperience.map((exp, index) => (
+                      {analysis?.talentProfile?.industryExperience?.map((exp: string, index: number) => (
                         <Badge key={index} variant="secondary">{exp}</Badge>
                       ))}
                     </div>
@@ -641,13 +642,13 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   <div>
                     <h4 className="font-medium mb-2">Personality Traits:</h4>
                     <div className="flex flex-wrap gap-2">
-                      {analysis.talentProfile.personalityTraits.map((trait, index) => (
+                      {analysis?.talentProfile?.personalityTraits?.map((trait: string, index: number) => (
                         <Badge key={index} variant="outline">{trait}</Badge>
                       ))}
                     </div>
                   </div>
 
-                  <KeyQuotes quotes={analysis.talentProfile.keyQuotes} />
+                  <KeyQuotes quotes={analysis?.talentProfile?.keyQuotes || []} />
                 </CardContent>
               </Card>
             </div>
@@ -662,7 +663,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           onClose={() => setIsEditModalOpen(false)}
           meetingId={meetingId}
           meetingTitle={meetingTitle}
-          initialAnalysis={analysis}
+          initialAnalysis={analysis as any}
           onUpdated={() => {
             queryClient.invalidateQueries({
               queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`]
