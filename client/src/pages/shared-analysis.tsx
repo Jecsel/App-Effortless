@@ -294,16 +294,31 @@ export default function SharedAnalysisPage() {
   // Re-analyze functionality with real-time progress
   const reAnalyzeMutation = useMutation({
     mutationFn: async () => {
+      let progressInterval: NodeJS.Timeout | null = null;
+      let stepInterval: NodeJS.Timeout | null = null;
+
       // Show progress modal immediately
       setShowProgressModal(true);
       setAnalysisProgress(0);
       setCurrentStep('Starting analysis...');
 
+      const analysisSteps = [
+        'Preparing analysis...',
+        'Processing transcript...',
+        'Analyzing current challenges...',
+        'Extracting company values...',
+        'Identifying role specifications...',
+        'Building job description...',
+        'Creating talent profile...',
+        'Calculating confidence scores...',
+        'Finalizing results...'
+      ];
+
       // Simulate progress updates
-      const progressInterval = setInterval(() => {
+      progressInterval = setInterval(() => {
         setAnalysisProgress(prev => {
           if (prev >= 95) {
-            clearInterval(progressInterval);
+            if (progressInterval) clearInterval(progressInterval);
             return 95;
           }
           const increment = Math.random() * 15 + 5; // Random increment between 5-20
@@ -312,21 +327,15 @@ export default function SharedAnalysisPage() {
       }, 1000);
 
       // Update step messages during progress
-      const stepInterval = setInterval(() => {
-        const steps = [
-          'Preparing analysis...',
-          'Processing transcript...',
-          'Analyzing current challenges...',
-          'Extracting company values...',
-          'Identifying role specifications...',
-          'Building job description...',
-          'Creating talent profile...',
-          'Calculating confidence scores...',
-          'Finalizing results...'
-        ];
-        const randomStep = steps[Math.floor(Math.random() * steps.length)];
+      stepInterval = setInterval(() => {
+        const randomStep = analysisSteps[Math.floor(Math.random() * analysisSteps.length)];
         setCurrentStep(randomStep);
       }, 2000);
+
+      const cleanupIntervals = () => {
+        if (progressInterval) clearInterval(progressInterval);
+        if (stepInterval) clearInterval(stepInterval);
+      };
 
       try {
         const response = await fetch(`/api/sales-analysis/meetings/${analysisToDisplay?.meetingId}/analyze`, {
@@ -345,8 +354,7 @@ export default function SharedAnalysisPage() {
         const result = await response.json();
         
         // Complete progress
-        clearInterval(progressInterval);
-        clearInterval(stepInterval);
+        cleanupIntervals();
         setAnalysisProgress(100);
         setCurrentStep('Analysis complete!');
         
@@ -357,8 +365,7 @@ export default function SharedAnalysisPage() {
         
         return result;
       } catch (error) {
-        clearInterval(progressInterval);
-        clearInterval(stepInterval);
+        cleanupIntervals();
         setShowProgressModal(false);
         throw error;
       }

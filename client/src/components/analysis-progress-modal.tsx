@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { useState, useEffect } from "react";
 
@@ -68,6 +68,9 @@ export function AnalysisProgressModal({ isOpen, onClose, progress, currentStep }
             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
             Analyzing Meeting
           </DialogTitle>
+          <DialogDescription>
+            Please wait while we analyze the meeting transcript with AI to extract key insights.
+          </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-6">
