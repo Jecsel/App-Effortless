@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts } from '../../shared/schema';
+import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts } from '../../shared/schema';
 import { eq, and, gt, desc } from 'drizzle-orm';
 import crypto from 'crypto';
 
@@ -307,5 +307,171 @@ async function getGHLContactForMeeting(meetingId: number) {
     return null;
   }
 }
+
+// Progressive Analysis endpoint - generates Job Description, Talent Profile, Task List, Tools
+router.post('/progressive-analyze', async (req, res) => {
+  try {
+    const { shareToken, confirmedInputs } = req.body;
+
+    if (!shareToken || !confirmedInputs) {
+      return res.status(400).json({ error: 'Share token and confirmed inputs are required' });
+    }
+
+    console.log('🔄 Starting progressive analysis for share token:', shareToken);
+
+    // Get the share link and original meeting data
+    const shareLinks = await db.select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, shareToken))
+      .limit(1);
+
+    if (shareLinks.length === 0) {
+      return res.status(404).json({ error: 'Share link not found or expired' });
+    }
+
+    const shareLink = shareLinks[0];
+
+    const meetingResults = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, shareLink.meetingId))
+      .limit(1);
+
+    if (meetingResults.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    const meeting = meetingResults[0];
+
+    // Get the transcript for context
+    const transcriptResults = await db.select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meeting.id))
+      .limit(1);
+
+    const transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
+    
+    // Prepare analysis request focusing only on the 4 generated sections
+    const analysisRequest = {
+      meeting: {
+        title: meeting.title,
+        duration: meeting.duration,
+        participantEmails: meeting.participantEmails || []
+      },
+      transcript: transcript?.content || '',
+      confirmedInputs: {
+        currentChallenges: confirmedInputs.currentChallenges,
+        companyValues: confirmedInputs.companyValues,
+        roleSpecifications: confirmedInputs.roleSpecifications,
+        industry: confirmedInputs.industry
+      },
+      progressiveMode: true // Flag to indicate this is progressive analysis
+    };
+
+    console.log('📝 Performing progressive AI analysis...');
+    
+    // Call Anthropic API for progressive analysis
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY!,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 4000,
+        temperature: 0.3,
+        messages: [{
+          role: 'user',
+          content: `You are an expert business analyst. Based on the confirmed user inputs below, generate ONLY the following 4 sections for a hiring analysis:
+
+CONFIRMED USER INPUTS:
+- Current Challenges: ${JSON.stringify(confirmedInputs.currentChallenges?.challenges || [])}
+- Company Values: ${JSON.stringify(confirmedInputs.companyValues?.values || [])}  
+- Role Specifications: ${JSON.stringify(confirmedInputs.roleSpecifications?.coreOutcomes || [])}
+- Industry: ${confirmedInputs.industry || 'General'}
+
+MEETING CONTEXT:
+Title: ${meeting.title}
+Transcript: ${transcript?.content || 'No transcript available'}
+
+Generate ONLY these 4 sections based on the confirmed inputs above:
+
+1. JOB DESCRIPTION: Primary responsibilities that address the current challenges
+2. TALENT PROFILE: Personality traits and characteristics needed based on company values and role specs
+3. TASK LIST: Specific actionable tasks to address the challenges
+4. TOOLS: Software and tools recommendations for this role and industry
+
+Return your response as valid JSON in this exact format:
+{
+  "jobDescription": {
+    "primaryResponsibilities": ["responsibility 1", "responsibility 2", ...],
+    "confidenceScore": 0.85
+  },
+  "talentProfile": {
+    "personalityTraits": ["trait 1", "trait 2", ...],
+    "confidenceScore": 0.82
+  },
+  "taskList": {
+    "tasks": ["task 1", "task 2", ...],
+    "confidenceScore": 0.80
+  },
+  "tools": {
+    "recommendations": ["tool 1", "tool 2", ...],
+    "confidenceScore": 0.78
+  }
+}`
+        }]
+      })
+    });
+
+    if (!aiResponse.ok) {
+      const errorText = await aiResponse.text();
+      console.error('❌ Anthropic API error:', errorText);
+      throw new Error(`Anthropic API error: ${aiResponse.status} ${errorText}`);
+    }
+
+    const aiResult = await aiResponse.json();
+    const content = aiResult.content[0].text;
+    
+    console.log('🤖 Raw AI response:', content.substring(0, 500) + '...');
+
+    // Parse the AI response
+    let analysisData;
+    try {
+      // Try to find JSON in the response
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        analysisData = JSON.parse(jsonMatch[0]);
+      } else {
+        throw new Error('No valid JSON found in AI response');
+      }
+    } catch (parseError) {
+      console.error('❌ Failed to parse AI response:', parseError);
+      // Fallback structure
+      analysisData = {
+        jobDescription: { primaryResponsibilities: ['Analysis in progress...'], confidenceScore: 0.5 },
+        talentProfile: { personalityTraits: ['Analysis in progress...'], confidenceScore: 0.5 },
+        taskList: { tasks: ['Analysis in progress...'], confidenceScore: 0.5 },
+        tools: { recommendations: ['Analysis in progress...'], confidenceScore: 0.5 }
+      };
+    }
+
+    console.log('✅ Progressive analysis completed successfully');
+
+    res.json({
+      success: true,
+      analysis: analysisData,
+      message: 'Progressive analysis completed successfully'
+    });
+
+  } catch (error) {
+    console.error('❌ Progressive analysis error:', error);
+    res.status(500).json({ 
+      error: 'Failed to perform progressive analysis',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
 
 export default router;

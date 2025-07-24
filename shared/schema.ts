@@ -140,6 +140,14 @@ export const salesAnalyses = pgTable("sales_analyses", {
     confidenceScore: number;
     keyQuotes: string[];
   }>().notNull(),
+  taskList: json("task_list").$type<{
+    tasks: string[];
+    confidenceScore: number;
+  }>(),
+  tools: json("tools").$type<{
+    recommendations: string[];
+    confidenceScore: number;
+  }>(),
   overallConfidence: real("overall_confidence").notNull(),
   missingInformation: json("missing_information").$type<string[]>().notNull(),
   analyzedAt: timestamp("analyzed_at").defaultNow(),
@@ -256,6 +264,8 @@ export const insertSalesAnalysisSchema = createInsertSchema(salesAnalyses).pick(
   roleSpecifications: true,
   jobDescription: true,
   talentProfile: true,
+  taskList: true,
+  tools: true,
   overallConfidence: true,
   missingInformation: true,
 });

@@ -12,7 +12,7 @@ import { Progress } from '@/components/ui/progress';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { apiRequest } from '@/lib/queryClient';
@@ -567,7 +567,8 @@ function mapToTradieIndustry(industryString: string) {
 }
 
 export default function SharedAnalysisPage() {
-  const { token } = useParams<{ token: string }>();
+  const params = useParams<{ token: string }>();
+  const { token } = params;
   const queryClient = useQueryClient();
   const { toast } = useToast();
   
@@ -743,6 +744,104 @@ export default function SharedAnalysisPage() {
     }
   });
 
+  // Progressive Analysis Mutation - for Step 2 "Confirm and Analyze"
+  const progressiveAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      if (!sharedData || !currentAnalysis) {
+        throw new Error('No analysis data available');
+      }
+
+      setShowProgressModal(true);
+      setAnalysisProgress(0);
+      
+      // Start progress simulation
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 90) return prev;
+          return prev + Math.random() * 15;
+        });
+      }, 800);
+
+      try {
+        const response = await apiRequest('/api/share-analysis/progressive-analyze', {
+          method: 'POST',
+          data: {
+            shareToken: token,
+            confirmedInputs: {
+              currentChallenges: currentAnalysis.currentChallenges,
+              companyValues: currentAnalysis.companyValues,
+              roleSpecifications: currentAnalysis.roleSpecifications,
+              industry: contactFormData.industry
+            }
+          }
+        });
+
+        if (!response.ok) {
+          const errorData = await response.text();
+          throw new Error(`Failed to analyze: ${errorData}`);
+        }
+
+        const result = await response.json();
+        
+        clearInterval(progressInterval);
+        setAnalysisProgress(100);
+        
+        // Update current analysis with generated sections
+        setCurrentAnalysis(prev => prev ? {
+          ...prev,
+          jobDescription: result.analysis.jobDescription,
+          talentProfile: result.analysis.talentProfile,
+          taskList: result.analysis.taskList || { tasks: [], confidenceScore: 0 },
+          tools: result.analysis.tools || { recommendations: [], confidenceScore: 0 }
+        } : prev);
+        
+        // Brief delay before closing modal and advancing
+        setTimeout(() => {
+          setShowProgressModal(false);
+          setProgressStep(3); // Auto-advance to Step 3
+        }, 1000);
+        
+        return result;
+      } catch (error) {
+        clearInterval(progressInterval);
+        setShowProgressModal(false);
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      toast({
+        title: "Analysis Complete",
+        description: "Job description and talent profile have been generated based on your confirmed inputs."
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Analysis Failed",
+        description: error.message || "Failed to generate analysis. Please try again.",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Handler for "Confirm and Analyze" button
+  const handleConfirmAndAnalyze = async () => {
+    // Validate that required input sections have content
+    const challenges = currentAnalysis?.currentChallenges?.challenges || [];
+    const values = currentAnalysis?.companyValues?.values || [];
+    const specs = currentAnalysis?.roleSpecifications?.coreOutcomes || [];
+
+    if (challenges.length === 0 || values.length === 0 || specs.length === 0) {
+      toast({
+        title: "Missing Information",
+        description: "Please ensure all three sections (Challenges, Values, Role Specs) have content before proceeding.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    progressiveAnalysisMutation.mutate();
+  };
+
   // ALL USEEFFECT HOOKS MUST BE DECLARED HERE AFTER OTHER HOOKS
   // Enhanced contact form data pre-population with GHL integration
   useEffect(() => {
@@ -815,10 +914,9 @@ export default function SharedAnalysisPage() {
   }, [sharedData, currentAnalysis]);
 
   const progressSteps = [
-    'Contact Details',
-    'Overview',
-    'Analysis Review',
-    'Final Confirmation'
+    'Confirm Profile',
+    'Input Review & Analysis',
+    'Generated Results'
   ];
 
   const onContactFormSubmit = (data: ContactFormData) => {
@@ -860,6 +958,12 @@ export default function SharedAnalysisPage() {
           break;
         case 'talentProfile':
           updatedSection = { ...baseSection, personalityTraits: items };
+          break;
+        case 'taskList':
+          updatedSection = { ...baseSection, tasks: items };
+          break;
+        case 'tools':
+          updatedSection = { ...baseSection, recommendations: items };
           break;
         default:
           updatedSection = items;
@@ -1132,116 +1236,18 @@ export default function SharedAnalysisPage() {
       
       case 2:
         return (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
-            <div className="max-w-2xl mx-auto text-center">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
-                Ready for Analysis Review
-              </h2>
-              
-              <div className="space-y-6">
-                <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-6">
-                  <Eye className="w-12 h-12 text-blue-500 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-200 mb-2">
-                    Analysis Complete
-                  </h3>
-                  <p className="text-blue-700 dark:text-blue-300">
-                    Your sales call has been analyzed across 5 key areas. Review and edit the insights before final confirmation.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
-                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Target className="w-4 h-4 text-red-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">Current Challenges</span>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">Business obstacles and pain points</p>
-                  </div>
-                  
-                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Users className="w-4 h-4 text-green-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">Company Values</span>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">Core principles and culture</p>
-                  </div>
-                  
-                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <FileText className="w-4 h-4 text-blue-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">Role Specifications</span>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">Key requirements and outcomes</p>
-                  </div>
-                  
-                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <FileText className="w-4 h-4 text-purple-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">Job Description</span>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">Responsibilities and duties</p>
-                  </div>
-                  
-                  <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 md:col-span-2">
-                    <div className="flex items-center gap-2 mb-2">
-                      <User className="w-4 h-4 text-orange-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">Talent Profile</span>
-                    </div>
-                    <p className="text-sm text-gray-600 dark:text-gray-300">Personality traits and characteristics</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Step 2 Navigation */}
-              <div className="flex justify-between items-center pt-8 border-t">
-                <Button
-                  onClick={() => setProgressStep(1)}
-                  variant="outline"
-                  size="lg"
-                  className="flex items-center gap-2"
-                >
-                  ← Back to Contact Details
-                </Button>
-                
-                <Button
-                  onClick={() => setProgressStep(3)}
-                  size="lg"
-                  className="flex items-center gap-2"
-                >
-                  Review Analysis →
-                </Button>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 3:
-        return (
           <div className="space-y-6">
-            {/* Overall Confidence */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    Overall Analysis Confidence
-                  </span>
-                  <ConfidenceScore score={analysisToDisplay?.overallConfidence || 0} />
-                </CardTitle>
-              </CardHeader>
-              {analysisToDisplay?.missingInformation && analysisToDisplay.missingInformation.length > 0 && (
-                <CardContent>
-                  <h4 className="text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Missing Information:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {analysisToDisplay.missingInformation.map((info: string, index: number) => (
-                      <Badge key={index} variant="outline" className="text-xs">{info}</Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              )}
-            </Card>
+            {/* Header */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                Review & Confirm Input Details
+              </h2>
+              <p className="text-gray-600 dark:text-gray-300">
+                Please review and confirm the key information below. We'll use this to generate a targeted job description and talent profile.
+              </p>
+            </div>
 
-            {/* Analysis Sections in 2x2 Grid */}
+            {/* Input Sections - 3 sections only */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Current Challenges */}
               <EditableSection
@@ -1269,19 +1275,61 @@ export default function SharedAnalysisPage() {
                 setEditingSection={setEditingSection}
               />
 
-              {/* Role Specifications */}
-              <EditableSection
-                title="Role Specifications"
-                items={analysisToDisplay?.roleSpecifications?.coreOutcomes || []}
-                onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
-                color="blue"
-                icon={FileText}
-                confidenceScore={analysisToDisplay?.roleSpecifications?.confidenceScore || 0}
-                sectionKey="roleSpecifications"
-                editingSection={editingSection}
-                setEditingSection={setEditingSection}
-              />
+              {/* Role Specifications - spans full width */}
+              <div className="lg:col-span-2">
+                <EditableSection
+                  title="Role Specifications"
+                  items={analysisToDisplay?.roleSpecifications?.coreOutcomes || []}
+                  onUpdate={(newItems) => updateAnalysisSection('roleSpecifications', newItems)}
+                  color="blue"
+                  icon={FileText}
+                  confidenceScore={analysisToDisplay?.roleSpecifications?.confidenceScore || 0}
+                  sectionKey="roleSpecifications"
+                  editingSection={editingSection}
+                  setEditingSection={setEditingSection}
+                />
+              </div>
+            </div>
 
+            {/* Step 2 Navigation */}
+            <div className="flex justify-between items-center pt-8 border-t">
+              <Button
+                onClick={() => setProgressStep(1)}
+                variant="outline"
+                size="lg"
+                className="flex items-center gap-2"
+              >
+                ← Back to Profile
+              </Button>
+              
+              <Button
+                onClick={handleConfirmAndAnalyze}
+                disabled={progressiveAnalysisMutation.isPending}
+                size="lg"
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+              >
+                <Zap className="w-4 h-4" />
+                {progressiveAnalysisMutation.isPending ? 'Analyzing...' : 'Confirm and Analyze'}
+              </Button>
+            </div>
+          </div>
+        );
+
+      case 3:
+        return (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                Generated Analysis Results
+              </h2>
+              <p className="text-gray-600 dark:text-gray-300">
+                Based on your confirmed inputs, here are the AI-generated job description, talent profile, task list, and recommended tools.
+              </p>
+            </div>
+
+            {/* Generated Analysis Sections - 2x2 Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Job Description */}
               <EditableSection
                 title="Job Description"
@@ -1295,20 +1343,44 @@ export default function SharedAnalysisPage() {
                 setEditingSection={setEditingSection}
               />
 
-              {/* Talent Profile - spans full width */}
-              <div className="lg:col-span-2">
-                <EditableSection
-                  title="Talent Profile"
-                  items={analysisToDisplay?.talentProfile?.personalityTraits || []}
-                  onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
-                  color="orange"
-                  icon={User}
-                  confidenceScore={analysisToDisplay?.talentProfile?.confidenceScore || 0}
-                  sectionKey="talentProfile"
-                  editingSection={editingSection}
-                  setEditingSection={setEditingSection}
-                />
-              </div>
+              {/* Talent Profile */}
+              <EditableSection
+                title="Talent Profile"
+                items={analysisToDisplay?.talentProfile?.personalityTraits || []}
+                onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
+                color="orange"
+                icon={User}
+                confidenceScore={analysisToDisplay?.talentProfile?.confidenceScore || 0}
+                sectionKey="talentProfile"
+                editingSection={editingSection}
+                setEditingSection={setEditingSection}
+              />
+
+              {/* Task List */}
+              <EditableSection
+                title="Task List"
+                items={analysisToDisplay?.taskList?.tasks || []}
+                onUpdate={(newItems) => updateAnalysisSection('taskList', newItems)}
+                color="yellow"
+                icon={CheckCircle}
+                confidenceScore={analysisToDisplay?.taskList?.confidenceScore || 0}
+                sectionKey="taskList"
+                editingSection={editingSection}
+                setEditingSection={setEditingSection}
+              />
+
+              {/* Tools & Software */}
+              <EditableSection
+                title="Tools & Software"
+                items={analysisToDisplay?.tools?.recommendations || []}
+                onUpdate={(newItems) => updateAnalysisSection('tools', newItems)}
+                color="cyan"
+                icon={Zap}
+                confidenceScore={analysisToDisplay?.tools?.confidenceScore || 0}
+                sectionKey="tools"
+                editingSection={editingSection}
+                setEditingSection={setEditingSection}
+              />
             </div>
 
             {/* Step 3 Navigation */}
@@ -1319,81 +1391,28 @@ export default function SharedAnalysisPage() {
                 size="lg"
                 className="flex items-center gap-2"
               >
-                ← Back to Overview
+                ← Back to Input Review
               </Button>
               
               <div className="flex gap-4">
                 <Button
-                  onClick={handleAnalyseAgain}
-                  disabled={reAnalyzeMutation.isPending}
+                  onClick={() => progressiveAnalysisMutation.mutate()}
+                  disabled={progressiveAnalysisMutation.isPending}
                   variant="outline"
                   size="lg"
                   className="flex items-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  {reAnalyzeMutation.isPending ? 'Analyzing...' : 'Analyse Again'}
+                  {progressiveAnalysisMutation.isPending ? 'Regenerating...' : 'Regenerate Analysis'}
                 </Button>
                 
                 <Button
-                  onClick={() => setProgressStep(4)}
+                  onClick={() => toast({ title: "Analysis Complete", description: "Thank you for reviewing the analysis!" })}
                   size="lg"
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
                 >
-                  Continue to Final Review →
-                </Button>
-              </div>
-            </div>
-          </div>
-        );
-      
-      case 4:
-        return (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
-            <div className="max-w-2xl mx-auto text-center">
-              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
-                Final Confirmation
-              </h2>
-              
-              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-6 mb-8">
-                <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">
-                  Analysis Review Complete
-                </h3>
-                <p className="text-green-700 dark:text-green-300">
-                  You have reviewed and confirmed the analysis of your meeting. The insights and recommendations are ready for final acceptance.
-                </p>
-              </div>
-
-              {/* Summary Information */}
-              <div className="text-left bg-gray-50 dark:bg-gray-700 rounded-lg p-6 mb-8">
-                <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Summary:</h4>
-                <div className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-                  <p><strong>Meeting:</strong> {meeting.title}</p>
-                  <p><strong>Date:</strong> {formatDate(meeting.startTime)}</p>
-                  <p><strong>Duration:</strong> {formatDuration(meeting.duration)}</p>
-                  <p><strong>Overall Confidence:</strong> {Math.round((analysisToDisplay?.overallConfidence || 0) * 100)}%</p>
-                </div>
-              </div>
-
-              {/* Navigation */}
-              <div className="flex justify-between items-center pt-8 border-t">
-                <Button
-                  onClick={() => setProgressStep(3)}
-                  variant="outline"
-                  size="lg"
-                  className="flex items-center gap-2"
-                >
-                  ← Back to Analysis Review
-                </Button>
-                
-                <Button
-                  onClick={() => acceptAnalysisMutation.mutate()}
-                  disabled={acceptAnalysisMutation.isPending}
-                  size="lg"
-                  className="bg-green-600 hover:bg-green-700 text-white px-8 py-3"
-                >
-                  <CheckCircle className="w-5 h-5 mr-2" />
-                  {acceptAnalysisMutation.isPending ? 'Accepting...' : 'Accept Analysis'}
+                  <CheckCircle className="w-4 h-4" />
+                  Accept & Complete
                 </Button>
               </div>
             </div>
@@ -1411,7 +1430,7 @@ export default function SharedAnalysisPage() {
         {/* Progress Steps */}
         <ProgressSteps 
           currentStep={progressStep}
-          totalSteps={4}
+          totalSteps={3}
           steps={progressSteps}
         />
         
