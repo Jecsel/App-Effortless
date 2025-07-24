@@ -76,9 +76,11 @@ class PerformanceMonitor {
 
 export const performanceMonitor = new PerformanceMonitor();
 
+import { useEffect } from 'react';
+
 // React hook for performance monitoring
 export function usePerformanceTimer(name: string, dependencies: any[] = []) {
-  React.useEffect(() => {
+  useEffect(() => {
     performanceMonitor.startTimer(name);
     return () => {
       const duration = performanceMonitor.endTimer(name);

@@ -1,0 +1,275 @@
+import { useMemo, useState } from "react";
+import { FixedSizeList as List } from 'react-window';
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
+import { SalesAnalysisModal } from "./sales-analysis-modal";
+import type { Meeting } from "@shared/schema";
+
+interface VirtualizedMeetingsTableProps {
+  meetings: Meeting[];
+}
+
+// Row height for virtual scrolling
+const ROW_HEIGHT = 80;
+const HEADER_HEIGHT = 120; // Space for filters
+const VISIBLE_ROWS = 8; // Number of rows visible at once
+const LIST_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS;
+
+interface MeetingRowProps {
+  index: number;
+  style: React.CSSProperties;
+  data: {
+    meetings: Meeting[];
+    batchData: any;
+    onViewAnalysis: (meeting: Meeting) => void;
+    onViewDetails: (meeting: Meeting) => void;
+  };
+}
+
+function MeetingRow({ index, style, data }: MeetingRowProps) {
+  const { meetings, batchData, onViewAnalysis, onViewDetails } = data;
+  const meeting = meetings[index];
+  const links = batchData?.[meeting.id]?.links || [];
+  
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return 'bg-green-100 text-green-800';
+      case 'analyzing':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'failed':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-600';
+    }
+  };
+
+  const hasContacts = links.length > 0;
+  const contactNames = links.map((link: any) => {
+    if (link.contact?.firstName && link.contact?.lastName) {
+      return `${link.contact.firstName} ${link.contact.lastName}`;
+    } else if (link.contact?.firstName) {
+      return link.contact.firstName;
+    } else if (link.contact?.email) {
+      return link.contact.email.split('@')[0];
+    }
+    return 'Unknown Contact';
+  });
+
+  return (
+    <div style={style} className="px-4 border-b border-gray-200 hover:bg-gray-50">
+      <div className="flex items-center justify-between h-full py-2">
+        {/* Meeting Info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center space-x-3">
+            <div className="flex-1 min-w-0">
+              <h3 className="font-medium text-sm text-gray-900 truncate">
+                {meeting.title}
+              </h3>
+              <div className="flex items-center space-x-2 mt-1">
+                <div className="flex items-center text-xs text-gray-500">
+                  <Calendar className="w-3 h-3 mr-1" />
+                  {new Date(meeting.startTime).toLocaleDateString()}
+                </div>
+                <div className="flex items-center text-xs text-gray-500">
+                  <Clock className="w-3 h-3 mr-1" />
+                  {new Date(meeting.startTime).toLocaleTimeString([], { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </div>
+                <div className="flex items-center text-xs text-gray-500">
+                  <Users className="w-3 h-3 mr-1" />
+                  {Array.isArray(meeting.participants) ? meeting.participants.length : 0}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Status & Links */}
+        <div className="flex items-center space-x-3">
+          {/* Contact Links */}
+          {hasContacts && (
+            <div className="flex items-center space-x-1">
+              <BadgeIcon className="w-3 h-3 text-green-600" />
+              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">
+                {contactNames.slice(0, 1)[0]}
+                {contactNames.length > 1 && ` +${contactNames.length - 1}`}
+              </span>
+            </div>
+          )}
+
+          {/* Status Badge */}
+          <Badge className={`text-xs ${getStatusColor(meeting.status || 'pending')}`}>
+            {meeting.status || 'pending'}
+          </Badge>
+
+          {/* Action Buttons */}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onViewDetails(meeting)}
+              className="h-7 px-2"
+            >
+              <Eye className="w-3 h-3 mr-1" />
+              Details
+            </Button>
+            
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => onViewAnalysis(meeting)}
+              className="h-7 px-2"
+            >
+              <Brain className="w-3 h-3 mr-1" />
+              Analysis
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableProps) {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
+  const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
+  const [showAnalysisModal, setShowAnalysisModal] = useState(false);
+
+  // Batch load all meeting links for better performance
+  const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
+  const { data: batchData, isLoading: batchLinksLoading } = useBatchMeetingLinks(meetingIds);
+
+  // Filter meetings based on search and filters
+  const filteredMeetings = useMemo(() => {
+    return meetings.filter(meeting => {
+      const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesFilter = filter === "all" || meeting.status === filter;
+      
+      // Meeting type filter logic
+      let matchesMeetingType = true;
+      if (meetingTypeFilter === "tradieva") {
+        matchesMeetingType = meeting.title.toLowerCase().includes('tradieva strategy session');
+      } else if (meetingTypeFilter === "other") {
+        matchesMeetingType = !meeting.title.toLowerCase().includes('tradieva strategy session');
+      }
+      
+      return matchesSearch && matchesFilter && matchesMeetingType;
+    });
+  }, [meetings, searchTerm, filter, meetingTypeFilter]);
+
+  const handleViewAnalysis = (meeting: Meeting) => {
+    setSelectedMeeting(meeting);
+    setShowAnalysisModal(true);
+  };
+
+  const handleViewDetails = (meeting: Meeting) => {
+    // Could open a detailed modal here
+    console.log('View details for meeting:', meeting.id);
+  };
+
+  // Data to pass to virtualized rows
+  const itemData = useMemo(() => ({
+    meetings: filteredMeetings,
+    batchData,
+    onViewAnalysis: handleViewAnalysis,
+    onViewDetails: handleViewDetails,
+  }), [filteredMeetings, batchData]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between">
+          <span>Meetings ({filteredMeetings.length})</span>
+          {batchLinksLoading && (
+            <div className="text-sm text-gray-500">Loading contact links...</div>
+          )}
+        </CardTitle>
+        
+        {/* Filters */}
+        <div className="flex flex-col space-y-3 sm:flex-row sm:space-y-0 sm:space-x-3">
+          <div className="flex-1">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              <Input
+                placeholder="Search meetings..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          </div>
+          
+          <Select value={filter} onValueChange={setFilter}>
+            <SelectTrigger className="w-full sm:w-36">
+              <SelectValue placeholder="All Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="analyzing">Analyzing</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={meetingTypeFilter} onValueChange={setMeetingTypeFilter}>
+            <SelectTrigger className="w-full sm:w-36">
+              <SelectValue placeholder="All Types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              <SelectItem value="tradieva">TradieVA Sessions</SelectItem>
+              <SelectItem value="other">Other Meetings</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-0">
+        {/* Virtual List Container */}
+        <div className="border-t">
+          {filteredMeetings.length === 0 ? (
+            <div className="flex items-center justify-center h-32 text-gray-500">
+              <div className="text-center">
+                <Users className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                <p>No meetings found</p>
+                <p className="text-sm text-gray-400">Try adjusting your search or filters</p>
+              </div>
+            </div>
+          ) : (
+            <List
+              height={Math.min(LIST_HEIGHT, filteredMeetings.length * ROW_HEIGHT)}
+              width="100%"
+              itemCount={filteredMeetings.length}
+              itemSize={ROW_HEIGHT}
+              itemData={itemData}
+              overscanCount={3}
+            >
+              {MeetingRow}
+            </List>
+          )}
+        </div>
+      </CardContent>
+
+      {/* Analysis Modal */}
+      {selectedMeeting && showAnalysisModal && (
+        <SalesAnalysisModal
+          meetingId={selectedMeeting.id}
+          onClose={() => {
+            setShowAnalysisModal(false);
+            setSelectedMeeting(null);
+          }}
+        />
+      )}
+    </Card>
+  );
+}

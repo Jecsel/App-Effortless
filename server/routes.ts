@@ -19,8 +19,8 @@ import syncRoutes from "./routes/syncRoutes";
 import { analysisFeedbackRoutes } from "./routes/analysisFeedbackRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
-import { salesAnalyses, meetings } from '../shared/schema';
-import { eq } from 'drizzle-orm';
+import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
+import { eq, inArray } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 
 
@@ -806,36 +806,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get all meeting links in one query
       const links = await db
-        .select({
-          meetingId: meetingClientLinks.meetingId,
-          id: meetingClientLinks.id,
-          contactId: meetingClientLinks.contactId,
-          relationshipType: meetingClientLinks.relationshipType,
-          confidenceScore: meetingClientLinks.confidenceScore,
-          matchMethod: meetingClientLinks.matchMethod,
-          verifiedByUser: meetingClientLinks.verifiedByUser,
-          contact: {
-            id: ghlContacts.id,
-            firstName: ghlContacts.firstName,
-            lastName: ghlContacts.lastName,
-            email: ghlContacts.email,
-            companyName: ghlContacts.companyName
-          }
-        })
+        .select()
         .from(meetingClientLinks)
         .leftJoin(ghlContacts, eq(meetingClientLinks.contactId, ghlContacts.id))
         .where(inArray(meetingClientLinks.meetingId, ids));
 
       // Get opportunity links in one query
       const opportunityLinks = await db
-        .select({
-          meetingId: opportunityMappings.meetingId,
-          id: opportunityMappings.id,
-          opportunityId: opportunityMappings.opportunityId,
-          confidenceScore: opportunityMappings.confidenceScore,
-          mappingMethod: opportunityMappings.mappingMethod,
-          verifiedByUser: opportunityMappings.verifiedByUser
-        })
+        .select()
         .from(opportunityMappings)
         .where(inArray(opportunityMappings.meetingId, ids));
 
@@ -843,9 +821,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result: Record<number, any> = {};
       
       for (const id of ids) {
+        const meetingLinks = links.filter(row => row.meeting_client_links?.meetingId === id);
+        const meetingOpportunityLinks = opportunityLinks.filter(row => row.opportunity_mappings?.meetingId === id);
+        
         result[id] = {
-          links: links.filter(link => link.meetingId === id),
-          opportunityLinks: opportunityLinks.filter(link => link.meetingId === id)
+          links: meetingLinks.map(row => ({
+            ...row.meeting_client_links,
+            contact: row.ghl_contacts || null
+          })),
+          opportunityLinks: meetingOpportunityLinks.map(row => row.opportunity_mappings)
         };
       }
 

@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+
+interface WebSocketMessage {
+  type: string;
+  data: any;
+  timestamp: number;
+}
+
+interface UseWebSocketOptions {
+  onMessage?: (message: WebSocketMessage) => void;
+  onError?: (error: Event) => void;
+  onConnect?: () => void;
+  onDisconnect?: () => void;
+  reconnectInterval?: number;
+  maxReconnectAttempts?: number;
+  protocols?: string[];
+}
+
+interface UseWebSocketReturn {
+  sendMessage: (message: any) => void;
+  connectionState: 'connecting' | 'connected' | 'disconnected' | 'error';
+  lastMessage: WebSocketMessage | null;
+  reconnect: () => void;
+}
+
+export function useWebSocket(
+  url: string,
+  options: UseWebSocketOptions = {}
+): UseWebSocketReturn {
+  const {
+    onMessage,
+    onError,
+    onConnect,
+    onDisconnect,
+    reconnectInterval = 3000,
+    maxReconnectAttempts = 5,
+    protocols
+  } = options;
+
+  const ws = useRef<WebSocket | null>(null);
+  const reconnectAttempts = useRef(0);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  
+  const [connectionState, setConnectionState] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
+  const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
+
+  const connect = useCallback(() => {
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      return;
+    }
+
+    setConnectionState('connecting');
+    
+    try {
+      ws.current = new WebSocket(url, protocols);
+      
+      ws.current.onopen = () => {
+        setConnectionState('connected');
+        reconnectAttempts.current = 0;
+        onConnect?.();
+      };
+
+      ws.current.onmessage = (event) => {
+        try {
+          const message: WebSocketMessage = JSON.parse(event.data);
+          setLastMessage(message);
+          onMessage?.(message);
+        } catch (error) {
+          console.error('Failed to parse WebSocket message:', error);
+        }
+      };
+
+      ws.current.onclose = () => {
+        setConnectionState('disconnected');
+        onDisconnect?.();
+        
+        // Auto-reconnect logic
+        if (reconnectAttempts.current < maxReconnectAttempts) {
+          reconnectAttempts.current++;
+          reconnectTimeoutRef.current = setTimeout(() => {
+            connect();
+          }, reconnectInterval);
+        }
+      };
+
+      ws.current.onerror = (error) => {
+        setConnectionState('error');
+        onError?.(error);
+      };
+    } catch (error) {
+      setConnectionState('error');
+      console.error('Failed to create WebSocket connection:', error);
+    }
+  }, [url, protocols, onConnect, onMessage, onDisconnect, onError, reconnectInterval, maxReconnectAttempts]);
+
+  const disconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+    }
+    
+    if (ws.current) {
+      ws.current.close();
+      ws.current = null;
+    }
+    
+    setConnectionState('disconnected');
+  }, []);
+
+  const sendMessage = useCallback((message: any) => {
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      try {
+        ws.current.send(JSON.stringify(message));
+      } catch (error) {
+        console.error('Failed to send WebSocket message:', error);
+      }
+    } else {
+      console.warn('WebSocket is not connected');
+    }
+  }, []);
+
+  const reconnect = useCallback(() => {
+    disconnect();
+    setTimeout(connect, 100);
+  }, [disconnect, connect]);
+
+  useEffect(() => {
+    connect();
+    
+    return () => {
+      disconnect();
+    };
+  }, [connect, disconnect]);
+
+  return {
+    sendMessage,
+    connectionState,
+    lastMessage,
+    reconnect
+  };
+}
+
+// Hook specifically for AI analysis streaming
+export function useAnalysisWebSocket(meetingId: number) {
+  const [analysisProgress, setAnalysisProgress] = useState<{
+    step: string;
+    progress: number;
+    status: 'running' | 'completed' | 'error';
+    result?: any;
+  } | null>(null);
+
+  const { sendMessage, connectionState, lastMessage } = useWebSocket(
+    `ws://localhost:5000/ws/analysis/${meetingId}`,
+    {
+      onMessage: (message) => {
+        if (message.type === 'analysis_progress') {
+          setAnalysisProgress(message.data);
+        }
+      },
+      onError: (error) => {
+        console.error('Analysis WebSocket error:', error);
+        setAnalysisProgress(prev => prev ? { ...prev, status: 'error' } : null);
+      }
+    }
+  );
+
+  const startAnalysis = useCallback(() => {
+    sendMessage({ type: 'start_analysis', meetingId });
+    setAnalysisProgress({
+      step: 'Initializing analysis...',
+      progress: 0,
+      status: 'running'
+    });
+  }, [sendMessage, meetingId]);
+
+  return {
+    analysisProgress,
+    startAnalysis,
+    connectionState,
+    isConnected: connectionState === 'connected'
+  };
+}

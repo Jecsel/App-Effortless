@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { apiRequest } from '@/lib/queryClient';
 
 interface AnalysisCacheService {
@@ -56,8 +57,6 @@ export function AnalysisPreloader({ transcriptHashes }: { transcriptHashes: stri
   const { getCachedAnalysis } = useCachedAnalysis();
 
   // Pre-load analyses for given transcript hashes
-  import { useEffect } from 'react';
-  
   useEffect(() => {
     transcriptHashes.forEach(hash => {
       getCachedAnalysis(hash);
