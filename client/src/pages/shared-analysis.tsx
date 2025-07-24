@@ -837,9 +837,35 @@ export default function SharedAnalysisPage() {
   const updateAnalysisSection = (section: string, items: string[]) => {
     setCurrentAnalysis((prev) => {
       if (!prev) return prev;
+      
+      // Get the current section data
+      const currentSection = prev[section as keyof TradieVAAnalysis];
+      
+      // Update the appropriate field based on section type
+      let updatedSection;
+      switch (section) {
+        case 'currentChallenges':
+          updatedSection = { ...currentSection, challenges: items };
+          break;
+        case 'companyValues':
+          updatedSection = { ...currentSection, values: items };
+          break;
+        case 'roleSpecifications':
+          updatedSection = { ...currentSection, coreOutcomes: items };
+          break;
+        case 'jobDescription':
+          updatedSection = { ...currentSection, primaryResponsibilities: items };
+          break;
+        case 'talentProfile':
+          updatedSection = { ...currentSection, personalityTraits: items };
+          break;
+        default:
+          updatedSection = items;
+      }
+      
       return {
         ...prev,
-        [section]: items
+        [section]: updatedSection
       };
     });
   };
