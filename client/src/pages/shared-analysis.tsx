@@ -6,13 +6,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
+import { ProgressSteps } from '@/components/progress-steps';
 
 interface SharedAnalysisData {
   meeting: {
@@ -175,6 +176,24 @@ export default function SharedAnalysisPage() {
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState('Preparing analysis...');
+  
+  // New step management state
+  const [progressStep, setProgressStep] = useState(1);
+  const [contactFormData, setContactFormData] = useState({
+    firstName: '',
+    lastName: '',
+    fullName: '',
+    email: '',
+    mobile: '',
+    companyWebsite: '',
+    industry: ''
+  });
+
+  const progressSteps = [
+    'Welcome & Confirmation',
+    'Analysis Review', 
+    'Final Confirmation'
+  ];
 
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
@@ -259,28 +278,18 @@ export default function SharedAnalysisPage() {
   };
 
   const updateEditedItem = (section: string, field: string, items: string[]) => {
-    setEditedData((prev) => {
-      const updatedData = {
-        ...prev,
-        [section]: {
-          ...prev[section],
-          [field]: items
-        }
-      };
-      // Debug logging
-      console.log(`Updated ${section}.${field}:`, items);
-      console.log('Full edited data:', updatedData);
-      return updatedData;
-    });
+    setEditedData((prev) => ({
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: items
+      }
+    }));
   };
 
   const saveSection = (section: string) => {
-    console.log('Saving section:', section);
-    console.log('Current editedData:', editedData);
-    
     const sectionData = editedData[section];
     if (!sectionData) {
-      console.log('No section data found for:', section);
       toast({
         title: "No Changes",
         description: "No changes were made to save."
@@ -288,17 +297,13 @@ export default function SharedAnalysisPage() {
       return;
     }
 
-    console.log('Section data to save:', sectionData);
-
     // Update the current analysis with edited data
     setCurrentAnalysis((prev) => {
       if (!prev) return prev;
-      const updated = {
+      return {
         ...prev,
         [section]: sectionData
       };
-      console.log('Updated current analysis:', updated);
-      return updated;
     });
     
     setEditingSection(null);
@@ -490,9 +495,180 @@ export default function SharedAnalysisPage() {
   // Use current analysis if available, fallback to original
   const analysisToDisplay = currentAnalysis || analysis;
 
+  // Render step content based on current step
+  const renderStepContent = () => {
+    switch (progressStep) {
+      case 1:
+        return (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
+            <div className="max-w-2xl mx-auto text-center">
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                Welcome! 👋
+              </h2>
+              <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
+                We'd like to share and confirm with you how we understand your current challenges and how we may be able to help you.
+              </p>
+              <p className="text-md text-gray-700 dark:text-gray-300 mb-8">
+                Please confirm if this information is correct:
+              </p>
+              
+              {/* Contact Form - Placeholder for now */}
+              <div className="text-left space-y-4 bg-gray-50 dark:bg-gray-700 p-6 rounded-lg">
+                <p className="text-sm text-gray-500 dark:text-gray-400">Contact form will be implemented in Phase 2</p>
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  Full name: [To be filled]<br/>
+                  Email: [To be filled]<br/>
+                  Mobile: [To be filled]<br/>
+                  Company Website: [To be filled]<br/>
+                  Industry: [To be selected from 20 tradie categories]
+                </p>
+              </div>
+              
+              {/* Navigation */}
+              <div className="flex justify-center mt-8">
+                <Button 
+                  onClick={() => setProgressStep(2)}
+                  size="lg"
+                  className="px-8"
+                >
+                  Continue to Analysis Review
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      
+      case 2:
+        return (
+          <div className="space-y-6">
+            {/* Overall Confidence */}
+            <Card className="bg-white dark:bg-gray-800 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    Overall Analysis Confidence
+                  </span>
+                  <ConfidenceScore score={analysisToDisplay?.overallConfidence || 0} />
+                </CardTitle>
+              </CardHeader>
+              {analysisToDisplay?.missingInformation && analysisToDisplay.missingInformation.length > 0 && (
+                <CardContent>
+                  <h4 className="text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Missing Information:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {analysisToDisplay.missingInformation.map((info: string, index: number) => (
+                      <Badge key={index} variant="outline" className="text-xs">{info}</Badge>
+                    ))}
+                  </div>
+                </CardContent>
+              )}
+            </Card>
+
+            {/* Analysis sections will be added here - continuing with existing structure */}
+            {/* Step 2 Navigation */}
+            <div className="flex justify-between items-center pt-8 border-t">
+              <Button
+                onClick={() => setProgressStep(1)}
+                variant="outline"
+                size="lg"
+                className="flex items-center gap-2"
+              >
+                ← Back to Welcome
+              </Button>
+              
+              <div className="flex gap-4">
+                <Button
+                  onClick={() => reAnalyzeMutation.mutate()}
+                  disabled={reAnalyzeMutation.isPending}
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  {reAnalyzeMutation.isPending ? 'Analyzing...' : 'Analyse Again'}
+                </Button>
+                
+                <Button
+                  onClick={() => setProgressStep(3)}
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  Continue to Final Review →
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      
+      case 3:
+        return (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
+            <div className="max-w-2xl mx-auto text-center">
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                Final Confirmation
+              </h2>
+              
+              <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-6 mb-8">
+                <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
+                <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">
+                  Analysis Review Complete
+                </h3>
+                <p className="text-green-700 dark:text-green-300">
+                  You have reviewed and confirmed the analysis of your meeting. The insights and recommendations are ready for final acceptance.
+                </p>
+              </div>
+
+              {/* Summary Information */}
+              <div className="text-left bg-gray-50 dark:bg-gray-700 rounded-lg p-6 mb-8">
+                <h4 className="font-semibold text-gray-900 dark:text-white mb-4">Summary:</h4>
+                <div className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
+                  <p><strong>Meeting:</strong> {meeting.title}</p>
+                  <p><strong>Date:</strong> {formatDate(meeting.startTime)}</p>
+                  <p><strong>Duration:</strong> {formatDuration(meeting.duration)}</p>
+                  <p><strong>Overall Confidence:</strong> {Math.round((analysisToDisplay?.overallConfidence || 0) * 100)}%</p>
+                </div>
+              </div>
+
+              {/* Navigation */}
+              <div className="flex justify-between items-center pt-8 border-t">
+                <Button
+                  onClick={() => setProgressStep(2)}
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  ← Back to Analysis Review
+                </Button>
+                
+                <Button
+                  onClick={() => acceptAnalysisMutation.mutate()}
+                  disabled={acceptAnalysisMutation.isPending}
+                  size="lg"
+                  className="bg-green-600 hover:bg-green-700 text-white px-8 py-3"
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  {acceptAnalysisMutation.isPending ? 'Accepting...' : 'Accept Analysis'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      
+      default:
+        return null;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="max-w-6xl mx-auto p-6">
+        {/* Progress Steps */}
+        <ProgressSteps 
+          currentStep={progressStep}
+          totalSteps={3}
+          steps={progressSteps}
+        />
+        
         {/* Header Section */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
@@ -546,449 +722,8 @@ export default function SharedAnalysisPage() {
           </div>
         </div>
 
-        {/* Analysis Content */}
-        <div className="space-y-6">
-          {/* Overall Confidence */}
-          <Card className="bg-white dark:bg-gray-800 shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                  Overall Analysis Confidence
-                </span>
-                <ConfidenceScore score={analysisToDisplay?.overallConfidence || 0} />
-              </CardTitle>
-            </CardHeader>
-            {analysisToDisplay?.missingInformation && analysisToDisplay.missingInformation.length > 0 && (
-              <CardContent>
-                <h4 className="text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Missing Information:</h4>
-                <div className="flex flex-wrap gap-2">
-                  {analysisToDisplay.missingInformation.map((info: string, index: number) => (
-                    <Badge key={index} variant="outline" className="text-xs">{info}</Badge>
-                  ))}
-                </div>
-              </CardContent>
-            )}
-          </Card>
-
-          {/* Grid Layout for Analysis Sections */}
-          <div className="grid md:grid-cols-2 gap-6">
-
-            {/* Current Challenges */}
-            <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white">Current Challenges</h4>
-                <div className="flex items-center gap-2">
-                  <ConfidenceScore score={analysisToDisplay?.currentChallenges?.confidenceScore || 0} />
-                  {editingSection === 'currentChallenges' ? (
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => saveSection('currentChallenges')}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => handleEditSection('currentChallenges')}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs px-2 py-1 h-6"
-                      onClick={() => handleEditSection('currentChallenges')}
-                    >
-                      Update
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <EditableList
-                items={editingSection === 'currentChallenges' ? 
-                  (editedData.currentChallenges?.challenges || analysisToDisplay?.currentChallenges?.challenges || []) :
-                  (analysisToDisplay?.currentChallenges?.challenges || [])
-                }
-                onUpdate={(newItems) => updateEditedItem('currentChallenges', 'challenges', newItems)}
-                color="red"
-                isEditing={editingSection === 'currentChallenges'}
-              />
-            </div>
-
-            {/* Company Values */}
-            <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white">Company Values</h4>
-                <div className="flex items-center gap-2">
-                  <ConfidenceScore score={analysisToDisplay?.companyValues?.confidenceScore || 0} />
-                  {editingSection === 'companyValues' ? (
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => saveSection('companyValues')}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => handleEditSection('companyValues')}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs px-2 py-1 h-6"
-                      onClick={() => handleEditSection('companyValues')}
-                    >
-                      Update
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <EditableList
-                items={editingSection === 'companyValues' ? 
-                  (editedData.companyValues?.values || analysisToDisplay?.companyValues?.values || []) :
-                  (analysisToDisplay?.companyValues?.values || [])
-                }
-                onUpdate={(newItems) => updateEditedItem('companyValues', 'values', newItems)}
-                color="blue"
-                isEditing={editingSection === 'companyValues'}
-              />
-            </div>
-
-            {/* Role Specifications */}
-            <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white">Role Specifications</h4>
-                <div className="flex items-center gap-2">
-                  <ConfidenceScore score={analysisToDisplay?.roleSpecifications?.confidenceScore || 0} />
-                  {editingSection === 'roleSpecifications' ? (
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => saveSection('roleSpecifications')}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => handleEditSection('roleSpecifications')}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs px-2 py-1 h-6"
-                      onClick={() => handleEditSection('roleSpecifications')}
-                    >
-                      Update
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <div className="text-sm space-y-3">
-                <div>
-                  <span className="font-medium text-gray-700 dark:text-gray-300">Core Outcomes:</span>
-                  <EditableList
-                    items={editingSection === 'roleSpecifications' ? 
-                      (editedData.roleSpecifications?.coreOutcomes || analysisToDisplay?.roleSpecifications?.coreOutcomes || []) :
-                      (analysisToDisplay?.roleSpecifications?.coreOutcomes || [])
-                    }
-                    onUpdate={(newItems) => updateEditedItem('roleSpecifications', 'coreOutcomes', newItems)}
-                    color="green"
-                    isEditing={editingSection === 'roleSpecifications'}
-                  />
-                </div>
-                <div>
-                  <span className="font-medium text-gray-700 dark:text-gray-300">KPIs:</span>
-                  <EditableList
-                    items={editingSection === 'roleSpecifications' ? 
-                      (editedData.roleSpecifications?.kpis || analysisToDisplay?.roleSpecifications?.kpis || []) :
-                      (analysisToDisplay?.roleSpecifications?.kpis || [])
-                    }
-                    onUpdate={(newItems) => updateEditedItem('roleSpecifications', 'kpis', newItems)}
-                    color="purple"
-                    isEditing={editingSection === 'roleSpecifications'}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Talent Profile */}
-            <div className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800">
-              <div className="flex justify-between items-center mb-3">
-                <h4 className="font-medium text-gray-900 dark:text-white">Talent Profile</h4>
-                <div className="flex items-center gap-2">
-                  <ConfidenceScore score={analysisToDisplay?.talentProfile?.confidenceScore || 0} />
-                  {editingSection === 'talentProfile' ? (
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => saveSection('talentProfile')}
-                      >
-                        Save
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => handleEditSection('talentProfile')}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-xs px-2 py-1 h-6"
-                      onClick={() => handleEditSection('talentProfile')}
-                    >
-                      Update
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <div className="text-sm space-y-3">
-                <div>
-                  <span className="font-medium text-gray-700 dark:text-gray-300">Technical Skills:</span>
-                  <EditableList
-                    items={editingSection === 'talentProfile' ? 
-                      (editedData.talentProfile?.technicalSkills || analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any) => 
-                        typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill
-                      ) :
-                      (analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any) => 
-                        typeof skill === 'object' ? `${skill.skill} (${skill.proficiencyLevel})` : skill
-                      )
-                    }
-                    onUpdate={(newItems) => updateEditedItem('talentProfile', 'technicalSkills', newItems)}
-                    color="green"
-                    isEditing={editingSection === 'talentProfile'}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Full-width sections below the grid */}
-          <div className="space-y-6">
-            {/* Job Description */}
-            <Card className="bg-white dark:bg-gray-800 shadow-sm">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <span className="flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-green-600 dark:text-green-400" />
-                    Job Description Summary
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <ConfidenceScore score={analysisToDisplay?.jobDescription?.confidenceScore || 0} />
-                    {editingSection === 'jobDescription' ? (
-                      <div className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-xs px-2 py-1 h-6"
-                          onClick={() => saveSection('jobDescription')}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="text-xs px-2 py-1 h-6"
-                          onClick={() => handleEditSection('jobDescription')}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs px-2 py-1 h-6"
-                        onClick={() => handleEditSection('jobDescription')}
-                      >
-                        Update
-                      </Button>
-                    )}
-                  </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Position Title:</h4>
-                    <p className="text-sm bg-gray-50 dark:bg-gray-700 p-3 rounded border text-gray-600 dark:text-gray-300">
-                      {analysisToDisplay?.jobDescription?.positionTitle || 'Not specified'}
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Company Context:</h4>
-                    <p className="text-sm bg-gray-50 dark:bg-gray-700 p-3 rounded border text-gray-600 dark:text-gray-300">
-                      {analysisToDisplay?.jobDescription?.companyContext || 'Not specified'}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Primary Responsibilities:</h4>
-                  <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                    <EditableList
-                      items={editingSection === 'jobDescription' ? 
-                        (editedData.jobDescription?.primaryResponsibilities || analysisToDisplay?.jobDescription?.primaryResponsibilities || []) :
-                        (analysisToDisplay?.jobDescription?.primaryResponsibilities || [])
-                      }
-                      onUpdate={(newItems) => updateEditedItem('jobDescription', 'primaryResponsibilities', newItems)}
-                      color="green"
-                      isEditing={editingSection === 'jobDescription'}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div>
-                    <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Required Qualifications:</h4>
-                    <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      <EditableList
-                        items={editingSection === 'jobDescription' ? 
-                          (editedData.jobDescription?.requiredQualifications || analysisToDisplay?.jobDescription?.requiredQualifications || []) :
-                          (analysisToDisplay?.jobDescription?.requiredQualifications || [])
-                        }
-                        onUpdate={(newItems) => updateEditedItem('jobDescription', 'requiredQualifications', newItems)}
-                        color="green"
-                        isEditing={editingSection === 'jobDescription'}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Preferred Qualifications:</h4>
-                    <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      <EditableList
-                        items={editingSection === 'jobDescription' ? 
-                          (editedData.jobDescription?.preferredQualifications || analysisToDisplay?.jobDescription?.preferredQualifications || []) :
-                          (analysisToDisplay?.jobDescription?.preferredQualifications || [])
-                        }
-                        onUpdate={(newItems) => updateEditedItem('jobDescription', 'preferredQualifications', newItems)}
-                        color="green"
-                        isEditing={editingSection === 'jobDescription'}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {analysisToDisplay?.jobDescription?.keyQuotes && analysisToDisplay.jobDescription.keyQuotes.length > 0 && (
-                  <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                    <h5 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Key Quotes:</h5>
-                    <div className="grid gap-2">
-                      {analysisToDisplay.jobDescription.keyQuotes.map((quote: string, index: number) => (
-                        <p key={index} className="text-sm italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-3 rounded border">
-                          "{quote}"
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* Accept Analysis Button - Show only when no feedback has been submitted and not already accepted */}
-        {!isAccepted && (!existingFeedback || (Array.isArray(existingFeedback) && existingFeedback.length === 0)) && (
-          <div className="border-t pt-8 pb-6">
-            <Card className="border-green-200 bg-green-50">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-green-700">
-                  <CheckCircle className="h-5 w-5" />
-                  Accept This Analysis
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-green-600 mb-4">
-                  Are you satisfied with this analysis? If you accept it, this share link will expire immediately.
-                </p>
-                <Button
-                  onClick={() => acceptAnalysisMutation.mutate()}
-                  disabled={acceptAnalysisMutation.isPending}
-                  className="bg-green-600 hover:bg-green-700 text-white"
-                >
-                  {acceptAnalysisMutation.isPending ? 'Accepting...' : 'Accept Analysis'}
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Accepted Status */}
-        {isAccepted && (
-          <div className="border-t pt-8 pb-6">
-            <Card className="border-gray-200 bg-gray-50">
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-2 text-gray-600">
-                  <CheckCircle className="h-5 w-5 text-green-500" />
-                  <span>This analysis was accepted on {acceptedAt ? formatDate(acceptedAt) : 'Unknown date'}</span>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="border-t pt-8 pb-6">
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button
-              onClick={() => reAnalyzeMutation.mutate()}
-              disabled={reAnalyzeMutation.isPending}
-              variant="outline"
-              size="lg"
-              className="flex items-center gap-2 px-6 py-3"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              {reAnalyzeMutation.isPending ? 'Analyzing...' : 'Analyse Again'}
-            </Button>
-            
-            <Button
-              onClick={() => confirmSubmitMutation.mutate()}
-              disabled={confirmSubmitMutation.isPending}
-              size="lg"
-              className="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              {confirmSubmitMutation.isPending ? 'Submitting...' : 'Confirm and Submit'}
-            </Button>
-          </div>
-          
-          <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-4">
-            Use "Analyse Again" to generate a fresh analysis or "Confirm and Submit" to finalize your edits.
-          </p>
-        </div>
+        {/* Step Content */}
+        {renderStepContent()}
 
         {/* Analysis Progress Modal */}
         <AnalysisProgressModal
