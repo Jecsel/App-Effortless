@@ -53,12 +53,27 @@ export function useWebSocket(
 
     setConnectionState('connecting');
     
+    // Enhanced production WebSocket URL logic
+    let wsUrl: string;
+    if (productionUtils.isProduction()) {
+      // In production, construct WebSocket URL based on current location
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const host = window.location.host;
+      wsUrl = `${protocol}//${host}${url.startsWith('/') ? url : `/${url}`}`;
+    } else {
+      // In development, use localhost
+      wsUrl = `ws://localhost:5000${url.startsWith('/') ? url : `/${url}`}`;
+    }
+    
+    console.log('WebSocket connecting to:', wsUrl);
+    
     try {
-      ws.current = new WebSocket(url, protocols);
+      ws.current = new WebSocket(wsUrl, protocols);
       
       ws.current.onopen = () => {
         setConnectionState('connected');
         reconnectAttempts.current = 0;
+        console.log('WebSocket connected successfully to:', wsUrl);
         onConnect?.();
       };
 
@@ -81,7 +96,7 @@ export function useWebSocket(
             code: event.code,
             reason: event.reason,
             wasClean: event.wasClean,
-            url: url
+            url: wsUrl
           });
         }
         
@@ -98,6 +113,7 @@ export function useWebSocket(
 
       ws.current.onerror = (error) => {
         setConnectionState('error');
+        console.error('WebSocket error:', error, 'URL:', wsUrl);
         onError?.(error);
       };
     } catch (error) {
