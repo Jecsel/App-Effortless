@@ -1342,15 +1342,15 @@ export default function SharedAnalysisPage() {
                 setEditingSection={setEditingSection}
               />
 
-              {/* Talent Profile */}
+              {/* Core Role Objectives */}
               <EditableSection
-                title="Talent Profile"
-                items={analysisToDisplay?.talentProfile?.personalityTraits || []}
-                onUpdate={(newItems) => updateAnalysisSection('talentProfile', newItems)}
-                color="orange"
-                icon={User}
-                confidenceScore={analysisToDisplay?.talentProfile?.confidenceScore || 0}
-                sectionKey="talentProfile"
+                title="Core Role Objectives"
+                items={analysisToDisplay?.coreRoleObjectives?.objectives?.map(obj => obj.objective) || []}
+                onUpdate={(newItems) => updateAnalysisSection('coreRoleObjectives', newItems)}
+                color="blue"
+                icon={Target}
+                confidenceScore={analysisToDisplay?.coreRoleObjectives?.confidenceScore || 0}
+                sectionKey="coreRoleObjectives"
                 editingSection={editingSection}
                 setEditingSection={setEditingSection}
               />

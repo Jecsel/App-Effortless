@@ -5,6 +5,7 @@ import { useWebSocket } from '@/hooks/useWebSocket';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { SalesAnalysisResult } from '@shared/types';
 
 interface AIAnalysisModalProps {
   isOpen: boolean;
@@ -13,32 +14,7 @@ interface AIAnalysisModalProps {
   onClose: () => void;
 }
 
-interface AnalysisResult {
-  currentChallenges?: {
-    challenges: string[];
-    confidenceScore: number;
-  };
-  companyValues?: {
-    values: string[];
-    confidenceScore: number;
-  };
-  roleSpecifications?: {
-    coreOutcomes: string[];
-    kpis: string[];
-    confidenceScore: number;
-  };
-  jobDescription?: {
-    primaryResponsibilities: string[];
-    requiredQualifications: string[];
-    confidenceScore: number;
-  };
-  talentProfile?: {
-    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
-    personalityTraits: string[];
-    confidenceScore: number;
-  };
-  overallConfidence?: number;
-}
+// Using SalesAnalysisResult from shared types
 
 interface StreamingProgress {
   step: string;
@@ -48,10 +24,10 @@ interface StreamingProgress {
 
 export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AIAnalysisModalProps) {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [analysis, setAnalysis] = useState<SalesAnalysisResult | null>(null);
   const [streamingProgress, setStreamingProgress] = useState<StreamingProgress | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editedAnalysis, setEditedAnalysis] = useState<AnalysisResult | null>(null);
+  const [editedAnalysis, setEditedAnalysis] = useState<SalesAnalysisResult | null>(null);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const { toast } = useToast();
@@ -135,7 +111,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
 
   // Save analysis mutation
   const saveAnalysisMutation = useMutation({
-    mutationFn: (updatedAnalysis: AnalysisResult) => {
+    mutationFn: (updatedAnalysis: SalesAnalysisResult) => {
 
       return apiRequest(`/api/sales-analysis/meetings/${meetingId}/update`, {
         method: 'PUT',
@@ -510,64 +486,46 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
                 </div>
               )}
 
-              {/* Talent Profile */}
-              {(analysis?.talentProfile || editedAnalysis?.talentProfile) && (
+              {/* Core Role Objectives */}
+              {(analysis?.coreRoleObjectives || editedAnalysis?.coreRoleObjectives) && (
                 <div className="p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-3">
-                    <h4 className="font-medium">Talent Profile</h4>
+                    <h4 className="font-medium">Core Role Objectives</h4>
                     <ConfidenceBar score={
-                      (isEditing ? editedAnalysis : analysis)?.talentProfile?.confidenceScore || 0
+                      (isEditing ? editedAnalysis : analysis)?.coreRoleObjectives?.confidenceScore || 0
                     } />
                   </div>
                   <div className="text-sm space-y-3">
-                    <div>
-                      <span className="font-medium">Technical Skills:</span>
-                      <div className="mt-1">
-                        <EditableList
-                          items={(isEditing ? editedAnalysis : analysis)?.talentProfile?.technicalSkills?.map(
-                            skill => `${skill.skill} (${skill.proficiencyLevel})`
-                          ) || []}
-                          onUpdate={(newSkills) => {
-                            const parsedSkills = newSkills.map(skillStr => {
-                              const match = skillStr.match(/^(.+?)\s*\((.+?)\)$/);
-                              return match 
-                                ? { skill: match[1].trim(), proficiencyLevel: match[2].trim() }
-                                : { skill: skillStr, proficiencyLevel: 'Intermediate' };
-                            });
-                            if (editedAnalysis?.talentProfile) {
-                              setEditedAnalysis({
-                                ...editedAnalysis,
-                                talentProfile: {
-                                  ...editedAnalysis.talentProfile,
-                                  technicalSkills: parsedSkills
-                                }
-                              });
-                            }
-                          }}
-                          color="indigo"
-                        />
+                    {(isEditing ? editedAnalysis : analysis)?.coreRoleObjectives?.objectives?.map((objective, index) => (
+                      <div key={index} className="border-l-4 border-blue-500 pl-3 py-2 bg-blue-50 rounded-r">
+                        <div className="font-medium text-blue-800 mb-1">
+                          {objective.objective}
+                        </div>
+                        <div className="text-xs space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-blue-600">Metric:</span>
+                            <span className="text-gray-700">{objective.measurableMetric}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-blue-600">Timeline:</span>
+                            <span className="text-gray-700">{objective.timeline}</span>
+                          </div>
+                          {objective.dependencies?.length > 0 && (
+                            <div className="mt-1">
+                              <span className="font-medium text-blue-600">Dependencies:</span>
+                              <ul className="ml-2 mt-1 space-y-0.5">
+                                {objective.dependencies.map((dep, depIndex) => (
+                                  <li key={depIndex} className="text-xs text-gray-600 flex items-start gap-1">
+                                    <span className="w-1 h-1 bg-blue-400 rounded-full mt-1.5 flex-shrink-0"></span>
+                                    {dep}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div>
-                      <span className="font-medium">Personality Traits:</span>
-                      <div className="mt-1">
-                        <EditableList
-                          items={(isEditing ? editedAnalysis : analysis)?.talentProfile?.personalityTraits || []}
-                          onUpdate={(newTraits) => {
-                            if (editedAnalysis?.talentProfile) {
-                              setEditedAnalysis({
-                                ...editedAnalysis,
-                                talentProfile: {
-                                  ...editedAnalysis.talentProfile,
-                                  personalityTraits: newTraits
-                                }
-                              });
-                            }
-                          }}
-                          color="orange"
-                        />
-                      </div>
-                    </div>
+                    )) || []}
                   </div>
                 </div>
               )}
@@ -596,7 +554,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
                 <li>• Current Challenges Identification</li>
                 <li>• Company Values & Culture Assessment</li>
                 <li>• Role Specifications & KPIs</li>
-                <li>• Talent Profile Generation</li>
+                <li>• SMART Core Role Objectives</li>
               </ul>
             </div>
           </div>

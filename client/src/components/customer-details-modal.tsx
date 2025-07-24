@@ -88,57 +88,7 @@ interface MeetingLink {
   } | null;
 }
 
-interface SalesAnalysisResult {
-  currentChallenges: {
-    challenges: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  companyValues: {
-    values: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  roleSpecifications: {
-    coreOutcomes: string[];
-    kpis: string[];
-    reportingStructure: string;
-    communicationCadence: string;
-    growthPath: string;
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  jobDescription: {
-    positionTitle: string;
-    companyContext: string;
-    primaryResponsibilities: string[];
-    requiredQualifications: string[];
-    preferredQualifications: string[];
-    performanceExpectations: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  talentProfile: {
-    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
-    industryExperience: string[];
-    personalityTraits: string[];
-    workStylePreferences: string[];
-    learningAgilityRequirements: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  overallConfidence: number;
-  missingInformation: string[];
-}
-
-interface AnalysisData {
-  meetingId: number;
-  meetingTitle: string;
-  meetingDate: string;
-  analysisId: number;
-  overallConfidence: number;
-  analysisData: SalesAnalysisResult;
-}
+import { SalesAnalysisResult, AnalysisData } from '@shared/types';
 
 interface CustomerDetailsModalProps {
   customer: GHLCustomer | null;
@@ -1084,76 +1034,58 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </CardContent>
               </Card>
 
-              {/* Talent Profile */}
+              {/* Core Role Objectives */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center space-x-2 text-purple-700">
-                    <TrendingUp className="h-5 w-5" />
-                    <span>Talent Profile</span>
+                  <CardTitle className="flex items-center space-x-2 text-blue-700">
+                    <Target className="h-5 w-5" />
+                    <span>Core Role Objectives</span>
                     <Badge variant="outline" className="text-xs">
-                      {selectedAnalysis.analysisData.talentProfile?.confidenceScore || 0}% confidence
+                      {selectedAnalysis.analysisData.coreRoleObjectives?.confidenceScore || 0}% confidence
                     </Badge>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  {selectedAnalysis.analysisData.talentProfile?.technicalSkills?.length > 0 ? (
-                    <div>
-                      <span className="font-medium text-purple-600">Technical Skills:</span>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.technicalSkills.map((skill: any, index: number) => (
-                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {typeof skill === 'string' ? skill : skill.skill || skill.name || JSON.stringify(skill)}
-                          </Badge>
-                        ))}
-                      </div>
+                <CardContent className="space-y-4">
+                  {selectedAnalysis.analysisData.coreRoleObjectives?.objectives?.length > 0 ? (
+                    <div className="space-y-4">
+                      {selectedAnalysis.analysisData.coreRoleObjectives.objectives.map((objective: any, index: number) => (
+                        <div key={index} className="border-l-4 border-blue-500 pl-4 py-2 bg-blue-50 rounded-r">
+                          <div className="font-medium text-blue-800 mb-2">
+                            {objective.objective}
+                          </div>
+                          <div className="text-sm space-y-1">
+                            <div className="flex items-center gap-2">
+                              <BarChart3 className="h-4 w-4 text-blue-600" />
+                              <span className="font-medium text-blue-600">Metric:</span>
+                              <span className="text-gray-700">{objective.measurableMetric}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-4 w-4 text-blue-600" />
+                              <span className="font-medium text-blue-600">Timeline:</span>
+                              <span className="text-gray-700">{objective.timeline}</span>
+                            </div>
+                            {objective.dependencies?.length > 0 && (
+                              <div className="flex items-start gap-2 mt-2">
+                                <CheckCircle className="h-4 w-4 text-blue-600 mt-0.5" />
+                                <div>
+                                  <span className="font-medium text-blue-600">Dependencies:</span>
+                                  <ul className="mt-1 ml-2 space-y-1">
+                                    {objective.dependencies.map((dep: string, depIndex: number) => (
+                                      <li key={depIndex} className="text-sm text-gray-700 flex items-start gap-1">
+                                        <span className="w-1 h-1 bg-blue-400 rounded-full mt-2 flex-shrink-0"></span>
+                                        {dep}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   ) : (
-                    <div className="text-gray-500 italic">No technical skills identified</div>
-                  )}
-                  
-                  {selectedAnalysis.analysisData.talentProfile?.industryExperience?.length > 0 ? (
-                    <div>
-                      <span className="font-medium text-purple-600">Industry Experience:</span>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.industryExperience.map((exp: any, index: number) => (
-                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {typeof exp === 'string' ? exp : exp.experience || exp.name || JSON.stringify(exp)}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-gray-500 italic">No industry experience identified</div>
-                  )}
-                  
-                  {selectedAnalysis.analysisData.talentProfile?.personalityTraits?.length > 0 ? (
-                    <div>
-                      <span className="font-medium text-purple-600">Personality Traits:</span>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.personalityTraits.map((trait: any, index: number) => (
-                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {typeof trait === 'string' ? trait : trait.trait || trait.name || JSON.stringify(trait)}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-gray-500 italic">No personality traits identified</div>
-                  )}
-                  
-                  {selectedAnalysis.analysisData.talentProfile?.workStylePreferences?.length > 0 ? (
-                    <div>
-                      <span className="font-medium text-purple-600">Work Style Preferences:</span>
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.workStylePreferences.map((pref: any, index: number) => (
-                          <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {typeof pref === 'string' ? pref : pref.preference || pref.name || JSON.stringify(pref)}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-gray-500 italic">No work style preferences identified</div>
+                    <div className="text-gray-500 italic">No core role objectives identified</div>
                   )}
                 </CardContent>
               </Card>

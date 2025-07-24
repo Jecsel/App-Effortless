@@ -12,48 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink } from 'lucide-react';
 import { EditAnalysisModal } from './edit-analysis-modal';
 
-interface SalesAnalysisResult {
-  currentChallenges: {
-    challenges: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  companyValues: {
-    values: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  roleSpecifications: {
-    coreOutcomes: string[];
-    kpis: string[];
-    reportingStructure: string;
-    communicationCadence: string;
-    growthPath: string;
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  jobDescription: {
-    positionTitle: string;
-    companyContext: string;
-    primaryResponsibilities: string[];
-    requiredQualifications: string[];
-    preferredQualifications: string[];
-    performanceExpectations: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  talentProfile: {
-    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
-    industryExperience: string[];
-    personalityTraits: string[];
-    workStylePreferences: string[];
-    learningAgilityRequirements: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  overallConfidence: number;
-  missingInformation: string[];
-}
+import { SalesAnalysisResult } from '@shared/types';
 
 interface SalesAnalysisModalProps {
   meetingId: number;
@@ -600,55 +559,66 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                 </CardContent>
               </Card>
 
-              {/* Talent Profile */}
+              {/* Core Role Objectives */}
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="flex items-center justify-between">
                     <span className="flex items-center gap-2">
-                      <Users className="w-5 h-5 text-orange-500" />
-                      Ideal Talent Profile
+                      <Target className="w-5 h-5 text-blue-500" />
+                      Core Role Objectives
                     </span>
-                    <ConfidenceScore score={analysis?.talentProfile?.confidenceScore || 0} />
+                    <ConfidenceScore score={analysis?.coreRoleObjectives?.confidenceScore || 0} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div>
-                    <h4 className="font-medium mb-2">Technical Skills:</h4>
-                    <div className="space-y-2">
-                      {analysis?.talentProfile?.technicalSkills?.map((skill: any, index: number) => (
-                        <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
-                          <span className="text-sm">{skill.skill}</span>
-                          <Badge variant="outline" className="text-xs">
-                            {skill.proficiencyLevel}
-                          </Badge>
+                  {analysis?.coreRoleObjectives?.objectives?.map((objective, index) => (
+                    <div key={index} className="border border-blue-200 rounded-lg p-4 bg-blue-50">
+                      <div className="flex items-start gap-3">
+                        <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
+                          {index + 1}
                         </div>
-                      ))}
+                        <div className="flex-1 space-y-3">
+                          <div>
+                            <h4 className="font-medium text-blue-800 mb-1">Objective</h4>
+                            <p className="text-sm text-gray-700">{objective.objective}</p>
+                          </div>
+                          
+                          <div className="grid md:grid-cols-2 gap-3">
+                            <div>
+                              <h5 className="font-medium text-blue-700 text-xs mb-1">Measurable Metric</h5>
+                              <p className="text-xs text-gray-600 bg-white p-2 rounded border">
+                                {objective.measurableMetric}
+                              </p>
+                            </div>
+                            <div>
+                              <h5 className="font-medium text-blue-700 text-xs mb-1">Timeline</h5>
+                              <p className="text-xs text-gray-600 bg-white p-2 rounded border">
+                                {objective.timeline}
+                              </p>
+                            </div>
+                          </div>
+
+                          {objective.dependencies && objective.dependencies.length > 0 && (
+                            <div>
+                              <h5 className="font-medium text-blue-700 text-xs mb-2">Dependencies</h5>
+                              <div className="space-y-1">
+                                {objective.dependencies.map((dependency, depIndex) => (
+                                  <div key={depIndex} className="flex items-start gap-2 text-xs bg-white p-2 rounded border">
+                                    <span className="w-1.5 h-1.5 bg-blue-400 rounded-full mt-1.5 flex-shrink-0"></span>
+                                    <span className="text-gray-600">{dependency}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )) || (
+                    <p className="text-sm text-gray-500 italic">No core role objectives identified</p>
+                  )}
 
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium mb-2">Industry Experience:</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {analysis?.talentProfile?.industryExperience?.map((exp: string, index: number) => (
-                        <Badge key={index} variant="secondary">{exp}</Badge>
-                      ))}
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <div>
-                    <h4 className="font-medium mb-2">Personality Traits:</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {analysis?.talentProfile?.personalityTraits?.map((trait: string, index: number) => (
-                        <Badge key={index} variant="outline">{trait}</Badge>
-                      ))}
-                    </div>
-                  </div>
-
-                  <KeyQuotes quotes={analysis?.talentProfile?.keyQuotes || []} />
+                  <KeyQuotes quotes={analysis?.coreRoleObjectives?.keyQuotes || []} />
                 </CardContent>
               </Card>
             </div>

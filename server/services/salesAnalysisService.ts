@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db.js';
 import { meetings, transcripts, salesAnalyses } from '../../shared/schema.js';
 import { eq, and, isNull } from 'drizzle-orm';
+import { SalesAnalysisResult } from '../../shared/types.js';
 
 /*
 <important_code_snippet_instructions>
@@ -15,48 +16,7 @@ When copying code from this code snippet, ensure you also include this informati
 const DEFAULT_MODEL_STR = "claude-sonnet-4-20250514";
 // </important_do_not_delete>
 
-export interface SalesAnalysisResult {
-  currentChallenges: {
-    challenges: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  companyValues: {
-    values: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  roleSpecifications: {
-    coreOutcomes: string[];
-    kpis: string[];
-    reportingStructure: string;
-    communicationCadence: string;
-    growthPath: string;
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  jobDescription: {
-    positionTitle: string;
-    companyContext: string;
-    primaryResponsibilities: string[];
-    requiredQualifications: string[];
-    preferredQualifications: string[];
-    performanceExpectations: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  talentProfile: {
-    technicalSkills: Array<{skill: string; proficiencyLevel: string}>;
-    industryExperience: string[];
-    personalityTraits: string[];
-    workStylePreferences: string[];
-    learningAgilityRequirements: string[];
-    confidenceScore: number;
-    keyQuotes: string[];
-  };
-  overallConfidence: number;
-  missingInformation: string[];
-}
+
 
 class SalesAnalysisService {
   private anthropic: Anthropic;
@@ -332,6 +292,18 @@ Required JSON structure:
     "confidenceScore": 80,
     "keyQuotes": ["Quote about desired candidate profile"]
   },
+  "coreRoleObjectives": {
+    "objectives": [
+      {
+        "objective": "SMART objective statement based on meeting discussion",
+        "measurableMetric": "Specific metric or KPI (e.g., '15 customer calls per week with 80% connection rate')",
+        "timeline": "Target completion date/period (e.g., 'Within 30 days', 'Monthly', 'By end of Q1')",
+        "dependencies": ["What VA needs to achieve this", "Required resources/access", "Training needed"]
+      }
+    ],
+    "confidenceScore": 85,
+    "keyQuotes": ["Quote supporting these specific objectives"]
+  },
   "overallConfidence": 82,
   "missingInformation": ["Information category that wasn't discussed"]
 }
@@ -484,7 +456,7 @@ Only include information that is explicitly mentioned or can be reasonably infer
   private validateAnalysisResult(result: any): void {
     const requiredFields = [
       'currentChallenges', 'companyValues', 'roleSpecifications', 
-      'jobDescription', 'talentProfile', 'overallConfidence', 'missingInformation'
+      'jobDescription', 'talentProfile', 'coreRoleObjectives', 'overallConfidence', 'missingInformation'
     ];
     
     for (const field of requiredFields) {
@@ -496,7 +468,7 @@ Only include information that is explicitly mentioned or can be reasonably infer
     // Validate confidence scores are numbers between 0 and 100
     const confidenceFields = [
       'currentChallenges', 'companyValues', 'roleSpecifications', 
-      'jobDescription', 'talentProfile'
+      'jobDescription', 'talentProfile', 'coreRoleObjectives'
     ];
     
     for (const field of confidenceFields) {
@@ -523,6 +495,7 @@ Only include information that is explicitly mentioned or can be reasonably infer
         roleSpecifications: analysis.roleSpecifications,
         jobDescription: analysis.jobDescription,
         talentProfile: analysis.talentProfile,
+        coreRoleObjectives: analysis.coreRoleObjectives,
         overallConfidence: analysis.overallConfidence,
         missingInformation: analysis.missingInformation,
         analyzedAt: new Date()
@@ -565,6 +538,7 @@ Only include information that is explicitly mentioned or can be reasonably infer
         roleSpecifications: analysis.roleSpecifications as any,
         jobDescription: analysis.jobDescription as any,
         talentProfile: analysis.talentProfile as any,
+        coreRoleObjectives: analysis.coreRoleObjectives as any,
         overallConfidence: analysis.overallConfidence,
         missingInformation: analysis.missingInformation as string[]
       };

@@ -140,6 +140,16 @@ export const salesAnalyses = pgTable("sales_analyses", {
     confidenceScore: number;
     keyQuotes: string[];
   }>().notNull(),
+  coreRoleObjectives: json("core_role_objectives").$type<{
+    objectives: Array<{
+      objective: string;
+      measurableMetric: string;
+      timeline: string;
+      dependencies: string[];
+    }>;
+    confidenceScore: number;
+    keyQuotes: string[];
+  }>(),
   taskList: json("task_list").$type<{
     tasks: string[];
     confidenceScore: number;
