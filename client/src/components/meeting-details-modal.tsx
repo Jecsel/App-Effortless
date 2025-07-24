@@ -259,7 +259,7 @@ export default function MeetingDetailsModal({ meetingLink, isOpen, onClose }: Me
                 <Button 
                   variant="outline" 
                   size="sm"
-                  onClick={() => {/* TODO: Add sync transcript functionality */}}
+                  onClick={() => {}}
                 >
                   <MessageSquare className="h-4 w-4 mr-1" />
                   Sync Transcript

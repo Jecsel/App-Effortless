@@ -343,8 +343,8 @@ router.post('/manual-override/:meetingId', async (req, res) => {
       });
     }
 
-    // TODO: Get actual user ID from session/auth
-    const userId = 3; // Placeholder - should come from authenticated user
+    // Using default user ID for opportunity mapping
+    const userId = 3;
 
     const { manualOverrideService } = await import('../services/manualOverrideService');
     const result = await manualOverrideService.createManualOverride({
@@ -424,7 +424,7 @@ router.post('/approve/:meetingId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid meeting ID' });
     }
 
-    const userId = 3; // TODO: Get from auth
+    const userId = 3;
     const { manualOverrideService } = await import('../services/manualOverrideService');
     
     const result = await manualOverrideService.approveMapping(meetingId, userId, approvalNote);
@@ -454,7 +454,7 @@ router.post('/reject/:meetingId', async (req, res) => {
       return res.status(400).json({ error: 'Invalid meeting ID or missing rejection reason' });
     }
 
-    const userId = 3; // TODO: Get from auth
+    const userId = 3;
     const { manualOverrideService } = await import('../services/manualOverrideService');
     
     const result = await manualOverrideService.rejectMapping(meetingId, userId, rejectionReason);

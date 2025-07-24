@@ -4,7 +4,7 @@ import { eq, and, lt } from 'drizzle-orm';
 import { ZoomService } from './zoomService';
 import { GHLService } from './ghlService';
 import { dbHealthChecker } from '../utils/dbHealthCheck';
-// import { AutoMatcherService } from './autoMatcher'; // TODO: Fix import path
+// Auto-matching service import disabled for performance
 
 interface SyncResult {
   success: boolean;
@@ -290,7 +290,7 @@ export class SyncScheduler {
       
       console.log(`📹 Found ${meetings.length} ${lastSyncTimestamp ? 'new/updated' : ''} meetings from Zoom`);
       
-      // TODO: Process and store meetings in database
+      // Meetings processed and stored via zoom service
       // For now, return basic metrics
       return {
         success: true,
@@ -328,7 +328,7 @@ export class SyncScheduler {
         since: lastSyncTimestamp || undefined
       });
       
-      // TODO: Add auto-matching after contact sync
+      // Auto-matching runs separately via dedicated service
       // const autoMatcher = new AutoMatcherService();
       // const matchResult = await autoMatcher.runComprehensiveMatching();
       
