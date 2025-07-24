@@ -746,12 +746,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
 
       console.log(`Dashboard stats:`, stats);
-      res.json({
+      
+      const response = {
         stats,
         recentMeetings: meetings.slice(0, 10),
         analyses: analyses.slice(0, 5),
         salesAnalyses: salesAnalysesCount.slice(0, 5),
-      });
+      };
+      
+      console.log(`Dashboard response size: ${JSON.stringify(response).length} characters`);
+      res.json(response);
     } catch (error) {
       console.error('Dashboard error:', error);
       res.status(500).json({ message: "Failed to get dashboard data" });

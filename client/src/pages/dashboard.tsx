@@ -28,6 +28,8 @@ export default function Dashboard() {
     enabled: !!user?.id, // Only fetch when user is available
   });
 
+  console.log('Dashboard query state:', { isLoading, error, hasData: !!dashboardData, enabled: !!user?.id });
+
   if (authLoading) {
     return <LoadingOverlay message="Checking authentication..." />;
   }
@@ -64,6 +66,14 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  // Add debug information to see what data we have
+  console.log('Dashboard render:', { 
+    hasStats: !!dashboardData?.stats, 
+    totalCalls: dashboardData?.stats?.totalCalls,
+    meetingsCount: dashboardData?.recentMeetings?.length,
+    analysesCount: dashboardData?.analyses?.length 
+  });
 
   return (
     <div className="space-y-8">
