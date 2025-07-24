@@ -578,7 +578,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
             </div>
 
             {/* Overall Confidence */}
-            {analysis.overallConfidence && (
+            {analysis?.overallConfidence && (
               <div className="p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
                 <div className="flex justify-between items-center">
                   <h4 className="font-medium">Overall Analysis Confidence</h4>
