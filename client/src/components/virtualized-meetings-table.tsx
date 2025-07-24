@@ -118,7 +118,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
-                console.log('Details clicked for meeting:', meeting.id);
+
                 onViewDetails(meeting);
               }}
               className="h-7 px-2"
@@ -132,7 +132,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
-                console.log('Analysis clicked for meeting:', meeting.id);
+
                 onViewAnalysis(meeting);
               }}
               className="h-7 px-2"
@@ -179,15 +179,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   }, [meetings, searchTerm, filter, meetingTypeFilter]);
 
   const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
-    console.log('Opening analysis for meeting:', meeting.id);
-    console.log('Current state - showAnalysisModal:', showAnalysisModal, 'selectedMeeting:', selectedMeeting?.id);
+
     setSelectedMeeting(meeting);
     setShowAnalysisModal(true);
-    console.log('State after update - should be true and meeting:', meeting.id);
+
   }, [showAnalysisModal, selectedMeeting]);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
-    console.log('View details for meeting:', meeting.id);
     setSelectedMeetingForDetails(meeting);
     setShowDetailsModal(true);
   }, []);
@@ -281,7 +279,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         meetingTitle={selectedMeeting?.title || 'No title'}
         meetingId={selectedMeeting?.id || 0}
         onClose={() => {
-          console.log('Closing modal');
+
           setShowAnalysisModal(false);
           setSelectedMeeting(null);
         }}

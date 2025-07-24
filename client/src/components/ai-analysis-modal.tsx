@@ -69,20 +69,18 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   // Analysis mutation
   const analyzeMutation = useMutation({
     mutationFn: () => {
-      console.log('🚀 Starting analysis for meeting:', meetingId);
+
       return apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
         method: 'POST',
         data: {}
       });
     },
     onSuccess: (data) => {
-      console.log('✅ Analysis successful, received data:', data);
-      console.log('📊 Data type:', typeof data, 'Keys:', Object.keys(data || {}));
+
       
       // Extract the analysis from the wrapped response
       const analysisData = data?.analysis || data;
-      console.log('🔧 Extracted analysis data:', analysisData);
-      console.log('🔧 Analysis data keys:', analysisData ? Object.keys(analysisData) : 'none');
+
       
       setAnalysis(analysisData);
       setIsAnalyzing(false);
@@ -129,13 +127,7 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   // }, [lastMessage, meetingId]);
 
   useEffect(() => {
-    console.log('📥 Existing analysis check:', { 
-      existingAnalysis: !!existingAnalysis, 
-      meetingId,
-      analysisKeys: existingAnalysis ? Object.keys(existingAnalysis) : 'none'
-    });
     if (existingAnalysis) {
-      console.log('✅ Setting existing analysis:', existingAnalysis);
       setAnalysis(existingAnalysis);
       setEditedAnalysis(existingAnalysis);
     }
@@ -144,14 +136,14 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   // Save analysis mutation
   const saveAnalysisMutation = useMutation({
     mutationFn: (updatedAnalysis: AnalysisResult) => {
-      console.log('💾 Saving updated analysis:', updatedAnalysis);
+
       return apiRequest(`/api/sales-analysis/meetings/${meetingId}/update`, {
         method: 'PUT',
         data: updatedAnalysis
       });
     },
     onSuccess: () => {
-      console.log('✅ Analysis saved successfully');
+
       setAnalysis(editedAnalysis);
       setIsEditing(false);
     },
@@ -208,12 +200,11 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   if (!isOpen) return null;
 
   const handleAnalyze = () => {
-    console.log('🎯 handleAnalyze called for meeting:', meetingId);
-    console.log('📊 Current state:', { isAnalyzing, analysis: !!analysis });
+
     setIsAnalyzing(true);
     setAnalysis(null);
     setStreamingProgress({ step: 'Initializing analysis...', progress: 0 });
-    console.log('📤 Triggering mutation...');
+
     analyzeMutation.mutate();
   };
 

@@ -235,7 +235,7 @@ export class ZoomAccountService {
       // Fetch recordings for each user
       for (const user of accountUsers) {
         try {
-          console.log(`Fetching recordings for user: ${user.email} (${user.zoomUserId})`);
+
           
           const response: ZoomRecordingsResponse = await this.makeZoomRequest(
             `/users/${user.zoomUserId}/recordings?from=${fromDate}&to=${toDate}&page_size=300`,
@@ -267,7 +267,7 @@ export class ZoomAccountService {
               // If meeting was inserted (new meeting), try to download transcript
               if (insertResult.length > 0) {
                 const meetingId = insertResult[0].id;
-                console.log(`Attempting to download transcript for meeting: ${meeting.topic} (${meeting.uuid})`);
+
                 
                 try {
                   // Method 1: Check for transcript files in recording files array
@@ -285,7 +285,7 @@ export class ZoomAccountService {
                       if (allowedFileTypes.includes(file.file_type) && file.status === 'completed') {
                         
                         if (file.file_type === 'TRANSCRIPT' && file.download_url) {
-                          console.log(`Downloading transcript file for: ${meeting.topic}`);
+
                           
                           try {
                             const transcriptFileResponse = await fetch(file.download_url, {
@@ -304,20 +304,20 @@ export class ZoomAccountService {
                                 rawText: transcriptText,
                               });
                               
-                              console.log(`✓ Transcript downloaded for: ${meeting.topic}`);
+
                             }
                           } catch (downloadError) {
-                            console.log(`⚠ Failed to download transcript for: ${meeting.topic}`);
+
                           }
                         } else {
                           // Log other file types that would be downloaded
-                          console.log(`📁 Found ${file.file_type} file for: ${meeting.topic}`);
+
                         }
                       }
                     }
                   }
                 } catch (transcriptError: any) {
-                  console.log(`⚠ Error checking transcript for: ${meeting.topic} - ${transcriptError.message}`);
+
                   // Continue with next meeting even if transcript check fails
                 }
               }

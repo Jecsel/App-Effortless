@@ -67,7 +67,7 @@ class SalesAnalysisService {
       throw new Error('ANTHROPIC_API_KEY is required');
     }
     
-    console.log('Initializing Anthropic API client...');
+
     this.anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
     });
@@ -173,7 +173,7 @@ Please return your analysis in the following JSON structure:
 }`;
 
     try {
-      console.log('Calling Anthropic API with feedback integration for:', meetingTitle);
+
       
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
@@ -206,7 +206,7 @@ Please return your analysis in the following JSON structure:
       try {
         analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
       } catch (parseError) {
-        console.log('JSON parsing failed, attempting to fix...');
+
         // Fix common JSON issues
         const fixedJson = jsonText.replace(/,(\s*[}\]])/g, '$1');
         analysisResult = JSON.parse(fixedJson) as SalesAnalysisResult;
@@ -472,9 +472,9 @@ Only include information that is explicitly mentioned or can be reasonably infer
     } catch (error) {
       console.error('Error in AI analysis:', error);
       console.error('Error details:', {
-        message: error.message,
-        name: error.name,
-        stack: error.stack
+        message: error instanceof Error ? error.message : 'Unknown message',
+        name: error instanceof Error ? error.name : 'Unknown error type',
+        stack: error instanceof Error ? error.stack : 'No stack trace available'
       });
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`AI analysis failed: ${errorMessage}`);

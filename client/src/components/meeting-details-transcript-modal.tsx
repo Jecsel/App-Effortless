@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -253,6 +253,9 @@ export default function MeetingDetailsTranscriptModal({
             <Video className="h-5 w-5" />
             <span>{meeting.title}</span>
           </DialogTitle>
+          <DialogDescription>
+            View comprehensive meeting information, participant details, and transcript analysis
+          </DialogDescription>
           <p className="text-sm text-gray-500 mt-1">
             {formatDate(meeting.startTime.toString())}
           </p>
@@ -415,7 +418,7 @@ export default function MeetingDetailsTranscriptModal({
                   <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                     <div className="text-sm text-gray-600">
                       <span className="font-medium">{transcript.content.length}</span> transcript entries
-                      {contextSections && (
+                      {contextSections && contextSections.key_moments && contextSections.questions && (
                         <span className="ml-2 text-xs">
                           • {contextSections.key_moments.length} key moments 
                           • {contextSections.questions.length} questions
@@ -462,21 +465,21 @@ export default function MeetingDetailsTranscriptModal({
                     </Button>
 
                     {/* Smart Context Navigation */}
-                    {contextSections?.key_moments.length > 0 && (
+                    {contextSections?.key_moments && contextSections.key_moments.length > 0 && (
                       <Button variant="outline" size="sm" onClick={jumpToKeyMoment} className="text-xs h-8">
                         <Target className="h-3 w-3 mr-1" />
                         Key Moment ({contextSections.key_moments.length})
                       </Button>
                     )}
                     
-                    {contextSections?.questions.length > 0 && (
+                    {contextSections?.questions && contextSections.questions.length > 0 && (
                       <Button variant="outline" size="sm" onClick={jumpToQuestion} className="text-xs h-8">
                         <MessageSquare className="h-3 w-3 mr-1" />
                         Question ({contextSections.questions.length})
                       </Button>
                     )}
                     
-                    {contextSections?.speaker_changes.length > 0 && (
+                    {contextSections?.speaker_changes && contextSections.speaker_changes.length > 0 && (
                       <Button variant="outline" size="sm" onClick={jumpToNextSpeakerChange} className="text-xs h-8">
                         <Users className="h-3 w-3 mr-1" />
                         Speaker Change ({contextSections.speaker_changes.length})
@@ -488,7 +491,7 @@ export default function MeetingDetailsTranscriptModal({
                 {/* Transcript Content - Enhanced with highlighting and refs */}
                 <div ref={scrollContainerRef} className="flex-1 overflow-y-scroll min-h-0 pr-2 max-h-96">
                   <div className="space-y-4">
-                    {transcript.content.map((entry, index) => {
+                    {transcript?.content?.map((entry, index) => {
                       const isHighlighted = highlightedIndex === index;
                       const isSearchMatch = searchMatches.includes(index);
                       const isKeyMoment = contextSections?.key_moments.includes(index);

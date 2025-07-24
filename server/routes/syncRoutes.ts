@@ -105,7 +105,7 @@ router.post('/trigger/:syncType', async (req, res) => {
       return res.status(400).json({ error: 'Invalid sync type' });
     }
     
-    console.log(`🚀 Manual ${syncType} sync triggered by user ${userId}`);
+
     
     // Start the sync asynchronously and return immediately
     const syncPromise = globalSyncScheduler.triggerManualSync(userId, syncType as 'zoom' | 'ghl');
@@ -119,7 +119,7 @@ router.post('/trigger/:syncType', async (req, res) => {
     
     // Let the sync run in the background
     syncPromise.then(result => {
-      console.log(`✅ Manual ${syncType} sync completed for user ${userId}:`, result);
+
     }).catch(error => {
       console.error(`❌ Manual ${syncType} sync failed for user ${userId}:`, error);
     });

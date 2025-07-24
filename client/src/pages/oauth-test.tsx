@@ -34,7 +34,7 @@ export default function OAuthTest() {
     try {
       const response = await fetch('/api/auth/crm/test');
       const data = await response.json();
-      console.log('Token test result:', data);
+
     } catch (error) {
       console.error('Token test failed:', error);
     }

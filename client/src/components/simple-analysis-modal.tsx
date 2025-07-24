@@ -14,7 +14,7 @@ export function SimpleAnalysisModal({ meetingId, meetingTitle, isOpen, onClose }
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   // Debug logging
-  console.log('SimpleAnalysisModal render:', { meetingId, meetingTitle, isOpen });
+
 
   const handleAnalyze = async () => {
     setIsAnalyzing(true);
@@ -25,7 +25,7 @@ export function SimpleAnalysisModal({ meetingId, meetingTitle, isOpen, onClose }
     }, 1000);
   };
 
-  console.log('Rendering modal with isOpen:', isOpen);
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>

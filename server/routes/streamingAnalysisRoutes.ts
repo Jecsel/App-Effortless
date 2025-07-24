@@ -24,7 +24,7 @@ router.get('/meetings/:meetingId/analyze-stream', async (req, res) => {
 
   // Handle client disconnection
   req.on('close', () => {
-    console.log('Client disconnected from streaming analysis');
+
   });
 
   req.on('error', (error) => {

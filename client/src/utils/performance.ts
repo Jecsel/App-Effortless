@@ -60,17 +60,8 @@ class PerformanceMonitor {
       return acc;
     }, {} as Record<string, { count: number; total: number; min: number; max: number }>);
 
-    console.group('Performance Summary');
-    Object.entries(summary).forEach(([name, stats]) => {
-      console.log(`${name}:`, {
-        count: stats.count,
-        average: `${(stats.total / stats.count).toFixed(2)}ms`,
-        min: `${stats.min.toFixed(2)}ms`,
-        max: `${stats.max.toFixed(2)}ms`,
-        total: `${stats.total.toFixed(2)}ms`
-      });
-    });
-    console.groupEnd();
+    // Performance summary available in summary object
+    // Can be used for debugging when needed
   }
 }
 

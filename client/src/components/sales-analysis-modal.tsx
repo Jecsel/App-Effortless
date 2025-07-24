@@ -121,7 +121,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const { toast } = useToast();
 
   // Query for existing analysis
-  const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery({
+  const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery<SalesAnalysisResult>({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
     enabled: isOpen && isTradieVA,
   });
@@ -191,7 +191,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     eventSource.addEventListener('complete', (event) => {
       try {
         const result = JSON.parse(event.data);
-        console.log('Analysis complete:', result);
+
         isCompleted = true;
         setIsStreaming(false);
         setStreamingProgress(null);
@@ -234,8 +234,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
 
     eventSource.onerror = (error) => {
       console.error('EventSource onerror:', error);
-      console.log('EventSource readyState:', eventSource.readyState);
-      console.log('Analysis completed flag:', isCompleted);
+
       
       // Only show error if the connection failed and analysis wasn't completed
       if (!isCompleted && eventSource.readyState !== EventSource.OPEN) {
@@ -663,7 +662,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
           meetingId={meetingId}
-          meetingTitle={meetingTitle}
+          meetingTitle={meetingTitle || 'Untitled Meeting'}
           initialAnalysis={analysis as any}
           onUpdated={() => {
             queryClient.invalidateQueries({

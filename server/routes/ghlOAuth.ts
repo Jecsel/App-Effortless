@@ -40,12 +40,6 @@ export function registerGHLOAuthRoutes(app: Express) {
       
       // Store tokens securely (you may want to encrypt these)
       // For now, we'll return them - in production, store in database
-      console.log("GHL OAuth successful:", {
-        location_id,
-        access_token: tokenData.access_token ? "received" : "missing",
-        refresh_token: tokenData.refresh_token ? "received" : "missing",
-        expires_in: tokenData.expires_in
-      });
 
       // Success page - you can customize this
       res.send(`

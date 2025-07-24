@@ -106,7 +106,7 @@ const runComprehensiveSync = async () => {
     
   } catch (error) {
     console.error('💥 Comprehensive sync failed:', error);
-    console.error('Stack trace:', error.stack);
+    console.error('Stack trace:', error instanceof Error ? error.stack : 'No stack trace available');
   }
 };
 
