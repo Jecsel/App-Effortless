@@ -838,26 +838,27 @@ export default function SharedAnalysisPage() {
     setCurrentAnalysis((prev) => {
       if (!prev) return prev;
       
-      // Get the current section data
-      const currentSection = prev[section as keyof TradieVAAnalysis];
+      // Get the current section data and ensure it's an object
+      const currentSection = prev[section as keyof TradieVAAnalysis] as any;
+      const baseSection = currentSection && typeof currentSection === 'object' ? currentSection : {};
       
       // Update the appropriate field based on section type
       let updatedSection;
       switch (section) {
         case 'currentChallenges':
-          updatedSection = { ...currentSection, challenges: items };
+          updatedSection = { ...baseSection, challenges: items };
           break;
         case 'companyValues':
-          updatedSection = { ...currentSection, values: items };
+          updatedSection = { ...baseSection, values: items };
           break;
         case 'roleSpecifications':
-          updatedSection = { ...currentSection, coreOutcomes: items };
+          updatedSection = { ...baseSection, coreOutcomes: items };
           break;
         case 'jobDescription':
-          updatedSection = { ...currentSection, primaryResponsibilities: items };
+          updatedSection = { ...baseSection, primaryResponsibilities: items };
           break;
         case 'talentProfile':
-          updatedSection = { ...currentSection, personalityTraits: items };
+          updatedSection = { ...baseSection, personalityTraits: items };
           break;
         default:
           updatedSection = items;
@@ -870,8 +871,22 @@ export default function SharedAnalysisPage() {
     });
   };
 
-  // Handler for "Analyse Again" button
+  // Handler for "Analyse Again" button with warning
   const handleAnalyseAgain = () => {
+    const hasManualEdits = currentAnalysis !== null;
+    
+    if (hasManualEdits) {
+      const userConfirmed = window.confirm(
+        "⚠️ Warning: Running 'Analyse Again' will replace all your manual edits with fresh AI-generated content.\n\nYour current changes (like 'Collaboration is key') will be lost.\n\nDo you want to continue?"
+      );
+      
+      if (!userConfirmed) {
+        return; // User cancelled
+      }
+    }
+    
+    // Clear current analysis to ensure fresh analysis is used
+    setCurrentAnalysis(null);
     reAnalyzeMutation.mutate();
   };
 
