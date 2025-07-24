@@ -1100,9 +1100,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <div>
                       <span className="font-medium text-purple-600">Technical Skills:</span>
                       <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.technicalSkills.map((skill: string, index: number) => (
+                        {selectedAnalysis.analysisData.talentProfile.technicalSkills.map((skill: any, index: number) => (
                           <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {skill}
+                            {typeof skill === 'string' ? skill : skill.skill || skill.name || JSON.stringify(skill)}
                           </Badge>
                         ))}
                       </div>
@@ -1115,9 +1115,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <div>
                       <span className="font-medium text-purple-600">Industry Experience:</span>
                       <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.industryExperience.map((exp: string, index: number) => (
+                        {selectedAnalysis.analysisData.talentProfile.industryExperience.map((exp: any, index: number) => (
                           <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {exp}
+                            {typeof exp === 'string' ? exp : exp.experience || exp.name || JSON.stringify(exp)}
                           </Badge>
                         ))}
                       </div>
@@ -1130,9 +1130,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <div>
                       <span className="font-medium text-purple-600">Personality Traits:</span>
                       <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.personalityTraits.map((trait: string, index: number) => (
+                        {selectedAnalysis.analysisData.talentProfile.personalityTraits.map((trait: any, index: number) => (
                           <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {trait}
+                            {typeof trait === 'string' ? trait : trait.trait || trait.name || JSON.stringify(trait)}
                           </Badge>
                         ))}
                       </div>
@@ -1145,9 +1145,9 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <div>
                       <span className="font-medium text-purple-600">Work Style Preferences:</span>
                       <div className="mt-1 flex flex-wrap gap-2">
-                        {selectedAnalysis.analysisData.talentProfile.workStylePreferences.map((pref: string, index: number) => (
+                        {selectedAnalysis.analysisData.talentProfile.workStylePreferences.map((pref: any, index: number) => (
                           <Badge key={index} variant="outline" className="text-xs bg-purple-50 text-purple-700">
-                            {pref}
+                            {typeof pref === 'string' ? pref : pref.preference || pref.name || JSON.stringify(pref)}
                           </Badge>
                         ))}
                       </div>
