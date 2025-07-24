@@ -776,12 +776,8 @@ export default function SharedAnalysisPage() {
           }
         });
 
-        if (!response.ok) {
-          const errorData = await response.text();
-          throw new Error(`Failed to analyze: ${errorData}`);
-        }
-
-        const result = await response.json();
+        // apiRequest already handles response parsing, so result is the parsed JSON
+        const result = response;
         
         clearInterval(progressInterval);
         setAnalysisProgress(100);
