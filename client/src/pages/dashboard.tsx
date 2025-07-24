@@ -4,6 +4,7 @@ import RecentMeetings from "@/components/recent-meetings";
 import CallAnalytics from "@/components/call-analytics";
 import KeyInsights from "@/components/key-insights";
 import LoadingOverlay from "@/components/loading-overlay";
+import { useAuth } from "@/hooks/use-auth";
 import type { Meeting, Analysis } from "@shared/schema";
 
 interface DashboardData {
@@ -18,8 +19,11 @@ interface DashboardData {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  
   const { data: dashboardData, isLoading, error } = useQuery<DashboardData>({
-    queryKey: ['/api/dashboard/1'], // Using hardcoded user ID for demo
+    queryKey: ['/api/dashboard', user?.id], // Use authenticated user's ID
+    enabled: !!user?.id, // Only fetch when user is available
   });
 
   if (isLoading) {

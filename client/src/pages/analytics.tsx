@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import CallAnalytics from "@/components/call-analytics";
 import KeyInsights from "@/components/key-insights";
 import LoadingOverlay from "@/components/loading-overlay";
+import { useAuth } from "@/hooks/use-auth";
 import type { Analysis } from "@shared/schema";
 
 interface AnalyticsData {
@@ -9,8 +10,11 @@ interface AnalyticsData {
 }
 
 export default function Analytics() {
+  const { user } = useAuth();
+  
   const { data: dashboardData, isLoading, error } = useQuery<AnalyticsData>({
-    queryKey: ['/api/dashboard/1'], // Using hardcoded user ID for demo
+    queryKey: ['/api/dashboard', user?.id], // Use authenticated user's ID
+    enabled: !!user?.id, // Only fetch when user is available
   });
 
   if (isLoading) {
