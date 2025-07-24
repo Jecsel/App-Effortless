@@ -57,9 +57,10 @@ interface SalesAnalysisResult {
 
 interface SalesAnalysisModalProps {
   meetingId: number;
-  meetingTitle: string;
-  isTradieVA: boolean;
+  meetingTitle?: string;
+  isTradieVA?: boolean;
   hasTranscript?: boolean;
+  onClose?: () => void;
 }
 
 interface StreamingProgress {

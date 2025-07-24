@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FixedSizeList as List } from 'react-window';
+import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
 import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,16 +20,14 @@ const HEADER_HEIGHT = 120; // Space for filters
 const VISIBLE_ROWS = 8; // Number of rows visible at once
 const LIST_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS;
 
-interface MeetingRowProps {
-  index: number;
-  style: React.CSSProperties;
-  data: {
-    meetings: Meeting[];
-    batchData: any;
-    onViewAnalysis: (meeting: Meeting) => void;
-    onViewDetails: (meeting: Meeting) => void;
-  };
+interface MeetingRowData {
+  meetings: Meeting[];
+  batchData: any;
+  onViewAnalysis: (meeting: Meeting) => void;
+  onViewDetails: (meeting: Meeting) => void;
 }
+
+interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
   const { meetings, batchData, onViewAnalysis, onViewDetails } = data;
@@ -85,7 +83,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
                 </div>
                 <div className="flex items-center text-xs text-gray-500">
                   <Users className="w-3 h-3 mr-1" />
-                  {Array.isArray(meeting.participants) ? meeting.participants.length : 0}
+                  {Array.isArray(meeting.participants) ? meeting.participants.length : (meeting.participants || 0)}
                 </div>
               </div>
             </div>
@@ -167,23 +165,23 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
   }, [meetings, searchTerm, filter, meetingTypeFilter]);
 
-  const handleViewAnalysis = (meeting: Meeting) => {
+  const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
     setSelectedMeeting(meeting);
     setShowAnalysisModal(true);
-  };
+  }, []);
 
-  const handleViewDetails = (meeting: Meeting) => {
+  const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     // Could open a detailed modal here
     console.log('View details for meeting:', meeting.id);
-  };
+  }, []);
 
   // Data to pass to virtualized rows
-  const itemData = useMemo(() => ({
+  const itemData: MeetingRowData = useMemo(() => ({
     meetings: filteredMeetings,
     batchData,
     onViewAnalysis: handleViewAnalysis,
     onViewDetails: handleViewDetails,
-  }), [filteredMeetings, batchData]);
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails]);
 
   return (
     <Card>

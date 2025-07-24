@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import RecentMeetings from "@/components/recent-meetings";
+import { VirtualizedMeetingsTable } from "@/components/virtualized-meetings-table";
 import LoadingOverlay from "@/components/loading-overlay";
 import type { Meeting } from "@shared/schema";
 
@@ -35,7 +35,7 @@ export default function Meetings() {
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Meetings</h1>
         <p className="text-gray-600">View and analyze your Zoom meeting transcripts</p>
       </div>
-      <RecentMeetings meetings={meetings} />
+      <VirtualizedMeetingsTable meetings={meetings} />
     </div>
   );
 }
