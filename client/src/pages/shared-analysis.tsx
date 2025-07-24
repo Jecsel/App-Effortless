@@ -12,13 +12,14 @@ import { Progress } from '@/components/ui/progress';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 import { ProgressSteps } from '@/components/progress-steps';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // Contact form schema
 const contactFormSchema = z.object({
@@ -580,6 +581,7 @@ export default function SharedAnalysisPage() {
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState('Preparing analysis...');
+  const [showThankYouModal, setShowThankYouModal] = useState(false);
   
   // New step management state
   const [progressStep, setProgressStep] = useState(1);
@@ -1403,7 +1405,7 @@ export default function SharedAnalysisPage() {
                 </Button>
                 
                 <Button
-                  onClick={() => toast({ title: "Analysis Complete", description: "Thank you for reviewing the analysis!" })}
+                  onClick={() => setShowThankYouModal(true)}
                   size="lg"
                   className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
                 >
@@ -1493,6 +1495,131 @@ export default function SharedAnalysisPage() {
           progress={analysisProgress}
           currentStep={currentStep}
         />
+
+        {/* Thank You & Calendar Booking Modal */}
+        <Dialog open={showThankYouModal} onOpenChange={setShowThankYouModal}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-green-600">
+                <CheckCircle className="w-6 h-6" />
+                Thank You for Completing the Analysis!
+              </DialogTitle>
+            </DialogHeader>
+            
+            <div className="space-y-6 py-4">
+              {/* Thank You Message */}
+              <div className="text-center space-y-4">
+                <div className="bg-green-50 dark:bg-green-900/20 p-6 rounded-lg">
+                  <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">
+                    Analysis Successfully Completed! 🎉
+                  </h3>
+                  <p className="text-green-700 dark:text-green-300">
+                    Thank you for taking the time to review and confirm your TradieVA hiring analysis. 
+                    Your confirmed inputs have generated a comprehensive job description and talent profile 
+                    that will help you find the perfect Virtual Assistant for your business.
+                  </p>
+                </div>
+                
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+                  <h4 className="font-medium text-blue-800 dark:text-blue-200 mb-2">
+                    What happens next?
+                  </h4>
+                  <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1 text-left">
+                    <li>• Our team will review your analysis results</li>
+                    <li>• We'll prepare a customized VA recruitment strategy</li>
+                    <li>• You'll receive candidate recommendations within 48 hours</li>
+                    <li>• We'll help you interview and onboard your perfect VA</li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Calendar Booking Section */}
+              <div className="border-t pt-6">
+                <h3 className="text-lg font-semibold mb-4 text-center">
+                  Book Your Follow-Up Strategy Call
+                </h3>
+                <p className="text-gray-600 dark:text-gray-300 text-center mb-6">
+                  Let's discuss your analysis results and create a personalized VA recruitment plan. 
+                  This 30-minute call will help us understand your specific needs and timeline.
+                </p>
+                
+                {/* Calendar Booking Options */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <Button
+                    onClick={() => window.open('https://calendly.com/tradieva/strategy-call', '_blank')}
+                    className="h-auto p-4 bg-blue-600 hover:bg-blue-700"
+                  >
+                    <div className="text-center">
+                      <Calendar className="w-5 h-5 mx-auto mb-2" />
+                      <div className="font-medium">30-Min Strategy Call</div>
+                      <div className="text-sm opacity-90">Discuss your VA requirements</div>
+                    </div>
+                  </Button>
+                  
+                  <Button
+                    onClick={() => window.open('https://calendly.com/tradieva/deep-dive', '_blank')}
+                    variant="outline"
+                    className="h-auto p-4 border-blue-200 hover:bg-blue-50"
+                  >
+                    <div className="text-center">
+                      <Users className="w-5 h-5 mx-auto mb-2" />
+                      <div className="font-medium">60-Min Deep Dive</div>
+                      <div className="text-sm opacity-75">Comprehensive VA planning session</div>
+                    </div>
+                  </Button>
+                </div>
+
+                {/* Alternative Contact Methods */}
+                <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
+                  <h4 className="font-medium mb-3">Prefer to contact us directly?</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+                      <span>Email: hello@tradieva.com</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span>Phone: 1800 TRADIE VA</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                      <span>WhatsApp: +61 400 123 456</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+                      <span>Website: tradieva.com</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-between items-center pt-4 border-t">
+                <Button
+                  onClick={() => {
+                    acceptAnalysisMutation.mutate();
+                    setShowThankYouModal(false);
+                  }}
+                  disabled={acceptAnalysisMutation.isPending}
+                  variant="outline"
+                  className="flex items-center gap-2"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {acceptAnalysisMutation.isPending ? 'Finalizing...' : 'Complete & Close'}
+                </Button>
+                
+                <Button
+                  onClick={() => window.open('https://calendly.com/tradieva/strategy-call', '_blank')}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                >
+                  <Calendar className="w-4 h-4" />
+                  Book Strategy Call
+                  <ExternalLink className="w-3 h-3" />
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
