@@ -68,6 +68,33 @@ router.get('/contacts', requireAuth, async (req, res) => {
   try {
     const { search, limit = '500' } = req.query;
     
+    // Get meeting counts and call types for each contact
+    const meetingData = await db.select({
+      contactId: meetingClientLinks.ghlContactId,
+      meetingCount: sql<number>`COUNT(DISTINCT ${meetingClientLinks.meetingId})`,
+      callTypeCounts: sql<string>`
+        JSON_OBJECT(
+          'tradieva', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%tradieva%strategy%session%' THEN 1 ELSE 0 END),
+          'strategy', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%strategy%session%' AND LOWER(${meetings.title}) NOT LIKE '%tradieva%' THEN 1 ELSE 0 END),
+          'discovery', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%discovery%' THEN 1 ELSE 0 END),
+          'follow-up', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%follow%up%' OR LOWER(${meetings.title}) LIKE '%followup%' THEN 1 ELSE 0 END),
+          'kickoff', SUM(CASE WHEN LOWER(${meetings.title}) LIKE '%kick%off%' OR LOWER(${meetings.title}) LIKE '%kickoff%' THEN 1 ELSE 0 END),
+          'other', SUM(CASE WHEN NOT (
+            LOWER(${meetings.title}) LIKE '%tradieva%strategy%session%' OR
+            LOWER(${meetings.title}) LIKE '%strategy%session%' OR
+            LOWER(${meetings.title}) LIKE '%discovery%' OR
+            LOWER(${meetings.title}) LIKE '%follow%up%' OR
+            LOWER(${meetings.title}) LIKE '%followup%' OR
+            LOWER(${meetings.title}) LIKE '%kick%off%' OR
+            LOWER(${meetings.title}) LIKE '%kickoff%'
+          ) THEN 1 ELSE 0 END)
+        )
+      `
+    })
+    .from(meetingClientLinks)
+    .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+    .groupBy(meetingClientLinks.ghlContactId);
+
     // Map database columns to frontend interface
     const contacts = await db.select({
       id: ghlContacts.id,
@@ -85,9 +112,36 @@ router.get('/contacts', requireAuth, async (req, res) => {
     })
     .from(ghlContacts)
     .limit(parseInt(limit as string));
+
+    // Create a map of meeting data by contact ID
+    const meetingDataMap = new Map();
+    meetingData.forEach(data => {
+      const callTypes = JSON.parse(data.callTypeCounts || '{}');
+      meetingDataMap.set(data.contactId, {
+        meetingCount: data.meetingCount,
+        callTypes: callTypes,
+        hasCallType: (type: string) => callTypes[type] > 0
+      });
+    });
+
+    // Merge contact data with meeting data
+    const enrichedContacts = contacts.map(contact => {
+      const meetingInfo = meetingDataMap.get(contact.id) || {
+        meetingCount: 0,
+        callTypes: {},
+        hasCallType: () => false
+      };
+      
+      return {
+        ...contact,
+        meetingCount: meetingInfo.meetingCount,
+        callTypes: meetingInfo.callTypes,
+        hasCallType: meetingInfo.hasCallType
+      };
+    });
     
     // Return contacts directly (not wrapped in object)
-    res.json(contacts);
+    res.json(enrichedContacts);
   } catch (error) {
     console.error('Error fetching GHL contacts:', error);
     res.status(500).json({
