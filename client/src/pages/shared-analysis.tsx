@@ -170,7 +170,6 @@ export default function SharedAnalysisPage() {
   const [hasFeedbackSubmitted, setHasFeedbackSubmitted] = useState(false);
   const [editingSection, setEditingSection] = useState<string | null>(null);
   const [editedData, setEditedData] = useState<Record<string, any>>({});
-  const [displayAnalysis, setDisplayAnalysis] = useState<TradieVAAnalysis | null>(null);
 
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
@@ -225,7 +224,6 @@ export default function SharedAnalysisPage() {
     const data = sharedData as SharedAnalysisData;
     if (data?.analysis && !currentAnalysis) {
       setCurrentAnalysis(data.analysis);
-      setDisplayAnalysis(data.analysis);
     }
   }, [sharedData, currentAnalysis]);
 
@@ -246,13 +244,14 @@ export default function SharedAnalysisPage() {
     } else {
       setEditingSection(section);
       // Initialize edited data with current section data
-      const currentSection = displayAnalysis[section as keyof TradieVAAnalysis];
+      const currentData = currentAnalysis || analysis;
+      const currentSection = currentData?.[section as keyof TradieVAAnalysis];
       setEditedData({ [section]: currentSection });
     }
   };
 
   const updateEditedItem = (section: string, field: string, items: string[]) => {
-    setEditedData((prev: Record<string, any>) => ({
+    setEditedData((prev) => ({
       ...prev,
       [section]: {
         ...prev[section],
@@ -262,14 +261,23 @@ export default function SharedAnalysisPage() {
   };
 
   const saveSection = (section: string) => {
-    // Update the display analysis with edited data
-    setDisplayAnalysis((prev: TradieVAAnalysis | null) => {
+    if (!editedData[section]) {
+      toast({
+        title: "No Changes",
+        description: "No changes were made to save."
+      });
+      return;
+    }
+
+    // Update the current analysis with edited data
+    setCurrentAnalysis((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
         [section]: editedData[section]
       };
     });
+    
     setEditingSection(null);
     setEditedData({});
     toast({
@@ -322,8 +330,8 @@ export default function SharedAnalysisPage() {
     );
   }
 
-  // Use displayAnalysis state if available, fallback to original
-  const analysisToDisplay = displayAnalysis || analysis;
+  // Use current analysis if available, fallback to original
+  const analysisToDisplay = currentAnalysis || analysis;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
