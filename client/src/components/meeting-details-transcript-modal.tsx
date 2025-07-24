@@ -248,71 +248,69 @@ export default function MeetingDetailsTranscriptModal({
           </TabsContent>
 
           <TabsContent value="transcript" className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 flex flex-col min-h-0">
-              {transcriptLoading ? (
-                <div className="flex items-center justify-center flex-1">
-                  <div className="text-center">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
-                    <p className="mt-4 text-sm text-gray-600">Loading transcript...</p>
-                  </div>
+            {transcriptLoading ? (
+              <div className="flex items-center justify-center flex-1">
+                <div className="text-center">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
+                  <p className="mt-4 text-sm text-gray-600">Loading transcript...</p>
                 </div>
-              ) : transcriptError ? (
-                <div className="flex items-center justify-center flex-1">
-                  <div className="text-center">
-                    <AlertCircle className="h-12 w-12 mx-auto mb-3 text-red-500" />
-                    <p className="text-sm text-red-600 mb-2">Failed to load transcript</p>
-                    <p className="text-xs text-gray-500">Please try again later</p>
-                  </div>
+              </div>
+            ) : transcriptError ? (
+              <div className="flex items-center justify-center flex-1">
+                <div className="text-center">
+                  <AlertCircle className="h-12 w-12 mx-auto mb-3 text-red-500" />
+                  <p className="text-sm text-red-600 mb-2">Failed to load transcript</p>
+                  <p className="text-xs text-gray-500">Please try again later</p>
                 </div>
-              ) : !transcript || !transcript.content || transcript.content.length === 0 ? (
-                <div className="flex items-center justify-center flex-1">
-                  <div className="text-center">
-                    <MessageSquare className="h-12 w-12 mx-auto mb-3 text-gray-400" />
-                    <p className="text-sm text-gray-600 mb-2">No transcript available</p>
-                    <p className="text-xs text-gray-500">
-                      Transcripts are generated automatically when meetings are recorded with transcript features enabled.
-                    </p>
-                  </div>
+              </div>
+            ) : !transcript || !transcript.content || transcript.content.length === 0 ? (
+              <div className="flex items-center justify-center flex-1">
+                <div className="text-center">
+                  <MessageSquare className="h-12 w-12 mx-auto mb-3 text-gray-400" />
+                  <p className="text-sm text-gray-600 mb-2">No transcript available</p>
+                  <p className="text-xs text-gray-500">
+                    Transcripts are generated automatically when meetings are recorded with transcript features enabled.
+                  </p>
                 </div>
-              ) : (
-                <>
-                  {/* Transcript Header */}
-                  <div className="flex items-center justify-between mb-4 p-3 bg-gray-50 rounded-lg">
-                    <div className="text-sm text-gray-600">
-                      <span className="font-medium">{transcript.content.length}</span> transcript entries
-                    </div>
-                    <Button variant="outline" size="sm" onClick={downloadTranscript}>
-                      <Download className="h-4 w-4 mr-1" />
-                      Download
-                    </Button>
+              </div>
+            ) : (
+              <>
+                {/* Transcript Header */}
+                <div className="flex items-center justify-between mb-4 p-3 bg-gray-50 rounded-lg flex-shrink-0">
+                  <div className="text-sm text-gray-600">
+                    <span className="font-medium">{transcript.content.length}</span> transcript entries
                   </div>
+                  <Button variant="outline" size="sm" onClick={downloadTranscript}>
+                    <Download className="h-4 w-4 mr-1" />
+                    Download
+                  </Button>
+                </div>
 
-                  {/* Transcript Content */}
-                  <div className="flex-1 overflow-y-auto min-h-0">
-                    <div className="space-y-4 pr-4">
-                      {transcript.content.map((entry, index) => (
-                        <div key={index} className="flex space-x-4">
-                          <div className="flex-shrink-0">
-                            <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
-                              <span className="text-white text-xs font-medium">
-                                {getSpeakerInitials(entry.speaker)}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-1">
-                              <span className="text-sm font-medium text-gray-900">{entry.speaker}</span>
-                              <span className="text-xs text-gray-500">{entry.timestamp}</span>
-                            </div>
-                            <p className="text-sm text-gray-700 leading-relaxed">{entry.text}</p>
+                {/* Transcript Content - Simplified scrollable area */}
+                <div className="flex-1 overflow-y-auto min-h-0 pr-2">
+                  <div className="space-y-4">
+                    {transcript.content.map((entry, index) => (
+                      <div key={index} className="flex space-x-4">
+                        <div className="flex-shrink-0">
+                          <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                            <span className="text-white text-xs font-medium">
+                              {getSpeakerInitials(entry.speaker)}
+                            </span>
                           </div>
                         </div>
-                      ))}
-                    </div>
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-2 mb-1">
+                            <span className="text-sm font-medium text-gray-900">{entry.speaker}</span>
+                            <span className="text-xs text-gray-500">{entry.timestamp}</span>
+                          </div>
+                          <p className="text-sm text-gray-700 leading-relaxed">{entry.text}</p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </>
-              )}
-            </div>
+                </div>
+              </>
+            )}
           </TabsContent>
         </Tabs>
 
