@@ -1,16 +1,27 @@
-import { Router } from 'express';
+import { Router, Request, Response } from 'express';
 import { globalSyncScheduler } from '../services/syncScheduler';
 import { db } from '../db';
+import type { User } from '../../shared/schema';
+
+// Extend Express Request to include user
+declare global {
+  namespace Express {
+    interface Request {
+      user?: User;
+    }
+  }
+}
 
 const router = Router();
 
 // Get sync history for the authenticated user
 router.get('/history', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     const limit = parseInt(req.query.limit as string) || 50;
     
     const history = await globalSyncScheduler.getSyncHistory(userId, limit);
@@ -31,10 +42,11 @@ router.get('/history', async (req, res) => {
 // Get sync schedules for the authenticated user
 router.get('/schedules', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     
     const schedules = await globalSyncScheduler.getSyncSchedules(userId);
     const nextSyncTimes = await globalSyncScheduler.getNextSyncTimes(userId);
@@ -55,10 +67,11 @@ router.get('/schedules', async (req, res) => {
 // Update sync schedule settings
 router.put('/schedules/:syncType', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     const { syncType } = req.params;
     const { intervalMinutes, isActive } = req.body;
     
@@ -95,10 +108,11 @@ router.put('/schedules/:syncType', async (req, res) => {
 // Trigger manual sync
 router.post('/trigger/:syncType', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     const { syncType } = req.params;
     
     if (!['zoom', 'ghl'].includes(syncType)) {
@@ -136,10 +150,11 @@ router.post('/trigger/:syncType', async (req, res) => {
 // Get sync status (what's currently running)
 router.get('/status', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     
     // Get recent history to show current status
     const recentHistory = await globalSyncScheduler.getSyncHistory(userId, 10);
@@ -178,10 +193,11 @@ router.get('/status', async (req, res) => {
 // Get sync statistics
 router.get('/stats', async (req, res) => {
   try {
-    // Get the first user from database (authenticated user)
-    const { users } = await import('../../shared/schema');
-    const userList = await db.select().from(users).limit(1);
-    const userId = userList.length > 0 ? userList[0].id : 1;
+    // Get the authenticated user's ID from session
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
     const days = parseInt(req.query.days as string) || 7;
     
     const history = await globalSyncScheduler.getSyncHistory(userId, 1000); // Get more records for stats
