@@ -113,7 +113,11 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => onViewDetails(meeting)}
+              onClick={(e) => {
+                e.stopPropagation();
+                console.log('Details clicked for meeting:', meeting.id);
+                onViewDetails(meeting);
+              }}
               className="h-7 px-2"
             >
               <Eye className="w-3 h-3 mr-1" />
@@ -123,7 +127,11 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
             <Button
               variant="default"
               size="sm"
-              onClick={() => onViewAnalysis(meeting)}
+              onClick={(e) => {
+                e.stopPropagation();
+                console.log('Analysis clicked for meeting:', meeting.id);
+                onViewAnalysis(meeting);
+              }}
               className="h-7 px-2"
             >
               <Brain className="w-3 h-3 mr-1" />
@@ -166,13 +174,14 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   }, [meetings, searchTerm, filter, meetingTypeFilter]);
 
   const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
+    console.log('Opening analysis for meeting:', meeting.id);
     setSelectedMeeting(meeting);
     setShowAnalysisModal(true);
   }, []);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
-    // Could open a detailed modal here
     console.log('View details for meeting:', meeting.id);
+    alert(`Meeting Details\n\nTitle: ${meeting.title}\nID: ${meeting.id}\nDate: ${new Date(meeting.startTime).toLocaleDateString()}\nDuration: ${Math.round(meeting.duration / 60)} minutes\n\nThis would open a detailed modal in production.`);
   }, []);
 
   // Data to pass to virtualized rows
