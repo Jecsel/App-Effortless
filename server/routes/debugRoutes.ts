@@ -138,7 +138,7 @@ router.get('/metrics', async (req, res) => {
         uptime: process.uptime(),
         memory: process.memoryUsage(),
         cpu: process.cpuUsage(),
-        loadAverage: process.platform === 'linux' ? require('os').loadavg() : null
+        loadAverage: process.platform === 'linux' ? (await import('os')).loadavg() : null
       },
       application: {
         requestsPerMinute: calculateRequestsPerMinute(),
