@@ -81,6 +81,85 @@ function KeyQuotes({ quotes }: KeyQuotesProps) {
   );
 }
 
+// EditableList component for inline editing
+function EditableList({ 
+  items, 
+  onUpdate, 
+  color = "blue",
+  isEditing = false
+}: { 
+  items: string[]; 
+  onUpdate: (newItems: string[]) => void;
+  color?: string;
+  isEditing?: boolean;
+}) {
+  const [newItem, setNewItem] = useState('');
+  
+  const addItem = () => {
+    if (newItem.trim()) {
+      onUpdate([...items, newItem.trim()]);
+      setNewItem('');
+    }
+  };
+  
+  const removeItem = (index: number) => {
+    onUpdate(items.filter((_, i) => i !== index));
+  };
+  
+  const updateItem = (index: number, value: string) => {
+    const updated = [...items];
+    updated[index] = value;
+    onUpdate(updated);
+  };
+
+  return (
+    <div className="space-y-2">
+      {items.map((item, index) => (
+        <div key={index} className="flex items-start gap-2">
+          <span className={`text-${color}-500 mt-1`}>•</span>
+          {isEditing ? (
+            <div className="flex-1 flex gap-2">
+              <input
+                type="text"
+                value={item}
+                onChange={(e) => updateItem(index, e.target.value)}
+                className="flex-1 px-2 py-1 border rounded text-sm"
+              />
+              <button
+                onClick={() => removeItem(index)}
+                className="text-red-500 hover:text-red-700 text-sm px-2"
+              >
+                ×
+              </button>
+            </div>
+          ) : (
+            <span className="text-sm text-gray-700 dark:text-gray-300">{item}</span>
+          )}
+        </div>
+      ))}
+      {isEditing && (
+        <div className="flex gap-2">
+          <span className={`text-${color}-500 mt-1`}>•</span>
+          <input
+            type="text"
+            value={newItem}
+            onChange={(e) => setNewItem(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && addItem()}
+            placeholder="Add new item..."
+            className="flex-1 px-2 py-1 border rounded text-sm"
+          />
+          <button
+            onClick={addItem}
+            className="text-green-500 hover:text-green-700 text-sm px-2"
+          >
+            +
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SharedAnalysisPage() {
   const { token } = useParams<{ token: string }>();
   const queryClient = useQueryClient();
@@ -89,6 +168,9 @@ export default function SharedAnalysisPage() {
   // All hooks must be declared at the top level, before any conditional logic
   const [currentAnalysis, setCurrentAnalysis] = useState<TradieVAAnalysis | null>(null);
   const [hasFeedbackSubmitted, setHasFeedbackSubmitted] = useState(false);
+  const [editingSection, setEditingSection] = useState<string | null>(null);
+  const [editedData, setEditedData] = useState<Record<string, any>>({});
+  const [displayAnalysis, setDisplayAnalysis] = useState<TradieVAAnalysis | null>(null);
 
   const { data: sharedData, error, isLoading } = useQuery({
     queryKey: [`/api/share-analysis/share/${token}`],
@@ -143,6 +225,7 @@ export default function SharedAnalysisPage() {
     const data = sharedData as SharedAnalysisData;
     if (data?.analysis && !currentAnalysis) {
       setCurrentAnalysis(data.analysis);
+      setDisplayAnalysis(data.analysis);
     }
   }, [sharedData, currentAnalysis]);
 
@@ -153,6 +236,45 @@ export default function SharedAnalysisPage() {
     // Also invalidate the query to refetch fresh data
     queryClient.invalidateQueries({ 
       queryKey: [`/api/share-analysis/share/${token}`] 
+    });
+  };
+
+  const handleEditSection = (section: string) => {
+    if (editingSection === section) {
+      setEditingSection(null);
+      setEditedData({});
+    } else {
+      setEditingSection(section);
+      // Initialize edited data with current section data
+      const currentSection = displayAnalysis[section as keyof TradieVAAnalysis];
+      setEditedData({ [section]: currentSection });
+    }
+  };
+
+  const updateEditedItem = (section: string, field: string, items: string[]) => {
+    setEditedData((prev: Record<string, any>) => ({
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: items
+      }
+    }));
+  };
+
+  const saveSection = (section: string) => {
+    // Update the display analysis with edited data
+    setDisplayAnalysis((prev: TradieVAAnalysis | null) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        [section]: editedData[section]
+      };
+    });
+    setEditingSection(null);
+    setEditedData({});
+    toast({
+      title: "Section Updated",
+      description: "Your changes have been saved."
     });
   };
 
@@ -200,8 +322,8 @@ export default function SharedAnalysisPage() {
     );
   }
 
-  // Use current analysis if available, fallback to original
-  const displayAnalysis = currentAnalysis || analysis;
+  // Use displayAnalysis state if available, fallback to original
+  const analysisToDisplay = displayAnalysis || analysis;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -269,14 +391,14 @@ export default function SharedAnalysisPage() {
                   <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                   Overall Analysis Confidence
                 </span>
-                <ConfidenceScore score={displayAnalysis.overallConfidence} />
+                <ConfidenceScore score={analysisToDisplay?.overallConfidence || 0} />
               </CardTitle>
             </CardHeader>
-            {displayAnalysis.missingInformation && displayAnalysis.missingInformation.length > 0 && (
+            {analysisToDisplay?.missingInformation && analysisToDisplay.missingInformation.length > 0 && (
               <CardContent>
                 <h4 className="text-sm font-medium mb-2 text-gray-700 dark:text-gray-300">Missing Information:</h4>
                 <div className="flex flex-wrap gap-2">
-                  {displayAnalysis.missingInformation.map((info: string, index: number) => (
+                  {analysisToDisplay.missingInformation.map((info: string, index: number) => (
                     <Badge key={index} variant="outline" className="text-xs">{info}</Badge>
                   ))}
                 </div>
@@ -292,25 +414,47 @@ export default function SharedAnalysisPage() {
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Current Challenges</h4>
                 <div className="flex items-center gap-2">
-                  <ConfidenceScore score={displayAnalysis.currentChallenges?.confidenceScore || 0} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs px-2 py-1 h-6"
-                    onClick={() => console.log('Update Current Challenges')}
-                  >
-                    Update
-                  </Button>
+                  <ConfidenceScore score={analysisToDisplay?.currentChallenges?.confidenceScore || 0} />
+                  {editingSection === 'currentChallenges' ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => saveSection('currentChallenges')}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => handleEditSection('currentChallenges')}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs px-2 py-1 h-6"
+                      onClick={() => handleEditSection('currentChallenges')}
+                    >
+                      Update
+                    </Button>
+                  )}
                 </div>
               </div>
-              <div className="space-y-2">
-                {(displayAnalysis.currentChallenges?.challenges || []).map((challenge: string, index: number) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <span className="text-red-500 mt-1">•</span>
-                    <span className="text-sm text-gray-700 dark:text-gray-300">{challenge}</span>
-                  </div>
-                ))}
-              </div>
+              <EditableList
+                items={editingSection === 'currentChallenges' ? 
+                  (editedData.currentChallenges?.challenges || analysisToDisplay?.currentChallenges?.challenges || []) :
+                  (analysisToDisplay?.currentChallenges?.challenges || [])
+                }
+                onUpdate={(newItems) => updateEditedItem('currentChallenges', 'challenges', newItems)}
+                color="red"
+                isEditing={editingSection === 'currentChallenges'}
+              />
             </div>
 
             {/* Company Values */}
@@ -318,25 +462,47 @@ export default function SharedAnalysisPage() {
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Company Values</h4>
                 <div className="flex items-center gap-2">
-                  <ConfidenceScore score={displayAnalysis.companyValues?.confidenceScore || 0} />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-xs px-2 py-1 h-6"
-                    onClick={() => console.log('Update Company Values')}
-                  >
-                    Update
-                  </Button>
+                  <ConfidenceScore score={analysisToDisplay?.companyValues?.confidenceScore || 0} />
+                  {editingSection === 'companyValues' ? (
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => saveSection('companyValues')}
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs px-2 py-1 h-6"
+                        onClick={() => handleEditSection('companyValues')}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-xs px-2 py-1 h-6"
+                      onClick={() => handleEditSection('companyValues')}
+                    >
+                      Update
+                    </Button>
+                  )}
                 </div>
               </div>
-              <div className="space-y-2">
-                {(displayAnalysis.companyValues?.values || []).map((value: string, index: number) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <span className="text-blue-500 mt-1">•</span>
-                    <span className="text-sm text-gray-700 dark:text-gray-300">{value}</span>
-                  </div>
-                ))}
-              </div>
+              <EditableList
+                items={editingSection === 'companyValues' ? 
+                  (editedData.companyValues?.values || analysisToDisplay?.companyValues?.values || []) :
+                  (analysisToDisplay?.companyValues?.values || [])
+                }
+                onUpdate={(newItems) => updateEditedItem('companyValues', 'values', newItems)}
+                color="blue"
+                isEditing={editingSection === 'companyValues'}
+              />
             </div>
 
             {/* Role Specifications */}
@@ -344,7 +510,7 @@ export default function SharedAnalysisPage() {
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Role Specifications</h4>
                 <div className="flex items-center gap-2">
-                  <ConfidenceScore score={displayAnalysis.roleSpecifications?.confidenceScore || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.roleSpecifications?.confidenceScore || 0} />
                   <Button
                     size="sm"
                     variant="outline"
@@ -359,7 +525,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Core Outcomes:</span>
                   <div className="mt-1 space-y-2">
-                    {(displayAnalysis.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
+                    {(analysisToDisplay?.roleSpecifications?.coreOutcomes || []).map((outcome: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="text-green-500 mt-1">•</span>
                         <span className="text-sm text-gray-600 dark:text-gray-400">{outcome}</span>
@@ -370,7 +536,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">KPIs:</span>
                   <div className="mt-1 space-y-2">
-                    {(displayAnalysis.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
+                    {(analysisToDisplay?.roleSpecifications?.kpis || []).map((kpi: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="text-purple-500 mt-1">•</span>
                         <span className="text-sm text-gray-600 dark:text-gray-400">{kpi}</span>
@@ -386,7 +552,7 @@ export default function SharedAnalysisPage() {
               <div className="flex justify-between items-center mb-3">
                 <h4 className="font-medium text-gray-900 dark:text-white">Talent Profile</h4>
                 <div className="flex items-center gap-2">
-                  <ConfidenceScore score={displayAnalysis.talentProfile?.confidenceScore || 0} />
+                  <ConfidenceScore score={analysisToDisplay?.talentProfile?.confidenceScore || 0} />
                   <Button
                     size="sm"
                     variant="outline"
@@ -401,7 +567,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <span className="font-medium text-gray-700 dark:text-gray-300">Technical Skills:</span>
                   <div className="mt-1 space-y-2">
-                    {(displayAnalysis.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
+                    {(analysisToDisplay?.talentProfile?.technicalSkills || []).map((skill: any, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="text-green-500 mt-1">•</span>
                         <span className="text-sm text-gray-600 dark:text-gray-400">
@@ -426,7 +592,7 @@ export default function SharedAnalysisPage() {
                     Job Description Summary
                   </span>
                   <div className="flex items-center gap-2">
-                    <ConfidenceScore score={displayAnalysis.jobDescription?.confidenceScore || 0} />
+                    <ConfidenceScore score={analysisToDisplay?.jobDescription?.confidenceScore || 0} />
                     <Button
                       size="sm"
                       variant="outline"
@@ -443,13 +609,13 @@ export default function SharedAnalysisPage() {
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Position Title:</h4>
                     <p className="text-sm bg-gray-50 dark:bg-gray-700 p-3 rounded border text-gray-600 dark:text-gray-300">
-                      {displayAnalysis.jobDescription?.positionTitle || 'Not specified'}
+                      {analysisToDisplay?.jobDescription?.positionTitle || 'Not specified'}
                     </p>
                   </div>
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Company Context:</h4>
                     <p className="text-sm bg-gray-50 dark:bg-gray-700 p-3 rounded border text-gray-600 dark:text-gray-300">
-                      {displayAnalysis.jobDescription?.companyContext || 'Not specified'}
+                      {analysisToDisplay?.jobDescription?.companyContext || 'Not specified'}
                     </p>
                   </div>
                 </div>
@@ -457,7 +623,7 @@ export default function SharedAnalysisPage() {
                 <div>
                   <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Primary Responsibilities:</h4>
                   <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                    {(displayAnalysis.jobDescription?.primaryResponsibilities || []).map((responsibility: string, index: number) => (
+                    {(analysisToDisplay?.jobDescription?.primaryResponsibilities || []).map((responsibility: string, index: number) => (
                       <div key={index} className="flex items-start gap-2">
                         <span className="text-green-500 mt-1">•</span>
                         <span className="text-sm text-gray-600 dark:text-gray-300">{responsibility}</span>
@@ -470,7 +636,7 @@ export default function SharedAnalysisPage() {
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Required Qualifications:</h4>
                     <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      {(displayAnalysis.jobDescription?.requiredQualifications || []).map((qual: string, index: number) => (
+                      {(analysisToDisplay?.jobDescription?.requiredQualifications || []).map((qual: string, index: number) => (
                         <div key={index} className="flex items-start gap-2">
                           <span className="text-green-600 mt-1">•</span>
                           <span className="text-sm text-gray-600 dark:text-gray-300">{qual}</span>
@@ -481,7 +647,7 @@ export default function SharedAnalysisPage() {
                   <div>
                     <h4 className="font-medium text-gray-700 dark:text-gray-300 mb-2">Preferred Qualifications:</h4>
                     <div className="space-y-2 bg-gray-50 dark:bg-gray-700 p-3 rounded border">
-                      {(displayAnalysis.jobDescription?.preferredQualifications || []).map((pref: string, index: number) => (
+                      {(analysisToDisplay?.jobDescription?.preferredQualifications || []).map((pref: string, index: number) => (
                         <div key={index} className="flex items-start gap-2">
                           <span className="text-green-400 mt-1">•</span>
                           <span className="text-sm text-gray-600 dark:text-gray-300">{pref}</span>
@@ -491,11 +657,11 @@ export default function SharedAnalysisPage() {
                   </div>
                 </div>
 
-                {displayAnalysis.jobDescription?.keyQuotes && displayAnalysis.jobDescription.keyQuotes.length > 0 && (
+                {analysisToDisplay?.jobDescription?.keyQuotes && analysisToDisplay.jobDescription.keyQuotes.length > 0 && (
                   <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
                     <h5 className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-3">Key Quotes:</h5>
                     <div className="grid gap-2">
-                      {displayAnalysis.jobDescription.keyQuotes.map((quote: string, index: number) => (
+                      {analysisToDisplay.jobDescription.keyQuotes.map((quote: string, index: number) => (
                         <p key={index} className="text-sm italic text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 p-3 rounded border">
                           "{quote}"
                         </p>
