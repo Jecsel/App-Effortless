@@ -379,11 +379,11 @@ router.post('/progressive-analyze', async (req, res) => {
       },
       body: JSON.stringify({
         model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 4000,
-        temperature: 0.3,
+        max_tokens: 6000,
+        temperature: 0.2,
         messages: [{
           role: 'user',
-          content: `You are an expert business analyst. Based on the confirmed user inputs below, generate ONLY the following 4 sections for a hiring analysis:
+          content: `You are an expert business analyst and technology consultant. Based on the confirmed user inputs and meeting transcript below, generate ONLY the following 4 sections for a comprehensive hiring analysis:
 
 CONFIRMED USER INPUTS:
 - Current Challenges: ${JSON.stringify(confirmedInputs.currentChallenges?.challenges || [])}
@@ -391,38 +391,54 @@ CONFIRMED USER INPUTS:
 - Role Specifications: ${JSON.stringify(confirmedInputs.roleSpecifications?.coreOutcomes || [])}
 - Industry: ${confirmedInputs.industry || 'General'}
 
-MEETING CONTEXT:
+MEETING CONTEXT FOR ANALYSIS:
 Title: ${meeting.title}
-Transcript: ${transcript?.content || 'No transcript available'}
+Transcript: ${transcript?.rawText || transcript?.content || 'No transcript available'}
 
-Generate ONLY these 4 sections based on the confirmed inputs above:
+ANALYSIS INSTRUCTIONS:
 
-1. JOB DESCRIPTION: Primary responsibilities that address the current challenges
-2. TALENT PROFILE: Personality traits and characteristics needed based on company values and role specs
-3. TASK LIST: Specific actionable tasks to address the challenges
-4. TOOLS: Software and tools recommendations for this role and industry
+1. JOB DESCRIPTION: Create primary responsibilities that directly address the identified challenges and align with role specifications.
+
+2. TALENT PROFILE: Identify personality traits, work styles, and characteristics that match the company values and role requirements.
+
+3. TASK LIST: Generate specific, actionable tasks that the hire should execute to resolve the current challenges.
+
+4. TOOLS & SOFTWARE: **CRITICAL ANALYSIS** - Based on the following sources, identify specific tools and software:
+   - Any tools/software mentioned in the transcript
+   - Tools needed to address the current challenges
+   - Industry-standard tools for the "${confirmedInputs.industry || 'General'}" industry
+   - Tools that support the role specifications and outcomes
+   - Consider project management, communication, design, development, CRM, automation, analytics tools
+   - For tradie/construction: Consider scheduling, invoicing, job management, safety, compliance tools
+   - For marketing: Consider automation, analytics, social media, content creation tools
+   - For operations: Consider workflow, process management, documentation tools
 
 Return your response as valid JSON in this exact format:
 {
   "jobDescription": {
-    "primaryResponsibilities": ["responsibility 1", "responsibility 2", ...],
+    "primaryResponsibilities": ["responsibility 1", "responsibility 2", "responsibility 3", "responsibility 4", "responsibility 5"],
     "confidenceScore": 85
   },
   "talentProfile": {
-    "personalityTraits": ["trait 1", "trait 2", ...],
+    "personalityTraits": ["trait 1", "trait 2", "trait 3", "trait 4", "trait 5"],
     "confidenceScore": 82
   },
   "taskList": {
-    "tasks": ["task 1", "task 2", ...],
+    "tasks": ["specific task 1", "specific task 2", "specific task 3", "specific task 4", "specific task 5"],
     "confidenceScore": 80
   },
   "tools": {
-    "recommendations": ["tool 1", "tool 2", ...],
-    "confidenceScore": 78
+    "recommendations": ["Tool Name - Purpose", "Software Name - Use case", "Platform Name - Function", "System Name - Application", "Service Name - Benefit"],
+    "confidenceScore": 85
   }
 }
 
-Note: Use confidence scores from 0-100 (not 0-1 decimals). Base scores on how well the confirmed inputs support each section.`
+REQUIREMENTS:
+- Provide exactly 5 items for each array
+- Use confidence scores from 0-100 (not 0-1 decimals)
+- For tools, specify both the tool name AND its purpose/use case
+- Base recommendations on transcript analysis, challenges, role specs, and industry standards
+- Prioritize tools that directly address the identified challenges`
         }]
       })
     });
