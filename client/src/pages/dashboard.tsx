@@ -19,15 +19,35 @@ interface DashboardData {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  
+  console.log('Dashboard: user =', user, 'authLoading =', authLoading);
   
   const { data: dashboardData, isLoading, error } = useQuery<DashboardData>({
     queryKey: ['/api/dashboard', user?.id], // Use authenticated user's ID
     enabled: !!user?.id, // Only fetch when user is available
   });
 
+  if (authLoading) {
+    return <LoadingOverlay message="Checking authentication..." />;
+  }
+
   if (isLoading) {
     return <LoadingOverlay message="Loading dashboard..." />;
+  }
+
+  if (!user) {
+    return (
+      <div className="space-y-8">
+        <div className="text-center py-12">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">Dashboard</h1>
+          <p className="text-gray-500 mb-4">Please log in to view dashboard</p>
+          <button onClick={() => window.location.reload()} className="px-4 py-2 bg-primary text-white rounded">
+            Refresh
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (error) {
@@ -36,6 +56,7 @@ export default function Dashboard() {
         <div className="text-center py-12">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Dashboard</h1>
           <p className="text-gray-500 mb-4">Failed to load dashboard data</p>
+          <p className="text-sm text-gray-400 mb-4">User: {user?.username} (ID: {user?.id})</p>
           <button onClick={() => window.location.reload()} className="px-4 py-2 bg-primary text-white rounded">
             Retry
           </button>

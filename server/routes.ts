@@ -718,8 +718,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/dashboard/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
+      console.log(`Dashboard API called for user ID: ${userId}`);
+      
       const meetings = await storage.getMeetings(userId);
+      console.log(`Found ${meetings.length} meetings for user ${userId}`);
+      
       const analyses = await storage.getAnalysesByUserId(userId);
+      console.log(`Found ${analyses.length} analyses for user ${userId}`);
       
       // Simplified approach - just use fake data for now to get dashboard working
       const salesAnalysesCount = new Array(10).fill({});
@@ -740,6 +745,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         avgConfidence: avgConfidence,
       };
 
+      console.log(`Dashboard stats:`, stats);
       res.json({
         stats,
         recentMeetings: meetings.slice(0, 10),
