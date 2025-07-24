@@ -582,6 +582,7 @@ export default function SharedAnalysisPage() {
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState('Preparing analysis...');
   const [showThankYouModal, setShowThankYouModal] = useState(false);
+  const [showBookingCompleteModal, setShowBookingCompleteModal] = useState(false);
   
   // New step management state
   const [progressStep, setProgressStep] = useState(1);
@@ -1496,16 +1497,87 @@ export default function SharedAnalysisPage() {
           currentStep={currentStep}
         />
 
-        {/* Thank You Modal */}
+        {/* Calendar Booking Modal */}
         <Dialog open={showThankYouModal} onOpenChange={setShowThankYouModal}>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-blue-600">
+                <Calendar className="w-6 h-6" />
+                Book Your Kick-off Meeting
+              </DialogTitle>
+              <DialogDescription className="text-gray-600">
+                Schedule a personalized session to discuss your analysis results and create an action plan.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="py-6">
+              <div className="text-center mb-6">
+                <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-lg mb-6">
+                  <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-200 mb-2">
+                    📅 Ready to Get Started?
+                  </h3>
+                  <p className="text-blue-700 dark:text-blue-300">
+                    Your analysis is complete! Now let's discuss how to implement these insights. 
+                    Book a kick-off meeting to create your personalized VA recruitment strategy.
+                  </p>
+                </div>
+              </div>
+
+              {/* Embedded TradieVA Calendar */}
+              <div className="bg-white dark:bg-gray-800 rounded-lg border shadow-sm mb-6 p-4">
+                <div 
+                  dangerouslySetInnerHTML={{
+                    __html: `
+                      <iframe 
+                        src="https://links.tradieva.com.au/widget/booking/7jipaYhtSSZN5Jjyvkdu" 
+                        style="width: 100%; border: none; overflow: hidden; min-height: 600px;" 
+                        scrolling="no" 
+                        id="tradieva_calendar_${Date.now()}"
+                        title="Book Your Kick-off Meeting"
+                        onload="window.calendarLoaded = true;">
+                      </iframe>
+                      <script src="https://links.tradieva.com.au/js/form_embed.js" type="text/javascript"></script>
+                    `
+                  }}
+                />
+              </div>
+
+              <div className="flex justify-between items-center pt-4 border-t">
+                <Button
+                  onClick={() => setShowThankYouModal(false)}
+                  variant="outline"
+                  className="flex items-center gap-2"
+                >
+                  <X className="w-4 h-4" />
+                  Close
+                </Button>
+                
+                <Button
+                  onClick={() => {
+                    // Show confirmation that booking is complete
+                    setShowThankYouModal(false);
+                    setShowBookingCompleteModal(true);
+                  }}
+                  className="flex items-center gap-2 bg-green-600 hover:bg-green-700"
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  I've Booked My Meeting
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Thank You Modal - Shows after booking confirmation */}
+        <Dialog open={showBookingCompleteModal} onOpenChange={setShowBookingCompleteModal}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-green-600">
                 <CheckCircle className="w-6 h-6" />
-                Thank You for Completing the Analysis!
+                Thank You for Booking!
               </DialogTitle>
               <DialogDescription className="text-gray-600">
-                Your TradieVA analysis is complete.
+                Your kick-off meeting has been scheduled successfully.
               </DialogDescription>
             </DialogHeader>
             
@@ -1513,10 +1585,10 @@ export default function SharedAnalysisPage() {
               <div className="text-center">
                 <div className="bg-green-50 dark:bg-green-900/20 p-6 rounded-lg">
                   <h3 className="text-lg font-semibold text-green-800 dark:text-green-200 mb-2">
-                    🎉 Congratulations!
+                    🎉 All Set!
                   </h3>
                   <p className="text-green-700 dark:text-green-300">
-                    Your comprehensive TradieVA analysis has been completed and accepted. 
+                    Your TradieVA analysis is complete and your kick-off meeting is booked. 
                     We're excited to help you implement these insights and grow your business!
                   </p>
                 </div>
@@ -1527,7 +1599,7 @@ export default function SharedAnalysisPage() {
               <Button
                 onClick={() => {
                   acceptAnalysisMutation.mutate();
-                  setShowThankYouModal(false);
+                  setShowBookingCompleteModal(false);
                 }}
                 disabled={acceptAnalysisMutation.isPending}
                 size="lg"
