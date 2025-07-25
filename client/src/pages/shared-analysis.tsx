@@ -806,34 +806,39 @@ export default function SharedAnalysisPage() {
       });
     },
     onSuccess: (result) => {
-      setIndustryDetectionResult({
-        industry: result.industry,
-        confidence: result.confidence,
-        reasoning: result.reasoning
-      });
-      
-      // Always auto-select detected industry regardless of confidence
-      form.setValue('industry', result.industry);
-      
-      if (result.confidence >= 70) {
-        toast({
-          title: "Industry Auto-Selected",
-          description: `${result.industry} detected and selected with ${result.confidence}% confidence`
+      // Only process results with reasonable confidence
+      if (result.confidence > 10) {
+        setIndustryDetectionResult({
+          industry: result.industry,
+          confidence: result.confidence,
+          reasoning: result.reasoning
         });
+        
+        // Auto-select detected industry if confidence is reasonable
+        if (result.confidence >= 30) {
+          form.setValue('industry', result.industry);
+          
+          if (result.confidence >= 70) {
+            toast({
+              title: "Industry Auto-Selected",
+              description: `${result.industry} detected and selected with ${result.confidence}% confidence`
+            });
+          } else {
+            toast({
+              title: "Industry Detected",
+              description: `${result.industry} selected (${result.confidence}% confidence). Please verify or change if needed.`
+            });
+          }
+        }
       } else {
-        toast({
-          title: "Industry Detected",
-          description: `${result.industry} selected (${result.confidence}% confidence). Please verify or change if needed.`
-        });
+        // Hide very low confidence results
+        setIndustryDetectionResult(null);
       }
     },
     onError: (error: Error) => {
-      toast({
-        title: "Detection Failed",
-        description: "Unable to detect industry from website. Please select manually.",
-        variant: "destructive"
-      });
+      // Silently handle detection failures - no toast notification
       console.error('Industry detection error:', error);
+      setIndustryDetectionResult(null);
     },
     onSettled: () => {
       setIsDetectingIndustry(false);
@@ -1361,7 +1366,7 @@ export default function SharedAnalysisPage() {
                             ))}
                           </SelectContent>
                         </Select>
-                        {industryDetectionResult && (
+                        {industryDetectionResult && industryDetectionResult.confidence > 10 && (
                           <div className="text-sm text-gray-600 mt-1">
                             <div className="flex items-center gap-2">
                               <Zap className="w-3 h-3 text-blue-500" />
