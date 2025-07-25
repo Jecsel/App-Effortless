@@ -17,6 +17,7 @@ import pipelineMappingRoutes from "./routes/pipelineMappingRoutes";
 import opportunityMappingRoutes from "./routes/opportunityMappingRoutes";
 import syncRoutes from "./routes/syncRoutes";
 import { analysisFeedbackRoutes } from "./routes/analysisFeedbackRoutes";
+import industryDetectionRoutes from "./routes/industryDetectionRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
@@ -815,6 +816,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/opportunity-mapping', opportunityMappingRoutes);
   app.use('/api/sync', syncRoutes);
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
+  app.use('/api/industry-detection', industryDetectionRoutes);
   
   // Debug and logging routes for production monitoring
   const debugRoutes = await import('./routes/debugRoutes');

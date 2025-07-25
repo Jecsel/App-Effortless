@@ -596,6 +596,14 @@ export default function SharedAnalysisPage() {
     companyWebsite: '',
     industry: ''
   });
+  
+  // Industry detection state
+  const [isDetectingIndustry, setIsDetectingIndustry] = useState(false);
+  const [industryDetectionResult, setIndustryDetectionResult] = useState<{
+    industry: string;
+    confidence: number;
+    reasoning?: string;
+  } | null>(null);
 
   // Create form with default values (moved to top with other hooks)
   const form = useForm<ContactFormData>({
@@ -746,6 +754,57 @@ export default function SharedAnalysisPage() {
       });
     }
   });
+
+  // Industry Detection Mutation
+  const industryDetectionMutation = useMutation({
+    mutationFn: async (websiteUrl: string) => {
+      return apiRequest('/api/industry-detection/analyze', {
+        method: 'POST',
+        data: { websiteUrl }
+      });
+    },
+    onSuccess: (result) => {
+      setIndustryDetectionResult({
+        industry: result.industry,
+        confidence: result.confidence,
+        reasoning: result.reasoning
+      });
+      
+      // Auto-select detected industry if confidence is above 70%
+      if (result.confidence >= 70) {
+        form.setValue('industry', result.industry);
+        toast({
+          title: "Industry Detected",
+          description: `${result.industry} detected with ${result.confidence}% confidence`
+        });
+      } else {
+        toast({
+          title: "Industry Detected",
+          description: `${result.industry} detected (${result.confidence}% confidence). Please confirm or select manually.`,
+          variant: "default"
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Detection Failed",
+        description: "Unable to detect industry from website. Please select manually.",
+        variant: "destructive"
+      });
+      console.error('Industry detection error:', error);
+    },
+    onSettled: () => {
+      setIsDetectingIndustry(false);
+    }
+  });
+
+  // Function to trigger industry detection
+  const detectIndustryFromWebsite = async (websiteUrl: string) => {
+    if (!websiteUrl || websiteUrl.length < 5) return;
+    
+    setIsDetectingIndustry(true);
+    industryDetectionMutation.mutate(websiteUrl);
+  };
 
   // Progressive Analysis Mutation - for Step 2 "Confirm and Analyze"
   const progressiveAnalysisMutation = useMutation({
@@ -1188,9 +1247,37 @@ export default function SharedAnalysisPage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Company Website (Optional)</FormLabel>
-                          <FormControl>
-                            <Input placeholder="https://yourwebsite.com" {...field} />
-                          </FormControl>
+                          <div className="flex gap-2">
+                            <FormControl>
+                              <Input 
+                                placeholder="https://yourwebsite.com" 
+                                {...field}
+                                onChange={(e) => {
+                                  field.onChange(e);
+                                  // Auto-detect industry when URL changes and looks complete
+                                  const url = e.target.value;
+                                  if (url && url.includes('.') && !isDetectingIndustry) {
+                                    setTimeout(() => detectIndustryFromWebsite(url), 1000);
+                                  }
+                                }}
+                              />
+                            </FormControl>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => field.value && detectIndustryFromWebsite(field.value)}
+                              disabled={!field.value || isDetectingIndustry}
+                              className="whitespace-nowrap"
+                            >
+                              {isDetectingIndustry ? (
+                                <RefreshCw className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Zap className="w-4 h-4" />
+                              )}
+                              {isDetectingIndustry ? 'Detecting...' : 'Detect'}
+                            </Button>
+                          </div>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -1203,7 +1290,7 @@ export default function SharedAnalysisPage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Industry</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select your industry" />
@@ -1217,6 +1304,22 @@ export default function SharedAnalysisPage() {
                             ))}
                           </SelectContent>
                         </Select>
+                        {industryDetectionResult && (
+                          <div className="text-sm text-gray-600 mt-1">
+                            <div className="flex items-center gap-2">
+                              <Zap className="w-3 h-3 text-blue-500" />
+                              <span>
+                                AI detected: <strong>{industryDetectionResult.industry}</strong> 
+                                ({industryDetectionResult.confidence}% confidence)
+                              </span>
+                            </div>
+                            {industryDetectionResult.reasoning && (
+                              <p className="text-xs text-gray-500 mt-1">
+                                {industryDetectionResult.reasoning}
+                              </p>
+                            )}
+                          </div>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
