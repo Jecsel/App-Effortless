@@ -32,28 +32,38 @@ const contactFormSchema = z.object({
 
 type ContactFormData = z.infer<typeof contactFormSchema>;
 
-// 20 Tradie Industry Categories
+// Updated Industry Categories matching the backend
 const tradieIndustries = [
-  'Plumbing & Gas',
-  'Electrical & Solar',
-  'Building & Construction',
-  'Carpentry & Joinery',
-  'Painting & Decorating',
-  'Roofing & Guttering',
-  'Tiling & Flooring',
-  'Landscaping & Gardening',
-  'Pool & Spa Services',
+  'Accounting & Bookkeeping',
   'Air Conditioning & Heating',
-  'Pest Control',
-  'Security Systems',
-  'Fencing & Gates',
-  'Concreting & Paving',
-  'Demolition & Excavation',
   'Cleaning Services',
+  'Concreting',
+  'Electrical & Solar',
+  'Fencing',
+  'Flooring',
+  'Gardening & Landscaping',
   'Handyman Services',
-  'Glass & Glazing',
+  'Home Security',
   'Insulation',
-  'Other Trade Services'
+  'Painting',
+  'Pest Control',
+  'Plumbing',
+  'Pool Services',
+  'Roofing & Guttering',
+  'Solar & Renewable Energy',
+  'Tiling',
+  'Tree Services',
+  'Waterproofing',
+  'General Contracting',
+  'Real Estate',
+  'Marketing & Digital Services',
+  'Healthcare',
+  'Professional Services',
+  'Technology',
+  'Manufacturing',
+  'Retail',
+  'Hospitality',
+  'Other'
 ];
 
 interface SharedAnalysisData {
@@ -770,18 +780,18 @@ export default function SharedAnalysisPage() {
         reasoning: result.reasoning
       });
       
-      // Auto-select detected industry if confidence is above 70%
+      // Always auto-select detected industry regardless of confidence
+      form.setValue('industry', result.industry);
+      
       if (result.confidence >= 70) {
-        form.setValue('industry', result.industry);
         toast({
-          title: "Industry Detected",
-          description: `${result.industry} detected with ${result.confidence}% confidence`
+          title: "Industry Auto-Selected",
+          description: `${result.industry} detected and selected with ${result.confidence}% confidence`
         });
       } else {
         toast({
           title: "Industry Detected",
-          description: `${result.industry} detected (${result.confidence}% confidence). Please confirm or select manually.`,
-          variant: "default"
+          description: `${result.industry} selected (${result.confidence}% confidence). Please verify or change if needed.`
         });
       }
     },
