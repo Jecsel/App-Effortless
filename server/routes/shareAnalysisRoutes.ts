@@ -399,7 +399,7 @@ ANALYSIS INSTRUCTIONS:
 
 1. JOB DESCRIPTION: Create primary responsibilities that directly address the identified challenges and align with role specifications.
 
-2. TALENT PROFILE: Identify personality traits, work styles, and characteristics that match the company values and role requirements.
+2. CORE ROLE OBJECTIVES: Generate specific SMART objectives for VAs based on meeting content and confirmed inputs. Each objective should be actionable, measurable, achievable, relevant, and time-bound.
 
 3. TASK LIST: Generate specific, actionable tasks that the hire should execute to resolve the current challenges.
 
@@ -419,9 +419,16 @@ Return your response as valid JSON in this exact format:
     "primaryResponsibilities": ["responsibility 1", "responsibility 2", "responsibility 3", "responsibility 4", "responsibility 5"],
     "confidenceScore": 85
   },
-  "talentProfile": {
-    "personalityTraits": ["trait 1", "trait 2", "trait 3", "trait 4", "trait 5"],
-    "confidenceScore": 82
+  "coreRoleObjectives": {
+    "objectives": [
+      {
+        "objective": "Clear, actionable objective statement",
+        "measurableMetric": "Specific metric or KPI to track success",
+        "timeline": "Timeframe for completion (e.g., 'Within 30 days', 'Weekly')",
+        "dependencies": ["Resource 1", "Tool 2", "Process 3"]
+      }
+    ],
+    "confidenceScore": 88
   },
   "taskList": {
     "tasks": ["specific task 1", "specific task 2", "specific task 3", "specific task 4", "specific task 5"],
@@ -466,8 +473,8 @@ REQUIREMENTS:
         if (analysisData.jobDescription?.confidenceScore && analysisData.jobDescription.confidenceScore <= 1) {
           analysisData.jobDescription.confidenceScore = Math.round(analysisData.jobDescription.confidenceScore * 100);
         }
-        if (analysisData.talentProfile?.confidenceScore && analysisData.talentProfile.confidenceScore <= 1) {
-          analysisData.talentProfile.confidenceScore = Math.round(analysisData.talentProfile.confidenceScore * 100);
+        if (analysisData.coreRoleObjectives?.confidenceScore && analysisData.coreRoleObjectives.confidenceScore <= 1) {
+          analysisData.coreRoleObjectives.confidenceScore = Math.round(analysisData.coreRoleObjectives.confidenceScore * 100);
         }
         if (analysisData.taskList?.confidenceScore && analysisData.taskList.confidenceScore <= 1) {
           analysisData.taskList.confidenceScore = Math.round(analysisData.taskList.confidenceScore * 100);
@@ -483,10 +490,28 @@ REQUIREMENTS:
       // Fallback structure with proper percentage scores
       analysisData = {
         jobDescription: { primaryResponsibilities: ['Analysis in progress...'], confidenceScore: 50 },
-        talentProfile: { personalityTraits: ['Analysis in progress...'], confidenceScore: 50 },
+        coreRoleObjectives: { objectives: [{ objective: 'Analysis in progress...', measurableMetric: 'TBD', timeline: 'TBD', dependencies: [] }], confidenceScore: 50 },
         taskList: { tasks: ['Analysis in progress...'], confidenceScore: 50 },
         tools: { recommendations: ['Analysis in progress...'], confidenceScore: 50 }
       };
+    }
+
+    // Update the database with the generated analysis
+    try {
+      await db.update(salesAnalyses)
+        .set({
+          jobDescription: analysisData.jobDescription,
+          coreRoleObjectives: analysisData.coreRoleObjectives,
+          taskList: analysisData.taskList,
+          tools: analysisData.tools,
+          analyzedAt: new Date()
+        })
+        .where(eq(salesAnalyses.meetingId, shareLink.meetingId));
+      
+      console.log('💾 Updated database with Core Role Objectives and analysis results');
+    } catch (dbError) {
+      console.error('❌ Database update error:', dbError);
+      // Continue anyway - at least return the analysis
     }
 
     console.log('✅ Progressive analysis completed successfully');

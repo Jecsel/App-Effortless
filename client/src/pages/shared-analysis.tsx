@@ -789,7 +789,7 @@ export default function SharedAnalysisPage() {
         setCurrentAnalysis(prev => prev ? {
           ...prev,
           jobDescription: result.analysis.jobDescription,
-          talentProfile: result.analysis.talentProfile,
+          coreRoleObjectives: result.analysis.coreRoleObjectives,
           taskList: result.analysis.taskList || { tasks: [], confidenceScore: 0 },
           tools: result.analysis.tools || { recommendations: [], confidenceScore: 0 }
         } : prev);
@@ -810,7 +810,7 @@ export default function SharedAnalysisPage() {
     onSuccess: () => {
       toast({
         title: "Analysis Complete",
-        description: "Job description and talent profile have been generated based on your confirmed inputs."
+        description: "Job description and core role objectives have been generated based on your confirmed inputs."
       });
     },
     onError: (error: Error) => {
@@ -955,8 +955,13 @@ export default function SharedAnalysisPage() {
         case 'jobDescription':
           updatedSection = { ...baseSection, primaryResponsibilities: items };
           break;
-        case 'talentProfile':
-          updatedSection = { ...baseSection, personalityTraits: items };
+        case 'coreRoleObjectives':
+          updatedSection = { ...baseSection, objectives: items.map(item => ({
+            objective: item,
+            measurableMetric: "To be defined",
+            timeline: "To be defined",
+            dependencies: []
+          })) };
           break;
         case 'taskList':
           updatedSection = { ...baseSection, tasks: items };
@@ -1323,7 +1328,7 @@ export default function SharedAnalysisPage() {
                 Generated Analysis Results
               </h2>
               <p className="text-gray-600 dark:text-gray-300">
-                Based on your confirmed inputs, here are the AI-generated job description, talent profile, task list, and recommended tools.
+                Based on your confirmed inputs, here are the AI-generated job description, core role objectives, task list, and recommended tools.
               </p>
             </div>
 
