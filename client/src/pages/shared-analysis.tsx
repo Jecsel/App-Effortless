@@ -11,6 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
@@ -643,7 +644,14 @@ export default function SharedAnalysisPage() {
     personality: '',
     techSavviness: '',
     freeTimeActivities: '',
-    currentBook: ''
+    currentBook: '',
+    // Your Role fields
+    businessChallenges: '',
+    timeSpending: '',
+    teamDetails: '',
+    teamNames: '',
+    timeManagement: '',
+    overwhelmStress: ''
   });
   
   // Industry detection state
@@ -1594,6 +1602,118 @@ export default function SharedAnalysisPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="What book are you currently reading or listening to?"
                   />
+                </div>
+
+                {/* YOUR ROLE Section */}
+                <div className="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
+                  <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+                    YOUR ROLE
+                  </h3>
+                  <p className="text-lg text-gray-600 dark:text-gray-300 mb-6">
+                    Where are you at?
+                  </p>
+
+                  {/* Business Challenges */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      What would you the say the Top 3 business challenges in your business are right now? And what is the impact? *
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={contactFormData.businessChallenges}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, businessChallenges: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g When we get busy, our response times slip and this has an impact on our reputation but also we risk losing jobs when we dont quote fast enough or clients when we arent proactive."
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Example: missing leads, delayed response times, inconsistent communication, having to go back to the computer after putting the kids to bed ....
+                    </p>
+                  </div>
+
+                  {/* Time Spending */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Where are you spending the most of your time?
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={contactFormData.timeSpending}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, timeSpending: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g - Myself - mornings emails, onsite for most of the day, nighttime catching up on invoicing. (if the talent will be supporting multiple people, you can add them here too)"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      When are you up? What is the flow of your normal day? when do you knock off? Where are you spending the majority of the time? If you are on the tools, how much is paid and how much is unpaid?
+                    </p>
+                  </div>
+
+                  {/* Team Details */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Your Team - who is in your corner? *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={contactFormData.teamDetails}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, teamDetails: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="3 x FT (office), 2 x FT (Site), 2 x Apprentices, Accountant, Bookkeeper, Business Coach, HR Consultant"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      e.g. Full time employees, Part time Employees, Apprentices, Accountant, Book keeper, Business Coach, IT or Web Support, HR Consultant, Safety Consultant, Marketing Consultant, Other
+                    </p>
+                  </div>
+
+                  {/* Team Names */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Please list their names and roles *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={contactFormData.teamNames}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, teamNames: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g - Myself - Director/Sales/Ops, Jane - Office Manager, John - Site supervisor, Employsure - HR, Future Builder - Coaching community"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Who are they and what do they do for you? for example "John Full time Carpenter" or "Jane from JM Bookkeepers BAS only"
+                    </p>
+                  </div>
+
+                  {/* Time Management */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Time management? When are you able to completely switch off (no calls, emails etc.) *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={contactFormData.timeManagement}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, timeManagement: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g Currently its only really Sundays I can completely switch off."
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      When are you needing to be available and when can you truly turn off? How much control over how you spend your time do you have?
+                    </p>
+                  </div>
+
+                  {/* Overwhelm/Stress */}
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Overwhelm/Stress *
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={contactFormData.overwhelmStress}
+                      onChange={(e) => setContactFormData(prev => ({ ...prev, overwhelmStress: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      placeholder="e.g - Always wondering whether there is something not done or worrying that there is someone I havent got back to.  I also am unclear about my business numbers as the data isnt consistent"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      What are the key things that frustrate you or play on your mind day to day?
+                    </p>
+                  </div>
                 </div>
               </div>
 
