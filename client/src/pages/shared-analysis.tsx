@@ -636,7 +636,14 @@ export default function SharedAnalysisPage() {
     email: '',
     mobile: '',
     companyWebsite: '',
-    industry: ''
+    industry: '',
+    // About you fields
+    birthday: '',
+    passions: '',
+    personality: '',
+    techSavviness: '',
+    freeTimeActivities: '',
+    currentBook: ''
   });
   
   // Industry detection state
@@ -1045,7 +1052,8 @@ export default function SharedAnalysisPage() {
 
   const progressSteps = [
     'Confirm Profile',
-    'Input Review & Analysis',
+    'Input Review',
+    'About You',
     'Generated Results'
   ];
 
@@ -1472,19 +1480,149 @@ export default function SharedAnalysisPage() {
               </Button>
               
               <Button
-                onClick={handleConfirmAndAnalyze}
-                disabled={progressiveAnalysisMutation.isPending}
+                onClick={() => setProgressStep(3)}
                 size="lg"
                 className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
               >
-                <Zap className="w-4 h-4" />
-                {progressiveAnalysisMutation.isPending ? 'Analyzing...' : 'Confirm and Analyze'}
+                Next: About You →
               </Button>
             </div>
           </div>
         );
 
       case 3:
+        return (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
+            <div className="max-w-2xl mx-auto">
+              <div className="text-center mb-8">
+                <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                  About You 🌟
+                </h2>
+                <p className="text-lg text-gray-600 dark:text-gray-300 mb-4">
+                  Help us get to know you better! This information helps us understand your personality and working style.
+                </p>
+              </div>
+
+              {/* About You Form */}
+              <div className="space-y-6">
+                {/* Birthday */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Birthday (so we can celebrate you) :)
+                  </label>
+                  <input
+                    type="date"
+                    value={contactFormData.birthday}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, birthday: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    We only need the day and month, feel free to make up a year.
+                  </p>
+                </div>
+
+                {/* Passions */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Please share your passions, other than your business, what are your hobbies, what makes you shine and fuels your passion within? *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={contactFormData.passions}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, passions: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Tell us about your passions and hobbies..."
+                  />
+                </div>
+
+                {/* Personality */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    How would you describe your Personality? *
+                  </label>
+                  <input
+                    type="text"
+                    value={contactFormData.personality}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, personality: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Describe your personality..."
+                  />
+                </div>
+
+                {/* Tech Savviness */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    What level of tech savvy are you? (1 - your mum shows you how to use an iPhone, 5 - you built your website from scratch... and loved it) *
+                  </label>
+                  <select
+                    value={contactFormData.techSavviness}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, techSavviness: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="">Select your tech level...</option>
+                    <option value="1">1 - Your mum shows you how to use an iPhone</option>
+                    <option value="2">2 - Basic user, can navigate apps</option>
+                    <option value="3">3 - Comfortable with most technology</option>
+                    <option value="4">4 - Can troubleshoot tech issues</option>
+                    <option value="5">5 - You built your website from scratch... and loved it</option>
+                  </select>
+                </div>
+
+                {/* Free Time Activities */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    If you got some more free time, who would you like to spend more time with and what would you do with them? *
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={contactFormData.freeTimeActivities}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, freeTimeActivities: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Tell us about your ideal free time..."
+                  />
+                </div>
+
+                {/* Current Book */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Last one, what book are you reading/listening to at the moment? *
+                  </label>
+                  <input
+                    type="text"
+                    value={contactFormData.currentBook}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, currentBook: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="What book are you currently reading or listening to?"
+                  />
+                </div>
+              </div>
+
+              {/* Step 3 Navigation */}
+              <div className="flex justify-between items-center pt-8 border-t mt-8">
+                <Button
+                  onClick={() => setProgressStep(2)}
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  ← Back to Review
+                </Button>
+                
+                <Button
+                  onClick={handleConfirmAndAnalyze}
+                  disabled={progressiveAnalysisMutation.isPending}
+                  size="lg"
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+                >
+                  <Zap className="w-4 h-4" />
+                  {progressiveAnalysisMutation.isPending ? 'Analyzing...' : 'Confirm and Analyze'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 4:
         return (
           <div className="space-y-6">
             {/* Header */}
@@ -1552,15 +1690,15 @@ export default function SharedAnalysisPage() {
               />
             </div>
 
-            {/* Step 3 Navigation */}
+            {/* Step 4 Navigation */}
             <div className="flex justify-between items-center pt-8 border-t">
               <Button
-                onClick={() => setProgressStep(2)}
+                onClick={() => setProgressStep(3)}
                 variant="outline"
                 size="lg"
                 className="flex items-center gap-2"
               >
-                ← Back to Input Review
+                ← Back to About You
               </Button>
               
               <div className="flex gap-4">
@@ -1599,7 +1737,7 @@ export default function SharedAnalysisPage() {
         {/* Progress Steps */}
         <ProgressSteps 
           currentStep={progressStep}
-          totalSteps={3}
+          totalSteps={4}
           steps={progressSteps}
         />
         
