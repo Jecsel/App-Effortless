@@ -1854,9 +1854,6 @@ export default function SharedAnalysisPage() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     placeholder="e.g Choose quality over profit, We Respond and adapt quickly, We are honest and accountable, We are Solutions focussed"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    If you have created a Vision statement or something like it please place it here. To see ours go to https://www.tradieva.com.au/#WHOWEARE
-                  </p>
                 </div>
 
                 {/* Client Types */}
