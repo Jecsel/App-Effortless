@@ -430,8 +430,8 @@ function selectBestParticipant(participants: Array<{name: string, email?: string
   return externalParticipants.length > 0 ? externalParticipants[0] : participants[0];
 }
 
-// Helper function to extract website from GHL contact
-function extractWebsiteFromGHLContact(ghlContact: any) {
+// Helper function to extract website from GHL contact (legacy)
+function extractWebsiteFromGHLContact_Legacy(ghlContact: any) {
   if (!ghlContact) return '';
   
   // Check custom fields for website
@@ -571,6 +571,38 @@ function mapToTradieIndustry(industryString: string) {
   for (const [keyword, industry] of Object.entries(mappings)) {
     if (normalized.includes(keyword)) {
       return industry;
+    }
+  }
+  
+  return '';
+}
+
+// Helper function to extract website from meeting participant email domains
+function extractWebsiteFromGHLContact(sharedData: SharedAnalysisData): string {
+  if (!sharedData || !sharedData.meeting) {
+    return '';
+  }
+  
+  const meeting = sharedData.meeting;
+  
+  if (meeting.participants && Array.isArray(meeting.participants) && meeting.participants.length > 0) {
+    for (const participant of meeting.participants) {
+      if (participant && participant.email) {
+        const emailParts = participant.email.split('@');
+        if (emailParts.length === 2) {
+          const domain = emailParts[1];
+          
+          // Skip common email providers
+          const skipDomains = ['gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com', 'icloud.com', 'live.com', 'msn.com'];
+          
+          if (domain && domain.includes('.') && !skipDomains.includes(domain.toLowerCase())) {
+            // Check if domain looks like a business domain
+            if (domain.includes('.com.au') || domain.includes('.com') || domain.includes('.net.au') || domain.includes('.org')) {
+              return `https://www.${domain}`;
+            }
+          }
+        }
+      }
     }
   }
   
@@ -815,6 +847,31 @@ export default function SharedAnalysisPage() {
     setIsDetectingIndustry(true);
     industryDetectionMutation.mutate(websiteUrl);
   };
+
+  // Auto-detect industry when page loads with meeting data
+  useEffect(() => {
+    try {
+      if (sharedData && !form.getValues('industry') && !isDetectingIndustry) {
+        const analysisData = sharedData as SharedAnalysisData;
+        
+        // Extract website from meeting participant email domains
+        const extractedWebsite = extractWebsiteFromGHLContact(analysisData);
+        
+        if (extractedWebsite) {
+          // Auto-populate website field
+          form.setValue('companyWebsite', extractedWebsite);
+          
+          // Auto-detect industry from the website
+          setTimeout(() => {
+            console.log('🚀 Auto-detecting industry from:', extractedWebsite);
+            detectIndustryFromWebsite(extractedWebsite);
+          }, 1000);
+        }
+      }
+    } catch (error) {
+      console.error('Error in auto-detection useEffect:', error);
+    }
+  }, [sharedData, form, isDetectingIndustry]);
 
   // Progressive Analysis Mutation - for Step 2 "Confirm and Analyze"
   const progressiveAnalysisMutation = useMutation({
@@ -1257,7 +1314,7 @@ export default function SharedAnalysisPage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Company Website (Optional)</FormLabel>
-                          <div className="flex gap-2">
+                          <div className="relative">
                             <FormControl>
                               <Input 
                                 placeholder="https://yourwebsite.com" 
@@ -1272,21 +1329,11 @@ export default function SharedAnalysisPage() {
                                 }}
                               />
                             </FormControl>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => field.value && detectIndustryFromWebsite(field.value)}
-                              disabled={!field.value || isDetectingIndustry}
-                              className="whitespace-nowrap"
-                            >
-                              {isDetectingIndustry ? (
-                                <RefreshCw className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Zap className="w-4 h-4" />
-                              )}
-                              {isDetectingIndustry ? 'Detecting...' : 'Detect'}
-                            </Button>
+                            {isDetectingIndustry && (
+                              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                                <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
+                              </div>
+                            )}
                           </div>
                           <FormMessage />
                         </FormItem>
