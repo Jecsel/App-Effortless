@@ -651,7 +651,15 @@ export default function SharedAnalysisPage() {
     teamDetails: '',
     teamNames: '',
     timeManagement: '',
-    overwhelmStress: ''
+    overwhelmStress: '',
+    // Business Overview fields
+    website: '',
+    socialMediaPages: '',
+    businessRunningLength: '',
+    businessBrief: '',
+    companyValues: '',
+    clientTypes: '',
+    busyImpactExperience: ''
   });
   
   // Industry detection state
@@ -1062,6 +1070,7 @@ export default function SharedAnalysisPage() {
     'Confirm Profile',
     'Input Review',
     'About You',
+    'Business Overview',
     'Generated Results'
   ];
 
@@ -1729,6 +1738,174 @@ export default function SharedAnalysisPage() {
                 </Button>
                 
                 <Button
+                  onClick={() => setProgressStep(4)}
+                  size="lg"
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700"
+                >
+                  Next: Business Overview →
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 4:
+        return (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8">
+            <div className="max-w-2xl mx-auto">
+              <div className="text-center mb-8">
+                <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6">
+                  Your Business Overview - Current State 🏢
+                </h2>
+                <p className="text-lg text-gray-600 dark:text-gray-300 mb-4">
+                  Help us understand your business better to provide more tailored recommendations.
+                </p>
+              </div>
+
+              {/* Business Overview Form */}
+              <div className="space-y-6">
+                {/* Website */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Website
+                  </label>
+                  <input
+                    type="url"
+                    value={contactFormData.website}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, website: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Web URL goes here"
+                  />
+                </div>
+
+                {/* Social Media Pages */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Social media Pages (Facebook/Instagram/LinkedIn)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={contactFormData.socialMediaPages}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, socialMediaPages: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="List your social media pages..."
+                  />
+                </div>
+
+                {/* Industry (using existing field) */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Industry *
+                  </label>
+                  <select
+                    value={contactFormData.industry}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, industry: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="">Select your industry...</option>
+                    {tradieIndustries.map((industry) => (
+                      <option key={industry} value={industry}>
+                        {industry}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Business Running Length */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    How long has the business been running?
+                  </label>
+                  <input
+                    type="text"
+                    value={contactFormData.businessRunningLength}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, businessRunningLength: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g. 5 years, 18 months, Just started..."
+                  />
+                </div>
+
+                {/* Business Brief */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Your Business Brief - Explain what you do in a few words *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={contactFormData.businessBrief}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, businessBrief: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Residential Electrical Contractor in Brisbane focussing on Real Estate and Private clients"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    What do you do, who do you do it for, where do you do it and why should someone come to you over your competition
+                  </p>
+                </div>
+
+                {/* Company Values */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Company Values / Core Decision Drivers *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={contactFormData.companyValues}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, companyValues: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g Choose quality over profit, We Respond and adapt quickly, We are honest and accountable, We are Solutions focussed"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    If you have created a Vision statement or something like it please place it here. To see ours go to https://www.tradieva.com.au/#WHOWEARE
+                  </p>
+                </div>
+
+                {/* Client Types */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Your current client types / Demographic *
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={contactFormData.clientTypes}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, clientTypes: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g 60% Real estate, 20% private, 20% Builders"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    What type of work and for who? What is your client avatar and what is the split? For example you may do 40% maintenance work for real estate and 60% direct to homeowners etc
+                  </p>
+                </div>
+
+                {/* Busy Impact Experience */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    What happens when you get busy from a client's perspective? What is the first part of THEIR experience to be impacted/delayed? *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={contactFormData.busyImpactExperience}
+                    onChange={(e) => setContactFormData(prev => ({ ...prev, busyImpactExperience: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g -first is proactive job updates, then quote response time, then all other response times"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    When you get busy, what is the FIRST part of the CUSTOMER experience to suffer? Response to initial enquiry, getting quotes out, getting invoices out, scheduling, follow-up?
+                  </p>
+                </div>
+              </div>
+
+              {/* Step 4 Navigation */}
+              <div className="flex justify-between items-center pt-8 border-t mt-8">
+                <Button
+                  onClick={() => setProgressStep(3)}
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center gap-2"
+                >
+                  ← Back to Your Role
+                </Button>
+                
+                <Button
                   onClick={handleConfirmAndAnalyze}
                   disabled={progressiveAnalysisMutation.isPending}
                   size="lg"
@@ -1742,7 +1919,7 @@ export default function SharedAnalysisPage() {
           </div>
         );
 
-      case 4:
+      case 5:
         return (
           <div className="space-y-6">
             {/* Header */}
@@ -1857,7 +2034,7 @@ export default function SharedAnalysisPage() {
         {/* Progress Steps */}
         <ProgressSteps 
           currentStep={progressStep}
-          totalSteps={4}
+          totalSteps={5}
           steps={progressSteps}
         />
         
