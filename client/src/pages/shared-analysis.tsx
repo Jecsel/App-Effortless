@@ -1042,7 +1042,11 @@ export default function SharedAnalysisPage() {
       }
 
       if (contactData.fullName || contactData.email) {
-        setContactFormData(prev => ({ ...prev, ...contactData }));
+        setContactFormData(prev => ({ 
+          ...prev, 
+          ...contactData,
+          website: contactData.companyWebsite // Pre-fill website field with companyWebsite value
+        }));
       }
     }
   }, [sharedData, contactFormData.fullName]);
