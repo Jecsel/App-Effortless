@@ -818,6 +818,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
   app.use('/api/industry-detection', industryDetectionRoutes);
   
+  // Business overview routes
+  const businessOverviewRoutes = await import('./routes/businessOverviewRoutes');
+  app.use('/api/business-overview', businessOverviewRoutes.default);
+  
   // Debug and logging routes for production monitoring
   const debugRoutes = await import('./routes/debugRoutes');
   app.use('/api/debug', debugRoutes.default);

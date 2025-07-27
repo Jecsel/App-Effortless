@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink, Brain } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { apiRequest } from '@/lib/queryClient';
@@ -22,13 +22,35 @@ import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 import { ProgressSteps } from '@/components/progress-steps';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
-// Contact form schema
+// Contact form schema with business overview fields
 const contactFormSchema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email address'),
   mobile: z.string().min(10, 'Please enter a valid mobile number'),
   companyWebsite: z.string().url('Please enter a valid website URL').optional().or(z.literal('')),
   industry: z.string().min(1, 'Please select an industry'),
+  // Business overview fields
+  website: z.string().optional(),
+  socialMediaPages: z.string().optional(),
+  businessRunningLength: z.string().optional(),
+  businessBrief: z.string().optional(),
+  companyValues: z.string().optional(),
+  clientTypes: z.string().optional(),
+  busyImpactExperience: z.string().optional(),
+  // About you fields
+  birthday: z.string().optional(),
+  passions: z.string().optional(),
+  personality: z.string().optional(),
+  techSavviness: z.string().optional(),
+  freeTimeActivities: z.string().optional(),
+  currentBook: z.string().optional(),
+  // Your role fields
+  businessChallenges: z.string().optional(),
+  timeSpending: z.string().optional(),
+  teamDetails: z.string().optional(),
+  teamNames: z.string().optional(),
+  timeManagement: z.string().optional(),
+  overwhelmStress: z.string().optional(),
 });
 
 type ContactFormData = z.infer<typeof contactFormSchema>;
@@ -630,6 +652,7 @@ export default function SharedAnalysisPage() {
   // New step management state
   const [progressStep, setProgressStep] = useState(1);
   const [contactConfirmed, setContactConfirmed] = useState(false);
+  const [isGeneratingBusinessOverview, setIsGeneratingBusinessOverview] = useState(false);
   const [contactFormData, setContactFormData] = useState({
     firstName: '',
     lastName: '',
@@ -695,6 +718,39 @@ export default function SharedAnalysisPage() {
     queryKey: ['/api/analysis-feedback/meetings', sharedData ? (sharedData as SharedAnalysisData).meeting.id : null, 'feedback'],
     enabled: !!(sharedData && (sharedData as SharedAnalysisData).meeting.id),
     staleTime: 5000, // Cache for 5 seconds
+  });
+
+  // Business overview generation mutation
+  const generateBusinessOverviewMutation = useMutation({
+    mutationFn: async () => {
+      if (!sharedData) {
+        throw new Error('No meeting data available');
+      }
+      const data = sharedData as SharedAnalysisData;
+      return apiRequest(`/api/business-overview/generate/${data.meeting.id}`, {
+        method: 'POST',
+        body: JSON.stringify({ contactData: contactFormData })
+      });
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        setContactFormData(prev => ({
+          ...prev,
+          ...data.data
+        }));
+        toast({
+          title: "Business Overview Generated",
+          description: "AI has pre-filled your business overview fields based on the meeting transcript.",
+        });
+      }
+    },
+    onError: () => {
+      toast({
+        title: "Generation Failed", 
+        description: "Could not generate business overview. You can still fill the fields manually.",
+        variant: "destructive"
+      });
+    }
   });
 
   // Accept analysis mutation
@@ -994,6 +1050,40 @@ export default function SharedAnalysisPage() {
 
     progressiveAnalysisMutation.mutate();
   };
+
+  // Handler to generate AI-powered business overview
+  const handleGenerateBusinessOverview = () => {
+    if (!sharedData) {
+      toast({
+        title: "Error",
+        description: "Meeting data not available",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setIsGeneratingBusinessOverview(true);
+    generateBusinessOverviewMutation.mutate();
+  };
+
+  // Monitor generation completion
+  useEffect(() => {
+    if (!generateBusinessOverviewMutation.isPending) {
+      setIsGeneratingBusinessOverview(false);
+    }
+  }, [generateBusinessOverviewMutation.isPending]);
+
+  // Auto-generate business overview when entering Step 4 for the first time
+  useEffect(() => {
+    if (progressStep === 4 && !contactFormData.businessBrief && !isGeneratingBusinessOverview) {
+      // Auto-trigger generation if we have the required data
+      if (sharedData && contactFormData.fullName && contactFormData.email) {
+        setTimeout(() => {
+          handleGenerateBusinessOverview();
+        }, 1000); // Small delay to show the button first
+      }
+    }
+  }, [progressStep, contactFormData.businessBrief, isGeneratingBusinessOverview, sharedData, contactFormData.fullName, contactFormData.email]);
 
   // ALL USEEFFECT HOOKS MUST BE DECLARED HERE AFTER OTHER HOOKS
   // Enhanced contact form data pre-population with GHL integration
@@ -1764,6 +1854,31 @@ export default function SharedAnalysisPage() {
                 <p className="text-lg text-gray-600 dark:text-gray-300 mb-4">
                   Help us understand your business better to provide more tailored recommendations.
                 </p>
+                
+                {/* AI Generation Button */}
+                <div className="mb-6">
+                  <Button
+                    onClick={handleGenerateBusinessOverview}
+                    disabled={isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending}
+                    variant="outline"
+                    className="flex items-center gap-2 mx-auto border-blue-300 text-blue-600 hover:bg-blue-50"
+                  >
+                    {isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                        Generating with AI...
+                      </>
+                    ) : (
+                      <>
+                        <Brain className="w-4 h-4" />
+                        Pre-fill with AI from Meeting Transcript
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-sm text-gray-500 mt-2">
+                    AI will analyze your meeting transcript and pre-populate the fields below. All fields remain editable.
+                  </p>
+                </div>
               </div>
 
               {/* Business Overview Form */}
