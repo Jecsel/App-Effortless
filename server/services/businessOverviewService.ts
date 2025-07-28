@@ -69,23 +69,30 @@ export async function generateBusinessOverview(
           
           Based on the provided transcript and user information, generate business overview data in JSON format.
           
-          Extract or intelligently infer the following fields:
+          **INDUSTRY-SPECIFIC ANALYSIS** for ${contactData.industry}:
+          
+          Extract or intelligently infer the following fields with industry context:
           - website: Use provided website or extract from conversation
-          - socialMediaPages: Any social media mentions (Facebook, Instagram, LinkedIn pages)
-          - businessRunningLength: How long the business has been operating
-          - businessBrief: What they do, who they serve, where they operate, value proposition
-          - companyValues: Core values, decision drivers, principles mentioned
-          - clientTypes: Customer demographics, work split percentages
-          - busyImpactExperience: What suffers first when busy from client perspective
+          - socialMediaPages: Industry-relevant social media (Facebook for local trades, LinkedIn for B2B, Instagram for visual trades)
+          - businessRunningLength: How long operating (tradies often mention years of experience, licenses, qualifications)
+          - businessBrief: What they do, who they serve, where they operate, unique value proposition
+          - companyValues: Industry-specific values (quality, safety, reliability, honesty, craftsmanship)
+          - clientTypes: Specific to ${contactData.industry} (residential vs commercial, real estate vs private, demographics)
+          - busyImpactExperience: Industry pain points (quote response times, job updates, scheduling, invoicing)
           
-          If information isn't explicitly mentioned, make reasonable inferences based on:
-          - Industry context
-          - Business challenges mentioned
-          - Team structure described
-          - Client interactions discussed
+          **Industry-Specific Inference Guidelines for ${contactData.industry}:**
+          - Construction/Trades: Focus on safety, quality, licensing, real estate vs private clients
+          - Marketing: Focus on ROI, campaigns, digital presence, client acquisition
+          - Professional Services: Focus on expertise, client relationships, compliance
+          - Retail: Focus on customer experience, inventory, seasonal patterns
           
-          Keep responses professional, concise, and based on actual conversation content.
-          Return valid JSON only.
+          Use industry knowledge to make intelligent inferences from:
+          - Industry-standard business challenges
+          - Common client types and pain points
+          - Typical business models and values
+          - Standard operational patterns
+          
+          Keep responses professional, industry-specific, and based on conversation content.
 
           Contact Information:
           Name: ${contactData.fullName}

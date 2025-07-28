@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink, Brain } from 'lucide-react';
+import { AlertCircle, Clock, Calendar, TrendingUp, Target, Users, FileText, User, Eye, CheckCircle, RefreshCw, Zap, X, ExternalLink, Brain, Bot, Sparkles } from 'lucide-react';
 import { formatDate, formatDuration } from '@/lib/utils';
 import { TradieVAAnalysis } from '@shared/schema';
 import { apiRequest } from '@/lib/queryClient';
@@ -21,6 +21,8 @@ import { useToast } from '@/hooks/use-toast';
 import { AnalysisProgressModal } from '@/components/analysis-progress-modal';
 import { ProgressSteps } from '@/components/progress-steps';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ConfidenceIndicator } from '@/components/confidence-indicator';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // Contact form schema with business overview fields
 const contactFormSchema = z.object({
@@ -632,48 +634,7 @@ function extractWebsiteFromGHLContact(sharedData: SharedAnalysisData): string {
   return '';
 }
 
-// Confidence Indicator Component
-function ConfidenceIndicator({ 
-  confidence, 
-  source, 
-  evidence, 
-  size = 'sm' 
-}: { 
-  confidence: number; 
-  source?: string; 
-  evidence?: string; 
-  size?: 'sm' | 'md' 
-}) {
-  if (confidence === 0) return null;
-  
-  const getConfidenceColor = (conf: number) => {
-    if (conf >= 80) return 'bg-green-500 text-white';
-    if (conf >= 60) return 'bg-blue-500 text-white';
-    if (conf >= 40) return 'bg-yellow-500 text-black';
-    return 'bg-orange-500 text-white';
-  };
-  
-  const getConfidenceIcon = (conf: number) => {
-    if (conf >= 80) return <CheckCircle className="w-3 h-3" />;
-    if (conf >= 60) return <Bot className="w-3 h-3" />;
-    if (conf >= 40) return <Sparkles className="w-3 h-3" />;
-    return <AlertCircle className="w-3 h-3" />;
-  };
-  
-  const sizeClass = size === 'md' ? 'text-xs px-2 py-1' : 'text-xs px-1.5 py-0.5';
-  
-  return (
-    <div className="flex items-center gap-1">
-      <Badge 
-        className={`${getConfidenceColor(confidence)} ${sizeClass} flex items-center gap-1`}
-        title={evidence || `AI confidence: ${confidence}% (${source})`}
-      >
-        {getConfidenceIcon(confidence)}
-        {confidence}%
-      </Badge>
-    </div>
-  );
-}
+
 
 export default function SharedAnalysisPage() {
   const params = useParams<{ token: string }>();
@@ -697,6 +658,10 @@ export default function SharedAnalysisPage() {
   const [contactConfirmed, setContactConfirmed] = useState(false);
   const [isGeneratingBusinessOverview, setIsGeneratingBusinessOverview] = useState(false);
   const [aiFieldData, setAiFieldData] = useState<any>(null); // Store AI confidence metadata
+  
+  // Preview mode state
+  const [previewMode, setPreviewMode] = useState(false);
+  const [aiPreviewData, setAiPreviewData] = useState<any>(null);
   const [contactFormData, setContactFormData] = useState({
     firstName: '',
     lastName: '',
@@ -806,6 +771,37 @@ export default function SharedAnalysisPage() {
         variant: "destructive"
       });
     }
+  });
+
+  // Preview generation mutation (shows suggestions without applying)
+  const generatePreviewMutation = useMutation({
+    mutationFn: async () => {
+      if (!sharedData) {
+        throw new Error('No meeting data available');
+      }
+      const data = sharedData as SharedAnalysisData;
+      return apiRequest(`/api/business-overview/generate/${data.meeting.id}`, {
+        method: 'POST',
+        data: { contactData: contactFormData }
+      });
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        setAiPreviewData(data.data);
+        setPreviewMode(true);
+        toast({
+          title: "Preview Generated",
+          description: "Review AI suggestions below. Apply individual fields or all at once.",
+        });
+      }
+    },
+    onError: () => {
+      toast({
+        title: "Preview Failed",
+        description: "Could not generate preview. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   // Accept analysis mutation
@@ -1106,7 +1102,7 @@ export default function SharedAnalysisPage() {
     progressiveAnalysisMutation.mutate();
   };
 
-  // Handler to generate AI-powered business overview
+  // Handler to generate AI-powered business overview (immediate)
   const handleGenerateBusinessOverview = () => {
     if (!sharedData) {
       toast({
@@ -1119,6 +1115,62 @@ export default function SharedAnalysisPage() {
 
     setIsGeneratingBusinessOverview(true);
     generateBusinessOverviewMutation.mutate();
+  };
+
+  // Handler to generate preview only
+  const handleGeneratePreview = () => {
+    if (!sharedData) {
+      toast({
+        title: "Error",
+        description: "Meeting data not available",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    generatePreviewMutation.mutate();
+  };
+
+  // Apply individual field from preview
+  const applyPreviewField = (fieldName: string, fieldData: any) => {
+    setContactFormData((prev: any) => ({ ...prev, [fieldName]: fieldData.value }));
+    setAiFieldData((prev: any) => ({ ...prev, [fieldName]: fieldData }));
+    
+    toast({
+      title: "Field Applied",
+      description: `${fieldName} has been updated with AI suggestion.`,
+    });
+  };
+
+  // Apply all preview suggestions
+  const applyAllPreview = () => {
+    if (!aiPreviewData) return;
+    
+    const transformedData = {
+      website: aiPreviewData.website?.value || '',
+      socialMediaPages: aiPreviewData.socialMediaPages?.value || '',
+      businessRunningLength: aiPreviewData.businessRunningLength?.value || '',
+      businessBrief: aiPreviewData.businessBrief?.value || '',
+      companyValues: aiPreviewData.companyValues?.value || '',
+      clientTypes: aiPreviewData.clientTypes?.value || '',
+      busyImpactExperience: aiPreviewData.busyImpactExperience?.value || ''
+    };
+    
+    setContactFormData(prev => ({ ...prev, ...transformedData }));
+    setAiFieldData(aiPreviewData);
+    setPreviewMode(false);
+    setAiPreviewData(null);
+    
+    toast({
+      title: "All Suggestions Applied",
+      description: "All AI suggestions have been applied to your form.",
+    });
+  };
+
+  // Cancel preview mode
+  const cancelPreview = () => {
+    setPreviewMode(false);
+    setAiPreviewData(null);
   };
 
   // Monitor generation completion
@@ -1910,28 +1962,79 @@ export default function SharedAnalysisPage() {
                   Help us understand your business better to provide more tailored recommendations.
                 </p>
                 
-                {/* AI Generation Button */}
+                {/* AI Generation Buttons */}
                 <div className="mb-6">
-                  <Button
-                    onClick={handleGenerateBusinessOverview}
-                    disabled={isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending}
-                    variant="outline"
-                    className="flex items-center gap-2 mx-auto border-blue-300 text-blue-600 hover:bg-blue-50"
-                  >
-                    {isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending ? (
-                      <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-                        Generating with AI...
-                      </>
+                  <div className="flex gap-3 justify-center mb-3">
+                    <Button
+                      onClick={handleGeneratePreview}
+                      disabled={generatePreviewMutation.isPending || isGeneratingBusinessOverview}
+                      variant="outline"
+                      className="flex items-center gap-2 border-purple-300 text-purple-600 hover:bg-purple-50"
+                    >
+                      {generatePreviewMutation.isPending ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-600"></div>
+                          Generating Preview...
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-4 h-4" />
+                          Preview AI Suggestions
+                        </>
+                      )}
+                    </Button>
+                    
+                    <Button
+                      onClick={handleGenerateBusinessOverview}
+                      disabled={isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending}
+                      variant="outline"
+                      className="flex items-center gap-2 border-blue-300 text-blue-600 hover:bg-blue-50"
+                    >
+                      {isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending ? (
+                        <>
+                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                          Auto-filling...
+                        </>
+                      ) : (
+                        <>
+                          <Brain className="w-4 h-4" />
+                          Auto-fill All Fields
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  
+                  {previewMode && (
+                    <div className="flex gap-2 justify-center mb-3">
+                      <Button
+                        onClick={applyAllPreview}
+                        size="sm"
+                        className="bg-green-600 hover:bg-green-700 text-white"
+                      >
+                        <CheckCircle className="w-4 h-4 mr-1" />
+                        Apply All Suggestions
+                      </Button>
+                      <Button
+                        onClick={cancelPreview}
+                        size="sm"
+                        variant="outline"
+                        className="border-gray-300"
+                      >
+                        <X className="w-4 h-4 mr-1" />
+                        Cancel Preview
+                      </Button>
+                    </div>
+                  )}
+                  
+                  <p className="text-sm text-gray-500">
+                    {previewMode ? (
+                      <span className="text-purple-600 font-medium">
+                        <Sparkles className="w-4 h-4 inline mr-1" />
+                        Preview mode: Review AI suggestions below and apply individual fields or all at once.
+                      </span>
                     ) : (
-                      <>
-                        <Brain className="w-4 h-4" />
-                        Pre-fill with AI from Meeting Transcript
-                      </>
+                      "Preview shows suggestions before applying, or auto-fill immediately applies all fields."
                     )}
-                  </Button>
-                  <p className="text-sm text-gray-500 mt-2">
-                    AI will analyze your meeting transcript and pre-populate the fields below. All fields remain editable.
                   </p>
                 </div>
               </div>
@@ -1952,6 +2055,33 @@ export default function SharedAnalysisPage() {
                       />
                     )}
                   </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.website && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.website.confidence}
+                            source={aiPreviewData.website.source}
+                            evidence={aiPreviewData.website.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('website', aiPreviewData.website)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.website.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <input
                     type="url"
                     value={contactFormData.website}
@@ -2040,6 +2170,33 @@ export default function SharedAnalysisPage() {
                       />
                     )}
                   </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.businessBrief && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.businessBrief.confidence}
+                            source={aiPreviewData.businessBrief.source}
+                            evidence={aiPreviewData.businessBrief.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('businessBrief', aiPreviewData.businessBrief)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border whitespace-pre-wrap">
+                        {aiPreviewData.businessBrief.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <textarea
                     rows={4}
                     value={contactFormData.businessBrief}
