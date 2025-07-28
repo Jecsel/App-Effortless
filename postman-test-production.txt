@@ -1,0 +1,24 @@
+CURL Command for Postman Import:
+
+curl --location 'https://app.effortlessva.ai/api/ghl/contacts' \
+--header 'Accept: application/json' \
+--header 'Cookie: _oidc_session=gANeg...; _oidc_session.legacy=SwuGF...; _oidc_session.sig=b6TXx...; connect.sid=eyJhbG...; replit_authed=1'
+
+Alternative - Test with all cookies:
+
+1. In Chrome DevTools Console, run this to get all cookies:
+   document.cookie
+
+2. Or get cookies as header format:
+   'Cookie: ' + document.cookie
+
+3. In Postman:
+   - Method: GET
+   - URL: https://app.effortlessva.ai/api/ghl/contacts
+   - Headers:
+     - Accept: application/json
+     - Cookie: [paste all cookies here]
+
+Note: The authentication issue appears to be that production is expecting 'zoom-analytics-prod' cookie
+but your browser is using OIDC session cookies instead. This suggests production might be using
+a different authentication system than the Express session configured in the code.
