@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useLocation } from 'wouter';
 import MeetingDetailsTranscriptModal from '@/components/meeting-details-transcript-modal';
 
 interface Meeting {
@@ -41,6 +42,7 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const { toast } = useToast();
+  const [, navigate] = useLocation();
 
   // Fetch all meetings
   const { data: meetingsData, isLoading, error } = useQuery({
@@ -130,14 +132,15 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
       onMeetingSelect(meetingId);
     }
     
-    // Navigate to the appropriate demo page with meeting ID
+    // Navigate to the appropriate demo page with meeting ID within the same app
     const routes = {
       1: `/smart-form-demo?meeting=${meetingId}`,
       2: `/phase-two-demo?meeting=${meetingId}`,
       3: `/phase-three-demo?meeting=${meetingId}`
     };
     
-    window.open(routes[phase as keyof typeof routes], '_blank');
+    // Navigate within the same application instead of opening new tab
+    navigate(routes[phase as keyof typeof routes]);
     
     toast({
       title: `Phase ${phase} Test Started`,
