@@ -2,6 +2,10 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }

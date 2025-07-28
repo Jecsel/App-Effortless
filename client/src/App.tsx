@@ -22,6 +22,7 @@ import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import LoadingOverlay from "@/components/loading-overlay";
+import { SessionErrorHandler } from "@/components/session-error-handler";
 
 function ProtectedRouter() {
   const { user, isLoading } = useAuth();
@@ -84,6 +85,7 @@ function App() {
             <Route component={AppContent} />
           </Switch>
           <Toaster />
+          <SessionErrorHandler />
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>

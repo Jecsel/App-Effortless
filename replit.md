@@ -130,6 +130,16 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - Session Management & Cache Fixes (v2.7.13)
+- **SESSION CACHING ISSUE RESOLVED**: Fixed 401 authentication errors caused by browser caching stale session cookies when switching between environments
+- **Dynamic Session Names**: Implemented environment-specific session cookie names (`zoom-analytics-prod` vs `zoom-analytics-dev`) to prevent session conflicts
+- **Enhanced Logout Functionality**: Modified `/api/auth/logout` to completely destroy sessions and added `/api/auth/force-logout` endpoint for cache clearing
+- **Cache-Control Headers**: Added no-cache headers to authentication endpoints preventing browser from caching auth state
+- **Session Error Handler UI**: Created React component that detects 401 errors and provides "Clear Session & Reload" button for users
+- **401 Error Detection**: Enhanced fetch client to dispatch custom events on 401 errors, enabling proactive error handling
+- **Cookie Configuration**: Improved cookie scope and domain handling to ensure proper session management across environments
+- **Best Practices Implementation**: Following industry standards for multi-environment session management and cache handling
+
 ### January 28, 2025 - Production Migration Complete & Security Lockdown (v2.7.12)
 - **PRODUCTION MIGRATION SUCCESSFULLY COMPLETED**: Transferred 341 meetings, 4 users, 1 analysis, and 28 GHL contacts from development to production database
 - **Database Migration Executed**: Used PostgreSQL 16.9 native tools with comprehensive validation, automatic backup, and data integrity checks
