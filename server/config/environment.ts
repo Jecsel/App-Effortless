@@ -1,94 +1,105 @@
 // Production environment configuration
 export const config = {
   // Environment detection
-  isDevelopment: process.env.NODE_ENV === 'development',
-  isProduction: process.env.NODE_ENV === 'production' || 
-                 !!process.env.REPLIT_DEPLOYMENT || 
-                 !!process.env.REPLIT_ENVIRONMENT,
-  
+  isDevelopment: process.env.NODE_ENV === "development",
+  isProduction:
+    process.env.NODE_ENV === "production" ||
+    !!process.env.REPLIT_DEPLOYMENT ||
+    !!process.env.REPLIT_ENVIRONMENT,
+
   // Database configuration - separate URLs for dev and prod
   database: {
     url: (() => {
-      const isProduction = process.env.NODE_ENV === 'production' || 
-                          !!process.env.REPLIT_DEPLOYMENT || 
-                          !!process.env.REPLIT_ENVIRONMENT;
-      
-      if (isProduction) {
-        // Production: prefer DATABASE_URL_PROD, fallback to DATABASE_URL
-        return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
-      } else {
-        // Development: prefer DATABASE_URL_DEV, fallback to DATABASE_URL
-        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
-      }
+      const isProduction =
+        process.env.NODE_ENV === "production" ||
+        !!process.env.REPLIT_DEPLOYMENT ||
+        !!process.env.REPLIT_ENVIRONMENT;
+
+      // if (isProduction) {
+      //   // Production: prefer DATABASE_URL_PROD, fallback to DATABASE_URL
+      //   return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
+      // } else {
+      //   // Development: prefer DATABASE_URL_DEV, fallback to DATABASE_URL
+      //   return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
+      // }
+      return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
     })(),
-    ssl: process.env.NODE_ENV === 'production'
+    ssl: process.env.NODE_ENV === "production",
   },
-  
+
   // Session configuration
   session: {
-    secret: process.env.SESSION_SECRET || (() => {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('SESSION_SECRET is required in production');
-      }
-      return 'dev-secret-key';
-    })(),
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'strict' as const : 'lax' as const
+    secret:
+      process.env.SESSION_SECRET ||
+      (() => {
+        if (process.env.NODE_ENV === "production") {
+          throw new Error("SESSION_SECRET is required in production");
+        }
+        return "dev-secret-key";
+      })(),
+    secure: process.env.NODE_ENV === "production",
+    sameSite:
+      process.env.NODE_ENV === "production"
+        ? ("strict" as const)
+        : ("lax" as const),
   },
-  
+
   // CORS configuration
   cors: {
-    origin: process.env.NODE_ENV === 'production' ? 
-      (origin: string | undefined) => {
-        // Allow same-origin requests and replit.app domains
-        return !origin || 
-               origin.includes('.replit.app') || 
-               origin.includes('localhost');
-      } : 
-      true,
-    credentials: true
+    origin:
+      process.env.NODE_ENV === "production"
+        ? (origin: string | undefined) => {
+            // Allow same-origin requests and replit.app domains
+            return (
+              !origin ||
+              origin.includes(".replit.app") ||
+              origin.includes("localhost")
+            );
+          }
+        : true,
+    credentials: true,
   },
-  
+
   // Port configuration
-  port: parseInt(process.env.PORT || '5000', 10),
-  
+  port: parseInt(process.env.PORT || "5000", 10),
+
   // API keys validation - flexible database URLs
   requiredSecrets: [
-    'ZOOM_ACCOUNT_ID', 
-    'ZOOM_CLIENT_ID',
-    'ZOOM_CLIENT_SECRET',
-    'GHL_ACCESS_TOKEN',
-    'ANTHROPIC_API_KEY'
+    "ZOOM_ACCOUNT_ID",
+    "ZOOM_CLIENT_ID",
+    "ZOOM_CLIENT_SECRET",
+    "GHL_ACCESS_TOKEN",
+    "ANTHROPIC_API_KEY",
   ] as const,
-  
+
   // Validate required environment variables
   validateEnvironment(): { valid: boolean; missing: string[] } {
     const missing: string[] = [];
-    
+
     for (const secret of this.requiredSecrets) {
       if (!process.env[secret]) {
         missing.push(secret);
       }
     }
-    
+
     // Validate database URL based on environment
     if (this.isProduction) {
       if (!process.env.DATABASE_URL_PROD && !process.env.DATABASE_URL) {
-        missing.push('DATABASE_URL_PROD or DATABASE_URL');
+        missing.push("DATABASE_URL_PROD or DATABASE_URL");
       }
       // SESSION_SECRET is only required in production
       if (!process.env.SESSION_SECRET) {
-        missing.push('SESSION_SECRET');
+        missing.push("SESSION_SECRET");
       }
     } else {
       if (!process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
-        missing.push('DATABASE_URL_DEV or DATABASE_URL');
+        missing.push("DATABASE_URL_DEV or DATABASE_URL");
       }
     }
-    
+
     return {
       valid: missing.length === 0,
-      missing
+      missing,
     };
-  }
+  },
 };
