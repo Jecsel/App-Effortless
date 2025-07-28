@@ -82,6 +82,7 @@ export default function CustomersPage() {
       return response.json();
     },
     retry: false,
+    enabled: !!user, // Only run query if user is authenticated
     // Keep this query isolated from auth state changes
     meta: {
       skipAuthInvalidation: true
@@ -195,6 +196,9 @@ export default function CustomersPage() {
   }
 
   if (error) {
+    // Check if it's an authentication error
+    const isAuthError = (error as any).status === 401;
+    
     return (
       <div className="container mx-auto p-6">
         <div className="flex items-center space-x-2 mb-6">
@@ -203,29 +207,39 @@ export default function CustomersPage() {
         </div>
         <Card className="text-center py-12">
           <CardContent>
-            <Users className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-medium mb-2">Failed to load customers</h3>
+            <AlertCircle className="h-12 w-12 mx-auto mb-4 text-red-500" />
+            <h3 className="text-lg font-medium mb-2">
+              {isAuthError ? 'Authentication Required' : 'Failed to load customers'}
+            </h3>
             <p className="text-gray-600 mb-4">
-              {error instanceof Error ? error.message : 'Unable to fetch customer data'}
+              {isAuthError 
+                ? 'Your session has expired. Please log in again to continue.' 
+                : (error instanceof Error ? error.message : 'Unable to fetch customer data')}
             </p>
-            <Button 
-              onClick={() => {
-                // Use the refetch function directly without async/await
-                // This prevents any potential side effects on auth state
-                refetch();
-                
-                // Schedule dependent query refetches if needed
-                if (customers.length > 0) {
-                  setTimeout(() => {
-                    refetchMeetingCounts();
-                    refetchMeetingDetails();
-                  }, 100);
-                }
-              }}
-              disabled={isRefetching}
-            >
-              {isRefetching ? 'Retrying...' : 'Retry'}
-            </Button>
+            {isAuthError ? (
+              <Button onClick={() => window.location.href = '/login'}>
+                Go to Login
+              </Button>
+            ) : (
+              <Button 
+                onClick={() => {
+                  // Use the refetch function directly without async/await
+                  // This prevents any potential side effects on auth state
+                  refetch();
+                  
+                  // Schedule dependent query refetches if needed
+                  if (customers.length > 0) {
+                    setTimeout(() => {
+                      refetchMeetingCounts();
+                      refetchMeetingDetails();
+                    }, 100);
+                  }
+                }}
+                disabled={isRefetching}
+              >
+                {isRefetching ? 'Retrying...' : 'Retry'}
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>
