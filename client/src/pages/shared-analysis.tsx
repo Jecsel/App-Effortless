@@ -745,13 +745,30 @@ export default function SharedAnalysisPage() {
       if (data.success) {
         // Transform BusinessOverviewField objects to simple string values for form
         const transformedData = {
+          // Business Overview fields
           website: data.data.website?.value || '',
           socialMediaPages: data.data.socialMediaPages?.value || '',
           businessRunningLength: data.data.businessRunningLength?.value || '',
           businessBrief: data.data.businessBrief?.value || '',
           companyValues: data.data.companyValues?.value || '',
           clientTypes: data.data.clientTypes?.value || '',
-          busyImpactExperience: data.data.busyImpactExperience?.value || ''
+          busyImpactExperience: data.data.busyImpactExperience?.value || '',
+          
+          // About You fields
+          birthday: data.data.birthday?.value || '',
+          passions: data.data.passions?.value || '',
+          personality: data.data.personality?.value || '',
+          techSavviness: data.data.techSavviness?.value || '',
+          freeTimeActivities: data.data.freeTimeActivities?.value || '',
+          currentBook: data.data.currentBook?.value || '',
+          
+          // Your Role fields
+          businessChallenges: data.data.businessChallenges?.value || '',
+          timeSpending: data.data.timeSpending?.value || '',
+          teamDetails: data.data.teamDetails?.value || '',
+          teamNames: data.data.teamNames?.value || '',
+          timeManagement: data.data.timeManagement?.value || '',
+          overwhelmStress: data.data.overwhelmStress?.value || ''
         };
         
         // Store both form data and AI metadata
@@ -1147,13 +1164,30 @@ export default function SharedAnalysisPage() {
     if (!aiPreviewData) return;
     
     const transformedData = {
+      // Business Overview fields
       website: aiPreviewData.website?.value || '',
       socialMediaPages: aiPreviewData.socialMediaPages?.value || '',
       businessRunningLength: aiPreviewData.businessRunningLength?.value || '',
       businessBrief: aiPreviewData.businessBrief?.value || '',
       companyValues: aiPreviewData.companyValues?.value || '',
       clientTypes: aiPreviewData.clientTypes?.value || '',
-      busyImpactExperience: aiPreviewData.busyImpactExperience?.value || ''
+      busyImpactExperience: aiPreviewData.busyImpactExperience?.value || '',
+      
+      // About You fields
+      birthday: aiPreviewData.birthday?.value || '',
+      passions: aiPreviewData.passions?.value || '',
+      personality: aiPreviewData.personality?.value || '',
+      techSavviness: aiPreviewData.techSavviness?.value || '',
+      freeTimeActivities: aiPreviewData.freeTimeActivities?.value || '',
+      currentBook: aiPreviewData.currentBook?.value || '',
+      
+      // Your Role fields
+      businessChallenges: aiPreviewData.businessChallenges?.value || '',
+      timeSpending: aiPreviewData.timeSpending?.value || '',
+      teamDetails: aiPreviewData.teamDetails?.value || '',
+      teamNames: aiPreviewData.teamNames?.value || '',
+      timeManagement: aiPreviewData.timeManagement?.value || '',
+      overwhelmStress: aiPreviewData.overwhelmStress?.value || ''
     };
     
     setContactFormData(prev => ({ ...prev, ...transformedData }));
@@ -1721,13 +1755,125 @@ export default function SharedAnalysisPage() {
                 </p>
               </div>
 
+              {/* AI Generation Buttons for About You */}
+              <div className="mb-6">
+                <div className="flex gap-3 justify-center mb-3">
+                  <Button
+                    onClick={handleGeneratePreview}
+                    disabled={generatePreviewMutation.isPending || isGeneratingBusinessOverview}
+                    variant="outline"
+                    className="flex items-center gap-2 border-purple-300 text-purple-600 hover:bg-purple-50"
+                  >
+                    {generatePreviewMutation.isPending ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-purple-600"></div>
+                        Generating Preview...
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-4 h-4" />
+                        Preview AI Suggestions
+                      </>
+                    )}
+                  </Button>
+                  
+                  <Button
+                    onClick={handleGenerateBusinessOverview}
+                    disabled={isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending}
+                    variant="outline"
+                    className="flex items-center gap-2 border-blue-300 text-blue-600 hover:bg-blue-50"
+                  >
+                    {isGeneratingBusinessOverview || generateBusinessOverviewMutation.isPending ? (
+                      <>
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                        Auto-filling...
+                      </>
+                    ) : (
+                      <>
+                        <Brain className="w-4 h-4" />
+                        Auto-fill All Fields
+                      </>
+                    )}
+                  </Button>
+                </div>
+                
+                {previewMode && (
+                  <div className="flex gap-2 justify-center mb-3">
+                    <Button
+                      onClick={applyAllPreview}
+                      size="sm"
+                      className="bg-green-600 hover:bg-green-700 text-white"
+                    >
+                      <CheckCircle className="w-4 h-4 mr-1" />
+                      Apply All Suggestions
+                    </Button>
+                    <Button
+                      onClick={cancelPreview}
+                      size="sm"
+                      variant="outline"
+                      className="border-gray-300"
+                    >
+                      <X className="w-4 h-4 mr-1" />
+                      Cancel Preview
+                    </Button>
+                  </div>
+                )}
+                
+                <p className="text-sm text-gray-500 text-center">
+                  {previewMode ? (
+                    <span className="text-purple-600 font-medium">
+                      <Sparkles className="w-4 h-4 inline mr-1" />
+                      Preview mode: Review AI suggestions below and apply individual fields or all at once.
+                    </span>
+                  ) : (
+                    "Preview shows suggestions before applying, or auto-fill immediately applies all fields."
+                  )}
+                </p>
+              </div>
+
               {/* About You Form */}
               <div className="space-y-6">
                 {/* Birthday */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Birthday (so we can celebrate you) :)
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Birthday (so we can celebrate you) :)
+                    </label>
+                    {aiFieldData?.birthday && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.birthday.confidence}
+                        source={aiFieldData.birthday.source}
+                        evidence={aiFieldData.birthday.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.birthday && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.birthday.confidence}
+                            source={aiPreviewData.birthday.source}
+                            evidence={aiPreviewData.birthday.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('birthday', aiPreviewData.birthday)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.birthday.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <input
                     type="date"
                     value={contactFormData.birthday}
@@ -1741,9 +1887,45 @@ export default function SharedAnalysisPage() {
 
                 {/* Passions */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Please share your passions, other than your business, what are your hobbies, what makes you shine and fuels your passion within? *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Please share your passions, other than your business, what are your hobbies, what makes you shine and fuels your passion within? *
+                    </label>
+                    {aiFieldData?.passions && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.passions.confidence}
+                        source={aiFieldData.passions.source}
+                        evidence={aiFieldData.passions.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.passions && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.passions.confidence}
+                            source={aiPreviewData.passions.source}
+                            evidence={aiPreviewData.passions.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('passions', aiPreviewData.passions)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.passions.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <textarea
                     rows={4}
                     value={contactFormData.passions}
@@ -1755,9 +1937,45 @@ export default function SharedAnalysisPage() {
 
                 {/* Personality */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    How would you describe your Personality? *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      How would you describe your Personality? *
+                    </label>
+                    {aiFieldData?.personality && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.personality.confidence}
+                        source={aiFieldData.personality.source}
+                        evidence={aiFieldData.personality.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.personality && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.personality.confidence}
+                            source={aiPreviewData.personality.source}
+                            evidence={aiPreviewData.personality.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('personality', aiPreviewData.personality)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.personality.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <input
                     type="text"
                     value={contactFormData.personality}
@@ -1769,9 +1987,45 @@ export default function SharedAnalysisPage() {
 
                 {/* Tech Savviness */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    What level of tech savvy are you? (1 - your mum shows you how to use an iPhone, 5 - you built your website from scratch... and loved it) *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      What level of tech savvy are you? (1 - your mum shows you how to use an iPhone, 5 - you built your website from scratch... and loved it) *
+                    </label>
+                    {aiFieldData?.techSavviness && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.techSavviness.confidence}
+                        source={aiFieldData.techSavviness.source}
+                        evidence={aiFieldData.techSavviness.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.techSavviness && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.techSavviness.confidence}
+                            source={aiPreviewData.techSavviness.source}
+                            evidence={aiPreviewData.techSavviness.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('techSavviness', aiPreviewData.techSavviness)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.techSavviness.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <select
                     value={contactFormData.techSavviness}
                     onChange={(e) => setContactFormData(prev => ({ ...prev, techSavviness: e.target.value }))}
@@ -1788,9 +2042,45 @@ export default function SharedAnalysisPage() {
 
                 {/* Free Time Activities */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    If you got some more free time, who would you like to spend more time with and what would you do with them? *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      If you got some more free time, who would you like to spend more time with and what would you do with them? *
+                    </label>
+                    {aiFieldData?.freeTimeActivities && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.freeTimeActivities.confidence}
+                        source={aiFieldData.freeTimeActivities.source}
+                        evidence={aiFieldData.freeTimeActivities.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.freeTimeActivities && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.freeTimeActivities.confidence}
+                            source={aiPreviewData.freeTimeActivities.source}
+                            evidence={aiPreviewData.freeTimeActivities.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('freeTimeActivities', aiPreviewData.freeTimeActivities)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.freeTimeActivities.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <textarea
                     rows={3}
                     value={contactFormData.freeTimeActivities}
@@ -1802,9 +2092,45 @@ export default function SharedAnalysisPage() {
 
                 {/* Current Book */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Last one, what book are you reading/listening to at the moment? *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Last one, what book are you reading/listening to at the moment? *
+                    </label>
+                    {aiFieldData?.currentBook && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.currentBook.confidence}
+                        source={aiFieldData.currentBook.source}
+                        evidence={aiFieldData.currentBook.evidence}
+                      />
+                    )}
+                  </div>
+                  
+                  {/* Preview Mode - Show suggestion card */}
+                  {previewMode && aiPreviewData?.currentBook && (
+                    <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                        <div className="flex items-center gap-2">
+                          <ConfidenceIndicator 
+                            confidence={aiPreviewData.currentBook.confidence}
+                            source={aiPreviewData.currentBook.source}
+                            evidence={aiPreviewData.currentBook.evidence}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => applyPreviewField('currentBook', aiPreviewData.currentBook)}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                          >
+                            Apply
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                        {aiPreviewData.currentBook.value || 'No suggestion available'}
+                      </p>
+                    </div>
+                  )}
+                  
                   <input
                     type="text"
                     value={contactFormData.currentBook}
@@ -1825,9 +2151,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Business Challenges */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      What would you the say the Top 3 business challenges in your business are right now? And what is the impact? *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        What would you the say the Top 3 business challenges in your business are right now? And what is the impact? *
+                      </label>
+                      {aiFieldData?.businessChallenges && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.businessChallenges.confidence}
+                          source={aiFieldData.businessChallenges.source}
+                          evidence={aiFieldData.businessChallenges.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.businessChallenges && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.businessChallenges.confidence}
+                              source={aiPreviewData.businessChallenges.source}
+                              evidence={aiPreviewData.businessChallenges.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('businessChallenges', aiPreviewData.businessChallenges)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.businessChallenges.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={4}
                       value={contactFormData.businessChallenges}
@@ -1842,9 +2204,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Time Spending */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Where are you spending the most of your time?
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Where are you spending the most of your time?
+                      </label>
+                      {aiFieldData?.timeSpending && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.timeSpending.confidence}
+                          source={aiFieldData.timeSpending.source}
+                          evidence={aiFieldData.timeSpending.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.timeSpending && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.timeSpending.confidence}
+                              source={aiPreviewData.timeSpending.source}
+                              evidence={aiPreviewData.timeSpending.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('timeSpending', aiPreviewData.timeSpending)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.timeSpending.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={3}
                       value={contactFormData.timeSpending}
@@ -1859,9 +2257,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Team Details */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Your Team - who is in your corner? *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Your Team - who is in your corner? *
+                      </label>
+                      {aiFieldData?.teamDetails && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.teamDetails.confidence}
+                          source={aiFieldData.teamDetails.source}
+                          evidence={aiFieldData.teamDetails.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.teamDetails && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.teamDetails.confidence}
+                              source={aiPreviewData.teamDetails.source}
+                              evidence={aiPreviewData.teamDetails.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('teamDetails', aiPreviewData.teamDetails)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.teamDetails.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={3}
                       value={contactFormData.teamDetails}
@@ -1876,9 +2310,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Team Names */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Please list their names and roles *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Please list their names and roles *
+                      </label>
+                      {aiFieldData?.teamNames && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.teamNames.confidence}
+                          source={aiFieldData.teamNames.source}
+                          evidence={aiFieldData.teamNames.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.teamNames && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.teamNames.confidence}
+                              source={aiPreviewData.teamNames.source}
+                              evidence={aiPreviewData.teamNames.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('teamNames', aiPreviewData.teamNames)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.teamNames.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={3}
                       value={contactFormData.teamNames}
@@ -1893,9 +2363,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Time Management */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Time management? When are you able to completely switch off (no calls, emails etc.) *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Time management? When are you able to completely switch off (no calls, emails etc.) *
+                      </label>
+                      {aiFieldData?.timeManagement && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.timeManagement.confidence}
+                          source={aiFieldData.timeManagement.source}
+                          evidence={aiFieldData.timeManagement.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.timeManagement && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.timeManagement.confidence}
+                              source={aiPreviewData.timeManagement.source}
+                              evidence={aiPreviewData.timeManagement.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('timeManagement', aiPreviewData.timeManagement)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.timeManagement.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={3}
                       value={contactFormData.timeManagement}
@@ -1910,9 +2416,45 @@ export default function SharedAnalysisPage() {
 
                   {/* Overwhelm/Stress */}
                   <div className="mb-6">
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      Overwhelm/Stress *
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Overwhelm/Stress *
+                      </label>
+                      {aiFieldData?.overwhelmStress && (
+                        <ConfidenceIndicator 
+                          confidence={aiFieldData.overwhelmStress.confidence}
+                          source={aiFieldData.overwhelmStress.source}
+                          evidence={aiFieldData.overwhelmStress.evidence}
+                        />
+                      )}
+                    </div>
+                    
+                    {/* Preview Mode - Show suggestion card */}
+                    {previewMode && aiPreviewData?.overwhelmStress && (
+                      <div className="mb-3 p-3 bg-purple-50 border border-purple-200 rounded-md">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-purple-800">AI Suggestion:</span>
+                          <div className="flex items-center gap-2">
+                            <ConfidenceIndicator 
+                              confidence={aiPreviewData.overwhelmStress.confidence}
+                              source={aiPreviewData.overwhelmStress.source}
+                              evidence={aiPreviewData.overwhelmStress.evidence}
+                            />
+                            <Button
+                              size="sm"
+                              onClick={() => applyPreviewField('overwhelmStress', aiPreviewData.overwhelmStress)}
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs"
+                            >
+                              Apply
+                            </Button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-gray-700 bg-white p-2 rounded border">
+                          {aiPreviewData.overwhelmStress.value || 'No suggestion available'}
+                        </p>
+                      </div>
+                    )}
+                    
                     <textarea
                       rows={3}
                       value={contactFormData.overwhelmStress}
