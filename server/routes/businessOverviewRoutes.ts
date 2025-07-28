@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { generateBusinessOverview } from '../services/businessOverviewService';
+import { generateBusinessOverviewOptimized } from '../services/optimizedBusinessOverviewService';
 import { db } from '../db';
 import { transcripts } from '../../shared/schema';
 import { eq } from 'drizzle-orm';
@@ -37,8 +37,8 @@ router.post('/generate/:meetingId', async (req, res) => {
       ? transcript[0].content.map(t => `${t.speaker}: ${t.text}`).join('\n')
       : transcript[0].content;
 
-    // Generate business overview using AI
-    const businessOverview = await generateBusinessOverview(
+    // Generate business overview using optimized AI processing
+    const businessOverview = await generateBusinessOverviewOptimized(
       transcriptText,
       contactData
     );
