@@ -113,18 +113,18 @@ export default function SyncManagement() {
 
   // Fetch sync schedules from status endpoint (included in status-admin response)
   const schedules = syncStatus ? {
-    schedules: (syncStatus as any).schedules || [],
+    schedules: (syncStatus as any)?.schedules || [],
     nextSyncTimes: {
-      zoom: (syncStatus as any).zoom?.nextSync,
-      ghl: (syncStatus as any).ghl?.nextSync
+      zoom: (syncStatus as any)?.zoom?.nextSync,
+      ghl: (syncStatus as any)?.ghl?.nextSync
     }
   } : null;
   const schedulesLoading = statusLoading;
 
   // Use recent activity from status endpoint (included in status-admin response)
   const history = syncStatus ? {
-    history: (syncStatus as any).recentActivity || [],
-    total: (syncStatus as any).recentActivity?.length || 0
+    history: (syncStatus as any)?.recentActivity || [],
+    total: (syncStatus as any)?.recentActivity?.length || 0
   } : null;
   const historyLoading = statusLoading;
 
@@ -293,16 +293,16 @@ export default function SyncManagement() {
                   ) : (
                     <>
                       <div className="text-2xl font-bold">
-                        {syncStatus?.lastCompletedSyncs.zoom ? 'Complete' : 'Pending'}
+                        {syncStatus?.lastCompletedSyncs?.zoom ? 'Complete' : 'Pending'}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Last run: {syncStatus?.lastCompletedSyncs.zoom 
+                        Last run: {syncStatus?.lastCompletedSyncs?.zoom 
                           ? formatDistanceToNow(new Date(syncStatus.lastCompletedSyncs.zoom.startedAt), { addSuffix: true })
                           : 'Never'
                         }
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Next run: {getNextSyncCountdown(syncStatus?.nextSyncTimes.zoom)}
+                        Next run: {getNextSyncCountdown(syncStatus?.nextSyncTimes?.zoom)}
                       </p>
                     </>
                   )}
@@ -325,16 +325,16 @@ export default function SyncManagement() {
                   ) : (
                     <>
                       <div className="text-2xl font-bold">
-                        {syncStatus?.lastCompletedSyncs.ghl ? 'Complete' : 'Pending'}
+                        {syncStatus?.lastCompletedSyncs?.ghl ? 'Complete' : 'Pending'}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Last run: {syncStatus?.lastCompletedSyncs.ghl 
+                        Last run: {syncStatus?.lastCompletedSyncs?.ghl 
                           ? formatDistanceToNow(new Date(syncStatus.lastCompletedSyncs.ghl.startedAt), { addSuffix: true })
                           : 'Never'
                         }
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Next run: {getNextSyncCountdown(syncStatus?.nextSyncTimes.ghl)}
+                        Next run: {getNextSyncCountdown(syncStatus?.nextSyncTimes?.ghl)}
                       </p>
                     </>
                   )}
@@ -352,7 +352,7 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[300px]">
                 <div className="space-y-3">
-                  {history?.history?.length > 0 ? (
+                  {history && history.history && history.history.length > 0 ? (
                     history.history.slice(0, 10).map((sync: SyncHistory) => (
                       <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
                         <div className="flex items-center space-x-3">
@@ -392,7 +392,7 @@ export default function SyncManagement() {
 
         <TabsContent value="schedules" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            {schedules?.schedules?.length > 0 ? (
+            {schedules && schedules.schedules && schedules.schedules.length > 0 ? (
               schedules.schedules.map((schedule: SyncSchedule) => (
                 <Card key={schedule.id}>
                   <CardHeader>
@@ -486,7 +486,7 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[500px]">
                 <div className="space-y-2">
-                  {history?.history?.length > 0 ? (
+                  {history && history.history && history.history.length > 0 ? (
                     history.history.map((sync: SyncHistory) => (
                       <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
                         <div className="flex items-center space-x-3">
