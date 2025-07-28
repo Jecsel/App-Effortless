@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import CustomerDetailsModal from "@/components/customer-details-modal";
+import { useAuth } from "@/hooks/use-auth";
 import { 
   Users, 
   Search, 
@@ -41,6 +42,7 @@ interface GHLCustomer {
 }
 
 export default function CustomersPage() {
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [filterMode, setFilterMode] = useState<'all' | 'with-meetings' | 'without-meetings'>('all');
@@ -48,17 +50,19 @@ export default function CustomersPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
   const { data: customers = [], isLoading, error, refetch, isRefetching } = useQuery<GHLCustomer[]>({
-    queryKey: ['/api/ghl/contacts', { search: searchQuery }],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) {
-        params.append('search', searchQuery.trim());
-      }
-      const response = await fetch(`/api/ghl/contacts?${params.toString()}`, {
-        credentials: 'include'
+    queryKey: searchQuery.trim() 
+      ? ['/api/ghl/contacts', `?search=${encodeURIComponent(searchQuery.trim())}`]
+      : ['/api/ghl/contacts'],
+    queryFn: async ({ queryKey }) => {
+      const url = queryKey.join('');
+      const response = await fetch(url, {
+        credentials: 'include',
+        headers: {
+          'Accept': 'application/json'
+        }
       });
+      
       if (!response.ok) {
-        // More detailed error information
         const errorText = await response.text();
         let errorMessage = `Failed to fetch customers (${response.status})`;
         try {
@@ -67,9 +71,20 @@ export default function CustomersPage() {
         } catch {
           // Text wasn't JSON
         }
-        throw new Error(errorMessage);
+        
+        // Create a custom error that won't trigger any side effects
+        const customError = new Error(errorMessage);
+        (customError as any).isRetryError = true;
+        (customError as any).status = response.status;
+        throw customError;
       }
+      
       return response.json();
+    },
+    retry: false,
+    // Keep this query isolated from auth state changes
+    meta: {
+      skipAuthInvalidation: true
     }
   });
 
@@ -194,12 +209,17 @@ export default function CustomersPage() {
               {error instanceof Error ? error.message : 'Unable to fetch customer data'}
             </p>
             <Button 
-              onClick={async () => {
-                // Refetch all queries instead of reloading the page
-                await refetch();
+              onClick={() => {
+                // Use the refetch function directly without async/await
+                // This prevents any potential side effects on auth state
+                refetch();
+                
+                // Schedule dependent query refetches if needed
                 if (customers.length > 0) {
-                  await refetchMeetingCounts();
-                  await refetchMeetingDetails();
+                  setTimeout(() => {
+                    refetchMeetingCounts();
+                    refetchMeetingDetails();
+                  }, 100);
                 }
               }}
               disabled={isRefetching}

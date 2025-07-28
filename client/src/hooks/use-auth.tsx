@@ -37,6 +37,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     retry: false,
     refetchOnWindowFocus: false,
+    // Prevent this query from being invalidated by other query failures
+    staleTime: Infinity,
+    gcTime: Infinity,
+    // Never refetch this query automatically
+    refetchInterval: false,
+    refetchIntervalInBackground: false,
+    refetchOnMount: false,
+    refetchOnReconnect: false,
   });
 
   // Keep local state in sync with query data
@@ -57,7 +65,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Logout error:', error);
     } finally {
       setUser(null);
-      queryClient.clear();
+      // Only clear auth-related queries, not the entire cache
+      queryClient.removeQueries({ queryKey: ['/api/auth/me'] });
+      // Don't invalidate all queries - this might be causing issues
+      // Only invalidate specific queries that need auth
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0] as string;
+          // Only invalidate queries that definitely need auth
+          return !!(key && (
+            key.includes('/api/ghl') || 
+            key.includes('/api/meetings') || 
+            key.includes('/api/dashboard')
+          ));
+        }
+      });
     }
   };
 
