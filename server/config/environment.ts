@@ -42,6 +42,12 @@ export const config = {
       process.env.NODE_ENV === "production"
         ? ("strict" as const)
         : ("lax" as const),
+    // Add session name with database context to prevent cache conflicts
+    name: (() => {
+      const dbUrl = process.env.DATABASE_URL_PROD || process.env.DATABASE_URL_DEV || process.env.DATABASE_URL || '';
+      const isProd = dbUrl.includes('ep-icy-sunset') || dbUrl.includes('prod');
+      return isProd ? 'zoom-analytics-prod' : 'zoom-analytics-dev';
+    })(),
   },
 
   // CORS configuration

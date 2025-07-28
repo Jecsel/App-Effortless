@@ -23,6 +23,7 @@ import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
+import { config } from './config/environment';
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -109,8 +110,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (err) {
         return res.status(500).json({ message: "Logout failed" });
       }
-      res.json({ message: "Logout successful" });
+      // Clear session completely
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Session destruction error:', err);
+        }
+        // Clear the session cookie
+        res.clearCookie(config.session.name || 'connect.sid');
+        res.json({ message: "Logout successful" });
+      });
     });
+  });
+
+  // Force clear all sessions - useful for cache issues
+  app.post("/api/auth/force-logout", (req, res) => {
+    // Destroy session if exists
+    if (req.session) {
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Force logout session destruction error:', err);
+        }
+      });
+    }
+    
+    // Clear all possible session cookies
+    res.clearCookie('zoom-analytics-prod');
+    res.clearCookie('zoom-analytics-dev');
+    res.clearCookie('connect.sid');
+    
+    // Set cache control headers to prevent caching
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    });
+    
+    res.json({ message: "Force logout successful, all sessions cleared" });
   });
 
   app.get("/api/auth/me", (req: any, res) => {

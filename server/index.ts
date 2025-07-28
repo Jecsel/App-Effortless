@@ -56,17 +56,33 @@ app.use(session({
   secret: config.session.secret,
   resave: false,
   saveUninitialized: false,
+  name: config.session.name, // Use environment-specific session name
   cookie: {
     secure: config.session.secure,
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: config.session.sameSite
+    sameSite: config.session.sameSite,
+    // Force new session cookie on domain/path
+    domain: undefined, // Let browser handle domain
+    path: '/'
   }
 }));
 
 // Passport middleware
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Add cache control headers for auth endpoints
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/auth/') || req.path === '/api/auth/me') {
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    });
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
