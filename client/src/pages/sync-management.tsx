@@ -113,18 +113,18 @@ export default function SyncManagement() {
 
   // Fetch sync schedules from status endpoint (included in status-admin response)
   const schedules = syncStatus ? {
-    schedules: syncStatus.schedules || [],
+    schedules: (syncStatus as any).schedules || [],
     nextSyncTimes: {
-      zoom: syncStatus.zoom?.nextSync,
-      ghl: syncStatus.ghl?.nextSync
+      zoom: (syncStatus as any).zoom?.nextSync,
+      ghl: (syncStatus as any).ghl?.nextSync
     }
   } : null;
   const schedulesLoading = statusLoading;
 
   // Use recent activity from status endpoint (included in status-admin response)
   const history = syncStatus ? {
-    history: syncStatus.recentActivity || [],
-    total: syncStatus.recentActivity?.length || 0
+    history: (syncStatus as any).recentActivity || [],
+    total: (syncStatus as any).recentActivity?.length || 0
   } : null;
   const historyLoading = statusLoading;
 
@@ -213,6 +213,17 @@ export default function SyncManagement() {
     return `in ${minutes}m`;
   };
 
+  if (statusLoading) {
+    return (
+      <div className="container mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-center p-8">
+          <RefreshCw className="h-6 w-6 animate-spin mr-2" />
+          <span>Loading sync management...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -274,7 +285,7 @@ export default function SyncManagement() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {syncStatus?.runningSyncs.find((s: SyncHistory) => s.syncType === 'zoom') ? (
+                  {syncStatus?.runningSyncs?.find((s: SyncHistory) => s.syncType === 'zoom') ? (
                     <div className="flex items-center space-x-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-blue-500" />
                       <span className="text-sm">Currently syncing...</span>
@@ -306,7 +317,7 @@ export default function SyncManagement() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {syncStatus?.runningSyncs.find((s: SyncHistory) => s.syncType === 'ghl') ? (
+                  {syncStatus?.runningSyncs?.find((s: SyncHistory) => s.syncType === 'ghl') ? (
                     <div className="flex items-center space-x-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-blue-500" />
                       <span className="text-sm">Currently syncing...</span>
@@ -341,32 +352,38 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[300px]">
                 <div className="space-y-3">
-                  {history?.history.slice(0, 10).map((sync: SyncHistory) => (
-                    <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
-                      <div className="flex items-center space-x-3">
-                        {getStatusIcon(sync.status)}
-                        {getSyncTypeIcon(sync.syncType)}
-                        <div>
-                          <p className="text-sm font-medium">
-                            {sync.syncType.toUpperCase()} Sync
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {format(new Date(sync.startedAt), 'MMM dd, HH:mm')}
-                          </p>
+                  {history?.history?.length > 0 ? (
+                    history.history.slice(0, 10).map((sync: SyncHistory) => (
+                      <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
+                        <div className="flex items-center space-x-3">
+                          {getStatusIcon(sync.status)}
+                          {getSyncTypeIcon(sync.syncType)}
+                          <div>
+                            <p className="text-sm font-medium">
+                              {sync.syncType.toUpperCase()} Sync
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {format(new Date(sync.startedAt), 'MMM dd, HH:mm')}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant={sync.status === 'completed' ? 'default' : sync.status === 'failed' ? 'destructive' : 'secondary'}>
+                            {sync.status}
+                          </Badge>
+                          {sync.status === 'completed' && (
+                            <p className="text-xs text-muted-foreground mt-1">
+                              +{sync.itemsAdded} items in {formatDuration(sync.duration)}
+                            </p>
+                          )}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <Badge variant={sync.status === 'completed' ? 'default' : sync.status === 'failed' ? 'destructive' : 'secondary'}>
-                          {sync.status}
-                        </Badge>
-                        {sync.status === 'completed' && (
-                          <p className="text-xs text-muted-foreground mt-1">
-                            +{sync.itemsAdded} items in {formatDuration(sync.duration)}
-                          </p>
-                        )}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No recent activity found
                     </div>
-                  ))}
+                  )}
                 </div>
               </ScrollArea>
             </CardContent>
@@ -375,82 +392,88 @@ export default function SyncManagement() {
 
         <TabsContent value="schedules" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            {schedules?.schedules.map((schedule: SyncSchedule) => (
-              <Card key={schedule.id}>
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    {getSyncTypeIcon(schedule.syncType)}
-                    <span>{schedule.syncType.toUpperCase()} Sync Schedule</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor={`active-${schedule.syncType}`}>Enable automatic sync</Label>
-                    <Switch
-                      id={`active-${schedule.syncType}`}
-                      checked={schedule.isActive}
-                      onCheckedChange={(checked) => {
-                        updateScheduleMutation.mutate({
-                          syncType: schedule.syncType,
-                          intervalMinutes: schedule.intervalMinutes,
-                          isActive: checked
-                        });
-                      }}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor={`interval-${schedule.syncType}`}>
-                      Sync interval (minutes)
-                    </Label>
-                    <Input
-                      id={`interval-${schedule.syncType}`}
-                      type="number"
-                      min="5"
-                      max="1440"
-                      value={schedule.intervalMinutes}
-                      onChange={(e) => {
-                        const value = parseInt(e.target.value);
-                        if (value >= 5) {
+            {schedules?.schedules?.length > 0 ? (
+              schedules.schedules.map((schedule: SyncSchedule) => (
+                <Card key={schedule.id}>
+                  <CardHeader>
+                    <CardTitle className="flex items-center space-x-2">
+                      {getSyncTypeIcon(schedule.syncType)}
+                      <span>{schedule.syncType.toUpperCase()} Sync Schedule</span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor={`active-${schedule.syncType}`}>Enable automatic sync</Label>
+                      <Switch
+                        id={`active-${schedule.syncType}`}
+                        checked={schedule.isActive}
+                        onCheckedChange={(checked) => {
                           updateScheduleMutation.mutate({
                             syncType: schedule.syncType,
-                            intervalMinutes: value,
-                            isActive: schedule.isActive
+                            intervalMinutes: schedule.intervalMinutes,
+                            isActive: checked
                           });
-                        }
-                      }}
-                      disabled={!schedule.isActive}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Minimum interval is 5 minutes
-                    </p>
-                  </div>
-
-                  <Separator />
-
-                  <div className="space-y-1 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Last run:</span>
-                      <span>
-                        {schedule.lastRunAt 
-                          ? formatDistanceToNow(new Date(schedule.lastRunAt), { addSuffix: true })
-                          : 'Never'
-                        }
-                      </span>
+                        }}
+                      />
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Next run:</span>
-                      <span>
-                        {schedule.isActive && schedule.nextRunAt
-                          ? getNextSyncCountdown(schedule.nextRunAt)
-                          : 'Disabled'
-                        }
-                      </span>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor={`interval-${schedule.syncType}`}>
+                        Sync interval (minutes)
+                      </Label>
+                      <Input
+                        id={`interval-${schedule.syncType}`}
+                        type="number"
+                        min="5"
+                        max="1440"
+                        value={schedule.intervalMinutes}
+                        onChange={(e) => {
+                          const value = parseInt(e.target.value);
+                          if (value >= 5) {
+                            updateScheduleMutation.mutate({
+                              syncType: schedule.syncType,
+                              intervalMinutes: value,
+                              isActive: schedule.isActive
+                            });
+                          }
+                        }}
+                        disabled={!schedule.isActive}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Minimum interval is 5 minutes
+                      </p>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+
+                    <Separator />
+
+                    <div className="space-y-1 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Last run:</span>
+                        <span>
+                          {schedule.lastRunAt 
+                            ? formatDistanceToNow(new Date(schedule.lastRunAt), { addSuffix: true })
+                            : 'Never'
+                          }
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Next run:</span>
+                        <span>
+                          {schedule.isActive && schedule.nextRunAt
+                            ? getNextSyncCountdown(schedule.nextRunAt)
+                            : 'Disabled'
+                          }
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <div className="col-span-2 text-center py-8 text-muted-foreground">
+                No sync schedules configured
+              </div>
+            )}
           </div>
         </TabsContent>
 
@@ -463,38 +486,44 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[500px]">
                 <div className="space-y-2">
-                  {history?.history.map((sync: SyncHistory) => (
-                    <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
-                      <div className="flex items-center space-x-3">
-                        {getStatusIcon(sync.status)}
-                        {getSyncTypeIcon(sync.syncType)}
-                        <div>
-                          <p className="text-sm font-medium">
-                            {sync.syncType.toUpperCase()} Sync
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {format(new Date(sync.startedAt), 'MMM dd, yyyy HH:mm:ss')} • {sync.triggerType}
-                          </p>
+                  {history?.history?.length > 0 ? (
+                    history.history.map((sync: SyncHistory) => (
+                      <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
+                        <div className="flex items-center space-x-3">
+                          {getStatusIcon(sync.status)}
+                          {getSyncTypeIcon(sync.syncType)}
+                          <div>
+                            <p className="text-sm font-medium">
+                              {sync.syncType.toUpperCase()} Sync
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {format(new Date(sync.startedAt), 'MMM dd, yyyy HH:mm:ss')} • {sync.triggerType}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right space-y-1">
+                          <Badge variant={sync.status === 'completed' ? 'default' : sync.status === 'failed' ? 'destructive' : 'secondary'}>
+                            {sync.status}
+                          </Badge>
+                          {sync.status === 'completed' ? (
+                            <div className="text-xs text-muted-foreground">
+                              <div>Processed: {sync.itemsProcessed}</div>
+                              <div>Added: {sync.itemsAdded} • Updated: {sync.itemsUpdated}</div>
+                              <div>Duration: {formatDuration(sync.duration)}</div>
+                            </div>
+                          ) : sync.status === 'failed' && sync.errorMessage ? (
+                            <div className="text-xs text-red-500 max-w-xs truncate">
+                              {sync.errorMessage}
+                            </div>
+                          ) : null}
                         </div>
                       </div>
-                      <div className="text-right space-y-1">
-                        <Badge variant={sync.status === 'completed' ? 'default' : sync.status === 'failed' ? 'destructive' : 'secondary'}>
-                          {sync.status}
-                        </Badge>
-                        {sync.status === 'completed' ? (
-                          <div className="text-xs text-muted-foreground">
-                            <div>Processed: {sync.itemsProcessed}</div>
-                            <div>Added: {sync.itemsAdded} • Updated: {sync.itemsUpdated}</div>
-                            <div>Duration: {formatDuration(sync.duration)}</div>
-                          </div>
-                        ) : sync.status === 'failed' && sync.errorMessage ? (
-                          <div className="text-xs text-red-500 max-w-xs truncate">
-                            {sync.errorMessage}
-                          </div>
-                        ) : null}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No sync history found
                     </div>
-                  ))}
+                  )}
                 </div>
               </ScrollArea>
             </CardContent>
@@ -502,113 +531,95 @@ export default function SyncManagement() {
         </TabsContent>
 
         <TabsContent value="statistics" className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Zoom Sync Stats</CardTitle>
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="text-2xl font-bold">{stats?.zoom.successRate || 0}%</div>
-                  <p className="text-xs text-muted-foreground">Success Rate</p>
-                  <div className="text-sm space-y-1">
-                    <div className="flex justify-between">
-                      <span>Total runs:</span>
-                      <span>{stats?.zoom.totalRuns || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Items added:</span>
-                      <span>{stats?.zoom.totalItemsAdded || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Avg duration:</span>
-                      <span>{formatDuration(stats?.zoom.averageDuration)}</span>
+          {statsLoading ? (
+            <div className="flex items-center justify-center p-8">
+              <RefreshCw className="h-6 w-6 animate-spin mr-2" />
+              <span>Loading statistics...</span>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-3">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Zoom Sync Stats</CardTitle>
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="text-2xl font-bold">{stats?.zoom.successRate || 0}%</div>
+                    <p className="text-xs text-muted-foreground">Success Rate</p>
+                    <div className="text-sm space-y-1">
+                      <div className="flex justify-between">
+                        <span>Total runs:</span>
+                        <span>{stats?.zoom.totalRuns || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Items added:</span>
+                        <span>{stats?.zoom.totalItemsAdded || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Avg duration:</span>
+                        <span>{formatDuration(stats?.zoom.averageDuration)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">GHL Sync Stats</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="text-2xl font-bold">{stats?.ghl.successRate || 0}%</div>
-                  <p className="text-xs text-muted-foreground">Success Rate</p>
-                  <div className="text-sm space-y-1">
-                    <div className="flex justify-between">
-                      <span>Total runs:</span>
-                      <span>{stats?.ghl.totalRuns || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Items added:</span>
-                      <span>{stats?.ghl.totalItemsAdded || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Avg duration:</span>
-                      <span>{formatDuration(stats?.ghl.averageDuration)}</span>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">GHL Sync Stats</CardTitle>
+                  <Users className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="text-2xl font-bold">{stats?.ghl.successRate || 0}%</div>
+                    <p className="text-xs text-muted-foreground">Success Rate</p>
+                    <div className="text-sm space-y-1">
+                      <div className="flex justify-between">
+                        <span>Total runs:</span>
+                        <span>{stats?.ghl.totalRuns || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Items added:</span>
+                        <span>{stats?.ghl.totalItemsAdded || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Avg duration:</span>
+                        <span>{formatDuration(stats?.ghl.averageDuration)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Overall Stats</CardTitle>
-                <Zap className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="text-2xl font-bold">{stats?.overall.successRate || 0}%</div>
-                  <p className="text-xs text-muted-foreground">Overall Success Rate</p>
-                  <div className="text-sm space-y-1">
-                    <div className="flex justify-between">
-                      <span>Total runs:</span>
-                      <span>{stats?.overall.totalRuns || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Items processed:</span>
-                      <span>{stats?.overall.totalItemsProcessed || 0}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Avg duration:</span>
-                      <span>{formatDuration(stats?.overall.averageDuration)}</span>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Overall Stats</CardTitle>
+                  <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="text-2xl font-bold">{stats?.overall.successRate || 0}%</div>
+                    <p className="text-xs text-muted-foreground">Success Rate</p>
+                    <div className="text-sm space-y-1">
+                      <div className="flex justify-between">
+                        <span>Total runs:</span>
+                        <span>{stats?.overall.totalRuns || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Items added:</span>
+                        <span>{stats?.overall.totalItemsAdded || 0}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Avg duration:</span>
+                        <span>{formatDuration(stats?.overall.averageDuration)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Performance Overview</CardTitle>
-              <CardDescription>Last 7 days of sync activity</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">Zoom Success Rate</span>
-                    <span className="text-sm text-muted-foreground">{stats?.zoom.successRate || 0}%</span>
-                  </div>
-                  <Progress value={stats?.zoom.successRate || 0} className="h-2" />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium">GHL Success Rate</span>
-                    <span className="text-sm text-muted-foreground">{stats?.ghl.successRate || 0}%</span>
-                  </div>
-                  <Progress value={stats?.ghl.successRate || 0} className="h-2" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>
