@@ -130,6 +130,13 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - Production Authentication Fix & Session Configuration (v2.7.16)
+- **PRODUCTION AUTHENTICATION RESOLVED**: Fixed critical authentication issue where secure cookies prevented session persistence in production
+- **Replit Compatibility**: Adjusted session configuration for Replit's HTTPS termination architecture (secure: false, sameSite: "lax")
+- **Trust Proxy Setting**: Added production trust proxy configuration for proper secure cookie handling behind reverse proxy
+- **Session Persistence**: Customers page and all authenticated endpoints now work correctly in production environment
+- **Cross-Environment Testing**: Verified authentication flow works consistently between development and production deployments
+
 ### January 28, 2025 - Session Domain Separation Implementation (v2.7.15)
 - **SESSION DOMAIN SEPARATION COMPLETE**: Implemented environment-specific session cookie names to prevent authentication conflicts
 - **Production Session Name**: Production environment now uses `zoom-analytics-prod` cookie name
