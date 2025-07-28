@@ -5,9 +5,8 @@
 
 echo "🚀 Starting deployment with auto-secret migration..."
 
-# List of required secrets
+# List of required secrets (OpenAI removed after Claude migration)
 SECRETS=(
-  "OPENAI_API_KEY"
   "ANTHROPIC_API_KEY"
   "ZOOM_ACCOUNT_ID"
   "ZOOM_CLIENT_ID"
