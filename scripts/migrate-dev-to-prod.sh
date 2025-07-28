@@ -142,7 +142,7 @@ main() {
     fi
     
     # Execute the Node.js migration script
-    if node scripts/db-migration.js $migration_args; then
+    if node db-migration.js $migration_args; then
         print_success "Migration completed successfully!"
     else
         print_error "Migration failed!"
@@ -155,7 +155,7 @@ main() {
     if [[ "$SKIP_VALIDATION" != true ]] && command -v node &> /dev/null; then
         print_status "Running additional validation..."
         
-        if node scripts/db-validation.js; then
+        if tsx db-validation.js; then
             print_success "Additional validation passed!"
         else
             print_warning "Additional validation found issues - check the report above"

@@ -8,7 +8,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { eq, isNull } from 'drizzle-orm';
-import * as schema from '../shared/schema.js';
+import * as schema from '../shared/schema.ts';
 
 class DatabaseValidator {
   constructor(databaseUrl) {
