@@ -47,7 +47,7 @@ export default function CustomersPage() {
   const [callTypeFilter, setCallTypeFilter] = useState<'all' | 'tradieva' | 'strategy' | 'discovery' | 'follow-up' | 'kickoff' | 'other'>('all');
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
-  const { data: customers = [], isLoading, error } = useQuery<GHLCustomer[]>({
+  const { data: customers = [], isLoading, error, refetch, isRefetching } = useQuery<GHLCustomer[]>({
     queryKey: ['/api/ghl/contacts', { search: searchQuery }],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -58,20 +58,29 @@ export default function CustomersPage() {
         credentials: 'include'
       });
       if (!response.ok) {
-        throw new Error('Failed to fetch customers');
+        // More detailed error information
+        const errorText = await response.text();
+        let errorMessage = `Failed to fetch customers (${response.status})`;
+        try {
+          const errorJson = JSON.parse(errorText);
+          errorMessage = errorJson.message || errorMessage;
+        } catch {
+          // Text wasn't JSON
+        }
+        throw new Error(errorMessage);
       }
       return response.json();
     }
   });
 
   // Get customers with meeting counts
-  const { data: customersWithMeetings = [] } = useQuery<{ contactId: number; meetingCount: number }[]>({
+  const { data: customersWithMeetings = [], refetch: refetchMeetingCounts } = useQuery<{ contactId: number; meetingCount: number }[]>({
     queryKey: ['/api/ghl/customers/meeting-counts'],
     enabled: customers.length > 0,
   });
 
   // Get detailed meeting information for call type filtering
-  const { data: customerMeetingDetails = [] } = useQuery<{ contactId: number; meetingTitle: string; meetingType: string }[]>({
+  const { data: customerMeetingDetails = [], refetch: refetchMeetingDetails } = useQuery<{ contactId: number; meetingTitle: string; meetingType: string }[]>({
     queryKey: ['/api/ghl/customers/meeting-details'],
     enabled: customers.length > 0,
   });
@@ -184,8 +193,18 @@ export default function CustomersPage() {
             <p className="text-gray-600 mb-4">
               {error instanceof Error ? error.message : 'Unable to fetch customer data'}
             </p>
-            <Button onClick={() => window.location.reload()}>
-              Retry
+            <Button 
+              onClick={async () => {
+                // Refetch all queries instead of reloading the page
+                await refetch();
+                if (customers.length > 0) {
+                  await refetchMeetingCounts();
+                  await refetchMeetingDetails();
+                }
+              }}
+              disabled={isRefetching}
+            >
+              {isRefetching ? 'Retrying...' : 'Retry'}
             </Button>
           </CardContent>
         </Card>
