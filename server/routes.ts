@@ -872,6 +872,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
   app.use('/api/industry-detection', industryDetectionRoutes);
   
+  // Smart field extraction routes
+  const smartFieldRoutes = await import('./routes/smartFieldRoutes');
+  app.use('/api/smart-fields', smartFieldRoutes.default);
+  
+  // Intelligence layer routes (Phase 2)
+  const intelligenceRoutes = await import('./routes/intelligenceRoutes');
+  app.use('/api/intelligence', intelligenceRoutes.default);
+  
   // Business overview routes
   const businessOverviewRoutes = await import('./routes/businessOverviewRoutes');
   app.use('/api/business-overview', businessOverviewRoutes.default);

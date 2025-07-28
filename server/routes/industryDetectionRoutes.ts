@@ -1,102 +1,130 @@
-import express from 'express';
-import { detectIndustryFromWebsite } from '../services/industryDetectionService.js';
+import { Router } from 'express';
+import { detectIndustryFromTranscript, quickIndustryDetection } from '../services/smartIndustryDetector';
+import { db } from '../db';
+import { transcripts } from '../../shared/schema';
+import { eq } from 'drizzle-orm';
 
-const router = express.Router();
+const router = Router();
 
-/**
- * POST /api/industry-detection/analyze
- * Analyzes a website URL to detect the business industry
- */
-router.post('/analyze', async (req, res) => {
+// Detect industry from meeting transcript
+router.post('/detect/:meetingId', async (req, res) => {
   try {
-    const { websiteUrl } = req.body;
+    const meetingId = parseInt(req.params.meetingId);
+    const { contactName, meetingTitle } = req.body;
 
-    if (!websiteUrl) {
+    if (!meetingId) {
       return res.status(400).json({
-        error: 'Website URL is required',
-        details: 'Please provide a valid website URL for analysis'
+        success: false,
+        message: 'Meeting ID is required'
       });
     }
 
-    // Validate URL format
-    const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/;
-    if (!urlPattern.test(websiteUrl)) {
-      return res.status(400).json({
-        error: 'Invalid URL format',
-        details: 'Please provide a valid website URL'
+    // Get transcript for the meeting
+    const transcript = await db.select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+
+    if (transcript.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No transcript found for this meeting'
       });
     }
 
-    console.log('🔍 Industry detection request for:', websiteUrl);
+    // Convert transcript array to string format
+    const transcriptText = Array.isArray(transcript[0].content) 
+      ? transcript[0].content.map(t => `${t.speaker}: ${t.text}`).join('\n')
+      : transcript[0].content;
 
-    // Perform industry detection
-    const result = await detectIndustryFromWebsite(websiteUrl);
+    // Detect industry using AI
+    const industryDetection = await detectIndustryFromTranscript(
+      transcriptText,
+      contactName,
+      meetingTitle
+    );
 
     res.json({
       success: true,
-      industry: result.industry,
-      confidence: result.confidence,
-      reasoning: result.reasoning,
-      timestamp: new Date().toISOString()
+      data: industryDetection
     });
 
   } catch (error) {
-    console.error('❌ Industry detection error:', error);
+    console.error('Error detecting industry:', error);
     res.status(500).json({
-      error: 'Industry detection failed',
-      details: error instanceof Error ? error.message : 'Unknown error occurred',
-      fallback: {
-        industry: 'Other',
-        confidence: 0,
-        reasoning: 'Analysis failed - manual selection required'
-      }
+      success: false,
+      message: 'Failed to detect industry from transcript'
     });
   }
 });
 
-/**
- * GET /api/industry-detection/categories
- * Returns available industry categories
- */
-router.get('/categories', (req, res) => {
-  const categories = [
-    'Accounting & Bookkeeping',
-    'Air Conditioning & Heating',
-    'Cleaning Services',
-    'Concreting',
-    'Electrical & Solar',
-    'Fencing',
-    'Flooring',
-    'Gardening & Landscaping',
-    'Handyman Services',
-    'Home Security',
-    'Insulation',
-    'Painting',
-    'Pest Control',
-    'Plumbing',
-    'Pool Services',
-    'Roofing & Guttering',
-    'Solar & Renewable Energy',
-    'Tiling',
-    'Tree Services',
-    'Waterproofing',
-    'General Contracting',
-    'Real Estate',
-    'Marketing & Digital Services',
-    'Healthcare',
-    'Professional Services',
-    'Technology',
-    'Manufacturing',
-    'Retail',
-    'Hospitality',
-    'Other'
-  ];
+// Quick industry detection from meeting metadata only
+router.post('/quick-detect', async (req, res) => {
+  try {
+    const { businessName, meetingTitle, participantEmails } = req.body;
 
-  res.json({
-    success: true,
-    categories,
-    count: categories.length
-  });
+    if (!businessName && !meetingTitle && !participantEmails) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one of businessName, meetingTitle, or participantEmails is required'
+      });
+    }
+
+    const industryDetection = await quickIndustryDetection(
+      businessName,
+      meetingTitle,
+      participantEmails
+    );
+
+    res.json({
+      success: true,
+      data: industryDetection
+    });
+
+  } catch (error) {
+    console.error('Error in quick industry detection:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to perform quick industry detection'
+    });
+  }
+});
+
+// Test endpoint for industry detection
+router.post('/test', async (req, res) => {
+  try {
+    const { text, businessName, meetingTitle } = req.body;
+
+    if (!text) {
+      return res.status(400).json({
+        success: false,
+        message: 'Text content is required for testing'
+      });
+    }
+
+    const industryDetection = await detectIndustryFromTranscript(
+      text,
+      businessName,
+      meetingTitle
+    );
+
+    res.json({
+      success: true,
+      data: industryDetection,
+      debug: {
+        textLength: text.length,
+        businessName: businessName || 'Not provided',
+        meetingTitle: meetingTitle || 'Not provided'
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in industry detection test:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to test industry detection'
+    });
+  }
 });
 
 export default router;

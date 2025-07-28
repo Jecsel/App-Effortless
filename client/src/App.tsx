@@ -16,6 +16,8 @@ import AutoMatchPage from "@/pages/auto-match";
 import OpportunityMapping from "@/pages/opportunity-mapping";
 import SharedAnalysisPage from "@/pages/shared-analysis";
 import SyncManagement from "@/pages/sync-management";
+import SmartFormDemo from "@/pages/smart-form-demo";
+import PhaseTwoDemoPage from "@/pages/phase-two-demo";
 import OAuthTest from "@/pages/oauth-test";
 import { DebugPage } from "@/pages/DebugPage";
 import Header from "@/components/header";
@@ -45,6 +47,8 @@ function ProtectedRouter() {
       <Route path="/auto-match" component={AutoMatchPage} />
       <Route path="/opportunity-mapping" component={OpportunityMapping} />
       <Route path="/sync-management" component={SyncManagement} />
+      <Route path="/smart-form-demo" component={SmartFormDemo} />
+      <Route path="/phase-two-demo" component={PhaseTwoDemoPage} />
       <Route path="/oauth-test" component={OAuthTest} />
       <Route path="/debug" component={DebugPage} />
       <Route path="/setup" component={Setup} />
