@@ -127,11 +127,12 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
-### January 27, 2025 - AI-Powered Business Overview Pre-Population Implementation (v2.7.6)
-- **BUSINESS OVERVIEW AI AUTOMATION**: Complete implementation of AI-powered business overview field pre-population using OpenAI GPT-4o-mini (fastest/cheapest model)
+### January 28, 2025 - AI Model Reversion & Business Overview Enhancement (v2.7.7)
+- **AI MODEL REVERSION**: Successfully reverted business overview AI from OpenAI back to Anthropic Claude (claude-sonnet-4-20250514) for consistency
+- **BUSINESS OVERVIEW AI AUTOMATION**: Complete implementation of AI-powered business overview field pre-population using Anthropic Claude for intelligent analysis
 - **Smart Form Intelligence**: Created businessOverviewService.ts with intelligent field extraction from meeting transcripts and previous form data
 - **Seamless User Experience**: Auto-trigger AI generation when entering Step 4 with manual generation button for user control
-- **Cost-Efficient AI Integration**: Using OpenAI GPT-4o-mini for optimal speed and cost balance while maintaining quality analysis
+- **Consistent AI Integration**: Using Anthropic Claude across all analysis services for uniform processing and output quality
 - **Comprehensive Field Coverage**: AI extracts website, social media, business length, brief, values, client types, and busy impact experience
 - **Enhanced Contact Form Schema**: Extended form schema to include all business overview fields with proper validation
 - **Editable AI Results**: All AI-populated fields remain fully editable for user customization and accuracy
