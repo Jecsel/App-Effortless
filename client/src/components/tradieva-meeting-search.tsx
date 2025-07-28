@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Link } from 'wouter';
+import MeetingDetailsTranscriptModal from '@/components/meeting-details-transcript-modal';
 
 interface Meeting {
   id: number;
@@ -38,6 +38,8 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('recent');
   const [filterBy, setFilterBy] = useState('all');
+  const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const { toast } = useToast();
 
   // Fetch all meetings
@@ -339,12 +341,18 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
                         Phase 3
                       </Button>
                     </div>
-                    <Link href={`/meetings/${meeting.id}`}>
-                      <Button size="sm" variant="ghost" className="text-xs w-full">
-                        <Play className="h-3 w-3 mr-1" />
-                        View Details
-                      </Button>
-                    </Link>
+                    <Button 
+                      size="sm" 
+                      variant="ghost" 
+                      className="text-xs w-full"
+                      onClick={() => {
+                        setSelectedMeeting(meeting);
+                        setIsDetailsModalOpen(true);
+                      }}
+                    >
+                      <Play className="h-3 w-3 mr-1" />
+                      View Details
+                    </Button>
                   </div>
                 </div>
               </CardContent>
@@ -382,6 +390,16 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
           </CardContent>
         </Card>
       )}
+
+      {/* Meeting Details Modal */}
+      <MeetingDetailsTranscriptModal
+        meeting={selectedMeeting}
+        isOpen={isDetailsModalOpen}
+        onClose={() => {
+          setIsDetailsModalOpen(false);
+          setSelectedMeeting(null);
+        }}
+      />
     </div>
   );
 }
