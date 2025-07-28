@@ -880,6 +880,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const intelligenceRoutes = await import('./routes/intelligenceRoutes');
   app.use('/api/intelligence', intelligenceRoutes.default);
   
+  // Industry adaptation routes (Phase 3)
+  const industryAdaptationRoutes = await import('./routes/industryAdaptationRoutes');
+  app.use('/api/industry-adaptation', industryAdaptationRoutes.default);
+  
   // Business overview routes
   const businessOverviewRoutes = await import('./routes/businessOverviewRoutes');
   app.use('/api/business-overview', businessOverviewRoutes.default);
