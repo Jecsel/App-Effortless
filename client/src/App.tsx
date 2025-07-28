@@ -19,6 +19,7 @@ import SyncManagement from "@/pages/sync-management";
 import SmartFormDemo from "@/pages/smart-form-demo";
 import PhaseTwoDemoPage from "@/pages/phase-two-demo";
 import PhaseThreeDemoPage from "@/pages/phase-three-demo";
+import { TradieVATestHub } from "@/pages/tradieva-test-hub";
 import OAuthTest from "@/pages/oauth-test";
 import { DebugPage } from "@/pages/DebugPage";
 import Header from "@/components/header";
@@ -51,6 +52,7 @@ function ProtectedRouter() {
       <Route path="/smart-form-demo" component={SmartFormDemo} />
       <Route path="/phase-two-demo" component={PhaseTwoDemoPage} />
       <Route path="/phase-three-demo" component={PhaseThreeDemoPage} />
+      <Route path="/tradieva-test-hub" component={TradieVATestHub} />
       <Route path="/oauth-test" component={OAuthTest} />
       <Route path="/debug" component={DebugPage} />
       <Route path="/setup" component={Setup} />

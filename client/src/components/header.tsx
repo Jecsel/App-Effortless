@@ -47,6 +47,9 @@ export default function Header() {
               <Link href="/analytics" className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Analytics
               </Link>
+              <Link href="/tradieva-test-hub" className={`${isActive('/tradieva-test-hub') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                TradieVA Test Hub
+              </Link>
               <Link href="/setup" className={`${isActive('/setup') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Setup
               </Link>

@@ -29,9 +29,9 @@ export default function MobileNav() {
           <RefreshCw className="w-5 h-5" />
           <span className="text-xs mt-1">Sync</span>
         </Link>
-        <Link href="/analytics" className={`flex flex-col items-center py-2 px-1 ${isActive('/analytics') ? 'text-primary' : 'text-gray-600'}`}>
+        <Link href="/tradieva-test-hub" className={`flex flex-col items-center py-2 px-1 ${isActive('/tradieva-test-hub') ? 'text-primary' : 'text-gray-600'}`}>
           <PieChart className="w-5 h-5" />
-          <span className="text-xs mt-1">Analytics</span>
+          <span className="text-xs mt-1">TradieVA</span>
         </Link>
         <Link href="/setup" className={`flex flex-col items-center py-2 px-1 ${isActive('/setup') ? 'text-primary' : 'text-gray-600'}`}>
           <Settings className="w-5 h-5" />

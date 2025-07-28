@@ -107,10 +107,10 @@ export function IndustryAdaptiveForm({
     setFormData(prev => ({ ...prev, [fieldName]: value }));
     
     if (value.trim()) {
-      setCompletedFields(prev => new Set([...prev, fieldName]));
+      setCompletedFields(prev => new Set([...Array.from(prev), fieldName]));
     } else {
       setCompletedFields(prev => {
-        const newSet = new Set(prev);
+        const newSet = new Set(Array.from(prev));
         newSet.delete(fieldName);
         return newSet;
       });
@@ -119,7 +119,7 @@ export function IndustryAdaptiveForm({
 
   const calculateProgress = () => {
     if (!adaptationData?.data?.fieldTemplates) return 0;
-    const totalFields = adaptationData.data.fieldTemplates.length;
+    const totalFields = adaptationData?.data?.fieldTemplates?.length || 0;
     const completedCount = completedFields.size;
     return Math.round((completedCount / totalFields) * 100);
   };
@@ -223,7 +223,7 @@ export function IndustryAdaptiveForm({
     );
   }
 
-  if (!adaptationData?.data) {
+  if (!adaptationData || !adaptationData.data) {
     return (
       <Card className="w-full max-w-4xl mx-auto border-red-200">
         <CardContent className="p-8 text-center">
@@ -239,7 +239,11 @@ export function IndustryAdaptiveForm({
     );
   }
 
-  const { industryInfo, fieldTemplates, industryInsights } = adaptationData.data;
+  const { industryInfo, fieldTemplates, industryInsights } = adaptationData?.data || { 
+    industryInfo: { displayName: '', primaryColor: '#6B7280', accentColor: '#9CA3AF' }, 
+    fieldTemplates: [], 
+    industryInsights: {} 
+  };
 
   return (
     <div className="w-full max-w-6xl mx-auto space-y-6">
