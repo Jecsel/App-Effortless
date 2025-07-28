@@ -16,14 +16,21 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
+export interface BusinessOverviewField {
+  value: string;
+  confidence: number; // 0-100 scale
+  source: 'transcript' | 'contact_data' | 'inferred';
+  evidence?: string; // Quote or reasoning for the value
+}
+
 export interface BusinessOverviewData {
-  website: string;
-  socialMediaPages: string;
-  businessRunningLength: string;
-  businessBrief: string;
-  companyValues: string;
-  clientTypes: string;
-  busyImpactExperience: string;
+  website: BusinessOverviewField;
+  socialMediaPages: BusinessOverviewField;
+  businessRunningLength: BusinessOverviewField;
+  businessBrief: BusinessOverviewField;
+  companyValues: BusinessOverviewField;
+  clientTypes: BusinessOverviewField;
+  busyImpactExperience: BusinessOverviewField;
 }
 
 export async function generateBusinessOverview(
@@ -101,34 +108,82 @@ export async function generateBusinessOverview(
           Meeting Transcript:
           ${transcript}
           
-          Generate business overview data in JSON format with the fields: website, socialMediaPages, businessRunningLength, businessBrief, companyValues, clientTypes, busyImpactExperience`
+          IMPORTANT: Respond with PURE JSON only, no markdown formatting, no code blocks, no extra text.
+          
+          Generate business overview data in this exact JSON format:
+          
+          {"website":{"value":"","confidence":0,"source":"","evidence":""},"socialMediaPages":{"value":"","confidence":0,"source":"","evidence":""},"businessRunningLength":{"value":"","confidence":0,"source":"","evidence":""},"businessBrief":{"value":"","confidence":0,"source":"","evidence":""},"companyValues":{"value":"","confidence":0,"source":"","evidence":""},"clientTypes":{"value":"","confidence":0,"source":"","evidence":""},"busyImpactExperience":{"value":"","confidence":0,"source":"","evidence":""}}
+          
+          For each field:
+          - value: Extracted content (string)
+          - confidence: 0-100 (number)
+          - source: "transcript", "contact_data", or "inferred" (string)  
+          - evidence: Brief reasoning (string)
+          
+          Confidence levels:
+          90-100: Explicitly stated, 70-89: Strong inference, 50-69: Moderate inference, 30-49: Weak inference, 0-29: No evidence`
         }
       ]
     });
 
     const responseText = response.content[0].type === 'text' ? response.content[0].text : '';
-    const result = JSON.parse(responseText || '{}');
+    
+    // Clean the response text - remove markdown code block wrappers if present
+    let cleanedText = responseText.trim();
+    
+    // Multiple cleaning strategies
+    if (cleanedText.startsWith('```json')) {
+      cleanedText = cleanedText.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+    } else if (cleanedText.startsWith('```')) {
+      cleanedText = cleanedText.replace(/^```\s*/, '').replace(/\s*```$/, '');
+    }
+    
+    // Remove any remaining backticks at start/end
+    cleanedText = cleanedText.replace(/^`+|`+$/g, '');
+    
+    // Find JSON object if mixed with other text
+    const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      cleanedText = jsonMatch[0];
+    }
+    
+    const result = JSON.parse(cleanedText || '{}');
+    
+    // Helper function to create field with fallback
+    const createField = (aiField: any, fallbackValue: string = ''): BusinessOverviewField => ({
+      value: aiField?.value || fallbackValue,
+      confidence: aiField?.confidence || 0,
+      source: aiField?.source || 'contact_data',
+      evidence: aiField?.evidence || ''
+    });
     
     return {
-      website: result.website || contactData.companyWebsite || '',
-      socialMediaPages: result.socialMediaPages || '',
-      businessRunningLength: result.businessRunningLength || '',
-      businessBrief: result.businessBrief || '',
-      companyValues: result.companyValues || '',
-      clientTypes: result.clientTypes || '',
-      busyImpactExperience: result.busyImpactExperience || ''
+      website: createField(result.website, contactData.companyWebsite),
+      socialMediaPages: createField(result.socialMediaPages),
+      businessRunningLength: createField(result.businessRunningLength),
+      businessBrief: createField(result.businessBrief),
+      companyValues: createField(result.companyValues),
+      clientTypes: createField(result.clientTypes),
+      busyImpactExperience: createField(result.busyImpactExperience)
     };
   } catch (error) {
     console.error('Error generating business overview:', error);
-    // Return empty data structure on error
+    // Return fallback data structure on error
+    const createFallbackField = (value: string = ''): BusinessOverviewField => ({
+      value,
+      confidence: value ? 50 : 0,
+      source: 'contact_data',
+      evidence: 'Fallback data due to AI generation error'
+    });
+    
     return {
-      website: contactData.companyWebsite || '',
-      socialMediaPages: '',
-      businessRunningLength: '',
-      businessBrief: '',
-      companyValues: '',
-      clientTypes: '',
-      busyImpactExperience: ''
+      website: createFallbackField(contactData.companyWebsite),
+      socialMediaPages: createFallbackField(),
+      businessRunningLength: createFallbackField(),
+      businessBrief: createFallbackField(),
+      companyValues: createFallbackField(),
+      clientTypes: createFallbackField(),
+      busyImpactExperience: createFallbackField()
     };
   }
 }

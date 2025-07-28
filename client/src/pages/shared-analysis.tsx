@@ -632,6 +632,49 @@ function extractWebsiteFromGHLContact(sharedData: SharedAnalysisData): string {
   return '';
 }
 
+// Confidence Indicator Component
+function ConfidenceIndicator({ 
+  confidence, 
+  source, 
+  evidence, 
+  size = 'sm' 
+}: { 
+  confidence: number; 
+  source?: string; 
+  evidence?: string; 
+  size?: 'sm' | 'md' 
+}) {
+  if (confidence === 0) return null;
+  
+  const getConfidenceColor = (conf: number) => {
+    if (conf >= 80) return 'bg-green-500 text-white';
+    if (conf >= 60) return 'bg-blue-500 text-white';
+    if (conf >= 40) return 'bg-yellow-500 text-black';
+    return 'bg-orange-500 text-white';
+  };
+  
+  const getConfidenceIcon = (conf: number) => {
+    if (conf >= 80) return <CheckCircle className="w-3 h-3" />;
+    if (conf >= 60) return <Bot className="w-3 h-3" />;
+    if (conf >= 40) return <Sparkles className="w-3 h-3" />;
+    return <AlertCircle className="w-3 h-3" />;
+  };
+  
+  const sizeClass = size === 'md' ? 'text-xs px-2 py-1' : 'text-xs px-1.5 py-0.5';
+  
+  return (
+    <div className="flex items-center gap-1">
+      <Badge 
+        className={`${getConfidenceColor(confidence)} ${sizeClass} flex items-center gap-1`}
+        title={evidence || `AI confidence: ${confidence}% (${source})`}
+      >
+        {getConfidenceIcon(confidence)}
+        {confidence}%
+      </Badge>
+    </div>
+  );
+}
+
 export default function SharedAnalysisPage() {
   const params = useParams<{ token: string }>();
   const { token } = params;
@@ -653,6 +696,7 @@ export default function SharedAnalysisPage() {
   const [progressStep, setProgressStep] = useState(1);
   const [contactConfirmed, setContactConfirmed] = useState(false);
   const [isGeneratingBusinessOverview, setIsGeneratingBusinessOverview] = useState(false);
+  const [aiFieldData, setAiFieldData] = useState<any>(null); // Store AI confidence metadata
   const [contactFormData, setContactFormData] = useState({
     firstName: '',
     lastName: '',
@@ -729,15 +773,26 @@ export default function SharedAnalysisPage() {
       const data = sharedData as SharedAnalysisData;
       return apiRequest(`/api/business-overview/generate/${data.meeting.id}`, {
         method: 'POST',
-        body: JSON.stringify({ contactData: contactFormData })
+        data: { contactData: contactFormData }
       });
     },
     onSuccess: (data) => {
       if (data.success) {
-        setContactFormData(prev => ({
-          ...prev,
-          ...data.data
-        }));
+        // Transform BusinessOverviewField objects to simple string values for form
+        const transformedData = {
+          website: data.data.website?.value || '',
+          socialMediaPages: data.data.socialMediaPages?.value || '',
+          businessRunningLength: data.data.businessRunningLength?.value || '',
+          businessBrief: data.data.businessBrief?.value || '',
+          companyValues: data.data.companyValues?.value || '',
+          clientTypes: data.data.clientTypes?.value || '',
+          busyImpactExperience: data.data.busyImpactExperience?.value || ''
+        };
+        
+        // Store both form data and AI metadata
+        setContactFormData(prev => ({ ...prev, ...transformedData }));
+        setAiFieldData(data.data); // Store confidence data separately
+        
         toast({
           title: "Business Overview Generated",
           description: "AI has pre-filled your business overview fields based on the meeting transcript.",
@@ -1885,9 +1940,18 @@ export default function SharedAnalysisPage() {
               <div className="space-y-6">
                 {/* Website */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Website
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Website
+                    </label>
+                    {aiFieldData?.website && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.website.confidence}
+                        source={aiFieldData.website.source}
+                        evidence={aiFieldData.website.evidence}
+                      />
+                    )}
+                  </div>
                   <input
                     type="url"
                     value={contactFormData.website}
@@ -1899,9 +1963,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Social Media Pages */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Social media Pages (Facebook/Instagram/LinkedIn)
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Social media Pages (Facebook/Instagram/LinkedIn)
+                    </label>
+                    {aiFieldData?.socialMediaPages && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.socialMediaPages.confidence}
+                        source={aiFieldData.socialMediaPages.source}
+                        evidence={aiFieldData.socialMediaPages.evidence}
+                      />
+                    )}
+                  </div>
                   <textarea
                     rows={3}
                     value={contactFormData.socialMediaPages}
@@ -1932,9 +2005,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Business Running Length */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    How long has the business been running?
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      How long has the business been running?
+                    </label>
+                    {aiFieldData?.businessRunningLength && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.businessRunningLength.confidence}
+                        source={aiFieldData.businessRunningLength.source}
+                        evidence={aiFieldData.businessRunningLength.evidence}
+                      />
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={contactFormData.businessRunningLength}
@@ -1946,9 +2028,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Business Brief */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Your Business Brief - Explain what you do in a few words *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Your Business Brief - Explain what you do in a few words *
+                    </label>
+                    {aiFieldData?.businessBrief && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.businessBrief.confidence}
+                        source={aiFieldData.businessBrief.source}
+                        evidence={aiFieldData.businessBrief.evidence}
+                      />
+                    )}
+                  </div>
                   <textarea
                     rows={4}
                     value={contactFormData.businessBrief}
@@ -1963,9 +2054,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Company Values */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Company Values / Core Decision Drivers *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Company Values / Core Decision Drivers *
+                    </label>
+                    {aiFieldData?.companyValues && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.companyValues.confidence}
+                        source={aiFieldData.companyValues.source}
+                        evidence={aiFieldData.companyValues.evidence}
+                      />
+                    )}
+                  </div>
                   <textarea
                     rows={4}
                     value={contactFormData.companyValues}
@@ -1977,9 +2077,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Client Types */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Your current client types / Demographic *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Your current client types / Demographic *
+                    </label>
+                    {aiFieldData?.clientTypes && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.clientTypes.confidence}
+                        source={aiFieldData.clientTypes.source}
+                        evidence={aiFieldData.clientTypes.evidence}
+                      />
+                    )}
+                  </div>
                   <textarea
                     rows={3}
                     value={contactFormData.clientTypes}
@@ -1994,9 +2103,18 @@ export default function SharedAnalysisPage() {
 
                 {/* Busy Impact Experience */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    What happens when you get busy from a client's perspective? What is the first part of THEIR experience to be impacted/delayed? *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      What happens when you get busy from a client's perspective? What is the first part of THEIR experience to be impacted/delayed? *
+                    </label>
+                    {aiFieldData?.busyImpactExperience && (
+                      <ConfidenceIndicator 
+                        confidence={aiFieldData.busyImpactExperience.confidence}
+                        source={aiFieldData.busyImpactExperience.source}
+                        evidence={aiFieldData.busyImpactExperience.evidence}
+                      />
+                    )}
+                  </div>
                   <textarea
                     rows={4}
                     value={contactFormData.busyImpactExperience}
