@@ -274,7 +274,7 @@ export default function SyncManagement() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {syncStatus?.runningSyncs.find(s => s.syncType === 'zoom') ? (
+                  {syncStatus?.runningSyncs.find((s: SyncHistory) => s.syncType === 'zoom') ? (
                     <div className="flex items-center space-x-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-blue-500" />
                       <span className="text-sm">Currently syncing...</span>
@@ -306,7 +306,7 @@ export default function SyncManagement() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {syncStatus?.runningSyncs.find(s => s.syncType === 'ghl') ? (
+                  {syncStatus?.runningSyncs.find((s: SyncHistory) => s.syncType === 'ghl') ? (
                     <div className="flex items-center space-x-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-blue-500" />
                       <span className="text-sm">Currently syncing...</span>
@@ -341,7 +341,7 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[300px]">
                 <div className="space-y-3">
-                  {history?.history.slice(0, 10).map((sync) => (
+                  {history?.history.slice(0, 10).map((sync: SyncHistory) => (
                     <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
                       <div className="flex items-center space-x-3">
                         {getStatusIcon(sync.status)}
@@ -375,7 +375,7 @@ export default function SyncManagement() {
 
         <TabsContent value="schedules" className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
-            {schedules?.schedules.map((schedule) => (
+            {schedules?.schedules.map((schedule: SyncSchedule) => (
               <Card key={schedule.id}>
                 <CardHeader>
                   <CardTitle className="flex items-center space-x-2">
@@ -463,7 +463,7 @@ export default function SyncManagement() {
             <CardContent>
               <ScrollArea className="h-[500px]">
                 <div className="space-y-2">
-                  {history?.history.map((sync) => (
+                  {history?.history.map((sync: SyncHistory) => (
                     <div key={sync.id} className="flex items-center justify-between p-3 rounded-lg border">
                       <div className="flex items-center space-x-3">
                         {getStatusIcon(sync.status)}
