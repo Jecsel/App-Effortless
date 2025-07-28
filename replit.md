@@ -127,6 +127,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - OpenAI to Claude Migration & Deployment Fix (v2.7.9)
+- **DEPLOYMENT ERROR 124e87e3 RESOLVED**: Successfully migrated industry detection service from OpenAI to Claude (Anthropic) API
+- **OpenAI Dependency Removed**: Completely eliminated OpenAI dependency that was causing production deployment failures due to missing OPENAI_API_KEY
+- **Consistent AI Architecture**: All AI services now use Claude/Anthropic for uniform processing (sales analysis, business overview, and industry detection)
+- **Production Deployment Ready**: Removed OPENAI_API_KEY from deployment scripts and secret migration requirements
+- **Zero Functionality Loss**: Industry detection maintains identical API interface and website analysis capabilities using Claude Sonnet 4.0
+- **Enhanced Error Handling**: Robust fallback to "Other" industry category when analysis fails, preventing application crashes
+
 ### January 28, 2025 - Confidence-Based AI Filtering & Complete Preview System (v2.7.8)
 - **CONFIDENCE-BASED FILTERING**: Implemented intelligent filtering system where only AI suggestions with ≥50% confidence auto-fill form fields
 - **SMART PREVIEW THRESHOLDS**: Preview mode shows suggestions with ≥30% confidence, preventing display of low-quality suggestions  

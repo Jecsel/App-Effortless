@@ -10,7 +10,6 @@ import fs from 'fs';
 
 // List of secrets to migrate from development to production
 const REQUIRED_SECRETS = [
-  'OPENAI_API_KEY',
   'ANTHROPIC_API_KEY', 
   'ZOOM_ACCOUNT_ID',
   'ZOOM_CLIENT_ID', 
