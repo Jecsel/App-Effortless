@@ -11,6 +11,11 @@ const PgSession = ConnectPgSimple(session);
 
 const app = express();
 
+// Trust proxy in production (important for secure cookies behind reverse proxy)
+if (config.isProduction) {
+  app.set('trust proxy', 1);
+}
+
 // Environment validation on startup
 const envValidation = config.validateEnvironment();
 if (!envValidation.valid) {

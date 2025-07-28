@@ -37,11 +37,10 @@ export const config = {
         }
         return "dev-secret-key";
       })(),
-    secure: process.env.NODE_ENV === "production",
-    sameSite:
-      process.env.NODE_ENV === "production"
-        ? ("strict" as const)
-        : ("lax" as const),
+    // In Replit, internal requests are HTTP but external are HTTPS
+    // So we need to handle this properly for production
+    secure: false, // Always false because Replit handles HTTPS termination
+    sameSite: "lax" as const, // Use lax for better compatibility
     // Add session name with environment context to prevent session conflicts
     // Use different session names for production and development environments
     // This prevents session collision when both environments share the same database
