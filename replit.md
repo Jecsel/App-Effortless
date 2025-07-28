@@ -114,7 +114,10 @@ The application uses a well-structured PostgreSQL schema with the following main
 4. Database schema pushed via `drizzle-kit push`
 
 ### Environment Configuration
-- `DATABASE_URL`: PostgreSQL connection string (required)
+- **Database URLs**: Separate database configurations for environments
+  - `DATABASE_URL_DEV`: Development database connection string (preferred for dev)
+  - `DATABASE_URL_PROD`: Production database connection string (preferred for prod)
+  - `DATABASE_URL`: Fallback database URL (used if environment-specific URL not available)
 - `NODE_ENV`: Environment setting (development/production)
 - `ZOOM_ACCOUNT_ID`: Zoom account ID for server-to-server authentication
 - `ZOOM_CLIENT_ID`: Zoom app client ID for API access
@@ -126,6 +129,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 - Frontend assets served statically with proper caching headers
 
 ## Recent Changes
+
+### January 28, 2025 - Database Environment Separation (v2.7.10)
+- **DEVELOPMENT/PRODUCTION SEPARATION**: Reverted to default configuration where development and production use separate databases
+- **Environment-Specific Database URLs**: Added support for `DATABASE_URL_DEV` and `DATABASE_URL_PROD` environment variables
+- **Flexible Configuration**: System automatically selects appropriate database URL based on environment detection
+- **Backward Compatibility**: Maintains fallback to `DATABASE_URL` for existing deployments
+- **Enhanced Validation**: Environment validation now checks for appropriate database URL based on runtime environment
+- **Updated Documentation**: Comprehensive environment configuration documentation with setup guidelines
 
 ### January 28, 2025 - OpenAI to Claude Migration & Deployment Fix (v2.7.9)
 - **DEPLOYMENT ERROR 124e87e3 RESOLVED**: Successfully migrated industry detection service from OpenAI to Claude (Anthropic) API

@@ -6,9 +6,21 @@ export const config = {
                  !!process.env.REPLIT_DEPLOYMENT || 
                  !!process.env.REPLIT_ENVIRONMENT,
   
-  // Database configuration
+  // Database configuration - separate URLs for dev and prod
   database: {
-    url: process.env.DATABASE_URL,
+    url: (() => {
+      const isProduction = process.env.NODE_ENV === 'production' || 
+                          !!process.env.REPLIT_DEPLOYMENT || 
+                          !!process.env.REPLIT_ENVIRONMENT;
+      
+      if (isProduction) {
+        // Production: prefer DATABASE_URL_PROD, fallback to DATABASE_URL
+        return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
+      } else {
+        // Development: prefer DATABASE_URL_DEV, fallback to DATABASE_URL
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
+      }
+    })(),
     ssl: process.env.NODE_ENV === 'production'
   },
   
@@ -40,9 +52,8 @@ export const config = {
   // Port configuration
   port: parseInt(process.env.PORT || '5000', 10),
   
-  // API keys validation
+  // API keys validation - flexible database URLs
   requiredSecrets: [
-    'DATABASE_URL',
     'ZOOM_ACCOUNT_ID', 
     'ZOOM_CLIENT_ID',
     'ZOOM_CLIENT_SECRET',
@@ -60,9 +71,19 @@ export const config = {
       }
     }
     
-    // SESSION_SECRET is only required in production
-    if (this.isProduction && !process.env.SESSION_SECRET) {
-      missing.push('SESSION_SECRET');
+    // Validate database URL based on environment
+    if (this.isProduction) {
+      if (!process.env.DATABASE_URL_PROD && !process.env.DATABASE_URL) {
+        missing.push('DATABASE_URL_PROD or DATABASE_URL');
+      }
+      // SESSION_SECRET is only required in production
+      if (!process.env.SESSION_SECRET) {
+        missing.push('SESSION_SECRET');
+      }
+    } else {
+      if (!process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
+        missing.push('DATABASE_URL_DEV or DATABASE_URL');
+      }
     }
     
     return {

@@ -15,7 +15,8 @@ const REQUIRED_SECRETS = [
   'ZOOM_CLIENT_ID', 
   'ZOOM_CLIENT_SECRET',
   'GHL_ACCESS_TOKEN',
-  'DATABASE_URL'
+  'DATABASE_URL_PROD', // Production database URL
+  'DATABASE_URL_DEV'   // Development database URL (fallback if DATABASE_URL not set)
 ];
 
 console.log('🚀 Starting deployment with auto-secret migration...');
