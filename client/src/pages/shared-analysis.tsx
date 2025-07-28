@@ -729,6 +729,22 @@ export default function SharedAnalysisPage() {
     staleTime: 5000, // Cache for 5 seconds
   });
 
+  // Helper function to filter AI fields by confidence threshold
+  const filterFieldsByConfidence = (aiData: any, threshold: number = 50) => {
+    const filteredData: any = {};
+    const formData: any = {};
+    
+    Object.keys(aiData).forEach(key => {
+      const field = aiData[key];
+      if (field && field.confidence >= threshold) {
+        filteredData[key] = field;
+        formData[key] = field.value || '';
+      }
+    });
+    
+    return { filteredData, formData };
+  };
+
   // Business overview generation mutation
   const generateBusinessOverviewMutation = useMutation({
     mutationFn: async () => {
@@ -743,41 +759,23 @@ export default function SharedAnalysisPage() {
     },
     onSuccess: (data) => {
       if (data.success) {
-        // Transform BusinessOverviewField objects to simple string values for form
-        const transformedData = {
-          // Business Overview fields
-          website: data.data.website?.value || '',
-          socialMediaPages: data.data.socialMediaPages?.value || '',
-          businessRunningLength: data.data.businessRunningLength?.value || '',
-          businessBrief: data.data.businessBrief?.value || '',
-          companyValues: data.data.companyValues?.value || '',
-          clientTypes: data.data.clientTypes?.value || '',
-          busyImpactExperience: data.data.busyImpactExperience?.value || '',
-          
-          // About You fields
-          birthday: data.data.birthday?.value || '',
-          passions: data.data.passions?.value || '',
-          personality: data.data.personality?.value || '',
-          techSavviness: data.data.techSavviness?.value || '',
-          freeTimeActivities: data.data.freeTimeActivities?.value || '',
-          currentBook: data.data.currentBook?.value || '',
-          
-          // Your Role fields
-          businessChallenges: data.data.businessChallenges?.value || '',
-          timeSpending: data.data.timeSpending?.value || '',
-          teamDetails: data.data.teamDetails?.value || '',
-          teamNames: data.data.teamNames?.value || '',
-          timeManagement: data.data.timeManagement?.value || '',
-          overwhelmStress: data.data.overwhelmStress?.value || ''
-        };
+        // Filter fields by confidence (50% threshold) for both form data and AI metadata
+        const { filteredData, formData } = filterFieldsByConfidence(data.data, 50);
         
-        // Store both form data and AI metadata
-        setContactFormData(prev => ({ ...prev, ...transformedData }));
-        setAiFieldData(data.data); // Store confidence data separately
+        // Only update form fields that have sufficient confidence
+        setContactFormData(prev => ({ ...prev, ...formData }));
+        
+        // Only store AI metadata for fields with sufficient confidence
+        setAiFieldData(filteredData);
+        
+        const appliedFieldsCount = Object.keys(formData).length;
+        const totalFieldsCount = Object.keys(data.data).length;
         
         toast({
           title: "Business Overview Generated",
-          description: "AI has pre-filled your business overview fields based on the meeting transcript.",
+          description: appliedFieldsCount > 0 
+            ? `AI pre-filled ${appliedFieldsCount} fields with high confidence (≥50%). ${totalFieldsCount - appliedFieldsCount} fields were skipped due to low confidence.`
+            : "AI analysis completed, but no fields met the confidence threshold for auto-filling.",
         });
       }
     },
@@ -804,11 +802,20 @@ export default function SharedAnalysisPage() {
     },
     onSuccess: (data) => {
       if (data.success) {
-        setAiPreviewData(data.data);
+        // Filter preview data by confidence (30% threshold for preview - lower than auto-fill)
+        const { filteredData } = filterFieldsByConfidence(data.data, 30);
+        
+        setAiPreviewData(filteredData);
         setPreviewMode(true);
+        
+        const suggestionCount = Object.keys(filteredData).length;
+        const totalCount = Object.keys(data.data).length;
+        
         toast({
           title: "Preview Generated",
-          description: "Review AI suggestions below. Apply individual fields or all at once.",
+          description: suggestionCount > 0 
+            ? `Found ${suggestionCount} AI suggestions with sufficient confidence. ${totalCount - suggestionCount} fields were filtered out due to low confidence.`
+            : "AI analysis completed, but no suggestions met the confidence threshold for display.",
         });
       }
     },
@@ -1163,41 +1170,25 @@ export default function SharedAnalysisPage() {
   const applyAllPreview = () => {
     if (!aiPreviewData) return;
     
-    const transformedData = {
-      // Business Overview fields
-      website: aiPreviewData.website?.value || '',
-      socialMediaPages: aiPreviewData.socialMediaPages?.value || '',
-      businessRunningLength: aiPreviewData.businessRunningLength?.value || '',
-      businessBrief: aiPreviewData.businessBrief?.value || '',
-      companyValues: aiPreviewData.companyValues?.value || '',
-      clientTypes: aiPreviewData.clientTypes?.value || '',
-      busyImpactExperience: aiPreviewData.busyImpactExperience?.value || '',
-      
-      // About You fields
-      birthday: aiPreviewData.birthday?.value || '',
-      passions: aiPreviewData.passions?.value || '',
-      personality: aiPreviewData.personality?.value || '',
-      techSavviness: aiPreviewData.techSavviness?.value || '',
-      freeTimeActivities: aiPreviewData.freeTimeActivities?.value || '',
-      currentBook: aiPreviewData.currentBook?.value || '',
-      
-      // Your Role fields
-      businessChallenges: aiPreviewData.businessChallenges?.value || '',
-      timeSpending: aiPreviewData.timeSpending?.value || '',
-      teamDetails: aiPreviewData.teamDetails?.value || '',
-      teamNames: aiPreviewData.teamNames?.value || '',
-      timeManagement: aiPreviewData.timeManagement?.value || '',
-      overwhelmStress: aiPreviewData.overwhelmStress?.value || ''
-    };
+    // Only apply fields that exist in the preview data (already filtered by confidence)
+    const transformedData: any = {};
+    Object.keys(aiPreviewData).forEach(key => {
+      const field = aiPreviewData[key];
+      if (field && field.value) {
+        transformedData[key] = field.value;
+      }
+    });
     
     setContactFormData(prev => ({ ...prev, ...transformedData }));
     setAiFieldData(aiPreviewData);
     setPreviewMode(false);
     setAiPreviewData(null);
     
+    const appliedCount = Object.keys(transformedData).length;
+    
     toast({
-      title: "All Suggestions Applied",
-      description: "All AI suggestions have been applied to your form.",
+      title: "Suggestions Applied",
+      description: `Applied ${appliedCount} AI suggestions with sufficient confidence to your form.`,
     });
   };
 

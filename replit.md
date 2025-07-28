@@ -127,6 +127,15 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - Confidence-Based AI Filtering & Complete Preview System (v2.7.8)
+- **CONFIDENCE-BASED FILTERING**: Implemented intelligent filtering system where only AI suggestions with ≥50% confidence auto-fill form fields
+- **SMART PREVIEW THRESHOLDS**: Preview mode shows suggestions with ≥30% confidence, preventing display of low-quality suggestions  
+- **ENHANCED USER EXPERIENCE**: Confidence indicators only appear when AI suggestions meet quality thresholds, cleaning up the interface
+- **COMPREHENSIVE PREVIEW COVERAGE**: All 18 fields (Business Overview, About You, Your Role) now have consistent purple suggestion cards with individual apply buttons
+- **INTELLIGENT TOAST NOTIFICATIONS**: Enhanced feedback showing users exactly how many fields were applied vs filtered out due to low confidence
+- **FIELD-BY-FIELD CONTROL**: Individual apply buttons for each AI suggestion, allowing selective adoption of high-confidence recommendations
+- **PRODUCTION QUALITY FILTERING**: Low-confidence AI data is filtered out at the source, improving overall form completion experience
+
 ### January 28, 2025 - AI Model Reversion & Business Overview Enhancement (v2.7.7)
 - **AI MODEL REVERSION**: Successfully reverted business overview AI from OpenAI back to Anthropic Claude (claude-sonnet-4-20250514) for consistency
 - **BUSINESS OVERVIEW AI AUTOMATION**: Complete implementation of AI-powered business overview field pre-population using Anthropic Claude for intelligent analysis
