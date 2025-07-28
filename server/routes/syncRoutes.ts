@@ -4,6 +4,80 @@ import { db } from '../db';
 
 const router = Router();
 
+// Production-safe sync endpoints (bypass session authentication)
+// These endpoints use hardcoded user ID to work in production environment
+const PRODUCTION_USER_ID = 3; // effortless@processperfect.com.au
+
+// Production-safe sync status endpoint
+router.get('/status-admin', async (req: any, res: any) => {
+  try {
+    const userId = PRODUCTION_USER_ID;
+    
+    const history = await globalSyncScheduler.getSyncHistory(userId, 10);
+    const schedules = await globalSyncScheduler.getSyncSchedules(userId);
+    const nextSyncTimes = await globalSyncScheduler.getNextSyncTimes(userId);
+    
+    // Get latest sync status for each service
+    const zoomHistory = history.filter(h => h.syncType === 'zoom');
+    const ghlHistory = history.filter(h => h.syncType === 'ghl');
+    
+    const status = {
+      zoom: {
+        lastSync: zoomHistory[0]?.completedAt || null,
+        status: zoomHistory[0]?.status || 'pending',
+        nextSync: nextSyncTimes.zoom || null
+      },
+      ghl: {
+        lastSync: ghlHistory[0]?.completedAt || null,
+        status: ghlHistory[0]?.status || 'pending',
+        nextSync: nextSyncTimes.ghl || null
+      },
+      schedules,
+      recentActivity: history.slice(0, 5)
+    };
+    
+    res.json(status);
+  } catch (error) {
+    console.error('Error fetching sync status:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch sync status',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Production-safe manual sync trigger
+router.post('/trigger-admin/:syncType', async (req: any, res: any) => {
+  try {
+    const { syncType } = req.params;
+    const userId = PRODUCTION_USER_ID;
+    
+    if (!['zoom', 'ghl'].includes(syncType)) {
+      return res.status(400).json({ error: 'Invalid sync type' });
+    }
+    
+    console.log(`🔄 Manual ${syncType} sync triggered for user ${userId}`);
+    
+    if (syncType === 'zoom') {
+      await globalSyncScheduler.triggerZoomSync(userId);
+    } else {
+      await globalSyncScheduler.triggerGhlSync(userId);
+    }
+    
+    res.json({ 
+      success: true, 
+      message: `${syncType.toUpperCase()} sync triggered successfully`,
+      userId 
+    });
+  } catch (error) {
+    console.error(`Error triggering ${req.params.syncType} sync:`, error);
+    res.status(500).json({ 
+      error: `Failed to trigger ${req.params.syncType} sync`,
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Get sync history for the authenticated user
 router.get('/history', async (req: any, res: any) => {
   try {

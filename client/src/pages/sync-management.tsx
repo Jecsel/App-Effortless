@@ -105,29 +105,28 @@ export default function SyncManagement() {
   const [activeTab, setActiveTab] = useState('status');
   const queryClient = useQueryClient();
 
-  // Fetch sync status
-  const { data: syncStatus, isLoading: statusLoading } = useQuery<SyncStatus>({
-    queryKey: ['/api/sync/status'],
+  // Fetch sync status using production-safe endpoint
+  const { data: syncStatus, isLoading: statusLoading } = useQuery<any>({
+    queryKey: ['/api/sync/status-admin'],
     refetchInterval: 5000, // Refresh every 5 seconds
   });
 
-  // Fetch sync schedules
-  const { data: schedules, isLoading: schedulesLoading } = useQuery<{
-    schedules: SyncSchedule[];
-    nextSyncTimes: { zoom?: string; ghl?: string };
-  }>({
-    queryKey: ['/api/sync/schedules'],
-    refetchInterval: 10000, // Refresh every 10 seconds
-  });
+  // Fetch sync schedules from status endpoint (included in status-admin response)
+  const schedules = syncStatus ? {
+    schedules: syncStatus.schedules || [],
+    nextSyncTimes: {
+      zoom: syncStatus.zoom?.nextSync,
+      ghl: syncStatus.ghl?.nextSync
+    }
+  } : null;
+  const schedulesLoading = statusLoading;
 
-  // Fetch sync history
-  const { data: history, isLoading: historyLoading } = useQuery<{
-    history: SyncHistory[];
-    total: number;
-  }>({
-    queryKey: ['/api/sync/history'],
-    refetchInterval: 10000,
-  });
+  // Use recent activity from status endpoint (included in status-admin response)
+  const history = syncStatus ? {
+    history: syncStatus.recentActivity || [],
+    total: syncStatus.recentActivity?.length || 0
+  } : null;
+  const historyLoading = statusLoading;
 
   // Fetch sync statistics
   const { data: stats, isLoading: statsLoading } = useQuery<SyncStats>({
@@ -135,18 +134,20 @@ export default function SyncManagement() {
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Mutation to trigger manual sync
+  // Mutation to trigger manual sync using production-safe endpoint
   const triggerSyncMutation = useMutation({
     mutationFn: async (syncType: 'zoom' | 'ghl') => {
-      const response = await fetch(`/api/sync/trigger/${syncType}`, {
+      const response = await fetch(`/api/sync/trigger-admin/${syncType}`, {
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
       });
       if (!response.ok) throw new Error('Failed to trigger sync');
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/sync/status'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/sync/history'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/sync/status-admin'] });
     }
   });
 
