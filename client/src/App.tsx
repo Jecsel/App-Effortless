@@ -44,6 +44,7 @@ function ProtectedRouter() {
       <Route path="/" component={Dashboard} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/meetings" component={Meetings} />
+      <Route path="/meetings/:id" component={Meetings} />
       <Route path="/customers" component={Customers} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/auto-match" component={AutoMatchPage} />
