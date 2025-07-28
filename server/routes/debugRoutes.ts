@@ -49,6 +49,35 @@ router.get('/info', async (req, res) => {
   }
 });
 
+// Session info endpoint - helps debug session configuration
+router.get('/session-info', (req: any, res) => {
+  try {
+    const sessionInfo = {
+      isAuthenticated: req.isAuthenticated ? req.isAuthenticated() : false,
+      sessionId: req.sessionID ? req.sessionID.substring(0, 8) + '...' : null,
+      sessionCookieName: config.session.name,
+      environment: process.env.NODE_ENV || 'development',
+      isProduction: config.isProduction,
+      cookiesReceived: Object.keys(req.cookies || {}),
+      userId: req.user?.id || null,
+      sessionExists: !!req.session,
+      sessionData: req.session ? {
+        cookie: {
+          maxAge: req.session.cookie?.maxAge,
+          httpOnly: req.session.cookie?.httpOnly,
+          secure: req.session.cookie?.secure,
+          sameSite: req.session.cookie?.sameSite
+        }
+      } : null
+    };
+    
+    res.json(sessionInfo);
+  } catch (error) {
+    logger.error('Session info request failed', error as Error, {}, req);
+    res.status(500).json({ error: 'Failed to get session info' });
+  }
+});
+
 // Logs endpoint - get recent logs
 router.get('/logs', (req, res) => {
   try {

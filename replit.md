@@ -130,6 +130,15 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - Session Domain Separation Implementation (v2.7.15)
+- **SESSION DOMAIN SEPARATION COMPLETE**: Implemented environment-specific session cookie names to prevent authentication conflicts
+- **Production Session Name**: Production environment now uses `zoom-analytics-prod` cookie name
+- **Development Session Name**: Development environment uses `zoom-analytics-dev` cookie name
+- **Authentication Fix**: Resolved 401 authentication errors in production caused by session cookie conflicts when both environments shared the same database
+- **Enhanced Logout**: Updated logout endpoints to clear both possible session cookies ensuring complete session cleanup
+- **Debug Endpoint**: Added `/api/debug/session-info` endpoint for monitoring session configuration and troubleshooting
+- **Backwards Compatibility**: Maintains all existing functionality while preventing cross-environment session pollution
+
 ### January 28, 2025 - Production Database Configuration Update (v2.7.14)
 - **PRODUCTION DATABASE RECONFIGURED**: Modified production environment to use development database per user request
 - **Database Configuration Changes**: Updated `server/config/environment.ts` to make production use `DATABASE_URL_DEV` instead of `DATABASE_URL_PROD`

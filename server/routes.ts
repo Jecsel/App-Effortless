@@ -115,8 +115,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (err) {
           console.error('Session destruction error:', err);
         }
-        // Clear the session cookie
-        res.clearCookie(config.session.name || 'connect.sid');
+        // Clear both possible session cookies to ensure complete logout
+        // This handles cases where user switches between environments
+        res.clearCookie('zoom-analytics-prod');
+        res.clearCookie('zoom-analytics-dev');
+        res.clearCookie('connect.sid'); // Fallback
         res.json({ message: "Logout successful" });
       });
     });
@@ -154,6 +157,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } else {
       res.status(401).json({ message: "Not authenticated" });
     }
+  });
+
+  // Session diagnostic endpoint - helps debug session issues
+  app.get("/api/auth/session-info", (req: any, res) => {
+    const sessionInfo = {
+      isAuthenticated: req.isAuthenticated(),
+      sessionId: req.sessionID ? req.sessionID.substring(0, 8) + '...' : null,
+      sessionCookieName: config.session.name,
+      environment: process.env.NODE_ENV || 'development',
+      isProduction: config.isProduction,
+      cookiesReceived: Object.keys(req.cookies || {}),
+      userId: req.user?.id || null,
+      sessionExists: !!req.session
+    };
+    
+    res.json(sessionInfo);
   });
 
   // Zoom disconnect endpoint - Admin only  

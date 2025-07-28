@@ -42,12 +42,17 @@ export const config = {
       process.env.NODE_ENV === "production"
         ? ("strict" as const)
         : ("lax" as const),
-    // Add session name with database context to prevent cache conflicts
-    // Since production now uses development database, both use dev session name
+    // Add session name with environment context to prevent session conflicts
+    // Use different session names for production and development environments
+    // This prevents session collision when both environments share the same database
     name: (() => {
-      const dbUrl = process.env.DATABASE_URL_DEV || process.env.DATABASE_URL || '';
-      // Both production and development now use development database
-      return 'zoom-analytics-dev';
+      const isProduction =
+        process.env.NODE_ENV === "production" ||
+        !!process.env.REPLIT_DEPLOYMENT ||
+        !!process.env.REPLIT_ENVIRONMENT;
+      
+      // Use environment-specific session names to prevent conflicts
+      return isProduction ? 'zoom-analytics-prod' : 'zoom-analytics-dev';
     })(),
   },
 
