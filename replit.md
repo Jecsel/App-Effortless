@@ -130,6 +130,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### January 28, 2025 - Production Database Configuration Update (v2.7.14)
+- **PRODUCTION DATABASE RECONFIGURED**: Modified production environment to use development database per user request
+- **Database Configuration Changes**: Updated `server/config/environment.ts` to make production use `DATABASE_URL_DEV` instead of `DATABASE_URL_PROD`
+- **Session Management Update**: Aligned session cookie names since both environments now use the same database
+- **Environment Validation**: Updated validation logic to require `DATABASE_URL_DEV` for both environments
+- **Verification Script**: Created verification script confirming both development and production environments now use development database (`ep-green-art-aep9kegi.c-2.us-east-2.aws.neon.tech`)
+- **Configuration Comments**: Added clear documentation in code explaining the user-requested database configuration change
+
 ### January 28, 2025 - Session Management & Cache Fixes (v2.7.13)
 - **SESSION CACHING ISSUE RESOLVED**: Fixed 401 authentication errors caused by browser caching stale session cookies when switching between environments
 - **Dynamic Session Names**: Implemented environment-specific session cookie names (`zoom-analytics-prod` vs `zoom-analytics-dev`) to prevent session conflicts

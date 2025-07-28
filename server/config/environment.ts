@@ -7,7 +7,7 @@ export const config = {
     !!process.env.REPLIT_DEPLOYMENT ||
     !!process.env.REPLIT_ENVIRONMENT,
 
-  // Database configuration - separate URLs for dev and prod
+  // Database configuration - production now uses development database per user request
   database: {
     url: (() => {
       const isProduction =
@@ -15,14 +15,14 @@ export const config = {
         !!process.env.REPLIT_DEPLOYMENT ||
         !!process.env.REPLIT_ENVIRONMENT;
 
-      // if (isProduction) {
-      //   // Production: prefer DATABASE_URL_PROD, fallback to DATABASE_URL
-      //   return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
-      // } else {
-      //   // Development: prefer DATABASE_URL_DEV, fallback to DATABASE_URL
-      //   return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
-      // }
-      return process.env.DATABASE_URL_PROD || process.env.DATABASE_URL;
+      // User requested: Production should use development database
+      if (isProduction) {
+        // Production: use DATABASE_URL_DEV (development database)
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
+      } else {
+        // Development: use DATABASE_URL_DEV
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
+      }
     })(),
     ssl: process.env.NODE_ENV === "production",
   },
@@ -43,10 +43,11 @@ export const config = {
         ? ("strict" as const)
         : ("lax" as const),
     // Add session name with database context to prevent cache conflicts
+    // Since production now uses development database, both use dev session name
     name: (() => {
-      const dbUrl = process.env.DATABASE_URL_PROD || process.env.DATABASE_URL_DEV || process.env.DATABASE_URL || '';
-      const isProd = dbUrl.includes('ep-icy-sunset') || dbUrl.includes('prod');
-      return isProd ? 'zoom-analytics-prod' : 'zoom-analytics-dev';
+      const dbUrl = process.env.DATABASE_URL_DEV || process.env.DATABASE_URL || '';
+      // Both production and development now use development database
+      return 'zoom-analytics-dev';
     })(),
   },
 
@@ -89,18 +90,14 @@ export const config = {
     }
 
     // Validate database URL based on environment
-    if (this.isProduction) {
-      if (!process.env.DATABASE_URL_PROD && !process.env.DATABASE_URL) {
-        missing.push("DATABASE_URL_PROD or DATABASE_URL");
-      }
-      // SESSION_SECRET is only required in production
-      if (!process.env.SESSION_SECRET) {
-        missing.push("SESSION_SECRET");
-      }
-    } else {
-      if (!process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
-        missing.push("DATABASE_URL_DEV or DATABASE_URL");
-      }
+    // Since production now uses development database, both need DEV URL
+    if (!process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
+      missing.push("DATABASE_URL_DEV or DATABASE_URL");
+    }
+    
+    // SESSION_SECRET is only required in production
+    if (this.isProduction && !process.env.SESSION_SECRET) {
+      missing.push("SESSION_SECRET");
     }
 
     return {
