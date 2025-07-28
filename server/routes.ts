@@ -499,6 +499,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Meeting endpoints
+  // General meetings endpoint for authenticated users
+  app.get("/api/meetings", requireAuth, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Get meetings directly from database using Drizzle
+      const meetingsResults = await db.select()
+        .from(meetings)
+        .where(eq(meetings.userId, userId))
+        .orderBy(meetings.startTime);
+      
+      // Enhance meetings with transcript and analysis status
+      const enhancedMeetings = await Promise.all(
+        meetingsResults.map(async (meeting) => {
+          try {
+            const transcript = await storage.getTranscriptByMeetingId(meeting.id);
+            const salesAnalysis = await storage.getSalesAnalysisByMeetingId(meeting.id);
+            
+            return {
+              ...meeting,
+              hasTranscript: !!(transcript && transcript.rawText && transcript.rawText.length > 1000),
+              hasAnalysis: !!salesAnalysis
+            };
+          } catch (error) {
+            console.error(`Error enhancing meeting ${meeting.id}:`, error);
+            return {
+              ...meeting,
+              hasTranscript: false,
+              hasAnalysis: false
+            };
+          }
+        })
+      );
+      
+      // Apply search filter if provided
+      const { search } = req.query;
+      if (search && typeof search === 'string') {
+        const filteredMeetings = enhancedMeetings.filter(meeting => 
+          meeting.title?.toLowerCase().includes(search.toLowerCase())
+        );
+        return res.json({ meetings: filteredMeetings });
+      }
+      
+      res.json({ meetings: enhancedMeetings });
+    } catch (error) {
+      console.error('Error fetching meetings:', error);
+      res.status(500).json({ 
+        message: "Failed to get meetings",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  // Specific user meetings endpoint (legacy)
   app.get("/api/meetings/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);
