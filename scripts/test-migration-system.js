@@ -66,7 +66,7 @@ class MigrationSystemTester {
   commandExists(command) {
     try {
       const { execSync } = require('child_process');
-      execSync(`which ${command}`, { stdio: 'ignore' });
+      execSync(`${command} --version`, { stdio: 'ignore' });
       return true;
     } catch {
       return false;
