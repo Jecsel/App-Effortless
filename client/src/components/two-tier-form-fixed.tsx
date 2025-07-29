@@ -107,12 +107,20 @@ export function TwoTierFormSystem({
         
         setFormData(prev => ({ ...prev, ...autoAppliedFields }));
         setAppliedSuggestions(prev => [...prev, ...newAppliedFields]);
-        setIsProcessingAI(false);
+        
+        // Complete the processing with progress bar reaching 100%
+        setProcessingProgress(100);
+        setTimeout(() => {
+          setIsProcessingAI(false);
+          console.log('AI Processing completed, data available:', !!response?.data);
+        }, 800);
         
         toast({
           title: "AI Analysis Complete!",
           description: `${result.extractionSummary.autoFilled} fields auto-filled, ${result.extractionSummary.suggested} suggestions ready for review.`,
         });
+      } else {
+        setIsProcessingAI(false);
       }
     },
     onError: (error) => {
@@ -129,7 +137,7 @@ export function TwoTierFormSystem({
   // Get smart fields data after extraction
   const { data: smartFieldsData } = useQuery({
     queryKey: [`/api/smart-fields/extract/${meetingId}`, tierOneData],
-    enabled: !!tierOneData && currentTier === 2,
+    enabled: !!tierOneData && currentTier === 2 && !isProcessingAI,
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
 
@@ -317,22 +325,22 @@ export function TwoTierFormSystem({
       )}
 
       {/* Smart Fields Results */}
-      {(smartFieldsData as any)?.data && !isProcessingAI && (
+      {(!isProcessingAI && ((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)) && (
         <>
           {/* Auto-filled Fields Summary */}
-          {(smartFieldsData as any).data.highConfidenceFields?.length > 0 && (
+          {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields?.length > 0) && (
             <Card className="mb-6 border-green-200 bg-green-50/30">
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-5 w-5 text-green-600" />
                   <CardTitle className="text-lg text-green-800">
-                    Automatically Filled ({(smartFieldsData as any).data.highConfidenceFields.length} fields)
+                    Automatically Filled ({((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields?.length || 0} fields)
                   </CardTitle>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(smartFieldsData as any).data.highConfidenceFields.map((field: AISuggestion) => (
+                  {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields || []).map((field: AISuggestion) => (
                     <div key={field.field} className="bg-white rounded-lg p-3 border border-green-200">
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-medium text-sm text-gray-900">{field.label}</span>
@@ -349,9 +357,9 @@ export function TwoTierFormSystem({
           )}
 
           {/* AI Suggestions Grid */}
-          {(smartFieldsData as any).data.mediumConfidenceFields?.length > 0 && (
+          {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.mediumConfidenceFields?.length > 0) && (
             <AISuggestionsGrid
-              suggestions={(smartFieldsData as any).data.mediumConfidenceFields}
+              suggestions={((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.mediumConfidenceFields || []}
               onApply={handleApplySuggestion}
               onEdit={handleEditSuggestion}
               onSkip={handleSkipSuggestion}
