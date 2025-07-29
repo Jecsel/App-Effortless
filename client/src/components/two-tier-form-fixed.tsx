@@ -382,7 +382,7 @@ export function TwoTierFormSystem({
                   </h3>
                   <p className="text-sm text-gray-600">
                     {appliedSuggestions.length} fields completed • 
-                    {smartFieldsData.data.extractionSummary.manual} remaining manual fields
+                    {getAIData()?.extractionSummary?.manual || 0} remaining manual fields
                   </p>
                 </div>
                 
