@@ -23,12 +23,17 @@ import MeetingDetailsTranscriptModal from '@/components/meeting-details-transcri
 interface Meeting {
   id: number;
   title: string;
-  startTime: string;
+  startTime: Date;
   duration: number;
   participants: any[];
   hasTranscript: boolean;
   status: string;
-  platform: string;
+  platform?: string;
+  userId: number;
+  zoomUserId: string | null;
+  zoomAccountId: string | null;
+  zoomMeetingId: string;
+  createdAt: Date | null;
 }
 
 interface TradieVAMeetingSearchProps {
@@ -108,8 +113,8 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
     return meetings;
   }, [meetingsData, searchTerm, sortBy, filterBy]);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (date: Date | string) => {
+    return new Date(date).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
