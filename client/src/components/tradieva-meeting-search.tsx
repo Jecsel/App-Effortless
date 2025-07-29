@@ -56,12 +56,9 @@ export function TradieVAMeetingSearch({ onMeetingSelect }: TradieVAMeetingSearch
 
     let meetings = (meetingsData as any).meetings as Meeting[];
 
-    // Filter for TradieVA Strategy Sessions
+    // Filter for TradieVA Strategy Sessions - must start with "TradieVA Strategy Session"
     meetings = meetings.filter((meeting: Meeting) => 
-      meeting.title.toLowerCase().includes('strategy session') ||
-      meeting.title.toLowerCase().includes('tradieva') ||
-      meeting.title.toLowerCase().includes('tradiev') ||
-      meeting.title.toLowerCase().includes('strategy')
+      meeting.title.toLowerCase().startsWith('tradieva strategy session')
     );
 
     // Apply search filter
