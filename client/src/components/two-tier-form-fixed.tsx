@@ -4,9 +4,12 @@ import { TierOneGateway } from './tier-one-gateway';
 import { AISuggestionCard, AISuggestionsGrid, type AISuggestion } from './ai-suggestion-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Brain, Sparkles, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Loader2, Brain, Sparkles, CheckCircle, ArrowLeft, Edit3, Save, X } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 
@@ -58,12 +61,35 @@ export function TwoTierFormSystem({
   const [processingProgress, setProcessingProgress] = useState(0);
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [appliedSuggestions, setAppliedSuggestions] = useState<string[]>([]);
+  const [editingField, setEditingField] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState<string>('');
   
   const { toast } = useToast();
 
   // Helper to safely get AI suggestions data
   const getAIData = () => {
     return (smartFieldsData as any)?.data || smartFieldsMutation.data?.data || null;
+  };
+
+  // Handle field editing
+  const handleStartEdit = (field: string, currentValue: string) => {
+    setEditingField(field);
+    setEditValue(currentValue);
+  };
+
+  const handleSaveEdit = (field: string) => {
+    setFormData(prev => ({ ...prev, [field]: editValue }));
+    setEditingField(null);
+    setEditValue('');
+    toast({
+      title: "Field Updated",
+      description: "Your changes have been saved.",
+    });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingField(null);
+    setEditValue('');
   };
 
   // Industry detection mutation
@@ -332,30 +358,109 @@ export function TwoTierFormSystem({
       {/* Smart Fields Results */}
       {(!isProcessingAI && getAIData()) && (
         <>
-          {/* Auto-filled Fields Summary */}
+          {/* Editable Fields Section */}
           {(getAIData()?.highConfidenceFields?.length > 0) && (
-            <Card className="mb-6 border-green-200 bg-green-50/30">
+            <Card className="mb-6 border-blue-200 bg-blue-50/30">
               <CardHeader>
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-5 w-5 text-green-600" />
-                  <CardTitle className="text-lg text-green-800">
-                    Automatically Filled ({getAIData()?.highConfidenceFields?.length || 0} fields)
-                  </CardTitle>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Edit3 className="h-5 w-5 text-blue-600" />
+                    <CardTitle className="text-lg text-blue-800">
+                      Review & Edit Fields ({getAIData()?.highConfidenceFields?.length || 0} fields)
+                    </CardTitle>
+                  </div>
+                  <Badge variant="outline" className="bg-blue-100 text-blue-700 text-xs">
+                    Click to edit
+                  </Badge>
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(getAIData()?.highConfidenceFields || []).map((field: AISuggestion) => (
-                    <div key={field.field} className="bg-white rounded-lg p-3 border border-green-200">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-medium text-sm text-gray-900">{field.label}</span>
-                        <Badge variant="outline" className="bg-green-100 text-green-700 text-xs">
-                          {field.confidence}%
-                        </Badge>
+                <div className="space-y-4">
+                  {(getAIData()?.highConfidenceFields || []).map((field: AISuggestion) => {
+                    const currentValue = formData[field.field] || field.value;
+                    const isEditing = editingField === field.field;
+                    const isLongText = currentValue.length > 100;
+                    
+                    return (
+                      <div key={field.field} className="bg-white rounded-lg p-4 border border-blue-200">
+                        <div className="flex items-center justify-between mb-2">
+                          <Label className="font-medium text-sm text-gray-900">{field.label}</Label>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="bg-green-100 text-green-700 text-xs">
+                              {field.confidence}% AI
+                            </Badge>
+                            {!isEditing && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleStartEdit(field.field, currentValue)}
+                                className="h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                              >
+                                <Edit3 className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        
+                        {isEditing ? (
+                          <div className="space-y-3">
+                            {isLongText ? (
+                              <Textarea
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') handleCancelEdit();
+                                  if (e.key === 'Enter' && e.ctrlKey) handleSaveEdit(field.field);
+                                }}
+                                className="min-h-[100px] text-sm"
+                                placeholder={`Enter ${field.label.toLowerCase()}...`}
+                                autoFocus
+                              />
+                            ) : (
+                              <Input
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Escape') handleCancelEdit();
+                                  if (e.key === 'Enter') handleSaveEdit(field.field);
+                                }}
+                                className="text-sm"
+                                placeholder={`Enter ${field.label.toLowerCase()}...`}
+                                autoFocus
+                              />
+                            )}
+                            <div className="flex gap-2 items-center">
+                              <Button
+                                size="sm"
+                                onClick={() => handleSaveEdit(field.field)}
+                                className="bg-green-600 hover:bg-green-700 text-white h-8"
+                              >
+                                <Save className="h-3 w-3 mr-1" />
+                                Save
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleCancelEdit}
+                                className="h-8"
+                              >
+                                <X className="h-3 w-3 mr-1" />
+                                Cancel
+                              </Button>
+                              <span className="text-xs text-gray-500 ml-2">
+                                {isLongText ? 'Ctrl+Enter to save, Esc to cancel' : 'Enter to save, Esc to cancel'}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-sm text-gray-700 bg-gray-50 rounded p-3 border">
+                            {currentValue}
+                          </div>
+                        )}
                       </div>
-                      <p className="text-sm text-gray-700">{field.value}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
