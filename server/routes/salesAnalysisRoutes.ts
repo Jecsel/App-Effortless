@@ -48,7 +48,7 @@ router.post('/meetings/:id/analyze', requireAuth, async (req, res) => {
     if (!analysis) {
 
       return res.status(400).json({ 
-        message: 'Unable to analyze meeting. Meeting may not be a TradieVA Strategy Session or may not have a transcript.' 
+        message: 'Unable to analyze meeting. Meeting may not be a TradieVA meeting or may not have a transcript.' 
       });
     }
 

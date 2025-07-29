@@ -204,9 +204,16 @@ Please return your analysis in the following JSON structure:
 
       const meetingData = meeting[0];
       
-      // Check if this is a TradieVA Strategy Session
-      if (!meetingData.title.toLowerCase().includes('tradieva strategy session')) {
-        console.log(`Meeting ${meetingId} is not a TradieVA Strategy Session`);
+      // Check if this is a TradieVA meeting (Strategy Session, Kick-off, Follow-up, etc.)
+      const titleLower = meetingData.title.toLowerCase();
+      const isTradieVAMeeting = titleLower.includes('tradieva') || 
+                               titleLower.includes('tradiev') ||
+                               titleLower.includes('strategy session') ||
+                               titleLower.includes('kick-off') ||
+                               titleLower.includes('follow-up');
+      
+      if (!isTradieVAMeeting) {
+        console.log(`Meeting ${meetingId} is not a TradieVA meeting`);
         return null;
       }
 
