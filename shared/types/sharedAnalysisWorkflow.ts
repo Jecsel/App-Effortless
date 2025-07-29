@@ -1,0 +1,156 @@
+// Types for the new 6-step shared analysis workflow
+import { z } from 'zod';
+
+// Step completion tracking
+export interface StepProgress {
+  stepNumber: number;
+  isComplete: boolean;
+  isValid: boolean;
+  completedAt?: string;
+  fieldsCount: number;
+  requiredFieldsCount: number;
+}
+
+// Workflow state management
+export interface WorkflowState {
+  currentStep: number;
+  totalSteps: number;
+  canProceed: boolean;
+  canGoBack: boolean;
+  progress: StepProgress[];
+  lastSavedAt?: string;
+  sessionId: string;
+}
+
+// Step 1: Personal Profile Data
+export const personalProfileSchema = z.object({
+  fullName: z.string().min(2, "Full name is required"),
+  email: z.string().email("Valid email is required"),
+  mobile: z.string().min(10, "Valid mobile number is required"),
+  birthday: z.string().optional(),
+  passions: z.string().optional(),
+  personality: z.string().optional(),
+  techComfortLevel: z.enum(['beginner', 'intermediate', 'advanced', 'expert']).optional(),
+  freeTimeActivities: z.string().optional(),
+  currentReading: z.string().optional(),
+});
+
+export type PersonalProfile = z.infer<typeof personalProfileSchema>;
+
+// Step 2: Business Core Fields
+export const businessCoreSchema = z.object({
+  website: z.string().url().optional(),
+  socialPages: z.array(z.string()).optional(),
+  industryType: z.string().optional(),
+  businessDescription: z.string().optional(),
+  primaryClientTypes: z.array(z.string()).optional(),
+  coreCompanyValues: z.array(z.string()).optional(),
+  businessRunningLength: z.string().optional(),
+  currentSoftwareTools: z.array(z.string()).optional(),
+});
+
+export type BusinessCore = z.infer<typeof businessCoreSchema>;
+
+// Step 3: Operational Insights
+export const operationalInsightsSchema = z.object({
+  currentChallenges: z.array(z.string()).optional(),
+  busyImpact: z.object({
+    quoteResponseTimes: z.string().optional(),
+    jobUpdateFrequency: z.string().optional(),
+    customerCommunication: z.string().optional(),
+  }).optional(),
+  timeAllocation: z.object({
+    adminWork: z.number().min(0).max(100).optional(),
+    clientWork: z.number().min(0).max(100).optional(),
+    businessDevelopment: z.number().min(0).max(100).optional(),
+    other: z.number().min(0).max(100).optional(),
+  }).optional(),
+  teamStructure: z.object({
+    totalEmployees: z.number().optional(),
+    roles: z.array(z.string()).optional(),
+    contractors: z.number().optional(),
+  }).optional(),
+  goals12Months: z.array(z.string()).optional(),
+});
+
+export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
+
+// Step 4: Role Objectives & Tasks
+export const roleObjectivesSchema = z.object({
+  coreObjectives: z.array(z.string()).optional(),
+  keyTasks: z.array(z.object({
+    title: z.string(),
+    description: z.string(),
+    priority: z.enum(['high', 'medium', 'low']),
+    estimatedHours: z.number().optional(),
+  })).optional(),
+});
+
+export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
+
+// Complete workflow data
+export const sharedAnalysisWorkflowSchema = z.object({
+  step1: personalProfileSchema,
+  step2: businessCoreSchema,
+  step3: operationalInsightsSchema,
+  step4: roleObjectivesSchema,
+  metadata: z.object({
+    startedAt: z.string(),
+    lastModifiedAt: z.string(),
+    completedAt: z.string().optional(),
+    aiConfidenceScores: z.record(z.number()).optional(),
+    userEditCounts: z.record(z.number()).optional(),
+    totalCompletionTime: z.number().optional(), // milliseconds
+  }),
+});
+
+export type SharedAnalysisWorkflowData = z.infer<typeof sharedAnalysisWorkflowSchema>;
+
+// AI Analysis context for each step
+export interface AIAnalysisContext {
+  meetingTranscript: string;
+  participantEmails: string[];
+  meetingDuration: number;
+  previousStepData?: any;
+  confidenceThreshold: number;
+}
+
+// AI field extraction result
+export interface AIFieldResult {
+  field: string;
+  value: any;
+  confidence: number;
+  source: 'transcript' | 'meeting_data' | 'inferred';
+  reasoning?: string;
+}
+
+// Autosave configuration
+export interface AutosaveConfig {
+  enabled: boolean;
+  debounceMs: number;
+  maxRetries: number;
+  conflictResolution: 'user_wins' | 'merge' | 'server_wins';
+}
+
+// Error types
+export class WorkflowValidationError extends Error {
+  constructor(
+    public step: number,
+    public field: string,
+    public reason: string
+  ) {
+    super(`Step ${step} validation failed for field '${field}': ${reason}`);
+    this.name = 'WorkflowValidationError';
+  }
+}
+
+export class StepTransitionError extends Error {
+  constructor(
+    public fromStep: number,
+    public toStep: number,
+    public reason: string
+  ) {
+    super(`Cannot transition from step ${fromStep} to ${toStep}: ${reason}`);
+    this.name = 'StepTransitionError';
+  }
+}

@@ -98,6 +98,91 @@ export const analysisFeedback = pgTable("analysis_feedback", {
   sessionId: text("session_id"), // Optional session tracking
 });
 
+// New 6-step shared analysis workflow submissions
+export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workflow_submissions", {
+  id: serial("id").primaryKey(),
+  shareToken: text("share_token").notNull(), // Links to analysis_share_links
+  meetingId: integer("meeting_id").notNull(),
+  currentStep: integer("current_step").notNull().default(1),
+  
+  // Step 1: Personal Profile
+  fullName: text("full_name"),
+  email: text("email"),
+  mobile: text("mobile"),
+  birthday: text("birthday"),
+  passions: text("passions"),
+  personality: text("personality"),
+  techComfortLevel: text("tech_comfort_level"), // 'beginner', 'intermediate', 'advanced', 'expert'
+  freeTimeActivities: text("free_time_activities"),
+  currentReading: text("current_reading"),
+  
+  // Step 2: Business Core
+  website: text("website"),
+  socialPages: json("social_pages").$type<string[]>(),
+  industryType: text("industry_type"),
+  businessDescription: text("business_description"),
+  primaryClientTypes: json("primary_client_types").$type<string[]>(),
+  coreCompanyValues: json("core_company_values").$type<string[]>(),
+  businessRunningLength: text("business_running_length"),
+  currentSoftwareTools: json("current_software_tools").$type<string[]>(),
+  
+  // Step 3: Operational Insights
+  currentChallenges: json("current_challenges").$type<string[]>(),
+  busyImpactData: json("busy_impact_data").$type<{
+    quoteResponseTimes?: string;
+    jobUpdateFrequency?: string;
+    customerCommunication?: string;
+  }>(),
+  timeAllocationData: json("time_allocation_data").$type<{
+    adminWork?: number;
+    clientWork?: number;
+    businessDevelopment?: number;
+    other?: number;
+  }>(),
+  teamStructureData: json("team_structure_data").$type<{
+    totalEmployees?: number;
+    roles?: string[];
+    contractors?: number;
+  }>(),
+  goals12Months: json("goals_12_months").$type<string[]>(),
+  
+  // Step 4: Role Objectives & Tasks
+  coreObjectives: json("core_objectives").$type<string[]>(),
+  keyTasks: json("key_tasks").$type<Array<{
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    estimatedHours?: number;
+  }>>(),
+  
+  // Workflow metadata
+  stepCompletionStatus: json("step_completion_status").$type<{
+    step1: boolean;
+    step2: boolean;
+    step3: boolean;
+    step4: boolean;
+    step5: boolean;
+    step6: boolean;
+  }>().default({
+    step1: false,
+    step2: false,
+    step3: false,
+    step4: false,
+    step5: false,
+    step6: false,
+  }),
+  aiConfidenceScores: json("ai_confidence_scores").$type<Record<string, number>>(),
+  userEditCounts: json("user_edit_counts").$type<Record<string, number>>(),
+  totalCompletionTimeMs: integer("total_completion_time_ms"),
+  
+  // Timestamps
+  startedAt: timestamp("started_at").defaultNow(),
+  lastModifiedAt: timestamp("last_modified_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  isCompleted: boolean("is_completed").default(false),
+  sessionId: text("session_id"), // For tracking user sessions
+});
+
 export const salesAnalyses = pgTable("sales_analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -280,6 +365,45 @@ export const insertSalesAnalysisSchema = createInsertSchema(salesAnalyses).pick(
   missingInformation: true,
 });
 
+// Insert schema for shared analysis workflow submissions
+export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(sharedAnalysisWorkflowSubmissions).pick({
+  shareToken: true,
+  meetingId: true,
+  currentStep: true,
+  fullName: true,
+  email: true,
+  mobile: true,
+  birthday: true,
+  passions: true,
+  personality: true,
+  techComfortLevel: true,
+  freeTimeActivities: true,
+  currentReading: true,
+  website: true,
+  socialPages: true,
+  industryType: true,
+  businessDescription: true,
+  primaryClientTypes: true,
+  coreCompanyValues: true,
+  businessRunningLength: true,
+  currentSoftwareTools: true,
+  currentChallenges: true,
+  busyImpactData: true,
+  timeAllocationData: true,
+  teamStructureData: true,
+  goals12Months: true,
+  coreObjectives: true,
+  keyTasks: true,
+  stepCompletionStatus: true,
+  aiConfidenceScores: true,
+  userEditCounts: true,
+  totalCompletionTimeMs: true,
+  sessionId: true,
+});
+
+export type InsertSharedAnalysisWorkflowSubmission = typeof sharedAnalysisWorkflowSubmissions.$inferInsert;
+export type SelectSharedAnalysisWorkflowSubmission = typeof sharedAnalysisWorkflowSubmissions.$inferSelect;
+
 // Contact Form Submissions Table
 export const contactFormSubmissions = pgTable('contact_form_submissions', {
   id: serial('id').primaryKey(),
@@ -361,6 +485,18 @@ export const contactFormSubmissionsRelations = relations(contactFormSubmissions,
   ghlContact: one(ghlContacts, {
     fields: [contactFormSubmissions.ghlContactId],
     references: [ghlContacts.ghlContactId],
+  }),
+}));
+
+// Relations for shared analysis workflow submissions
+export const sharedAnalysisWorkflowSubmissionsRelations = relations(sharedAnalysisWorkflowSubmissions, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [sharedAnalysisWorkflowSubmissions.meetingId],
+    references: [meetings.id],
+  }),
+  shareLink: one(analysisShareLinks, {
+    fields: [sharedAnalysisWorkflowSubmissions.shareToken],
+    references: [analysisShareLinks.shareToken],
   }),
 }));
 

@@ -926,6 +926,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
   app.use('/api/industry-detection', industryDetectionRoutes);
   
+  // New 6-step shared analysis workflow routes
+  const sharedAnalysisWorkflowRoutes = await import('./routes/sharedAnalysisWorkflowRoutes');
+  app.use('/api/shared-workflow', sharedAnalysisWorkflowRoutes.default);
+  
   // Smart field extraction routes
   const smartFieldRoutes = await import('./routes/smartFieldRoutes');
   app.use('/api/smart-fields', smartFieldRoutes.default);

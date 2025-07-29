@@ -1,0 +1,518 @@
+// API routes for the new 6-step shared analysis workflow
+import { Router } from 'express';
+import { z } from 'zod';
+import { eq } from 'drizzle-orm';
+import { db } from '../db';
+import { 
+  sharedAnalysisWorkflowSubmissions, 
+  analysisShareLinks, 
+  meetings, 
+  transcripts 
+} from '../../shared/schema';
+import { WorkflowStepManager } from '../services/workflowStepManager';
+import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
+import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
+import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import {
+  personalProfileSchema,
+  businessCoreSchema,
+  operationalInsightsSchema,
+  roleObjectivesSchema,
+  WorkflowValidationError,
+  StepTransitionError
+} from '../../shared/types/sharedAnalysisWorkflow';
+
+const router = Router();
+
+// Initialize workflow for a shared analysis token
+router.post('/:token/initialize', async (req, res) => {
+  try {
+    const { token } = req.params;
+    SharedAnalysisLogger.info('Initializing workflow', { token });
+
+    // Verify the share link exists and is valid
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const link = shareLink[0];
+    
+    // Check if link has expired
+    if (link.expiresAt && new Date() > link.expiresAt) {
+      return res.status(410).json({
+        success: false,
+        message: 'Share link has expired'
+      });
+    }
+
+    // Initialize the workflow
+    const workflowState = await WorkflowStepManager.initializeWorkflow(token, link.meetingId);
+
+    SharedAnalysisLogger.info('Workflow initialized successfully', { 
+      token, 
+      meetingId: link.meetingId,
+      currentStep: workflowState.currentStep 
+    });
+
+    res.json({
+      success: true,
+      workflowState,
+      meetingId: link.meetingId
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to initialize workflow', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to initialize workflow'
+    });
+  }
+});
+
+// Get current workflow state
+router.get('/:token/state', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    const workflowState = await WorkflowStepManager.getWorkflowState(token);
+    if (!workflowState) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      workflowState
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get workflow state', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get workflow state'
+    });
+  }
+});
+
+// Transition to a specific step
+router.post('/:token/step/:stepNumber', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    const workflowState = await WorkflowStepManager.transitionToStep(token, step);
+    
+    SharedAnalysisLogger.stepTransition(workflowState.currentStep, step, { token });
+
+    res.json({
+      success: true,
+      workflowState
+    });
+
+  } catch (error) {
+    if (error instanceof StepTransitionError) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    SharedAnalysisLogger.error('Failed to transition step', error, { 
+      token: req.params.token,
+      targetStep: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to transition to step'
+    });
+  }
+});
+
+// Autosave step data
+router.patch('/:token/step/:stepNumber', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    const stepData = req.body;
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    // Validate step data based on step number
+    let validationSchema;
+    switch (step) {
+      case 1:
+        validationSchema = personalProfileSchema.partial();
+        break;
+      case 2:
+        validationSchema = businessCoreSchema.partial();
+        break;
+      case 3:
+        validationSchema = operationalInsightsSchema.partial();
+        break;
+      case 4:
+        validationSchema = roleObjectivesSchema.partial();
+        break;
+      default:
+        return res.status(400).json({
+          success: false,
+          message: 'Step validation not implemented'
+        });
+    }
+
+    // Validate the data
+    const validationResult = validationSchema.safeParse(stepData);
+    if (!validationResult.success) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed',
+        errors: validationResult.error.errors
+      });
+    }
+
+    // Autosave the data
+    await WorkflowStepManager.autosaveStepData(token, step, stepData);
+
+    SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
+
+    res.json({
+      success: true,
+      message: 'Data saved successfully'
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to autosave step data', error, { 
+      token: req.params.token,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to save step data'
+    });
+  }
+});
+
+// AI analysis for specific step
+router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'AI analysis only available for steps 1-4'
+      });
+    }
+
+    // Get the meeting and transcript data
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meeting = await db
+      .select()
+      .from(meetings)
+      .where(eq(meetings.id, shareLink[0].meetingId))
+      .limit(1);
+
+    if (meeting.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meeting[0].id))
+      .limit(1);
+
+    if (transcript.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transcript not found'
+      });
+    }
+
+    // Build AI analysis context
+    const context = {
+      meetingTranscript: transcript[0].rawText,
+      participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
+      meetingDuration: meeting[0].duration,
+      confidenceThreshold: 0.7
+    };
+
+    // Get previous step data if needed
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    let analysisResult;
+    
+    // Perform AI analysis based on step
+    if (step === 1) {
+      analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+    } else if (step === 2) {
+      const personalProfile = submission.length > 0 ? {
+        fullName: submission[0].fullName || undefined,
+        email: submission[0].email || undefined,
+        mobile: submission[0].mobile || undefined,
+        passions: submission[0].passions || undefined,
+        personality: submission[0].personality || undefined,
+        techComfortLevel: submission[0].techComfortLevel as any,
+        freeTimeActivities: submission[0].freeTimeActivities || undefined,
+        currentReading: submission[0].currentReading || undefined,
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
+    } else if (step === 3) {
+      const previousData = submission.length > 0 ? {
+        personalProfile: {
+          fullName: submission[0].fullName || undefined,
+          email: submission[0].email || undefined,
+          mobile: submission[0].mobile || undefined,
+          passions: submission[0].passions || undefined,
+          personality: submission[0].personality || undefined,
+        },
+        businessCore: {
+          website: submission[0].website || undefined,
+          industryType: submission[0].industryType || undefined,
+          businessDescription: submission[0].businessDescription || undefined,
+        }
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeOperationalInsights(context, previousData);
+    } else if (step === 4) {
+      const allPreviousData = submission.length > 0 ? {
+        personalProfile: {
+          fullName: submission[0].fullName || undefined,
+          passions: submission[0].passions || undefined,
+          personality: submission[0].personality || undefined,
+        },
+        businessCore: {
+          industryType: submission[0].industryType || undefined,
+          businessDescription: submission[0].businessDescription || undefined,
+        },
+        operationalInsights: {
+          currentChallenges: submission[0].currentChallenges || undefined,
+          goals12Months: submission[0].goals12Months || undefined,
+        }
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(context, allPreviousData);
+    }
+
+    SharedAnalysisLogger.aiAnalysis(step, Date.now(), 0.8, { 
+      token,
+      fieldsAnalyzed: Object.keys(analysisResult || {}).length 
+    });
+
+    res.json({
+      success: true,
+      analysisResult,
+      step
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('AI analysis failed', error, { 
+      token: req.params.token,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'AI analysis failed'
+    });
+  }
+});
+
+// Mark step as complete
+router.post('/:token/step/:stepNumber/complete', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    await WorkflowStepManager.markStepComplete(token, step);
+
+    SharedAnalysisLogger.info(`Step ${step} marked complete`, { token });
+
+    res.json({
+      success: true,
+      message: `Step ${step} completed successfully`
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to mark step complete', error, { 
+      token: req.params.token,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to mark step complete'
+    });
+  }
+});
+
+// Get submission data for a specific step
+router.get('/:token/step/:stepNumber/data', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const data = submission[0];
+    let stepData = {};
+
+    // Return data specific to the requested step
+    if (step === 1) {
+      stepData = {
+        fullName: data.fullName,
+        email: data.email,
+        mobile: data.mobile,
+        birthday: data.birthday,
+        passions: data.passions,
+        personality: data.personality,
+        techComfortLevel: data.techComfortLevel,
+        freeTimeActivities: data.freeTimeActivities,
+        currentReading: data.currentReading,
+      };
+    } else if (step === 2) {
+      stepData = {
+        website: data.website,
+        socialPages: data.socialPages,
+        industryType: data.industryType,
+        businessDescription: data.businessDescription,
+        primaryClientTypes: data.primaryClientTypes,
+        coreCompanyValues: data.coreCompanyValues,
+        businessRunningLength: data.businessRunningLength,
+        currentSoftwareTools: data.currentSoftwareTools,
+      };
+    } else if (step === 3) {
+      stepData = {
+        currentChallenges: data.currentChallenges,
+        busyImpact: data.busyImpactData,
+        timeAllocation: data.timeAllocationData,
+        teamStructure: data.teamStructureData,
+        goals12Months: data.goals12Months,
+      };
+    } else if (step === 4) {
+      stepData = {
+        coreObjectives: data.coreObjectives,
+        keyTasks: data.keyTasks,
+      };
+    }
+
+    res.json({
+      success: true,
+      stepData,
+      step,
+      isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get step data', error, { 
+      token: req.params.token,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get step data'
+    });
+  }
+});
+
+// Complete the entire workflow
+router.post('/:token/complete', async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    // Mark submission as completed
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({ 
+        isCompleted: true,
+        completedAt: new Date(),
+        lastModifiedAt: new Date(),
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+    SharedAnalysisLogger.info('Workflow completed successfully', { token });
+
+    res.json({
+      success: true,
+      message: 'Workflow completed successfully'
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to complete workflow', error, { token: req.params.token });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to complete workflow'
+    });
+  }
+});
+
+export default router;

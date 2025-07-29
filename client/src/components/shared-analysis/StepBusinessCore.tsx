@@ -1,0 +1,447 @@
+// Step 2: Business Core component for 6-step shared analysis workflow
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
+import { businessCoreSchema, BusinessCore } from '../../../../shared/types/sharedAnalysisWorkflow';
+
+interface StepBusinessCoreProps {
+  shareToken: string;
+  initialData?: Partial<BusinessCore>;
+  onDataChange: (data: Partial<BusinessCore>) => void;
+  onNext: () => void;
+  onBack: () => void;
+  onAiAnalyze?: () => void;
+  isLoading?: boolean;
+  aiSuggestions?: Partial<BusinessCore>;
+}
+
+export function StepBusinessCore({
+  shareToken,
+  initialData,
+  onDataChange,
+  onNext,
+  onBack,
+  onAiAnalyze,
+  isLoading = false,
+  aiSuggestions
+}: StepBusinessCoreProps) {
+  const [socialPages, setSocialPages] = useState<string[]>(initialData?.socialPages || []);
+  const [primaryClientTypes, setPrimaryClientTypes] = useState<string[]>(initialData?.primaryClientTypes || []);
+  const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
+  const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
+
+  const form = useForm<BusinessCore>({
+    resolver: zodResolver(businessCoreSchema),
+    defaultValues: {
+      website: initialData?.website || '',
+      socialPages: initialData?.socialPages || [],
+      industryType: initialData?.industryType || '',
+      businessDescription: initialData?.businessDescription || '',
+      primaryClientTypes: initialData?.primaryClientTypes || [],
+      coreCompanyValues: initialData?.coreCompanyValues || [],
+      businessRunningLength: initialData?.businessRunningLength || '',
+      currentSoftwareTools: initialData?.currentSoftwareTools || [],
+    },
+  });
+
+  // Watch for form changes and auto-save
+  const watchedData = form.watch();
+  useEffect(() => {
+    const formData = {
+      ...watchedData,
+      socialPages,
+      primaryClientTypes,
+      coreCompanyValues,
+      currentSoftwareTools
+    };
+    
+    const validData = businessCoreSchema.partial().safeParse(formData);
+    if (validData.success) {
+      onDataChange(validData.data);
+    }
+  }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, onDataChange]);
+
+  // Apply AI suggestions when available
+  useEffect(() => {
+    if (aiSuggestions) {
+      Object.entries(aiSuggestions).forEach(([key, value]) => {
+        if (value) {
+          if (key === 'socialPages' && Array.isArray(value)) {
+            setSocialPages(value);
+          } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
+            setPrimaryClientTypes(value);
+          } else if (key === 'coreCompanyValues' && Array.isArray(value)) {
+            setCoreCompanyValues(value);
+          } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
+            setCurrentSoftwareTools(value);
+          } else if (typeof value === 'string') {
+            const currentValue = form.getValues(key as keyof BusinessCore);
+            if (!currentValue) {
+              form.setValue(key as keyof BusinessCore, value as any);
+            }
+          }
+        }
+      });
+    }
+  }, [aiSuggestions, form]);
+
+  const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
+    if (item.trim() && !list.includes(item.trim())) {
+      setList([...list, item.trim()]);
+    }
+  };
+
+  const removeListItem = (list: string[], setList: (items: string[]) => void, index: number) => {
+    setList(list.filter((_, i) => i !== index));
+  };
+
+  const handleAiAnalyze = () => {
+    if (onAiAnalyze) {
+      onAiAnalyze();
+    }
+  };
+
+  const onSubmit = (data: BusinessCore) => {
+    const completeData = {
+      ...data,
+      socialPages,
+      primaryClientTypes,
+      coreCompanyValues,
+      currentSoftwareTools
+    };
+    onDataChange(completeData);
+    onNext();
+  };
+
+  const isFormValid = form.watch('industryType');
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div className="text-center space-y-2">
+        <h2 className="text-2xl font-bold text-gray-900">Business Overview</h2>
+        <p className="text-gray-600">
+          Tell us about your business structure, industry, and core operations.
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Building className="w-5 h-5" />
+                Business Information
+              </CardTitle>
+              <CardDescription>Core business details and industry information</CardDescription>
+            </div>
+            {onAiAnalyze && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAiAnalyze}
+                disabled={isLoading}
+                className="flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                AI Analyze
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              {/* Core Business Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="website"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        <Globe className="w-4 h-4" />
+                        Website URL
+                      </FormLabel>
+                      <FormControl>
+                        <Input placeholder="https://yourwebsite.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="industryType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2">
+                        Industry Type
+                        <Badge variant="destructive" className="text-xs">Required</Badge>
+                      </FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g., Construction, Plumbing, Marketing" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="businessDescription"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Business Description</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Briefly describe what your business does, your services, and what makes you unique..."
+                        className="min-h-[100px]"
+                        {...field} 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="businessRunningLength"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>How Long Has Your Business Been Running?</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., 5 years, Since 2019, 18 months" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Dynamic List Fields */}
+              <div className="space-y-6 border-t pt-6">
+                <h4 className="font-medium text-gray-900 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-blue-600" />
+                  Business Details
+                </h4>
+
+                {/* Primary Client Types */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Primary Client Types
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Add client type (e.g., Homeowners, Small businesses)"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addListItem(primaryClientTypes, setPrimaryClientTypes, e.currentTarget.value);
+                            e.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm"
+                        onClick={(e) => {
+                          const input = e.currentTarget.parentElement?.querySelector('input');
+                          if (input) {
+                            addListItem(primaryClientTypes, setPrimaryClientTypes, input.value);
+                            input.value = '';
+                          }
+                        }}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {primaryClientTypes.map((client, index) => (
+                        <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                          {client}
+                          <X 
+                            className="w-3 h-3 cursor-pointer" 
+                            onClick={() => removeListItem(primaryClientTypes, setPrimaryClientTypes, index)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Core Company Values */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Core Company Values
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Add company value (e.g., Quality craftsmanship, Customer first)"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addListItem(coreCompanyValues, setCoreCompanyValues, e.currentTarget.value);
+                            e.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm"
+                        onClick={(e) => {
+                          const input = e.currentTarget.parentElement?.querySelector('input');
+                          if (input) {
+                            addListItem(coreCompanyValues, setCoreCompanyValues, input.value);
+                            input.value = '';
+                          }
+                        }}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {coreCompanyValues.map((value, index) => (
+                        <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                          {value}
+                          <X 
+                            className="w-3 h-3 cursor-pointer" 
+                            onClick={() => removeListItem(coreCompanyValues, setCoreCompanyValues, index)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Current Software Tools */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Current Software Tools & Systems
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Add software/tool (e.g., QuickBooks, Xero, HubSpot)"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addListItem(currentSoftwareTools, setCurrentSoftwareTools, e.currentTarget.value);
+                            e.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm"
+                        onClick={(e) => {
+                          const input = e.currentTarget.parentElement?.querySelector('input');
+                          if (input) {
+                            addListItem(currentSoftwareTools, setCurrentSoftwareTools, input.value);
+                            input.value = '';
+                          }
+                        }}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {currentSoftwareTools.map((tool, index) => (
+                        <Badge key={index} variant="secondary" className="flex items-center gap-1">
+                          {tool}
+                          <X 
+                            className="w-3 h-3 cursor-pointer" 
+                            onClick={() => removeListItem(currentSoftwareTools, setCurrentSoftwareTools, index)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Social Pages */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Social Media Pages (Optional)
+                  </label>
+                  <div className="space-y-2">
+                    <div className="flex gap-2">
+                      <Input 
+                        placeholder="Add social media URL (e.g., LinkedIn, Facebook page)"
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            addListItem(socialPages, setSocialPages, e.currentTarget.value);
+                            e.currentTarget.value = '';
+                          }
+                        }}
+                      />
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="sm"
+                        onClick={(e) => {
+                          const input = e.currentTarget.parentElement?.querySelector('input');
+                          if (input) {
+                            addListItem(socialPages, setSocialPages, input.value);
+                            input.value = '';
+                          }
+                        }}
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {socialPages.map((page, index) => (
+                        <Badge key={index} variant="outline" className="flex items-center gap-1">
+                          {page.length > 30 ? `${page.substring(0, 30)}...` : page}
+                          <X 
+                            className="w-3 h-3 cursor-pointer" 
+                            onClick={() => removeListItem(socialPages, setSocialPages, index)}
+                          />
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Navigation */}
+              <div className="flex justify-between pt-6 border-t">
+                <Button variant="outline" onClick={onBack}>
+                  Back to Personal Profile
+                </Button>
+                
+                <Button 
+                  type="submit" 
+                  disabled={!isFormValid}
+                  className="px-8"
+                >
+                  Continue to Operations
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

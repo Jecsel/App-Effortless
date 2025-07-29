@@ -1,0 +1,264 @@
+// Main 6-step shared analysis workflow component
+import { useEffect, useState } from 'react';
+import { useParams } from 'wouter';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
+import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
+import { StepProgressIndicator } from './StepProgressIndicator';
+import { StepPersonalProfile } from './StepPersonalProfile';
+import { StepBusinessCore } from './StepBusinessCore';
+import { StepOperationalInsights } from './StepOperationalInsights';
+import { StepRoleObjectives } from './StepRoleObjectives';
+import { StepSummaryReview } from './StepSummaryReview';
+import { StepThankYou } from './StepThankYou';
+
+interface SharedAnalysisWorkflowProps {
+  shareToken: string;
+}
+
+export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowProps) {
+  const [currentStepData, setCurrentStepData] = useState<any>({});
+  
+  const {
+    workflowState,
+    workflowData,
+    isInitialized,
+    isInitializing,
+    isStateLoading,
+    isTransitioning,
+    isAnalyzing,
+    updateStepData,
+    getStepData,
+    goToStep,
+    nextStep,
+    previousStep,
+    analyzeStep,
+    aiAnalysisResult,
+    completeWorkflow,
+    isCompleting,
+    error
+  } = useSharedWorkflow({ shareToken });
+
+  // Load step data when step changes
+  useEffect(() => {
+    if (workflowState?.currentStep && isInitialized) {
+      const loadStepData = async () => {
+        const data = await getStepData(workflowState.currentStep);
+        if (data) {
+          setCurrentStepData(data);
+        }
+      };
+      loadStepData();
+    }
+  }, [workflowState?.currentStep, isInitialized, getStepData]);
+
+  // Handle step data changes
+  const handleStepDataChange = (stepNumber: number, data: any) => {
+    setCurrentStepData(data);
+    updateStepData(stepNumber, data);
+  };
+
+  // Handle AI analysis
+  const handleAiAnalyze = (stepNumber: number) => {
+    analyzeStep(stepNumber);
+  };
+
+  if (!shareToken) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Invalid share link. Please check the URL and try again.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (isInitializing) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Card>
+          <CardContent className="flex items-center justify-center py-8">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+              <h3 className="text-lg font-medium">Initializing Analysis Workflow</h3>
+              <p className="text-gray-600">Setting up your personalized analysis experience...</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            {error.message || 'An error occurred while loading the workflow.'}
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (!workflowState) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Card>
+          <CardContent className="flex items-center justify-center py-8">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+              <h3 className="text-lg font-medium">Loading Workflow</h3>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const currentStep = workflowState.currentStep;
+
+  const renderCurrentStep = () => {
+    const commonProps = {
+      shareToken,
+      onNext: nextStep,
+      onBack: previousStep,
+      isLoading: isAnalyzing,
+      aiSuggestions: aiAnalysisResult?.analysisResult,
+    };
+
+    switch (currentStep) {
+      case 1:
+        return (
+          <StepPersonalProfile
+            {...commonProps}
+            initialData={currentStepData}
+            onDataChange={(data) => handleStepDataChange(1, data)}
+            onAiAnalyze={() => handleAiAnalyze(1)}
+          />
+        );
+      
+      case 2:
+        return (
+          <StepBusinessCore
+            {...commonProps}
+            initialData={currentStepData}
+            onDataChange={(data) => handleStepDataChange(2, data)}
+            onAiAnalyze={() => handleAiAnalyze(2)}
+          />
+        );
+      
+      case 3:
+        return (
+          <StepOperationalInsights
+            {...commonProps}
+            initialData={currentStepData}
+            onDataChange={(data) => handleStepDataChange(3, data)}
+            onAiAnalyze={() => handleAiAnalyze(3)}
+          />
+        );
+      
+      case 4:
+        return (
+          <StepRoleObjectives
+            {...commonProps}
+            initialData={currentStepData}
+            onDataChange={(data) => handleStepDataChange(4, data)}
+            onAiAnalyze={() => handleAiAnalyze(4)}
+          />
+        );
+      
+      case 5:
+        return (
+          <StepSummaryReview
+            {...commonProps}
+            workflowData={workflowData}
+            onDataChange={(data) => handleStepDataChange(5, data)}
+          />
+        );
+      
+      case 6:
+        return (
+          <StepThankYou
+            {...commonProps}
+            workflowData={workflowData}
+            onComplete={() => completeWorkflow()}
+            isCompleting={isCompleting}
+          />
+        );
+      
+      default:
+        return (
+          <div className="text-center py-8">
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Step {currentStep} is not yet implemented.
+              </AlertDescription>
+            </Alert>
+          </div>
+        );
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header with Progress */}
+      <div className="bg-white shadow-sm">
+        <div className="max-w-6xl mx-auto py-4">
+          <StepProgressIndicator 
+            workflowState={workflowState}
+            onStepClick={(stepNumber) => {
+              if (stepNumber <= currentStep || workflowState.progress[stepNumber - 1]?.isComplete) {
+                goToStep(stepNumber);
+              }
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-6xl mx-auto py-8">
+        {isStateLoading || isTransitioning ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+              <p className="text-gray-600">
+                {isTransitioning ? 'Navigating to step...' : 'Loading step data...'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          renderCurrentStep()
+        )}
+      </div>
+
+      {/* Footer */}
+      <div className="bg-white border-t mt-12">
+        <div className="max-w-6xl mx-auto py-6 px-4">
+          <div className="flex items-center justify-between text-sm text-gray-500">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-green-600" />
+              <span>Progress automatically saved</span>
+            </div>
+            
+            <div className="flex items-center gap-4">
+              <span>Step {currentStep} of {workflowState.totalSteps}</span>
+              {workflowState.lastSavedAt && (
+                <span>
+                  Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

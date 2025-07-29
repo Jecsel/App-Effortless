@@ -1,0 +1,388 @@
+// Step 4: Role Objectives component for 6-step shared analysis workflow
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock } from 'lucide-react';
+import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
+
+interface StepRoleObjectivesProps {
+  shareToken: string;
+  initialData?: Partial<RoleObjectives>;
+  onDataChange: (data: Partial<RoleObjectives>) => void;
+  onNext: () => void;
+  onBack: () => void;
+  onAiAnalyze?: () => void;
+  isLoading?: boolean;
+  aiSuggestions?: Partial<RoleObjectives>;
+}
+
+export function StepRoleObjectives({
+  shareToken,
+  initialData,
+  onDataChange,
+  onNext,
+  onBack,
+  onAiAnalyze,
+  isLoading = false,
+  aiSuggestions
+}: StepRoleObjectivesProps) {
+  const [coreObjectives, setCoreObjectives] = useState<string[]>(initialData?.coreObjectives || []);
+  const [keyTasks, setKeyTasks] = useState<Array<{
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    estimatedHours?: number;
+  }>>(initialData?.keyTasks || []);
+
+  const form = useForm<RoleObjectives>({
+    resolver: zodResolver(roleObjectivesSchema),
+    defaultValues: {
+      coreObjectives: initialData?.coreObjectives || [],
+      keyTasks: initialData?.keyTasks || [],
+    },
+  });
+
+  // Watch for form changes and auto-save
+  useEffect(() => {
+    const formData = {
+      coreObjectives,
+      keyTasks,
+    };
+    
+    const validData = roleObjectivesSchema.partial().safeParse(formData);
+    if (validData.success) {
+      onDataChange(validData.data);
+    }
+  }, [coreObjectives, keyTasks, onDataChange]);
+
+  // Apply AI suggestions when available
+  useEffect(() => {
+    if (aiSuggestions) {
+      if (aiSuggestions.coreObjectives) {
+        setCoreObjectives(aiSuggestions.coreObjectives);
+      }
+      if (aiSuggestions.keyTasks) {
+        setKeyTasks(aiSuggestions.keyTasks);
+      }
+    }
+  }, [aiSuggestions]);
+
+  const addObjective = (objective: string) => {
+    if (objective.trim() && !coreObjectives.includes(objective.trim())) {
+      setCoreObjectives([...coreObjectives, objective.trim()]);
+    }
+  };
+
+  const removeObjective = (index: number) => {
+    setCoreObjectives(coreObjectives.filter((_, i) => i !== index));
+  };
+
+  const addTask = (task: {
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    estimatedHours?: number;
+  }) => {
+    if (task.title.trim() && task.description.trim()) {
+      setKeyTasks([...keyTasks, task]);
+    }
+  };
+
+  const removeTask = (index: number) => {
+    setKeyTasks(keyTasks.filter((_, i) => i !== index));
+  };
+
+  const updateTask = (index: number, updatedTask: any) => {
+    const newTasks = [...keyTasks];
+    newTasks[index] = { ...newTasks[index], ...updatedTask };
+    setKeyTasks(newTasks);
+  };
+
+  const handleAiAnalyze = () => {
+    if (onAiAnalyze) {
+      onAiAnalyze();
+    }
+  };
+
+  const onSubmit = () => {
+    const completeData = {
+      coreObjectives,
+      keyTasks,
+    };
+    onDataChange(completeData);
+    onNext();
+  };
+
+  const isFormValid = coreObjectives.length > 0;
+
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'bg-red-100 text-red-800 border-red-200';
+      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'low': return 'bg-green-100 text-green-800 border-green-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <div className="text-center space-y-2">
+        <h2 className="text-2xl font-bold text-gray-900">Role Objectives & Tasks</h2>
+        <p className="text-gray-600">
+          Based on your analysis, let's define clear objectives and actionable tasks for your role.
+        </p>
+      </div>
+
+      {/* Core Objectives */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="w-5 h-5" />
+                Core Role Objectives
+              </CardTitle>
+              <CardDescription>
+                What are the main objectives you need to achieve in your role?
+              </CardDescription>
+            </div>
+            {onAiAnalyze && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAiAnalyze}
+                disabled={isLoading}
+                className="flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )}
+                AI Generate
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <Input 
+                placeholder="Add a core objective (e.g., Reduce admin time by 50%)"
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addObjective(e.currentTarget.value);
+                    e.currentTarget.value = '';
+                  }
+                }}
+              />
+              <Button 
+                type="button" 
+                variant="outline" 
+                size="sm"
+                onClick={(e) => {
+                  const input = e.currentTarget.parentElement?.querySelector('input');
+                  if (input) {
+                    addObjective(input.value);
+                    input.value = '';
+                  }
+                }}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
+            
+            <div className="space-y-3">
+              {coreObjectives.map((objective, index) => (
+                <div key={index} className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <div className="flex items-center gap-3">
+                    <Target className="w-5 h-5 text-blue-600" />
+                    <span className="text-sm font-medium">{objective}</span>
+                  </div>
+                  <X 
+                    className="w-4 h-4 cursor-pointer text-blue-600 hover:text-blue-800" 
+                    onClick={() => removeObjective(index)}
+                  />
+                </div>
+              ))}
+            </div>
+            
+            {coreObjectives.length === 0 && (
+              <div className="text-center py-8 text-gray-500">
+                <Badge variant="destructive" className="mb-2">Required</Badge>
+                <p className="text-sm">Add at least one core objective</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Key Tasks */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <CheckSquare className="w-5 h-5" />
+            Key Tasks & Responsibilities
+          </CardTitle>
+          <CardDescription>
+            Break down your objectives into specific, actionable tasks
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            {/* Add New Task Form */}
+            <div className="border rounded-lg p-4 bg-gray-50">
+              <h4 className="font-medium mb-3">Add New Task</h4>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <Input 
+                    id="task-title"
+                    placeholder="Task title (e.g., Implement CRM system)"
+                  />
+                  <div className="flex gap-2">
+                    <Select defaultValue="high">
+                      <SelectTrigger className="w-32">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="high">High Priority</SelectItem>
+                        <SelectItem value="medium">Medium Priority</SelectItem>
+                        <SelectItem value="low">Low Priority</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input 
+                      id="task-hours"
+                      type="number"
+                      placeholder="Hours"
+                      className="w-20"
+                      min="1"
+                    />
+                  </div>
+                </div>
+                <Textarea 
+                  id="task-description"
+                  placeholder="Describe the task in detail..."
+                  className="min-h-[80px]"
+                />
+                <Button 
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const title = (document.getElementById('task-title') as HTMLInputElement)?.value;
+                    const description = (document.getElementById('task-description') as HTMLTextAreaElement)?.value;
+                    const priority = (document.querySelector('[data-state="open"]') as any)?.textContent?.toLowerCase() || 'medium';
+                    const hours = parseInt((document.getElementById('task-hours') as HTMLInputElement)?.value || '0');
+                    
+                    if (title && description) {
+                      addTask({
+                        title,
+                        description,
+                        priority: priority as 'high' | 'medium' | 'low',
+                        estimatedHours: hours || undefined
+                      });
+                      
+                      // Clear form
+                      (document.getElementById('task-title') as HTMLInputElement).value = '';
+                      (document.getElementById('task-description') as HTMLTextAreaElement).value = '';
+                      (document.getElementById('task-hours') as HTMLInputElement).value = '';
+                    }
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Task
+                </Button>
+              </div>
+            </div>
+
+            {/* Task List */}
+            <div className="space-y-4">
+              {keyTasks.map((task, index) => (
+                <div key={index} className="border rounded-lg p-4 bg-white">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h4 className="font-medium">{task.title}</h4>
+                        <Badge className={getPriorityColor(task.priority)}>
+                          {task.priority} priority
+                        </Badge>
+                        {task.estimatedHours && (
+                          <Badge variant="outline" className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {task.estimatedHours}h
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-600">{task.description}</p>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-gray-600 ml-2" 
+                      onClick={() => removeTask(index)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {keyTasks.length === 0 && (
+              <div className="text-center py-8 text-gray-500">
+                <CheckSquare className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                <p className="text-sm">No tasks added yet. Add tasks to break down your objectives.</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Summary */}
+      {(coreObjectives.length > 0 || keyTasks.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Role Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <div className="text-2xl font-bold text-blue-600">{coreObjectives.length}</div>
+                <div className="text-sm text-gray-600">Core Objectives</div>
+              </div>
+              <div className="p-4 bg-green-50 rounded-lg">
+                <div className="text-2xl font-bold text-green-600">{keyTasks.length}</div>
+                <div className="text-sm text-gray-600">Key Tasks</div>
+              </div>
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <div className="text-2xl font-bold text-purple-600">
+                  {keyTasks.reduce((sum, task) => sum + (task.estimatedHours || 0), 0)}h
+                </div>
+                <div className="text-sm text-gray-600">Total Estimated Hours</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Navigation */}
+      <div className="flex justify-between pt-6 border-t">
+        <Button variant="outline" onClick={onBack}>
+          Back to Operations
+        </Button>
+        
+        <Button 
+          onClick={onSubmit}
+          disabled={!isFormValid}
+          className="px-8"
+        >
+          Continue to Summary
+        </Button>
+      </div>
+    </div>
+  );
+}

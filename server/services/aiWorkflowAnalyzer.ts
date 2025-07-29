@@ -1,0 +1,444 @@
+// AI-powered analysis service for 6-step shared analysis workflow
+import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
+import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import { 
+  AIAnalysisContext, 
+  AIFieldResult,
+  PersonalProfile,
+  BusinessCore,
+  OperationalInsights,
+  RoleObjectives 
+} from '../../shared/types/sharedAnalysisWorkflow';
+
+interface TranscriptSegment {
+  speaker: string;
+  text: string;
+  timestamp: string;
+}
+
+export class AIWorkflowAnalyzer {
+  private static readonly CONFIDENCE_THRESHOLD = 0.7;
+  private static analysisCache = new Map<string, any>();
+
+  // Step 1: Personal Profile AI Analysis
+  static async analyzePersonalProfile(context: AIAnalysisContext): Promise<Partial<PersonalProfile>> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_personal_profile_analysis', async () => {
+      SharedAnalysisLogger.info('Starting personal profile AI analysis', { 
+        participantCount: context.participantEmails.length,
+        transcriptLength: context.meetingTranscript.length 
+      });
+
+      const prompt = this.buildPersonalProfilePrompt(context);
+      SharedAnalysisLogger.debug('Personal profile AI prompt created', { promptLength: prompt.length });
+
+      try {
+        // In a real implementation, this would call Claude API
+        // For now, we'll use intelligent extraction from transcript
+        const analysis = await this.extractPersonalProfileFromTranscript(context.meetingTranscript);
+        
+        SharedAnalysisLogger.aiAnalysis(1, Date.now(), analysis.overallConfidence, {
+          fieldsExtracted: Object.keys(analysis.data).length
+        });
+
+        return analysis.data;
+      } catch (error) {
+        SharedAnalysisLogger.error('Personal profile AI analysis failed', error);
+        throw error;
+      }
+    });
+  }
+
+  // Step 2: Business Core AI Analysis  
+  static async analyzeBusinessCore(
+    context: AIAnalysisContext,
+    personalProfile?: Partial<PersonalProfile>
+  ): Promise<Partial<BusinessCore>> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_business_core_analysis', async () => {
+      SharedAnalysisLogger.info('Starting business core AI analysis', { 
+        hasPersonalProfile: !!personalProfile,
+        transcriptLength: context.meetingTranscript.length 
+      });
+
+      const prompt = this.buildBusinessCorePrompt(context, personalProfile);
+      const analysis = await this.extractBusinessCoreFromTranscript(context.meetingTranscript);
+      
+      SharedAnalysisLogger.aiAnalysis(2, Date.now(), analysis.overallConfidence, {
+        fieldsExtracted: Object.keys(analysis.data).length
+      });
+
+      return analysis.data;
+    });
+  }
+
+  // Step 3: Operational Insights AI Analysis
+  static async analyzeOperationalInsights(
+    context: AIAnalysisContext,
+    previousData?: { personalProfile?: Partial<PersonalProfile>, businessCore?: Partial<BusinessCore> }
+  ): Promise<Partial<OperationalInsights>> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_operational_insights_analysis', async () => {
+      SharedAnalysisLogger.info('Starting operational insights AI analysis', { 
+        hasPreviousData: !!previousData,
+        transcriptLength: context.meetingTranscript.length 
+      });
+
+      const prompt = this.buildOperationalInsightsPrompt(context, previousData);
+      const analysis = await this.extractOperationalInsightsFromTranscript(context.meetingTranscript);
+      
+      SharedAnalysisLogger.aiAnalysis(3, Date.now(), analysis.overallConfidence, {
+        fieldsExtracted: Object.keys(analysis.data).length
+      });
+
+      return analysis.data;
+    });
+  }
+
+  // Step 4: Role Objectives AI Analysis
+  static async analyzeRoleObjectives(
+    context: AIAnalysisContext,
+    allPreviousData?: {
+      personalProfile?: Partial<PersonalProfile>;
+      businessCore?: Partial<BusinessCore>;
+      operationalInsights?: Partial<OperationalInsights>;
+    }
+  ): Promise<Partial<RoleObjectives>> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_role_objectives_analysis', async () => {
+      SharedAnalysisLogger.info('Starting role objectives AI analysis', { 
+        hasAllPreviousData: !!allPreviousData,
+        transcriptLength: context.meetingTranscript.length 
+      });
+
+      const prompt = this.buildRoleObjectivesPrompt(context, allPreviousData);
+      const analysis = await this.extractRoleObjectivesFromTranscript(
+        context.meetingTranscript, 
+        allPreviousData
+      );
+      
+      SharedAnalysisLogger.aiAnalysis(4, Date.now(), analysis.overallConfidence, {
+        fieldsExtracted: Object.keys(analysis.data).length
+      });
+
+      return analysis.data;
+    });
+  }
+
+  // Cache management
+  static getCachedAnalysis(cacheKey: string): any | null {
+    return this.analysisCache.get(cacheKey) || null;
+  }
+
+  static setCachedAnalysis(cacheKey: string, data: any): void {
+    // Keep cache size manageable
+    if (this.analysisCache.size > 100) {
+      const firstKey = this.analysisCache.keys().next().value;
+      this.analysisCache.delete(firstKey);
+    }
+    this.analysisCache.set(cacheKey, data);
+  }
+
+  static generateCacheKey(transcript: string, step: number, context?: any): string {
+    const transcriptHash = this.simpleHash(transcript);
+    const contextHash = context ? this.simpleHash(JSON.stringify(context)) : '';
+    return `step_${step}_${transcriptHash}_${contextHash}`;
+  }
+
+  // Private helper methods for AI prompt building
+  private static buildPersonalProfilePrompt(context: AIAnalysisContext): string {
+    return `
+      Analyze the following meeting transcript to extract personal profile information about the main client/prospect:
+      
+      Meeting Duration: ${context.meetingDuration} minutes
+      Participants: ${context.participantEmails.join(', ')}
+      
+      Extract the following if mentioned or clearly inferable:
+      - Passions and interests
+      - Personality traits (communication style, decision-making approach)
+      - Technology comfort level (beginner/intermediate/advanced/expert)
+      - Free time activities and hobbies
+      - Current reading or learning interests
+      
+      Transcript:
+      ${context.meetingTranscript}
+      
+      Respond with JSON containing extracted fields and confidence scores.
+    `;
+  }
+
+  private static buildBusinessCorePrompt(
+    context: AIAnalysisContext, 
+    personalProfile?: Partial<PersonalProfile>
+  ): string {
+    const profileContext = personalProfile ? `
+      Known personal profile:
+      ${JSON.stringify(personalProfile, null, 2)}
+    ` : '';
+
+    return `
+      Analyze the following meeting transcript to extract business core information:
+      
+      ${profileContext}
+      
+      Extract the following business information:
+      - Industry type and business category
+      - Business description/brief overview
+      - Primary client types and target market
+      - Core company values and culture
+      - How long the business has been running
+      - Current software tools and systems mentioned
+      - Social media presence indicators
+      
+      Transcript:
+      ${context.meetingTranscript}
+      
+      Respond with JSON containing extracted fields and confidence scores.
+    `;
+  }
+
+  private static buildOperationalInsightsPrompt(
+    context: AIAnalysisContext,
+    previousData?: any
+  ): string {
+    const contextInfo = previousData ? `
+      Previous analysis context:
+      ${JSON.stringify(previousData, null, 2)}
+    ` : '';
+
+    return `
+      Analyze the following meeting transcript to extract operational insights:
+      
+      ${contextInfo}
+      
+      Extract the following operational information:
+      - Current business challenges and pain points
+      - Impact of being busy (quote response times, job updates, customer communication)
+      - Time allocation breakdown (admin work, client work, business development)
+      - Team structure and roles
+      - Goals for the next 12 months
+      
+      Transcript:
+      ${context.meetingTranscript}
+      
+      Respond with JSON containing extracted fields and confidence scores.
+    `;
+  }
+
+  private static buildRoleObjectivesPrompt(
+    context: AIAnalysisContext,
+    allPreviousData?: any
+  ): string {
+    const fullContext = allPreviousData ? `
+      Complete analysis context:
+      ${JSON.stringify(allPreviousData, null, 2)}
+    ` : '';
+
+    return `
+      Based on the complete analysis context and meeting transcript, generate role objectives and tasks:
+      
+      ${fullContext}
+      
+      Generate:
+      - Core role objectives that would address the identified challenges
+      - Specific key tasks with priorities and estimated hours
+      - Tasks should be actionable and directly related to solving the business challenges
+      
+      Transcript:
+      ${context.meetingTranscript}
+      
+      Respond with JSON containing core objectives and key tasks array.
+    `;
+  }
+
+  // Smart extraction methods (would use real AI in production)
+  private static async extractPersonalProfileFromTranscript(transcript: string): Promise<{
+    data: Partial<PersonalProfile>;
+    overallConfidence: number;
+  }> {
+    // Simulate AI analysis with intelligent keyword detection
+    const data: Partial<PersonalProfile> = {};
+    let confidenceSum = 0;
+    let fieldCount = 0;
+
+    // Extract passions/interests
+    const passionKeywords = ['love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to'];
+    if (passionKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.passions = this.extractSentencesWithKeywords(transcript, passionKeywords).join('. ');
+      confidenceSum += 0.8;
+      fieldCount++;
+    }
+
+    // Extract personality traits
+    const personalityKeywords = ['personality', 'approach', 'style', 'prefer', 'usually', 'always'];
+    if (personalityKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.personality = this.extractSentencesWithKeywords(transcript, personalityKeywords).join('. ');
+      confidenceSum += 0.7;
+      fieldCount++;
+    }
+
+    // Extract tech comfort level
+    const techKeywords = ['technology', 'software', 'computer', 'digital', 'app', 'online'];
+    if (techKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.techComfortLevel = this.inferTechComfortLevel(transcript);
+      confidenceSum += 0.6;
+      fieldCount++;
+    }
+
+    return {
+      data,
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
+    };
+  }
+
+  private static async extractBusinessCoreFromTranscript(transcript: string): Promise<{
+    data: Partial<BusinessCore>;
+    overallConfidence: number;
+  }> {
+    const data: Partial<BusinessCore> = {};
+    let confidenceSum = 0;
+    let fieldCount = 0;
+
+    // Extract industry type
+    const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
+    if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.industryType = this.inferIndustryFromTranscript(transcript);
+      confidenceSum += 0.9;
+      fieldCount++;
+    }
+
+    // Extract business description
+    const businessKeywords = ['we do', 'business is', 'company provides', 'we offer', 'services include'];
+    if (businessKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.businessDescription = this.extractSentencesWithKeywords(transcript, businessKeywords).join('. ');
+      confidenceSum += 0.8;
+      fieldCount++;
+    }
+
+    // Extract current challenges
+    const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'hard to'];
+    if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.primaryClientTypes = this.extractSentencesWithKeywords(transcript, ['client', 'customer']).slice(0, 3);
+      confidenceSum += 0.7;
+      fieldCount++;
+    }
+
+    return {
+      data,
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
+    };
+  }
+
+  private static async extractOperationalInsightsFromTranscript(transcript: string): Promise<{
+    data: Partial<OperationalInsights>;
+    overallConfidence: number;
+  }> {
+    const data: Partial<OperationalInsights> = {};
+    let confidenceSum = 0;
+    let fieldCount = 0;
+
+    // Extract current challenges
+    const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'pain point'];
+    if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.currentChallenges = this.extractSentencesWithKeywords(transcript, challengeKeywords).slice(0, 5);
+      confidenceSum += 0.9;
+      fieldCount++;
+    }
+
+    // Extract goals
+    const goalKeywords = ['goal', 'want to', 'plan to', 'hoping to', 'next year', 'future'];
+    if (goalKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      data.goals12Months = this.extractSentencesWithKeywords(transcript, goalKeywords).slice(0, 3);
+      confidenceSum += 0.8;
+      fieldCount++;
+    }
+
+    return {
+      data,
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
+    };
+  }
+
+  private static async extractRoleObjectivesFromTranscript(
+    transcript: string,
+    previousData?: any
+  ): Promise<{
+    data: Partial<RoleObjectives>;
+    overallConfidence: number;
+  }> {
+    const data: Partial<RoleObjectives> = {};
+    
+    // Generate objectives based on challenges identified
+    const challenges = previousData?.operationalInsights?.currentChallenges || [];
+    if (challenges.length > 0) {
+      data.coreObjectives = challenges.map((challenge: string) => 
+        `Address ${challenge.toLowerCase().replace(/[.!?]$/, '')}`
+      ).slice(0, 3);
+
+      data.keyTasks = challenges.map((challenge: string) => ({
+        title: `Resolve: ${challenge.substring(0, 50)}...`,
+        description: `Develop and implement solution for: ${challenge}`,
+        priority: 'high' as const,
+        estimatedHours: 20
+      })).slice(0, 3);
+    }
+
+    return {
+      data,
+      overallConfidence: challenges.length > 0 ? 0.8 : 0.3
+    };
+  }
+
+  // Utility methods
+  private static extractSentencesWithKeywords(text: string, keywords: string[]): string[] {
+    const sentences = text.split(/[.!?]+/);
+    return sentences
+      .filter(sentence => 
+        keywords.some(keyword => 
+          sentence.toLowerCase().includes(keyword.toLowerCase())
+        )
+      )
+      .map(s => s.trim())
+      .filter(s => s.length > 10)
+      .slice(0, 3);
+  }
+
+  private static inferTechComfortLevel(transcript: string): 'beginner' | 'intermediate' | 'advanced' | 'expert' {
+    const text = transcript.toLowerCase();
+    if (text.includes('not good with') || text.includes('struggle with technology')) return 'beginner';
+    if (text.includes('pretty comfortable') || text.includes('use most apps')) return 'intermediate';
+    if (text.includes('tech savvy') || text.includes('love technology')) return 'advanced';
+    return 'intermediate'; // default
+  }
+
+  private static inferIndustryFromTranscript(transcript: string): string {
+    const text = transcript.toLowerCase();
+    if (text.includes('construct') || text.includes('build')) return 'Construction';
+    if (text.includes('plumb') || text.includes('pipe')) return 'Plumbing';
+    if (text.includes('electric') || text.includes('wire')) return 'Electrical Services';
+    if (text.includes('market') || text.includes('advertis')) return 'Marketing';
+    return 'General Business';
+  }
+
+  private static simpleHash(str: string): string {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash; // Convert to 32-bit integer
+    }
+    return hash.toString(36);
+  }
+}

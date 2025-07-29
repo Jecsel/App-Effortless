@@ -1,0 +1,345 @@
+// Step management service for 6-step shared analysis workflow
+import { eq, and } from 'drizzle-orm';
+import { db } from '../db';
+import { sharedAnalysisWorkflowSubmissions, analysisShareLinks } from '../../shared/schema';
+import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
+import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import {
+  WorkflowState,
+  StepProgress,
+  WorkflowValidationError,
+  StepTransitionError,
+  personalProfileSchema,
+  businessCoreSchema,
+  operationalInsightsSchema,
+  roleObjectivesSchema
+} from '../../shared/types/sharedAnalysisWorkflow';
+
+export class WorkflowStepManager {
+  private static readonly STEP_SCHEMAS = {
+    1: personalProfileSchema,
+    2: businessCoreSchema,
+    3: operationalInsightsSchema,
+    4: roleObjectivesSchema,
+  };
+
+  private static readonly REQUIRED_FIELDS_PER_STEP = {
+    1: ['fullName', 'email', 'mobile'],
+    2: ['industryType'],
+    3: ['currentChallenges'],
+    4: ['coreObjectives'],
+  };
+
+  static async initializeWorkflow(shareToken: string, meetingId: number): Promise<WorkflowState> {
+    SharedAnalysisLogger.info('Initializing workflow', { token: shareToken, meetingId });
+    
+    try {
+      // Check if submission already exists
+      const existing = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+        .limit(1);
+
+      if (existing.length > 0) {
+        SharedAnalysisLogger.debug('Found existing workflow submission', { token: shareToken });
+        return this.buildWorkflowState(existing[0]);
+      }
+
+      // Create new submission
+      const sessionId = `workflow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      const newSubmission = await db
+        .insert(sharedAnalysisWorkflowSubmissions)
+        .values({
+          shareToken,
+          meetingId,
+          currentStep: 1,
+          sessionId,
+          stepCompletionStatus: {
+            step1: false,
+            step2: false,
+            step3: false,
+            step4: false,
+            step5: false,
+            step6: false,
+          },
+          aiConfidenceScores: {},
+          userEditCounts: {},
+        })
+        .returning();
+
+      SharedAnalysisLogger.info('Created new workflow submission', { 
+        token: shareToken, 
+        sessionId,
+        submissionId: newSubmission[0].id 
+      });
+
+      return this.buildWorkflowState(newSubmission[0]);
+
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to initialize workflow', error, { token: shareToken, meetingId });
+      throw error;
+    }
+  }
+
+  static async validateStep(stepNumber: number, data: any): Promise<{ isValid: boolean; errors: any[] }> {
+    const schema = this.STEP_SCHEMAS[stepNumber as keyof typeof this.STEP_SCHEMAS];
+    if (!schema) {
+      throw new WorkflowValidationError(stepNumber, 'schema', 'Invalid step number');
+    }
+
+    try {
+      schema.parse(data);
+      return { isValid: true, errors: [] };
+    } catch (error: any) {
+      SharedAnalysisLogger.warn(`Step ${stepNumber} validation failed`, { 
+        stepNumber, 
+        errors: error.errors 
+      });
+      return { isValid: false, errors: error.errors };
+    }
+  }
+
+  static async canTransitionToStep(
+    shareToken: string, 
+    targetStep: number
+  ): Promise<{ canTransition: boolean; reason?: string }> {
+    
+    if (targetStep < 1 || targetStep > 6) {
+      return { canTransition: false, reason: 'Invalid step number' };
+    }
+
+    const submission = await this.getCurrentSubmission(shareToken);
+    if (!submission) {
+      return { canTransition: false, reason: 'Submission not found' };
+    }
+
+    const currentStep = submission.currentStep;
+
+    // Always allow going backward
+    if (targetStep <= currentStep) {
+      return { canTransition: true };
+    }
+
+    // For forward transitions, check if previous steps are complete
+    for (let step = 1; step < targetStep; step++) {
+      const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
+      if (!submission.stepCompletionStatus?.[stepKey]) {
+        return { 
+          canTransition: false, 
+          reason: `Step ${step} must be completed before proceeding to step ${targetStep}` 
+        };
+      }
+    }
+
+    return { canTransition: true };
+  }
+
+  static async transitionToStep(shareToken: string, targetStep: number): Promise<WorkflowState> {
+    SharedAnalysisLogger.stepTransition(0, targetStep, { token: shareToken });
+
+    const { canTransition, reason } = await this.canTransitionToStep(shareToken, targetStep);
+    if (!canTransition) {
+      throw new StepTransitionError(0, targetStep, reason || 'Unknown validation error');
+    }
+
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({ 
+        currentStep: targetStep,
+        lastModifiedAt: new Date(),
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+
+    const updatedSubmission = await this.getCurrentSubmission(shareToken);
+    if (!updatedSubmission) {
+      throw new Error('Failed to retrieve updated submission');
+    }
+
+    return this.buildWorkflowState(updatedSubmission);
+  }
+
+  static async autosaveStepData(
+    shareToken: string, 
+    stepNumber: number, 
+    stepData: any
+  ): Promise<void> {
+    if (!FeatureFlagManager.isEnabled('enableAdvancedAutosave')) {
+      return;
+    }
+
+    const startTime = Date.now();
+    
+    try {
+      // Validate the data before saving
+      const { isValid } = await this.validateStep(stepNumber, stepData);
+      
+      // Prepare update data based on step
+      const updateData: any = {
+        lastModifiedAt: new Date(),
+      };
+
+      // Map step data to database columns
+      if (stepNumber === 1) {
+        Object.assign(updateData, {
+          fullName: stepData.fullName,
+          email: stepData.email,
+          mobile: stepData.mobile,
+          birthday: stepData.birthday,
+          passions: stepData.passions,
+          personality: stepData.personality,
+          techComfortLevel: stepData.techComfortLevel,
+          freeTimeActivities: stepData.freeTimeActivities,
+          currentReading: stepData.currentReading,
+        });
+      } else if (stepNumber === 2) {
+        Object.assign(updateData, {
+          website: stepData.website,
+          socialPages: stepData.socialPages,
+          industryType: stepData.industryType,
+          businessDescription: stepData.businessDescription,
+          primaryClientTypes: stepData.primaryClientTypes,
+          coreCompanyValues: stepData.coreCompanyValues,
+          businessRunningLength: stepData.businessRunningLength,
+          currentSoftwareTools: stepData.currentSoftwareTools,
+        });
+      } else if (stepNumber === 3) {
+        Object.assign(updateData, {
+          currentChallenges: stepData.currentChallenges,
+          busyImpactData: stepData.busyImpact,
+          timeAllocationData: stepData.timeAllocation,
+          teamStructureData: stepData.teamStructure,
+          goals12Months: stepData.goals12Months,
+        });
+      } else if (stepNumber === 4) {
+        Object.assign(updateData, {
+          coreObjectives: stepData.coreObjectives,
+          keyTasks: stepData.keyTasks,
+        });
+      }
+
+      // Update step completion status if valid
+      if (isValid) {
+        const submission = await this.getCurrentSubmission(shareToken);
+        if (submission?.stepCompletionStatus) {
+          const stepKey = `step${stepNumber}` as keyof typeof submission.stepCompletionStatus;
+          updateData.stepCompletionStatus = {
+            ...submission.stepCompletionStatus,
+            [stepKey]: true,
+          };
+        }
+      }
+
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set(updateData)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+
+      const duration = Date.now() - startTime;
+      SharedAnalysisLogger.autosave(stepNumber, Object.keys(stepData).length, { 
+        token: shareToken, 
+        duration,
+        isValid 
+      });
+
+    } catch (error) {
+      SharedAnalysisLogger.error(`Autosave failed for step ${stepNumber}`, error, { 
+        token: shareToken,
+        stepNumber 
+      });
+      throw error;
+    }
+  }
+
+  static async markStepComplete(shareToken: string, stepNumber: number): Promise<void> {
+    const submission = await this.getCurrentSubmission(shareToken);
+    if (!submission) {
+      throw new Error('Submission not found');
+    }
+
+    const stepKey = `step${stepNumber}` as keyof typeof submission.stepCompletionStatus;
+    const updatedStatus = {
+      ...submission.stepCompletionStatus,
+      [stepKey]: true,
+    };
+
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({ 
+        stepCompletionStatus: updatedStatus,
+        lastModifiedAt: new Date(),
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+
+    SharedAnalysisLogger.info(`Step ${stepNumber} marked complete`, { token: shareToken });
+  }
+
+  static async getWorkflowState(shareToken: string): Promise<WorkflowState | null> {
+    const submission = await this.getCurrentSubmission(shareToken);
+    if (!submission) {
+      return null;
+    }
+
+    return this.buildWorkflowState(submission);
+  }
+
+  private static async getCurrentSubmission(shareToken: string) {
+    const submissions = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+      .limit(1);
+
+    return submissions.length > 0 ? submissions[0] : null;
+  }
+
+  private static buildWorkflowState(submission: any): WorkflowState {
+    const progress: StepProgress[] = [];
+    
+    for (let step = 1; step <= 6; step++) {
+      const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
+      const isComplete = submission.stepCompletionStatus?.[stepKey] || false;
+      const requiredFields = this.REQUIRED_FIELDS_PER_STEP[step as keyof typeof this.REQUIRED_FIELDS_PER_STEP] || [];
+      
+      progress.push({
+        stepNumber: step,
+        isComplete,
+        isValid: isComplete, // Simplified for now
+        completedAt: isComplete ? submission.lastModifiedAt : undefined,
+        fieldsCount: this.countFieldsForStep(submission, step),
+        requiredFieldsCount: requiredFields.length,
+      });
+    }
+
+    return {
+      currentStep: submission.currentStep,
+      totalSteps: 6,
+      canProceed: submission.currentStep < 6,
+      canGoBack: submission.currentStep > 1,
+      progress,
+      lastSavedAt: submission.lastModifiedAt,
+      sessionId: submission.sessionId,
+    };
+  }
+
+  private static countFieldsForStep(submission: any, stepNumber: number): number {
+    let count = 0;
+    
+    if (stepNumber === 1) {
+      const fields = ['fullName', 'email', 'mobile', 'birthday', 'passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'];
+      count = fields.filter(field => submission[field]).length;
+    } else if (stepNumber === 2) {
+      const fields = ['website', 'socialPages', 'industryType', 'businessDescription', 'primaryClientTypes', 'coreCompanyValues', 'businessRunningLength', 'currentSoftwareTools'];
+      count = fields.filter(field => submission[field]).length;
+    } else if (stepNumber === 3) {
+      const fields = ['currentChallenges', 'busyImpactData', 'timeAllocationData', 'teamStructureData', 'goals12Months'];
+      count = fields.filter(field => submission[field]).length;
+    } else if (stepNumber === 4) {
+      const fields = ['coreObjectives', 'keyTasks'];
+      count = fields.filter(field => submission[field]).length;
+    }
+    
+    return count;
+  }
+}
