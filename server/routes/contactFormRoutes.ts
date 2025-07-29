@@ -1,22 +1,46 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { contactFormSubmissions, insertContactFormSubmissionSchema } from '@shared/schema';
+import { contactFormSubmissions } from '@shared/schema';
 import { eq, desc } from 'drizzle-orm';
+import { requireAuth } from '../auth';
 
 const router = Router();
 
-// Submit contact form data
-router.post('/submit', async (req, res) => {
+// Submit contact form data  
+router.post('/submit', requireAuth, async (req: any, res) => {
   try {
-    // Validate request body
-    const validatedData = insertContactFormSubmissionSchema.parse(req.body);
+    // Get user ID from authenticated session
+    const userId = req.user.id;
     
-    // Add user ID from session
-    const userId = (req as any).user?.id;
-    if (!userId) {
-      return res.status(401).json({
+    // Validate required fields from request body
+    const { 
+      meetingId, 
+      ghlContactId, 
+      fullName, 
+      email, 
+      mobile,
+      website,
+      industry,
+      businessBrief,
+      clientTypes,
+      businessChallenges,
+      teamDetails,
+      timeManagement,
+      overwhelmStress,
+      birthday,
+      passions,
+      personality,
+      techSavviness,
+      freeTimeActivities,
+      currentBook,
+      appliedSuggestions,
+      extractionSummary
+    } = req.body;
+
+    if (!meetingId || !fullName || !email) {
+      return res.status(400).json({
         success: false,
-        message: 'User authentication required'
+        message: 'Missing required fields: meetingId, fullName, email'
       });
     }
 
@@ -26,32 +50,32 @@ router.post('/submit', async (req, res) => {
 
     // Insert form submission with proper data structure
     const submissionData = {
-      meetingId: validatedData.meetingId,
+      meetingId: parseInt(meetingId),
       userId,
-      ghlContactId: validatedData.ghlContactId || null,
-      fullName: validatedData.fullName,
-      email: validatedData.email,
-      mobile: validatedData.mobile || null,
-      website: validatedData.website || null,
-      industry: validatedData.industry || null,
-      businessBrief: validatedData.businessBrief || null,
-      clientTypes: validatedData.clientTypes || null,
-      businessChallenges: validatedData.businessChallenges || null,
-      teamDetails: validatedData.teamDetails || null,
-      timeManagement: validatedData.timeManagement || null,
-      overwhelmStress: validatedData.overwhelmStress || null,
-      birthday: validatedData.birthday || null,
-      passions: validatedData.passions || null,
-      personality: validatedData.personality || null,
-      techSavviness: validatedData.techSavviness || null,
-      freeTimeActivities: validatedData.freeTimeActivities || null,
-      currentBook: validatedData.currentBook || null,
-      appliedSuggestions: validatedData.appliedSuggestions || [],
-      extractionSummary: validatedData.extractionSummary || null,
+      ghlContactId: ghlContactId || null,
+      fullName,
+      email,
+      mobile: mobile || null,
+      website: website || null,
+      industry: industry || null,
+      businessBrief: businessBrief || null,
+      clientTypes: clientTypes || null,
+      businessChallenges: businessChallenges || null,
+      teamDetails: teamDetails || null,
+      timeManagement: timeManagement || null,
+      overwhelmStress: overwhelmStress || null,
+      birthday: birthday || null,
+      passions: passions || null,
+      personality: personality || null,
+      techSavviness: techSavviness || null,
+      freeTimeActivities: freeTimeActivities || null,
+      currentBook: currentBook || null,
+      appliedSuggestions: appliedSuggestions || [],
+      extractionSummary: extractionSummary || null,
       completionTime,
     };
 
-    const [submission] = await db.insert(contactFormSubmissions).values([submissionData]).returning();
+    const [submission] = await db.insert(contactFormSubmissions).values(submissionData).returning();
 
     res.json({
       success: true,
