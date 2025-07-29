@@ -86,7 +86,7 @@ export function TierOneGateway({
       email: initialData.email || '',
       mobile: initialData.mobile || '',
       website: initialData.website || '',
-      industry: initialData.industry || (industryDetection?.suggested || ''),
+      industry: initialData.industry || '',
     },
   });
 
@@ -125,8 +125,10 @@ export function TierOneGateway({
 
   // Update industry when AI detection completes
   useEffect(() => {
-    if (industryDetection?.suggested && !form.getValues('industry')) {
+    if (industryDetection?.suggested) {
       form.setValue('industry', industryDetection.suggested);
+      // Trigger form revalidation
+      form.trigger('industry');
     }
   }, [industryDetection, form]);
 
@@ -135,14 +137,7 @@ export function TierOneGateway({
     onContinue(data);
   };
 
-  // Debug form validation state
-  useEffect(() => {
-    console.log('Form validation state:', {
-      isValid: form.formState.isValid,
-      errors: form.formState.errors,
-      values: form.getValues()
-    });
-  }, [form.formState.isValid, form.formState.errors]);
+
 
   const getConfidenceColor = (confidence: number) => {
     if (confidence >= 80) return 'bg-green-100 text-green-700 border-green-200';
@@ -363,7 +358,7 @@ export function TierOneGateway({
                 type="submit" 
                 size="lg" 
                 className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold py-4 text-lg shadow-lg"
-                disabled={!form.formState.isValid}
+                disabled={!form.formState.isValid || isDetectingIndustry}
               >
                 <div className="flex items-center gap-2">
                   Continue with AI Assistance
