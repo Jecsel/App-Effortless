@@ -21,7 +21,7 @@ interface TierOneData {
   fullName: string;
   email: string;
   mobile: string;
-  website: string;
+  website?: string;
   industry: string;
 }
 
@@ -211,7 +211,7 @@ export function TwoTierFormSystem({
       ...formData,
       ...tierOneData,
       appliedSuggestions,
-      extractionSummary: smartFieldsData?.data?.extractionSummary
+      extractionSummary: (smartFieldsData as any)?.data?.extractionSummary
     };
     
     onComplete(completeData);
@@ -221,7 +221,7 @@ export function TwoTierFormSystem({
   const completionProgress = () => {
     if (currentTier === 1) return 25;
     
-    const totalPossibleFields = smartFieldsData?.data?.extractionSummary?.totalFields || 8;
+    const totalPossibleFields = (smartFieldsData as any)?.data?.extractionSummary?.totalFields || 8;
     const completedFields = appliedSuggestions.length;
     return Math.min(95, 25 + ((completedFields / totalPossibleFields) * 75));
   };
@@ -317,22 +317,22 @@ export function TwoTierFormSystem({
       )}
 
       {/* Smart Fields Results */}
-      {smartFieldsData?.data && !isProcessingAI && (
+      {(smartFieldsData as any)?.data && !isProcessingAI && (
         <>
           {/* Auto-filled Fields Summary */}
-          {smartFieldsData.data.highConfidenceFields?.length > 0 && (
+          {(smartFieldsData as any).data.highConfidenceFields?.length > 0 && (
             <Card className="mb-6 border-green-200 bg-green-50/30">
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-5 w-5 text-green-600" />
                   <CardTitle className="text-lg text-green-800">
-                    Automatically Filled ({smartFieldsData.data.highConfidenceFields.length} fields)
+                    Automatically Filled ({(smartFieldsData as any).data.highConfidenceFields.length} fields)
                   </CardTitle>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {smartFieldsData.data.highConfidenceFields.map((field: AISuggestion) => (
+                  {(smartFieldsData as any).data.highConfidenceFields.map((field: AISuggestion) => (
                     <div key={field.field} className="bg-white rounded-lg p-3 border border-green-200">
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-medium text-sm text-gray-900">{field.label}</span>
@@ -349,9 +349,9 @@ export function TwoTierFormSystem({
           )}
 
           {/* AI Suggestions Grid */}
-          {smartFieldsData.data.mediumConfidenceFields?.length > 0 && (
+          {(smartFieldsData as any).data.mediumConfidenceFields?.length > 0 && (
             <AISuggestionsGrid
-              suggestions={smartFieldsData.data.mediumConfidenceFields}
+              suggestions={(smartFieldsData as any).data.mediumConfidenceFields}
               onApply={handleApplySuggestion}
               onEdit={handleEditSuggestion}
               onSkip={handleSkipSuggestion}
