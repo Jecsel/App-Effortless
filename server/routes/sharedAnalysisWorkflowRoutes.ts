@@ -10,6 +10,7 @@ import {
   transcripts 
 } from '../../shared/schema';
 import { WorkflowStepManager } from '../services/workflowStepManager';
+import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
 import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
@@ -463,9 +464,25 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       };
     }
 
+    // Add metadata for pre-filled data
+    let metadata = {};
+    if (step === 1 && data.aiConfidenceScores?.prefilledFrom) {
+      const prefilledFields = [];
+      if (stepData.fullName) prefilledFields.push('fullName');
+      if (stepData.email) prefilledFields.push('email');
+      if (stepData.mobile) prefilledFields.push('mobile');
+      
+      metadata = {
+        prefilledFrom: data.aiConfidenceScores.prefilledFrom,
+        confidenceScore: data.aiConfidenceScores.prefilledConfidence || 0.95,
+        prefilledFields
+      };
+    }
+
     res.json({
       success: true,
       stepData,
+      metadata,
       step,
       isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false
     });
@@ -511,6 +528,25 @@ router.post('/:token/complete', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to complete workflow'
+    });
+  }
+});
+
+// DEBUG: Test GHL prefill service
+router.get('/debug/ghl-prefill-test/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+    
+    return res.json({
+      success: true,
+      meetingId,
+      contactData
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });

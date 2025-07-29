@@ -8,9 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Sparkles, CheckCircle } from 'lucide-react';
+import { Loader2, Sparkles, CheckCircle, Database, Shield } from 'lucide-react';
 import { personalProfileSchema, PersonalProfile } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { Badge } from '@/components/ui/badge';
+import { apiRequest } from '@/lib/queryClient';
 
 interface StepPersonalProfileProps {
   shareToken: string;
@@ -20,6 +21,12 @@ interface StepPersonalProfileProps {
   onAiAnalyze?: () => void;
   isLoading?: boolean;
   aiSuggestions?: Partial<PersonalProfile>;
+}
+
+interface PrefilledMetadata {
+  prefilledFrom?: 'ghl_linked' | 'ghl_auto_match' | 'none';
+  confidenceScore?: number;
+  prefilledFields?: string[];
 }
 
 export function StepPersonalProfile({
@@ -32,6 +39,7 @@ export function StepPersonalProfile({
   aiSuggestions
 }: StepPersonalProfileProps) {
   const [hasAiAnalyzed, setHasAiAnalyzed] = useState(false);
+  const [prefilledMetadata, setPrefilledMetadata] = useState<PrefilledMetadata>({});
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
@@ -47,6 +55,34 @@ export function StepPersonalProfile({
       currentReading: initialData?.currentReading || '',
     },
   });
+
+  // Fetch step data and metadata on mount
+  useEffect(() => {
+    const fetchStepData = async () => {
+      try {
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        
+        if (response.metadata) {
+          setPrefilledMetadata(response.metadata);
+          
+          // Update form with pre-filled data
+          if (response.stepData) {
+            Object.entries(response.stepData).forEach(([key, value]) => {
+              if (value && !key.startsWith('_')) {
+                form.setValue(key as keyof PersonalProfile, value as any);
+              }
+            });
+          }
+        }
+      } catch (error) {
+        console.log('No pre-filled data available');
+      }
+    };
+
+    fetchStepData();
+  }, [shareToken, form]);
 
   // Watch for form changes and auto-save
   const watchedData = form.watch();
@@ -94,6 +130,34 @@ export function StepPersonalProfile({
           Let's start by confirming your personal information. We'll use AI to extract additional insights from your meeting.
         </p>
       </div>
+
+      {/* Pre-filled Data Banner */}
+      {prefilledMetadata.prefilledFrom === 'ghl_linked' && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Database className="h-4 w-4 text-blue-600" />
+            <span className="text-sm font-medium text-blue-800">Information Pre-filled from CRM</span>
+            <Badge variant="secondary" className="text-xs">
+              {Math.round((prefilledMetadata.confidenceScore || 0) * 100)}% confidence
+            </Badge>
+          </div>
+          <p className="text-xs text-blue-700">
+            We've automatically filled in your contact details from our customer database. 
+            Please review and update as needed.
+          </p>
+          {prefilledMetadata.prefilledFields && prefilledMetadata.prefilledFields.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {prefilledMetadata.prefilledFields.map((field) => (
+                <Badge key={field} variant="outline" className="text-xs text-blue-600 border-blue-300">
+                  {field === 'fullName' ? 'Full Name' : 
+                   field === 'email' ? 'Email' : 
+                   field === 'mobile' ? 'Phone' : field}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <Card>
         <CardHeader>

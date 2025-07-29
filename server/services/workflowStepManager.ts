@@ -4,6 +4,7 @@ import { db } from '../db';
 import { sharedAnalysisWorkflowSubmissions, analysisShareLinks } from '../../shared/schema';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import { GHLContactPrefillingService } from './ghlContactPrefillingService';
 import {
   WorkflowState,
   StepProgress,
@@ -46,27 +47,57 @@ export class WorkflowStepManager {
         return this.buildWorkflowState(existing[0]);
       }
 
+      // Get GHL contact data for pre-filling
+      const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+      SharedAnalysisLogger.info('GHL contact data retrieved', { meetingId, contactData });
+      
       // Create new submission
       const sessionId = `workflow_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       
+      // Create base submission values
+      const submissionValues: any = {
+        shareToken,
+        meetingId,
+        currentStep: 1,
+        sessionId,
+        stepCompletionStatus: {
+          step1: false,
+          step2: false,
+          step3: false,
+          step4: false,
+          step5: false,
+          step6: false,
+        },
+        aiConfidenceScores: {},
+        userEditCounts: {},
+      };
+      
+      // Pre-fill contact information if available
+      if (contactData.source !== 'none') {
+        if (contactData.fullName) submissionValues.fullName = contactData.fullName;
+        if (contactData.email) submissionValues.email = contactData.email;
+        if (contactData.mobile) submissionValues.mobile = contactData.mobile;
+        
+        // Add metadata for pre-filled fields
+        submissionValues.aiConfidenceScores = {
+          prefilledFrom: contactData.source,
+          prefilledConfidence: contactData.confidence,
+        };
+        
+        SharedAnalysisLogger.info('Pre-filling contact data from GHL', {
+          source: contactData.source,
+          confidence: contactData.confidence,
+          fields: Object.keys({
+            fullName: contactData.fullName,
+            email: contactData.email,
+            mobile: contactData.mobile,
+          }).filter(key => contactData[key as keyof typeof contactData])
+        });
+      }
+      
       const newSubmission = await db
         .insert(sharedAnalysisWorkflowSubmissions)
-        .values({
-          shareToken,
-          meetingId,
-          currentStep: 1,
-          sessionId,
-          stepCompletionStatus: {
-            step1: false,
-            step2: false,
-            step3: false,
-            step4: false,
-            step5: false,
-            step6: false,
-          },
-          aiConfidenceScores: {},
-          userEditCounts: {},
-        })
+        .values(submissionValues)
         .returning();
 
       SharedAnalysisLogger.info('Created new workflow submission', { 
