@@ -168,11 +168,14 @@ export class WorkflowStepManager {
   }
 
   static async transitionToStep(shareToken: string, targetStep: number): Promise<WorkflowState> {
-    SharedAnalysisLogger.stepTransition(0, targetStep, { token: shareToken });
+    const submission = await this.getCurrentSubmission(shareToken);
+    const currentStep = submission?.currentStep || 0;
+    
+    SharedAnalysisLogger.stepTransition(currentStep, targetStep, { token: shareToken });
 
     const { canTransition, reason } = await this.canTransitionToStep(shareToken, targetStep);
     if (!canTransition) {
-      throw new StepTransitionError(0, targetStep, reason || 'Unknown validation error');
+      throw new StepTransitionError(currentStep, targetStep, reason || 'Unknown validation error');
     }
 
     await db
