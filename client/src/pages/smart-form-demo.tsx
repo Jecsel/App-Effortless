@@ -63,9 +63,54 @@ export default function SmartFormDemo() {
     industry: '' // Will be auto-detected by AI
   } : undefined;
 
-  const handleFormComplete = (formData: any) => {
-    setCompletedData(formData);
-    console.log('Form completed with data:', formData);
+  const handleFormComplete = async (formData: any) => {
+    try {
+      // Save form data to database
+      const response = await fetch('/api/contact-forms/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          meetingId: meetingId,
+          ghlContactId: contactData?.ghlContactId || null,
+          fullName: formData.fullName,
+          email: formData.email,
+          mobile: formData.mobile,
+          website: formData.website,
+          industry: formData.industry,
+          businessBrief: formData.businessBrief,
+          clientTypes: formData.clientTypes,
+          businessChallenges: formData.businessChallenges,
+          teamDetails: formData.teamDetails,
+          timeManagement: formData.timeManagement,
+          overwhelmStress: formData.overwhelmStress,
+          birthday: formData.birthday,
+          passions: formData.passions,
+          personality: formData.personality,
+          techSavviness: formData.techSavviness,
+          freeTimeActivities: formData.freeTimeActivities,
+          currentBook: formData.currentBook,
+          appliedSuggestions: formData.appliedSuggestions || [],
+          extractionSummary: formData.extractionSummary,
+          formStartTime: Date.now() - (5 * 60 * 1000), // Estimate 5 minute completion time
+        }),
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        console.log('✅ Form data saved to database:', result.data);
+        setCompletedData({ ...formData, submissionId: result.data.id });
+      } else {
+        console.error('❌ Failed to save form data:', result.message);
+        setCompletedData(formData); // Still show completion even if save fails
+      }
+    } catch (error) {
+      console.error('❌ Error saving form data:', error);
+      setCompletedData(formData); // Still show completion even if save fails
+    }
   };
 
   // Show loading state while fetching data

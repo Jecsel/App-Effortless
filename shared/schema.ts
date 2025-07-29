@@ -280,10 +280,56 @@ export const insertSalesAnalysisSchema = createInsertSchema(salesAnalyses).pick(
   missingInformation: true,
 });
 
+// Contact Form Submissions Table
+export const contactFormSubmissions = pgTable('contact_form_submissions', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').notNull(),
+  userId: integer('user_id').notNull(),
+  ghlContactId: text('ghl_contact_id'), // Link to GHL contact if available
+  
+  // Tier One Data
+  fullName: text('full_name').notNull(),
+  email: text('email').notNull(),
+  mobile: text('mobile'),
+  website: text('website'),
+  industry: text('industry'),
+  
+  // Tier Two Data (AI extracted fields)
+  businessBrief: text('business_brief'),
+  clientTypes: text('client_types'),
+  businessChallenges: text('business_challenges'),
+  teamDetails: text('team_details'),
+  timeManagement: text('time_management'),
+  overwhelmStress: text('overwhelm_stress'),
+  
+  // About You fields
+  birthday: text('birthday'),
+  passions: text('passions'),
+  personality: text('personality'),
+  techSavviness: text('tech_savviness'),
+  freeTimeActivities: text('free_time_activities'),
+  currentBook: text('current_book'),
+  
+  // Metadata
+  appliedSuggestions: json('applied_suggestions').$type<string[]>().notNull().default([]),
+  extractionSummary: json('extraction_summary').$type<{
+    totalFields: number;
+    autoFilled: number;
+    suggested: number;
+    manual: number;
+    confidenceScore: number;
+  }>(),
+  completionTime: integer('completion_time'), // Time taken to complete form in seconds
+  
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   zoomCredentials: many(zoomCredentials),
   meetings: many(meetings),
+  contactForms: many(contactFormSubmissions),
 }));
 
 export const zoomCredentialsRelations = relations(zoomCredentials, ({ one }) => ({
@@ -300,6 +346,22 @@ export const meetingsRelations = relations(meetings, ({ one, many }) => ({
   }),
   transcript: one(transcripts),
   analysis: one(analyses),
+  contactForms: many(contactFormSubmissions),
+}));
+
+export const contactFormSubmissionsRelations = relations(contactFormSubmissions, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [contactFormSubmissions.meetingId],
+    references: [meetings.id],
+  }),
+  user: one(users, {
+    fields: [contactFormSubmissions.userId],
+    references: [users.id],
+  }),
+  ghlContact: one(ghlContacts, {
+    fields: [contactFormSubmissions.ghlContactId],
+    references: [ghlContacts.ghlContactId],
+  }),
 }));
 
 export const transcriptsRelations = relations(transcripts, ({ one }) => ({
@@ -422,6 +484,36 @@ export const insertMappingOverrideHistorySchema = createInsertSchema(mappingOver
   actionType: true,
   metadata: true,
 });
+
+export const insertContactFormSubmissionSchema = createInsertSchema(contactFormSubmissions).pick({
+  meetingId: true,
+  userId: true,
+  ghlContactId: true,
+  fullName: true,
+  email: true,
+  mobile: true,
+  website: true,
+  industry: true,
+  businessBrief: true,
+  clientTypes: true,
+  businessChallenges: true,
+  teamDetails: true,
+  timeManagement: true,
+  overwhelmStress: true,
+  birthday: true,
+  passions: true,
+  personality: true,
+  techSavviness: true,
+  freeTimeActivities: true,
+  currentBook: true,
+  appliedSuggestions: true,
+  extractionSummary: true,
+  completionTime: true,
+});
+
+// Export the types
+export type ContactFormSubmission = typeof contactFormSubmissions.$inferSelect;
+export type InsertContactFormSubmission = z.infer<typeof insertContactFormSubmissionSchema>;
 
 export const meetingOpportunityLinks = pgTable('meeting_opportunity_links', {
   id: serial('id').primaryKey(),
