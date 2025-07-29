@@ -28,19 +28,27 @@ export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Debug logging
+  console.log('🔍 useSharedWorkflow hook initialized:', { shareToken, isInitialized });
+
   // Initialize workflow
   const initializeMutation = useMutation({
     mutationFn: async () => {
+      console.log('🚀 Starting workflow initialization for token:', shareToken);
       const response = await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
         method: 'POST'
       });
+      console.log('✅ Initialization response:', response);
       return response;
     },
     onSuccess: (data) => {
+      console.log('✅ Workflow initialized successfully:', data);
       setIsInitialized(true);
-      console.log('✅ Workflow initialized:', data);
+      // Immediately refetch state after initialization
+      setTimeout(() => refetchState(), 100);
     },
     onError: (error: any) => {
+      console.error('❌ Workflow initialization failed:', error);
       toast({
         title: "Initialization Failed",
         description: error.message || "Failed to initialize workflow",
@@ -50,10 +58,18 @@ export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
   });
 
   // Get workflow state
-  const { data: workflowState, isLoading: stateLoading, refetch: refetchState } = useQuery({
+  const { data: workflowState, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [`/api/shared-workflow/${shareToken}/state`],
+    queryFn: async () => {
+      console.log('🔄 Fetching workflow state for token:', shareToken);
+      const response = await apiRequest(`/api/shared-workflow/${shareToken}/state`);
+      console.log('✅ Workflow state response:', response);
+      // Extract workflowState from the response structure
+      return response.workflowState || response;
+    },
     enabled: isInitialized,
     staleTime: 30000, // 30 seconds
+    retry: 3,
   });
 
   // Transition to step
@@ -201,12 +217,19 @@ export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
     aiAnalysisMutation.mutate(stepNumber);
   }, [aiAnalysisMutation]);
 
-  // Initialize on mount
+  // Auto-initialize on mount
   useEffect(() => {
-    if (!isInitialized) {
+    console.log('🔄 Auto-initialization check:', { 
+      shareToken: !!shareToken, 
+      isInitialized, 
+      isPending: initializeMutation.isPending 
+    });
+    
+    if (shareToken && !isInitialized && !initializeMutation.isPending) {
+      console.log('🚀 Triggering auto-initialization');
       initializeMutation.mutate();
     }
-  }, [initializeMutation, isInitialized]);
+  }, [shareToken, isInitialized, initializeMutation]);
 
   // Cleanup timeouts on unmount
   useEffect(() => {

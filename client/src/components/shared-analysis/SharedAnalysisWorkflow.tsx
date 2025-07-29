@@ -21,6 +21,9 @@ interface SharedAnalysisWorkflowProps {
 export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
   
+  // Debug logging
+  console.log('🔍 SharedAnalysisWorkflow rendering with token:', shareToken);
+  
   const {
     workflowState,
     workflowData,
@@ -40,6 +43,18 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
     isCompleting,
     error
   } = useSharedWorkflow({ shareToken });
+
+  // Debug workflow state
+  console.log('🔍 Workflow state:', {
+    isInitialized,
+    isInitializing,
+    isStateLoading,
+    workflowState: workflowState ? {
+      currentStep: workflowState.currentStep,
+      totalSteps: workflowState.totalSteps
+    } : null,
+    error: error?.message
+  });
 
   // Load step data when step changes
   useEffect(() => {
@@ -79,6 +94,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
   }
 
   if (isInitializing) {
+    console.log('🔄 Showing initialization loading state');
     return (
       <div className="max-w-2xl mx-auto mt-8">
         <Card>
@@ -87,6 +103,9 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
               <Loader2 className="w-8 h-8 animate-spin mx-auto" />
               <h3 className="text-lg font-medium">Initializing Analysis Workflow</h3>
               <p className="text-gray-600">Setting up your personalized analysis experience...</p>
+              <div className="text-xs text-gray-500 mt-4">
+                Token: {shareToken?.substring(0, 20)}...
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -108,6 +127,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
   }
 
   if (!workflowState) {
+    console.log('🔄 Showing workflow state loading (no workflowState)');
     return (
       <div className="max-w-2xl mx-auto mt-8">
         <Card>
@@ -115,6 +135,13 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
             <div className="text-center space-y-4">
               <Loader2 className="w-8 h-8 animate-spin mx-auto" />
               <h3 className="text-lg font-medium">Loading Workflow</h3>
+              <p className="text-gray-600">
+                Initialized: {isInitialized ? 'Yes' : 'No'} | 
+                State Loading: {isStateLoading ? 'Yes' : 'No'}
+              </p>
+              <div className="text-xs text-gray-500 mt-4">
+                Token: {shareToken?.substring(0, 20)}...
+              </div>
             </div>
           </CardContent>
         </Card>
