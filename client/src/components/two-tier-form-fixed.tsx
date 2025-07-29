@@ -21,6 +21,7 @@ interface TierOneData {
   fullName: string;
   email: string;
   mobile: string;
+  website: string;
   industry: string;
 }
 

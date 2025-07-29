@@ -242,6 +242,49 @@ router.delete('/meetings/:meetingId/share', async (req, res) => {
   }
 });
 
+// Helper function to extract website from email domain
+function extractWebsiteFromEmail(email: string): string {
+  if (!email) return '';
+  
+  const domain = email.split('@')[1];
+  if (!domain) return '';
+  
+  // Skip common email providers
+  const commonProviders = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'aol.com'];
+  if (commonProviders.includes(domain.toLowerCase())) {
+    return '';
+  }
+  
+  return `https://${domain}`;
+}
+
+// Helper function to extract website from GHL contact data
+function extractWebsiteFromGHL(contact: any): string {
+  // Try website field first
+  if (contact.website) {
+    return contact.website.startsWith('http') ? contact.website : `https://${contact.website}`;
+  }
+  
+  // Try custom fields
+  if (contact.customFields) {
+    const customFields = typeof contact.customFields === 'string' 
+      ? JSON.parse(contact.customFields) 
+      : contact.customFields;
+    
+    // Look for website-related fields
+    const websiteFields = ['website', 'url', 'company_website', 'business_website'];
+    for (const field of websiteFields) {
+      if (customFields[field]) {
+        const url = customFields[field];
+        return url.startsWith('http') ? url : `https://${url}`;
+      }
+    }
+  }
+  
+  // Fallback to email domain extraction
+  return extractWebsiteFromEmail(contact.email);
+}
+
 // Helper function to get best GHL contact match for a meeting
 async function getGHLContactForMeeting(meetingId: number) {
   try {
@@ -254,6 +297,7 @@ async function getGHLContactForMeeting(meetingId: number) {
         email: ghlContacts.email,
         phone: ghlContacts.phone,
         companyName: ghlContacts.companyName,
+
         customFields: ghlContacts.customFields
       },
       confidence: meetingClientLinks.confidenceScore,
@@ -266,8 +310,10 @@ async function getGHLContactForMeeting(meetingId: number) {
     .limit(1);
 
     if (directLink.length > 0) {
+      const contact = directLink[0].contact;
       return {
-        ...directLink[0].contact,
+        ...contact,
+        website: extractWebsiteFromGHL(contact),
         matchConfidence: directLink[0].confidence,
         matchMethod: directLink[0].matchMethod
       };
@@ -292,8 +338,10 @@ async function getGHLContactForMeeting(meetingId: number) {
           .limit(1);
 
         if (emailContact.length > 0) {
+          const contact = emailContact[0];
           return {
-            ...emailContact[0],
+            ...contact,
+            website: extractWebsiteFromGHL(contact),
             matchConfidence: 85, // Email-based match confidence
             matchMethod: 'email_fallback'
           };

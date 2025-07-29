@@ -19,6 +19,18 @@ export default function SmartFormDemo() {
     ]
   };
 
+  // Demo GHL contact data with website extraction
+  const demoGHLContact = {
+    firstName: "John",
+    lastName: "Smith",
+    email: "john@smithelectrical.com",
+    phone: "(555) 123-4567",
+    companyName: "Smith Electrical Services",
+    website: "https://smithelectrical.com", // Extracted from email domain
+    matchConfidence: 95,
+    matchMethod: "email_match"
+  };
+
   const handleFormComplete = (formData: any) => {
     setCompletedData(formData);
     console.log('Form completed with data:', formData);
@@ -58,7 +70,7 @@ export default function SmartFormDemo() {
                 </CardHeader>
                 <CardContent>
                   <ul className="space-y-2 text-sm text-gray-600">
-                    <li>• 4 essential fields only</li>
+                    <li>• 5 essential fields only</li>
                     <li>• AI industry detection</li>
                     <li>• Auto-save functionality</li>
                     <li>• Mobile-optimized layout</li>
@@ -104,9 +116,11 @@ export default function SmartFormDemo() {
             meetingTitle={demoMeetingData.title}
             onComplete={handleFormComplete}
             initialData={{
-              fullName: "John Smith",
-              email: "john@smithelectrical.com",
-              mobile: "(555) 123-4567"
+              fullName: `${demoGHLContact.firstName} ${demoGHLContact.lastName}`,
+              email: demoGHLContact.email,
+              mobile: demoGHLContact.phone,
+              website: demoGHLContact.website,
+              industry: 'Electrical & Solar' // Derived from company name and meeting title
             }}
           />
         </div>

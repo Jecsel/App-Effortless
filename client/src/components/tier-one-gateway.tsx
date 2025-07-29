@@ -15,6 +15,7 @@ const tierOneSchema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email address'),
   mobile: z.string().min(10, 'Please enter a valid mobile number'),
+  website: z.string().url('Please enter a valid website URL').optional().or(z.literal('')),
   industry: z.string().min(1, 'Please select an industry'),
 });
 
@@ -82,6 +83,7 @@ export function TierOneGateway({
       fullName: initialData.fullName || '',
       email: initialData.email || '',
       mobile: initialData.mobile || '',
+      website: initialData.website || '',
       industry: initialData.industry || (industryDetection?.suggested || ''),
     },
   });
@@ -89,7 +91,7 @@ export function TierOneGateway({
   // Auto-save functionality
   useEffect(() => {
     const subscription = form.watch((values) => {
-      if (values.fullName || values.email || values.mobile || values.industry) {
+      if (values.fullName || values.email || values.mobile || values.website || values.industry) {
         setAutoSaveStatus('saving');
         
         // Save to localStorage
@@ -155,7 +157,7 @@ export function TierOneGateway({
           </CardTitle>
         </div>
         <p className="text-gray-600">
-          Just 4 essential details to get started - we'll handle the rest with AI
+          Just 5 essential details to get started - we'll handle the rest with AI
         </p>
         
         {/* Auto-save indicator */}
@@ -237,6 +239,27 @@ export function TierOneGateway({
                         const formatted = formatPhoneNumber(e.target.value);
                         field.onChange(formatted);
                       }}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Company Website Field */}
+            <FormField
+              control={form.control}
+              name="website"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-lg font-medium">Company Website</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type="url"
+                      placeholder="https://smithelectrical.com"
+                      className="text-lg p-4 border-2 focus:border-blue-500 transition-colors"
+                      autoComplete="url"
                     />
                   </FormControl>
                   <FormMessage />
