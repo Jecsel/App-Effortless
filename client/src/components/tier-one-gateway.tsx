@@ -15,7 +15,9 @@ const tierOneSchema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email address'),
   mobile: z.string().min(10, 'Please enter a valid mobile number'),
-  website: z.string().url('Please enter a valid website URL').optional().or(z.literal('')),
+  website: z.string().optional().refine((val) => !val || val === '' || z.string().url().safeParse(val).success, {
+    message: 'Please enter a valid website URL'
+  }),
   industry: z.string().min(1, 'Please select an industry'),
 });
 
@@ -132,6 +134,15 @@ export function TierOneGateway({
     localStorage.removeItem('tierOneData'); // Clear saved data on successful submit
     onContinue(data);
   };
+
+  // Debug form validation state
+  useEffect(() => {
+    console.log('Form validation state:', {
+      isValid: form.formState.isValid,
+      errors: form.formState.errors,
+      values: form.getValues()
+    });
+  }, [form.formState.isValid, form.formState.errors]);
 
   const getConfidenceColor = (confidence: number) => {
     if (confidence >= 80) return 'bg-green-100 text-green-700 border-green-200';
