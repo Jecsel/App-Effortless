@@ -61,6 +61,11 @@ export function TwoTierFormSystem({
   
   const { toast } = useToast();
 
+  // Helper to safely get AI suggestions data
+  const getAIData = () => {
+    return (smartFieldsData as any)?.data || smartFieldsMutation.data?.data || null;
+  };
+
   // Industry detection mutation
   const industryDetectionMutation = useMutation({
     mutationFn: async (data: { contactName?: string; meetingTitle?: string }) => {
@@ -219,7 +224,7 @@ export function TwoTierFormSystem({
       ...formData,
       ...tierOneData,
       appliedSuggestions,
-      extractionSummary: (smartFieldsData as any)?.data?.extractionSummary
+      extractionSummary: getAIData()?.extractionSummary
     };
     
     onComplete(completeData);
@@ -229,7 +234,7 @@ export function TwoTierFormSystem({
   const completionProgress = () => {
     if (currentTier === 1) return 25;
     
-    const totalPossibleFields = (smartFieldsData as any)?.data?.extractionSummary?.totalFields || 8;
+    const totalPossibleFields = getAIData()?.extractionSummary?.totalFields || 8;
     const completedFields = appliedSuggestions.length;
     return Math.min(95, 25 + ((completedFields / totalPossibleFields) * 75));
   };
@@ -325,22 +330,22 @@ export function TwoTierFormSystem({
       )}
 
       {/* Smart Fields Results */}
-      {(!isProcessingAI && ((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)) && (
+      {(!isProcessingAI && getAIData()) && (
         <>
           {/* Auto-filled Fields Summary */}
-          {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields?.length > 0) && (
+          {(getAIData()?.highConfidenceFields?.length > 0) && (
             <Card className="mb-6 border-green-200 bg-green-50/30">
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <CheckCircle className="h-5 w-5 text-green-600" />
                   <CardTitle className="text-lg text-green-800">
-                    Automatically Filled ({((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields?.length || 0} fields)
+                    Automatically Filled ({getAIData()?.highConfidenceFields?.length || 0} fields)
                   </CardTitle>
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.highConfidenceFields || []).map((field: AISuggestion) => (
+                  {(getAIData()?.highConfidenceFields || []).map((field: AISuggestion) => (
                     <div key={field.field} className="bg-white rounded-lg p-3 border border-green-200">
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-medium text-sm text-gray-900">{field.label}</span>
@@ -357,9 +362,9 @@ export function TwoTierFormSystem({
           )}
 
           {/* AI Suggestions Grid */}
-          {(((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.mediumConfidenceFields?.length > 0) && (
+          {(getAIData()?.mediumConfidenceFields?.length > 0) && (
             <AISuggestionsGrid
-              suggestions={((smartFieldsData as any)?.data || smartFieldsMutation.data?.data)?.mediumConfidenceFields || []}
+              suggestions={getAIData()?.mediumConfidenceFields || []}
               onApply={handleApplySuggestion}
               onEdit={handleEditSuggestion}
               onSkip={handleSkipSuggestion}
