@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams } from 'wouter';
+import { useQuery } from '@tanstack/react-query';
 import { TwoTierFormSystem } from '@/components/two-tier-form-fixed';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -8,33 +9,79 @@ import { CheckCircle, ArrowRight, Settings } from 'lucide-react';
 export default function SmartFormDemo() {
   const { token } = useParams<{ token: string }>();
   const [completedData, setCompletedData] = useState<any>(null);
+  const [meetingId, setMeetingId] = useState<number | null>(null);
 
-  // Demo meeting data - in real implementation, this would come from the share token
-  const demoMeetingData = {
-    id: 1658, // Sample meeting ID from the working application
-    title: "TradieVA Strategy Session - John Smith Electrical",
-    participants: [
-      { name: "John Smith", email: "john@smithelectrical.com" },
-      { name: "TradieVA Consultant", email: "consultant@tradieva.com" }
-    ]
-  };
+  // Extract meeting ID from URL query parameter
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const meetingParam = urlParams.get('meeting');
+    if (meetingParam) {
+      setMeetingId(parseInt(meetingParam));
+    } else {
+      // Fallback to demo meeting ID if no parameter
+      setMeetingId(1658);
+    }
+  }, []);
 
-  // Demo GHL contact data with website extraction
-  const demoGHLContact = {
-    firstName: "John",
-    lastName: "Smith",
-    email: "john@smithelectrical.com",
-    phone: "(555) 123-4567",
-    companyName: "Smith Electrical Services",
-    website: "https://smithelectrical.com", // Extracted from email domain
-    matchConfidence: 95,
-    matchMethod: "email_match"
-  };
+  // Fetch real meeting data
+  const { data: meetingData, isLoading: meetingLoading } = useQuery({
+    queryKey: ['/api/meetings', meetingId],
+    queryFn: async () => {
+      if (!meetingId) return null;
+      const response = await fetch(`/api/meetings`);
+      const data = await response.json();
+      return data.meetings?.find((m: any) => m.id === meetingId) || null;
+    },
+    enabled: !!meetingId,
+  });
+
+  // Fetch real GHL contact data for the meeting
+  const { data: contactData, isLoading: contactLoading } = useQuery({
+    queryKey: ['/api/share-analysis/meeting-contact', meetingId],
+    queryFn: async () => {
+      if (!meetingId) return null;
+      try {
+        const response = await fetch(`/api/share-analysis/meeting-contact/${meetingId}`);
+        if (!response.ok) return null;
+        return await response.json();
+      } catch (error) {
+        console.log('No GHL contact found for meeting:', meetingId);
+        return null;
+      }
+    },
+    enabled: !!meetingId,
+  });
+
+  // Prepare initial form data from real sources
+  const initialFormData = meetingData && contactData ? {
+    fullName: contactData.firstName && contactData.lastName 
+      ? `${contactData.firstName} ${contactData.lastName}`
+      : meetingData.participants?.[0]?.name || '',
+    email: contactData.email || meetingData.participants?.[0]?.email || '',
+    mobile: contactData.phone || '',
+    website: contactData.website || '',
+    industry: '' // Will be auto-detected by AI
+  } : undefined;
 
   const handleFormComplete = (formData: any) => {
     setCompletedData(formData);
     console.log('Form completed with data:', formData);
   };
+
+  // Show loading state while fetching data
+  if (meetingLoading || contactLoading || !meetingId) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+        <div className="container mx-auto py-8">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <h2 className="text-xl font-semibold text-gray-700">Loading meeting data...</h2>
+            <p className="text-gray-500">Fetching authentic contact information and transcript data</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!completedData) {
     return (
@@ -112,16 +159,10 @@ export default function SmartFormDemo() {
 
           {/* Two-Tier Form System */}
           <TwoTierFormSystem
-            meetingId={demoMeetingData.id}
-            meetingTitle={demoMeetingData.title}
+            meetingId={meetingId}
+            meetingTitle={meetingData?.title || `Meeting #${meetingId}`}
             onComplete={handleFormComplete}
-            initialData={{
-              fullName: `${demoGHLContact.firstName} ${demoGHLContact.lastName}`,
-              email: demoGHLContact.email,
-              mobile: demoGHLContact.phone,
-              website: demoGHLContact.website,
-              industry: 'Electrical & Solar' // Derived from company name and meeting title
-            }}
+            initialData={initialFormData}
           />
         </div>
       </div>

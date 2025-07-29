@@ -579,4 +579,26 @@ REQUIREMENTS:
   }
 });
 
+// Endpoint to get GHL contact data for a specific meeting
+router.get('/meeting-contact/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+
+    const contactData = await getGHLContactForMeeting(meetingId);
+    
+    if (!contactData) {
+      return res.status(404).json({ error: 'No GHL contact found for this meeting' });
+    }
+
+    res.json(contactData);
+  } catch (error) {
+    console.error('Error fetching GHL contact for meeting:', error);
+    res.status(500).json({ error: 'Failed to fetch contact data' });
+  }
+});
+
 export default router;
