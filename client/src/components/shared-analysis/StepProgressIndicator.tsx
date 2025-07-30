@@ -12,8 +12,7 @@ const STEP_LABELS = [
   'Business Overview', 
   'Operational Insights',
   'Role Objectives',
-  'Summary Review',
-  'Confirmation'
+  'Summary Review'
 ];
 
 export function StepProgressIndicator({ workflowState, onStepClick }: StepProgressIndicatorProps) {

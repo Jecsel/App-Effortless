@@ -201,7 +201,7 @@ export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
   }, [transitionMutation]);
 
   const nextStep = useCallback(() => {
-    if (workflowState?.currentStep && workflowState.currentStep < 6) {
+    if (workflowState?.currentStep && workflowState.currentStep < 5) {
       goToStep(workflowState.currentStep + 1);
     }
   }, [workflowState, goToStep]);
