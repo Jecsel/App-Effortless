@@ -164,6 +164,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
         return (
           <StepPersonalProfile
             {...commonProps}
+            meetingId={workflowData?.meetingId}
             initialData={currentStepData}
             onDataChange={(data) => handleStepDataChange(1, data)}
             onAiAnalyze={() => handleAiAnalyze(1)}
@@ -185,6 +186,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
         return (
           <StepOperationalInsights
             {...commonProps}
+            meetingId={workflowData?.meetingId}
             initialData={currentStepData}
             onDataChange={(data) => handleStepDataChange(3, data)}
             onAiAnalyze={() => handleAiAnalyze(3)}
@@ -195,6 +197,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
         return (
           <StepRoleObjectives
             {...commonProps}
+            meetingId={workflowData?.meetingId}
             initialData={currentStepData}
             onDataChange={(data) => handleStepDataChange(4, data)}
             onAiAnalyze={() => handleAiAnalyze(4)}

@@ -16,6 +16,7 @@ import { apiRequest } from '@/lib/queryClient';
 
 interface StepPersonalProfileProps {
   shareToken: string;
+  meetingId?: number;
   initialData?: Partial<PersonalProfile>;
   onDataChange: (data: Partial<PersonalProfile>) => void;
   onNext: () => void;

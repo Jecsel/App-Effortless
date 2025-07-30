@@ -1,0 +1,136 @@
+// AI-powered operational insights analysis service for Step 3 auto-population
+import { eq } from 'drizzle-orm';
+import { db } from '../db';
+import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schema';
+
+interface OperationalInsightsAnalysis {
+  currentChallenges?: string[];
+  goals12Months?: string[];
+  timeAllocation?: string[];
+  currentSoftwareTools?: string[];
+  confidence: number;
+  source: 'transcript' | 'ghl' | 'combined';
+  sourceDetails?: any;
+}
+
+export class OperationalInsightsAnalysisService {
+  
+  /**
+   * Comprehensive analysis of operational insights from transcript
+   */
+  static async analyzeOperationalInsights(meetingId: number): Promise<OperationalInsightsAnalysis> {
+    try {
+      // Get transcript data
+      const transcriptData = await this.getTranscriptForMeeting(meetingId);
+      
+      if (!transcriptData || !transcriptData.rawText) {
+        return {
+          confidence: 0,
+          source: 'transcript'
+        };
+      }
+
+      // Analyze transcript for operational insights
+      const analysis = await this.analyzeTranscriptForOperationalInsights(transcriptData);
+      
+      return analysis || {
+        confidence: 0,
+        source: 'transcript'
+      };
+      
+    } catch (error) {
+      console.error('Error analyzing operational insights:', error);
+      return {
+        confidence: 0,
+        source: 'transcript'
+      };
+    }
+  }
+
+  /**
+   * Get transcript for meeting
+   */
+  private static async getTranscriptForMeeting(meetingId: number) {
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+    
+    return transcript.length > 0 ? transcript[0] : null;
+  }
+
+  /**
+   * Analyze transcript using Claude API for operational insights
+   */
+  private static async analyzeTranscriptForOperationalInsights(transcript: any): Promise<OperationalInsightsAnalysis | null> {
+    try {
+      const transcriptText = transcript.rawText || transcript.content || '';
+      if (!transcriptText || transcriptText.length < 200) {
+        return null;
+      }
+
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY!,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 3000,
+          temperature: 0.2,
+          messages: [{
+            role: 'user',
+            content: `Analyze this business conversation transcript and extract operational insights:
+
+TRANSCRIPT:
+${transcriptText}
+
+Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
+{
+  "currentChallenges": ["Challenge 1", "Challenge 2"],
+  "goals12Months": ["Goal 1", "Goal 2"],
+  "timeAllocation": ["Activity 1 - 30%", "Activity 2 - 20%"],
+  "currentSoftwareTools": ["Tool 1", "Tool 2"],
+  "confidence": 0.8
+}
+
+EXTRACTION GUIDELINES:
+- currentChallenges: Business problems, pain points, frustrations mentioned
+- goals12Months: Specific objectives, targets, aspirations for next year
+- timeAllocation: How time is spent (meetings, admin, client work, etc.)
+- currentSoftwareTools: Software, apps, systems currently being used
+
+Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how explicitly these topics were discussed.`
+          }]
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Anthropic API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const content = data.content[0]?.text || '';
+      
+      // Extract JSON from response
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        return null;
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        ...parsed,
+        source: 'transcript' as const,
+        sourceDetails: { method: 'claude_analysis' }
+      };
+
+    } catch (error) {
+      console.error('Error analyzing transcript for operational insights:', error);
+      return null;
+    }
+  }
+}
