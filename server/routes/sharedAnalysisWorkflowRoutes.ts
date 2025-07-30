@@ -443,8 +443,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         currentReading: data.currentReading,
       };
 
-      // Automatically run passion analysis if passion field is empty
-      if (!data.passions || data.passions.trim().length === 0) {
+      // Automatically run AI analysis if any fields are empty or auto-analysis hasn't been performed
+      if (!data.passions || data.passions.trim().length === 0 || 
+          !data.freeTimeActivities || data.freeTimeActivities.trim().length === 0 ||
+          !data.currentReading || data.currentReading.trim().length === 0 ||
+          !data.aiConfidenceScores?.autoAnalyzed) {
         try {
           SharedAnalysisLogger.info('Auto-triggering passion analysis for step 1', { token });
 

@@ -678,10 +678,12 @@ export function StepPersonalProfile({
                               </Tooltip>
                             </TooltipProvider>
                           )}
-                          <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 border-blue-300">
-                            <Sparkles className="w-3 h-3 mr-1" />
-                            AI Analyzed
-                          </Badge>
+                          {prefilledMetadata.autoAnalyzed && (
+                            <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 border-blue-300">
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              AI Analyzed
+                            </Badge>
+                          )}
                         </div>
                         <FormControl>
                           <Textarea 
