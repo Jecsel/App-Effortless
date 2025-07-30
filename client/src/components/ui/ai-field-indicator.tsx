@@ -7,7 +7,7 @@ interface AIFieldIndicatorProps {
   hasAnalysis: boolean;
   confidence?: number;
   evidence?: any[];
-  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading';
+  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives';
   summary?: string;
   className?: string;
 }

@@ -9,7 +9,7 @@ interface AIFieldData {
 }
 
 interface UseAIFieldStylingOptions {
-  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading';
+  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives';
   showBadge?: boolean;
   showIcon?: boolean;
 }

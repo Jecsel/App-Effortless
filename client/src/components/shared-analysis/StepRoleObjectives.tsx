@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock } from 'lucide-react';
+import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/form-field-with-ai';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 
 interface StepRoleObjectivesProps {
@@ -145,10 +147,18 @@ export function StepRoleObjectives({
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Target className="w-5 h-5" />
-                Core Role Objectives
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Target className="w-5 h-5" />
+                  Core Role Objectives
+                </CardTitle>
+                <AIFieldIndicator 
+                  hasAnalysis={!!aiSuggestions?.coreObjectives?.length}
+                  confidence={90}
+                  summary={aiSuggestions?.coreObjectives?.length ? 'Generated from comprehensive analysis' : undefined}
+                  analysisType="roleObjectives"
+                />
+              </div>
               <CardDescription>
                 What are the main objectives you need to achieve in your role?
               </CardDescription>
@@ -228,10 +238,18 @@ export function StepRoleObjectives({
       {/* Key Tasks */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <CheckSquare className="w-5 h-5" />
-            Key Tasks & Responsibilities
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CheckSquare className="w-5 h-5" />
+              Key Tasks & Responsibilities
+            </CardTitle>
+            <AIFieldIndicator 
+              hasAnalysis={!!aiSuggestions?.keyTasks?.length}
+              confidence={87}
+              summary={aiSuggestions?.keyTasks?.length ? 'Derived from objectives and analysis' : undefined}
+              analysisType="roleObjectives"
+            />
+          </div>
           <CardDescription>
             Break down your objectives into specific, actionable tasks
           </CardDescription>

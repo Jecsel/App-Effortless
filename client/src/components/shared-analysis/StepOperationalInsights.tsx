@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
 import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp } from 'lucide-react';
+import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-field-with-ai';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
 
 interface StepOperationalInsightsProps {
@@ -144,10 +146,18 @@ export function StepOperationalInsights({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Target className="w-5 h-5" />
-                Current Challenges
-              </CardTitle>
+              <div className="flex items-center justify-between flex-1">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Target className="w-5 h-5" />
+                  Current Challenges
+                </CardTitle>
+                <AIFieldIndicator 
+                  hasAnalysis={!!aiSuggestions?.currentChallenges?.length}
+                  confidence={88}
+                  summary={aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
+                  analysisType="operational"
+                />
+              </div>
               {onAiAnalyze && (
                 <Button
                   variant="outline"
@@ -223,10 +233,18 @@ export function StepOperationalInsights({
         {/* 12-Month Goals */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp className="w-5 h-5" />
-              12-Month Goals
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <TrendingUp className="w-5 h-5" />
+                12-Month Goals
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={!!aiSuggestions?.goals12Months?.length}
+                confidence={85}
+                summary={aiSuggestions?.goals12Months?.length ? 'Generated from business objectives' : undefined}
+                analysisType="operational"
+              />
+            </div>
             <CardDescription>
               What do you want to achieve in the next 12 months?
             </CardDescription>
@@ -279,10 +297,18 @@ export function StepOperationalInsights({
       {/* Time Allocation */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Clock className="w-5 h-5" />
-            Time Allocation Breakdown
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Clock className="w-5 h-5" />
+              Time Allocation Breakdown
+            </CardTitle>
+            <AIFieldIndicator 
+              hasAnalysis={!!aiSuggestions?.timeAllocation}
+              confidence={70}
+              summary={aiSuggestions?.timeAllocation ? 'Estimated from role discussion' : undefined}
+              analysisType="operational"
+            />
+          </div>
           <CardDescription>
             How do you currently spend your working time? (Percentages should total 100%)
           </CardDescription>

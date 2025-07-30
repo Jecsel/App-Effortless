@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { SalesAnalysisResult } from '@shared/types';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 
 interface AIAnalysisModalProps {
   isOpen: boolean;
@@ -104,8 +105,8 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
 
   useEffect(() => {
     if (existingAnalysis) {
-      setAnalysis(existingAnalysis);
-      setEditedAnalysis(existingAnalysis);
+      setAnalysis(existingAnalysis as SalesAnalysisResult);
+      setEditedAnalysis(existingAnalysis as SalesAnalysisResult);
     }
   }, [existingAnalysis, meetingId]);
 

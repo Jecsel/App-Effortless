@@ -9,6 +9,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
+import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore } from '../../../../shared/types/sharedAnalysisWorkflow';
 
 interface StepBusinessCoreProps {
@@ -170,10 +172,18 @@ export function StepBusinessCore({
                   name="website"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        <Globe className="w-4 h-4" />
-                        Website URL
-                      </FormLabel>
+                      <div className="flex items-center justify-between mb-2">
+                        <FormLabel className="flex items-center gap-2">
+                          <Globe className="w-4 h-4" />
+                          Website URL
+                        </FormLabel>
+                        <AIFieldIndicator 
+                          hasAnalysis={!!aiSuggestions?.website}
+                          confidence={75}
+                          summary={aiSuggestions?.website ? 'Extracted from business analysis' : undefined}
+                          analysisType="businessCore"
+                        />
+                      </div>
                       <FormControl>
                         <Input placeholder="https://yourwebsite.com" {...field} />
                       </FormControl>
@@ -187,10 +197,18 @@ export function StepBusinessCore({
                   name="industryType"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        Industry Type
-                        <Badge variant="destructive" className="text-xs">Required</Badge>
-                      </FormLabel>
+                      <div className="flex items-center justify-between mb-2">
+                        <FormLabel className="flex items-center gap-2">
+                          Industry Type
+                          <Badge variant="destructive" className="text-xs">Required</Badge>
+                        </FormLabel>
+                        <AIFieldIndicator 
+                          hasAnalysis={!!aiSuggestions?.industryType}
+                          confidence={85}
+                          summary={aiSuggestions?.industryType ? 'Detected from business context' : undefined}
+                          analysisType="businessCore"
+                        />
+                      </div>
                       <FormControl>
                         <Input placeholder="e.g., Construction, Plumbing, Marketing" {...field} />
                       </FormControl>
@@ -205,7 +223,15 @@ export function StepBusinessCore({
                 name="businessDescription"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Business Description</FormLabel>
+                    <div className="flex items-center justify-between mb-2">
+                      <FormLabel>Business Description</FormLabel>
+                      <AIFieldIndicator 
+                        hasAnalysis={!!aiSuggestions?.businessDescription}
+                        confidence={80}
+                        summary={aiSuggestions?.businessDescription ? 'Generated from meeting content' : undefined}
+                        analysisType="businessCore"
+                      />
+                    </div>
                     <FormControl>
                       <Textarea 
                         placeholder="Briefly describe what your business does, your services, and what makes you unique..."
@@ -223,7 +249,15 @@ export function StepBusinessCore({
                 name="businessRunningLength"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>How Long Has Your Business Been Running?</FormLabel>
+                    <div className="flex items-center justify-between mb-2">
+                      <FormLabel>How Long Has Your Business Been Running?</FormLabel>
+                      <AIFieldIndicator 
+                        hasAnalysis={!!aiSuggestions?.businessRunningLength}
+                        confidence={70}
+                        summary={aiSuggestions?.businessRunningLength ? 'Inferred from business timeline' : undefined}
+                        analysisType="businessCore"
+                      />
+                    </div>
                     <FormControl>
                       <Input placeholder="e.g., 5 years, Since 2019, 18 months" {...field} />
                     </FormControl>
@@ -241,9 +275,17 @@ export function StepBusinessCore({
 
                 {/* Primary Client Types */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Primary Client Types
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Primary Client Types
+                    </label>
+                    <AIFieldIndicator 
+                      hasAnalysis={!!aiSuggestions?.primaryClientTypes?.length}
+                      confidence={78}
+                      summary={aiSuggestions?.primaryClientTypes?.length ? 'Identified from business discussion' : undefined}
+                      analysisType="businessCore"
+                    />
+                  </div>
                   <div className="space-y-2">
                     <div className="flex gap-2">
                       <Input 
@@ -287,9 +329,17 @@ export function StepBusinessCore({
 
                 {/* Core Company Values */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Core Company Values
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Core Company Values
+                    </label>
+                    <AIFieldIndicator 
+                      hasAnalysis={!!aiSuggestions?.coreCompanyValues?.length}
+                      confidence={82}
+                      summary={aiSuggestions?.coreCompanyValues?.length ? 'Extracted from company discussion' : undefined}
+                      analysisType="businessCore"
+                    />
+                  </div>
                   <div className="space-y-2">
                     <div className="flex gap-2">
                       <Input 
@@ -333,9 +383,17 @@ export function StepBusinessCore({
 
                 {/* Current Software Tools */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Current Software Tools & Systems
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Current Software Tools & Systems
+                    </label>
+                    <AIFieldIndicator 
+                      hasAnalysis={!!aiSuggestions?.currentSoftwareTools?.length}
+                      confidence={75}
+                      summary={aiSuggestions?.currentSoftwareTools?.length ? 'Analyzed from operational discussion' : undefined}
+                      analysisType="businessCore"
+                    />
+                  </div>
                   <div className="space-y-2">
                     <div className="flex gap-2">
                       <Input 

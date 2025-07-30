@@ -49,6 +49,24 @@ export const AI_FIELD_CONFIGS: Record<string, AIFieldConfig> = {
     badgeColor: 'bg-blue-100 text-blue-800 border-blue-300',
     tooltipBorder: 'border-blue-200',
     analysisLabel: 'Reading Analysis'
+  },
+  businessCore: {
+    iconColor: 'text-blue-500 hover:text-blue-700',
+    badgeColor: 'bg-blue-100 text-blue-800 border-blue-300',
+    tooltipBorder: 'border-blue-200',
+    analysisLabel: 'Business Core Analysis'
+  },
+  operational: {
+    iconColor: 'text-blue-500 hover:text-blue-700',
+    badgeColor: 'bg-blue-100 text-blue-800 border-blue-300',
+    tooltipBorder: 'border-blue-200',
+    analysisLabel: 'Operational Analysis'
+  },
+  roleObjectives: {
+    iconColor: 'text-blue-500 hover:text-blue-700',
+    badgeColor: 'bg-blue-100 text-blue-800 border-blue-300',
+    tooltipBorder: 'border-blue-200',
+    analysisLabel: 'Role Objectives Analysis'
   }
 };
 

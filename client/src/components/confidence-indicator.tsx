@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, Brain, Sparkles, AlertTriangle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
 
 interface ConfidenceIndicatorProps {
   confidence: number;
@@ -18,7 +19,7 @@ export function ConfidenceIndicator({ confidence, source, evidence }: Confidence
       };
     } else if (confidence >= 60) {
       return {
-        color: 'bg-blue-100 text-blue-800 border-blue-200',
+        color: 'bg-blue-100 text-blue-800 border-blue-300',
         icon: Brain,
         label: 'Medium'
       };

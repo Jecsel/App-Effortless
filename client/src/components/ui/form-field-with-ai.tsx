@@ -19,7 +19,7 @@ interface FormFieldWithAIProps<
     summary?: string;
     sourceQuotes?: any[];
   };
-  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading';
+  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives';
   required?: boolean;
   className?: string;
 }
@@ -64,7 +64,7 @@ export function FormFieldWithAI<
 
 // Export a simplified version for quick usage
 export function createAIField<T extends FieldValues = FieldValues>(
-  analysisType: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading'
+  analysisType: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives'
 ) {
   return function AIFormField<TName extends FieldPath<T> = FieldPath<T>>(
     props: Omit<FormFieldWithAIProps<T, TName>, 'analysisType'>
@@ -78,3 +78,6 @@ export const SalesAnalysisField = createAIField('sales');
 export const BusinessAnalysisField = createAIField('business');
 export const PersonalityAnalysisField = createAIField('personality');
 export const PassionAnalysisField = createAIField('passion');
+export const BusinessCoreAnalysisField = createAIField('businessCore');
+export const OperationalAnalysisField = createAIField('operational');
+export const RoleObjectivesAnalysisField = createAIField('roleObjectives');
