@@ -485,6 +485,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   passionAnalysis: analysisResult.metadata?.passionAnalysis
                 };
 
+                // Merge with existing AI confidence scores to preserve prefilled data
+                const currentAiScores = data.aiConfidenceScores || {};
+                const updatedAiScores = {
+                  ...currentAiScores,
+                  autoAnalyzed: true,
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: analysisResult.overallConfidence,
+                  passionAnalysis: analysisResult.metadata?.passionAnalysis
+                };
+
                 // Save the analysis to database
                 await db
                   .update(sharedAnalysisWorkflowSubmissions)
@@ -494,6 +504,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                     techComfortLevel: analysisResult.data.techComfortLevel || data.techComfortLevel,
                     freeTimeActivities: analysisResult.data.freeTimeActivities || data.freeTimeActivities,
                     currentReading: analysisResult.data.currentReading || data.currentReading,
+                    aiConfidenceScores: updatedAiScores,
                     lastModifiedAt: new Date(),
                   })
                   .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
@@ -554,7 +565,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         };
       }
       
-      // Merge enhanced metadata from auto-analysis
+      // Include stored AI analysis metadata
+      if (data.aiConfidenceScores?.passionAnalysis) {
+        metadata.autoAnalyzed = data.aiConfidenceScores.autoAnalyzed;
+        metadata.analysisTimestamp = data.aiConfidenceScores.analysisTimestamp;
+        metadata.confidence = data.aiConfidenceScores.confidence;
+        metadata.passionAnalysis = data.aiConfidenceScores.passionAnalysis;
+      }
+      
+      // Merge enhanced metadata from auto-analysis (if just completed)
       metadata = { ...metadata, ...enhancedMetadata };
     }
 
