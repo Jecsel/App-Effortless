@@ -1,0 +1,99 @@
+import { Info, Sparkles } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { getAIFieldConfig, formatConfidence, formatEvidence, AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
+
+interface AIFieldIndicatorProps {
+  hasAnalysis: boolean;
+  confidence?: number;
+  evidence?: any[];
+  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading';
+  summary?: string;
+  className?: string;
+}
+
+export function AIFieldIndicator({ 
+  hasAnalysis, 
+  confidence, 
+  evidence, 
+  analysisType = 'sales',
+  summary,
+  className = '' 
+}: AIFieldIndicatorProps) {
+  if (!hasAnalysis) return null;
+
+  const config = getAIFieldConfig(analysisType);
+  const formattedEvidence = evidence ? formatEvidence(evidence) : [];
+
+  return (
+    <div className={`flex items-center gap-2 ${className}`}>
+      {/* Blue Info Icon with Tooltip */}
+      {formattedEvidence.length > 0 && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Info className={AI_FIELD_CLASSES.icon} />
+            </TooltipTrigger>
+            <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
+              <div className="space-y-3">
+                <div className={AI_FIELD_CLASSES.tooltip.header}>
+                  <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                    <span className="text-white text-xs font-bold">AI</span>
+                  </div>
+                  <span className={AI_FIELD_CLASSES.tooltip.title}>Supporting Evidence</span>
+                  {confidence && (
+                    <Badge variant="outline" className={AI_FIELD_CLASSES.tooltip.confidence}>
+                      {formatConfidence(confidence)}% confidence
+                    </Badge>
+                  )}
+                </div>
+                
+                {summary && (
+                  <div className="mb-3">
+                    <p className="text-sm text-gray-700">
+                      <strong>Analysis:</strong> {summary}
+                    </p>
+                  </div>
+                )}
+                
+                <div className="space-y-3">
+                  {formattedEvidence.slice(0, 3).map((quote: any, index: number) => (
+                    <div key={index} className="space-y-1">
+                      <div className={AI_FIELD_CLASSES.tooltip.quote}>
+                        "{quote.quote}"
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-gray-500">
+                        <span className={AI_FIELD_CLASSES.tooltip.speaker}>{quote.speaker}</span>
+                        {quote.timestamp && (
+                          <span className={AI_FIELD_CLASSES.tooltip.timestamp}>{quote.timestamp}</span>
+                        )}
+                      </div>
+                      {quote.reason && (
+                        <div className={AI_FIELD_CLASSES.tooltip.reason}>
+                          {quote.reason}
+                        </div>
+                      )}
+                      {quote.confidence && (
+                        <div className="text-xs text-right">
+                          <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+                            {formatConfidence(quote.confidence)}% confidence
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+      
+      {/* AI Analyzed Badge */}
+      <Badge variant="secondary" className={`text-xs ${config.badgeColor}`}>
+        <Sparkles className="w-3 h-3 mr-1" />
+        AI Analyzed
+      </Badge>
+    </div>
+  );
+}
