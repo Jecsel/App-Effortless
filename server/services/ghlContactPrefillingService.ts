@@ -9,6 +9,9 @@ interface ContactPrefillData {
   mobile?: string;
   companyName?: string;
   website?: string;
+  industryType?: string;
+  businessDescription?: string;
+  businessRunningLength?: string;
   source: 'ghl_linked' | 'ghl_auto_match' | 'none';
   confidence: number;
 }
@@ -41,6 +44,8 @@ export class GHLContactPrefillingService {
         const contact = linkedContact[0];
         const fullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim();
         const website = this.extractWebsiteFromContact(contact);
+        const industryType = this.extractIndustryFromContact(contact);
+        const businessDescription = this.extractBusinessDescriptionFromContact(contact);
         
         return {
           fullName: fullName || undefined,
@@ -48,6 +53,8 @@ export class GHLContactPrefillingService {
           mobile: contact.phone || undefined,
           companyName: contact.companyName || undefined,
           website: website || undefined,
+          industryType: industryType || undefined,
+          businessDescription: businessDescription || undefined,
           source: 'ghl_linked',
           confidence: (contact.confidenceScore || 80) / 100, // Convert to 0-1 scale
         };
@@ -179,6 +186,74 @@ export class GHLContactPrefillingService {
       'icloud.com', 'aol.com', 'live.com', 'msn.com'
     ];
     return commonProviders.includes(domain.toLowerCase());
+  }
+
+  /**
+   * Extract industry type from GHL contact data
+   */
+  private static extractIndustryFromContact(contact: any): string {
+    if (!contact) return '';
+
+    // Check custom fields for industry
+    if (contact.customFields) {
+      const customFields = typeof contact.customFields === 'string' 
+        ? JSON.parse(contact.customFields) 
+        : contact.customFields;
+      
+      const industryFields = ['industry', 'Industry', 'business_type', 'Business Type', 'sector', 'Sector'];
+      for (const field of industryFields) {
+        if (customFields[field]) {
+          return customFields[field];
+        }
+      }
+    }
+
+    // Derive from company name patterns
+    if (contact.companyName) {
+      const name = contact.companyName.toLowerCase();
+      if (name.includes('plumbing')) return 'Plumbing Services';
+      if (name.includes('electrical')) return 'Electrical Services';
+      if (name.includes('construction') || name.includes('building')) return 'Construction';
+      if (name.includes('marketing') || name.includes('digital')) return 'Marketing Agency';
+      if (name.includes('consulting')) return 'Business Consulting';
+    }
+
+    return '';
+  }
+
+  /**
+   * Extract business description from GHL contact data
+   */
+  private static extractBusinessDescriptionFromContact(contact: any): string {
+    if (!contact) return '';
+
+    // Check custom fields for business description
+    if (contact.customFields) {
+      const customFields = typeof contact.customFields === 'string' 
+        ? JSON.parse(contact.customFields) 
+        : contact.customFields;
+      
+      const descriptionFields = [
+        'business_description', 'Business Description', 'description', 'Description',
+        'company_overview', 'Company Overview', 'about', 'About', 'services', 'Services'
+      ];
+      for (const field of descriptionFields) {
+        if (customFields[field]) {
+          return customFields[field];
+        }
+      }
+    }
+
+    // Generate basic description from company name and industry
+    if (contact.companyName) {
+      const industry = this.extractIndustryFromContact(contact);
+      if (industry) {
+        return `${contact.companyName} specializes in ${industry.toLowerCase()}, providing professional services to clients.`;
+      }
+      return `${contact.companyName} is a professional service provider.`;
+    }
+
+    return '';
   }
 
   /**

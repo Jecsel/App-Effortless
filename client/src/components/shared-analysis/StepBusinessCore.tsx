@@ -104,10 +104,30 @@ export function StepBusinessCore({
     }
   }, [aiSuggestions, form]);
 
-  // Auto-populate website field from GHL contact data
+  // Auto-populate fields from GHL contact data and AI analysis
   useEffect(() => {
-    if (contactData?.data?.website && !form.getValues('website')) {
-      form.setValue('website', contactData.data.website);
+    if (contactData?.data) {
+      const { data } = contactData;
+      
+      // Auto-populate website field
+      if (data.website && !form.getValues('website')) {
+        form.setValue('website', data.website);
+      }
+      
+      // Auto-populate industry type
+      if (data.industryType && !form.getValues('industryType')) {
+        form.setValue('industryType', data.industryType);
+      }
+      
+      // Auto-populate business description
+      if (data.businessDescription && !form.getValues('businessDescription')) {
+        form.setValue('businessDescription', data.businessDescription);
+      }
+      
+      // Auto-populate business running length
+      if (data.businessRunningLength && !form.getValues('businessRunningLength')) {
+        form.setValue('businessRunningLength', data.businessRunningLength);
+      }
     }
   }, [contactData, form]);
 
@@ -226,9 +246,21 @@ export function StepBusinessCore({
                           <Badge variant="destructive" className="text-xs">Required</Badge>
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={!!aiSuggestions?.industryType}
-                          confidence={85}
-                          summary={aiSuggestions?.industryType ? 'Detected from business context' : undefined}
+                          hasAnalysis={!!aiSuggestions?.industryType || !!contactData?.data?.industryType}
+                          confidence={
+                            contactData?.data?.analysisMetadata?.aiConfidence ? 
+                              contactData.data.analysisMetadata.aiConfidence * 100 :
+                            contactData?.data?.industryType ? 85 : 75
+                          }
+                          summary={
+                            contactData?.data?.industryType && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                              ? `AI-extracted from sales call transcript (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.8) * 100)}% confidence)`
+                              : contactData?.data?.industryType
+                                ? `Auto-detected from GHL contact data (${contactData.data.source})`
+                                : aiSuggestions?.industryType 
+                                  ? 'Detected from business context' 
+                                  : undefined
+                          }
                           analysisType="businessCore"
                         />
                       </div>
@@ -249,9 +281,21 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>Business Description</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={!!aiSuggestions?.businessDescription}
-                        confidence={80}
-                        summary={aiSuggestions?.businessDescription ? 'Generated from meeting content' : undefined}
+                        hasAnalysis={!!aiSuggestions?.businessDescription || !!contactData?.data?.businessDescription}
+                        confidence={
+                          contactData?.data?.analysisMetadata?.aiConfidence ? 
+                            contactData.data.analysisMetadata.aiConfidence * 100 :
+                          contactData?.data?.businessDescription ? 85 : 80
+                        }
+                        summary={
+                          contactData?.data?.businessDescription && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                            ? `AI-generated from transcript analysis (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.8) * 100)}% confidence)`
+                            : contactData?.data?.businessDescription
+                              ? `Auto-populated from GHL contact data (${contactData.data.source})`
+                              : aiSuggestions?.businessDescription 
+                                ? 'Generated from meeting content' 
+                                : undefined
+                        }
                         analysisType="businessCore"
                       />
                     </div>
@@ -275,9 +319,21 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>How Long Has Your Business Been Running?</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={!!aiSuggestions?.businessRunningLength}
-                        confidence={70}
-                        summary={aiSuggestions?.businessRunningLength ? 'Inferred from business timeline' : undefined}
+                        hasAnalysis={!!aiSuggestions?.businessRunningLength || !!contactData?.data?.businessRunningLength}
+                        confidence={
+                          contactData?.data?.analysisMetadata?.aiConfidence ? 
+                            contactData.data.analysisMetadata.aiConfidence * 100 :
+                          contactData?.data?.businessRunningLength ? 75 : 70
+                        }
+                        summary={
+                          contactData?.data?.businessRunningLength && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                            ? `AI-extracted from sales call analysis (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.7) * 100)}% confidence)`
+                            : contactData?.data?.businessRunningLength
+                              ? `Auto-detected from conversation analysis`
+                              : aiSuggestions?.businessRunningLength 
+                                ? 'Inferred from business timeline' 
+                                : undefined
+                        }
                         analysisType="businessCore"
                       />
                     </div>

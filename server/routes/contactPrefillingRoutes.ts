@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
+import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
 // Simple auth middleware inline
 const requireAuth = (req: any, res: any, next: any) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -24,9 +25,28 @@ router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
 
     const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
     
+    // Enhanced analysis for business fields
+    const businessFieldsAnalysis = await BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
+    
+    // Combine GHL data with AI analysis
+    const enhancedData = {
+      ...contactData,
+      // Override with AI analysis if more confident
+      industryType: businessFieldsAnalysis.industryType || contactData.industryType,
+      businessDescription: businessFieldsAnalysis.businessDescription || contactData.businessDescription,
+      businessRunningLength: businessFieldsAnalysis.businessRunningLength || contactData.businessRunningLength,
+      // Track analysis metadata
+      analysisMetadata: {
+        ghlConfidence: contactData.confidence,
+        aiConfidence: businessFieldsAnalysis.confidence,
+        aiSource: businessFieldsAnalysis.source,
+        combinedConfidence: Math.max(contactData.confidence, businessFieldsAnalysis.confidence)
+      }
+    };
+    
     res.json({
       success: true,
-      data: contactData
+      data: enhancedData
     });
 
   } catch (error) {
