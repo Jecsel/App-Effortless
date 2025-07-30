@@ -207,7 +207,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
   } catch (error) {
     SharedAnalysisLogger.error('Failed to autosave step data', error, { 
       token: req.params.token,
-      step: req.params.stepNumber 
+      step: parseInt(req.params.stepNumber) 
     });
     
     res.status(500).json({
@@ -337,21 +337,24 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(context, allPreviousData);
     }
 
-    SharedAnalysisLogger.aiAnalysis(step, Date.now(), 0.8, { 
+    const confidence = analysisResult?.overallConfidence || 0.8;
+    
+    SharedAnalysisLogger.aiAnalysis(step, Date.now(), confidence, { 
       token,
-      fieldsAnalyzed: Object.keys(analysisResult || {}).length 
+      fieldsAnalyzed: Object.keys(analysisResult?.data || {}).length 
     });
 
     res.json({
       success: true,
-      analysisResult,
+      analysisResult: analysisResult?.data || {},
+      metadata: analysisResult?.metadata,
       step
     });
 
   } catch (error) {
     SharedAnalysisLogger.error('AI analysis failed', error, { 
       token: req.params.token,
-      step: req.params.stepNumber 
+      step: parseInt(req.params.stepNumber) 
     });
     
     res.status(500).json({
@@ -386,7 +389,7 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
   } catch (error) {
     SharedAnalysisLogger.error('Failed to mark step complete', error, { 
       token: req.params.token,
-      step: req.params.stepNumber 
+      step: parseInt(req.params.stepNumber) 
     });
     
     res.status(500).json({
@@ -396,7 +399,7 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
   }
 });
 
-// Get submission data for a specific step
+// Get submission data for a specific step with automatic AI analysis for step 1
 router.get('/:token/step/:stepNumber/data', async (req, res) => {
   try {
     const { token, stepNumber } = req.params;
@@ -423,9 +426,10 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     }
 
     const data = submission[0];
-    let stepData = {};
+    let stepData: any = {};
+    let enhancedMetadata: any = {};
 
-    // Return data specific to the requested step
+    // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
       stepData = {
         fullName: data.fullName,
@@ -438,6 +442,76 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         freeTimeActivities: data.freeTimeActivities,
         currentReading: data.currentReading,
       };
+
+      // Automatically run passion analysis if passion field is empty
+      if (!data.passions || data.passions.trim().length === 0) {
+        try {
+          SharedAnalysisLogger.info('Auto-triggering passion analysis for step 1', { token });
+
+          // Get the meeting and transcript data
+          const shareLink = await db
+            .select()
+            .from(analysisShareLinks)
+            .where(eq(analysisShareLinks.shareToken, token))
+            .limit(1);
+
+          if (shareLink.length > 0) {
+            const transcript = await db
+              .select()
+              .from(transcripts)
+              .where(eq(transcripts.meetingId, shareLink[0].meetingId))
+              .limit(1);
+
+            if (transcript.length > 0 && transcript[0].rawText) {
+              // Run AI passion analysis
+              const context = {
+                meetingTranscript: transcript[0].rawText,
+                participantEmails: data.email ? [data.email] : [],
+                meetingDuration: 60, // Default duration
+                confidenceThreshold: 0.7
+              };
+
+              const analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+
+              if (analysisResult?.data?.passions && analysisResult.data.passions.trim().length > 0) {
+                // Update the stepData with AI analysis
+                stepData.passions = analysisResult.data.passions;
+                
+                // Store the enhanced metadata
+                enhancedMetadata = {
+                  autoAnalyzed: true,
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: analysisResult.overallConfidence,
+                  passionAnalysis: analysisResult.metadata?.passionAnalysis
+                };
+
+                // Save the analysis to database
+                await db
+                  .update(sharedAnalysisWorkflowSubmissions)
+                  .set({
+                    passions: analysisResult.data.passions,
+                    personality: analysisResult.data.personality || data.personality,
+                    techComfortLevel: analysisResult.data.techComfortLevel || data.techComfortLevel,
+                    freeTimeActivities: analysisResult.data.freeTimeActivities || data.freeTimeActivities,
+                    currentReading: analysisResult.data.currentReading || data.currentReading,
+                    lastModifiedAt: new Date(),
+                  })
+                  .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+                SharedAnalysisLogger.info('Auto-passion analysis completed and saved', {
+                  token,
+                  confidence: analysisResult.overallConfidence,
+                  passionLength: analysisResult.data.passions.length,
+                  quotesFound: analysisResult.metadata?.passionAnalysis?.sourceQuotes?.length || 0
+                });
+              }
+            }
+          }
+        } catch (error) {
+          SharedAnalysisLogger.error('Auto-passion analysis failed', error, { token });
+          // Continue with existing data if AI analysis fails
+        }
+      }
     } else if (step === 2) {
       stepData = {
         website: data.website,
@@ -464,19 +538,24 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       };
     }
 
-    // Add metadata for pre-filled data
-    let metadata = {};
-    if (step === 1 && data.aiConfidenceScores?.prefilledFrom) {
-      const prefilledFields = [];
-      if (stepData.fullName) prefilledFields.push('fullName');
-      if (stepData.email) prefilledFields.push('email');
-      if (stepData.mobile) prefilledFields.push('mobile');
+    // Add metadata for pre-filled data and AI analysis
+    let metadata: any = {};
+    if (step === 1) {
+      if (data.aiConfidenceScores?.prefilledFrom) {
+        const prefilledFields = [];
+        if (stepData.fullName) prefilledFields.push('fullName');
+        if (stepData.email) prefilledFields.push('email');
+        if (stepData.mobile) prefilledFields.push('mobile');
+        
+        metadata = {
+          prefilledFrom: data.aiConfidenceScores.prefilledFrom,
+          confidenceScore: data.aiConfidenceScores.prefilledConfidence || 0.95,
+          prefilledFields
+        };
+      }
       
-      metadata = {
-        prefilledFrom: data.aiConfidenceScores.prefilledFrom,
-        confidenceScore: data.aiConfidenceScores.prefilledConfidence || 0.95,
-        prefilledFields
-      };
+      // Merge enhanced metadata from auto-analysis
+      metadata = { ...metadata, ...enhancedMetadata };
     }
 
     res.json({
@@ -490,7 +569,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
   } catch (error) {
     SharedAnalysisLogger.error('Failed to get step data', error, { 
       token: req.params.token,
-      step: req.params.stepNumber 
+      step: parseInt(req.params.stepNumber) 
     });
     
     res.status(500).json({

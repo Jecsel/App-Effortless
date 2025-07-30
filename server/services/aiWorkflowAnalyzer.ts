@@ -1,6 +1,7 @@
 // AI-powered analysis service for 6-step shared analysis workflow
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import { PassionAnalysisService } from './passionAnalysisService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -21,32 +22,38 @@ export class AIWorkflowAnalyzer {
   private static analysisCache = new Map<string, any>();
 
   // Step 1: Personal Profile AI Analysis
-  static async analyzePersonalProfile(context: AIAnalysisContext): Promise<Partial<PersonalProfile>> {
+  static async analyzePersonalProfile(context: AIAnalysisContext): Promise<{
+    data: Partial<PersonalProfile>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
       throw new Error('Rate limit exceeded for AI analysis');
     }
 
     return PerformanceMonitor.measure('ai_personal_profile_analysis', async () => {
-      SharedAnalysisLogger.info('Starting personal profile AI analysis', { 
+      SharedAnalysisLogger.info('Starting enhanced personal profile AI analysis', { 
         participantCount: context.participantEmails.length,
         transcriptLength: context.meetingTranscript.length 
       });
 
-      const prompt = this.buildPersonalProfilePrompt(context);
-      SharedAnalysisLogger.debug('Personal profile AI prompt created', { promptLength: prompt.length });
-
       try {
-        // In a real implementation, this would call Claude API
-        // For now, we'll use intelligent extraction from transcript
+        // Use enhanced AI analysis that includes passion analysis with source quotes
         const analysis = await this.extractPersonalProfileFromTranscript(context.meetingTranscript);
         
         SharedAnalysisLogger.aiAnalysis(1, Date.now(), analysis.overallConfidence, {
-          fieldsExtracted: Object.keys(analysis.data).length
+          fieldsExtracted: Object.keys(analysis.data).length,
+          hasPassionAnalysis: !!analysis.metadata?.passionAnalysis,
+          passionQuotesFound: analysis.metadata?.passionAnalysis?.sourceQuotes?.length || 0
         });
 
-        return analysis.data;
+        return {
+          data: analysis.data,
+          metadata: analysis.metadata,
+          overallConfidence: analysis.overallConfidence
+        };
       } catch (error) {
-        SharedAnalysisLogger.error('Personal profile AI analysis failed', error);
+        SharedAnalysisLogger.error('Enhanced personal profile AI analysis failed', error);
         throw error;
       }
     });
@@ -56,7 +63,11 @@ export class AIWorkflowAnalyzer {
   static async analyzeBusinessCore(
     context: AIAnalysisContext,
     personalProfile?: Partial<PersonalProfile>
-  ): Promise<Partial<BusinessCore>> {
+  ): Promise<{
+    data: Partial<BusinessCore>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
       throw new Error('Rate limit exceeded for AI analysis');
     }
@@ -74,7 +85,10 @@ export class AIWorkflowAnalyzer {
         fieldsExtracted: Object.keys(analysis.data).length
       });
 
-      return analysis.data;
+      return {
+        data: analysis.data,
+        overallConfidence: analysis.overallConfidence
+      };
     });
   }
 
@@ -82,7 +96,11 @@ export class AIWorkflowAnalyzer {
   static async analyzeOperationalInsights(
     context: AIAnalysisContext,
     previousData?: { personalProfile?: Partial<PersonalProfile>, businessCore?: Partial<BusinessCore> }
-  ): Promise<Partial<OperationalInsights>> {
+  ): Promise<{
+    data: Partial<OperationalInsights>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
       throw new Error('Rate limit exceeded for AI analysis');
     }
@@ -100,7 +118,10 @@ export class AIWorkflowAnalyzer {
         fieldsExtracted: Object.keys(analysis.data).length
       });
 
-      return analysis.data;
+      return {
+        data: analysis.data,
+        overallConfidence: analysis.overallConfidence
+      };
     });
   }
 
@@ -112,7 +133,11 @@ export class AIWorkflowAnalyzer {
       businessCore?: Partial<BusinessCore>;
       operationalInsights?: Partial<OperationalInsights>;
     }
-  ): Promise<Partial<RoleObjectives>> {
+  ): Promise<{
+    data: Partial<RoleObjectives>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
       throw new Error('Rate limit exceeded for AI analysis');
     }
@@ -133,7 +158,10 @@ export class AIWorkflowAnalyzer {
         fieldsExtracted: Object.keys(analysis.data).length
       });
 
-      return analysis.data;
+      return {
+        data: analysis.data,
+        overallConfidence: analysis.overallConfidence
+      };
     });
   }
 
@@ -146,7 +174,9 @@ export class AIWorkflowAnalyzer {
     // Keep cache size manageable
     if (this.analysisCache.size > 100) {
       const firstKey = this.analysisCache.keys().next().value;
-      this.analysisCache.delete(firstKey);
+      if (firstKey) {
+        this.analysisCache.delete(firstKey);
+      }
     }
     this.analysisCache.set(cacheKey, data);
   }
@@ -263,22 +293,57 @@ export class AIWorkflowAnalyzer {
     `;
   }
 
-  // Smart extraction methods (would use real AI in production)
+  // Enhanced AI extraction methods using real AI services
   private static async extractPersonalProfileFromTranscript(transcript: string): Promise<{
     data: Partial<PersonalProfile>;
     overallConfidence: number;
+    metadata?: {
+      passionAnalysis?: {
+        sourceQuotes: Array<{
+          quote: string;
+          speaker: string;
+          timestamp?: string;
+          reason: string;
+          confidence: number;
+        }>;
+        summary: string;
+      };
+    };
   }> {
-    // Simulate AI analysis with intelligent keyword detection
     const data: Partial<PersonalProfile> = {};
     let confidenceSum = 0;
     let fieldCount = 0;
+    const metadata: any = {};
 
-    // Extract passions/interests
-    const passionKeywords = ['love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to'];
-    if (passionKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.passions = this.extractSentencesWithKeywords(transcript, passionKeywords).join('. ');
-      confidenceSum += 0.8;
-      fieldCount++;
+    try {
+      // Use enhanced AI passion analysis
+      const passionAnalysisService = new PassionAnalysisService();
+      const passionResult = await passionAnalysisService.analyzePassionsAndInterests(transcript);
+      
+      if (passionResult.confidence > 0.3) {
+        data.passions = passionResult.passions;
+        metadata.passionAnalysis = {
+          sourceQuotes: passionResult.sourceQuotes,
+          summary: passionResult.summary
+        };
+        confidenceSum += passionResult.confidence;
+        fieldCount++;
+        
+        SharedAnalysisLogger.info('Enhanced passion analysis completed', {
+          confidence: passionResult.confidence,
+          quotesFound: passionResult.sourceQuotes.length
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Enhanced passion analysis failed, falling back to basic', error);
+      
+      // Fallback to basic keyword analysis for passions
+      const passionKeywords = ['love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to'];
+      if (passionKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+        data.passions = this.extractSentencesWithKeywords(transcript, passionKeywords).join('. ');
+        confidenceSum += 0.5;
+        fieldCount++;
+      }
     }
 
     // Extract personality traits
@@ -299,7 +364,8 @@ export class AIWorkflowAnalyzer {
 
     return {
       data,
-      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined
     };
   }
 

@@ -27,6 +27,19 @@ interface PrefilledMetadata {
   prefilledFrom?: 'ghl_linked' | 'ghl_auto_match' | 'none';
   confidenceScore?: number;
   prefilledFields?: string[];
+  autoAnalyzed?: boolean;
+  analysisTimestamp?: string;
+  confidence?: number;
+  passionAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
 }
 
 export function StepPersonalProfile({
@@ -295,7 +308,15 @@ export function StepPersonalProfile({
                     name="passions"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Passions & Interests</FormLabel>
+                        <div className="flex items-center justify-between mb-2">
+                          <FormLabel>Passions & Interests</FormLabel>
+                          {prefilledMetadata.autoAnalyzed && (
+                            <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              AI Analyzed
+                            </Badge>
+                          )}
+                        </div>
                         <FormControl>
                           <Textarea 
                             placeholder="What are you passionate about? What drives you?"
@@ -303,6 +324,29 @@ export function StepPersonalProfile({
                             {...field} 
                           />
                         </FormControl>
+                        {prefilledMetadata.passionAnalysis?.sourceQuotes && prefilledMetadata.passionAnalysis.sourceQuotes.length > 0 && (
+                          <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                            <div className="flex items-center gap-2 mb-2">
+                              <div className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center">
+                                <span className="text-white text-xs font-bold">AI</span>
+                              </div>
+                              <span className="text-sm font-medium text-blue-900">Analysis Sources</span>
+                              <Badge variant="outline" className="text-xs text-blue-700">
+                                {Math.round((prefilledMetadata.confidence || 0) * 100)}% confidence
+                              </Badge>
+                            </div>
+                            <div className="space-y-2">
+                              {prefilledMetadata.passionAnalysis.sourceQuotes.slice(0, 3).map((quote: any, index: number) => (
+                                <div key={index} className="text-sm">
+                                  <div className="text-gray-700 italic">"{quote.quote}"</div>
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    <span className="font-medium">{quote.speaker}</span> • {quote.reason}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
