@@ -32,15 +32,16 @@ router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
     const enhancedData = {
       ...contactData,
       // Override with AI analysis if more confident
-      industryType: businessFieldsAnalysis.industryType || contactData.industryType,
-      businessDescription: businessFieldsAnalysis.businessDescription || contactData.businessDescription,
-      businessRunningLength: businessFieldsAnalysis.businessRunningLength || contactData.businessRunningLength,
+      industryType: businessFieldsAnalysis?.industryType || contactData.industryType,
+      businessDescription: businessFieldsAnalysis?.businessDescription || contactData.businessDescription,
+      businessRunningLength: businessFieldsAnalysis?.businessRunningLength || contactData.businessRunningLength,
+      website: businessFieldsAnalysis?.websiteUrl || contactData.website,
       // Track analysis metadata
       analysisMetadata: {
         ghlConfidence: contactData.confidence,
-        aiConfidence: businessFieldsAnalysis.confidence,
-        aiSource: businessFieldsAnalysis.source,
-        combinedConfidence: Math.max(contactData.confidence, businessFieldsAnalysis.confidence)
+        aiConfidence: businessFieldsAnalysis?.confidence || 0,
+        aiSource: businessFieldsAnalysis?.source || 'none',
+        combinedConfidence: Math.max(contactData.confidence, businessFieldsAnalysis?.confidence || 0)
       }
     };
     
@@ -82,4 +83,4 @@ router.get('/share/:shareToken', async (req, res) => {
   }
 });
 
-export default router;
+export { router as default };

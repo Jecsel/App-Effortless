@@ -106,7 +106,7 @@ export function StepBusinessCore({
 
   // Auto-populate fields from GHL contact data and AI analysis
   useEffect(() => {
-    if (contactData?.data) {
+    if (contactData && contactData.success && contactData.data) {
       const { data } = contactData;
       
       // Auto-populate website field
@@ -215,11 +215,14 @@ export function StepBusinessCore({
                           Website URL
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={!!aiSuggestions?.website || !!contactData?.data?.website}
-                          confidence={contactData?.data?.website ? 90 : 75}
+                          hasAnalysis={!!aiSuggestions?.website || !!(contactData?.success && contactData.data?.website)}
+                          confidence={
+                            contactData?.success && contactData.data?.website ? 
+                              (contactData.data.analysisMetadata?.combinedConfidence || 0.8) * 100 : 75
+                          }
                           summary={
-                            contactData?.data?.website 
-                              ? `Auto-populated from GHL contact data (${contactData.data.source})`
+                            contactData?.success && contactData.data?.website 
+                              ? `Auto-populated from business analysis (${contactData.data.analysisMetadata?.aiSource || 'combined'})`
                               : aiSuggestions?.website 
                                 ? 'Extracted from business analysis' 
                                 : undefined
@@ -246,17 +249,17 @@ export function StepBusinessCore({
                           <Badge variant="destructive" className="text-xs">Required</Badge>
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={!!aiSuggestions?.industryType || !!contactData?.data?.industryType}
+                          hasAnalysis={!!aiSuggestions?.industryType || !!(contactData?.success && contactData.data?.industryType)}
                           confidence={
-                            contactData?.data?.analysisMetadata?.aiConfidence ? 
+                            contactData?.success && contactData.data?.analysisMetadata?.aiConfidence ? 
                               contactData.data.analysisMetadata.aiConfidence * 100 :
-                            contactData?.data?.industryType ? 85 : 75
+                            contactData?.success && contactData.data?.industryType ? 85 : 75
                           }
                           summary={
-                            contactData?.data?.industryType && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                            contactData?.success && contactData.data?.industryType && contactData.data.analysisMetadata?.aiSource === 'AI transcript analysis'
                               ? `AI-extracted from sales call transcript (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.8) * 100)}% confidence)`
-                              : contactData?.data?.industryType
-                                ? `Auto-detected from GHL contact data (${contactData.data.source})`
+                              : contactData?.success && contactData.data?.industryType
+                                ? `Auto-detected from business data`
                                 : aiSuggestions?.industryType 
                                   ? 'Detected from business context' 
                                   : undefined
@@ -281,17 +284,17 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>Business Description</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={!!aiSuggestions?.businessDescription || !!contactData?.data?.businessDescription}
+                        hasAnalysis={!!aiSuggestions?.businessDescription || !!(contactData?.success && contactData.data?.businessDescription)}
                         confidence={
-                          contactData?.data?.analysisMetadata?.aiConfidence ? 
+                          contactData?.success && contactData.data?.analysisMetadata?.aiConfidence ? 
                             contactData.data.analysisMetadata.aiConfidence * 100 :
-                          contactData?.data?.businessDescription ? 85 : 80
+                          contactData?.success && contactData.data?.businessDescription ? 85 : 80
                         }
                         summary={
-                          contactData?.data?.businessDescription && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                          contactData?.success && contactData.data?.businessDescription && contactData.data.analysisMetadata?.aiSource === 'AI transcript analysis'
                             ? `AI-generated from transcript analysis (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.8) * 100)}% confidence)`
-                            : contactData?.data?.businessDescription
-                              ? `Auto-populated from GHL contact data (${contactData.data.source})`
+                            : contactData?.success && contactData.data?.businessDescription
+                              ? `Auto-populated from business data`
                               : aiSuggestions?.businessDescription 
                                 ? 'Generated from meeting content' 
                                 : undefined
@@ -319,17 +322,17 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>How Long Has Your Business Been Running?</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={!!aiSuggestions?.businessRunningLength || !!contactData?.data?.businessRunningLength}
+                        hasAnalysis={!!aiSuggestions?.businessRunningLength || !!(contactData?.success && contactData.data?.businessRunningLength)}
                         confidence={
-                          contactData?.data?.analysisMetadata?.aiConfidence ? 
+                          contactData?.success && contactData.data?.analysisMetadata?.aiConfidence ? 
                             contactData.data.analysisMetadata.aiConfidence * 100 :
-                          contactData?.data?.businessRunningLength ? 75 : 70
+                          contactData?.success && contactData.data?.businessRunningLength ? 75 : 70
                         }
                         summary={
-                          contactData?.data?.businessRunningLength && contactData?.data?.analysisMetadata?.aiSource === 'transcript'
+                          contactData?.success && contactData.data?.businessRunningLength && contactData.data.analysisMetadata?.aiSource === 'AI transcript analysis'
                             ? `AI-extracted from sales call analysis (${Math.round((contactData.data.analysisMetadata.aiConfidence || 0.7) * 100)}% confidence)`
-                            : contactData?.data?.businessRunningLength
-                              ? `Auto-detected from conversation analysis`
+                            : contactData?.success && contactData.data?.businessRunningLength
+                              ? `Auto-detected from business data`
                               : aiSuggestions?.businessRunningLength 
                                 ? 'Inferred from business timeline' 
                                 : undefined

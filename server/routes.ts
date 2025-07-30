@@ -18,6 +18,7 @@ import opportunityMappingRoutes from "./routes/opportunityMappingRoutes";
 import syncRoutes from "./routes/syncRoutes";
 import { analysisFeedbackRoutes } from "./routes/analysisFeedbackRoutes";
 import industryDetectionRoutes from "./routes/industryDetectionRoutes";
+import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
@@ -1033,6 +1034,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: 'Failed to fetch meeting links' });
     }
   });
+
+  // Register contact prefill routes
+  app.use('/api/contact-prefill', contactPrefillingRoutes.default || contactPrefillingRoutes);
 
   const httpServer = createServer(app);
   return httpServer;
