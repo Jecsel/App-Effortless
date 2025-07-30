@@ -41,6 +41,16 @@ interface PrefilledMetadata {
     }>;
     summary: string;
   };
+  personalityAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
 }
 
 export function StepPersonalProfile({
@@ -385,7 +395,64 @@ export function StepPersonalProfile({
                     name="personality"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Personality & Communication Style</FormLabel>
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-2">
+                            <FormLabel>Personality & Communication Style</FormLabel>
+                            {prefilledMetadata.personalityAnalysis?.sourceQuotes && prefilledMetadata.personalityAnalysis.sourceQuotes.length > 0 && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Info className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-700 transition-colors" />
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-md p-4 bg-white border border-blue-200 shadow-lg">
+                                    <div className="space-y-3">
+                                      <div className="flex items-center gap-2 pb-2 border-b border-blue-100">
+                                        <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                                          <span className="text-white text-xs font-bold">AI</span>
+                                        </div>
+                                        <span className="font-semibold text-blue-900">Supporting Evidence</span>
+                                        <Badge variant="outline" className="text-xs text-blue-700">
+                                          {Math.round((prefilledMetadata.confidence || 0) * 100)}% confidence
+                                        </Badge>
+                                      </div>
+                                      <div className="space-y-3">
+                                        {prefilledMetadata.personalityAnalysis.sourceQuotes.slice(0, 3).map((quote: any, index: number) => (
+                                          <div key={index} className="space-y-1">
+                                            <div className="text-sm text-gray-700 italic leading-relaxed">
+                                              "{quote.quote}"
+                                            </div>
+                                            <div className="flex items-center justify-between text-xs text-gray-500">
+                                              <span className="font-medium">{quote.speaker}</span>
+                                              {quote.timestamp && (
+                                                <span className="text-blue-600">{quote.timestamp}</span>
+                                              )}
+                                            </div>
+                                            <div className="text-xs text-gray-600 bg-gray-50 px-2 py-1 rounded">
+                                              {quote.reason}
+                                            </div>
+                                            {quote.confidence && (
+                                              <div className="text-xs text-right">
+                                                <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+                                                  {Math.round(quote.confidence * 100)}% confidence
+                                                </Badge>
+                                              </div>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
+                          {prefilledMetadata.autoAnalyzed && (
+                            <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              AI Analyzed
+                            </Badge>
+                          )}
+                        </div>
                         <FormControl>
                           <Textarea 
                             placeholder="How would you describe your personality and communication style?"

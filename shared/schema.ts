@@ -182,6 +182,16 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       }>;
       summary: string;
     };
+    personalityAnalysis?: {
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      summary: string;
+    };
     analysisTimestamp?: string;
     confidence?: number;
     autoAnalyzed?: boolean;

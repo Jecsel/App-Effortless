@@ -2,6 +2,7 @@
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { PassionAnalysisService } from './passionAnalysisService';
+import { PersonalityAnalysisService } from './personalityAnalysisService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -308,6 +309,16 @@ export class AIWorkflowAnalyzer {
         }>;
         summary: string;
       };
+      personalityAnalysis?: {
+        sourceQuotes: Array<{
+          quote: string;
+          speaker: string;
+          timestamp?: string;
+          reason: string;
+          confidence: number;
+        }>;
+        summary: string;
+      };
     };
   }> {
     const data: Partial<PersonalProfile> = {};
@@ -346,12 +357,35 @@ export class AIWorkflowAnalyzer {
       }
     }
 
-    // Extract personality traits
-    const personalityKeywords = ['personality', 'approach', 'style', 'prefer', 'usually', 'always'];
-    if (personalityKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.personality = this.extractSentencesWithKeywords(transcript, personalityKeywords).join('. ');
-      confidenceSum += 0.7;
-      fieldCount++;
+    try {
+      // Use enhanced AI personality analysis
+      const personalityAnalysisService = new PersonalityAnalysisService();
+      const personalityResult = await personalityAnalysisService.analyzePersonalityAndCommunication(transcript);
+      
+      if (personalityResult.confidence > 0.3) {
+        data.personality = personalityResult.personality;
+        metadata.personalityAnalysis = {
+          sourceQuotes: personalityResult.sourceQuotes,
+          summary: personalityResult.summary
+        };
+        confidenceSum += personalityResult.confidence;
+        fieldCount++;
+        
+        SharedAnalysisLogger.info('Enhanced personality analysis completed', {
+          confidence: personalityResult.confidence,
+          quotesFound: personalityResult.sourceQuotes.length
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Enhanced personality analysis failed, falling back to basic', error);
+      
+      // Fallback to basic keyword analysis for personality traits
+      const personalityKeywords = ['personality', 'approach', 'style', 'prefer', 'usually', 'always'];
+      if (personalityKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+        data.personality = this.extractSentencesWithKeywords(transcript, personalityKeywords).join('. ');
+        confidenceSum += 0.7;
+        fieldCount++;
+      }
     }
 
     // Extract tech comfort level
