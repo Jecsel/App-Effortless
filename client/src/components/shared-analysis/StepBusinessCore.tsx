@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -15,6 +16,7 @@ import { businessCoreSchema, BusinessCore } from '../../../../shared/types/share
 
 interface StepBusinessCoreProps {
   shareToken: string;
+  meetingId?: number;
   initialData?: Partial<BusinessCore>;
   onDataChange: (data: Partial<BusinessCore>) => void;
   onNext: () => void;
@@ -26,6 +28,7 @@ interface StepBusinessCoreProps {
 
 export function StepBusinessCore({
   shareToken,
+  meetingId,
   initialData,
   onDataChange,
   onNext,
@@ -38,6 +41,13 @@ export function StepBusinessCore({
   const [primaryClientTypes, setPrimaryClientTypes] = useState<string[]>(initialData?.primaryClientTypes || []);
   const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
+
+  // Fetch GHL contact data for auto-population
+  const { data: contactData } = useQuery({
+    queryKey: ['/api/contact-prefill/meeting', meetingId],
+    enabled: !!meetingId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
 
   const form = useForm<BusinessCore>({
     resolver: zodResolver(businessCoreSchema),
@@ -93,6 +103,13 @@ export function StepBusinessCore({
       });
     }
   }, [aiSuggestions, form]);
+
+  // Auto-populate website field from GHL contact data
+  useEffect(() => {
+    if (contactData?.data?.website && !form.getValues('website')) {
+      form.setValue('website', contactData.data.website);
+    }
+  }, [contactData, form]);
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
     if (item.trim() && !list.includes(item.trim())) {
@@ -178,9 +195,15 @@ export function StepBusinessCore({
                           Website URL
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={!!aiSuggestions?.website}
-                          confidence={75}
-                          summary={aiSuggestions?.website ? 'Extracted from business analysis' : undefined}
+                          hasAnalysis={!!aiSuggestions?.website || !!contactData?.data?.website}
+                          confidence={contactData?.data?.website ? 90 : 75}
+                          summary={
+                            contactData?.data?.website 
+                              ? `Auto-populated from GHL contact data (${contactData.data.source})`
+                              : aiSuggestions?.website 
+                                ? 'Extracted from business analysis' 
+                                : undefined
+                          }
                           analysisType="businessCore"
                         />
                       </div>

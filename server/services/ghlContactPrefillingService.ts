@@ -8,6 +8,7 @@ interface ContactPrefillData {
   email?: string;
   mobile?: string;
   companyName?: string;
+  website?: string;
   source: 'ghl_linked' | 'ghl_auto_match' | 'none';
   confidence: number;
 }
@@ -27,6 +28,7 @@ export class GHLContactPrefillingService {
           email: ghlContacts.email,
           phone: ghlContacts.phone,
           companyName: ghlContacts.companyName,
+          customFields: ghlContacts.customFields,
           confidenceScore: meetingClientLinks.confidenceScore,
           matchMethod: meetingClientLinks.matchMethod,
         })
@@ -38,12 +40,14 @@ export class GHLContactPrefillingService {
       if (linkedContact.length > 0 && linkedContact[0].email) {
         const contact = linkedContact[0];
         const fullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim();
+        const website = this.extractWebsiteFromContact(contact);
         
         return {
           fullName: fullName || undefined,
           email: contact.email || undefined,
           mobile: contact.phone || undefined,
           companyName: contact.companyName || undefined,
+          website: website || undefined,
           source: 'ghl_linked',
           confidence: (contact.confidenceScore || 80) / 100, // Convert to 0-1 scale
         };
@@ -111,6 +115,70 @@ export class GHLContactPrefillingService {
     }
 
     return result;
+  }
+
+  /**
+   * Extract website URL from GHL contact data
+   */
+  private static extractWebsiteFromContact(contact: any): string {
+    if (!contact) return '';
+
+    // Check custom fields for website
+    if (contact.customFields) {
+      const customFields = typeof contact.customFields === 'string' 
+        ? JSON.parse(contact.customFields) 
+        : contact.customFields;
+      
+      const websiteFields = ['website', 'companyWebsite', 'url', 'domain', 'Website', 'Company Website'];
+      for (const field of websiteFields) {
+        if (customFields[field]) {
+          return this.formatWebsiteUrl(customFields[field]);
+        }
+      }
+    }
+
+    // Derive from email domain if available
+    if (contact.email) {
+      const domain = contact.email.split('@')[1];
+      if (domain && !this.isCommonEmailProvider(domain)) {
+        return `https://www.${domain}`;
+      }
+    }
+
+    // Derive from company name if available
+    if (contact.companyName) {
+      const cleanName = contact.companyName.toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .replace(/\s+/g, '');
+      return `https://www.${cleanName}.com.au`;
+    }
+
+    return '';
+  }
+
+  /**
+   * Format website URL to ensure proper protocol
+   */
+  private static formatWebsiteUrl(url: string): string {
+    if (!url) return '';
+    
+    const cleanUrl = url.trim();
+    if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
+      return cleanUrl;
+    }
+    
+    return `https://${cleanUrl}`;
+  }
+
+  /**
+   * Check if domain is a common email provider
+   */
+  private static isCommonEmailProvider(domain: string): boolean {
+    const commonProviders = [
+      'gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 
+      'icloud.com', 'aol.com', 'live.com', 'msn.com'
+    ];
+    return commonProviders.includes(domain.toLowerCase());
   }
 
   /**

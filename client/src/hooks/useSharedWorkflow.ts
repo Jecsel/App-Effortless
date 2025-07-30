@@ -16,6 +16,7 @@ interface UseSharedWorkflowProps {
 }
 
 interface WorkflowData {
+  meetingId?: number;
   step1?: Partial<PersonalProfile>;
   step2?: Partial<BusinessCore>;
   step3?: Partial<OperationalInsights>;

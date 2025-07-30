@@ -1,0 +1,65 @@
+import { Router } from 'express';
+import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
+// Simple auth middleware inline
+const requireAuth = (req: any, res: any, next: any) => {
+  if (req.isAuthenticated && req.isAuthenticated()) {
+    return next();
+  }
+  res.status(401).json({ message: 'Authentication required' });
+};
+
+const router = Router();
+
+// Get contact prefill data for a meeting
+router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+    
+    res.json({
+      success: true,
+      data: contactData
+    });
+
+  } catch (error) {
+    console.error('Error getting contact prefill data:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get contact data'
+    });
+  }
+});
+
+// Get contact prefill data by share token
+router.get('/share/:shareToken', async (req, res) => {
+  try {
+    const { shareToken } = req.params;
+    
+    // This endpoint can be enhanced later to work with share tokens
+    // For now, we'll return empty data for public access
+    res.json({
+      success: true,
+      data: {
+        source: 'none',
+        confidence: 0
+      }
+    });
+
+  } catch (error) {
+    console.error('Error getting contact prefill data by share token:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get contact data'
+    });
+  }
+});
+
+export default router;

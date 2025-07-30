@@ -174,6 +174,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
         return (
           <StepBusinessCore
             {...commonProps}
+            meetingId={workflowData?.meetingId}
             initialData={currentStepData}
             onDataChange={(data) => handleStepDataChange(2, data)}
             onAiAnalyze={() => handleAiAnalyze(2)}

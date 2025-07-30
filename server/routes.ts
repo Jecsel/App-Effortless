@@ -950,6 +950,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const contactFormRoutes = await import('./routes/contactFormRoutes');
   app.use('/api/contact-forms', contactFormRoutes.default);
   
+  // Contact prefilling routes
+  const contactPrefillingRoutes = await import('./routes/contactPrefillingRoutes');
+  app.use('/api/contact-prefill', contactPrefillingRoutes.default);
+  
   // Debug and logging routes for production monitoring
   const debugRoutes = await import('./routes/debugRoutes');
   app.use('/api/debug', debugRoutes.default);
