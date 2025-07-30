@@ -4,7 +4,7 @@
 
 This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
 
-**Current Status**: **6-STEP SHARED ANALYSIS WORKFLOW SYSTEM COMPLETE v3.1.0** - Comprehensive shared analysis workflow featuring AI-powered field extraction, autosave functionality, and progressive user experience. Revolutionary 6-step workflow system: (1) Personal Profile verification, (2) Business Core Fields analysis, (3) Operational Insights, (4) Role Objectives, (5) Summary Review, and (6) Thank you modal with calendar integration. **Complete Infrastructure**: Advanced logging, feature flags, rate limiting, and performance monitoring. **Full-Stack Implementation**: React/TypeScript frontend with Express backend, PostgreSQL database, and Anthropic Claude AI integration. **Progressive Enhancement**: Auto-save after each step, AI-powered field suggestions, confidence scoring, and comprehensive validation. **Production Ready**: Zero LSP errors, comprehensive error handling, and seamless integration with existing authentication system.
+**Current Status**: **DUAL AI ANALYSIS SYSTEM COMPLETE v3.1.3** - Advanced shared analysis workflow featuring dual AI-powered analysis (passion + personality) with evidence-based tooltips and comprehensive transcript analysis. Revolutionary AI analysis system: (1) Passion & Interest extraction with supporting source quotes, (2) Personality & Communication Style analysis with behavioral insights, (3) Blue info icon tooltips displaying AI evidence, (4) Comprehensive confidence scoring and speaker attribution. **Enhanced AI Infrastructure**: PersonalityAnalysisService and PassionAnalysisService with Anthropic Claude integration, sophisticated prompt engineering, and real transcript analysis. **Production-Verified Features**: Both analysis types working with authentic TradieVA meeting data, extracting sophisticated insights like communication patterns, decision-making styles, and work preferences. **Complete UI Integration**: Professional tooltip system with rich metadata display, confidence percentages, and source quote evidence from actual meeting transcripts.
 
 ## User Preferences
 
@@ -130,16 +130,17 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
-### July 30, 2025 - AI Evidence Tooltip Implementation Complete (v3.1.2) ✅
-- **TOOLTIP FEATURE FULLY OPERATIONAL**: Successfully implemented and verified hover tooltip next to "Passions & Interests" displaying real AI-extracted source quotes
-- **Database Schema Enhancement**: Updated `shared_analysis_workflow_submissions` table with proper JSON structure for storing passion analysis metadata
-- **Supporting Evidence Display**: Tooltip displays authentic source quotes from Cameron's meeting transcript with speaker attribution and confidence scores
-- **Professional UI Components**: Clean blue info icon using Lucide React with responsive tooltip using shadcn/ui Tooltip component
-- **Conditional Visibility**: Tooltip only appears when AI analysis has successfully extracted source quotes from transcript data (verified working)
-- **Rich Metadata Display**: Each quote shows original text, speaker name (Cam), reasoning context, and individual confidence percentage
-- **Authentication Integration**: Works seamlessly with existing shared workflow system and automatic AI analysis pipeline
-- **Production Verification**: Feature confirmed working in production with authentic meeting data and proper database persistence
-- **Real Data Integration**: Successfully stores and retrieves AI analysis metadata including 3 source quotes with 68% overall confidence
+### July 30, 2025 - Complete Personality Analysis Implementation with AI Evidence Tooltips (v3.1.3) ✅
+- **PERSONALITY ANALYSIS FEATURE COMPLETE**: Successfully implemented comprehensive AI-powered personality and communication style analysis with supporting evidence tooltips
+- **PersonalityAnalysisService**: Created sophisticated service using Anthropic Claude for extracting personality traits, communication patterns, and work style preferences from meeting transcripts
+- **Database Schema Integration**: Extended `shared_analysis_workflow_submissions` table to store personality analysis metadata alongside passion analysis with proper JSON structure
+- **AI Workflow Integration**: Enhanced `aiWorkflowAnalyzer.ts` to perform dual analysis (passion + personality) with confidence scoring and fallback mechanisms
+- **Blue Info Icon Tooltips**: Both "Passions & Interests" and "Personality & Communication Style" fields display rich evidence tooltips with source quotes, speaker attribution, and confidence scores
+- **Production Verification**: Feature confirmed working with authentic TradieVA meeting data showing sophisticated personality insights (e.g., "technically-oriented, independent professional who prefers direct communication")
+- **Real AI Analysis**: Successfully extracts communication style (direct vs diplomatic), decision-making approach, technical comfort level, and work style preferences from authentic transcripts
+- **Professional UI**: Clean shadcn/ui tooltip components with AI badge indicators, confidence percentages, and rich metadata display
+- **Zero LSP Errors**: Complete TypeScript safety with proper error handling and production-ready code quality
+- **Supporting Evidence Display**: Each tooltip shows verbatim transcript quotes with speaker names, timestamps, reasoning context, and individual confidence scores
 
 ### January 29, 2025 - Complete Database Form Storage Implementation (v3.0.1)
 - **DATABASE PERSISTENCE COMPLETE**: Comprehensive form submission storage system saves all completed form data to permanent database records
