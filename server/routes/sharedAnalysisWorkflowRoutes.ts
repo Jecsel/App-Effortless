@@ -482,7 +482,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   autoAnalyzed: true,
                   analysisTimestamp: new Date().toISOString(),
                   confidence: analysisResult.overallConfidence,
-                  passionAnalysis: analysisResult.metadata?.passionAnalysis
+                  passionAnalysis: analysisResult.metadata?.passionAnalysis,
+                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis
                 };
 
                 // Merge with existing AI confidence scores to preserve prefilled data
@@ -492,7 +493,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   autoAnalyzed: true,
                   analysisTimestamp: new Date().toISOString(),
                   confidence: analysisResult.overallConfidence,
-                  passionAnalysis: analysisResult.metadata?.passionAnalysis
+                  passionAnalysis: analysisResult.metadata?.passionAnalysis,
+                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis
                 };
 
                 // Save the analysis to database
@@ -566,11 +568,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
       
       // Include stored AI analysis metadata
-      if (data.aiConfidenceScores?.passionAnalysis) {
+      if (data.aiConfidenceScores?.passionAnalysis || data.aiConfidenceScores?.personalityAnalysis) {
         metadata.autoAnalyzed = data.aiConfidenceScores.autoAnalyzed;
         metadata.analysisTimestamp = data.aiConfidenceScores.analysisTimestamp;
         metadata.confidence = data.aiConfidenceScores.confidence;
-        metadata.passionAnalysis = data.aiConfidenceScores.passionAnalysis;
+        if (data.aiConfidenceScores.passionAnalysis) {
+          metadata.passionAnalysis = data.aiConfidenceScores.passionAnalysis;
+        }
+        if (data.aiConfidenceScores.personalityAnalysis) {
+          metadata.personalityAnalysis = data.aiConfidenceScores.personalityAnalysis;
+        }
       }
       
       // Merge enhanced metadata from auto-analysis (if just completed)
