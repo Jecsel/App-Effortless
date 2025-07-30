@@ -471,7 +471,55 @@ export function StepPersonalProfile({
                       name="techComfortLevel"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Technology Comfort Level</FormLabel>
+                          <div className="flex items-center gap-2 mb-2">
+                            <FormLabel>Technology Comfort Level</FormLabel>
+                            {prefilledMetadata.techComfortAnalysis && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center">
+                                      <Info className="w-4 h-4 text-blue-500 cursor-help" />
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-md p-4 bg-white border shadow-lg">
+                                    <div className="space-y-3">
+                                      <div className="flex items-center gap-2">
+                                        <Sparkles className="w-4 h-4 text-blue-500" />
+                                        <span className="font-medium text-blue-700">AI Analysis Evidence</span>
+                                      </div>
+                                      
+                                      <div className="space-y-2">
+                                        <p className="text-sm text-gray-700">
+                                          <strong>Summary:</strong> {prefilledMetadata.techComfortAnalysis.summary}
+                                        </p>
+                                        
+                                        {prefilledMetadata.techComfortAnalysis.sourceQuotes?.map((quote: any, index: number) => (
+                                          <div key={index} className="border-l-2 border-blue-200 pl-3 py-2 bg-blue-50">
+                                            <p className="text-sm italic text-gray-700">"{quote.quote}"</p>
+                                            <div className="flex justify-between items-center mt-1">
+                                              <span className="text-xs text-blue-600 font-medium">
+                                                {quote.speaker} {quote.timestamp && `at ${quote.timestamp}`}
+                                              </span>
+                                              <span className="text-xs text-green-600 font-medium">
+                                                {Math.round(quote.confidence * 100)}% confidence
+                                              </span>
+                                            </div>
+                                            <p className="text-xs text-gray-600 mt-1">{quote.reason}</p>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                            {prefilledMetadata.autoAnalyzed && (
+                              <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
+                                <Sparkles className="w-3 h-3 mr-1" />
+                                AI Analyzed
+                              </Badge>
+                            )}
+                          </div>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
                               <SelectTrigger>
@@ -495,7 +543,55 @@ export function StepPersonalProfile({
                       name="currentReading"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Current Reading/Learning</FormLabel>
+                          <div className="flex items-center gap-2 mb-2">
+                            <FormLabel>Current Reading/Learning</FormLabel>
+                            {prefilledMetadata.currentReadingAnalysis && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <div className="flex items-center">
+                                      <Info className="w-4 h-4 text-blue-500 cursor-help" />
+                                    </div>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-md p-4 bg-white border shadow-lg">
+                                    <div className="space-y-3">
+                                      <div className="flex items-center gap-2">
+                                        <Sparkles className="w-4 h-4 text-blue-500" />
+                                        <span className="font-medium text-blue-700">AI Analysis Evidence</span>
+                                      </div>
+                                      
+                                      <div className="space-y-2">
+                                        <p className="text-sm text-gray-700">
+                                          <strong>Summary:</strong> {prefilledMetadata.currentReadingAnalysis.summary}
+                                        </p>
+                                        
+                                        {prefilledMetadata.currentReadingAnalysis.sourceQuotes?.map((quote: any, index: number) => (
+                                          <div key={index} className="border-l-2 border-blue-200 pl-3 py-2 bg-blue-50">
+                                            <p className="text-sm italic text-gray-700">"{quote.quote}"</p>
+                                            <div className="flex justify-between items-center mt-1">
+                                              <span className="text-xs text-blue-600 font-medium">
+                                                {quote.speaker} {quote.timestamp && `at ${quote.timestamp}`}
+                                              </span>
+                                              <span className="text-xs text-green-600 font-medium">
+                                                {Math.round(quote.confidence * 100)}% confidence
+                                              </span>
+                                            </div>
+                                            <p className="text-xs text-gray-600 mt-1">{quote.reason}</p>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                            {prefilledMetadata.autoAnalyzed && (
+                              <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
+                                <Sparkles className="w-3 h-3 mr-1" />
+                                AI Analyzed
+                              </Badge>
+                            )}
+                          </div>
                           <FormControl>
                             <Input placeholder="What are you currently reading or learning?" {...field} />
                           </FormControl>
@@ -510,7 +606,55 @@ export function StepPersonalProfile({
                     name="freeTimeActivities"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Free Time Activities</FormLabel>
+                        <div className="flex items-center gap-2 mb-2">
+                          <FormLabel>Free Time Activities</FormLabel>
+                          {prefilledMetadata.freeTimeAnalysis && (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="flex items-center">
+                                    <Info className="w-4 h-4 text-blue-500 cursor-help" />
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-md p-4 bg-white border shadow-lg">
+                                  <div className="space-y-3">
+                                    <div className="flex items-center gap-2">
+                                      <Sparkles className="w-4 h-4 text-blue-500" />
+                                      <span className="font-medium text-blue-700">AI Analysis Evidence</span>
+                                    </div>
+                                    
+                                    <div className="space-y-2">
+                                      <p className="text-sm text-gray-700">
+                                        <strong>Summary:</strong> {prefilledMetadata.freeTimeAnalysis.summary}
+                                      </p>
+                                      
+                                      {prefilledMetadata.freeTimeAnalysis.sourceQuotes?.map((quote: any, index: number) => (
+                                        <div key={index} className="border-l-2 border-blue-200 pl-3 py-2 bg-blue-50">
+                                          <p className="text-sm italic text-gray-700">"{quote.quote}"</p>
+                                          <div className="flex justify-between items-center mt-1">
+                                            <span className="text-xs text-blue-600 font-medium">
+                                              {quote.speaker} {quote.timestamp && `at ${quote.timestamp}`}
+                                            </span>
+                                            <span className="text-xs text-green-600 font-medium">
+                                              {Math.round(quote.confidence * 100)}% confidence
+                                            </span>
+                                          </div>
+                                          <p className="text-xs text-gray-600 mt-1">{quote.reason}</p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )}
+                          {prefilledMetadata.autoAnalyzed && (
+                            <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              AI Analyzed
+                            </Badge>
+                          )}
+                        </div>
                         <FormControl>
                           <Textarea 
                             placeholder="What do you enjoy doing in your free time?"

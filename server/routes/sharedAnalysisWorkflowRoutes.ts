@@ -483,7 +483,10 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   analysisTimestamp: new Date().toISOString(),
                   confidence: analysisResult.overallConfidence,
                   passionAnalysis: analysisResult.metadata?.passionAnalysis,
-                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis
+                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
+                  techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
+                  freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
+                  currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis
                 };
 
                 // Merge with existing AI confidence scores to preserve prefilled data
@@ -494,7 +497,10 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   analysisTimestamp: new Date().toISOString(),
                   confidence: analysisResult.overallConfidence,
                   passionAnalysis: analysisResult.metadata?.passionAnalysis,
-                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis
+                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
+                  techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
+                  freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
+                  currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis
                 };
 
                 // Save the analysis to database
@@ -568,15 +574,27 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
       
       // Include stored AI analysis metadata
-      if (data.aiConfidenceScores?.passionAnalysis || data.aiConfidenceScores?.personalityAnalysis) {
-        metadata.autoAnalyzed = data.aiConfidenceScores.autoAnalyzed;
-        metadata.analysisTimestamp = data.aiConfidenceScores.analysisTimestamp;
-        metadata.confidence = data.aiConfidenceScores.confidence;
-        if (data.aiConfidenceScores.passionAnalysis) {
-          metadata.passionAnalysis = data.aiConfidenceScores.passionAnalysis;
+      const aiScores = data.aiConfidenceScores as any;
+      if (aiScores?.passionAnalysis || aiScores?.personalityAnalysis || 
+          aiScores?.techComfortAnalysis || aiScores?.freeTimeAnalysis || 
+          aiScores?.currentReadingAnalysis) {
+        metadata.autoAnalyzed = aiScores.autoAnalyzed;
+        metadata.analysisTimestamp = aiScores.analysisTimestamp;
+        metadata.confidence = aiScores.confidence;
+        if (aiScores.passionAnalysis) {
+          metadata.passionAnalysis = aiScores.passionAnalysis;
         }
-        if (data.aiConfidenceScores.personalityAnalysis) {
-          metadata.personalityAnalysis = data.aiConfidenceScores.personalityAnalysis;
+        if (aiScores.personalityAnalysis) {
+          metadata.personalityAnalysis = aiScores.personalityAnalysis;
+        }
+        if (aiScores.techComfortAnalysis) {
+          metadata.techComfortAnalysis = aiScores.techComfortAnalysis;
+        }
+        if (aiScores.freeTimeAnalysis) {
+          metadata.freeTimeAnalysis = aiScores.freeTimeAnalysis;
+        }
+        if (aiScores.currentReadingAnalysis) {
+          metadata.currentReadingAnalysis = aiScores.currentReadingAnalysis;
         }
       }
       

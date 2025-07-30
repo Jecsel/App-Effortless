@@ -3,6 +3,9 @@ import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { PassionAnalysisService } from './passionAnalysisService';
 import { PersonalityAnalysisService } from './personalityAnalysisService';
+import { TechComfortAnalysisService } from './techComfortAnalysisService';
+import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
+import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -319,6 +322,36 @@ export class AIWorkflowAnalyzer {
         }>;
         summary: string;
       };
+      techComfortAnalysis?: {
+        sourceQuotes: Array<{
+          quote: string;
+          speaker: string;
+          timestamp?: string;
+          reason: string;
+          confidence: number;
+        }>;
+        summary: string;
+      };
+      freeTimeAnalysis?: {
+        sourceQuotes: Array<{
+          quote: string;
+          speaker: string;
+          timestamp?: string;
+          reason: string;
+          confidence: number;
+        }>;
+        summary: string;
+      };
+      currentReadingAnalysis?: {
+        sourceQuotes: Array<{
+          quote: string;
+          speaker: string;
+          timestamp?: string;
+          reason: string;
+          confidence: number;
+        }>;
+        summary: string;
+      };
     };
   }> {
     const data: Partial<PersonalProfile> = {};
@@ -388,12 +421,82 @@ export class AIWorkflowAnalyzer {
       }
     }
 
-    // Extract tech comfort level
-    const techKeywords = ['technology', 'software', 'computer', 'digital', 'app', 'online'];
-    if (techKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.techComfortLevel = this.inferTechComfortLevel(transcript);
-      confidenceSum += 0.6;
-      fieldCount++;
+    try {
+      // Use enhanced AI tech comfort analysis
+      const techComfortAnalysisService = new TechComfortAnalysisService();
+      const techComfortResult = await techComfortAnalysisService.analyzeTechComfort(transcript);
+      
+      if (techComfortResult.confidence > 0.3) {
+        data.techComfortLevel = techComfortResult.techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert";
+        metadata.techComfortAnalysis = {
+          sourceQuotes: techComfortResult.sourceQuotes,
+          summary: techComfortResult.summary
+        };
+        confidenceSum += techComfortResult.confidence;
+        fieldCount++;
+        
+        SharedAnalysisLogger.info('Enhanced tech comfort analysis completed', {
+          confidence: techComfortResult.confidence,
+          quotesFound: techComfortResult.sourceQuotes.length,
+          techLevel: techComfortResult.techComfortLevel
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Enhanced tech comfort analysis failed, falling back to basic', error);
+      
+      // Fallback to basic keyword analysis for tech comfort
+      const techKeywords = ['technology', 'software', 'computer', 'digital', 'app', 'online'];
+      if (techKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+        data.techComfortLevel = this.inferTechComfortLevel(transcript);
+        confidenceSum += 0.6;
+        fieldCount++;
+      }
+    }
+
+    try {
+      // Use enhanced AI free time analysis
+      const freeTimeAnalysisService = new FreeTimeAnalysisService();
+      const freeTimeResult = await freeTimeAnalysisService.analyzeFreeTimeActivities(transcript);
+      
+      if (freeTimeResult.confidence > 0.3) {
+        data.freeTimeActivities = freeTimeResult.freeTimeActivities;
+        metadata.freeTimeAnalysis = {
+          sourceQuotes: freeTimeResult.sourceQuotes,
+          summary: freeTimeResult.summary
+        };
+        confidenceSum += freeTimeResult.confidence;
+        fieldCount++;
+        
+        SharedAnalysisLogger.info('Enhanced free time analysis completed', {
+          confidence: freeTimeResult.confidence,
+          quotesFound: freeTimeResult.sourceQuotes.length
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Enhanced free time analysis failed', error);
+    }
+
+    try {
+      // Use enhanced AI current reading analysis
+      const currentReadingAnalysisService = new CurrentReadingAnalysisService();
+      const currentReadingResult = await currentReadingAnalysisService.analyzeCurrentReading(transcript);
+      
+      if (currentReadingResult.confidence > 0.3) {
+        data.currentReading = currentReadingResult.currentReading;
+        metadata.currentReadingAnalysis = {
+          sourceQuotes: currentReadingResult.sourceQuotes,
+          summary: currentReadingResult.summary
+        };
+        confidenceSum += currentReadingResult.confidence;
+        fieldCount++;
+        
+        SharedAnalysisLogger.info('Enhanced current reading analysis completed', {
+          confidence: currentReadingResult.confidence,
+          quotesFound: currentReadingResult.sourceQuotes.length
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Enhanced current reading analysis failed', error);
     }
 
     return {
