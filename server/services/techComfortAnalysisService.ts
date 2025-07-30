@@ -75,20 +75,37 @@ export class TechComfortAnalysisService {
 
   private buildTechComfortPrompt(transcript: string): string {
     return `
-    Analyze the following meeting transcript to determine the speaker's technology comfort level and extract supporting evidence.
+    Analyze the following meeting transcript to determine the speaker's DIGITAL TECHNOLOGY COMFORT LEVEL with everyday apps, software, and digital tools.
 
-    Look for indicators of their relationship with technology, software, digital tools, and technical concepts:
-    - How they discuss technology (confident, hesitant, frustrated, excited)
-    - Mentions of software tools, apps, or digital processes
-    - Technical problem-solving approaches
-    - Comfort with learning new systems
-    - Tech-related challenges or successes
+    FOCUS SPECIFICALLY ON DIGITAL TECHNOLOGY COMFORT, NOT PROFESSIONAL/DOMAIN EXPERTISE:
+    
+    Look for evidence of comfort with:
+    ✓ Apps and mobile technology 
+    ✓ Software and digital tools (CRM, project management, communication tools)
+    ✓ Video calling and online meeting platforms (how they handle this Zoom call)
+    ✓ AI tools and automation
+    ✓ Learning new digital systems
+    ✓ Online processes and workflows
+    ✓ Digital communication preferences
+    ✓ Troubleshooting tech issues
+    ✓ Adoption of new digital solutions
 
-    Based on the evidence, categorize their tech comfort level as one of:
-    - "beginner": Needs help with basics, avoids technology, frequently struggles
-    - "intermediate": Comfortable with familiar tools, can learn with guidance  
-    - "advanced": Tech savvy, quick to adopt new tools, troubleshoots independently
-    - "expert": Loves exploring new tech, helps others, very comfortable with complexity
+    IGNORE professional domain expertise (electrical work, trades, industry-specific technical knowledge).
+
+    Indicators to look for:
+    - How comfortable they seem on this video call
+    - Mentions of using apps, software, or digital tools in their business
+    - Attitudes toward automation or new technology adoption
+    - How they describe learning or using digital systems
+    - References to online tools, platforms, or processes
+    - Tech-related frustrations or ease of use
+    - Willingness to try new digital solutions
+
+    Based on DIGITAL TECHNOLOGY evidence, categorize as:
+    - "beginner": Needs help with basic apps/software, avoids digital tools, prefers traditional methods
+    - "intermediate": Comfortable with familiar apps/software, can learn new digital tools with guidance
+    - "advanced": Tech savvy with apps/software, quickly adopts new digital tools, troubleshoots independently  
+    - "expert": Loves exploring new apps/digital tools, helps others with technology, very comfortable with digital complexity
 
     Transcript:
     ${transcript}
@@ -100,16 +117,16 @@ export class TechComfortAnalysisService {
       "sourceQuotes": [
         {
           "quote": "exact quote from transcript",
-          "speaker": "speaker name",
+          "speaker": "speaker name", 
           "timestamp": "MM:SS or MM:SS.SSS if available",
-          "reason": "explanation of how this quote indicates tech comfort level",
+          "reason": "explanation of how this quote indicates DIGITAL TECHNOLOGY comfort level",
           "confidence": 0.85
         }
       ],
-      "summary": "Brief summary of their tech comfort level based on the evidence"
+      "summary": "Brief summary of their comfort with apps, software, video calling, AI, and digital tools based on evidence"
     }
 
-    Only include quotes that directly relate to technology comfort. Be specific about timestamps when available.
+    Only include quotes about DIGITAL TECHNOLOGY comfort (apps, software, digital tools), NOT professional domain expertise.
     `;
   }
 }
