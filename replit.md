@@ -130,6 +130,16 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### July 30, 2025 - AI Evidence Tooltip Implementation (v3.1.1)
+- **TOOLTIP FEATURE COMPLETE**: Successfully implemented hover tooltip next to "Passions & Interests" title showing AI-extracted source quotes
+- **Supporting Evidence Display**: Tooltip displays up to 3 source quotes from meeting transcripts with speaker attribution, timestamps, and confidence scores
+- **Professional UI Components**: Clean blue info icon using Lucide React with responsive tooltip using shadcn/ui Tooltip component
+- **Conditional Visibility**: Tooltip only appears when AI analysis has successfully extracted source quotes from transcript data
+- **Rich Metadata Display**: Each quote shows original text, speaker name, meeting timestamp, reasoning, and individual confidence percentage
+- **User Experience Enhancement**: Provides transparency into AI analysis by showing exact transcript evidence that supports extracted passions
+- **Real-time Integration**: Works seamlessly with existing automatic AI analysis workflow system
+- **Production Ready**: Zero LSP errors, proper error handling, and responsive design for all screen sizes
+
 ### January 29, 2025 - Complete Database Form Storage Implementation (v3.0.1)
 - **DATABASE PERSISTENCE COMPLETE**: Comprehensive form submission storage system saves all completed form data to permanent database records
 - **New Database Table**: `contact_form_submissions` with all 18+ form fields, user linking, and GHL contact integration

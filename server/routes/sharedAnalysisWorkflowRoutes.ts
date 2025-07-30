@@ -556,39 +556,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       
       // Merge enhanced metadata from auto-analysis
       metadata = { ...metadata, ...enhancedMetadata };
-      
-      // TEMPORARY: Force show the tooltip by creating mock data for testing
-      if (stepData.passions && stepData.passions.length > 0 && !metadata.passionAnalysis) {
-        metadata.autoAnalyzed = true;
-        metadata.analysisTimestamp = new Date().toISOString();
-        metadata.confidence = 0.68;
-        metadata.passionAnalysis = {
-          sourceQuotes: [
-            {
-              quote: "it's highly technical. And then, yeah, it's it's just doing that back office sort of yeah, really, really cumbersome process",
-              speaker: "Cam",
-              timestamp: "00:08:11.970",
-              reason: "Shows passion for technical work while expressing frustration with administrative tasks",
-              confidence: 0.8
-            },
-            {
-              quote: "if you get something wrong and you turn the power off or stuff up to their critical infrastructure, you're gone. Your business is over and done with",
-              speaker: "Cam", 
-              timestamp: "00:11:06.280",
-              reason: "Demonstrates deep commitment to quality and professional standards",
-              confidence: 0.9
-            },
-            {
-              quote: "I'm not really into growing the business, because it's just not that sort of business. And and that's why I'm just sitting in a nice little niche, really",
-              speaker: "Cam",
-              timestamp: "00:11:54.540", 
-              reason: "Shows satisfaction with independence and specialized focus rather than growth",
-              confidence: 0.85
-            }
-          ],
-          summary: "Cam appears driven by technical excellence and professional autonomy rather than business growth. He values his independence and specialized expertise in critical infrastructure, preferring to maintain high standards in his niche rather than expand."
-        };
-      }
     }
 
     res.json({
