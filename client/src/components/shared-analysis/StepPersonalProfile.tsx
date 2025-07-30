@@ -8,9 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, Sparkles, CheckCircle, Database, Shield } from 'lucide-react';
+import { Loader2, Sparkles, CheckCircle, Database, Shield, Info } from 'lucide-react';
 import { personalProfileSchema, PersonalProfile } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { apiRequest } from '@/lib/queryClient';
 
 interface StepPersonalProfileProps {
@@ -309,7 +310,56 @@ export function StepPersonalProfile({
                     render={({ field }) => (
                       <FormItem>
                         <div className="flex items-center justify-between mb-2">
-                          <FormLabel>Passions & Interests</FormLabel>
+                          <div className="flex items-center gap-2">
+                            <FormLabel>Passions & Interests</FormLabel>
+                            {prefilledMetadata.passionAnalysis?.sourceQuotes && prefilledMetadata.passionAnalysis.sourceQuotes.length > 0 && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Info className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-700 transition-colors" />
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-md p-4 bg-white border border-blue-200 shadow-lg">
+                                    <div className="space-y-3">
+                                      <div className="flex items-center gap-2 pb-2 border-b border-blue-100">
+                                        <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                                          <span className="text-white text-xs font-bold">AI</span>
+                                        </div>
+                                        <span className="font-semibold text-blue-900">Supporting Evidence</span>
+                                        <Badge variant="outline" className="text-xs text-blue-700">
+                                          {Math.round((prefilledMetadata.confidence || 0) * 100)}% confidence
+                                        </Badge>
+                                      </div>
+                                      <div className="space-y-3">
+                                        {prefilledMetadata.passionAnalysis.sourceQuotes.slice(0, 3).map((quote: any, index: number) => (
+                                          <div key={index} className="space-y-1">
+                                            <div className="text-sm text-gray-700 italic leading-relaxed">
+                                              "{quote.quote}"
+                                            </div>
+                                            <div className="flex items-center justify-between text-xs text-gray-500">
+                                              <span className="font-medium">{quote.speaker}</span>
+                                              {quote.timestamp && (
+                                                <span className="text-blue-600">{quote.timestamp}</span>
+                                              )}
+                                            </div>
+                                            <div className="text-xs text-gray-600 bg-gray-50 px-2 py-1 rounded">
+                                              {quote.reason}
+                                            </div>
+                                            {quote.confidence && (
+                                              <div className="text-xs text-right">
+                                                <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+                                                  {Math.round(quote.confidence * 100)}% confidence
+                                                </Badge>
+                                              </div>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
                           {prefilledMetadata.autoAnalyzed && (
                             <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
                               <Sparkles className="w-3 h-3 mr-1" />
