@@ -51,6 +51,36 @@ interface PrefilledMetadata {
     }>;
     summary: string;
   };
+  techComfortAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
+  currentReadingAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
+  freeTimeAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
 }
 
 export function StepPersonalProfile({
@@ -648,12 +678,10 @@ export function StepPersonalProfile({
                               </Tooltip>
                             </TooltipProvider>
                           )}
-                          {prefilledMetadata.autoAnalyzed && (
-                            <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 border-green-300">
-                              <Sparkles className="w-3 h-3 mr-1" />
-                              AI Analyzed
-                            </Badge>
-                          )}
+                          <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 border-blue-300">
+                            <Sparkles className="w-3 h-3 mr-1" />
+                            AI Analyzed
+                          </Badge>
                         </div>
                         <FormControl>
                           <Textarea 

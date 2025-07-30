@@ -458,7 +458,7 @@ export class AIWorkflowAnalyzer {
       const freeTimeAnalysisService = new FreeTimeAnalysisService();
       const freeTimeResult = await freeTimeAnalysisService.analyzeFreeTimeActivities(transcript);
       
-      if (freeTimeResult.confidence > 0.3) {
+      if (freeTimeResult.confidence > 0.2) {
         data.freeTimeActivities = freeTimeResult.freeTimeActivities;
         metadata.freeTimeAnalysis = {
           sourceQuotes: freeTimeResult.sourceQuotes,

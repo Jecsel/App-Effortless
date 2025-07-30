@@ -45,7 +45,7 @@ export class FreeTimeAnalysisService {
         
         const result: FreeTimeAnalysisResult = {
           freeTimeActivities: analysisResult.freeTimeActivities || '',
-          confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
+          confidence: Math.min(analysisResult.confidence || 0.7, 0.95),
           sourceQuotes: analysisResult.sourceQuotes || [],
           summary: analysisResult.summary || 'Free time activities inferred from conversation context.'
         };
@@ -71,14 +71,21 @@ export class FreeTimeAnalysisService {
     Analyze the following meeting transcript to identify what the main speaker does in their free time or for leisure.
 
     Look for mentions of:
-    - Hobbies and recreational activities
-    - Sports or physical activities  
-    - Social activities and gatherings
-    - Creative pursuits (art, music, crafts, etc.)
-    - Entertainment preferences (movies, books, games)
-    - Weekend or vacation activities
-    - Family time and personal interests
-    - Side projects or non-work pursuits
+    - Hobbies and recreational activities (sports, fishing, hiking, gaming, reading)
+    - Physical activities and fitness (gym, running, cycling, swimming, team sports)
+    - Social activities and gatherings (hanging out with friends, family time, socializing)
+    - Creative pursuits (art, music, crafts, photography, writing, cooking)
+    - Entertainment preferences (movies, books, TV shows, podcasts, games)
+    - Weekend or vacation activities (travel, outdoor adventures, relaxation)
+    - Family time and personal interests (spending time with kids, pets, gardening)
+    - Side projects or non-work pursuits (learning new skills, volunteering, personal projects)
+    - Relaxation and downtime activities (watching TV, listening to music, meditation)
+
+    IMPORTANT: Be liberal in extracting activities. Even brief mentions or casual references should be included if they suggest what someone does for enjoyment or relaxation. Look for:
+    - Direct statements: "I love to...", "I enjoy...", "I like to..."
+    - Casual mentions: "went to the gym yesterday", "watching Netflix", "playing with the kids"
+    - Implied activities: references to sports teams, favorite shows, weekend plans
+    - Lifestyle indicators: mentions of pets, hobbies, interests
 
     Extract specific activities mentioned and provide supporting quotes from the conversation.
 
@@ -87,7 +94,7 @@ export class FreeTimeAnalysisService {
 
     Respond with JSON in this exact format:
     {
-      "freeTimeActivities": "Descriptive text about their free time activities and interests",
+      "freeTimeActivities": "Descriptive text about their free time activities and interests based on what was mentioned in the conversation",
       "confidence": 0.7,
       "sourceQuotes": [
         {
@@ -101,8 +108,8 @@ export class FreeTimeAnalysisService {
       "summary": "Brief summary of their free time interests and activities"
     }
 
-    Only include quotes that directly mention or clearly imply free time activities. Be specific about timestamps when available.
-    If no clear free time activities are mentioned, return empty freeTimeActivities string and low confidence.
+    Be generous with extracting activities - even brief mentions should be included if they indicate leisure, personal interests, or non-work activities.
+    If multiple activities are mentioned, include them all in a comprehensive description.
     `;
   }
 }
