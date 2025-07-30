@@ -1,4 +1,4 @@
-// Main 6-step shared analysis workflow component
+// Main 5-step shared analysis workflow component
 import { useEffect, useState } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,8 +11,7 @@ import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
 import { StepRoleObjectives } from './StepRoleObjectives';
-import { StepSummaryReview } from './StepSummaryReview';
-import { StepThankYou } from './StepThankYou';
+import { StepFinalReview } from './StepFinalReview';
 
 interface SharedAnalysisWorkflowProps {
   shareToken: string;
@@ -203,18 +202,10 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
       
       case 5:
         return (
-          <StepSummaryReview
+          <StepFinalReview
             {...commonProps}
             workflowData={workflowData}
             onDataChange={(data) => handleStepDataChange(5, data)}
-          />
-        );
-      
-      case 6:
-        return (
-          <StepThankYou
-            {...commonProps}
-            workflowData={workflowData}
             onComplete={() => completeWorkflow()}
             isCompleting={isCompleting}
           />

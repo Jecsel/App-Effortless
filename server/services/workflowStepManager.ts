@@ -1,4 +1,4 @@
-// Step management service for 6-step shared analysis workflow
+// Step management service for 5-step shared analysis workflow
 import { eq, and } from 'drizzle-orm';
 import { db } from '../db';
 import { sharedAnalysisWorkflowSubmissions, analysisShareLinks } from '../../shared/schema';
@@ -66,7 +66,6 @@ export class WorkflowStepManager {
           step3: false,
           step4: false,
           step5: false,
-          step6: false,
         },
         aiConfidenceScores: {},
         userEditCounts: {},
@@ -331,7 +330,7 @@ export class WorkflowStepManager {
   private static buildWorkflowState(submission: any): WorkflowState {
     const progress: StepProgress[] = [];
     
-    for (let step = 1; step <= 6; step++) {
+    for (let step = 1; step <= 5; step++) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
       const isComplete = submission.stepCompletionStatus?.[stepKey] || false;
       const requiredFields = this.REQUIRED_FIELDS_PER_STEP[step as keyof typeof this.REQUIRED_FIELDS_PER_STEP] || [];
@@ -348,8 +347,8 @@ export class WorkflowStepManager {
 
     return {
       currentStep: submission.currentStep,
-      totalSteps: 6,
-      canProceed: submission.currentStep < 6,
+      totalSteps: 5,
+      canProceed: submission.currentStep < 5,
       canGoBack: submission.currentStep > 1,
       progress,
       lastSavedAt: submission.lastModifiedAt,

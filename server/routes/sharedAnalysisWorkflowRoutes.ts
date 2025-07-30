@@ -1,4 +1,4 @@
-// API routes for the new 6-step shared analysis workflow
+// API routes for the new 5-step shared analysis workflow
 import { Router } from 'express';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
@@ -112,7 +112,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -155,7 +155,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     const step = parseInt(stepNumber);
     const stepData = req.body;
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -367,7 +367,7 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -402,7 +402,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'

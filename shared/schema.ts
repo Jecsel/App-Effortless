@@ -162,14 +162,12 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     step3: boolean;
     step4: boolean;
     step5: boolean;
-    step6: boolean;
   }>().default({
     step1: false,
     step2: false,
     step3: false,
     step4: false,
     step5: false,
-    step6: false,
   }),
   aiConfidenceScores: json("ai_confidence_scores").$type<Record<string, number>>(),
   userEditCounts: json("user_edit_counts").$type<Record<string, number>>(),

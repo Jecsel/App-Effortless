@@ -1,4 +1,4 @@
-// Step progress indicator for 6-step shared analysis workflow
+// Step progress indicator for 5-step shared analysis workflow
 import { CheckCircle, Circle, Clock } from 'lucide-react';
 import { WorkflowState, StepProgress } from '../../../../shared/types/sharedAnalysisWorkflow';
 
