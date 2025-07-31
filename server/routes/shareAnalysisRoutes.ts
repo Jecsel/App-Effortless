@@ -37,11 +37,24 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
       .limit(1);
 
     if (existingLink.length > 0) {
+      // Check for batch processing conflicts with existing link
+      const conflictResult = await AnalysisCacheService.handleShareConflict(
+        existingLink[0].shareToken, 
+        meetingId
+      );
+
       const shareUrl = `${req.protocol}://${req.get('host')}/share/${existingLink[0].shareToken}`;
+      
       return res.json({
         success: true,
         shareUrl,
-        expiresAt: existingLink[0].expiresAt
+        expiresAt: existingLink[0].expiresAt,
+        conflict: conflictResult.conflict,
+        conflictInfo: conflictResult.conflict ? {
+          action: conflictResult.action,
+          message: conflictResult.message,
+          estimatedWaitTime: conflictResult.estimatedWaitTime
+        } : null
       });
     }
 
@@ -50,10 +63,14 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + expiresInDays);
 
+    // Check for batch processing conflicts with new token
+    const conflictResult = await AnalysisCacheService.handleShareConflict(shareToken, meetingId);
+
     await db.insert(analysisShareLinks).values({
       meetingId,
       shareToken,
-      expiresAt
+      expiresAt,
+      analysisStatus: conflictResult.conflict && conflictResult.action === 'queue_manual' ? 'pending' : 'pending'
     });
 
     const shareUrl = `${req.protocol}://${req.get('host')}/share/${shareToken}`;
@@ -61,7 +78,13 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
     res.json({
       success: true,
       shareUrl,
-      expiresAt
+      expiresAt,
+      conflict: conflictResult.conflict,
+      conflictInfo: conflictResult.conflict ? {
+        action: conflictResult.action,
+        message: conflictResult.message,
+        estimatedWaitTime: conflictResult.estimatedWaitTime
+      } : null
     });
   } catch (error) {
     console.error('Error creating share link:', error);

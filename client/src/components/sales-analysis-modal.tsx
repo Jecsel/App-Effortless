@@ -97,10 +97,35 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     onSuccess: (data) => {
       setShareUrl(data.shareUrl);
       setShowShareDialog(true);
-      toast({
-        title: "Share link created",
-        description: "Analysis link is ready to share"
-      });
+      
+      // Handle batch processing conflicts
+      if (data.conflict && data.conflictInfo) {
+        const { action, message, estimatedWaitTime } = data.conflictInfo;
+        
+        if (action === 'wait_for_batch') {
+          toast({
+            title: "Analysis in Progress",
+            description: `${message} Estimated completion: ${estimatedWaitTime}`,
+            variant: "default"
+          });
+        } else if (action === 'queue_manual') {
+          toast({
+            title: "Request Queued",
+            description: `${message} Your request will complete in ${estimatedWaitTime}`,
+            variant: "default"
+          });
+        } else {
+          toast({
+            title: "Share link created",
+            description: "Analysis link is ready to share"
+          });
+        }
+      } else {
+        toast({
+          title: "Share link created",
+          description: "Analysis link is ready to share"
+        });
+      }
     },
     onError: (error) => {
       toast({

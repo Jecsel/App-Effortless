@@ -26,6 +26,83 @@ export class AnalysisCacheService {
   private static readonly CURRENT_VERSION = 'v3.3.2';
 
   /**
+   * Check if there's a batch processing operation in progress for this meeting
+   */
+  static async isMeetingInBatchProcessing(meetingId: number): Promise<boolean> {
+    try {
+      const processingLink = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(
+          and(
+            eq(analysisShareLinks.meetingId, meetingId),
+            eq(analysisShareLinks.analysisStatus, 'processing')
+          )
+        )
+        .limit(1);
+
+      return processingLink.length > 0;
+    } catch (error) {
+      SharedAnalysisLogger.error('Error checking batch processing status', error, { meetingId });
+      return false;
+    }
+  }
+
+  /**
+   * Handle conflicts between batch processing and manual share requests
+   */
+  static async handleShareConflict(shareToken: string, meetingId: number): Promise<{
+    conflict: boolean;
+    action: 'wait_for_batch' | 'queue_manual' | 'proceed';
+    message: string;
+    estimatedWaitTime?: string;
+  }> {
+    try {
+      const isBatchProcessing = await this.isMeetingInBatchProcessing(meetingId);
+      
+      if (isBatchProcessing) {
+        // Check if this specific share token is being processed in the batch
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, shareToken))
+          .limit(1);
+
+        if (shareLink.length > 0 && shareLink[0].analysisStatus === 'processing') {
+          return {
+            conflict: true,
+            action: 'wait_for_batch',
+            message: 'This analysis is already being processed in a batch operation. Please wait for completion.',
+            estimatedWaitTime: '2-10 minutes'
+          };
+        } else {
+          // Different share token, but same meeting - queue for batch
+          return {
+            conflict: true,
+            action: 'queue_manual',
+            message: 'This meeting is being processed in a batch. Your request will be queued.',
+            estimatedWaitTime: '2-10 minutes'
+          };
+        }
+      }
+
+      return {
+        conflict: false,
+        action: 'proceed',
+        message: 'No conflicts detected. Processing can proceed.'
+      };
+
+    } catch (error) {
+      SharedAnalysisLogger.error('Error handling share conflict', error, { shareToken, meetingId });
+      return {
+        conflict: false,
+        action: 'proceed',
+        message: 'Unable to detect conflicts. Proceeding with caution.'
+      };
+    }
+  }
+
+  /**
    * Check if analysis is cached and return results or initiate processing
    */
   static async getAnalysisForShare(shareToken: string, meetingId?: number): Promise<AnalysisCacheResult> {
