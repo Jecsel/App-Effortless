@@ -677,4 +677,296 @@ router.get('/debug/ghl-prefill-test/:meetingId', async (req, res) => {
   }
 });
 
+// MeetingId-based routes for direct meeting access
+// Initialize workflow for a specific meeting
+router.post('/meeting/:meetingId/initialize', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    SharedAnalysisLogger.info('Initializing workflow for meeting', { meetingId });
+
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    // Verify the meeting exists
+    const meeting = await db
+      .select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (meeting.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    // Generate a temporary token for this meeting
+    const tempToken = `meeting_${meetingId}_${Date.now()}`;
+    
+    // Initialize the workflow with temp token
+    const workflowState = await WorkflowStepManager.initializeWorkflow(tempToken, meetingId);
+
+    SharedAnalysisLogger.info('Workflow initialized successfully for meeting', { 
+      meetingId, 
+      tempToken,
+      currentStep: workflowState.currentStep 
+    });
+
+    res.json({
+      success: true,
+      workflowState,
+      meetingId,
+      tempToken
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to initialize workflow for meeting', error, { meetingId: req.params.meetingId });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to initialize workflow'
+    });
+  }
+});
+
+// Get workflow state for a meeting
+router.get('/meeting/:meetingId/state', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    // Find existing workflow or create temp token
+    const tempToken = `meeting_${meetingId}_temp`;
+    
+    let workflowState = await WorkflowStepManager.getWorkflowState(tempToken);
+    
+    if (!workflowState) {
+      // Initialize new workflow for this meeting
+      workflowState = await WorkflowStepManager.initializeWorkflow(tempToken, meetingId);
+    }
+
+    res.json({
+      success: true,
+      workflowState,
+      tempToken
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get workflow state for meeting', error, { meetingId: req.params.meetingId });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get workflow state'
+    });
+  }
+});
+
+// Get step data for a meeting
+router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const step = parseInt(req.params.stepNumber);
+
+    if (isNaN(meetingId) || isNaN(step) || step < 1 || step > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID or step number'
+      });
+    }
+
+    const tempToken = `meeting_${meetingId}_temp`;
+
+    // Try to find existing submission
+    let submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, tempToken))
+      .limit(1);
+
+    // If no submission exists, create one with AI analysis
+    if (submission.length === 0) {
+      // Create submission entry
+      await db.insert(sharedAnalysisWorkflowSubmissions).values({
+        shareToken: tempToken,
+        meetingId: meetingId,
+        currentStep: 1,
+        completedSteps: [],
+        lastAccessedAt: new Date(),
+        isCompleted: false
+      });
+
+      // Fetch the newly created submission
+      submission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, tempToken))
+        .limit(1);
+    }
+
+    const data = submission[0];
+    let stepData: any = {};
+    let enhancedMetadata: any = {};
+
+    // Return data specific to the requested step with automatic AI analysis for step 1
+    if (step === 1) {
+      // Check if we already have personal profile data
+      if (!data.passions && !data.personality && !data.techComfortLevel) {
+        // Trigger AI analysis for step 1
+        const meeting = await db
+          .select()
+          .from(meetings)
+          .where(eq(meetings.id, meetingId))
+          .limit(1);
+
+        const transcript = await db
+          .select()
+          .from(transcripts)
+          .where(eq(transcripts.meetingId, meetingId))
+          .limit(1);
+
+        if (meeting.length > 0 && transcript.length > 0) {
+          try {
+            const monitor = PerformanceMonitor.start('ai_personal_profile_analysis');
+            
+            const context = {
+              meetingTranscript: transcript[0].rawText,
+              participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
+              meetingDuration: meeting[0].duration,
+              confidenceThreshold: 0.5
+            };
+
+            const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+            
+            SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${monitor.stop()}ms (confidence: ${aiResult.overallConfidence})`, {
+              fieldsExtracted: Object.keys(aiResult.extractedData).length,
+              hasPassionAnalysis: !!aiResult.extractedData.passions,
+              passionQuotesFound: aiResult.metadata?.passionAnalysis?.evidenceQuotes?.length || 0,
+              action: 'ai_analysis'
+            });
+
+            // Update the submission with AI data
+            await db.update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                passions: aiResult.extractedData.passions,
+                personality: aiResult.extractedData.personality,
+                techComfortLevel: aiResult.extractedData.techComfortLevel,
+                freeTimeActivities: aiResult.extractedData.freeTimeActivities,
+                currentReading: aiResult.extractedData.currentReading,
+                analysisMetadata: aiResult.metadata,
+                lastAccessedAt: new Date()
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, tempToken));
+
+            stepData = aiResult.extractedData;
+            enhancedMetadata = aiResult.metadata;
+          } catch (error) {
+            SharedAnalysisLogger.error(`AI analysis failed for step ${step}`, error);
+          }
+        }
+      } else {
+        // Return existing data
+        stepData = {
+          fullName: data.fullName,
+          email: data.email,
+          mobile: data.mobile,
+          birthday: data.birthday,
+          passions: data.passions,
+          personality: data.personality,
+          techComfortLevel: data.techComfortLevel,
+          freeTimeActivities: data.freeTimeActivities,
+          currentReading: data.currentReading
+        };
+        enhancedMetadata = data.analysisMetadata;
+      }
+    } else if (step === 2) {
+      stepData = {
+        website: data.website,
+        industryType: data.industryType,
+        businessDescription: data.businessDescription,
+        businessRunningLength: data.businessRunningLength,
+        primaryClientTypes: data.primaryClientTypes,
+        coreCompanyValues: data.coreCompanyValues,
+        currentSoftwareTools: data.currentSoftwareTools
+      };
+    } else if (step === 3) {
+      stepData = {
+        currentChallenges: data.currentChallenges,
+        goals12Months: data.goals12Months,
+        timeAllocation: data.timeAllocation
+      };
+    } else if (step === 4) {
+      stepData = {
+        coreObjectives: data.coreObjectives,
+        keyTasks: data.keyTasks
+      };
+    }
+
+    res.json({
+      success: true,
+      stepData,
+      enhancedMetadata,
+      overallConfidence: enhancedMetadata?.overallConfidence || 0
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get step data for meeting', error, { 
+      meetingId: req.params.meetingId,
+      step: parseInt(req.params.stepNumber) 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get step data'
+    });
+  }
+});
+
+// Autosave step data for a meeting
+router.patch('/meeting/:meetingId/step/:stepNumber', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const step = parseInt(req.params.stepNumber);
+    const stepData = req.body;
+
+    if (isNaN(meetingId) || isNaN(step) || step < 1 || step > 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID or step number'
+      });
+    }
+
+    const tempToken = `meeting_${meetingId}_temp`;
+
+    // Autosave the data
+    await WorkflowStepManager.autosaveStepData(tempToken, step, stepData);
+
+    SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { meetingId, tempToken });
+
+    res.json({
+      success: true,
+      message: 'Data saved successfully'
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to autosave step data for meeting', error, { 
+      meetingId: req.params.meetingId,
+      step: parseInt(req.params.stepNumber) 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to save step data'
+    });
+  }
+});
+
 export default router;
