@@ -3,8 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Loader2, Clock, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Loader2, Clock, CheckCircle, XCircle, RefreshCw, ExternalLink } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
 
 interface CacheStats {
   total: number;
@@ -20,12 +22,36 @@ interface CacheStatsResponse {
   stats: CacheStats;
 }
 
+interface CacheMeeting {
+  shareToken: string;
+  meetingId: number;
+  analysisStatus: string;
+  analysisStartedAt: string | null;
+  analysisCompletedAt: string | null;
+  createdAt: string;
+  title: string;
+  startTime: string;
+  duration: number;
+  participants: any[];
+}
+
+interface CacheMeetingsResponse {
+  success: boolean;
+  meetings: CacheMeeting[];
+}
+
 function CacheManagement() {
   const [refreshInterval, setRefreshInterval] = useState(5000); // 5 seconds
   const queryClient = useQueryClient();
 
   const { data: cacheStats, isLoading, error } = useQuery<CacheStatsResponse>({
     queryKey: ['/api/share-analysis/cache/stats'],
+    refetchInterval: refreshInterval,
+    refetchIntervalInBackground: true,
+  });
+
+  const { data: cacheMeetings, isLoading: meetingsLoading } = useQuery<CacheMeetingsResponse>({
+    queryKey: ['/api/share-analysis/cache/meetings'],
     refetchInterval: refreshInterval,
     refetchIntervalInBackground: true,
   });
@@ -51,6 +77,33 @@ function CacheManagement() {
 
   const refreshStats = () => {
     queryClient.invalidateQueries({ queryKey: ['/api/share-analysis/cache/stats'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/share-analysis/cache/meetings'] });
+  };
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'pending': return <Clock className="h-4 w-4 text-gray-500" />;
+      case 'processing': return <Loader2 className="h-4 w-4 text-blue-500 animate-spin" />;
+      case 'complete': return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case 'failed': return <XCircle className="h-4 w-4 text-red-500" />;
+      default: return <Clock className="h-4 w-4 text-gray-500" />;
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    const variants: { [key: string]: string } = {
+      pending: 'bg-gray-100 text-gray-800',
+      processing: 'bg-blue-100 text-blue-800',
+      complete: 'bg-green-100 text-green-800',
+      failed: 'bg-red-100 text-red-800'
+    };
+    return variants[status] || 'bg-gray-100 text-gray-800';
   };
 
   if (isLoading) {
@@ -226,6 +279,83 @@ function CacheManagement() {
               <span className="text-sm">Cache outdated, needs refresh</span>
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Meetings Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Shared Analysis Links</CardTitle>
+          <CardDescription>
+            Real-time view of all meetings with shared analysis links and their processing status
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {meetingsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mr-2" />
+              <span>Loading meetings...</span>
+            </div>
+          ) : !cacheMeetings?.meetings?.length ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No shared analysis links found
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Meeting Title</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Duration</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Shared Link</TableHead>
+                    <TableHead>Created</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {cacheMeetings.meetings.map((meeting) => (
+                    <TableRow key={meeting.shareToken}>
+                      <TableCell className="font-medium max-w-[300px] truncate">
+                        {meeting.title}
+                      </TableCell>
+                      <TableCell>
+                        {format(new Date(meeting.startTime), 'MMM dd, yyyy')}
+                      </TableCell>
+                      <TableCell>
+                        {formatDuration(meeting.duration)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center space-x-2">
+                          {getStatusIcon(meeting.analysisStatus)}
+                          <Badge 
+                            variant="secondary" 
+                            className={getStatusBadge(meeting.analysisStatus)}
+                          >
+                            {meeting.analysisStatus}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="h-8"
+                          onClick={() => window.open(`/share/${meeting.shareToken}`, '_blank')}
+                        >
+                          <ExternalLink className="h-3 w-3 mr-1" />
+                          Open Analysis
+                        </Button>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {format(new Date(meeting.createdAt), 'MMM dd, HH:mm')}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 

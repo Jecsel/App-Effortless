@@ -293,6 +293,38 @@ router.get('/cache/stats', async (req, res) => {
   }
 });
 
+// Get cache meetings table
+router.get('/cache/meetings', async (req, res) => {
+  try {
+    const result = await db.select({
+      shareToken: analysisShareLinks.shareToken,
+      meetingId: analysisShareLinks.meetingId,
+      analysisStatus: analysisShareLinks.analysisStatus,
+      analysisStartedAt: analysisShareLinks.analysisStartedAt,
+      analysisCompletedAt: analysisShareLinks.analysisCompletedAt,
+      createdAt: analysisShareLinks.createdAt,
+      title: meetings.title,
+      startTime: meetings.startTime,
+      duration: meetings.duration,
+      participants: meetings.participants
+    })
+    .from(analysisShareLinks)
+    .leftJoin(meetings, eq(analysisShareLinks.meetingId, meetings.id))
+    .orderBy(desc(analysisShareLinks.createdAt));
+
+    res.json({
+      success: true,
+      meetings: result
+    });
+  } catch (error) {
+    console.error('Error getting cache meetings:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get cache meetings'
+    });
+  }
+});
+
 // Invalidate cache for a meeting (admin endpoint)
 router.delete('/meetings/:meetingId/cache', async (req, res) => {
   try {
