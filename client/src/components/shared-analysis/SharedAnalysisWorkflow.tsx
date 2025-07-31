@@ -14,14 +14,15 @@ import { StepRoleObjectives } from './StepRoleObjectives';
 import { StepFinalReview } from './StepFinalReview';
 
 interface SharedAnalysisWorkflowProps {
-  shareToken: string;
+  shareToken?: string;
+  meetingId?: number;
 }
 
-export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowProps) {
+export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
   
   // Debug logging
-  console.log('🔍 SharedAnalysisWorkflow rendering with token:', shareToken);
+  console.log('🔍 SharedAnalysisWorkflow rendering with:', { shareToken, meetingId });
   
   const {
     workflowState,
@@ -41,7 +42,7 @@ export function SharedAnalysisWorkflow({ shareToken }: SharedAnalysisWorkflowPro
     completeWorkflow,
     isCompleting,
     error
-  } = useSharedWorkflow({ shareToken });
+  } = useSharedWorkflow({ shareToken: shareToken || undefined, meetingId });
 
   // Debug workflow state
   console.log('🔍 Workflow state:', {

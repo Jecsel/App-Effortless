@@ -12,7 +12,8 @@ import {
 } from '../../../shared/types/sharedAnalysisWorkflow';
 
 interface UseSharedWorkflowProps {
-  shareToken: string;
+  shareToken?: string;
+  meetingId?: number;
 }
 
 interface WorkflowData {
@@ -23,20 +24,23 @@ interface WorkflowData {
   step4?: Partial<RoleObjectives>;
 }
 
-export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
+export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowProps) {
   const [workflowData, setWorkflowData] = useState<WorkflowData>({});
   const [isInitialized, setIsInitialized] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   // Debug logging
-  console.log('🔍 useSharedWorkflow hook initialized:', { shareToken, isInitialized });
+  console.log('🔍 useSharedWorkflow hook initialized:', { shareToken, meetingId, isInitialized });
+
+  // Determine API path based on whether we have shareToken or meetingId
+  const apiPath = shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`;
 
   // Initialize workflow
   const initializeMutation = useMutation({
     mutationFn: async () => {
-      console.log('🚀 Starting workflow initialization for token:', shareToken);
-      const response = await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
+      console.log('🚀 Starting workflow initialization for:', { shareToken, meetingId });
+      const response = await apiRequest(`${apiPath}/initialize`, {
         method: 'POST'
       });
       console.log('✅ Initialization response:', response);
@@ -60,10 +64,10 @@ export function useSharedWorkflow({ shareToken }: UseSharedWorkflowProps) {
 
   // Get workflow state
   const { data: workflowState, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
-    queryKey: [`/api/shared-workflow/${shareToken}/state`],
+    queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
-      console.log('🔄 Fetching workflow state for token:', shareToken);
-      const response = await apiRequest(`/api/shared-workflow/${shareToken}/state`);
+      console.log('🔄 Fetching workflow state for:', { shareToken, meetingId });
+      const response = await apiRequest(`${apiPath}/state`);
       console.log('✅ Workflow state response:', response);
       // Extract workflowState from the response structure
       return response.workflowState || response;

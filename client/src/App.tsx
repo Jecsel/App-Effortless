@@ -56,6 +56,9 @@ function ProtectedRouter() {
       <Route path="/tradieva-test-hub" component={TradieVATestHub} />
       <Route path="/oauth-test" component={OAuthTest} />
       <Route path="/debug" component={DebugPage} />
+      <Route path="/shared-analysis/:meetingId">
+        {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
+      </Route>
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
       <Route path="/login">
