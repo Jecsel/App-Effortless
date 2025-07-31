@@ -303,6 +303,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               {workflowState.lastSavedAt && (
                 <span>
                   Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}
+                  {workflowData?.meetingId && (
+                    <span className="text-gray-400 ml-2">
+                      • Meeting {workflowData.meetingId}
+                    </span>
+                  )}
                 </span>
               )}
             </div>
