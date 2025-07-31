@@ -101,7 +101,7 @@ export function StepRoleObjectives({
       
       // Auto-populate fields if data is available and confidence is sufficient
       if (mockAnalysis.coreObjectives?.length && mockAnalysis.confidence > 0.3) {
-        setCoreObjectives(prev => [...new Set([...prev, ...mockAnalysis.coreObjectives])]);
+        setCoreObjectives(prev => Array.from(new Set([...prev, ...mockAnalysis.coreObjectives])));
       }
       if (mockAnalysis.keyTasks?.length && mockAnalysis.confidence > 0.3) {
         const newTasks = mockAnalysis.keyTasks.map((task: string) => ({
