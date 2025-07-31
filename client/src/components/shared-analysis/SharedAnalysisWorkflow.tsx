@@ -256,8 +256,17 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           <StepProgressIndicator 
             workflowState={workflowState}
             onStepClick={(stepNumber) => {
-              if (stepNumber <= currentStep || workflowState.progress[stepNumber - 1]?.isComplete) {
+              // Allow navigation to any step that is:
+              // 1. The current step or before (backward navigation always allowed)
+              // 2. A completed step
+              // 3. The immediate next step after current step
+              if (stepNumber <= currentStep || 
+                  workflowState.progress[stepNumber - 1]?.isComplete ||
+                  stepNumber === currentStep + 1) {
+                console.log(`🧭 Navigating to step ${stepNumber} from step ${currentStep}`);
                 goToStep(stepNumber);
+              } else {
+                console.log(`🚫 Navigation to step ${stepNumber} blocked - not accessible yet`);
               }
             }}
           />

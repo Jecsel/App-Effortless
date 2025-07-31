@@ -63,7 +63,13 @@ export function StepProgressIndicator({ workflowState, onStepClick }: StepProgre
           {progress.map((step, index) => {
             const stepNumber = step.stepNumber;
             const isActive = stepNumber === currentStep;
-            const isClickable = onStepClick && (step.isComplete || stepNumber <= currentStep);
+            // Always allow navigation to current step and backwards
+            // Also allow forward to completed steps or immediate next step
+            const isClickable = onStepClick && (
+              stepNumber <= currentStep ||  // Always allow backward navigation
+              step.isComplete ||           // Allow navigation to completed steps
+              stepNumber === currentStep + 1  // Allow navigation to next step
+            );
             const status = getStepStatus(step, isActive);
 
             return (
