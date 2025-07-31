@@ -132,6 +132,7 @@ export type SharedAnalysisWorkflowData = z.infer<typeof sharedAnalysisWorkflowSc
 
 // AI Analysis context for each step
 export interface AIAnalysisContext {
+  meetingId: number;
   meetingTranscript: string;
   participantEmails: string[];
   meetingDuration: number;

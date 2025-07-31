@@ -130,6 +130,15 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### July 31, 2025 - Critical AI Analyze Button Integration Complete (v3.5.1) ✅
+- **CRITICAL INTEGRATION FIX**: Fixed "AI Analyze" button in Step 2 (Business Core) to use comprehensive Business Overview orchestrator instead of old transcript-only analysis
+- **COMPREHENSIVE MULTI-SOURCE ANALYSIS**: Button now triggers full multi-source intelligence combining GHL contact data, AI transcript analysis, website analysis, and social media discovery
+- **RATE LIMIT PROTECTION ENABLED**: All AI analysis through "AI Analyze" button now includes sequential processing with 2-10 second delays to prevent Claude API rate limit errors
+- **ENHANCED USER EXPERIENCE**: Users get immediate GHL data population followed by comprehensive AI enhancement for all 8 business fields (Website URL, Industry Type, Business Description, etc.)
+- **TYPESCRIPT INTERFACE FIXES**: Added meetingId to AIAnalysisContext interface and fixed all context creation locations throughout shared analysis workflow routes
+- **GRACEFUL FALLBACK**: System includes fallback to transcript-only analysis if comprehensive orchestrator fails, ensuring robust operation
+- **PRODUCTION-READY INTEGRATION**: Zero LSP errors, proper error handling, and seamless integration with existing authentication and workflow systems
+
 ### July 31, 2025 - Enhanced Business Overview System with Rate Limit Protection (v3.5.0) ✅
 - **COMPREHENSIVE BUSINESS OVERVIEW ORCHESTRATOR**: Complete multi-service architecture with Website Analysis Service, Social Media Discovery Service, and intelligent orchestration
 - **CLAUDE RATE LIMIT PROTECTION**: Implemented sequential processing with 2-4 second delays between AI services to prevent 40,000 tokens/minute rate limit errors

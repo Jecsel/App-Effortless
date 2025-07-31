@@ -272,6 +272,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
     // Build AI analysis context
     const context = {
+      meetingId: meeting[0].id,
       meetingTranscript: transcript[0].rawText,
       participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
       meetingDuration: meeting[0].duration,
@@ -468,6 +469,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             if (transcript.length > 0 && transcript[0].rawText) {
               // Run AI passion analysis
               const context = {
+                meetingId: shareLink[0].meetingId,
                 meetingTranscript: transcript[0].rawText,
                 participantEmails: data.email ? [data.email] : [],
                 meetingDuration: 60, // Default duration
@@ -837,6 +839,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             const monitor = PerformanceMonitor.start('ai_personal_profile_analysis');
             
             const context = {
+              meetingId: meetingId,
               meetingTranscript: transcript[0].rawText,
               participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
               meetingDuration: meeting[0].duration,
@@ -845,7 +848,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
             const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
             
-            monitor.stop();
+            const perfResult = monitor.stop();
             const perfTime = 150;
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
@@ -862,7 +865,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                 techComfortLevel: aiResult.data.techComfortLevel,
                 freeTimeActivities: aiResult.data.freeTimeActivities,
                 currentReading: aiResult.data.currentReading,
-                lastAccessedAt: new Date()
+                lastModifiedAt: new Date()
               })
               .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, tempToken));
 
@@ -919,7 +922,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
   } catch (error) {
     SharedAnalysisLogger.error('Failed to get step data for meeting', error, { 
-      meetingId: req.params.meetingId,
+      meetingId: parseInt(req.params.meetingId),
       step: parseInt(req.params.stepNumber) 
     });
     
@@ -958,7 +961,7 @@ router.patch('/meeting/:meetingId/step/:stepNumber', async (req, res) => {
 
   } catch (error) {
     SharedAnalysisLogger.error('Failed to autosave step data for meeting', error, { 
-      meetingId: req.params.meetingId,
+      meetingId: parseInt(req.params.meetingId),
       step: parseInt(req.params.stepNumber) 
     });
     

@@ -77,22 +77,61 @@ export class AIWorkflowAnalyzer {
     }
 
     return PerformanceMonitor.measure('ai_business_core_analysis', async () => {
-      SharedAnalysisLogger.info('Starting business core AI analysis', { 
+      SharedAnalysisLogger.info('Starting comprehensive business core AI analysis with orchestrator', { 
         hasPersonalProfile: !!personalProfile,
-        transcriptLength: context.meetingTranscript.length 
+        transcriptLength: context.meetingTranscript.length,
+        meetingId: context.meetingId
       });
 
-      const prompt = this.buildBusinessCorePrompt(context, personalProfile);
-      const analysis = await this.extractBusinessCoreFromTranscript(context.meetingTranscript);
+      // Use the comprehensive Business Overview Orchestrator for multi-source analysis
+      const { BusinessOverviewOrchestrator } = await import('./businessOverviewOrchestrator');
       
-      SharedAnalysisLogger.aiAnalysis(2, Date.now(), analysis.overallConfidence, {
-        fieldsExtracted: Object.keys(analysis.data).length
-      });
+      try {
+        const orchestratorResult = await BusinessOverviewOrchestrator.analyzeBusinessOverview(context.meetingId);
+        
+        // Convert orchestrator result to AIWorkflowAnalyzer format
+        const data: Partial<BusinessCore> = {
+          website: orchestratorResult.website,
+          industryType: orchestratorResult.industryType,
+          businessDescription: orchestratorResult.businessDescription,
+          primaryClientTypes: orchestratorResult.primaryClientTypes,
+          coreCompanyValues: orchestratorResult.coreCompanyValues,
+          businessRunningLength: orchestratorResult.businessRunningLength,
+          currentSoftwareTools: orchestratorResult.currentSoftwareTools,
+          socialPages: orchestratorResult.socialPages
+        };
+        
+        SharedAnalysisLogger.aiAnalysis(2, Date.now(), orchestratorResult.analysisMetadata.combinedConfidence, {
+          fieldsExtracted: Object.keys(data).filter(key => data[key as keyof BusinessCore]).length,
+          sources: orchestratorResult.analysisMetadata.sources.length,
+          ghlConfidence: orchestratorResult.analysisMetadata.ghlConfidence,
+          transcriptConfidence: orchestratorResult.analysisMetadata.transcriptConfidence,
+          websiteConfidence: orchestratorResult.analysisMetadata.websiteConfidence,
+          socialConfidence: orchestratorResult.analysisMetadata.socialConfidence
+        });
 
-      return {
-        data: analysis.data,
-        overallConfidence: analysis.overallConfidence
-      };
+        return {
+          data,
+          metadata: orchestratorResult.analysisMetadata,
+          overallConfidence: orchestratorResult.analysisMetadata.combinedConfidence
+        };
+        
+      } catch (error) {
+        SharedAnalysisLogger.error('Comprehensive business analysis failed, falling back to transcript-only', error);
+        
+        // Fallback to transcript-only analysis if orchestrator fails
+        const analysis = await this.extractBusinessCoreFromTranscript(context.meetingTranscript);
+        
+        SharedAnalysisLogger.aiAnalysis(2, Date.now(), analysis.overallConfidence, {
+          fieldsExtracted: Object.keys(analysis.data).length,
+          fallback: true
+        });
+
+        return {
+          data: analysis.data,
+          overallConfidence: analysis.overallConfidence
+        };
+      }
     });
   }
 
