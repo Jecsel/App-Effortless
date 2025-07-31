@@ -788,10 +788,10 @@ router.post('/cache/cleanup-stuck', async (req, res) => {
   }
 });
 
-// Process all pending analyses endpoint
+// Process all pending analyses endpoint using Claude Batch API
 router.post('/cache/process-all-pending', async (req, res) => {
   try {
-    console.log('🚀 Starting processing of all pending analyses...');
+    console.log('🚀 Starting batch processing of all pending analyses using Claude Batch API...');
     
     // Find all pending analyses
     const pendingAnalyses = await db
@@ -809,36 +809,38 @@ router.post('/cache/process-all-pending', async (req, res) => {
       });
     }
     
-    // Start processing each pending analysis by calling the cache service
+    // Start processing each pending analysis by calling the cache service (now uses batch API)
     let processedCount = 0;
     for (const analysis of pendingAnalyses) {
       try {
-        console.log(`▶️ Triggering analysis for token: ${analysis.shareToken}`);
+        console.log(`▶️ Triggering batch analysis for token: ${analysis.shareToken}`);
         
-        // Trigger analysis by calling the cache service
+        // Trigger analysis by calling the cache service (which now uses batch API)
         await AnalysisCacheService.getAnalysisForShare(analysis.shareToken, analysis.meetingId);
         processedCount++;
         
-        console.log(`✅ Started processing analysis ${processedCount}/${pendingAnalyses.length}`);
+        console.log(`✅ Started batch processing analysis ${processedCount}/${pendingAnalyses.length}`);
       } catch (error) {
-        console.error(`❌ Failed to start analysis for token ${analysis.shareToken}:`, error);
+        console.error(`❌ Failed to start batch analysis for token ${analysis.shareToken}:`, error);
       }
     }
     
-    console.log(`🎉 Processing started for ${processedCount}/${pendingAnalyses.length} analyses`);
+    console.log(`🎉 Batch processing started for ${processedCount}/${pendingAnalyses.length} analyses`);
     
     res.json({
       success: true,
       count: processedCount,
       total: pendingAnalyses.length,
-      message: `Started processing ${processedCount} pending analyses`
+      message: `Started batch processing ${processedCount} pending analyses. Results will be available in ~2-10 minutes.`,
+      batchProcessing: true,
+      estimatedCompletionTime: '2-10 minutes'
     });
     
   } catch (error) {
     console.error('❌ Failed to process pending analyses:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to process pending analyses'
+      message: 'Failed to start batch analysis'
     });
   }
 });

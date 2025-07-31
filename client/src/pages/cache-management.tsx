@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, Clock, CheckCircle, XCircle, RefreshCw, ExternalLink, AlertTriangle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -124,15 +125,15 @@ function CacheManagement() {
       if (response.ok) {
         const result = await response.json();
         toast({
-          title: "Success",
-          description: `Started processing ${result.count} pending analyses`,
+          title: "Batch Processing Started",
+          description: `Started batch processing ${result.count} pending analyses using Claude Batch API. Results will be available in ${result.estimatedCompletionTime || '2-10 minutes'}.`,
           variant: "default",
         });
         refreshStats();
       } else {
         toast({
           title: "Error",
-          description: "Failed to start processing pending analyses",
+          description: "Failed to start batch processing",
           variant: "destructive",
         });
       }
@@ -140,7 +141,7 @@ function CacheManagement() {
       console.error('Process pending error:', error);
       toast({
         title: "Error",
-        description: "Error occurred while starting analyses",
+        description: "Error occurred while starting batch analysis",
         variant: "destructive",
       });
     }
@@ -208,7 +209,7 @@ function CacheManagement() {
         <div>
           <h1 className="text-3xl font-bold">Analysis Cache Management</h1>
           <p className="text-muted-foreground mt-2">
-            Monitor AI analysis caching performance and status
+            Monitor AI analysis caching performance using Claude Batch API for parallel processing
           </p>
         </div>
         <div className="flex items-center space-x-2">
@@ -218,7 +219,7 @@ function CacheManagement() {
           </Button>
           <Button onClick={handleProcessAllPending} variant="default">
             <Loader2 className="h-4 w-4 mr-2" />
-            Process All Pending
+            Batch Process All Pending
           </Button>
           <Button onClick={handleCleanupStuck} variant="destructive">
             <AlertTriangle className="h-4 w-4 mr-2" />
@@ -226,6 +227,16 @@ function CacheManagement() {
           </Button>
         </div>
       </div>
+
+      {/* Batch Processing Info */}
+      <Alert>
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>Claude Batch API Integration</AlertTitle>
+        <AlertDescription>
+          The system now uses Claude Batch API for parallel processing of all 5 analysis services (passions, personality, tech comfort, free time, current reading). 
+          This provides 50% cost savings and eliminates rate limit issues. Batch jobs typically complete within 2-10 minutes.
+        </AlertDescription>
+      </Alert>
 
       {/* Cache Overview */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">

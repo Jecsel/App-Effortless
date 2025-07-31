@@ -2,11 +2,7 @@ import { db } from '../db';
 import { analysisShareLinks, transcripts, meetings } from '../../shared/schema';
 import { eq, and, isNull, lt } from 'drizzle-orm';
 import { SharedAnalysisLogger } from '../utils/logger';
-import { PassionAnalysisService } from './passionAnalysisService';
-import { PersonalityAnalysisService } from './personalityAnalysisService';
-import { TechComfortAnalysisService } from './techComfortAnalysisService';
-import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
-import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
+import { ClaudeBatchAnalysisService } from './claudeBatchAnalysisService';
 
 export interface CachedAnalysisData {
   passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
@@ -176,11 +172,11 @@ export class AnalysisCacheService {
   }
 
   /**
-   * Perform the actual AI analysis
+   * Perform the actual AI analysis using Claude Batch API
    */
   private static async performAnalysis(shareToken: string, meetingId: number): Promise<void> {
     try {
-      SharedAnalysisLogger.info('Performing AI analysis', { shareToken, meetingId });
+      SharedAnalysisLogger.info('Performing AI analysis using Claude Batch API', { shareToken, meetingId });
 
       // Get transcript
       const transcript = await this.getTranscriptText(meetingId);
@@ -188,108 +184,142 @@ export class AnalysisCacheService {
         throw new Error('Transcript not found');
       }
 
-      // Run analysis services with rate limit handling and exponential backoff
-      const analysisResults = await this.runAnalysisWithRateLimit(transcript, shareToken, meetingId);
-
-      // Extract results from the rate-limited analysis
-      const { passionResult, personalityResult, techComfortResult, freeTimeResult, currentReadingResult } = analysisResults;
-
-      // Build cached data
-      const cachedData: CachedAnalysisData = {
-        analysisVersion: this.CURRENT_VERSION,
-        processedAt: new Date().toISOString()
-      };
-
-      if (passionResult) {
-        cachedData.passions = {
-          value: passionResult.passions,
-          confidence: passionResult.confidence,
-          sourceQuotes: passionResult.sourceQuotes,
-          summary: passionResult.summary
-        };
-      }
-
-      if (personalityResult) {
-        cachedData.personality = {
-          value: personalityResult.personality,
-          confidence: personalityResult.confidence,
-          sourceQuotes: personalityResult.sourceQuotes,
-          summary: personalityResult.summary
-        };
-      }
-
-      if (techComfortResult) {
-        cachedData.techComfort = {
-          value: techComfortResult.techComfortLevel,
-          confidence: techComfortResult.confidence,
-          sourceQuotes: techComfortResult.sourceQuotes,
-          summary: techComfortResult.summary
-        };
-      }
-
-      if (freeTimeResult) {
-        cachedData.freeTime = {
-          value: freeTimeResult.freeTimeActivities,
-          confidence: freeTimeResult.confidence,
-          sourceQuotes: freeTimeResult.sourceQuotes,
-          summary: freeTimeResult.summary
-        };
-      }
-
-      if (currentReadingResult) {
-        cachedData.currentReading = {
-          value: currentReadingResult.currentReading,
-          confidence: currentReadingResult.confidence,
-          sourceQuotes: currentReadingResult.sourceQuotes,
-          summary: currentReadingResult.summary
-        };
-      }
-
-      // Validate that we have sufficient analysis data before marking as complete
-      const essentialFields = ['passions', 'personality', 'techComfort', 'freeTime', 'currentReading'];
-      const analyzedFields = Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt');
-      const missingFields = essentialFields.filter(field => !analyzedFields.includes(field));
-      
-      if (missingFields.length > 2) {
-        // If more than 2 essential fields are missing, mark as failed instead of incomplete
-        SharedAnalysisLogger.warn('Analysis incomplete - too many failed services', { 
-          shareToken, 
-          meetingId,
-          analyzedFields,
-          missingFields,
-          successCount: analyzedFields.length,
-          requiredCount: essentialFields.length
-        });
-        
-        await db.update(analysisShareLinks)
-          .set({ 
-            analysisStatus: 'failed',
-            analysisCompletedAt: new Date(),
-            cachedAnalysisData: cachedData, // Save partial data for debugging
-            analysisVersion: this.CURRENT_VERSION,
-            cacheUpdatedAt: new Date()
-          })
-          .where(eq(analysisShareLinks.shareToken, shareToken));
-        
-        throw new Error(`Analysis incomplete: ${missingFields.length} of ${essentialFields.length} essential services failed`);
-      }
-
-      // Save to cache only if we have sufficient data
-      await db.update(analysisShareLinks)
-        .set({
-          analysisStatus: 'complete',
-          analysisCompletedAt: new Date(),
-          cachedAnalysisData: cachedData,
-          analysisVersion: this.CURRENT_VERSION,
-          cacheUpdatedAt: new Date()
-        })
-        .where(eq(analysisShareLinks.shareToken, shareToken));
-
-      SharedAnalysisLogger.info('AI analysis completed and cached', { 
-        shareToken, 
+      // Submit batch job for analysis
+      const batchId = await ClaudeBatchAnalysisService.submitBatchAnalysis({
+        shareToken,
         meetingId,
-        fieldsAnalyzed: Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt').length
+        transcript
       });
+
+      // Save batch job ID to database
+      await ClaudeBatchAnalysisService.saveBatchJobId(shareToken, batchId);
+
+      SharedAnalysisLogger.info('Batch job submitted, starting polling', { shareToken, meetingId, batchId });
+
+      // Poll for batch completion (with timeout)
+      const maxWaitTime = 10 * 60 * 1000; // 10 minutes max wait
+      const pollInterval = 30 * 1000; // Poll every 30 seconds
+      const startTime = Date.now();
+
+      while (Date.now() - startTime < maxWaitTime) {
+        await new Promise(resolve => setTimeout(resolve, pollInterval));
+
+        const batchStatus = await ClaudeBatchAnalysisService.checkBatchStatus(batchId, shareToken);
+
+        if (batchStatus.status === 'completed' && batchStatus.results) {
+          SharedAnalysisLogger.info('Batch analysis completed', { shareToken, meetingId, batchId });
+          
+          // Extract results from batch
+          const { passionResult, personalityResult, techComfortResult, freeTimeResult, currentReadingResult } = batchStatus.results;
+
+          // Build cached data
+          const cachedData: CachedAnalysisData = {
+            analysisVersion: this.CURRENT_VERSION,
+            processedAt: new Date().toISOString()
+          };
+
+          if (passionResult) {
+            cachedData.passions = {
+              value: passionResult.passions,
+              confidence: passionResult.confidence,
+              sourceQuotes: passionResult.sourceQuotes,
+              summary: passionResult.summary
+            };
+          }
+
+          if (personalityResult) {
+            cachedData.personality = {
+              value: personalityResult.personality,
+              confidence: personalityResult.confidence,
+              sourceQuotes: personalityResult.sourceQuotes,
+              summary: personalityResult.summary
+            };
+          }
+
+          if (techComfortResult) {
+            cachedData.techComfort = {
+              value: techComfortResult.techComfortLevel,
+              confidence: techComfortResult.confidence,
+              sourceQuotes: techComfortResult.sourceQuotes,
+              summary: techComfortResult.summary
+            };
+          }
+
+          if (freeTimeResult) {
+            cachedData.freeTime = {
+              value: freeTimeResult.freeTimeActivities,
+              confidence: freeTimeResult.confidence,
+              sourceQuotes: freeTimeResult.sourceQuotes,
+              summary: freeTimeResult.summary
+            };
+          }
+
+          if (currentReadingResult) {
+            cachedData.currentReading = {
+              value: currentReadingResult.currentReading,
+              confidence: currentReadingResult.confidence,
+              sourceQuotes: currentReadingResult.sourceQuotes,
+              summary: currentReadingResult.summary
+            };
+          }
+
+          // Validate that we have sufficient analysis data before marking as complete
+          const essentialFields = ['passions', 'personality', 'techComfort', 'freeTime', 'currentReading'];
+          const analyzedFields = Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt');
+          const missingFields = essentialFields.filter(field => !analyzedFields.includes(field));
+          
+          if (missingFields.length > 2) {
+            // If more than 2 essential fields are missing, mark as failed instead of incomplete
+            SharedAnalysisLogger.warn('Analysis incomplete - too many failed services', { 
+              shareToken, 
+              meetingId,
+              analyzedFields,
+              missingFields,
+              successCount: analyzedFields.length,
+              requiredCount: essentialFields.length
+            });
+            
+            await db.update(analysisShareLinks)
+              .set({ 
+                analysisStatus: 'failed',
+                analysisCompletedAt: new Date(),
+                cachedAnalysisData: cachedData, // Save partial data for debugging
+                analysisVersion: this.CURRENT_VERSION,
+                cacheUpdatedAt: new Date()
+              })
+              .where(eq(analysisShareLinks.shareToken, shareToken));
+            
+            return; // Exit the method
+          }
+
+          // Save to cache only if we have sufficient data
+          await db.update(analysisShareLinks)
+            .set({
+              analysisStatus: 'complete',
+              analysisCompletedAt: new Date(),
+              cachedAnalysisData: cachedData,
+              analysisVersion: this.CURRENT_VERSION,
+              cacheUpdatedAt: new Date()
+            })
+            .where(eq(analysisShareLinks.shareToken, shareToken));
+
+          SharedAnalysisLogger.info('AI analysis completed and cached', { 
+            shareToken, 
+            meetingId,
+            fieldsAnalyzed: Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt').length
+          });
+
+          return; // Exit the method successfully
+
+        } else if (batchStatus.status === 'failed') {
+          SharedAnalysisLogger.error('Batch analysis failed', new Error('Batch processing failed'), { shareToken, meetingId, batchId });
+          throw new Error('Batch analysis failed');
+        }
+      }
+
+      // If we reach here, the batch didn't complete within the timeout
+      SharedAnalysisLogger.warn('Batch analysis timeout', { shareToken, meetingId, batchId, maxWaitTime });
+      throw new Error('Batch analysis timeout');
 
     } catch (error) {
       SharedAnalysisLogger.error('AI analysis failed', error, { shareToken, meetingId });
