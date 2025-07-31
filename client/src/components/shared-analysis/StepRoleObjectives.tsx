@@ -434,11 +434,11 @@ export function StepRoleObjectives({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <Input 
-                    id="task-title"
+                    id={`task-title-${Date.now()}`}
                     placeholder="Task title (e.g., Implement CRM system)"
                   />
                   <div className="flex gap-2">
-                    <Select defaultValue="high">
+                    <Select defaultValue="medium">
                       <SelectTrigger className="w-32">
                         <SelectValue />
                       </SelectTrigger>
@@ -449,7 +449,7 @@ export function StepRoleObjectives({
                       </SelectContent>
                     </Select>
                     <Input 
-                      id="task-hours"
+                      id={`task-hours-${Date.now()}`}
                       type="number"
                       placeholder="Hours"
                       className="w-20"
@@ -458,31 +458,35 @@ export function StepRoleObjectives({
                   </div>
                 </div>
                 <Textarea 
-                  id="task-description"
+                  id={`task-description-${Date.now()}`}
                   placeholder="Describe the task in detail..."
                   className="min-h-[80px]"
                 />
                 <Button 
                   type="button"
                   size="sm"
-                  onClick={() => {
-                    const title = (document.getElementById('task-title') as HTMLInputElement)?.value;
-                    const description = (document.getElementById('task-description') as HTMLTextAreaElement)?.value;
-                    const priority = (document.querySelector('[data-state="open"]') as any)?.textContent?.toLowerCase() || 'medium';
-                    const hours = parseInt((document.getElementById('task-hours') as HTMLInputElement)?.value || '0');
+                  onClick={(e) => {
+                    const form = e.currentTarget.closest('.border');
+                    const titleInput = form?.querySelector('input[placeholder*="Task title"]') as HTMLInputElement;
+                    const descriptionInput = form?.querySelector('textarea') as HTMLTextAreaElement;
+                    const hoursInput = form?.querySelector('input[type="number"]') as HTMLInputElement;
+                    
+                    const title = titleInput?.value;
+                    const description = descriptionInput?.value;
+                    const hours = parseInt(hoursInput?.value || '0');
                     
                     if (title && description) {
                       addTask({
                         title,
                         description,
-                        priority: priority as 'high' | 'medium' | 'low',
+                        priority: 'medium' as const,
                         estimatedHours: hours || undefined
                       });
                       
                       // Clear form
-                      (document.getElementById('task-title') as HTMLInputElement).value = '';
-                      (document.getElementById('task-description') as HTMLTextAreaElement).value = '';
-                      (document.getElementById('task-hours') as HTMLInputElement).value = '';
+                      if (titleInput) titleInput.value = '';
+                      if (descriptionInput) descriptionInput.value = '';
+                      if (hoursInput) hoursInput.value = '';
                     }
                   }}
                   className="flex items-center gap-2"
