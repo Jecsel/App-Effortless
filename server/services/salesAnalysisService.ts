@@ -271,6 +271,8 @@ ANALYSIS INSTRUCTIONS:
 Transcript:
 ${transcriptText}
 
+CRITICAL: Your response must be ONLY valid JSON without any additional text, code blocks, or formatting. No markdown, no explanations - just the raw JSON object.
+
 EXTRACT THE FOLLOWING STRUCTURED ANALYSIS:
 
 {
@@ -341,7 +343,15 @@ ANALYSIS FOCUS AREAS:
 - Communication Style: Owner's preferred working style with VA
 - Industry Requirements: Construction-specific needs and challenges
 
-Extract insights liberally but ground them in actual conversation content. Use your construction industry knowledge to interpret implications and fill reasonable gaps.`;
+Extract insights liberally but ground them in actual conversation content. Use your construction industry knowledge to interpret implications and fill reasonable gaps.
+
+FORMATTING REQUIREMENTS:
+- Return ONLY the JSON object - no markdown, no code blocks, no additional text
+- Ensure all arrays have proper comma separation between elements
+- Ensure all strings are properly quoted
+- Ensure all object properties are separated by commas
+- End all arrays and objects properly with ] and }
+- Double-check your JSON syntax before responding`;
 
     try {
       console.log('Calling Anthropic API with model:', DEFAULT_MODEL_STR);
@@ -436,28 +446,16 @@ Extract insights liberally but ground them in actual conversation content. Use y
       console.log('Fixed JSON text length:', fixedText.length);
       console.log('Fixed JSON preview:', fixedText.substring(0, 500) + '...');
       
-      // Parse the JSON response with retries
+      // Parse the JSON response with comprehensive error recovery
       let analysisResult: SalesAnalysisResult;
       try {
         analysisResult = JSON.parse(fixedText) as SalesAnalysisResult;
       } catch (parseError) {
-        console.log('First parse attempt failed, trying alternative fix...');
+        console.log('First parse attempt failed, trying comprehensive JSON repair...');
+        console.log('Parse error:', parseError instanceof Error ? parseError.message : 'Unknown error');
         
-        // If initial parsing fails, try a more aggressive fix
-        // Remove any trailing incomplete content after the last }
-        const lastBraceIndex = fixedText.lastIndexOf('}');
-        if (lastBraceIndex > 0) {
-          const truncatedJson = fixedText.substring(0, lastBraceIndex + 1);
-          try {
-            analysisResult = JSON.parse(truncatedJson) as SalesAnalysisResult;
-            console.log('Successfully parsed truncated JSON');
-          } catch (secondError) {
-            console.log('Truncated parse also failed, throwing original error');
-            throw parseError;
-          }
-        } else {
-          throw parseError;
-        }
+        // Try multiple recovery strategies
+        analysisResult = this.attemptJSONRecovery(fixedText, parseError);
       }
       
       console.log('Successfully parsed JSON response');
@@ -477,6 +475,104 @@ Extract insights liberally but ground them in actual conversation content. Use y
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`AI analysis failed: ${errorMessage}`);
     }
+  }
+
+  private attemptJSONRecovery(jsonText: string, originalError: any): SalesAnalysisResult {
+    console.log('Attempting JSON recovery with multiple strategies...');
+    
+    // Strategy 1: Find error position and try to fix array syntax
+    if (originalError instanceof Error && originalError.message.includes('position')) {
+      const positionMatch = originalError.message.match(/position (\d+)/);
+      if (positionMatch) {
+        const errorPos = parseInt(positionMatch[1]);
+        console.log(`JSON error at position ${errorPos}`);
+        
+        // Look at the context around the error
+        const context = jsonText.substring(Math.max(0, errorPos - 50), errorPos + 50);
+        console.log('Error context:', context);
+        
+        // Try to fix common array syntax issues
+        let fixedJson = jsonText;
+        
+        // Fix missing commas between array elements
+        fixedJson = fixedJson.replace(/"\s+"/g, '", "');
+        fixedJson = fixedJson.replace(/"\s+\]/g, '"]');
+        fixedJson = fixedJson.replace(/}\s+"/g, '}, "');
+        fixedJson = fixedJson.replace(/}\s+{/g, '}, {');
+        
+        try {
+          return JSON.parse(fixedJson) as SalesAnalysisResult;
+        } catch (secondError) {
+          console.log('Array syntax fix failed, trying truncation...');
+        }
+      }
+    }
+    
+    // Strategy 2: Progressive truncation to find valid JSON
+    for (let i = jsonText.length - 1; i > jsonText.length / 2; i--) {
+      if (jsonText[i] === '}') {
+        const truncated = jsonText.substring(0, i + 1);
+        try {
+          const result = JSON.parse(truncated) as SalesAnalysisResult;
+          console.log(`Successfully recovered JSON by truncating at position ${i}`);
+          return result;
+        } catch (error) {
+          // Continue trying shorter versions
+        }
+      }
+    }
+    
+    // Strategy 3: Try to rebuild minimal valid structure
+    console.log('Creating fallback minimal structure...');
+    const fallbackResult: SalesAnalysisResult = {
+      currentChallenges: {
+        challenges: ["Unable to parse full analysis - JSON malformed"],
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      companyValues: {
+        values: ["Analysis incomplete due to parsing error"],
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      roleSpecifications: {
+        coreOutcomes: ["Please re-run analysis"],
+        kpis: [],
+        reportingStructure: "Not determined",
+        communicationCadence: "Not determined",
+        growthPath: "Not determined",
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      jobDescription: {
+        positionTitle: "Virtual Assistant",
+        companyContext: "Analysis failed to parse",
+        primaryResponsibilities: ["Re-run analysis required"],
+        requiredQualifications: [],
+        preferredQualifications: [],
+        performanceExpectations: [],
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      talentProfile: {
+        technicalSkills: [],
+        industryExperience: [],
+        personalityTraits: [],
+        workStylePreferences: [],
+        learningAgilityRequirements: [],
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      coreRoleObjectives: {
+        objectives: [],
+        confidenceScore: 0,
+        keyQuotes: []
+      },
+      overallConfidence: 0,
+      missingInformation: ["Complete analysis failed due to JSON parsing error"]
+    };
+    
+    throw new Error(`JSON recovery failed. Original error: ${originalError instanceof Error ? originalError.message : 'Unknown error'}`);
   }
 
   private validateAnalysisResult(result: any): void {
