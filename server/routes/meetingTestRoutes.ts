@@ -329,12 +329,38 @@ Return your analysis in this exact JSON format:
           
           if (workflowSubmissions.length > 0) {
             const submission = workflowSubmissions[0];
+            // Format data to match expected analysis structure
             sharedWorkflowData = {
-              passions: submission.passions,
-              personality: submission.personality,
-              techComfort: submission.techComfortLevel,
-              freeTime: submission.freeTimeActivities,
-              currentReading: submission.currentReading
+              passions: submission.passions ? {
+                value: submission.passions,
+                confidence: 0.85,
+                sourceQuotes: [],
+                summary: submission.passions.substring(0, 100) + '...'
+              } : null,
+              personality: submission.personality ? {
+                value: submission.personality,
+                confidence: 0.85,
+                sourceQuotes: [],
+                summary: submission.personality.substring(0, 100) + '...'
+              } : null,
+              techComfort: submission.techComfortLevel ? {
+                value: submission.techComfortLevel,
+                confidence: 0.85,
+                sourceQuotes: [],
+                summary: submission.techComfortLevel
+              } : null,
+              freeTime: submission.freeTimeActivities ? {
+                value: submission.freeTimeActivities,
+                confidence: 0.85,
+                sourceQuotes: [],
+                summary: submission.freeTimeActivities.substring(0, 100) + '...'
+              } : null,
+              currentReading: submission.currentReading ? {
+                value: submission.currentReading,
+                confidence: 0.85,
+                sourceQuotes: [],
+                summary: submission.currentReading.substring(0, 100) + '...'
+              } : null
             };
           }
         }
@@ -343,12 +369,17 @@ Return your analysis in this exact JSON format:
         const analysisData = sharedWorkflowData || cachedData;
 
         // Build response with analysis details
-        const analysisDetails = analysisFields.map(field => ({
-          ...field,
-          hasOutput: analysisData && analysisData[field.field],
-          output: analysisData && analysisData[field.field] ? analysisData[field.field] : null,
-          status: analysisData && analysisData[field.field] ? 'completed' : 'pending'
-        }));
+        const analysisDetails = analysisFields.map(field => {
+          const fieldData = analysisData && analysisData[field.field];
+          const hasOutput = Boolean(fieldData);
+          
+          return {
+            ...field,
+            hasOutput,
+            output: hasOutput ? fieldData : null,
+            status: hasOutput ? 'completed' : 'pending'
+          };
+        });
 
         return {
           meetingId,
