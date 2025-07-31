@@ -51,6 +51,30 @@ export const businessCoreSchema = z.object({
 
 export type BusinessCore = z.infer<typeof businessCoreSchema>;
 
+// Contact data response from GHL integration
+export interface ContactPrefillResponse {
+  success: boolean;
+  data?: {
+    fullName?: string;
+    email?: string;
+    mobile?: string;
+    companyName?: string;
+    website?: string;
+    industryType?: string;
+    businessDescription?: string;
+    businessRunningLength?: string;
+    source: 'ghl_linked' | 'ghl_auto_match' | 'none';
+    confidence: number;
+    analysisMetadata?: {
+      ghlConfidence: number;
+      aiConfidence: number;
+      aiSource: string;
+      combinedConfidence: number;
+    };
+  };
+  message?: string;
+}
+
 // Step 3: Operational Insights
 export const operationalInsightsSchema = z.object({
   currentChallenges: z.array(z.string()).optional(),

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
 import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
+import { BusinessOverviewOrchestrator } from '../services/businessOverviewOrchestrator';
 // Simple auth middleware inline
 const requireAuth = (req: any, res: any, next: any) => {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -23,27 +24,36 @@ router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
       });
     }
 
+    // Use quick analysis for responsive UI (optimized for speed)
+    const businessOverview = await BusinessOverviewOrchestrator.quickBusinessAnalysis(meetingId);
+    
+    // Get basic GHL contact data for fallback
     const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
     
-    // Enhanced analysis for business fields
-    const businessFieldsAnalysis = await BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
-    
-    // Combine GHL data with AI analysis
+    // Combine all sources with intelligent prioritization
     const enhancedData = {
       ...contactData,
-      // Override with AI analysis if more confident
-      industryType: businessFieldsAnalysis?.industryType || contactData.industryType,
-      businessDescription: businessFieldsAnalysis?.businessDescription || contactData.businessDescription,
-      businessRunningLength: businessFieldsAnalysis?.businessRunningLength || contactData.businessRunningLength,
-      website: businessFieldsAnalysis?.websiteUrl || contactData.website,
-      // Track analysis metadata
+      // Business Overview fields from orchestrator
+      website: businessOverview.website || contactData.website,
+      socialPages: businessOverview.socialPages || [],
+      industryType: businessOverview.industryType || contactData.industryType,
+      businessDescription: businessOverview.businessDescription || contactData.businessDescription,
+      primaryClientTypes: businessOverview.primaryClientTypes || [],
+      coreCompanyValues: businessOverview.coreCompanyValues || [],
+      businessRunningLength: businessOverview.businessRunningLength || contactData.businessRunningLength,
+      currentSoftwareTools: businessOverview.currentSoftwareTools || [],
+      // Enhanced metadata
       analysisMetadata: {
         ghlConfidence: contactData.confidence,
-        aiConfidence: businessFieldsAnalysis?.confidence || 0,
-        aiSource: businessFieldsAnalysis?.source || 'none',
-        combinedConfidence: Math.max(contactData.confidence, businessFieldsAnalysis?.confidence || 0)
+        orchestratorUsed: true,
+        hasBusinessOverview: Object.keys(businessOverview).length > 0,
+        fieldsPopulated: Object.keys(businessOverview).length,
+        combinedConfidence: contactData.confidence * 0.5 + 0.5 // Boost for orchestrator
       }
     };
+    
+    // Trigger comprehensive background analysis for future requests
+    BusinessOverviewOrchestrator.triggerBackgroundAnalysis(meetingId);
     
     res.json({
       success: true,

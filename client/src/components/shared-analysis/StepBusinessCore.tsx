@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
 import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
-import { businessCoreSchema, BusinessCore } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 
 interface StepBusinessCoreProps {
   shareToken: string;
@@ -44,7 +44,7 @@ export function StepBusinessCore({
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
 
   // Fetch GHL contact data for auto-population
-  const { data: contactData } = useQuery({
+  const { data: contactData } = useQuery<ContactPrefillResponse>({
     queryKey: ['/api/contact-prefill/meeting', meetingId],
     enabled: !!meetingId,
     staleTime: 5 * 60 * 1000, // 5 minutes

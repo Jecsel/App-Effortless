@@ -1,57 +1,111 @@
+// Business Overview API routes for comprehensive business analysis
 import { Router } from 'express';
-import { generateBusinessOverviewOptimized } from '../services/optimizedBusinessOverviewService';
-import { db } from '../db';
-import { transcripts } from '../../shared/schema';
-import { eq } from 'drizzle-orm';
+import { BusinessOverviewOrchestrator } from '../services/businessOverviewOrchestrator';
+
+const requireAuth = (req: any, res: any, next: any) => {
+  if (req.isAuthenticated && req.isAuthenticated()) {
+    return next();
+  }
+  res.status(401).json({ message: 'Authentication required' });
+};
 
 const router = Router();
 
-// Generate business overview data from transcript and contact data
-router.post('/generate/:meetingId', async (req, res) => {
+// Get comprehensive business overview analysis for a meeting
+router.get('/meeting/:meetingId/analysis', requireAuth, async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { contactData } = req.body;
-
-    if (!contactData) {
+    
+    if (isNaN(meetingId)) {
       return res.status(400).json({
         success: false,
-        message: 'Contact data is required'
+        message: 'Invalid meeting ID'
       });
     }
 
-    // Get transcript for the meeting
-    const transcript = await db.select()
-      .from(transcripts)
-      .where(eq(transcripts.meetingId, meetingId))
-      .limit(1);
-
-    if (transcript.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'No transcript found for this meeting'
-      });
-    }
-
-    // Convert transcript array to string format
-    const transcriptText = Array.isArray(transcript[0].content) 
-      ? transcript[0].content.map(t => `${t.speaker}: ${t.text}`).join('\n')
-      : transcript[0].content;
-
-    // Generate business overview using optimized AI processing
-    const businessOverview = await generateBusinessOverviewOptimized(
-      transcriptText,
-      contactData
-    );
+    console.log(`🚀 Starting comprehensive business overview analysis for meeting ${meetingId}`);
+    const result = await BusinessOverviewOrchestrator.analyzeBusinessOverview(meetingId);
 
     res.json({
       success: true,
-      data: businessOverview
+      data: result,
+      metadata: {
+        analysisType: 'comprehensive',
+        fieldsAnalyzed: 8,
+        sources: result.analysisMetadata.sources,
+        processingTime: result.analysisMetadata.processingTime
+      }
     });
+
   } catch (error) {
-    console.error('Error generating business overview:', error);
+    console.error('Error in comprehensive business overview analysis:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to generate business overview'
+      message: 'Failed to analyze business overview'
+    });
+  }
+});
+
+// Quick business analysis for immediate UI response
+router.get('/meeting/:meetingId/quick', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    console.log(`⚡ Starting quick business analysis for meeting ${meetingId}`);
+    const result = await BusinessOverviewOrchestrator.quickBusinessAnalysis(meetingId);
+
+    res.json({
+      success: true,
+      data: result,
+      metadata: {
+        analysisType: 'quick',
+        fieldsAnalyzed: Object.keys(result).length,
+        optimizedForSpeed: true
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in quick business analysis:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to perform quick analysis'
+    });
+  }
+});
+
+// Trigger background analysis (fire-and-forget)
+router.post('/meeting/:meetingId/trigger-background', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    // Start background analysis (don't await)
+    BusinessOverviewOrchestrator.triggerBackgroundAnalysis(meetingId);
+
+    res.json({
+      success: true,
+      message: 'Background analysis triggered',
+      meetingId
+    });
+
+  } catch (error) {
+    console.error('Error triggering background analysis:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to trigger background analysis'
     });
   }
 });
