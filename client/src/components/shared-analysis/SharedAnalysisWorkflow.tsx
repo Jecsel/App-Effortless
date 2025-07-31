@@ -60,50 +60,57 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     error: error?.message
   });
 
-  // TEMPORARILY DISABLED: Load step data when step changes (preventing infinite loop)
-  // useEffect(() => {
-  //   if (workflowState?.currentStep && 
-  //       isInitialized && 
-  //       !isLoadingStepData && 
-  //       lastLoadedStep !== workflowState.currentStep) {
+  // Load step data when step changes with proper deduplication
+  useEffect(() => {
+    if (workflowState?.currentStep && 
+        isInitialized && 
+        !isLoadingStepData && 
+        lastLoadedStep !== workflowState.currentStep) {
       
-  //     console.log(`🔄 Loading step ${workflowState.currentStep} data`);
+      console.log(`🔄 Loading step ${workflowState.currentStep} data`);
       
-  //     setIsLoadingStepData(true);
-  //     const loadStepData = async () => {
-  //       try {
-  //         const data = await getStepData(workflowState.currentStep);
-  //         if (data) {
-  //           setCurrentStepData(data);
-  //           setLastLoadedStep(workflowState.currentStep);
-  //         }
-  //       } catch (error) {
-  //         console.error('Failed to load step data:', error);
-  //       } finally {
-  //         setIsLoadingStepData(false);
-  //       }
-  //     };
-  //     loadStepData();
-  //   }
-  // }, [workflowState?.currentStep, isInitialized, isLoadingStepData, lastLoadedStep]);
+      setIsLoadingStepData(true);
+      const loadStepData = async () => {
+        try {
+          const data = await getStepData(workflowState.currentStep);
+          if (data) {
+            setCurrentStepData(data);
+            setLastLoadedStep(workflowState.currentStep);
+          }
+        } catch (error) {
+          console.error('Failed to load step data:', error);
+        } finally {
+          setIsLoadingStepData(false);
+        }
+      };
+      loadStepData();
+    }
+  }, [workflowState?.currentStep, isInitialized, getStepData]);
 
-  // Background processing: Auto-trigger Step 2 analysis when Step 1 completes (disabled to prevent issues)
-  // useEffect(() => {
-  //   const shouldTriggerStep2Analysis = 
-  //     workflowState?.currentStep === 1 && 
-  //     workflowState?.progress?.[0]?.isComplete && 
-  //     meetingId && 
-  //     isInitialized &&
-  //     !isAnalyzing; // Don't trigger if already analyzing
+  // Background processing: Auto-trigger Step 2 analysis when Step 1 completes
+  useEffect(() => {
+    const shouldTriggerStep2Analysis = 
+      workflowState?.currentStep === 1 && 
+      workflowState?.progress?.[0]?.isComplete && 
+      meetingId && 
+      isInitialized &&
+      !isAnalyzing; // Don't trigger if already analyzing
 
-  //   if (shouldTriggerStep2Analysis) {
-  //     console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
-  //     // Trigger Step 2 analysis in background so it's ready when user navigates
-  //     setTimeout(() => {
-  //       analyzeStep(2);
-  //     }, 1000); // Small delay to ensure Step 1 completion is fully processed
-  //   }
-  // }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+    if (shouldTriggerStep2Analysis) {
+      console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
+      // Use a longer delay and track to prevent duplicate triggers
+      const timeoutKey = `step2-analysis-${shareToken}`;
+      if (!window.analysisTimeouts) window.analysisTimeouts = new Set();
+      
+      if (!window.analysisTimeouts.has(timeoutKey)) {
+        window.analysisTimeouts.add(timeoutKey);
+        setTimeout(() => {
+          analyzeStep(2);
+          window.analysisTimeouts.delete(timeoutKey);
+        }, 2000); // Longer delay to ensure Step 1 completion is fully processed
+      }
+    }
+  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, shareToken]);
 
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
