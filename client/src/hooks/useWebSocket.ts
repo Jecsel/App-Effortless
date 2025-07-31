@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { config } from '@/lib/config';
-import { productionUtils } from '@/utils/productionUtils';
 
 interface WebSocketMessage {
   type: string;
@@ -53,17 +52,8 @@ export function useWebSocket(
 
     setConnectionState('connecting');
     
-    // Enhanced production WebSocket URL logic
-    let wsUrl: string;
-    if (productionUtils.isProduction()) {
-      // In production, construct WebSocket URL based on current location
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const host = window.location.host;
-      wsUrl = `${protocol}//${host}${url.startsWith('/') ? url : `/${url}`}`;
-    } else {
-      // In development, use localhost
-      wsUrl = `ws://localhost:5000${url.startsWith('/') ? url : `/${url}`}`;
-    }
+    // Unified WebSocket URL construction using config
+    const wsUrl = config.getWebSocketUrl(url.startsWith('/') ? url : `/${url}`);
     
     console.log('WebSocket connecting to:', wsUrl);
     
@@ -91,7 +81,7 @@ export function useWebSocket(
         setConnectionState('disconnected');
         
         // Enhanced logging for production debugging
-        if (productionUtils.isProduction()) {
+        if (config.isProduction()) {
           console.log('WebSocket closed in production:', {
             code: event.code,
             reason: event.reason,
@@ -178,7 +168,7 @@ export function useAnalysisWebSocket(meetingId: number) {
   } | null>(null);
 
   const { sendMessage, connectionState, lastMessage } = useWebSocket(
-    config.getWebSocketUrl(`/ws/analysis/${meetingId}`),
+    `/ws/analysis/${meetingId}`,
     {
       onMessage: (message) => {
         if (message.type === 'analysis_progress') {
