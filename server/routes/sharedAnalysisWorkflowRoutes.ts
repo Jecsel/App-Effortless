@@ -350,16 +350,25 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           fullName: submission[0].fullName || undefined,
           passions: submission[0].passions || undefined,
           personality: submission[0].personality || undefined,
+          techComfortLevel: submission[0].techComfortLevel || undefined,
         },
         businessCore: {
           industryType: submission[0].industryType || undefined,
           businessDescription: submission[0].businessDescription || undefined,
+          businessRunningLength: submission[0].businessRunningLength || undefined,
+          primaryClientTypes: submission[0].primaryClientTypes || undefined,
+          coreCompanyValues: submission[0].coreCompanyValues || undefined,
+          currentSoftwareTools: submission[0].currentSoftwareTools || undefined,
         },
         operationalInsights: {
           currentChallenges: submission[0].currentChallenges || undefined,
           goals12Months: submission[0].goals12Months || undefined,
-        }
-      } : undefined;
+          timeAllocation: submission[0].timeAllocationData || undefined,
+          teamStructure: submission[0].teamStructureData || undefined,
+          busyImpact: submission[0].busyImpactData || undefined,
+        },
+        salesAnalysis: salesAnalysisData // Include sales analysis data for enhanced objectives
+      } : { salesAnalysis: salesAnalysisData };
       analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(context, allPreviousData);
     }
 

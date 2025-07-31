@@ -78,6 +78,18 @@ export function StepRoleObjectives({
     }
   }, [aiSuggestions]);
 
+  // Handle enhanced metadata from new service
+  const [enhancedObjectives, setEnhancedObjectives] = useState<any[]>([]);
+  const [analysisMetadata, setAnalysisMetadata] = useState<any>(null);
+
+  useEffect(() => {
+    // Check if we have enhanced objectives in aiSuggestions metadata
+    if (aiSuggestions && (aiSuggestions as any).metadata?.rawObjectives) {
+      setEnhancedObjectives((aiSuggestions as any).metadata.rawObjectives);
+      setAnalysisMetadata((aiSuggestions as any).metadata);
+    }
+  }, [aiSuggestions]);
+
   // Auto-population with role objectives analysis
   const [roleAnalysis, setRoleAnalysis] = useState<any>(null);
 
@@ -239,6 +251,79 @@ export function StepRoleObjectives({
       default: return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
+
+  // Enhanced objective display component
+  const EnhancedObjectiveCard = ({ objective, index }: { objective: any; index: number }) => (
+    <Card className="border-blue-200 bg-blue-50/30">
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between">
+          <CardTitle className="text-sm font-medium text-blue-900 flex items-center gap-2">
+            <Target className="h-4 w-4" />
+            Objective {index + 1}
+            {objective.confidence && (
+              <Badge variant="secondary" className="text-xs">
+                {Math.round(objective.confidence * 100)}% confidence
+              </Badge>
+            )}
+          </CardTitle>
+          <Badge 
+            variant={objective.priority === 'high' ? 'destructive' : 
+                    objective.priority === 'medium' ? 'default' : 'secondary'}
+            className="text-xs"
+          >
+            {objective.priority} priority
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-gray-700 mb-3">{objective.objective}</p>
+        
+        {objective.measurableMetric && (
+          <div className="mb-2">
+            <span className="text-xs font-medium text-blue-700">📊 Target Metric:</span>
+            <p className="text-xs text-gray-600 ml-4">{objective.measurableMetric}</p>
+          </div>
+        )}
+        
+        {objective.timeline && (
+          <div className="mb-2">
+            <span className="text-xs font-medium text-blue-700">⏰ Timeline:</span>
+            <p className="text-xs text-gray-600 ml-4">{objective.timeline}</p>
+          </div>
+        )}
+        
+        {objective.dependencies && objective.dependencies.length > 0 && (
+          <div className="mb-2">
+            <span className="text-xs font-medium text-blue-700">🔗 Dependencies:</span>
+            <ul className="text-xs text-gray-600 ml-4 list-disc">
+              {objective.dependencies.map((dep: string, i: number) => (
+                <li key={i}>{dep}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        
+        {objective.estimatedHours && (
+          <div className="mb-2">
+            <span className="text-xs font-medium text-blue-700">⏱️ Estimated Hours:</span>
+            <p className="text-xs text-gray-600 ml-4">{objective.estimatedHours} hours</p>
+          </div>
+        )}
+        
+        {objective.evidence && objective.evidence.length > 0 && (
+          <div className="mt-3 p-2 bg-gray-50 rounded text-xs">
+            <span className="font-medium text-gray-700">📝 Supporting Evidence:</span>
+            {objective.evidence.slice(0, 1).map((evidence: any, i: number) => (
+              <div key={i} className="mt-1">
+                <p className="italic text-gray-600">"{evidence.quote}"</p>
+                <p className="text-gray-500 text-xs mt-1">— {evidence.speaker}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

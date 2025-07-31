@@ -14,6 +14,7 @@ import {
   OperationalInsights,
   RoleObjectives 
 } from '../../shared/types/sharedAnalysisWorkflow';
+import { EnhancedRoleObjectivesService } from './enhancedRoleObjectivesService';
 
 interface TranscriptSegment {
   speaker: string;
@@ -168,13 +169,14 @@ export class AIWorkflowAnalyzer {
     });
   }
 
-  // Step 4: Role Objectives AI Analysis
+  // Step 4: Enhanced Role Objectives AI Analysis
   static async analyzeRoleObjectives(
     context: AIAnalysisContext,
     allPreviousData?: {
       personalProfile?: Partial<PersonalProfile>;
       businessCore?: Partial<BusinessCore>;
       operationalInsights?: Partial<OperationalInsights>;
+      salesAnalysis?: any; // Include sales analysis data
     }
   ): Promise<{
     data: Partial<RoleObjectives>;
@@ -186,25 +188,68 @@ export class AIWorkflowAnalyzer {
     }
 
     return PerformanceMonitor.measure('ai_role_objectives_analysis', async () => {
-      SharedAnalysisLogger.info('Starting role objectives AI analysis', { 
+      SharedAnalysisLogger.info('Starting enhanced role objectives AI analysis', { 
         hasAllPreviousData: !!allPreviousData,
-        transcriptLength: context.meetingTranscript.length 
+        transcriptLength: context.meetingTranscript.length,
+        hasSalesAnalysis: !!allPreviousData?.salesAnalysis
       });
 
-      const prompt = this.buildRoleObjectivesPrompt(context, allPreviousData);
-      const analysis = await this.extractRoleObjectivesFromTranscript(
-        context.meetingTranscript, 
-        allPreviousData
-      );
-      
-      SharedAnalysisLogger.aiAnalysis(4, Date.now(), analysis.overallConfidence, {
-        fieldsExtracted: Object.keys(analysis.data).length
-      });
+      try {
+        // Use the enhanced service for comprehensive analysis
+        const enhancedResult = await EnhancedRoleObjectivesService.generateEnhancedObjectives(
+          context.meetingTranscript,
+          allPreviousData?.salesAnalysis,
+          allPreviousData?.personalProfile,
+          allPreviousData?.businessCore,
+          allPreviousData?.operationalInsights,
+          context.meetingId
+        );
 
-      return {
-        data: analysis.data,
-        overallConfidence: analysis.overallConfidence
-      };
+        // Convert enhanced objectives to standard format
+        const coreObjectives = enhancedResult.objectives.map(obj => obj.objective);
+        const keyTasks = enhancedResult.objectives
+          .filter(obj => obj.category === 'operational' || obj.category === 'technical')
+          .map((obj, index) => ({
+            title: `Task ${index + 1}: ${obj.objective.substring(0, 50)}...`,
+            description: obj.measurableMetric || 'Implementation and optimization task',
+            priority: obj.priority,
+            estimatedHours: obj.estimatedHours || 20
+          }));
+
+        SharedAnalysisLogger.aiAnalysis(4, Date.now(), enhancedResult.overallConfidence, {
+          fieldsExtracted: 2,
+          totalObjectives: enhancedResult.objectives.length,
+          enhancedAnalysis: true
+        });
+
+        return {
+          data: {
+            coreObjectives,
+            keyTasks
+          },
+          metadata: {
+            ...enhancedResult.analysisMetadata,
+            enhancedObjectives: enhancedResult.objectives,
+            source: 'Enhanced Multi-Source Analysis',
+            rawObjectives: enhancedResult.objectives // For UI display
+          },
+          overallConfidence: enhancedResult.overallConfidence
+        };
+      } catch (error) {
+        SharedAnalysisLogger.error('Enhanced role objectives analysis failed, falling back to basic analysis', error);
+        
+        // Fallback to original analysis
+        const fallbackAnalysis = await this.extractRoleObjectivesFromTranscript(
+          context.meetingTranscript, 
+          allPreviousData
+        );
+        
+        return {
+          data: fallbackAnalysis.data,
+          metadata: { source: 'Fallback Analysis', fallbackUsed: true },
+          overallConfidence: fallbackAnalysis.overallConfidence
+        };
+      }
     });
   }
 
