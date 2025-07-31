@@ -77,11 +77,29 @@ export interface ContactPrefillResponse {
 
 // Step 3: Operational Insights
 export const operationalInsightsSchema = z.object({
-  currentChallenges: z.array(z.string()).optional(),
+  currentChallenges: z.array(z.object({
+    challenge: z.string(),
+    impact: z.enum(['high', 'medium', 'low']).optional(),
+    urgency: z.enum(['immediate', 'near-term', 'long-term']).optional(),
+    category: z.enum(['operational', 'technology', 'customer', 'growth', 'financial']).optional(),
+    source: z.enum(['transcript', 'sales-analysis', 'inferred']).optional(),
+  })).optional(),
   busyImpact: z.object({
-    quoteResponseTimes: z.string().optional(),
-    jobUpdateFrequency: z.string().optional(),
-    customerCommunication: z.string().optional(),
+    quoteResponseTimes: z.object({
+      current: z.string().optional(),
+      desired: z.string().optional(),
+      impactLevel: z.enum(['high', 'medium', 'low']).optional(),
+    }).optional(),
+    jobUpdateFrequency: z.object({
+      current: z.string().optional(),
+      desired: z.string().optional(),
+      communicationMethod: z.string().optional(),
+    }).optional(),
+    customerCommunication: z.object({
+      current: z.string().optional(),
+      challenges: z.array(z.string()).optional(),
+      preferredMethods: z.array(z.string()).optional(),
+    }).optional(),
   }).optional(),
   timeAllocation: z.object({
     adminWork: z.number().min(0).max(100).optional(),
@@ -93,8 +111,21 @@ export const operationalInsightsSchema = z.object({
     totalEmployees: z.number().optional(),
     roles: z.array(z.string()).optional(),
     contractors: z.number().optional(),
+    others: z.string().optional(), // New field for additional context
+    organizationChart: z.string().optional(),
+    remoteWorkArrangement: z.enum(['remote', 'hybrid', 'onsite', 'flexible']).optional(),
   }).optional(),
-  goals12Months: z.array(z.string()).optional(),
+  goals12Months: z.object({
+    transcriptGoals: z.array(z.string()).optional(),
+    industryBenchmarkGoals: z.array(z.string()).optional(),
+    suggestedGoals: z.array(z.object({
+      goal: z.string(),
+      category: z.enum(['growth', 'efficiency', 'technology', 'team', 'revenue']),
+      priority: z.enum(['high', 'medium', 'low']),
+      timeframe: z.enum(['Q1', 'Q2', 'Q3', 'Q4', 'ongoing']),
+      source: z.enum(['transcript', 'industry-benchmark', 'ai-suggested']).optional(),
+    })).optional(),
+  }).optional(),
 });
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;

@@ -286,28 +286,145 @@ export class AIWorkflowAnalyzer {
     context: AIAnalysisContext,
     previousData?: any
   ): string {
-    const contextInfo = previousData ? `
-      Previous analysis context:
-      ${JSON.stringify(previousData, null, 2)}
+    const personalContext = previousData?.personalProfile ? `
+      PERSONAL PROFILE CONTEXT:
+      - Name: ${previousData.personalProfile.fullName || 'Not specified'}
+      - Tech Comfort: ${previousData.personalProfile.techComfortLevel || 'Not specified'}
+      - Personality: ${previousData.personalProfile.personality || 'Not specified'}
     ` : '';
 
+    const businessContext = previousData?.businessCore ? `
+      BUSINESS CONTEXT:
+      - Industry: ${previousData.businessCore.industryType || 'Not specified'}
+      - Business Description: ${previousData.businessCore.businessDescription || 'Not specified'}
+      - Running Since: ${previousData.businessCore.businessRunningLength || 'Not specified'}
+      - Current Tools: ${previousData.businessCore.currentSoftwareTools?.join(', ') || 'Not specified'}
+      - Company Values: ${previousData.businessCore.coreCompanyValues?.join(', ') || 'Not specified'}
+    ` : '';
+
+    const industryType = previousData?.businessCore?.industryType || '';
+    const industrySpecificPrompt = this.getIndustrySpecificPrompt(industryType);
+
     return `
-      Analyze the following meeting transcript to extract operational insights:
-      
-      ${contextInfo}
-      
-      Extract the following operational information:
-      - Current business challenges and pain points
-      - Impact of being busy (quote response times, job updates, customer communication)
-      - Time allocation breakdown (admin work, client work, business development)
-      - Team structure and roles
-      - Goals for the next 12 months
-      
-      Transcript:
+      You are an expert business analyst specializing in operational intelligence extraction. 
+      Analyze the meeting transcript to extract comprehensive operational insights.
+
+      ${personalContext}
+      ${businessContext}
+
+      ANALYSIS REQUIREMENTS:
+
+      1. CURRENT CHALLENGES (Extract and categorize):
+         - Operational challenges (process inefficiencies, workflow issues)
+         - Technology challenges (software limitations, integration issues)
+         - Customer service challenges (communication, response times)
+         - Growth challenges (scaling, capacity, resource constraints)
+         - Financial challenges (cash flow, pricing, cost management)
+         
+         For each challenge, determine:
+         - Impact level: high/medium/low
+         - Urgency: immediate/near-term/long-term
+         - Category: operational/technology/customer/growth/financial
+         - Source: transcript (with supporting quotes)
+
+      2. BUSY IMPACT ANALYSIS:
+         - Quote response times (current vs desired)
+         - Job update frequency and communication methods
+         - Customer communication challenges and preferred methods
+         - Impact level assessment for each area
+
+      3. 12-MONTH GOALS (Multi-source synthesis):
+         - Extract explicit goals mentioned in transcript
+         - Generate industry-appropriate benchmark goals
+         - Suggest strategic goals based on identified challenges
+         
+         For each goal, categorize by:
+         - Category: growth/efficiency/technology/team/revenue
+         - Priority: high/medium/low
+         - Timeframe: Q1/Q2/Q3/Q4/ongoing
+         - Source: transcript/industry-benchmark/ai-suggested
+
+      4. TEAM STRUCTURE & ORGANIZATION:
+         - Current team size and roles
+         - Organizational structure insights
+         - Remote/hybrid work arrangements
+         - Contractor vs employee breakdown
+         - Additional context (others field)
+
+      ${industrySpecificPrompt}
+
+      TRANSCRIPT TO ANALYZE:
       ${context.meetingTranscript}
-      
-      Respond with JSON containing extracted fields and confidence scores.
+
+      Respond with detailed JSON containing all extracted operational insights with confidence scores and supporting evidence.
     `;
+  }
+
+  private static getIndustrySpecificPrompt(industryType: string): string {
+    const industry = industryType.toLowerCase();
+    
+    if (industry.includes('infrastructure') || industry.includes('water') || industry.includes('construction')) {
+      return `
+        INDUSTRY-SPECIFIC FOCUS (Infrastructure/Water Treatment):
+        - Safety and compliance challenges (regulatory requirements, certifications)
+        - Project management and coordination issues
+        - Equipment and material procurement challenges
+        - Seasonal work variations and capacity planning
+        - Government contract acquisition and management
+        - Specialized workforce training and retention
+        
+        Common 12-month goals for this industry:
+        - Obtain additional safety certifications
+        - Expand service offerings (new treatment types)
+        - Increase government contract portfolio
+        - Invest in specialized equipment upgrades
+        - Develop long-term maintenance contracts
+      `;
+    } else if (industry.includes('technology') || industry.includes('software') || industry.includes('it')) {
+      return `
+        INDUSTRY-SPECIFIC FOCUS (Technology/Software):
+        - Technical debt and scalability challenges
+        - Client onboarding and support efficiency
+        - Product development and feature prioritization
+        - Security and compliance requirements
+        - Talent acquisition and retention
+        - Integration and API management challenges
+        
+        Common 12-month goals for this industry:
+        - Implement automated testing and CI/CD
+        - Expand product feature set
+        - Improve customer support response times
+        - Enhance security infrastructure
+        - Scale development team
+      `;
+    } else if (industry.includes('consulting') || industry.includes('professional services')) {
+      return `
+        INDUSTRY-SPECIFIC FOCUS (Consulting/Professional Services):
+        - Client acquisition and retention challenges
+        - Project scope and timeline management
+        - Knowledge management and documentation
+        - Resource allocation and utilization
+        - Proposal and pricing optimization
+        - Client communication and expectation management
+        
+        Common 12-month goals for this industry:
+        - Develop standardized service offerings
+        - Implement client relationship management system
+        - Expand into new market segments
+        - Improve project delivery efficiency
+        - Build thought leadership and marketing presence
+      `;
+    } else {
+      return `
+        GENERAL BUSINESS FOCUS:
+        - Operational efficiency and process optimization
+        - Customer acquisition and retention
+        - Technology adoption and digital transformation
+        - Team development and organizational growth
+        - Financial management and profitability
+        - Market expansion and competitive positioning
+      `;
+    }
   }
 
   private static buildRoleObjectivesPrompt(
@@ -587,30 +704,138 @@ export class AIWorkflowAnalyzer {
     data: Partial<OperationalInsights>;
     overallConfidence: number;
   }> {
-    const data: Partial<OperationalInsights> = {};
-    let confidenceSum = 0;
-    let fieldCount = 0;
+    try {
+      // Use the enhanced AI analysis through Anthropic API
+      const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY!,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 4000,
+          temperature: 0.1,
+          messages: [{
+            role: 'user',
+            content: `Analyze this meeting transcript to extract operational insights. Return ONLY valid JSON with this exact structure:
 
-    // Extract current challenges
-    const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'pain point'];
-    if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.currentChallenges = this.extractSentencesWithKeywords(transcript, challengeKeywords).slice(0, 5);
-      confidenceSum += 0.9;
-      fieldCount++;
+{
+  "currentChallenges": [
+    {
+      "challenge": "description of challenge",
+      "impact": "high|medium|low",
+      "urgency": "immediate|near-term|long-term",
+      "category": "operational|technology|customer|growth|financial"
     }
-
-    // Extract goals
-    const goalKeywords = ['goal', 'want to', 'plan to', 'hoping to', 'next year', 'future'];
-    if (goalKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.goals12Months = this.extractSentencesWithKeywords(transcript, goalKeywords).slice(0, 3);
-      confidenceSum += 0.8;
-      fieldCount++;
+  ],
+  "busyImpact": {
+    "quoteResponseTimes": {
+      "current": "current response time mentioned",
+      "desired": "desired response time if mentioned"
+    },
+    "jobUpdateFrequency": {
+      "current": "current update frequency mentioned",
+      "communicationMethod": "method mentioned"
+    },
+    "customerCommunication": {
+      "current": "current communication approach",
+      "challenges": ["challenge1", "challenge2"]
     }
+  },
+  "goals12Months": {
+    "transcriptGoals": ["goal1", "goal2"],
+    "suggestedGoals": [
+      {
+        "goal": "goal description",
+        "category": "growth|efficiency|technology|team|revenue",
+        "priority": "high|medium|low",
+        "timeframe": "Q1|Q2|Q3|Q4|ongoing"
+      }
+    ]
+  },
+  "teamStructure": {
+    "totalEmployees": number,
+    "roles": ["role1", "role2"],
+    "contractors": number,
+    "remoteWorkArrangement": "remote|hybrid|onsite|flexible"
+  },
+  "confidence": number_between_0_and_1
+}
 
-    return {
-      data,
-      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
-    };
+Transcript: ${transcript}`
+          }]
+        })
+      });
+
+      if (!aiResponse.ok) {
+        throw new Error(`AI API error: ${aiResponse.status}`);
+      }
+
+      const result = await aiResponse.json();
+      const aiContent = result.content[0].text;
+      
+      // Parse the AI response
+      const analysisData = JSON.parse(aiContent);
+      
+      return {
+        data: {
+          currentChallenges: analysisData.currentChallenges || [],
+          busyImpact: analysisData.busyImpact || {},
+          goals12Months: analysisData.goals12Months || {},
+          teamStructure: analysisData.teamStructure || {}
+        },
+        overallConfidence: analysisData.confidence || 0.7
+      };
+
+    } catch (error) {
+      SharedAnalysisLogger.error('AI operational insights analysis failed, falling back to keyword extraction', error);
+      
+      // Fallback to enhanced keyword extraction
+      const data: Partial<OperationalInsights> = {};
+      let confidenceSum = 0;
+      let fieldCount = 0;
+
+      // Extract current challenges with enhanced structure
+      const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'pain point'];
+      if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+        const challengeTexts = this.extractSentencesWithKeywords(transcript, challengeKeywords).slice(0, 5);
+        data.currentChallenges = challengeTexts.map((challenge: string) => ({
+          challenge: challenge,
+          impact: 'medium' as const,
+          urgency: 'near-term' as const,
+          category: 'operational' as const,
+          source: 'transcript' as const
+        }));
+        confidenceSum += 0.6;
+        fieldCount++;
+      }
+
+      // Extract goals with enhanced structure
+      const goalKeywords = ['goal', 'want to', 'plan to', 'hoping to', 'next year', 'future'];
+      if (goalKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+        const goalTexts = this.extractSentencesWithKeywords(transcript, goalKeywords).slice(0, 3);
+        data.goals12Months = {
+          transcriptGoals: goalTexts,
+          industryBenchmarkGoals: [],
+          suggestedGoals: goalTexts.map((goal: string) => ({
+            goal: goal,
+            category: 'growth' as const,
+            priority: 'medium' as const,
+            timeframe: 'ongoing' as const,
+            source: 'transcript' as const
+          }))
+        };
+        confidenceSum += 0.5;
+        fieldCount++;
+      }
+
+      return {
+        data,
+        overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0.3
+      };
+    }
   }
 
   private static async extractRoleObjectivesFromTranscript(
@@ -625,16 +850,20 @@ export class AIWorkflowAnalyzer {
     // Generate objectives based on challenges identified
     const challenges = previousData?.operationalInsights?.currentChallenges || [];
     if (challenges.length > 0) {
-      data.coreObjectives = challenges.map((challenge: string) => 
-        `Address ${challenge.toLowerCase().replace(/[.!?]$/, '')}`
-      ).slice(0, 3);
+      data.coreObjectives = challenges.map((challengeObj: any) => {
+        const challengeText = typeof challengeObj === 'string' ? challengeObj : challengeObj.challenge;
+        return `Address ${challengeText.toLowerCase().replace(/[.!?]$/, '')}`;
+      }).slice(0, 3);
 
-      data.keyTasks = challenges.map((challenge: string) => ({
-        title: `Resolve: ${challenge.substring(0, 50)}...`,
-        description: `Develop and implement solution for: ${challenge}`,
-        priority: 'high' as const,
-        estimatedHours: 20
-      })).slice(0, 3);
+      data.keyTasks = challenges.map((challengeObj: any) => {
+        const challengeText = typeof challengeObj === 'string' ? challengeObj : challengeObj.challenge;
+        return {
+          title: `Resolve: ${challengeText.substring(0, 50)}...`,
+          description: `Develop and implement solution for: ${challengeText}`,
+          priority: 'high' as const,
+          estimatedHours: 20
+        };
+      }).slice(0, 3);
     }
 
     return {

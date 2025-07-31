@@ -37,8 +37,27 @@ export function StepOperationalInsights({
   isLoading = false,
   aiSuggestions
 }: StepOperationalInsightsProps) {
-  const [currentChallenges, setCurrentChallenges] = useState<string[]>(initialData?.currentChallenges || []);
-  const [goals12Months, setGoals12Months] = useState<string[]>(initialData?.goals12Months || []);
+  // Handle backward compatibility for currentChallenges
+  const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
+    if (Array.isArray(initialData?.currentChallenges)) {
+      return initialData.currentChallenges.map((item: any) => 
+        typeof item === 'string' ? item : item.challenge || ''
+      );
+    }
+    return [];
+  });
+  
+  // Handle backward compatibility for goals12Months
+  const [goals12Months, setGoals12Months] = useState<string[]>(() => {
+    if (initialData?.goals12Months) {
+      if (Array.isArray(initialData.goals12Months)) {
+        return initialData.goals12Months;
+      } else if (typeof initialData.goals12Months === 'object' && initialData.goals12Months.transcriptGoals) {
+        return initialData.goals12Months.transcriptGoals;
+      }
+    }
+    return [];
+  });
   const [timeAllocation, setTimeAllocation] = useState({
     adminWork: initialData?.timeAllocation?.adminWork || 25,
     clientWork: initialData?.timeAllocation?.clientWork || 50,
@@ -49,48 +68,61 @@ export function StepOperationalInsights({
     totalEmployees: initialData?.teamStructure?.totalEmployees || 1,
     roles: initialData?.teamStructure?.roles || [],
     contractors: initialData?.teamStructure?.contractors || 0,
+    others: initialData?.teamStructure?.others || '',
   });
   const [busyImpact, setBusyImpact] = useState({
-    quoteResponseTimes: initialData?.busyImpact?.quoteResponseTimes || '',
-    jobUpdateFrequency: initialData?.busyImpact?.jobUpdateFrequency || '',
-    customerCommunication: initialData?.busyImpact?.customerCommunication || '',
+    quoteResponseTimes: typeof initialData?.busyImpact?.quoteResponseTimes === 'string' 
+      ? initialData.busyImpact.quoteResponseTimes 
+      : initialData?.busyImpact?.quoteResponseTimes?.current || '',
+    jobUpdateFrequency: typeof initialData?.busyImpact?.jobUpdateFrequency === 'string'
+      ? initialData.busyImpact.jobUpdateFrequency
+      : initialData?.busyImpact?.jobUpdateFrequency?.current || '',
+    customerCommunication: typeof initialData?.busyImpact?.customerCommunication === 'string'
+      ? initialData.busyImpact.customerCommunication
+      : initialData?.busyImpact?.customerCommunication?.current || '',
   });
 
   const form = useForm<OperationalInsights>({
     resolver: zodResolver(operationalInsightsSchema),
     defaultValues: {
-      currentChallenges: initialData?.currentChallenges || [],
-      busyImpact: initialData?.busyImpact || {},
-      timeAllocation: initialData?.timeAllocation || {},
-      teamStructure: initialData?.teamStructure || {},
-      goals12Months: initialData?.goals12Months || [],
+      currentChallenges: [],
+      busyImpact: {},
+      timeAllocation: {},
+      teamStructure: {},
+      goals12Months: {},
     },
   });
 
   // Watch for form changes and auto-save
   useEffect(() => {
     const formData = {
-      currentChallenges,
+      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'manual' as const })),
       busyImpact,
       timeAllocation,
       teamStructure,
-      goals12Months,
+      goals12Months: { transcriptGoals: goals12Months },
     };
     
-    const validData = operationalInsightsSchema.partial().safeParse(formData);
-    if (validData.success) {
-      onDataChange(validData.data);
-    }
+    onDataChange(formData);
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange]);
 
   // Apply AI suggestions when available
   useEffect(() => {
     if (aiSuggestions) {
       if (aiSuggestions.currentChallenges) {
-        setCurrentChallenges(aiSuggestions.currentChallenges);
+        const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
+          ? aiSuggestions.currentChallenges.map((item: any) => 
+              typeof item === 'string' ? item : item.challenge || ''
+            )
+          : [];
+        setCurrentChallenges(challengeStrings);
       }
       if (aiSuggestions.goals12Months) {
-        setGoals12Months(aiSuggestions.goals12Months);
+        if (Array.isArray(aiSuggestions.goals12Months)) {
+          setGoals12Months(aiSuggestions.goals12Months);
+        } else if (typeof aiSuggestions.goals12Months === 'object' && aiSuggestions.goals12Months.transcriptGoals) {
+          setGoals12Months(aiSuggestions.goals12Months.transcriptGoals);
+        }
       }
       if (aiSuggestions.busyImpact) {
         setBusyImpact(prev => ({ ...prev, ...aiSuggestions.busyImpact }));
@@ -127,10 +159,16 @@ export function StepOperationalInsights({
       
       // Auto-populate fields if data is available and confidence is sufficient
       if (mockAnalysis.currentChallenges?.length && mockAnalysis.confidence > 0.3) {
-        setCurrentChallenges(prev => [...new Set([...prev, ...mockAnalysis.currentChallenges])]);
+        setCurrentChallenges(prev => {
+          const combined = [...prev, ...mockAnalysis.currentChallenges];
+          return Array.from(new Set(combined));
+        });
       }
       if (mockAnalysis.goals12Months?.length && mockAnalysis.confidence > 0.3) {
-        setGoals12Months(prev => [...new Set([...prev, ...mockAnalysis.goals12Months])]);
+        setGoals12Months(prev => {
+          const combined = [...prev, ...mockAnalysis.goals12Months];
+          return Array.from(new Set(combined));
+        });
       }
     } catch (error) {
       console.error('Error fetching operational insights:', error);
@@ -336,6 +374,36 @@ export function StepOperationalInsights({
                   </div>
                 ))}
               </div>
+              
+              {/* Industry-specific goal suggestions */}
+              <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm font-medium text-blue-900 mb-3">Common business goals to consider:</p>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    'Increase revenue by 25-50%',
+                    'Improve customer satisfaction scores',
+                    'Streamline operational processes',
+                    'Expand into new market segments',
+                    'Invest in team training and development',
+                    'Implement new technology solutions',
+                    'Build stronger client relationships',
+                    'Enhance digital marketing presence'
+                  ].map((suggestion) => (
+                    <Button
+                      key={suggestion}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
+                      className="text-xs justify-start text-blue-700 border-blue-200 hover:bg-blue-100"
+                      disabled={goals12Months.includes(suggestion)}
+                    >
+                      <Plus className="w-3 h-3 mr-2" />
+                      {suggestion}
+                    </Button>
+                  ))}
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -466,6 +534,20 @@ export function StepOperationalInsights({
                 onChange={(e) => setTeamStructure(prev => ({ ...prev, contractors: parseInt(e.target.value) || 0 }))}
               />
             </div>
+
+            <div>
+              <label className="block text-sm font-medium mb-2">
+                Other Team Details
+                <span className="text-xs text-gray-500 ml-2">(roles, specializations, remote work arrangements, etc.)</span>
+              </label>
+              <Textarea 
+                placeholder="Describe key roles, specializations, remote/hybrid arrangements, or other relevant team details..."
+                value={teamStructure.others}
+                onChange={(e) => setTeamStructure(prev => ({ ...prev, others: e.target.value }))}
+                rows={3}
+                className="text-sm"
+              />
+            </div>
           </CardContent>
         </Card>
 
@@ -473,39 +555,168 @@ export function StepOperationalInsights({
           <CardHeader>
             <CardTitle className="text-lg">Busy Impact Analysis</CardTitle>
             <CardDescription>
-              How does being busy affect your business operations?
+              How does being busy affect your business operations? Select or specify custom options.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
+            {/* Quote Response Times */}
             <div>
-              <label className="block text-sm font-medium mb-2">Quote Response Times</label>
+              <label className="block text-sm font-medium mb-3">Quote Response Times</label>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {['Same day', '1-2 days', '3-5 days', '1+ weeks'].map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    variant={busyImpact.quoteResponseTimes === option ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setBusyImpact(prev => ({ ...prev, quoteResponseTimes: option }))}
+                    className="text-xs"
+                  >
+                    {option}
+                  </Button>
+                ))}
+              </div>
               <Input 
-                placeholder="e.g., 2-3 days, Same day, Within hours"
+                placeholder="Or specify custom response time..."
                 value={busyImpact.quoteResponseTimes}
                 onChange={(e) => setBusyImpact(prev => ({ ...prev, quoteResponseTimes: e.target.value }))}
+                className="text-sm"
               />
             </div>
 
+            {/* Job Update Frequency */}
             <div>
-              <label className="block text-sm font-medium mb-2">Job Update Frequency</label>
+              <label className="block text-sm font-medium mb-3">Job Update Frequency</label>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {['Daily updates', 'Weekly updates', 'At milestones', 'When complete'].map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    variant={busyImpact.jobUpdateFrequency === option ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setBusyImpact(prev => ({ ...prev, jobUpdateFrequency: option }))}
+                    className="text-xs"
+                  >
+                    {option}
+                  </Button>
+                ))}
+              </div>
               <Input 
-                placeholder="e.g., Daily, Weekly, When complete"
+                placeholder="Or specify custom update frequency..."
                 value={busyImpact.jobUpdateFrequency}
                 onChange={(e) => setBusyImpact(prev => ({ ...prev, jobUpdateFrequency: e.target.value }))}
+                className="text-sm"
               />
             </div>
 
+            {/* Customer Communication Quality */}
             <div>
-              <label className="block text-sm font-medium mb-2">Customer Communication Quality</label>
+              <label className="block text-sm font-medium mb-3">Customer Communication Quality</label>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                {['Excellent', 'Good', 'Fair', 'Needs improvement'].map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    variant={busyImpact.customerCommunication === option ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setBusyImpact(prev => ({ ...prev, customerCommunication: option }))}
+                    className="text-xs"
+                  >
+                    {option}
+                  </Button>
+                ))}
+              </div>
               <Input 
-                placeholder="e.g., Excellent, Good, Needs improvement"
+                placeholder="Or specify custom communication approach..."
                 value={busyImpact.customerCommunication}
                 onChange={(e) => setBusyImpact(prev => ({ ...prev, customerCommunication: e.target.value }))}
+                className="text-sm"
               />
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* AI Integration Section */}
+      <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-purple-600" />
+            AI-Enhanced Analysis
+          </CardTitle>
+          <CardDescription>
+            Leverage AI to extract insights from your meeting transcripts and business data
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {operationalAnalysis && (
+              <div className="p-4 bg-white rounded-lg border border-purple-200">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium text-purple-900">AI Analysis Results</h4>
+                  <Badge variant="secondary" className="text-xs">
+                    {Math.round(operationalAnalysis.confidence * 100)}% confidence
+                  </Badge>
+                </div>
+                <p className="text-sm text-gray-600 mb-3">
+                  Analysis extracted from meeting transcript and business context
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs font-medium text-gray-700 mb-1">Challenges Found:</p>
+                    <p className="text-xs text-gray-600">{operationalAnalysis.currentChallenges?.length || 0} challenges identified</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-gray-700 mb-1">Goals Found:</p>
+                    <p className="text-xs text-gray-600">{operationalAnalysis.goals12Months?.length || 0} goals identified</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div className="flex gap-2">
+              <Button 
+                type="button"
+                variant="outline" 
+                onClick={handleAiAnalyze}
+                disabled={isLoading}
+                className="flex-1"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Analyzing with AI...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Run AI Analysis
+                  </>
+                )}
+              </Button>
+              
+              {meetingId && (
+                <Button 
+                  type="button"
+                  variant="outline" 
+                  onClick={fetchOperationalInsights}
+                  disabled={isLoading}
+                  className="flex-1"
+                >
+                  <Target className="w-4 h-4 mr-2" />
+                  Auto-populate from Transcript
+                </Button>
+              )}
+            </div>
+            
+            <div className="text-xs text-gray-500 space-y-1">
+              <p>• AI analysis uses advanced prompts to extract operational insights</p>
+              <p>• Integrates with Sales Analysis Modal data for comprehensive context</p>
+              <p>• Provides industry-specific benchmarks and recommendations</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Navigation */}
       <div className="flex justify-between pt-6 border-t">
