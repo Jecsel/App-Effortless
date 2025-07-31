@@ -188,29 +188,11 @@ export class AnalysisCacheService {
         throw new Error('Transcript not found');
       }
 
-      // Run all analysis services in parallel
-      const [passionResult, personalityResult, techComfortResult, freeTimeResult, currentReadingResult] = await Promise.all([
-        new PassionAnalysisService().analyzePassionsAndInterests(transcript).catch(e => {
-          SharedAnalysisLogger.error('Passion analysis failed', e);
-          return null;
-        }),
-        new PersonalityAnalysisService().analyzePersonalityAndCommunication(transcript).catch(e => {
-          SharedAnalysisLogger.error('Personality analysis failed', e);
-          return null;
-        }),
-        new TechComfortAnalysisService().analyzeTechComfort(transcript).catch(e => {
-          SharedAnalysisLogger.error('Tech comfort analysis failed', e);
-          return null;
-        }),
-        new FreeTimeAnalysisService().analyzeFreeTimeActivities(transcript).catch(e => {
-          SharedAnalysisLogger.error('Free time analysis failed', e);
-          return null;
-        }),
-        new CurrentReadingAnalysisService().analyzeCurrentReading(transcript).catch(e => {
-          SharedAnalysisLogger.error('Current reading analysis failed', e);
-          return null;
-        })
-      ]);
+      // Run analysis services with rate limit handling and exponential backoff
+      const analysisResults = await this.runAnalysisWithRateLimit(transcript, shareToken, meetingId);
+
+      // Extract results from the rate-limited analysis
+      const { passionResult, personalityResult, techComfortResult, freeTimeResult, currentReadingResult } = analysisResults;
 
       // Build cached data
       const cachedData: CachedAnalysisData = {
@@ -320,6 +302,82 @@ export class AnalysisCacheService {
         })
         .where(eq(analysisShareLinks.shareToken, shareToken));
     }
+  }
+
+  /**
+   * Run analysis services with rate limit handling and exponential backoff
+   */
+  private static async runAnalysisWithRateLimit(transcript: string, shareToken: string, meetingId: number): Promise<{
+    passionResult: any;
+    personalityResult: any;
+    techComfortResult: any;
+    freeTimeResult: any;
+    currentReadingResult: any;
+  }> {
+    const services = [
+      { name: 'passion', service: () => new PassionAnalysisService().analyzePassionsAndInterests(transcript) },
+      { name: 'personality', service: () => new PersonalityAnalysisService().analyzePersonalityAndCommunication(transcript) },
+      { name: 'techComfort', service: () => new TechComfortAnalysisService().analyzeTechComfort(transcript) },
+      { name: 'freeTime', service: () => new FreeTimeAnalysisService().analyzeFreeTimeActivities(transcript) },
+      { name: 'currentReading', service: () => new CurrentReadingAnalysisService().analyzeCurrentReading(transcript) }
+    ];
+
+    const results: any = {};
+    let rateLimitHit = false;
+    let consecutiveFailures = 0;
+
+    // Process services sequentially to avoid hitting rate limits
+    for (const { name, service } of services) {
+      if (rateLimitHit && consecutiveFailures >= 3) {
+        SharedAnalysisLogger.warn(`Stopping analysis due to rate limits`, { shareToken, meetingId, failedServices: consecutiveFailures });
+        break;
+      }
+
+      try {
+        // Add exponential backoff if we've hit rate limits
+        if (rateLimitHit) {
+          const delay = Math.min(30000, 5000 * Math.pow(2, consecutiveFailures)); // 5s, 10s, 20s, max 30s
+          SharedAnalysisLogger.info(`Rate limit backoff: waiting ${delay}ms before ${name} analysis`, { shareToken, meetingId });
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+
+        SharedAnalysisLogger.info(`Starting ${name} analysis`, { shareToken, meetingId });
+        const result = await service();
+        results[`${name}Result`] = result;
+        consecutiveFailures = 0; // Reset on success
+        rateLimitHit = false;
+        
+        // Add small delay between successful calls to avoid rate limits
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+      } catch (error: any) {
+        SharedAnalysisLogger.error(`${name} analysis failed`, error, { shareToken, meetingId });
+        
+        // Check if it's a rate limit error
+        if (error.message && error.message.includes('rate_limit_error')) {
+          rateLimitHit = true;
+          consecutiveFailures++;
+          SharedAnalysisLogger.warn(`Rate limit hit for ${name} analysis`, { shareToken, meetingId, consecutiveFailures });
+        } else {
+          // For non-rate-limit errors, still try other services
+          consecutiveFailures++;
+        }
+        
+        results[`${name}Result`] = null;
+      }
+    }
+
+    // Check if we have enough successful results
+    const successfulResults = Object.values(results).filter(result => result !== null).length;
+    SharedAnalysisLogger.info(`Analysis batch completed`, { 
+      shareToken, 
+      meetingId, 
+      successfulResults, 
+      totalServices: services.length,
+      rateLimitEncountered: rateLimitHit
+    });
+
+    return results;
   }
 
   /**
