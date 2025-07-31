@@ -63,6 +63,7 @@ function MeetingDebugPage() {
   const [selectedTestResult, setSelectedTestResult] = useState<DebugTestResult | null>(null);
   const [selectedAnalysisDetails, setSelectedAnalysisDetails] = useState<AnalysisDetailsResult | null>(null);
   const [expandedPrompts, setExpandedPrompts] = useState<Set<string>>(new Set());
+  const [expandedOutputs, setExpandedOutputs] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -227,6 +228,16 @@ function MeetingDebugPage() {
       newExpanded.add(fieldName);
     }
     setExpandedPrompts(newExpanded);
+  };
+
+  const toggleOutputExpansion = (fieldName: string) => {
+    const newExpanded = new Set(expandedOutputs);
+    if (newExpanded.has(fieldName)) {
+      newExpanded.delete(fieldName);
+    } else {
+      newExpanded.add(fieldName);
+    }
+    setExpandedOutputs(newExpanded);
   };
 
   const handleTestBatchMeetings = () => {
@@ -607,33 +618,48 @@ function MeetingDebugPage() {
                           {field.hasOutput ? 'Has Output' : 'No Output'}
                         </Badge>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => togglePromptExpansion(field.field)}
-                      >
-                        {expandedPrompts.has(field.field) ? 'Hide Details' : 'Show Details'}
-                      </Button>
+                      <div className="flex space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => togglePromptExpansion(field.field)}
+                        >
+                          {expandedPrompts.has(field.field) ? 'Hide Details' : 'Show Details'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => toggleOutputExpansion(field.field)}
+                          disabled={!field.hasOutput}
+                        >
+                          {expandedOutputs.has(field.field) ? 'Hide Output' : 'Show Output'}
+                        </Button>
+                      </div>
                     </div>
                     <p className="text-sm text-gray-600 mt-2">{field.description}</p>
                   </div>
 
-                  {/* Expandable Content */}
+                  {/* Expandable Content for Details (Prompt) */}
                   {expandedPrompts.has(field.field) && (
-                    <div className="p-4 space-y-4">
+                    <div className="p-4 border-t bg-blue-50">
                       {/* AI Prompt */}
                       <div>
                         <h6 className="font-medium text-sm mb-2">AI Prompt</h6>
-                        <div className="bg-blue-50 p-3 rounded border text-sm font-mono whitespace-pre-wrap max-h-64 overflow-y-auto">
+                        <div className="bg-white p-3 rounded border text-sm font-mono whitespace-pre-wrap max-h-64 overflow-y-auto">
                           {field.prompt}
                         </div>
                       </div>
+                    </div>
+                  )}
 
-                      {/* Output */}
+                  {/* Expandable Content for Output */}
+                  {expandedOutputs.has(field.field) && (
+                    <div className="p-4 border-t bg-green-50">
+                      {/* AI Output */}
                       <div>
                         <h6 className="font-medium text-sm mb-2">AI Output</h6>
                         {field.hasOutput ? (
-                          <div className="bg-green-50 p-3 rounded border">
+                          <div className="bg-white p-3 rounded border">
                             <div className="space-y-2">
                               <div>
                                 <span className="font-medium text-sm">Analysis:</span>
@@ -650,7 +676,7 @@ function MeetingDebugPage() {
                                   <span className="font-medium text-sm">Source Quotes:</span>
                                   <div className="mt-1 space-y-1">
                                     {field.output.sourceQuotes.slice(0, 3).map((quote: any, idx: number) => (
-                                      <div key={idx} className="text-xs bg-white p-2 rounded border">
+                                      <div key={idx} className="text-xs bg-gray-50 p-2 rounded border">
                                         <p className="italic">"{quote.quote}"</p>
                                         <p className="text-gray-600 mt-1">- {quote.speaker} ({quote.reason})</p>
                                       </div>
