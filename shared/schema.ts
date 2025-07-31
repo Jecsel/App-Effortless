@@ -72,7 +72,7 @@ export const transcripts = pgTable("transcripts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Magic links for sharing analysis
+// Magic links for sharing analysis with caching support
 export const analysisShareLinks = pgTable("analysis_share_links", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -83,6 +83,22 @@ export const analysisShareLinks = pgTable("analysis_share_links", {
   isAccepted: boolean("is_accepted").default(false),
   acceptedAt: timestamp("accepted_at"),
   createdAt: timestamp("created_at").defaultNow(),
+  
+  // Analysis caching fields
+  analysisStatus: text("analysis_status").default("pending"), // 'pending', 'processing', 'complete', 'failed'
+  analysisStartedAt: timestamp("analysis_started_at"),
+  analysisCompletedAt: timestamp("analysis_completed_at"),
+  cachedAnalysisData: json("cached_analysis_data").$type<{
+    passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+    personality?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+    techComfort?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+    freeTime?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+    currentReading?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+    analysisVersion?: string;
+    processedAt?: string;
+  }>(),
+  analysisVersion: text("analysis_version").default("v3.3.2"), // Track analysis algorithm versions
+  cacheUpdatedAt: timestamp("cache_updated_at"),
 });
 
 // Analysis feedback for improving future analyses

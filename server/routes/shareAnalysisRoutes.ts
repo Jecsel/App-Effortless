@@ -3,6 +3,7 @@ import { db } from '../db';
 import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts } from '../../shared/schema';
 import { eq, and, gt, desc } from 'drizzle-orm';
 import crypto from 'crypto';
+import { AnalysisCacheService } from '../services/analysisCacheService';
 
 const router = Router();
 
@@ -71,7 +72,7 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
   }
 });
 
-// Get analysis by share token (public endpoint)
+// Get analysis by share token (public endpoint) with caching
 router.get('/share/:token', async (req, res) => {
   try {
     const { token } = req.params;
@@ -84,6 +85,9 @@ router.get('/share/:token', async (req, res) => {
       accessCount: analysisShareLinks.accessCount,
       isAccepted: analysisShareLinks.isAccepted,
       acceptedAt: analysisShareLinks.acceptedAt,
+      analysisStatus: analysisShareLinks.analysisStatus,
+      cachedAnalysisData: analysisShareLinks.cachedAnalysisData,
+      analysisStartedAt: analysisShareLinks.analysisStartedAt,
       meeting: {
         id: meetings.id,
         title: meetings.title,
@@ -121,18 +125,14 @@ router.get('/share/:token', async (req, res) => {
       });
     }
 
-    // Get the analysis data
+    // Get cached analysis using new caching service
+    const cacheResult = await AnalysisCacheService.getAnalysisForShare(token, link.meetingId);
+
+    // Get the traditional sales analysis data (for backward compatibility)
     const analysis = await db.select()
       .from(salesAnalyses)
       .where(eq(salesAnalyses.meetingId, link.meetingId))
       .limit(1);
-
-    if (analysis.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Analysis not found'
-      });
-    }
 
     // Get GHL contact data for pre-filling contact form
     const ghlContactData = await getGHLContactForMeeting(link.meetingId);
@@ -145,16 +145,27 @@ router.get('/share/:token', async (req, res) => {
       })
       .where(eq(analysisShareLinks.id, link.id));
 
-    res.json({
+    // Build response based on cache status
+    const response: any = {
       success: true,
       meeting: link.meeting,
-      analysis: analysis[0],
+      analysis: analysis.length > 0 ? analysis[0] : null,
       ghlContact: ghlContactData,
       accessCount: (link.accessCount || 0) + 1,
       expiresAt: link.expiresAt,
       isAccepted: link.isAccepted,
-      acceptedAt: link.acceptedAt
-    });
+      acceptedAt: link.acceptedAt,
+      
+      // Cache-specific fields
+      cacheStatus: cacheResult.status,
+      cachedAnalysis: cacheResult.data || null,
+      isStale: cacheResult.isStale || false,
+      processingStartedAt: cacheResult.processingStartedAt || link.analysisStartedAt
+    };
+
+    console.log(`Share analysis accessed: ${token} - Cache status: ${cacheResult.status}`);
+
+    res.json(response);
   } catch (error) {
     console.error('Error accessing shared analysis:', error);
     res.status(500).json({
@@ -238,6 +249,66 @@ router.delete('/meetings/:meetingId/share', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to revoke share link'
+    });
+  }
+});
+
+// Get cache status for a share token
+router.get('/share/:token/cache-status', async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    const cacheResult = await AnalysisCacheService.getAnalysisForShare(token); // meetingId will be looked up in service
+    
+    res.json({
+      success: true,
+      cacheStatus: cacheResult.status,
+      data: cacheResult.data,
+      isStale: cacheResult.isStale,
+      processingStartedAt: cacheResult.processingStartedAt
+    });
+  } catch (error) {
+    console.error('Error getting cache status:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get cache status'
+    });
+  }
+});
+
+// Get overall cache statistics (admin endpoint)
+router.get('/cache/stats', async (req, res) => {
+  try {
+    const stats = await AnalysisCacheService.getCacheStats();
+    res.json({
+      success: true,
+      stats
+    });
+  } catch (error) {
+    console.error('Error getting cache stats:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get cache statistics'
+    });
+  }
+});
+
+// Invalidate cache for a meeting (admin endpoint)
+router.delete('/meetings/:meetingId/cache', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    await AnalysisCacheService.invalidateMeetingCache(meetingId);
+    
+    res.json({
+      success: true,
+      message: 'Cache invalidated successfully'
+    });
+  } catch (error) {
+    console.error('Error invalidating cache:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to invalidate cache'
     });
   }
 });

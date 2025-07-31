@@ -1,0 +1,367 @@
+import { db } from '../db';
+import { analysisShareLinks, transcripts, meetings } from '../../shared/schema';
+import { eq, and, isNull, lt } from 'drizzle-orm';
+import { SharedAnalysisLogger } from '../utils/logger';
+import { PassionAnalysisService } from './passionAnalysisService';
+import { PersonalityAnalysisService } from './personalityAnalysisService';
+import { TechComfortAnalysisService } from './techComfortAnalysisService';
+import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
+import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
+
+export interface CachedAnalysisData {
+  passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  personality?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  techComfort?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  freeTime?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  currentReading?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  analysisVersion?: string;
+  processedAt?: string;
+}
+
+export interface AnalysisCacheResult {
+  status: 'cache_hit' | 'cache_miss' | 'processing' | 'failed';
+  data?: CachedAnalysisData;
+  isStale?: boolean;
+  processingStartedAt?: Date;
+}
+
+export class AnalysisCacheService {
+  private static readonly CACHE_FRESH_HOURS = 24;
+  private static readonly CURRENT_VERSION = 'v3.3.2';
+
+  /**
+   * Check if analysis is cached and return results or initiate processing
+   */
+  static async getAnalysisForShare(shareToken: string, meetingId?: number): Promise<AnalysisCacheResult> {
+    try {
+      SharedAnalysisLogger.info('Checking analysis cache', { shareToken, meetingId });
+
+      // Get the share link with cache data
+      const shareLink = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.shareToken, shareToken))
+        .limit(1);
+
+      if (shareLink.length === 0) {
+        throw new Error('Share link not found');
+      }
+
+      const link = shareLink[0];
+      const actualMeetingId = meetingId || link.meetingId;
+
+      // Check cache status
+      switch (link.analysisStatus) {
+        case 'complete':
+          return this.handleCompleteCache(link);
+        
+        case 'processing':
+          return this.handleProcessingCache(link);
+        
+        case 'failed':
+          // Retry failed analysis
+          await this.initiateAnalysis(shareToken, actualMeetingId);
+          return { status: 'processing', processingStartedAt: new Date() };
+        
+        case 'pending':
+        default:
+          // Start analysis for the first time
+          await this.initiateAnalysis(shareToken, actualMeetingId);
+          return { status: 'processing', processingStartedAt: new Date() };
+      }
+
+    } catch (error) {
+      SharedAnalysisLogger.error('Error checking analysis cache', error, { shareToken, meetingId });
+      return { status: 'failed' };
+    }
+  }
+
+  /**
+   * Handle cache hit scenario
+   */
+  private static handleCompleteCache(link: any): AnalysisCacheResult {
+    const cacheAge = link.cacheUpdatedAt ? 
+      (Date.now() - new Date(link.cacheUpdatedAt).getTime()) / (1000 * 60 * 60) : 
+      Infinity;
+
+    const isStale = cacheAge > this.CACHE_FRESH_HOURS || 
+                   link.analysisVersion !== this.CURRENT_VERSION;
+
+    SharedAnalysisLogger.info('Cache hit', { 
+      shareToken: link.shareToken,
+      isStale,
+      cacheAge: `${cacheAge.toFixed(1)}h`,
+      version: link.analysisVersion
+    });
+
+    // If stale, trigger background refresh
+    if (isStale) {
+      this.initiateBackgroundRefresh(link.shareToken, link.meetingId);
+    }
+
+    return {
+      status: 'cache_hit',
+      data: link.cachedAnalysisData,
+      isStale
+    };
+  }
+
+  /**
+   * Handle currently processing cache
+   */
+  private static handleProcessingCache(link: any): AnalysisCacheResult {
+    // Check if processing has been stuck for too long (>5 minutes)
+    const processingAge = link.analysisStartedAt ? 
+      (Date.now() - new Date(link.analysisStartedAt).getTime()) / (1000 * 60) : 
+      0;
+
+    if (processingAge > 5) {
+      SharedAnalysisLogger.warn('Analysis processing timeout, restarting', { 
+        shareToken: link.shareToken,
+        processingAge: `${processingAge.toFixed(1)}min`
+      });
+      
+      // Restart processing
+      this.initiateAnalysis(link.shareToken, link.meetingId);
+    }
+
+    return {
+      status: 'processing',
+      processingStartedAt: link.analysisStartedAt
+    };
+  }
+
+  /**
+   * Start AI analysis process
+   */
+  private static async initiateAnalysis(shareToken: string, meetingId: number): Promise<void> {
+    try {
+      SharedAnalysisLogger.info('Starting AI analysis', { shareToken, meetingId });
+
+      // Mark as processing
+      await db.update(analysisShareLinks)
+        .set({
+          analysisStatus: 'processing',
+          analysisStartedAt: new Date()
+        })
+        .where(eq(analysisShareLinks.shareToken, shareToken));
+
+      // Run analysis in background (don't await)
+      this.performAnalysis(shareToken, meetingId).catch(error => {
+        SharedAnalysisLogger.error('Background analysis failed', error, { shareToken, meetingId });
+      });
+
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to initiate analysis', error, { shareToken, meetingId });
+      
+      // Mark as failed
+      await db.update(analysisShareLinks)
+        .set({ analysisStatus: 'failed' })
+        .where(eq(analysisShareLinks.shareToken, shareToken));
+    }
+  }
+
+  /**
+   * Trigger background refresh for stale cache
+   */
+  private static async initiateBackgroundRefresh(shareToken: string, meetingId: number): Promise<void> {
+    SharedAnalysisLogger.info('Triggering background cache refresh', { shareToken, meetingId });
+    
+    // Run refresh in background without blocking current request
+    setTimeout(() => {
+      this.performAnalysis(shareToken, meetingId).catch(error => {
+        SharedAnalysisLogger.error('Background refresh failed', error, { shareToken, meetingId });
+      });
+    }, 1000);
+  }
+
+  /**
+   * Perform the actual AI analysis
+   */
+  private static async performAnalysis(shareToken: string, meetingId: number): Promise<void> {
+    try {
+      SharedAnalysisLogger.info('Performing AI analysis', { shareToken, meetingId });
+
+      // Get transcript
+      const transcript = await this.getTranscriptText(meetingId);
+      if (!transcript) {
+        throw new Error('Transcript not found');
+      }
+
+      // Run all analysis services in parallel
+      const [passionResult, personalityResult, techComfortResult, freeTimeResult, currentReadingResult] = await Promise.all([
+        new PassionAnalysisService().analyzePassionsAndInterests(transcript).catch(e => {
+          SharedAnalysisLogger.error('Passion analysis failed', e);
+          return null;
+        }),
+        new PersonalityAnalysisService().analyzePersonalityAndCommunication(transcript).catch(e => {
+          SharedAnalysisLogger.error('Personality analysis failed', e);
+          return null;
+        }),
+        new TechComfortAnalysisService().analyzeTechComfort(transcript).catch(e => {
+          SharedAnalysisLogger.error('Tech comfort analysis failed', e);
+          return null;
+        }),
+        new FreeTimeAnalysisService().analyzeFreeTimeActivities(transcript).catch(e => {
+          SharedAnalysisLogger.error('Free time analysis failed', e);
+          return null;
+        }),
+        new CurrentReadingAnalysisService().analyzeCurrentReading(transcript).catch(e => {
+          SharedAnalysisLogger.error('Current reading analysis failed', e);
+          return null;
+        })
+      ]);
+
+      // Build cached data
+      const cachedData: CachedAnalysisData = {
+        analysisVersion: this.CURRENT_VERSION,
+        processedAt: new Date().toISOString()
+      };
+
+      if (passionResult) {
+        cachedData.passions = {
+          value: passionResult.passions,
+          confidence: passionResult.confidence,
+          sourceQuotes: passionResult.sourceQuotes,
+          summary: passionResult.summary
+        };
+      }
+
+      if (personalityResult) {
+        cachedData.personality = {
+          value: personalityResult.personality,
+          confidence: personalityResult.confidence,
+          sourceQuotes: personalityResult.sourceQuotes,
+          summary: personalityResult.summary
+        };
+      }
+
+      if (techComfortResult) {
+        cachedData.techComfort = {
+          value: techComfortResult.techComfortLevel,
+          confidence: techComfortResult.confidence,
+          sourceQuotes: techComfortResult.sourceQuotes,
+          summary: techComfortResult.summary
+        };
+      }
+
+      if (freeTimeResult) {
+        cachedData.freeTime = {
+          value: freeTimeResult.freeTimeActivities,
+          confidence: freeTimeResult.confidence,
+          sourceQuotes: freeTimeResult.sourceQuotes,
+          summary: freeTimeResult.summary
+        };
+      }
+
+      if (currentReadingResult) {
+        cachedData.currentReading = {
+          value: currentReadingResult.currentReading,
+          confidence: currentReadingResult.confidence,
+          sourceQuotes: currentReadingResult.sourceQuotes,
+          summary: currentReadingResult.summary
+        };
+      }
+
+      // Save to cache
+      await db.update(analysisShareLinks)
+        .set({
+          analysisStatus: 'complete',
+          analysisCompletedAt: new Date(),
+          cachedAnalysisData: cachedData,
+          analysisVersion: this.CURRENT_VERSION,
+          cacheUpdatedAt: new Date()
+        })
+        .where(eq(analysisShareLinks.shareToken, shareToken));
+
+      SharedAnalysisLogger.info('AI analysis completed and cached', { 
+        shareToken, 
+        meetingId,
+        fieldsAnalyzed: Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt').length
+      });
+
+    } catch (error) {
+      SharedAnalysisLogger.error('AI analysis failed', error, { shareToken, meetingId });
+      
+      // Mark as failed
+      await db.update(analysisShareLinks)
+        .set({ 
+          analysisStatus: 'failed',
+          analysisCompletedAt: new Date()
+        })
+        .where(eq(analysisShareLinks.shareToken, shareToken));
+    }
+  }
+
+  /**
+   * Get transcript text for analysis
+   */
+  private static async getTranscriptText(meetingId: number): Promise<string | null> {
+    try {
+      const transcript = await db
+        .select()
+        .from(transcripts)
+        .where(eq(transcripts.meetingId, meetingId))
+        .limit(1);
+
+      return transcript.length > 0 ? transcript[0].rawText : null;
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to get transcript', error, { meetingId });
+      return null;
+    }
+  }
+
+  /**
+   * Invalidate cache for a meeting (when transcript changes)
+   */
+  static async invalidateMeetingCache(meetingId: number): Promise<void> {
+    try {
+      await db.update(analysisShareLinks)
+        .set({
+          analysisStatus: 'pending',
+          cachedAnalysisData: null,
+          analysisStartedAt: null,
+          analysisCompletedAt: null,
+          cacheUpdatedAt: null
+        })
+        .where(eq(analysisShareLinks.meetingId, meetingId));
+
+      SharedAnalysisLogger.info('Cache invalidated for meeting', { meetingId });
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to invalidate cache', error, { meetingId });
+    }
+  }
+
+  /**
+   * Get cache statistics
+   */
+  static async getCacheStats(): Promise<{
+    total: number;
+    pending: number;
+    processing: number;
+    complete: number;
+    failed: number;
+    stale: number;
+  }> {
+    try {
+      const links = await db.select().from(analysisShareLinks);
+      
+      const staleThreshold = new Date(Date.now() - this.CACHE_FRESH_HOURS * 60 * 60 * 1000);
+      
+      return {
+        total: links.length,
+        pending: links.filter(l => l.analysisStatus === 'pending').length,
+        processing: links.filter(l => l.analysisStatus === 'processing').length,
+        complete: links.filter(l => l.analysisStatus === 'complete').length,
+        failed: links.filter(l => l.analysisStatus === 'failed').length,
+        stale: links.filter(l => 
+          l.analysisStatus === 'complete' && 
+          (!l.cacheUpdatedAt || l.cacheUpdatedAt < staleThreshold || l.analysisVersion !== this.CURRENT_VERSION)
+        ).length
+      };
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to get cache stats', error);
+      return { total: 0, pending: 0, processing: 0, complete: 0, failed: 0, stale: 0 };
+    }
+  }
+}

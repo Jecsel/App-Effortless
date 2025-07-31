@@ -44,6 +44,9 @@ export default function Header() {
               <Link href="/sync-management" className={`${isActive('/sync-management') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Sync Management
               </Link>
+              <Link href="/cache-management" className={`${isActive('/cache-management') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
+                Cache Management
+              </Link>
               <Link href="/analytics" className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
                 Analytics
               </Link>
