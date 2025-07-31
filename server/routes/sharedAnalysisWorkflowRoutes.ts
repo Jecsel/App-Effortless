@@ -287,9 +287,26 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
       .limit(1);
 
-    // Fetch Sales Analysis data for steps 3 and 4
-    let salesAnalysisData;
-    if (step === 3 || step === 4) {
+    let analysisResult;
+    
+    // Perform AI analysis based on step
+    if (step === 1) {
+      analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+    } else if (step === 2) {
+      const personalProfile = submission.length > 0 ? {
+        fullName: submission[0].fullName || undefined,
+        email: submission[0].email || undefined,
+        mobile: submission[0].mobile || undefined,
+        passions: submission[0].passions || undefined,
+        personality: submission[0].personality || undefined,
+        techComfortLevel: submission[0].techComfortLevel as any,
+        freeTimeActivities: submission[0].freeTimeActivities || undefined,
+        currentReading: submission[0].currentReading || undefined,
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
+    } else if (step === 3) {
+      // Fetch Sales Analysis data for the meeting
+      let salesAnalysisData;
       try {
         const salesAnalysisRecords = await db
           .select()
@@ -310,26 +327,6 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       } catch (error) {
         console.warn('Could not fetch Sales Analysis data:', error);
       }
-    }
-
-    let analysisResult;
-    
-    // Perform AI analysis based on step
-    if (step === 1) {
-      analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
-    } else if (step === 2) {
-      const personalProfile = submission.length > 0 ? {
-        fullName: submission[0].fullName || undefined,
-        email: submission[0].email || undefined,
-        mobile: submission[0].mobile || undefined,
-        passions: submission[0].passions || undefined,
-        personality: submission[0].personality || undefined,
-        techComfortLevel: submission[0].techComfortLevel as any,
-        freeTimeActivities: submission[0].freeTimeActivities || undefined,
-        currentReading: submission[0].currentReading || undefined,
-      } : undefined;
-      analysisResult = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
-    } else if (step === 3) {
 
       const previousData = submission.length > 0 ? {
         personalProfile: {
@@ -353,7 +350,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           fullName: submission[0].fullName || undefined,
           passions: submission[0].passions || undefined,
           personality: submission[0].personality || undefined,
-          techComfortLevel: (submission[0].techComfortLevel as 'beginner' | 'intermediate' | 'advanced' | 'expert') || undefined,
+          techComfortLevel: submission[0].techComfortLevel || undefined,
         },
         businessCore: {
           industryType: submission[0].industryType || undefined,
@@ -408,8 +405,8 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              coreObjectives: analysisResult.data?.coreObjectives || [],
-              keyTasks: analysisResult.data?.keyTasks || [],
+              coreObjectives: analysisResult.data.coreObjectives,
+              keyTasks: analysisResult.data.keyTasks,
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
             })

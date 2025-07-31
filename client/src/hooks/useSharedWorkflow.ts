@@ -71,7 +71,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
-  // Get workflow state with deduplication
+  // Get workflow state
   const { data: workflowState, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
@@ -81,14 +81,9 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       // Extract workflowState from the response structure
       return response.workflowState || response;
     },
-    enabled: isInitialized && (shareToken || meetingId),
-    staleTime: 2 * 60 * 1000, // 2 minutes
-    gcTime: 5 * 60 * 1000, // 5 minutes
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: 1,
-    networkMode: 'online',
+    enabled: isInitialized,
+    staleTime: 30000, // 30 seconds
+    retry: 3,
   });
 
   // Transition to step
@@ -172,37 +167,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
-  // Get step data with singleton pattern
+  // Get step data
   const getStepData = useCallback(async (stepNumber: number) => {
-    if (!shareToken) return null;
-    
-    // Create unique request key to prevent duplicate requests
-    const requestKey = `${shareToken}-step-${stepNumber}`;
-    
-    // Check if request is already in flight
-    if (window.activeStepDataRequests?.has(requestKey)) {
-      console.log(`⏳ Step ${stepNumber} data request already in progress, skipping duplicate`);
-      return null;
-    }
-    
-    // Initialize tracking if needed
-    if (!window.activeStepDataRequests) {
-      window.activeStepDataRequests = new Set();
-    }
-    
-    // Mark request as active
-    window.activeStepDataRequests.add(requestKey);
-    
     try {
-      console.log(`📡 Fetching step ${stepNumber} data (key: ${requestKey})`);
       const data = await apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/data`);
       return data.stepData;
     } catch (error) {
       console.error(`Failed to get step ${stepNumber} data:`, error);
       return null;
-    } finally {
-      // Always clean up tracking
-      window.activeStepDataRequests.delete(requestKey);
     }
   }, [shareToken]);
 
@@ -211,22 +183,20 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
 
   const autosaveStepData = useCallback((stepNumber: number, data: any) => {
     // Clear existing timeout for this step
-    setAutosaveTimeouts(prev => {
-      if (prev[stepNumber]) {
-        clearTimeout(prev[stepNumber]);
-      }
-      
-      // Set new timeout for autosave
-      const timeout = setTimeout(() => {
-        autosaveMutation.mutate({ stepNumber, data });
-      }, 1000); // 1 second debounce
+    if (autosaveTimeouts[stepNumber]) {
+      clearTimeout(autosaveTimeouts[stepNumber]);
+    }
 
-      return {
-        ...prev,
-        [stepNumber]: timeout
-      };
-    });
-  }, [autosaveMutation]);
+    // Set new timeout for autosave
+    const timeout = setTimeout(() => {
+      autosaveMutation.mutate({ stepNumber, data });
+    }, 1000); // 1 second debounce
+
+    setAutosaveTimeouts(prev => ({
+      ...prev,
+      [stepNumber]: timeout
+    }));
+  }, [autosaveMutation, autosaveTimeouts]);
 
   // Update workflow data
   const updateStepData = useCallback((stepNumber: number, data: any) => {

@@ -1,4 +1,5 @@
-// Fixed shared analysis page with proper workflow management
+// Complete 5-step shared analysis workflow implementation
+// Updated shared analysis page with comprehensive 5-step workflow system
 import { useParams } from 'wouter';
 import { SharedAnalysisWorkflow } from '@/components/shared-analysis/SharedAnalysisWorkflow';
 

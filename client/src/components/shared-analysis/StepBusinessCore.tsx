@@ -65,17 +65,15 @@ export function StepBusinessCore({
     },
   });
 
-  // DISABLED: Direct API calls causing infinite loop
   // Fetch step data and metadata on mount
   useEffect(() => {
-    console.log('⏸️  Step 2 direct API fetch disabled to prevent infinite loop');
-    // const fetchStepData = async () => {
-    //   try {
-    //     const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
-    //       method: 'GET'
-    //     });
+    const fetchStepData = async () => {
+      try {
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+          method: 'GET'
+        });
         
-    //     console.log('📋 Step 2 data response:', response);
+        console.log('📋 Step 2 data response:', response);
         
         if (response.stepData) {
           const stepData = response.stepData;

@@ -20,8 +20,6 @@ interface SharedAnalysisWorkflowProps {
 
 export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
-  const [isLoadingStepData, setIsLoadingStepData] = useState<boolean>(false);
-  const [lastLoadedStep, setLastLoadedStep] = useState<number | null>(null);
   
   // Debug logging
   console.log('🔍 SharedAnalysisWorkflow rendering with:', { shareToken, meetingId });
@@ -60,27 +58,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     error: error?.message
   });
 
-  // Load step data when step changes with proper deduplication
+  // Load step data when step changes
   useEffect(() => {
-    if (workflowState?.currentStep && 
-        isInitialized && 
-        !isLoadingStepData && 
-        lastLoadedStep !== workflowState.currentStep) {
-      
-      console.log(`🔄 Loading step ${workflowState.currentStep} data`);
-      
-      setIsLoadingStepData(true);
+    if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
-        try {
-          const data = await getStepData(workflowState.currentStep);
-          if (data) {
-            setCurrentStepData(data);
-            setLastLoadedStep(workflowState.currentStep);
-          }
-        } catch (error) {
-          console.error('Failed to load step data:', error);
-        } finally {
-          setIsLoadingStepData(false);
+        const data = await getStepData(workflowState.currentStep);
+        if (data) {
+          setCurrentStepData(data);
         }
       };
       loadStepData();
@@ -98,19 +82,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
     if (shouldTriggerStep2Analysis) {
       console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
-      // Use a longer delay and track to prevent duplicate triggers
-      const timeoutKey = `step2-analysis-${shareToken}`;
-      if (!window.analysisTimeouts) window.analysisTimeouts = new Set();
-      
-      if (!window.analysisTimeouts.has(timeoutKey)) {
-        window.analysisTimeouts.add(timeoutKey);
-        setTimeout(() => {
-          analyzeStep(2);
-          window.analysisTimeouts.delete(timeoutKey);
-        }, 2000); // Longer delay to ensure Step 1 completion is fully processed
-      }
+      // Trigger Step 2 analysis in background so it's ready when user navigates
+      setTimeout(() => {
+        analyzeStep(2);
+      }, 1000); // Small delay to ensure Step 1 completion is fully processed
     }
-  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, shareToken]);
+  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
 
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
