@@ -114,20 +114,36 @@ export class WorkflowStepManager {
   }
 
   static async validateStep(stepNumber: number, data: any): Promise<{ isValid: boolean; errors: any[] }> {
-    const schema = this.STEP_SCHEMAS[stepNumber as keyof typeof this.STEP_SCHEMAS];
-    if (!schema) {
+    // For step completion, use simpler field-based validation instead of strict schemas
+    const requiredFields = this.REQUIRED_FIELDS_PER_STEP[stepNumber as keyof typeof this.REQUIRED_FIELDS_PER_STEP];
+    if (!requiredFields) {
       throw new WorkflowValidationError(stepNumber, 'schema', 'Invalid step number');
     }
 
     try {
-      schema.parse(data);
+      // Check if all required fields are present and non-empty
+      const missingFields = requiredFields.filter(field => !data[field] || (typeof data[field] === 'string' && data[field].trim() === ''));
+      
+      if (missingFields.length > 0) {
+        SharedAnalysisLogger.warn(`Step ${stepNumber} validation failed - missing required fields`, { 
+          stepNumber, 
+          missingFields 
+        });
+        return { isValid: false, errors: [`Missing required fields: ${missingFields.join(', ')}`] };
+      }
+      
+      SharedAnalysisLogger.info(`Step ${stepNumber} validation passed`, { 
+        stepNumber, 
+        fieldCount: Object.keys(data).length,
+        requiredFields 
+      });
       return { isValid: true, errors: [] };
     } catch (error: any) {
       SharedAnalysisLogger.warn(`Step ${stepNumber} validation failed`, { 
         stepNumber, 
-        errors: error.errors 
+        errors: error.message 
       });
-      return { isValid: false, errors: error.errors };
+      return { isValid: false, errors: [error.message] };
     }
   }
 
@@ -253,6 +269,12 @@ export class WorkflowStepManager {
       }
 
       // Update step completion status if valid
+      SharedAnalysisLogger.info(`Step ${stepNumber} validation result: ${isValid}`, { 
+        stepNumber, 
+        isValid,
+        token: shareToken 
+      });
+      
       if (isValid) {
         const submission = await this.getCurrentSubmission(shareToken);
         if (submission?.stepCompletionStatus) {
@@ -261,6 +283,11 @@ export class WorkflowStepManager {
             ...submission.stepCompletionStatus,
             [stepKey]: true,
           };
+          SharedAnalysisLogger.info(`Step ${stepNumber} marked as complete in autosave`, { 
+            stepNumber, 
+            token: shareToken,
+            stepKey 
+          });
         }
       }
 

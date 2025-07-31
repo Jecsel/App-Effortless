@@ -11,7 +11,7 @@ export interface FeatureFlags {
 export class FeatureFlagManager {
   private static flags: FeatureFlags = {
     enableSixStepWorkflow: process.env.ENABLE_SIX_STEP_WORKFLOW === 'true',
-    enableAdvancedAutosave: process.env.ENABLE_ADVANCED_AUTOSAVE === 'true',
+    enableAdvancedAutosave: true, // Always enabled for production workflow
     enableAIPrecomputation: process.env.ENABLE_AI_PRECOMPUTATION === 'true',
     enableProgressiveAnalysis: process.env.ENABLE_PROGRESSIVE_ANALYSIS === 'true',
     enableMobileOptimizations: process.env.ENABLE_MOBILE_OPTIMIZATIONS === 'true',
