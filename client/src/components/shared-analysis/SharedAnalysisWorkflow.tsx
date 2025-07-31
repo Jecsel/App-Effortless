@@ -69,6 +69,24 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData]);
 
+  // Background processing: Auto-trigger Step 2 analysis when Step 1 completes
+  useEffect(() => {
+    const shouldTriggerStep2Analysis = 
+      workflowState?.currentStep === 1 && 
+      workflowState?.progress?.[0]?.isComplete && 
+      meetingId && 
+      isInitialized &&
+      !isAnalyzing; // Don't trigger if already analyzing
+
+    if (shouldTriggerStep2Analysis) {
+      console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
+      // Trigger Step 2 analysis in background so it's ready when user navigates
+      setTimeout(() => {
+        analyzeStep(2);
+      }, 1000); // Small delay to ensure Step 1 completion is fully processed
+    }
+  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
     setCurrentStepData(data);

@@ -41,6 +41,7 @@ export function StepBusinessCore({
   const [primaryClientTypes, setPrimaryClientTypes] = useState<string[]>(initialData?.primaryClientTypes || []);
   const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
+  const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
 
   // Fetch GHL contact data for auto-population
   const { data: contactData } = useQuery({
@@ -130,6 +131,27 @@ export function StepBusinessCore({
       }
     }
   }, [contactData, form]);
+
+  // Auto-trigger AI analysis when component mounts (background processing)
+  useEffect(() => {
+    // Only trigger if we have a meeting ID and haven't triggered yet
+    if (meetingId && onAiAnalyze && !hasAutoTriggered && !isLoading) {
+      // Check if fields are empty (meaning no prior analysis)
+      const isEmpty = !form.getValues('website') && 
+                     !form.getValues('industryType') && 
+                     !form.getValues('businessDescription') && 
+                     !form.getValues('businessRunningLength');
+      
+      if (isEmpty) {
+        console.log('🚀 Auto-triggering Business Overview AI analysis for background processing');
+        setHasAutoTriggered(true);
+        // Small delay to ensure component is fully mounted
+        setTimeout(() => {
+          onAiAnalyze();
+        }, 500);
+      }
+    }
+  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form]);
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
     if (item.trim() && !list.includes(item.trim())) {
