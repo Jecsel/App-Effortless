@@ -159,68 +159,84 @@ export function StepBusinessCore({
   // Watch for form changes and auto-save
   const watchedData = form.watch();
   useEffect(() => {
-    const formData = {
-      ...watchedData,
-      socialPages,
-      primaryClientTypes,
-      coreCompanyValues,
-      currentSoftwareTools
-    };
-    
-    const validData = businessCoreSchema.partial().safeParse(formData);
-    if (validData.success) {
-      onDataChange(validData.data);
+    try {
+      const formData = {
+        ...watchedData,
+        socialPages: socialPages || [],
+        primaryClientTypes: primaryClientTypes || [],
+        coreCompanyValues: coreCompanyValues || [],
+        currentSoftwareTools: currentSoftwareTools || []
+      };
+      
+      const validData = businessCoreSchema.partial().safeParse(formData);
+      if (validData.success && onDataChange) {
+        onDataChange(validData.data);
+      }
+    } catch (error) {
+      console.warn('Form data change error:', error);
     }
   }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, onDataChange]);
 
   // Apply AI suggestions when available
   useEffect(() => {
-    if (aiSuggestions) {
-      Object.entries(aiSuggestions).forEach(([key, value]) => {
-        if (value) {
-          if (key === 'socialPages' && Array.isArray(value)) {
-            setSocialPages(value);
-          } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
-            setPrimaryClientTypes(value);
-          } else if (key === 'coreCompanyValues' && Array.isArray(value)) {
-            setCoreCompanyValues(value);
-          } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
-            setCurrentSoftwareTools(value);
-          } else if (typeof value === 'string') {
-            const currentValue = form.getValues(key as keyof BusinessCore);
-            if (!currentValue) {
-              form.setValue(key as keyof BusinessCore, value as any);
+    try {
+      if (aiSuggestions && typeof aiSuggestions === 'object') {
+        Object.entries(aiSuggestions).forEach(([key, value]) => {
+          if (value !== null && value !== undefined) {
+            if (key === 'socialPages' && Array.isArray(value)) {
+              setSocialPages(value);
+            } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
+              setPrimaryClientTypes(value);
+            } else if (key === 'coreCompanyValues' && Array.isArray(value)) {
+              setCoreCompanyValues(value);
+            } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
+              setCurrentSoftwareTools(value);
+            } else if (typeof value === 'string' && value.trim() !== '') {
+              try {
+                const currentValue = form.getValues(key as keyof BusinessCore);
+                if (!currentValue) {
+                  form.setValue(key as keyof BusinessCore, value as any);
+                }
+              } catch (formError) {
+                console.warn(`Form setValue error for key ${key}:`, formError);
+              }
             }
           }
-        }
-      });
+        });
+      }
+    } catch (error) {
+      console.warn('AI suggestions application error:', error);
     }
   }, [aiSuggestions, form]);
 
   // Auto-populate fields from GHL contact data and AI analysis
   useEffect(() => {
-    if (contactData && contactData.success && contactData.data) {
-      const { data } = contactData;
-      
-      // Auto-populate website field
-      if (data.website && !form.getValues('website')) {
-        form.setValue('website', data.website);
+    try {
+      if (contactData && contactData.success && contactData.data) {
+        const { data } = contactData;
+        
+        // Auto-populate website field
+        if (data.website && typeof data.website === 'string' && !form.getValues('website')) {
+          form.setValue('website', data.website);
+        }
+        
+        // Auto-populate industry type
+        if (data.industryType && typeof data.industryType === 'string' && !form.getValues('industryType')) {
+          form.setValue('industryType', data.industryType);
+        }
+        
+        // Auto-populate business description
+        if (data.businessDescription && typeof data.businessDescription === 'string' && !form.getValues('businessDescription')) {
+          form.setValue('businessDescription', data.businessDescription);
+        }
+        
+        // Auto-populate business running length
+        if (data.businessRunningLength && typeof data.businessRunningLength === 'string' && !form.getValues('businessRunningLength')) {
+          form.setValue('businessRunningLength', data.businessRunningLength);
+        }
       }
-      
-      // Auto-populate industry type
-      if (data.industryType && !form.getValues('industryType')) {
-        form.setValue('industryType', data.industryType);
-      }
-      
-      // Auto-populate business description
-      if (data.businessDescription && !form.getValues('businessDescription')) {
-        form.setValue('businessDescription', data.businessDescription);
-      }
-      
-      // Auto-populate business running length
-      if (data.businessRunningLength && !form.getValues('businessRunningLength')) {
-        form.setValue('businessRunningLength', data.businessRunningLength);
-      }
+    } catch (error) {
+      console.warn('Contact data population error:', error);
     }
   }, [contactData, form]);
 
@@ -250,31 +266,55 @@ export function StepBusinessCore({
   }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form]);
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
-    if (item.trim() && !list.includes(item.trim())) {
-      setList([...list, item.trim()]);
+    try {
+      if (item && typeof item === 'string' && item.trim() && Array.isArray(list) && !list.includes(item.trim())) {
+        setList([...list, item.trim()]);
+      }
+    } catch (error) {
+      console.warn('Add list item error:', error);
     }
   };
 
   const removeListItem = (list: string[], setList: (items: string[]) => void, index: number) => {
-    setList(list.filter((_, i) => i !== index));
+    try {
+      if (Array.isArray(list) && typeof index === 'number' && index >= 0 && index < list.length) {
+        setList(list.filter((_, i) => i !== index));
+      }
+    } catch (error) {
+      console.warn('Remove list item error:', error);
+    }
   };
 
   const handleAiAnalyze = () => {
-    if (onAiAnalyze) {
-      onAiAnalyze();
+    try {
+      if (onAiAnalyze && typeof onAiAnalyze === 'function') {
+        onAiAnalyze();
+      }
+    } catch (error) {
+      console.warn('AI analyze trigger error:', error);
     }
   };
 
   const onSubmit = (data: BusinessCore) => {
-    const completeData = {
-      ...data,
-      socialPages,
-      primaryClientTypes,
-      coreCompanyValues,
-      currentSoftwareTools
-    };
-    onDataChange(completeData);
-    onNext();
+    try {
+      const completeData = {
+        ...data,
+        socialPages: socialPages || [],
+        primaryClientTypes: primaryClientTypes || [],
+        coreCompanyValues: coreCompanyValues || [],
+        currentSoftwareTools: currentSoftwareTools || []
+      };
+      
+      if (onDataChange && typeof onDataChange === 'function') {
+        onDataChange(completeData);
+      }
+      
+      if (onNext && typeof onNext === 'function') {
+        onNext();
+      }
+    } catch (error) {
+      console.warn('Form submission error:', error);
+    }
   };
 
   const isFormValid = form.watch('industryType');
