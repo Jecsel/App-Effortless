@@ -229,15 +229,9 @@ export function StepOperationalInsights({
                   Current Challenges
                 </CardTitle>
                 <AIFieldIndicator 
-                  hasAnalysis={!!operationalAnalysis?.currentChallenges?.length}
-                  confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 0}
-                  summary={operationalAnalysis?.currentChallenges?.length ? 'AI-extracted from sales call analysis' : undefined}
-                  analysisType="operational"
-                />
-                <AIFieldIndicator 
-                  hasAnalysis={!!aiSuggestions?.currentChallenges?.length}
-                  confidence={88}
-                  summary={aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
+                  hasAnalysis={!!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
+                  confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 88}
+                  summary={operationalAnalysis?.currentChallenges?.length ? 'AI-extracted from sales call analysis' : aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
                   analysisType="operational"
                 />
               </div>
@@ -322,15 +316,9 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!operationalAnalysis?.goals12Months?.length}
-                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 0}
-                summary={operationalAnalysis?.goals12Months?.length ? 'AI-extracted from business discussion' : undefined}
-                analysisType="operational"
-              />
-              <AIFieldIndicator 
-                hasAnalysis={!!aiSuggestions?.goals12Months?.length}
-                confidence={85}
-                summary={aiSuggestions?.goals12Months?.length ? 'Generated from business objectives' : undefined}
+                hasAnalysis={!!operationalAnalysis?.goals12Months?.length || !!aiSuggestions?.goals12Months?.length}
+                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 85}
+                summary={operationalAnalysis?.goals12Months?.length ? 'AI-extracted from business discussion' : aiSuggestions?.goals12Months?.length ? 'Generated from business objectives' : undefined}
                 analysisType="operational"
               />
             </div>
