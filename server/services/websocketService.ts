@@ -16,13 +16,28 @@ class WebSocketService {
   
   initialize(server: Server) {
     this.wss = new WebSocketServer({ 
-      server,
-      path: '/ws'
+      noServer: true
+    });
+
+    // Handle HTTP upgrade for WebSocket connections
+    server.on('upgrade', (request, socket, head) => {
+      const pathname = request.url || '';
+      
+      // Only handle WebSocket paths that start with /ws
+      if (pathname.startsWith('/ws')) {
+        this.wss!.handleUpgrade(request, socket, head, (ws) => {
+          this.wss!.emit('connection', ws, request);
+        });
+      } else {
+        socket.destroy();
+      }
     });
 
     this.wss.on('connection', (ws, request) => {
       const parsedUrl = parse(request.url || '', true);
       const pathname = parsedUrl.pathname || '';
+      
+      console.log('WebSocket connection attempt to:', pathname);
       
       // Generate client ID
       const clientId = this.generateClientId();
@@ -42,6 +57,7 @@ class WebSocketService {
 
       ws.on('close', () => {
         this.clients.delete(clientId);
+        console.log(`WebSocket client ${clientId} disconnected`);
       });
 
       ws.on('error', (error) => {
