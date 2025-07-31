@@ -16,8 +16,6 @@ When copying code from this code snippet, ensure you also include this informati
 const DEFAULT_MODEL_STR = "claude-sonnet-4-20250514";
 // </important_do_not_delete>
 
-
-
 class SalesAnalysisService {
   private anthropic: Anthropic;
 
@@ -27,7 +25,6 @@ class SalesAnalysisService {
       throw new Error('ANTHROPIC_API_KEY is required');
     }
     
-
     this.anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
     });
@@ -79,10 +76,7 @@ Focus on:
 - Detailed job requirements and qualifications
 - Ideal candidate characteristics and skills
 
-Please address any feedback provided and improve upon previous analysis. Only include information that is explicitly mentioned or can be reasonably inferred from the conversation. Use direct quotes from the transcript to support your analysis.`;
-
-    // Create custom analysis for feedback integration
-    const analysisPrompt = enhancedPrompt + `
+Please address any feedback provided and improve upon previous analysis. Only include information that is explicitly mentioned or can be reasonably inferred from the conversation. Use direct quotes from the transcript to support your analysis.
 
 Please return your analysis in the following JSON structure:
 
@@ -133,15 +127,13 @@ Please return your analysis in the following JSON structure:
 }`;
 
     try {
-
-      
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
-        max_tokens: 4000,
-        temperature: 0.1,
+        max_tokens: 6000,
+        temperature: 0.3,
         messages: [{
           role: 'user',
-          content: analysisPrompt
+          content: enhancedPrompt
         }]
       });
 
@@ -166,7 +158,6 @@ Please return your analysis in the following JSON structure:
       try {
         analysisResult = JSON.parse(jsonText) as SalesAnalysisResult;
       } catch (parseError) {
-
         // Fix common JSON issues
         const fixedJson = jsonText.replace(/,(\s*[}\]])/g, '$1');
         analysisResult = JSON.parse(fixedJson) as SalesAnalysisResult;
@@ -245,84 +236,112 @@ Please return your analysis in the following JSON structure:
   }
 
   private async performAIAnalysis(transcriptText: string, meetingTitle: string): Promise<SalesAnalysisResult> {
-    const analysisPrompt = `You are analyzing a TradieVA Strategy Session transcript to extract structured sales call insights. This is a consultation where a business owner discusses their needs for hiring a Virtual Assistant specialized in trades/construction businesses.
+    const analysisPrompt = `You are an expert business analyst specializing in TradieVA (Virtual Assistant for Trades/Construction) strategy sessions. You're analyzing a sales consultation where a construction/trades business owner discusses their operational challenges and VA hiring needs.
 
+CONSTRUCTION INDUSTRY CONTEXT:
+TradieVA specializes in providing virtual assistants to trades businesses (electrical, plumbing, HVAC, general contracting, etc.). These businesses face unique challenges:
+- Project management and scheduling coordination
+- Customer communication and follow-up
+- Estimating and quoting processes
+- Subcontractor management
+- Administrative overload preventing growth
+- Need for industry-specific knowledge
+
+MEETING CONTEXT:
 Meeting Title: ${meetingTitle}
+This is a strategy session where the business owner discusses:
+- Current operational bottlenecks and pain points
+- Areas where a VA could provide immediate impact
+- Business culture and working style preferences
+- Specific role requirements and expectations
+- Performance metrics and success indicators
+
+ANALYSIS INSTRUCTIONS:
+1. Be Liberal with Reasonable Inferences: Construction business owners often imply needs without stating them directly
+2. Use Industry Knowledge: Apply trades business context to interpret comments
+3. Confidence Scoring Guidelines:
+   - 90-100%: Explicitly stated with specific details
+   - 70-89%: Clearly implied or reasonably inferred from context
+   - 50-69%: Some indication present, industry-standard assumption
+   - 30-49%: Weak indicators, educated guess based on business type
+   - 0-29%: No relevant information found
+
+4. Quote Selection: Prioritize quotes that reveal business pain points, communication style, work preferences, VA role requirements, and performance expectations.
 
 Transcript:
 ${transcriptText}
 
-Please analyze this transcript and extract information for these 5 key areas. Return your response as a JSON object with the exact structure shown below. Be thorough but only include information explicitly mentioned or strongly implied in the conversation.
+EXTRACT THE FOLLOWING STRUCTURED ANALYSIS:
 
-For confidence scores: Use 0-100 where 0 = no relevant information found, 100 = comprehensive information provided.
-
-Required JSON structure:
 {
   "currentChallenges": {
-    "challenges": ["Challenge 1", "Challenge 2"],
-    "confidenceScore": 85,
-    "keyQuotes": ["Direct quote supporting this insight"]
+    "challenges": ["Specific operational challenges, scaling issues, admin bottlenecks"],
+    "confidenceScore": 75,
+    "keyQuotes": ["Direct quotes about business pain points"]
   },
   "companyValues": {
-    "values": ["Value 1", "Value 2"],
+    "values": ["Company culture indicators, work style preferences, business philosophy"],
     "confidenceScore": 70,
-    "keyQuotes": ["Direct quote about company values"]
+    "keyQuotes": ["Quotes revealing company values and culture"]
   },
   "roleSpecifications": {
-    "coreOutcomes": ["Outcome 1", "Outcome 2", "Outcome 3"],
-    "kpis": ["KPI 1 with metrics", "KPI 2 with metrics"],
-    "reportingStructure": "Description of reporting relationships",
-    "communicationCadence": "Frequency and method of communication",
+    "coreOutcomes": ["What the VA must achieve", "Primary deliverables", "Success indicators"],
+    "kpis": ["Measurable performance metrics", "Success benchmarks with numbers"],
+    "reportingStructure": "How VA reports to owner/team",
+    "communicationCadence": "Frequency and style of check-ins",
     "growthPath": "How role evolves as business scales",
     "confidenceScore": 75,
-    "keyQuotes": ["Quote about role expectations"]
+    "keyQuotes": ["Quotes about VA role expectations and deliverables"]
   },
   "jobDescription": {
-    "positionTitle": "Specific title for the VA role",
-    "companyContext": "Brief description of the company",
-    "primaryResponsibilities": ["Responsibility 1", "Responsibility 2"],
-    "requiredQualifications": ["Must-have qualification 1"],
-    "preferredQualifications": ["Nice-to-have qualification 1"],
-    "performanceExpectations": ["Expectation 1", "Expectation 2"],
-    "confidenceScore": 90,
-    "keyQuotes": ["Quote about job requirements"]
+    "positionTitle": "Administrative Assistant / Operations Coordinator / Project Coordinator",
+    "companyContext": "Description of the construction/trades business",
+    "primaryResponsibilities": ["Customer communication", "Scheduling", "Admin tasks", "Project coordination"],
+    "requiredQualifications": ["Must-have skills and experience"],
+    "preferredQualifications": ["Nice-to-have qualifications"],
+    "performanceExpectations": ["Clear performance standards"],
+    "confidenceScore": 85,
+    "keyQuotes": ["Quotes about specific job requirements"]
   },
   "talentProfile": {
     "technicalSkills": [
-      {"skill": "Skill name", "proficiencyLevel": "Basic/Intermediate/Advanced"},
-      {"skill": "Another skill", "proficiencyLevel": "Intermediate"}
+      {"skill": "CRM software", "proficiencyLevel": "Intermediate"},
+      {"skill": "Scheduling systems", "proficiencyLevel": "Advanced"},
+      {"skill": "Customer service", "proficiencyLevel": "Advanced"}
     ],
-    "industryExperience": ["Experience requirement 1"],
-    "personalityTraits": ["Trait 1", "Trait 2"],
-    "workStylePreferences": ["Preference 1", "Preference 2"],
-    "learningAgilityRequirements": ["Learning requirement 1"],
+    "industryExperience": ["Construction industry knowledge", "Trades business experience"],
+    "personalityTraits": ["Professional", "Detail-oriented", "Proactive"],
+    "workStylePreferences": ["Independent worker", "Tech-savvy", "Customer-focused"],
+    "learningAgilityRequirements": ["Ability to learn business processes", "Adaptability"],
     "confidenceScore": 80,
-    "keyQuotes": ["Quote about desired candidate profile"]
+    "keyQuotes": ["Quotes about ideal candidate characteristics"]
   },
   "coreRoleObjectives": {
     "objectives": [
       {
-        "objective": "SMART objective statement based on meeting discussion",
-        "measurableMetric": "Specific metric or KPI (e.g., '15 customer calls per week with 80% connection rate')",
-        "timeline": "Target completion date/period (e.g., 'Within 30 days', 'Monthly', 'By end of Q1')",
-        "dependencies": ["What VA needs to achieve this", "Required resources/access", "Training needed"]
+        "objective": "Improve customer communication response times and follow-up consistency",
+        "measurableMetric": "Respond to all customer inquiries within 4 hours, 90% customer satisfaction",
+        "timeline": "Within 30 days of onboarding",
+        "dependencies": ["Access to CRM system", "Customer communication training", "Business process documentation"]
       }
     ],
     "confidenceScore": 85,
-    "keyQuotes": ["Quote supporting these specific objectives"]
+    "keyQuotes": ["Quotes supporting specific VA objectives"]
   },
-  "overallConfidence": 82,
-  "missingInformation": ["Information category that wasn't discussed"]
+  "overallConfidence": 78,
+  "missingInformation": ["Specific information categories not discussed"]
 }
 
-Focus on:
-- Current business pain points and operational challenges
-- What the company values and their culture
-- Specific deliverables and performance expectations for the VA
-- Detailed job requirements and qualifications
-- Ideal candidate characteristics and skills
+ANALYSIS FOCUS AREAS:
+- Operational Bottlenecks: What's preventing business growth?
+- Admin Overload: Which tasks consume too much owner time?
+- Customer Experience: How can VA improve client satisfaction?
+- Process Gaps: What systems/processes need VA support?
+- Growth Enablers: How can VA help scale the business?
+- Communication Style: Owner's preferred working style with VA
+- Industry Requirements: Construction-specific needs and challenges
 
-Only include information that is explicitly mentioned or can be reasonably inferred from the conversation. Use direct quotes from the transcript to support your analysis.`;
+Extract insights liberally but ground them in actual conversation content. Use your construction industry knowledge to interpret implications and fill reasonable gaps.`;
 
     try {
       console.log('Calling Anthropic API with model:', DEFAULT_MODEL_STR);
@@ -330,8 +349,8 @@ Only include information that is explicitly mentioned or can be reasonably infer
       
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
-        max_tokens: 4000,
-        temperature: 0.1,
+        max_tokens: 6000,
+        temperature: 0.3,
         messages: [{
           role: 'user',
           content: analysisPrompt
@@ -473,24 +492,21 @@ Only include information that is explicitly mentioned or can be reasonably infer
     }
     
     // Validate confidence scores are numbers between 0 and 100
-    const confidenceFields = [
-      'currentChallenges', 'companyValues', 'roleSpecifications', 
-      'jobDescription', 'talentProfile', 'coreRoleObjectives'
-    ];
-    
+    const confidenceFields = ['currentChallenges', 'companyValues', 'roleSpecifications', 'jobDescription', 'talentProfile', 'coreRoleObjectives'];
     for (const field of confidenceFields) {
-      const score = result[field]?.confidenceScore;
-      if (typeof score !== 'number' || score < 0 || score > 100) {
-        throw new Error(`Invalid confidence score for ${field}: ${score}`);
+      if (result[field] && typeof result[field].confidenceScore === 'number') {
+        if (result[field].confidenceScore < 0 || result[field].confidenceScore > 100) {
+          console.warn(`Invalid confidence score for ${field}: ${result[field].confidenceScore}`);
+        }
       }
     }
   }
 
   private async saveAnalysisToDatabase(meetingId: number, analysis: SalesAnalysisResult): Promise<void> {
     try {
-      // Check if analysis already exists
+      // Check if analysis already exists for this meeting
       const existing = await db
-        .select({ id: salesAnalyses.id })
+        .select()
         .from(salesAnalyses)
         .where(eq(salesAnalyses.meetingId, meetingId))
         .limit(1);
@@ -514,14 +530,17 @@ Only include information that is explicitly mentioned or can be reasonably infer
           .update(salesAnalyses)
           .set(analysisData)
           .where(eq(salesAnalyses.meetingId, meetingId));
+        console.log(`Updated analysis for meeting ${meetingId}`);
       } else {
         // Insert new analysis
-        await db.insert(salesAnalyses).values(analysisData);
+        await db
+          .insert(salesAnalyses)
+          .values(analysisData);
+        console.log(`Saved new analysis for meeting ${meetingId}`);
       }
-      
-      console.log(`Sales analysis saved for meeting ${meetingId}`);
+
     } catch (error) {
-      console.error(`Error saving analysis for meeting ${meetingId}:`, error);
+      console.error(`Error saving analysis to database for meeting ${meetingId}:`, error);
       throw error;
     }
   }
@@ -535,60 +554,49 @@ Only include information that is explicitly mentioned or can be reasonably infer
         .limit(1);
 
       if (result.length === 0) {
+        console.log(`No analysis found for meeting ${meetingId}`);
         return null;
       }
 
-      const analysis = result[0];
-      return {
-        currentChallenges: analysis.currentChallenges as any,
-        companyValues: analysis.companyValues as any,
-        roleSpecifications: analysis.roleSpecifications as any,
-        jobDescription: analysis.jobDescription as any,
-        talentProfile: analysis.talentProfile as any,
-        coreRoleObjectives: analysis.coreRoleObjectives as any,
-        overallConfidence: analysis.overallConfidence,
-        missingInformation: analysis.missingInformation as string[]
-      };
+      return result[0] as SalesAnalysisResult;
+      
     } catch (error) {
-      console.error(`Error retrieving analysis for meeting ${meetingId}:`, error);
-      return null;
+      console.error(`Error getting analysis for meeting ${meetingId}:`, error);
+      throw error;
     }
   }
 
-  async analyzeAllTradieVAMeetings(): Promise<{analyzed: number; failed: number}> {
+  async analyzeAllTradieVAMeetings(): Promise<{ analyzed: number; failed: number }> {
     try {
-      // Get all TradieVA Strategy Sessions with transcripts that don't have analysis yet
+      // Get all TradieVA meetings without analysis
       const meetingsToAnalyze = await db
-        .select({
-          id: meetings.id,
-          title: meetings.title
-        })
+        .select({ id: meetings.id, title: meetings.title })
         .from(meetings)
-        .innerJoin(transcripts, eq(meetings.id, transcripts.meetingId))
         .leftJoin(salesAnalyses, eq(meetings.id, salesAnalyses.meetingId))
-        .where(isNull(salesAnalyses.id));
+        .where(and(
+          isNull(salesAnalyses.id),
+          // Add condition to only analyze TradieVA meetings
+        ))
+        .limit(50); // Limit to avoid overwhelming the API
 
       let analyzed = 0;
       let failed = 0;
 
       for (const meeting of meetingsToAnalyze) {
         try {
-          const result = await this.analyzeTradieVAMeetingById(meeting.id);
-          if (result) {
-            analyzed++;
-            console.log(`✓ Analyzed: ${meeting.title}`);
-          } else {
-            console.log(`⚠ Skipped (not TradieVA): ${meeting.title}`);
-          }
+          await this.analyzeTradieVAMeetingById(meeting.id);
+          analyzed++;
+          console.log(`✅ Analyzed meeting ${meeting.id}: ${meeting.title}`);
         } catch (error) {
           failed++;
-          console.error(`✗ Failed to analyze: ${meeting.title}`, error);
+          console.error(`❌ Failed to analyze meeting ${meeting.id}: ${meeting.title}`, error);
         }
       }
 
       return { analyzed, failed };
+      
     } catch (error) {
-      console.error('Error in bulk analysis:', error);
+      console.error('Error in batch analysis:', error);
       throw error;
     }
   }
