@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { BarChart3, Calendar, PieChart, Settings, Users, RefreshCw } from "lucide-react";
+import { BarChart3, Calendar, PieChart, Settings, Users, RefreshCw, Bug } from "lucide-react";
 
 export default function MobileNav() {
   const [location] = useLocation();
@@ -29,9 +29,9 @@ export default function MobileNav() {
           <RefreshCw className="w-5 h-5" />
           <span className="text-xs mt-1">Sync</span>
         </Link>
-        <Link href="/tradieva-test-hub" className={`flex flex-col items-center py-2 px-1 ${isActive('/tradieva-test-hub') ? 'text-primary' : 'text-gray-600'}`}>
-          <PieChart className="w-5 h-5" />
-          <span className="text-xs mt-1">TradieVA</span>
+        <Link href="/meeting-debug" className={`flex flex-col items-center py-2 px-1 ${isActive('/meeting-debug') ? 'text-primary' : 'text-gray-600'}`}>
+          <Bug className="w-5 h-5" />
+          <span className="text-xs mt-1">Debug</span>
         </Link>
         <Link href="/setup" className={`flex flex-col items-center py-2 px-1 ${isActive('/setup') ? 'text-primary' : 'text-gray-600'}`}>
           <Settings className="w-5 h-5" />

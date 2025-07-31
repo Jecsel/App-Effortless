@@ -21,6 +21,28 @@ interface DebugTestResult {
   debugSummary: any;
 }
 
+interface AnalysisField {
+  field: string;
+  name: string;
+  description: string;
+  prompt: string;
+  service: string;
+  hasOutput: boolean;
+  output: any;
+  status: string;
+}
+
+interface AnalysisDetailsResult {
+  meetingId: number;
+  meetingTitle: string;
+  hasTranscript: boolean;
+  transcriptLength: number;
+  analysisStatus: string;
+  analysisFields: AnalysisField[];
+  totalFields: number;
+  completedFields: number;
+}
+
 interface HealthStatus {
   database: {
     connected: boolean;
@@ -39,6 +61,8 @@ function MeetingDebugPage() {
   const [testMeetingId, setTestMeetingId] = useState<string>('');
   const [batchMeetingIds, setBatchMeetingIds] = useState<string>('');
   const [selectedTestResult, setSelectedTestResult] = useState<DebugTestResult | null>(null);
+  const [selectedAnalysisDetails, setSelectedAnalysisDetails] = useState<AnalysisDetailsResult | null>(null);
+  const [expandedPrompts, setExpandedPrompts] = useState<Set<string>>(new Set());
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -115,6 +139,30 @@ function MeetingDebugPage() {
     },
   });
 
+  // Get analysis details for a meeting
+  const getAnalysisDetails = useMutation({
+    mutationFn: async (meetingId: number) => {
+      const response = await apiRequest(`/api/meeting-test/analysis-details/${meetingId}`, {
+        method: 'GET'
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      setSelectedAnalysisDetails(data.analysisDetails);
+      toast({
+        title: "Analysis Details Retrieved",
+        description: `Analysis data for meeting ${data.analysisDetails.meetingId}`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to Get Analysis Details",
+        description: error.details || 'Failed to retrieve analysis details',
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleTestSingleMeeting = () => {
     const id = parseInt(testMeetingId);
     if (isNaN(id)) {
@@ -126,6 +174,18 @@ function MeetingDebugPage() {
       return;
     }
     testSingleMeeting.mutate(id);
+    // Also get analysis details
+    getAnalysisDetails.mutate(id);
+  };
+
+  const togglePromptExpansion = (fieldName: string) => {
+    const newExpanded = new Set(expandedPrompts);
+    if (newExpanded.has(fieldName)) {
+      newExpanded.delete(fieldName);
+    } else {
+      newExpanded.add(fieldName);
+    }
+    setExpandedPrompts(newExpanded);
   };
 
   const handleTestBatchMeetings = () => {
@@ -428,6 +488,129 @@ function MeetingDebugPage() {
                   <p className="text-sm text-gray-600">Actions</p>
                 </div>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Analysis Details */}
+      {selectedAnalysisDetails && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Analysis Fields, Prompts & Outputs - Meeting {selectedAnalysisDetails.meetingId}</CardTitle>
+            <CardDescription>
+              Detailed view of AI analysis fields, prompts used, and outputs generated
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Analysis Overview */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-lg">
+              <div className="text-center">
+                <p className="text-2xl font-bold">{selectedAnalysisDetails.totalFields}</p>
+                <p className="text-sm text-gray-600">Total Fields</p>
+              </div>
+              <div className="text-center">
+                <p className="text-2xl font-bold">{selectedAnalysisDetails.completedFields}</p>
+                <p className="text-sm text-gray-600">Completed</p>
+              </div>
+              <div className="text-center">
+                <p className="text-2xl font-bold">{selectedAnalysisDetails.transcriptLength}</p>
+                <p className="text-sm text-gray-600">Transcript Chars</p>
+              </div>
+              <div className="text-center">
+                <Badge variant={selectedAnalysisDetails.analysisStatus === 'complete' ? 'default' : 'secondary'}>
+                  {selectedAnalysisDetails.analysisStatus}
+                </Badge>
+                <p className="text-sm text-gray-600">Status</p>
+              </div>
+            </div>
+
+            {/* Analysis Fields Table */}
+            <div className="space-y-4">
+              <h4 className="font-medium">Analysis Fields Details</h4>
+              {selectedAnalysisDetails.analysisFields.map((field, index) => (
+                <div key={field.field} className="border rounded-lg overflow-hidden">
+                  {/* Field Header */}
+                  <div className="bg-gray-50 p-4 border-b">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <div className="flex items-center space-x-2">
+                          {getStatusIcon(field.status)}
+                          <h5 className="font-medium">{field.name}</h5>
+                        </div>
+                        <Badge variant="outline">{field.service}</Badge>
+                        <Badge variant={field.hasOutput ? 'default' : 'secondary'}>
+                          {field.hasOutput ? 'Has Output' : 'No Output'}
+                        </Badge>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => togglePromptExpansion(field.field)}
+                      >
+                        {expandedPrompts.has(field.field) ? 'Hide Details' : 'Show Details'}
+                      </Button>
+                    </div>
+                    <p className="text-sm text-gray-600 mt-2">{field.description}</p>
+                  </div>
+
+                  {/* Expandable Content */}
+                  {expandedPrompts.has(field.field) && (
+                    <div className="p-4 space-y-4">
+                      {/* AI Prompt */}
+                      <div>
+                        <h6 className="font-medium text-sm mb-2">AI Prompt</h6>
+                        <div className="bg-blue-50 p-3 rounded border text-sm font-mono whitespace-pre-wrap max-h-64 overflow-y-auto">
+                          {field.prompt}
+                        </div>
+                      </div>
+
+                      {/* Output */}
+                      <div>
+                        <h6 className="font-medium text-sm mb-2">AI Output</h6>
+                        {field.hasOutput ? (
+                          <div className="bg-green-50 p-3 rounded border">
+                            <div className="space-y-2">
+                              <div>
+                                <span className="font-medium text-sm">Analysis:</span>
+                                <p className="text-sm mt-1">{field.output.value || 'No analysis text available'}</p>
+                              </div>
+                              {field.output.confidence && (
+                                <div className="flex items-center space-x-2">
+                                  <span className="font-medium text-sm">Confidence:</span>
+                                  <Badge variant="outline">{Math.round(field.output.confidence * 100)}%</Badge>
+                                </div>
+                              )}
+                              {field.output.sourceQuotes && field.output.sourceQuotes.length > 0 && (
+                                <div>
+                                  <span className="font-medium text-sm">Source Quotes:</span>
+                                  <div className="mt-1 space-y-1">
+                                    {field.output.sourceQuotes.slice(0, 3).map((quote: any, idx: number) => (
+                                      <div key={idx} className="text-xs bg-white p-2 rounded border">
+                                        <p className="italic">"{quote.quote}"</p>
+                                        <p className="text-gray-600 mt-1">- {quote.speaker} ({quote.reason})</p>
+                                      </div>
+                                    ))}
+                                    {field.output.sourceQuotes.length > 3 && (
+                                      <p className="text-xs text-gray-500">
+                                        +{field.output.sourceQuotes.length - 3} more quotes
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-gray-50 p-3 rounded border text-sm text-gray-500">
+                            No output available - analysis not yet completed
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>

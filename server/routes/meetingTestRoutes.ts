@@ -145,6 +145,220 @@ router.get('/debug/:meetingId', async (req, res) => {
   }
 });
 
+// Get detailed analysis information including prompts and outputs
+router.get('/analysis-details/:meetingId', async (req, res) => {
+  const meetingId = parseInt(req.params.meetingId);
+  
+  if (isNaN(meetingId)) {
+    return res.status(400).json({ error: 'Invalid meeting ID' });
+  }
+
+  try {
+    const result = await debuggedMeetingOperation(
+      meetingId,
+      'get_analysis_details',
+      async () => {
+        // Get meeting and transcript
+        const meeting = await db.select().from(meetings)
+          .where(eq(meetings.id, meetingId))
+          .limit(1);
+
+        if (meeting.length === 0) {
+          throw new Error(`Meeting ${meetingId} not found`);
+        }
+
+        const transcript = await db.select().from(transcripts)
+          .where(eq(transcripts.meetingId, meetingId))
+          .limit(1);
+
+        // Get analysis share links with cached data
+        const analysisLinks = await db.select().from(analysisShareLinks)
+          .where(eq(analysisShareLinks.meetingId, meetingId));
+
+        // Define analysis fields with their prompts and descriptions
+        const analysisFields = [
+          {
+            field: 'passions',
+            name: 'Passions & Interests',
+            description: 'Identifies personal interests, hobbies, and things the person is passionate about',
+            prompt: `Analyze this meeting transcript to identify the participant's passions and interests. Look for mentions of:
+- Hobbies and recreational activities
+- Professional interests and career aspirations
+- Personal values and what drives them
+- Things they get excited about or enjoy discussing
+- Side projects or personal pursuits
+
+Return your analysis in this exact JSON format:
+{
+  "passions": "detailed description of their passions and interests",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "why this indicates their passion",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of key findings"
+}`,
+            service: 'PassionAnalysisService'
+          },
+          {
+            field: 'personality',
+            name: 'Personality & Communication Style',
+            description: 'Analyzes communication patterns, personality traits, and interpersonal style',
+            prompt: `Analyze this meeting transcript to understand the participant's personality and communication style. Focus on:
+- Communication style (direct vs diplomatic, formal vs casual)
+- Decision-making approach (analytical, intuitive, collaborative)
+- Social interaction patterns (extroverted vs introverted tendencies)
+- Problem-solving style and thought processes
+- Leadership and teamwork characteristics
+
+Return your analysis in this exact JSON format:
+{
+  "personality": "detailed personality and communication style analysis",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this reveals about their personality",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of personality traits"
+}`,
+            service: 'PersonalityAnalysisService'
+          },
+          {
+            field: 'techComfort',
+            name: 'Technology Comfort Level',
+            description: 'Assesses comfort level and experience with technology and digital tools',
+            prompt: `Analyze this meeting transcript to assess the participant's technology comfort level. Look for:
+- Mentions of software, apps, or digital tools they use
+- Comfort level with technology adoption
+- Technical problem-solving approaches
+- Digital workflow preferences
+- Learning attitudes toward new technology
+
+Classify as: beginner, intermediate, advanced, or expert
+
+Return your analysis in this exact JSON format:
+{
+  "techComfort": "detailed analysis of their technology comfort and usage",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this indicates about their tech comfort",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of tech comfort level"
+}`,
+            service: 'TechComfortAnalysisService'
+          },
+          {
+            field: 'freeTime',
+            name: 'Free Time Activities',
+            description: 'Identifies how the person spends their leisure time and personal activities',
+            prompt: `Analyze this meeting transcript to understand how the participant spends their free time. Look for:
+- Recreational activities and hobbies
+- Weekend and evening activities
+- Family time and personal interests
+- Sports, entertainment, or creative pursuits
+- Vacation preferences and travel interests
+
+Return your analysis in this exact JSON format:
+{
+  "freeTime": "detailed description of their free time activities",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this reveals about their free time",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of free time activities"
+}`,
+            service: 'FreeTimeAnalysisService'
+          },
+          {
+            field: 'currentReading',
+            name: 'Current Reading & Learning',
+            description: 'Identifies books, articles, or learning materials the person is currently engaged with',
+            prompt: `Analyze this meeting transcript to identify what the participant is currently reading or learning. Look for:
+- Books they've mentioned reading or want to read
+- Articles, blogs, or publications they follow
+- Online courses or educational content
+- Industry resources and professional development
+- Learning goals and knowledge acquisition
+
+Return your analysis in this exact JSON format:
+{
+  "currentReading": "detailed description of their reading and learning activities",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this indicates about their reading habits",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of current reading and learning"
+}`,
+            service: 'CurrentReadingAnalysisService'
+          }
+        ];
+
+        // Get cached analysis data if available
+        const cachedData = analysisLinks.length > 0 && analysisLinks[0].cachedAnalysisData 
+          ? analysisLinks[0].cachedAnalysisData 
+          : null;
+
+        // Build response with analysis details
+        const analysisDetails = analysisFields.map(field => ({
+          ...field,
+          hasOutput: cachedData && cachedData[field.field],
+          output: cachedData && cachedData[field.field] ? cachedData[field.field] : null,
+          status: cachedData && cachedData[field.field] ? 'completed' : 'pending'
+        }));
+
+        return {
+          meetingId,
+          meetingTitle: meeting[0].title,
+          hasTranscript: transcript.length > 0,
+          transcriptLength: transcript.length > 0 ? transcript[0].content?.length || 0 : 0,
+          analysisStatus: analysisLinks.length > 0 ? analysisLinks[0].analysisStatus : 'no_analysis',
+          analysisFields: analysisDetails,
+          totalFields: analysisFields.length,
+          completedFields: analysisDetails.filter(f => f.status === 'completed').length
+        };
+      }
+    );
+
+    res.json({
+      success: true,
+      analysisDetails: result
+    });
+
+  } catch (error) {
+    const errorId = debugMeetingError(meetingId, 'get_analysis_details', error as Error, 'high');
+    
+    res.status(500).json({
+      success: false,
+      error: 'Failed to get analysis details',
+      errorId,
+      details: error instanceof Error ? error.message : String(error)
+    });
+  }
+});
+
 // Clear debug data for a meeting
 router.post('/debug/:meetingId/clear', async (req, res) => {
   const meetingId = parseInt(req.params.meetingId);
