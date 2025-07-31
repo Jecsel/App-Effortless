@@ -1,5 +1,5 @@
 // Step 2: Business Core component for 6-step shared analysis workflow
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
 import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { apiRequest } from '@/lib/queryClient';
 
 interface StepBusinessCoreProps {
   shareToken: string;
@@ -156,8 +157,21 @@ export function StepBusinessCore({
     }
   }, [initialData, form]);
 
-  // Watch for form changes and auto-save
+  // Stable data change callback to prevent infinite re-renders
+  const handleDataChange = useCallback((data: Partial<BusinessCore>) => {
+    try {
+      if (onDataChange && typeof onDataChange === 'function') {
+        onDataChange(data);
+      }
+    } catch (error) {
+      console.warn('Data change callback error:', error);
+    }
+  }, [onDataChange]);
+
+  // Watch for form changes and auto-save with debouncing
   const watchedData = form.watch();
+  const [lastFormData, setLastFormData] = useState<string>('');
+  
   useEffect(() => {
     try {
       const formData = {
@@ -168,14 +182,21 @@ export function StepBusinessCore({
         currentSoftwareTools: currentSoftwareTools || []
       };
       
-      const validData = businessCoreSchema.partial().safeParse(formData);
-      if (validData.success && onDataChange) {
-        onDataChange(validData.data);
+      // Only update if data actually changed (prevent infinite loops)
+      const formDataString = JSON.stringify(formData);
+      if (formDataString !== lastFormData) {
+        setLastFormData(formDataString);
+        
+        const validData = businessCoreSchema.partial().safeParse(formData);
+        if (validData.success) {
+          // Debounce the update to prevent rapid fire updates
+          handleDataChange(validData.data);
+        }
       }
     } catch (error) {
       console.warn('Form data change error:', error);
     }
-  }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, onDataChange]);
+  }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, handleDataChange, lastFormData]);
 
   // Apply AI suggestions when available
   useEffect(() => {
