@@ -875,7 +875,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
           }
         }
       } else {
-        // Return existing data
+        // Return existing data (Drizzle ORM already maps to camelCase)
         stepData = {
           fullName: data.fullName,
           email: data.email,

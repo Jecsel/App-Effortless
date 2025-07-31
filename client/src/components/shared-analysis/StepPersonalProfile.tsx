@@ -99,15 +99,15 @@ export function StepPersonalProfile({
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
     defaultValues: {
-      fullName: initialData?.fullName || '',
-      email: initialData?.email || '',
-      mobile: initialData?.mobile || '',
-      birthday: initialData?.birthday || '',
-      passions: initialData?.passions || '',
-      personality: initialData?.personality || '',
-      techComfortLevel: initialData?.techComfortLevel || undefined,
-      freeTimeActivities: initialData?.freeTimeActivities || '',
-      currentReading: initialData?.currentReading || '',
+      fullName: '',
+      email: '',
+      mobile: '',
+      birthday: '',
+      passions: '',
+      personality: '',
+      techComfortLevel: undefined,
+      freeTimeActivities: '',
+      currentReading: '',
     },
   });
 
@@ -180,7 +180,7 @@ export function StepPersonalProfile({
     }
   }, [watchedData, onDataChange]);
 
-  // Apply AI suggestions when available
+  // Apply AI suggestions when available (but not contact information)
   useEffect(() => {
     if (aiSuggestions && !hasAiAnalyzed) {
       Object.entries(aiSuggestions).forEach(([key, value]) => {
@@ -194,6 +194,47 @@ export function StepPersonalProfile({
       setHasAiAnalyzed(true);
     }
   }, [aiSuggestions, form, hasAiAnalyzed]);
+
+  // Also handle initialData when it becomes available
+  useEffect(() => {
+    if (initialData && Object.keys(initialData).length > 0) {
+      console.log('📋 Applying initialData:', initialData);
+      
+      // Set contact information from initialData
+      if (initialData.fullName) {
+        form.setValue('fullName', initialData.fullName);
+        console.log('✅ Set fullName from initialData:', initialData.fullName);
+      }
+      if (initialData.email) {
+        form.setValue('email', initialData.email);
+        console.log('✅ Set email from initialData:', initialData.email);
+      }
+      if (initialData.mobile) {
+        form.setValue('mobile', initialData.mobile);
+        console.log('✅ Set mobile from initialData:', initialData.mobile);
+      }
+      if (initialData.birthday) {
+        form.setValue('birthday', initialData.birthday);
+      }
+      
+      // Set other fields as well
+      if (initialData.passions) {
+        form.setValue('passions', initialData.passions);
+      }
+      if (initialData.personality) {
+        form.setValue('personality', initialData.personality);
+      }
+      if (initialData.techComfortLevel) {
+        form.setValue('techComfortLevel', initialData.techComfortLevel);
+      }
+      if (initialData.freeTimeActivities) {
+        form.setValue('freeTimeActivities', initialData.freeTimeActivities);
+      }
+      if (initialData.currentReading) {
+        form.setValue('currentReading', initialData.currentReading);
+      }
+    }
+  }, [initialData, form]);
 
   const handleAiAnalyze = () => {
     if (onAiAnalyze) {
