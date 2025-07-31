@@ -129,7 +129,18 @@ export function StepOperationalInsights({
         }
       }
       if (aiSuggestions.busyImpact) {
-        setBusyImpact(prev => ({ ...prev, ...aiSuggestions.busyImpact }));
+        const busyImpactUpdate = {
+          quoteResponseTimes: typeof aiSuggestions.busyImpact.quoteResponseTimes === 'string' 
+            ? aiSuggestions.busyImpact.quoteResponseTimes 
+            : aiSuggestions.busyImpact.quoteResponseTimes?.current || '',
+          jobUpdateFrequency: typeof aiSuggestions.busyImpact.jobUpdateFrequency === 'string'
+            ? aiSuggestions.busyImpact.jobUpdateFrequency
+            : aiSuggestions.busyImpact.jobUpdateFrequency?.current || '',
+          customerCommunication: typeof aiSuggestions.busyImpact.customerCommunication === 'string'
+            ? aiSuggestions.busyImpact.customerCommunication
+            : aiSuggestions.busyImpact.customerCommunication?.current || '',
+        };
+        setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
       }
       if (aiSuggestions.timeAllocation) {
         setTimeAllocation(prev => ({ ...prev, ...aiSuggestions.timeAllocation }));
@@ -142,6 +153,48 @@ export function StepOperationalInsights({
 
   // Auto-population with operational insights analysis
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
+  const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
+
+  // Check if business overview fields are populated (from Step 2)
+  const checkBusinessOverviewCompletion = async () => {
+    if (!shareToken || hasAutoTriggered) return;
+    
+    try {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/2/data`, {
+        credentials: 'include'
+      });
+      
+      if (response.ok) {
+        const stepData = await response.json();
+        const businessData = stepData.data;
+        
+        // Check if business overview has key fields populated
+        const hasBusinessData = businessData?.industryType || 
+                               businessData?.businessDescription || 
+                               businessData?.website ||
+                               (businessData?.primaryClientTypes && businessData.primaryClientTypes.length > 0);
+        
+        if (hasBusinessData && !hasAutoTriggered) {
+          console.log('🚀 Auto-triggering operational insights analysis based on populated business overview');
+          setHasAutoTriggered(true);
+          
+          // Delay slightly to ensure step 3 is fully loaded
+          setTimeout(() => {
+            if (onAiAnalyze && !isLoading) {
+              onAiAnalyze();
+            }
+          }, 1000);
+        }
+      }
+    } catch (error) {
+      console.error('Error checking business overview completion:', error);
+    }
+  };
+
+  // Auto-trigger when component mounts and business overview is complete
+  useEffect(() => {
+    checkBusinessOverviewCompletion();
+  }, [shareToken, hasAutoTriggered, onAiAnalyze, isLoading]);
 
   useEffect(() => {
     if (meetingId && !operationalAnalysis) {
@@ -197,11 +250,15 @@ export function StepOperationalInsights({
 
   const onSubmit = () => {
     const completeData = {
-      currentChallenges,
-      busyImpact,
+      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'user_input' as const })),
+      busyImpact: {
+        quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+        jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+        customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+      },
       timeAllocation,
       teamStructure,
-      goals12Months,
+      goals12Months: { transcriptGoals: goals12Months },
     };
     onDataChange(completeData);
     onNext();
@@ -316,9 +373,9 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!operationalAnalysis?.goals12Months?.length || !!aiSuggestions?.goals12Months?.length}
+                hasAnalysis={!!(operationalAnalysis?.goals12Months?.transcriptGoals?.length || goals12Months.length)}
                 confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 85}
-                summary={operationalAnalysis?.goals12Months?.length ? 'AI-extracted from business discussion' : aiSuggestions?.goals12Months?.length ? 'Generated from business objectives' : undefined}
+                summary={operationalAnalysis?.goals12Months?.transcriptGoals?.length ? 'AI-extracted from business discussion' : goals12Months.length ? 'Generated from business objectives' : undefined}
                 analysisType="operational"
               />
             </div>
@@ -629,86 +686,7 @@ export function StepOperationalInsights({
         </Card>
       </div>
 
-      {/* AI Integration Section */}
-      <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-purple-600" />
-            AI-Enhanced Analysis
-          </CardTitle>
-          <CardDescription>
-            Leverage AI to extract insights from your meeting transcripts and business data
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {operationalAnalysis && (
-              <div className="p-4 bg-white rounded-lg border border-purple-200">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium text-purple-900">AI Analysis Results</h4>
-                  <Badge variant="secondary" className="text-xs">
-                    {Math.round(operationalAnalysis.confidence * 100)}% confidence
-                  </Badge>
-                </div>
-                <p className="text-sm text-gray-600 mb-3">
-                  Analysis extracted from meeting transcript and business context
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-xs font-medium text-gray-700 mb-1">Challenges Found:</p>
-                    <p className="text-xs text-gray-600">{operationalAnalysis.currentChallenges?.length || 0} challenges identified</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-medium text-gray-700 mb-1">Goals Found:</p>
-                    <p className="text-xs text-gray-600">{operationalAnalysis.goals12Months?.length || 0} goals identified</p>
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            <div className="flex gap-2">
-              <Button 
-                type="button"
-                variant="outline" 
-                onClick={handleAiAnalyze}
-                disabled={isLoading}
-                className="flex-1"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Analyzing with AI...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Run AI Analysis
-                  </>
-                )}
-              </Button>
-              
-              {meetingId && (
-                <Button 
-                  type="button"
-                  variant="outline" 
-                  onClick={fetchOperationalInsights}
-                  disabled={isLoading}
-                  className="flex-1"
-                >
-                  <Target className="w-4 h-4 mr-2" />
-                  Auto-populate from Transcript
-                </Button>
-              )}
-            </div>
-            
-            <div className="text-xs text-gray-500 space-y-1">
-              <p>• AI analysis uses advanced prompts to extract operational insights</p>
-              <p>• Integrates with Sales Analysis Modal data for comprehensive context</p>
-              <p>• Provides industry-specific benchmarks and recommendations</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+
 
       {/* Navigation */}
       <div className="flex justify-between pt-6 border-t">
