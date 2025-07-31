@@ -114,6 +114,38 @@ function CacheManagement() {
     }
   };
 
+  const handleProcessAllPending = async () => {
+    try {
+      const response = await fetch('/api/share-analysis/cache/process-all-pending', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        toast({
+          title: "Success",
+          description: `Started processing ${result.count} pending analyses`,
+          variant: "default",
+        });
+        refreshStats();
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to start processing pending analyses",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Process pending error:', error);
+      toast({
+        title: "Error",
+        description: "Error occurred while starting analyses",
+        variant: "destructive",
+      });
+    }
+  };
+
   const formatDuration = (seconds: number) => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
@@ -183,6 +215,10 @@ function CacheManagement() {
           <Button onClick={refreshStats} variant="outline">
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
+          </Button>
+          <Button onClick={handleProcessAllPending} variant="default">
+            <Loader2 className="h-4 w-4 mr-2" />
+            Process All Pending
           </Button>
           <Button onClick={handleCleanupStuck} variant="destructive">
             <AlertTriangle className="h-4 w-4 mr-2" />

@@ -788,4 +788,59 @@ router.post('/cache/cleanup-stuck', async (req, res) => {
   }
 });
 
+// Process all pending analyses endpoint
+router.post('/cache/process-all-pending', async (req, res) => {
+  try {
+    console.log('🚀 Starting processing of all pending analyses...');
+    
+    // Find all pending analyses
+    const pendingAnalyses = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.analysisStatus, 'pending'));
+    
+    console.log(`Found ${pendingAnalyses.length} pending analyses`);
+    
+    if (pendingAnalyses.length === 0) {
+      return res.json({
+        success: true,
+        count: 0,
+        message: 'No pending analyses found'
+      });
+    }
+    
+    // Start processing each pending analysis by calling the cache service
+    let processedCount = 0;
+    for (const analysis of pendingAnalyses) {
+      try {
+        console.log(`▶️ Triggering analysis for token: ${analysis.shareToken}`);
+        
+        // Trigger analysis by calling the cache service
+        await AnalysisCacheService.getAnalysisForShare(analysis.shareToken, analysis.meetingId);
+        processedCount++;
+        
+        console.log(`✅ Started processing analysis ${processedCount}/${pendingAnalyses.length}`);
+      } catch (error) {
+        console.error(`❌ Failed to start analysis for token ${analysis.shareToken}:`, error);
+      }
+    }
+    
+    console.log(`🎉 Processing started for ${processedCount}/${pendingAnalyses.length} analyses`);
+    
+    res.json({
+      success: true,
+      count: processedCount,
+      total: pendingAnalyses.length,
+      message: `Started processing ${processedCount} pending analyses`
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to process pending analyses:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to process pending analyses'
+    });
+  }
+});
+
 export default router;
