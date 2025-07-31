@@ -161,9 +161,10 @@ app.use((req, res, next) => {
   try {
     const { registerWebSocketHandlers } = await import('./services/websocketService');
     registerWebSocketHandlers(server);
-    console.log('🔌 WebSocket service initialized');
+    console.log('🔌 WebSocket service initialized successfully');
   } catch (error) {
     console.error('❌ Failed to initialize WebSocket service:', error);
+    console.error(error);
   }
 
   // importantly only setup vite in development and after
