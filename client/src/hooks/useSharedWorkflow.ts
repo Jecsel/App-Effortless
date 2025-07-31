@@ -101,7 +101,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     mutationFn: async ({ stepNumber, data }: { stepNumber: number; data: any }) => {
       return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}`, {
         method: 'PATCH',
-        body: data
+        data: data
       });
     },
     onError: (error: any) => {
