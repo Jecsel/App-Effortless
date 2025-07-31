@@ -130,6 +130,14 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### July 31, 2025 - Enhanced Business Overview Prompts & Complete Debug System (v3.5.2) ✅
+- **COMPREHENSIVE BUSINESS OVERVIEW PROMPTS**: Significantly enhanced all 8 business overview field prompts with detailed analysis instructions for maximum AI accuracy and completeness
+- **ENHANCED MEETING DEBUG PAGE**: Added complete Business Overview fields display alongside Personal Profile fields with organized blue/orange color coding and completion tracking
+- **DETAILED AI GUIDANCE**: Each business field now has comprehensive prompts similar to personal profile quality, including specific extraction criteria, context analysis, and structured JSON response format
+- **IMPROVED ANALYSIS ACCURACY**: Enhanced prompts provide clear guidance for extracting website URLs, industry classification, business descriptions, operational timelines, client types, company values, software tools, and social media presence
+- **COMPREHENSIVE FIELD COVERAGE**: All 13 analysis fields (5 Personal Profile + 8 Business Overview) now display in organized sections with expandable prompts, outputs, confidence scores, and source attribution
+- **PRODUCTION-READY DEBUG SYSTEM**: Meeting debug page provides complete visibility into AI analysis quality and results for both personal and business intelligence extraction
+
 ### July 31, 2025 - Critical AI Analyze Button Integration Complete (v3.5.1) ✅
 - **CRITICAL INTEGRATION FIX**: Fixed "AI Analyze" button in Step 2 (Business Core) to use comprehensive Business Overview orchestrator instead of old transcript-only analysis
 - **COMPREHENSIVE MULTI-SOURCE ANALYSIS**: Button now triggers full multi-source intelligence combining GHL contact data, AI transcript analysis, website analysis, and social media discovery

@@ -322,56 +322,240 @@ Return your analysis in this exact JSON format:
             field: 'website',
             name: 'Website URL',
             description: 'Primary business website or online presence',
-            prompt: 'Extract website URL from meeting transcript and GHL contact data',
+            prompt: `Analyze this meeting transcript to identify the business website URL. Look for:
+- Direct mentions of website domains or URLs
+- References to "our website", "the site", "our domain"
+- Company names that could indicate website URLs
+- Online business presence discussions
+- E-commerce platforms or web services mentioned
+
+Return your analysis in this exact JSON format:
+{
+  "website": "complete website URL or detailed description if URL not mentioned",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "why this indicates their website",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of online presence findings"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'industryType',
             name: 'Industry Type',
             description: 'Business industry category and sector classification',
-            prompt: 'Identify industry type from transcript analysis and business context',
+            prompt: `Analyze this meeting transcript to determine the business industry and sector. Look for:
+- Type of services or products offered
+- Industry-specific terminology and jargon
+- Target market indicators
+- Business model descriptions
+- Professional certifications or regulations mentioned
+- Competitive landscape references
+
+Classify into specific industry categories like: Construction, Plumbing, Electrical, Marketing Agency, Healthcare, Technology, etc.
+
+Return your analysis in this exact JSON format:
+{
+  "industryType": "specific industry classification with subcategory if applicable",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this reveals about their industry",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of industry identification"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'businessDescription',
             name: 'Business Description',
             description: 'Comprehensive overview of business operations and services',
-            prompt: 'Extract detailed business description from meeting transcript and external sources',
+            prompt: `Analyze this meeting transcript to create a comprehensive business description. Look for:
+- Core services and products offered
+- Business model and revenue streams
+- Unique value propositions
+- Target market and customer base
+- Geographic coverage and service areas
+- Business size and scale indicators
+- Competitive advantages mentioned
+- Mission and vision statements
+
+Return your analysis in this exact JSON format:
+{
+  "businessDescription": "comprehensive description of what the business does, how it operates, and what makes it unique",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "how this contributes to business understanding",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of business overview"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'businessRunningLength',
             name: 'Business Running Length',
             description: 'How long the business has been operating',
-            prompt: 'Determine business age and operational timeline from conversation',
+            prompt: `Analyze this meeting transcript to determine how long the business has been operating. Look for:
+- Direct mentions of years in business
+- Founding dates or startup timeline
+- "We've been doing this for X years"
+- Historical references and milestones
+- Experience level indicators
+- Business maturity indicators
+- Growth timeline discussions
+
+Return your analysis in this exact JSON format:
+{
+  "businessRunningLength": "specific timeframe (e.g., '5 years', '18 months', 'since 2018') or general description",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this indicates about business timeline",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of business operational history"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'primaryClientTypes',
             name: 'Primary Client Types',
             description: 'Target customer segments and client demographics',
-            prompt: 'Identify primary client types and target market from transcript',
+            prompt: `Analyze this meeting transcript to identify the primary client types and target market. Look for:
+- Specific customer segments mentioned
+- Industry verticals they serve
+- Business vs consumer focus (B2B vs B2C)
+- Geographic markets and demographics
+- Client size preferences (small business, enterprise, etc.)
+- Customer pain points they address
+- Typical project types or service requests
+- Client relationship descriptions
+
+Return your analysis in this exact JSON format:
+{
+  "primaryClientTypes": "detailed description of target customers and market segments",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this reveals about their target market",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of client base and target market"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'coreCompanyValues',
             name: 'Core Company Values',
             description: 'Fundamental business values and principles',
-            prompt: 'Extract company values and culture from business discussion',
+            prompt: `Analyze this meeting transcript to identify core company values and principles. Look for:
+- Explicitly stated values and principles
+- Quality standards and commitments
+- Customer service philosophy
+- Work ethic and professional standards
+- Social responsibility mentions
+- Team culture and workplace values
+- Business ethics and integrity
+- Innovation and improvement mindset
+- Community involvement or giving back
+
+Return your analysis in this exact JSON format:
+{
+  "coreCompanyValues": "detailed description of company values, culture, and guiding principles",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "how this demonstrates their values",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of core values and principles"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'currentSoftwareTools',
             name: 'Current Software Tools',
             description: 'Software systems and tools currently used by the business',
-            prompt: 'Identify mentioned software, tools, and technology stack',
+            prompt: `Analyze this meeting transcript to identify current software tools and technology stack. Look for:
+- CRM systems and customer management tools
+- Project management software
+- Communication and collaboration platforms
+- Financial and accounting software
+- Industry-specific tools and equipment
+- Marketing and automation platforms
+- Website and e-commerce platforms
+- Mobile apps and digital tools
+- Pain points with current tools
+- Integration challenges mentioned
+
+Return your analysis in this exact JSON format:
+{
+  "currentSoftwareTools": "comprehensive list and description of software tools, platforms, and technology currently used",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this indicates about their tech stack",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of technology tools and systems"
+}`,
             service: 'BusinessOverviewOrchestrator'
           },
           {
             field: 'socialPages',
             name: 'Social Media Pages',
             description: 'Social media presence and platform usage',
-            prompt: 'Discover social media pages and online presence',
+            prompt: `Analyze this meeting transcript to identify social media presence and digital marketing activities. Look for:
+- Specific social media platforms mentioned (Facebook, Instagram, LinkedIn, etc.)
+- Social media handles or page names
+- Digital marketing strategies discussed
+- Online advertising and promotion
+- Content creation and posting activities
+- Social media challenges or successes
+- Online reputation management
+- Digital presence goals and objectives
+- Influencer or community engagement
+
+Return your analysis in this exact JSON format:
+{
+  "socialPages": "detailed description of social media presence, platforms used, and digital marketing activities",
+  "confidence": 0.85,
+  "sourceQuotes": [
+    {
+      "quote": "exact quote from transcript",
+      "speaker": "speaker name",
+      "reason": "what this reveals about their social media presence",
+      "confidence": 0.9
+    }
+  ],
+  "summary": "brief summary of social media and digital presence"
+}`,
             service: 'BusinessOverviewOrchestrator'
           }
         ];
