@@ -1,7 +1,6 @@
-// Complete 5-step shared analysis workflow implementation
-// Updated shared analysis page with comprehensive 5-step workflow system
+// Temporary simplified shared analysis page to fix infinite loop issues
 import { useParams } from 'wouter';
-import { SharedAnalysisWorkflow } from '@/components/shared-analysis/SharedAnalysisWorkflow';
+import { SimpleStepRoleObjectives } from '@/components/shared-analysis/SimpleStepRoleObjectives';
 
 interface SharedAnalysisProps {
   meetingId?: number;
@@ -10,9 +9,19 @@ interface SharedAnalysisProps {
 export default function SharedAnalysis({ meetingId }: SharedAnalysisProps) {
   const { token } = useParams();
 
-  // If meetingId is provided as prop, use it (for direct meeting access)
+  // If meetingId is provided as prop, show notice
   if (meetingId) {
-    return <SharedAnalysisWorkflow meetingId={meetingId} />;
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <h1 className="text-xl font-semibold mb-2">Feature Temporarily Unavailable</h1>
+          <p className="text-gray-600">
+            Direct meeting access is temporarily disabled while we fix some technical issues.
+            Please use the share token URL instead.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   // Otherwise use token-based access
@@ -29,5 +38,10 @@ export default function SharedAnalysis({ meetingId }: SharedAnalysisProps) {
     );
   }
 
-  return <SharedAnalysisWorkflow shareToken={token} />;
+  // Show simplified Step 4 enhanced objectives
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <SimpleStepRoleObjectives shareToken={token} />
+    </div>
+  );
 }

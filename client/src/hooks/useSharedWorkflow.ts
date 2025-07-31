@@ -183,20 +183,22 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
 
   const autosaveStepData = useCallback((stepNumber: number, data: any) => {
     // Clear existing timeout for this step
-    if (autosaveTimeouts[stepNumber]) {
-      clearTimeout(autosaveTimeouts[stepNumber]);
-    }
+    setAutosaveTimeouts(prev => {
+      if (prev[stepNumber]) {
+        clearTimeout(prev[stepNumber]);
+      }
+      
+      // Set new timeout for autosave
+      const timeout = setTimeout(() => {
+        autosaveMutation.mutate({ stepNumber, data });
+      }, 1000); // 1 second debounce
 
-    // Set new timeout for autosave
-    const timeout = setTimeout(() => {
-      autosaveMutation.mutate({ stepNumber, data });
-    }, 1000); // 1 second debounce
-
-    setAutosaveTimeouts(prev => ({
-      ...prev,
-      [stepNumber]: timeout
-    }));
-  }, [autosaveMutation, autosaveTimeouts]);
+      return {
+        ...prev,
+        [stepNumber]: timeout
+      };
+    });
+  }, [autosaveMutation]);
 
   // Update workflow data
   const updateStepData = useCallback((stepNumber: number, data: any) => {
