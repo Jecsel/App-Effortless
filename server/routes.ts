@@ -1038,6 +1038,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register contact prefill routes
   app.use('/api/contact-prefill', contactPrefillingRoutes.default || contactPrefillingRoutes);
 
+  // Register share analysis routes
+  const { default: shareAnalysisRouter } = await import('./routes/shareAnalysisRoutes');
+  app.use('/api/share-analysis', shareAnalysisRouter);
+
   const httpServer = createServer(app);
   return httpServer;
 }

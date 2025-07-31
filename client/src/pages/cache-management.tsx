@@ -4,9 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Clock, CheckCircle, XCircle, RefreshCw, ExternalLink } from 'lucide-react';
+import { Loader2, Clock, CheckCircle, XCircle, RefreshCw, ExternalLink, AlertTriangle } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 interface CacheStats {
   total: number;
@@ -43,6 +44,7 @@ interface CacheMeetingsResponse {
 function CacheManagement() {
   const [refreshInterval, setRefreshInterval] = useState(5000); // 5 seconds
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: cacheStats, isLoading, error } = useQuery<CacheStatsResponse>({
     queryKey: ['/api/share-analysis/cache/stats'],
@@ -78,6 +80,38 @@ function CacheManagement() {
   const refreshStats = () => {
     queryClient.invalidateQueries({ queryKey: ['/api/share-analysis/cache/stats'] });
     queryClient.invalidateQueries({ queryKey: ['/api/share-analysis/cache/meetings'] });
+  };
+
+  const handleCleanupStuck = async () => {
+    try {
+      const response = await fetch('/api/share-analysis/cache/cleanup-stuck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        toast({
+          title: "Success",
+          description: result.message,
+          variant: "default",
+        });
+        refreshStats();
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to cleanup stuck analyses",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Cleanup error:', error);
+      toast({
+        title: "Error",
+        description: "Error occurred during cleanup",
+        variant: "destructive",
+      });
+    }
   };
 
   const formatDuration = (seconds: number) => {
@@ -145,10 +179,16 @@ function CacheManagement() {
             Monitor AI analysis caching performance and status
           </p>
         </div>
-        <Button onClick={refreshStats} variant="outline">
-          <RefreshCw className="h-4 w-4 mr-2" />
-          Refresh
-        </Button>
+        <div className="flex items-center space-x-2">
+          <Button onClick={refreshStats} variant="outline">
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
+          <Button onClick={handleCleanupStuck} variant="destructive">
+            <AlertTriangle className="h-4 w-4 mr-2" />
+            Reset Stuck
+          </Button>
+        </div>
       </div>
 
       {/* Cache Overview */}

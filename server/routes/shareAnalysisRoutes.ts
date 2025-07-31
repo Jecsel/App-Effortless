@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts } from '../../shared/schema';
-import { eq, and, gt, desc } from 'drizzle-orm';
+import { eq, and, gt, desc, lt } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
 
@@ -506,7 +506,7 @@ router.post('/progressive-analyze', async (req, res) => {
       meeting: {
         title: meeting.title,
         duration: meeting.duration,
-        participantEmails: meeting.participantEmails || []
+        participantEmails: meeting.participants?.filter(p => p.email).map(p => p.email!) || []
       },
       transcript: transcript?.content || '',
       confirmedInputs: {
@@ -701,6 +701,90 @@ router.get('/meeting-contact/:meetingId', async (req, res) => {
   } catch (error) {
     console.error('Error fetching GHL contact for meeting:', error);
     res.status(500).json({ error: 'Failed to fetch contact data' });
+  }
+});
+
+// Reset stuck analysis endpoint
+router.post('/cache/reset/:shareToken', async (req, res) => {
+  try {
+    const { shareToken } = req.params;
+    
+    console.log(`🔄 Resetting stuck analysis for token: ${shareToken}`);
+    
+    // Reset the analysis status to pending and clear timestamps
+    await db.update(analysisShareLinks)
+      .set({
+        analysisStatus: 'pending',
+        analysisStartedAt: null,
+        analysisCompletedAt: null,
+        cachedAnalysisData: null,
+        cacheUpdatedAt: new Date()
+      })
+      .where(eq(analysisShareLinks.shareToken, shareToken));
+    
+    console.log(`✅ Analysis reset complete for token: ${shareToken}`);
+    
+    res.json({
+      success: true,
+      message: 'Analysis reset successfully'
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to reset analysis:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to reset analysis'
+    });
+  }
+});
+
+// Cleanup stuck analyses endpoint
+router.post('/cache/cleanup-stuck', async (req, res) => {
+  try {
+    console.log('🧹 Starting cleanup of stuck analyses...');
+    
+    // Find analyses that have been processing for more than 10 minutes
+    const stuckAnalyses = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(
+        and(
+          eq(analysisShareLinks.analysisStatus, 'processing'),
+          lt(analysisShareLinks.analysisStartedAt, new Date(Date.now() - 10 * 60 * 1000)) // 10 minutes ago
+        )
+      );
+    
+    console.log(`Found ${stuckAnalyses.length} stuck analyses`);
+    
+    // Reset all stuck analyses to pending
+    if (stuckAnalyses.length > 0) {
+      await db.update(analysisShareLinks)
+        .set({
+          analysisStatus: 'pending',
+          analysisStartedAt: null,
+          analysisCompletedAt: null
+        })
+        .where(
+          and(
+            eq(analysisShareLinks.analysisStatus, 'processing'),
+            lt(analysisShareLinks.analysisStartedAt, new Date(Date.now() - 10 * 60 * 1000))
+          )
+        );
+      
+      console.log(`✅ Reset ${stuckAnalyses.length} stuck analyses to pending`);
+    }
+    
+    res.json({
+      success: true,
+      message: `Cleaned up ${stuckAnalyses.length} stuck analyses`
+    });
+    
+  } catch (error) {
+    console.error('❌ Failed to cleanup stuck analyses:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to cleanup stuck analyses'
+    });
   }
 });
 
