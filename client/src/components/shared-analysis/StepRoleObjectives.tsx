@@ -82,6 +82,27 @@ export function StepRoleObjectives({
   const [enhancedObjectives, setEnhancedObjectives] = useState<any[]>([]);
   const [analysisMetadata, setAnalysisMetadata] = useState<any>(null);
 
+  // Check for enhanced objectives in the step data metadata
+  useEffect(() => {
+    // First check if metadata is passed through step data
+    const checkStepDataForEnhanced = async () => {
+      try {
+        const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
+        if (response.ok) {
+          const stepData = await response.json();
+          if (stepData.metadata?.enhancedObjectives || stepData.metadata?.rawObjectives) {
+            setEnhancedObjectives(stepData.metadata.enhancedObjectives || stepData.metadata.rawObjectives);
+            setAnalysisMetadata(stepData.metadata);
+          }
+        }
+      } catch (error) {
+        console.log('Could not fetch enhanced step data:', error);
+      }
+    };
+
+    checkStepDataForEnhanced();
+  }, [shareToken]);
+
   useEffect(() => {
     // Check if we have enhanced objectives in aiSuggestions metadata
     if (aiSuggestions && (aiSuggestions as any).metadata?.rawObjectives) {
@@ -378,7 +399,8 @@ export function StepRoleObjectives({
         </CardHeader>
         <CardContent>
           {/* Enhanced Analysis Notice */}
-          {roleAnalysis?.source === 'AI Sales Analysis' && roleAnalysis?.rawObjectives?.length > 0 && (
+          {((roleAnalysis?.source === 'AI Sales Analysis' && roleAnalysis?.rawObjectives?.length > 0) || 
+            (enhancedObjectives.length > 0 && analysisMetadata?.source)) && (
             <div className="mb-4 p-3 bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-lg">
               <div className="flex items-center gap-2 text-sm">
                 <Sparkles className="w-4 h-4 text-green-600" />
@@ -387,8 +409,8 @@ export function StepRoleObjectives({
                 </span>
               </div>
               <p className="text-xs text-green-700 mt-1">
-                {roleAnalysis.rawObjectives.length} detailed SMART objectives found with measurable metrics, 
-                timelines, and dependencies from your sales analysis.
+                {(enhancedObjectives.length || roleAnalysis?.rawObjectives?.length || 0)} detailed SMART objectives found with measurable metrics, 
+                timelines, and dependencies from {analysisMetadata?.source || roleAnalysis?.source || 'multi-source analysis'}.
               </p>
             </div>
           )}
@@ -423,8 +445,10 @@ export function StepRoleObjectives({
             
             <div className="space-y-3">
               {coreObjectives.map((objective, index) => {
-                // Find the corresponding detailed objective from sales analysis
-                const detailedObjective = roleAnalysis?.rawObjectives?.find((obj: any) => 
+                // Find the corresponding detailed objective from enhanced metadata or sales analysis
+                const detailedObjective = enhancedObjectives.find((obj: any) => 
+                  obj.objective === objective
+                ) || roleAnalysis?.rawObjectives?.find((obj: any) => 
                   obj.objective === objective
                 );
                 

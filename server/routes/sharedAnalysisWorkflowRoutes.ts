@@ -379,6 +379,51 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       fieldsAnalyzed: Object.keys(analysisResult?.data || {}).length 
     });
 
+    // Save enhanced metadata to database for Step 4
+    if (step === 4 && analysisResult?.metadata) {
+      try {
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (currentSubmission.length > 0) {
+          const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          const updatedAiScores = {
+            ...currentAiScores,
+            autoAnalyzed: true,
+            analysisTimestamp: new Date().toISOString(),
+            confidence: analysisResult.overallConfidence,
+            enhancedObjectives: analysisResult.metadata.enhancedObjectives,
+            rawObjectives: analysisResult.metadata.rawObjectives,
+            analysisMetadata: analysisResult.metadata.analysisMetadata,
+            source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
+          };
+
+          // Save enhanced objectives data to database
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set({
+              coreObjectives: analysisResult.data.coreObjectives,
+              keyTasks: analysisResult.data.keyTasks,
+              aiConfidenceScores: updatedAiScores,
+              lastModifiedAt: new Date(),
+            })
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+          SharedAnalysisLogger.info('Enhanced objectives analysis saved to database', {
+            token,
+            confidence: analysisResult.overallConfidence,
+            objectivesCount: analysisResult.metadata.enhancedObjectives?.length || 0
+          });
+        }
+      } catch (saveError) {
+        SharedAnalysisLogger.error('Failed to save Step 4 enhanced metadata', saveError, { token });
+        // Continue with response even if save fails
+      }
+    }
+
     res.json({
       success: true,
       analysisResult: analysisResult?.data || {},
@@ -634,6 +679,28 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         }
         if (aiScores.currentReadingAnalysis) {
           metadata.currentReadingAnalysis = aiScores.currentReadingAnalysis;
+        }
+      }
+      
+      // Merge enhanced metadata from auto-analysis (if just completed)
+      metadata = { ...metadata, ...enhancedMetadata };
+    } else if (step === 4) {
+      // Include enhanced role objectives metadata if available
+      const enhancedObjectivesData = data.aiConfidenceScores as any;
+      if (enhancedObjectivesData?.enhancedObjectives || enhancedObjectivesData?.rawObjectives) {
+        metadata.autoAnalyzed = true;
+        metadata.analysisTimestamp = enhancedObjectivesData.analysisTimestamp;
+        metadata.confidence = enhancedObjectivesData.confidence;
+        metadata.source = enhancedObjectivesData.source || 'Enhanced Multi-Source Analysis';
+        
+        if (enhancedObjectivesData.enhancedObjectives) {
+          metadata.enhancedObjectives = enhancedObjectivesData.enhancedObjectives;
+        }
+        if (enhancedObjectivesData.rawObjectives) {
+          metadata.rawObjectives = enhancedObjectivesData.rawObjectives;
+        }
+        if (enhancedObjectivesData.analysisMetadata) {
+          metadata.analysisMetadata = enhancedObjectivesData.analysisMetadata;
         }
       }
       

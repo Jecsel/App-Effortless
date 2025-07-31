@@ -319,8 +319,15 @@ export class WorkflowStepManager {
     }
 
     const stepKey = `step${stepNumber}` as keyof typeof submission.stepCompletionStatus;
+    const currentStatus = submission.stepCompletionStatus || {
+      step1: false,
+      step2: false, 
+      step3: false,
+      step4: false,
+      step5: false
+    };
     const updatedStatus = {
-      ...submission.stepCompletionStatus,
+      ...currentStatus,
       [stepKey]: true,
     };
 
