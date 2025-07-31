@@ -53,16 +53,108 @@ export function StepBusinessCore({
   const form = useForm<BusinessCore>({
     resolver: zodResolver(businessCoreSchema),
     defaultValues: {
-      website: initialData?.website || '',
-      socialPages: initialData?.socialPages || [],
-      industryType: initialData?.industryType || '',
-      businessDescription: initialData?.businessDescription || '',
-      primaryClientTypes: initialData?.primaryClientTypes || [],
-      coreCompanyValues: initialData?.coreCompanyValues || [],
-      businessRunningLength: initialData?.businessRunningLength || '',
-      currentSoftwareTools: initialData?.currentSoftwareTools || [],
+      website: '',
+      socialPages: [],
+      industryType: '',
+      businessDescription: '',
+      primaryClientTypes: [],
+      coreCompanyValues: [],
+      businessRunningLength: '',
+      currentSoftwareTools: [],
     },
   });
+
+  // Fetch step data and metadata on mount
+  useEffect(() => {
+    const fetchStepData = async () => {
+      try {
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+          method: 'GET'
+        });
+        
+        console.log('📋 Step 2 data response:', response);
+        
+        if (response.stepData) {
+          const stepData = response.stepData;
+          
+          // Set business information explicitly
+          if (stepData.website) {
+            form.setValue('website', stepData.website);
+            console.log('✅ Set website:', stepData.website);
+          }
+          if (stepData.industryType) {
+            form.setValue('industryType', stepData.industryType);
+            console.log('✅ Set industryType:', stepData.industryType);
+          }
+          if (stepData.businessDescription) {
+            form.setValue('businessDescription', stepData.businessDescription);
+            console.log('✅ Set businessDescription:', stepData.businessDescription);
+          }
+          if (stepData.businessRunningLength) {
+            form.setValue('businessRunningLength', stepData.businessRunningLength);
+            console.log('✅ Set businessRunningLength:', stepData.businessRunningLength);
+          }
+          
+          // Set array fields
+          if (stepData.primaryClientTypes) {
+            setPrimaryClientTypes(stepData.primaryClientTypes);
+            form.setValue('primaryClientTypes', stepData.primaryClientTypes);
+          }
+          if (stepData.coreCompanyValues) {
+            setCoreCompanyValues(stepData.coreCompanyValues);
+            form.setValue('coreCompanyValues', stepData.coreCompanyValues);
+          }
+          if (stepData.currentSoftwareTools) {
+            setCurrentSoftwareTools(stepData.currentSoftwareTools);
+            form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
+          }
+        }
+      } catch (error) {
+        console.log('No existing step 2 data found:', error);
+      }
+    };
+
+    fetchStepData();
+  }, [shareToken, form]);
+
+  // Also handle initialData when it becomes available
+  useEffect(() => {
+    if (initialData && Object.keys(initialData).length > 0) {
+      console.log('📋 Applying Step 2 initialData:', initialData);
+      
+      // Set business information from initialData
+      if (initialData.website) {
+        form.setValue('website', initialData.website);
+        console.log('✅ Set website from initialData:', initialData.website);
+      }
+      if (initialData.industryType) {
+        form.setValue('industryType', initialData.industryType);
+        console.log('✅ Set industryType from initialData:', initialData.industryType);
+      }
+      if (initialData.businessDescription) {
+        form.setValue('businessDescription', initialData.businessDescription);
+        console.log('✅ Set businessDescription from initialData:', initialData.businessDescription);
+      }
+      if (initialData.businessRunningLength) {
+        form.setValue('businessRunningLength', initialData.businessRunningLength);
+        console.log('✅ Set businessRunningLength from initialData:', initialData.businessRunningLength);
+      }
+      
+      // Set array fields from initialData
+      if (initialData.primaryClientTypes) {
+        setPrimaryClientTypes(initialData.primaryClientTypes);
+        form.setValue('primaryClientTypes', initialData.primaryClientTypes);
+      }
+      if (initialData.coreCompanyValues) {
+        setCoreCompanyValues(initialData.coreCompanyValues);
+        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
+      }
+      if (initialData.currentSoftwareTools) {
+        setCurrentSoftwareTools(initialData.currentSoftwareTools);
+        form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
+      }
+    }
+  }, [initialData, form]);
 
   // Watch for form changes and auto-save
   const watchedData = form.watch();
