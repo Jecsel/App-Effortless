@@ -268,11 +268,29 @@ export function StepOperationalInsights({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold text-gray-900">Operational Insights</h2>
-        <p className="text-gray-600">
-          Help us understand your current operations, challenges, and goals.
-        </p>
+      <div className="flex justify-between items-center">
+        <div className="text-center space-y-2 flex-1">
+          <h2 className="text-2xl font-bold text-gray-900">Operational Insights</h2>
+          <p className="text-gray-600">
+            Help us understand your current operations, challenges, and goals.
+          </p>
+        </div>
+        {onAiAnalyze && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleAiAnalyze}
+            disabled={isLoading}
+            className="flex items-center gap-2 ml-4"
+          >
+            {isLoading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
+            AI Analyze
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -280,34 +298,16 @@ export function StepOperationalInsights({
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <div className="flex items-center justify-between flex-1">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <Target className="w-5 h-5" />
-                  Current Challenges
-                </CardTitle>
-                <AIFieldIndicator 
-                  hasAnalysis={!!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
-                  confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 88}
-                  summary={operationalAnalysis?.currentChallenges?.length ? 'AI-extracted from sales call analysis' : aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
-                  analysisType="operational"
-                />
-              </div>
-              {onAiAnalyze && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAiAnalyze}
-                  disabled={isLoading}
-                  className="flex items-center gap-2"
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-4 h-4" />
-                  )}
-                  AI Analyze
-                </Button>
-              )}
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="w-5 h-5" />
+                Current Challenges
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={!!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
+                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 88}
+                summary={operationalAnalysis?.currentChallenges?.length ? 'AI-extracted from sales call analysis' : aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
+                analysisType="operational"
+              />
             </div>
             <CardDescription>
               What are the main challenges affecting your business right now?
