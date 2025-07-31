@@ -155,7 +155,7 @@ export class AIWorkflowAnalyzer {
       });
 
       const prompt = this.buildOperationalInsightsPrompt(context, previousData);
-      const analysis = await this.extractOperationalInsightsFromTranscript(context.meetingTranscript);
+      const analysis = await this.extractOperationalInsightsFromTranscript(context.meetingTranscript, prompt);
       
       SharedAnalysisLogger.aiAnalysis(3, Date.now(), analysis.overallConfidence, {
         fieldsExtracted: Object.keys(analysis.data).length
@@ -335,9 +335,18 @@ export class AIWorkflowAnalyzer {
 
       ANALYSIS REQUIREMENTS:
 
-      1. CURRENT CHALLENGES (PRIORITIZE SALES ANALYSIS MODAL DATA):
-         ⭐ PRIMARY: Use challenges from Sales Analysis Modal data above (if available) as the foundation
-         ⭐ SUPPLEMENT: Extract additional challenges from transcript for:
+      1. CURRENT CHALLENGES (MANDATORY INCLUSION OF SALES ANALYSIS DATA):
+         ⭐ CRITICAL REQUIREMENT: If Sales Analysis Modal data exists above, you MUST include ALL challenges exactly as listed
+         ⭐ For Sales Analysis challenges, use this EXACT format:
+         {
+           "challenge": "[EXACT challenge text from Sales Analysis]",
+           "impact": "high",
+           "urgency": "immediate", 
+           "category": "[determine appropriate category]",
+           "source": "sales_analysis"
+         }
+         
+         ⭐ SUPPLEMENT with additional challenges from transcript:
          - Operational challenges (process inefficiencies, workflow issues)
          - Technology challenges (software limitations, integration issues)
          - Customer service challenges (communication, response times)
@@ -376,10 +385,59 @@ export class AIWorkflowAnalyzer {
 
       ${industrySpecificPrompt}
 
+      ⭐ RESPONSE FORMAT: Return ONLY valid JSON with this exact structure:
+      {
+        "currentChallenges": [
+          {
+            "challenge": "exact challenge description",
+            "impact": "high|medium|low",
+            "urgency": "immediate|near-term|long-term",
+            "category": "operational|technology|customer|growth|financial",
+            "source": "sales_analysis|transcript|inferred"
+          }
+        ],
+        "busyImpact": {
+          "quoteResponseTimes": {
+            "current": "current response time mentioned",
+            "desired": "desired response time if mentioned",
+            "impactLevel": "high|medium|low"
+          },
+          "jobUpdateFrequency": {
+            "current": "current update frequency mentioned",
+            "desired": "desired frequency if mentioned",
+            "communicationMethod": "method mentioned"
+          },
+          "customerCommunication": {
+            "current": "current communication approach",
+            "challenges": ["challenge1", "challenge2"],
+            "preferredMethods": ["method1", "method2"]
+          }
+        },
+        "goals12Months": {
+          "transcriptGoals": ["goal1", "goal2"],
+          "industryBenchmarkGoals": ["industry-specific goal1", "industry-specific goal2"],
+          "suggestedGoals": [
+            {
+              "goal": "goal description",
+              "category": "growth|efficiency|technology|team|revenue",
+              "priority": "high|medium|low",
+              "timeframe": "Q1|Q2|Q3|Q4|ongoing",
+              "source": "transcript|industry|ai_suggested"
+            }
+          ]
+        },
+        "teamStructure": {
+          "totalEmployees": number,
+          "roles": ["role1", "role2"],
+          "contractors": number,
+          "others": "additional team information",
+          "remoteWorkArrangement": "remote|hybrid|onsite|flexible"
+        },
+        "confidence": number_between_0_and_1
+      }
+      
       TRANSCRIPT TO ANALYZE:
       ${context.meetingTranscript}
-
-      Respond with detailed JSON containing all extracted operational insights with confidence scores and supporting evidence.
     `;
   }
 
@@ -723,7 +781,7 @@ export class AIWorkflowAnalyzer {
     };
   }
 
-  private static async extractOperationalInsightsFromTranscript(transcript: string): Promise<{
+  private static async extractOperationalInsightsFromTranscript(transcript: string, customPrompt?: string): Promise<{
     data: Partial<OperationalInsights>;
     overallConfidence: number;
   }> {
@@ -742,7 +800,7 @@ export class AIWorkflowAnalyzer {
           temperature: 0.1,
           messages: [{
             role: 'user',
-            content: `Analyze this meeting transcript to extract operational insights. Return ONLY valid JSON with this exact structure:
+            content: customPrompt || `Analyze this meeting transcript to extract operational insights. Return ONLY valid JSON with this exact structure:
 
 {
   "currentChallenges": [
@@ -750,7 +808,8 @@ export class AIWorkflowAnalyzer {
       "challenge": "description of challenge",
       "impact": "high|medium|low",
       "urgency": "immediate|near-term|long-term",
-      "category": "operational|technology|customer|growth|financial"
+      "category": "operational|technology|customer|growth|financial",
+      "source": "transcript|sales_analysis|inferred"
     }
   ],
   "busyImpact": {
