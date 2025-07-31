@@ -45,38 +45,60 @@ export class BusinessOverviewOrchestrator {
         sources.push('GHL Contact Data');
       }
 
-      // Step 2: Enhanced transcript analysis for business fields
+      // Step 2: Enhanced transcript analysis for business fields (with rate limit handling)
       console.log('🧠 Step 2: Analyzing meeting transcript...');
-      const transcriptAnalysis = await BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
-      if (transcriptAnalysis) {
-        sources.push('Meeting Transcript Analysis');
+      let transcriptAnalysis = null;
+      try {
+        // Add delay before transcript analysis to avoid rate limits
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        transcriptAnalysis = await BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
+        if (transcriptAnalysis) {
+          sources.push('Meeting Transcript Analysis');
+        }
+      } catch (error: any) {
+        console.warn('Transcript analysis failed, likely due to rate limits:', error.message);
+        // Continue without transcript analysis - use other sources
       }
 
-      // Step 3: Website analysis (if website URL available)
+      // Step 3: Website analysis (if website URL available, with rate limit handling)
       console.log('🌐 Step 3: Analyzing website content...');
       let websiteAnalysis = null;
       const websiteUrl = transcriptAnalysis?.websiteUrl || ghlData.website;
       if (websiteUrl) {
-        websiteAnalysis = await WebsiteAnalysisService.analyzeWebsite(websiteUrl);
-        if (websiteAnalysis) {
-          sources.push('Website Content Analysis');
+        try {
+          // Add delay before website analysis to avoid rate limits
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          websiteAnalysis = await WebsiteAnalysisService.analyzeWebsite(websiteUrl);
+          if (websiteAnalysis) {
+            sources.push('Website Content Analysis');
+          }
+        } catch (error: any) {
+          console.warn('Website analysis failed, likely due to rate limits:', error.message);
+          // Continue without website analysis
         }
       }
 
-      // Step 4: Social media discovery (if website available)
+      // Step 4: Social media discovery (if website available, with rate limit handling)
       console.log('📱 Step 4: Discovering social media presence...');
       let socialAnalysis = null;
       if (websiteUrl) {
-        const businessName = websiteAnalysis?.companyName || ghlData.companyName;
-        const industryType = websiteAnalysis?.industryType || transcriptAnalysis?.industryType || ghlData.industryType;
-        
-        socialAnalysis = await SocialMediaDiscoveryService.discoverSocialMediaPages(
-          websiteUrl, 
-          businessName, 
-          industryType
-        );
-        if (socialAnalysis && socialAnalysis.totalFound > 0) {
-          sources.push('Social Media Discovery');
+        try {
+          // Add delay before social media analysis to avoid rate limits
+          await new Promise(resolve => setTimeout(resolve, 4000));
+          const businessName = websiteAnalysis?.companyName || ghlData.companyName;
+          const industryType = websiteAnalysis?.industryType || transcriptAnalysis?.industryType || ghlData.industryType;
+          
+          socialAnalysis = await SocialMediaDiscoveryService.discoverSocialMediaPages(
+            websiteUrl, 
+            businessName, 
+            industryType
+          );
+          if (socialAnalysis && socialAnalysis.totalFound > 0) {
+            sources.push('Social Media Discovery');
+          }
+        } catch (error: any) {
+          console.warn('Social media discovery failed, likely due to rate limits:', error.message);
+          // Continue without social media analysis
         }
       }
 
@@ -207,42 +229,55 @@ export class BusinessOverviewOrchestrator {
   }
 
   /**
-   * Quick analysis for Step 2 auto-trigger (optimized for speed)
+   * Quick analysis for Step 2 auto-trigger (optimized for speed and rate limits)
    */
   static async quickBusinessAnalysis(meetingId: number): Promise<Partial<BusinessOverviewResult>> {
     const startTime = Date.now();
     
     try {
-      // Run GHL and transcript analysis in parallel for speed
-      const [ghlData, transcriptAnalysis] = await Promise.allSettled([
-        GHLContactPrefillingService.getContactDataForMeeting(meetingId),
-        BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId)
-      ]);
+      // First, get GHL data only (no AI calls to avoid rate limits)
+      console.log('⚡ Starting quick business analysis (GHL data only)...');
+      const ghlData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
 
-      const ghlResult = ghlData.status === 'fulfilled' ? ghlData.value : null;
-      const transcriptResult = transcriptAnalysis.status === 'fulfilled' ? transcriptAnalysis.value : null;
-
-      // Quick consolidation - prioritize most confident sources
+      // Build result from GHL data only for immediate response
       const result: Partial<BusinessOverviewResult> = {};
 
-      if (ghlResult?.website) result.website = ghlResult.website;
-      if (transcriptResult?.industryType || ghlResult?.industryType) {
-        result.industryType = transcriptResult?.industryType || ghlResult?.industryType;
-      }
-      if (transcriptResult?.businessDescription || ghlResult?.businessDescription) {
-        result.businessDescription = transcriptResult?.businessDescription || ghlResult?.businessDescription;
-      }
-      if (transcriptResult?.businessRunningLength) {
-        result.businessRunningLength = transcriptResult.businessRunningLength;
-      }
+      if (ghlData?.website) result.website = ghlData.website;
+      if (ghlData?.industryType) result.industryType = ghlData.industryType;
+      if (ghlData?.businessDescription) result.businessDescription = ghlData.businessDescription;
+      if (ghlData?.businessRunningLength) result.businessRunningLength = ghlData.businessRunningLength;
 
-      console.log(`⚡ Quick business analysis completed in ${Date.now() - startTime}ms`);
+      console.log(`⚡ Quick business analysis completed in ${Date.now() - startTime}ms (GHL only)`);
+      
+      // Schedule comprehensive analysis with rate limiting for background processing
+      this.scheduleDelayedComprehensiveAnalysis(meetingId);
+      
       return result;
 
     } catch (error) {
       console.error('Error in quick business analysis:', error);
       return {};
     }
+  }
+
+  /**
+   * Schedule comprehensive analysis with delay to avoid rate limits
+   */
+  private static scheduleDelayedComprehensiveAnalysis(meetingId: number): void {
+    // Wait 30 seconds before running comprehensive analysis to avoid rate limits
+    setTimeout(async () => {
+      try {
+        console.log(`🔄 Starting delayed comprehensive analysis for meeting ${meetingId}...`);
+        const result = await this.analyzeBusinessOverview(meetingId);
+        console.log(`✅ Delayed comprehensive analysis completed for meeting ${meetingId}:`, {
+          fieldsPopulated: Object.keys(result).length - 1,
+          confidence: result.analysisMetadata.combinedConfidence,
+          sources: result.analysisMetadata.sources.length
+        });
+      } catch (error) {
+        console.error(`❌ Delayed comprehensive analysis failed for meeting ${meetingId}:`, error);
+      }
+    }, 30000); // 30 second delay
   }
 
   /**

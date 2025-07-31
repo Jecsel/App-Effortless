@@ -132,7 +132,7 @@ export function StepBusinessCore({
     }
   }, [contactData, form]);
 
-  // Auto-trigger AI analysis when component mounts (background processing)
+  // Auto-trigger AI analysis when component mounts (background processing with rate limit protection)
   useEffect(() => {
     // Only trigger if we have a meeting ID and haven't triggered yet
     if (meetingId && onAiAnalyze && !hasAutoTriggered && !isLoading) {
@@ -143,12 +143,16 @@ export function StepBusinessCore({
                      !form.getValues('businessRunningLength');
       
       if (isEmpty) {
-        console.log('🚀 Auto-triggering Business Overview AI analysis for background processing');
+        console.log('🚀 Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
         setHasAutoTriggered(true);
-        // Small delay to ensure component is fully mounted
+        // Extended delay to avoid rate limiting issues
         setTimeout(() => {
-          onAiAnalyze();
-        }, 500);
+          try {
+            onAiAnalyze();
+          } catch (error) {
+            console.warn('Business Overview auto-trigger failed:', error);
+          }
+        }, 10000); // 10 second delay to avoid rate limits
       }
     }
   }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form]);

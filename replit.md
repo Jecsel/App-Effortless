@@ -130,6 +130,15 @@ The application uses a well-structured PostgreSQL schema with the following main
 
 ## Recent Changes
 
+### July 31, 2025 - Enhanced Business Overview System with Rate Limit Protection (v3.5.0) ✅
+- **COMPREHENSIVE BUSINESS OVERVIEW ORCHESTRATOR**: Complete multi-service architecture with Website Analysis Service, Social Media Discovery Service, and intelligent orchestration
+- **CLAUDE RATE LIMIT PROTECTION**: Implemented sequential processing with 2-4 second delays between AI services to prevent 40,000 tokens/minute rate limit errors
+- **SMART QUICK ANALYSIS**: Immediate GHL-only response for responsive UI with delayed comprehensive analysis scheduled 30 seconds later for background processing
+- **ENHANCED ERROR HANDLING**: Graceful fallback when individual AI services fail due to rate limits, ensuring system continues with available data sources
+- **PROGRESSIVE ENHANCEMENT ARCHITECTURE**: Quick analysis populates immediate fields while comprehensive analysis runs in background for complete business intelligence
+- **PRODUCTION-READY RATE LIMITING**: 10-second auto-trigger delay and sequential API calls with proper error boundaries to handle Claude API constraints
+- **MULTI-SOURCE INTELLIGENCE**: Combines GHL contact data, AI transcript analysis, website content analysis, and social media discovery with confidence scoring
+
 ### July 31, 2025 - Auto-Trigger Business Overview AI Analysis System Complete (v3.4.2) ✅
 - **CRITICAL STEP COMPLETION BUG RESOLVED**: Fixed step validation preventing navigation from Step 1 to Step 2 even when all required fields were filled
 - **FEATURE FLAG ENABLEMENT**: Enabled `enableAdvancedAutosave` feature flag allowing step completion validation during autosave operations
