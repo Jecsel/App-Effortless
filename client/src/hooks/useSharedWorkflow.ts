@@ -49,6 +49,15 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     onSuccess: (data) => {
       console.log('✅ Workflow initialized successfully:', data);
       setIsInitialized(true);
+      
+      // Set meeting ID in workflow data if available
+      if (data.meetingId || meetingId) {
+        setWorkflowData(prev => ({
+          ...prev,
+          meetingId: data.meetingId || meetingId
+        }));
+      }
+      
       // Immediately refetch state after initialization
       setTimeout(() => refetchState(), 100);
     },

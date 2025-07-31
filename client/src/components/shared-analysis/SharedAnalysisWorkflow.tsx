@@ -53,6 +53,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       currentStep: workflowState.currentStep,
       totalSteps: workflowState.totalSteps
     } : null,
+    workflowData,
+    meetingId,
     error: error?.message
   });
 
@@ -303,9 +305,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               {workflowState.lastSavedAt && (
                 <span>
                   Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}
-                  {workflowData?.meetingId && (
+                  {(workflowData?.meetingId || meetingId) && (
                     <span className="text-gray-400 ml-2">
-                      • Meeting {workflowData.meetingId}
+                      • Meeting {workflowData?.meetingId || meetingId}
                     </span>
                   )}
                 </span>
