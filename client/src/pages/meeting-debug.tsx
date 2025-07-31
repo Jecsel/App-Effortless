@@ -200,7 +200,16 @@ function MeetingDebugPage() {
       });
     },
     onSuccess: (data) => {
-      const shareToken = data.shareToken;
+      // Extract token from shareUrl (last part after /share/)
+      const shareToken = data.shareUrl ? data.shareUrl.split('/share/')[1] : null;
+      if (!shareToken) {
+        toast({
+          title: "Error",
+          description: "Failed to extract share token from response",
+          variant: "destructive",
+        });
+        return;
+      }
       const shareUrl = `${window.location.origin}/share/${shareToken}`;
       window.open(shareUrl, '_blank');
       toast({
