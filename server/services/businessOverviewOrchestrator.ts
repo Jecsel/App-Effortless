@@ -3,6 +3,7 @@ import { GHLContactPrefillingService } from './ghlContactPrefillingService';
 import { BusinessFieldsAnalysisService } from './businessFieldsAnalysisService';
 import { WebsiteAnalysisService } from './websiteAnalysisService';
 import { SocialMediaDiscoveryService } from './socialMediaDiscoveryService';
+import { EnhancedBusinessAnalysisService } from './enhancedBusinessAnalysisService';
 
 export interface BusinessOverviewResult {
   // Core 8 fields for Business Overview
@@ -78,8 +79,25 @@ export class BusinessOverviewOrchestrator {
         }
       }
 
-      // Step 4: Social media discovery (if website available, with rate limit handling)
-      console.log('📱 Step 4: Discovering social media presence...');
+      // Step 4: Enhanced array fields analysis (Primary Client Types, Core Company Values, Software Tools)
+      console.log('🎯 Step 4: Enhanced array fields analysis...');
+      let enhancedArrayAnalysis = null;
+      try {
+        // Add delay before enhanced analysis to avoid rate limits
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        const industryType = transcriptAnalysis?.industryType || ghlData.industryType || 'Professional Services';
+        
+        enhancedArrayAnalysis = await EnhancedBusinessAnalysisService.analyzeBusinessArrayFields(meetingId, industryType);
+        if (enhancedArrayAnalysis) {
+          sources.push('Enhanced Array Fields Analysis');
+        }
+      } catch (error: any) {
+        console.warn('Enhanced array analysis failed, likely due to rate limits:', error.message);
+        // Continue without enhanced analysis
+      }
+
+      // Step 5: Social media discovery (if website available, with rate limit handling)
+      console.log('📱 Step 5: Discovering social media presence...');
       let socialAnalysis = null;
       if (websiteUrl) {
         try {
@@ -102,13 +120,14 @@ export class BusinessOverviewOrchestrator {
         }
       }
 
-      // Step 5: Intelligent field consolidation
-      console.log('🔄 Step 5: Consolidating analysis results...');
+      // Step 6: Intelligent field consolidation
+      console.log('🔄 Step 6: Consolidating analysis results...');
       const consolidatedResult = this.consolidateAnalysisResults(
         ghlData,
         transcriptAnalysis,
         websiteAnalysis,
-        socialAnalysis
+        socialAnalysis,
+        enhancedArrayAnalysis
       );
 
       const processingTime = Date.now() - startTime;
@@ -125,7 +144,8 @@ export class BusinessOverviewOrchestrator {
             ghlData,
             transcriptAnalysis,
             websiteAnalysis,
-            socialAnalysis
+            socialAnalysis,
+            enhancedArrayAnalysis
           ),
           sources,
           analysisDate: new Date().toISOString(),
@@ -161,7 +181,8 @@ export class BusinessOverviewOrchestrator {
     ghlData: any,
     transcriptAnalysis: any,
     websiteAnalysis: any,
-    socialAnalysis: any
+    socialAnalysis: any,
+    enhancedArrayAnalysis: any
   ): Partial<BusinessOverviewResult> {
     
     const result: Partial<BusinessOverviewResult> = {};
@@ -187,15 +208,20 @@ export class BusinessOverviewOrchestrator {
     // Business Running Length - primarily from transcript analysis
     result.businessRunningLength = transcriptAnalysis?.businessRunningLength;
 
-    // Primary Client Types - extract from website analysis or transcript
-    result.primaryClientTypes = websiteAnalysis?.targetMarket ? 
-      [websiteAnalysis.targetMarket] : [];
+    // Primary Client Types - prioritize enhanced analysis, then website, then transcript
+    result.primaryClientTypes = enhancedArrayAnalysis?.primaryClientTypes || 
+                               (websiteAnalysis?.targetMarket ? [websiteAnalysis.targetMarket] : []);
 
-    // Core Company Values - placeholder for future implementation
-    result.coreCompanyValues = [];
+    // Core Company Values - from enhanced analysis
+    result.coreCompanyValues = enhancedArrayAnalysis?.coreCompanyValues || [];
 
-    // Current Software Tools - placeholder for future implementation  
-    result.currentSoftwareTools = [];
+    // Current Software Tools - from enhanced analysis
+    result.currentSoftwareTools = enhancedArrayAnalysis?.currentSoftwareTools || [];
+    
+    // Business Running Length - prioritize enhanced analysis, then transcript
+    if (enhancedArrayAnalysis?.businessRunningLength) {
+      result.businessRunningLength = enhancedArrayAnalysis.businessRunningLength;
+    }
 
     return result;
   }
@@ -207,7 +233,8 @@ export class BusinessOverviewOrchestrator {
     ghlData: any,
     transcriptAnalysis: any,
     websiteAnalysis: any,
-    socialAnalysis: any
+    socialAnalysis: any,
+    enhancedArrayAnalysis: any
   ): number {
     const confidences: number[] = [];
     
@@ -215,6 +242,9 @@ export class BusinessOverviewOrchestrator {
     if (transcriptAnalysis?.confidence) confidences.push(transcriptAnalysis.confidence * 0.8); // 80% weight
     if (websiteAnalysis?.confidence) confidences.push(websiteAnalysis.confidence * 0.9); // 90% weight
     if (socialAnalysis?.confidence) confidences.push(socialAnalysis.confidence * 0.7); // 70% weight
+    if (enhancedArrayAnalysis?.metadata?.clientTypesAnalysis?.confidence) {
+      confidences.push(enhancedArrayAnalysis.metadata.clientTypesAnalysis.confidence * 0.85); // 85% weight for array analysis
+    }
 
     if (confidences.length === 0) return 0.3;
 

@@ -8,9 +8,19 @@ interface BusinessFieldsAnalysis {
   industryType?: string;
   businessDescription?: string;
   businessRunningLength?: string;
+  primaryClientTypes?: string[];
+  coreCompanyValues?: string[];
+  currentSoftwareTools?: string[];
+  websiteUrl?: string;
   confidence: number;
   source: 'transcript' | 'website' | 'ghl' | 'combined';
   sourceDetails?: any;
+  metadata?: {
+    industryAnalysis?: any;
+    clientTypesAnalysis?: any;
+    companyValuesAnalysis?: any;
+    softwareToolsAnalysis?: any;
+  };
 }
 
 export class BusinessFieldsAnalysisService {
@@ -40,7 +50,7 @@ export class BusinessFieldsAnalysisService {
         return t.rawText || '';
       }).join('\n');
 
-      // Use Claude for business fields analysis
+      // Use enhanced Claude analysis for all business fields including arrays
       const analysisResult = await BusinessFieldsAnalysisService.analyzeTranscriptForBusinessFields(transcripts[0]);
 
       if (analysisResult) {
