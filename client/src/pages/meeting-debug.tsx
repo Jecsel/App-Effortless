@@ -192,6 +192,31 @@ function MeetingDebugPage() {
     },
   });
 
+  // Create share link for analysis
+  const createShareLink = useMutation({
+    mutationFn: async (meetingId: number) => {
+      return apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: (data) => {
+      const shareToken = data.shareToken;
+      const shareUrl = `${window.location.origin}/share/${shareToken}`;
+      window.open(shareUrl, '_blank');
+      toast({
+        title: "Share Link Created",
+        description: "Analysis page opened in new tab",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to Create Share Link",
+        description: error.details || 'Failed to create share link',
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleTestSingleMeeting = () => {
     const id = parseInt(testMeetingId);
     if (isNaN(id)) {
@@ -404,11 +429,16 @@ function MeetingDebugPage() {
               </Button>
               {runAnalysis.isSuccess && (
                 <Button
-                  onClick={() => window.open(`/shared-analysis/${testMeetingId}`, '_blank')}
+                  onClick={() => createShareLink.mutate(parseInt(testMeetingId))}
+                  disabled={createShareLink.isPending}
                   variant="default"
                   className="bg-green-600 hover:bg-green-700"
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  {createShareLink.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                  )}
                   Analysis
                 </Button>
               )}
