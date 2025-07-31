@@ -802,7 +802,7 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                               }}
                             >
                               <ExternalLink className="h-3 w-3 mr-1" />
-                              View Analysis
+                              Analysis
                             </Button>
                           </div>
                         </div>
