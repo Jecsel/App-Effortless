@@ -39,6 +39,8 @@ interface AnalysisDetailsResult {
   transcriptLength: number;
   analysisStatus: string;
   analysisFields: AnalysisField[];
+  personalProfileFields: AnalysisField[];
+  businessOverviewFields: AnalysisField[];
   totalFields: number;
   completedFields: number;
 }
@@ -665,13 +667,20 @@ function MeetingDebugPage() {
               </div>
             </div>
 
-            {/* Analysis Fields Table */}
+            {/* Personal Profile Fields */}
             <div className="space-y-4">
-              <h4 className="font-medium">Analysis Fields Details</h4>
-              {selectedAnalysisDetails.analysisFields.map((field, index) => (
+              <div className="flex items-center space-x-2">
+                <h4 className="font-medium text-lg">Personal Profile Analysis</h4>
+                <Badge variant="outline">
+                  {selectedAnalysisDetails.personalProfileFields?.filter(f => f.hasOutput).length || 0} / {selectedAnalysisDetails.personalProfileFields?.length || 0} Complete
+                </Badge>
+              </div>
+              <p className="text-sm text-gray-600">AI analysis of personal interests, personality, and individual characteristics</p>
+              
+              {selectedAnalysisDetails.personalProfileFields?.map((field, index) => (
                 <div key={field.field} className="border rounded-lg overflow-hidden">
                   {/* Field Header */}
-                  <div className="bg-gray-50 p-4 border-b">
+                  <div className="bg-blue-50 p-4 border-b">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-3">
                         <div className="flex items-center space-x-2">
@@ -765,7 +774,123 @@ function MeetingDebugPage() {
                     </div>
                   )}
                 </div>
-              ))}
+              )) || <p className="text-gray-500">No personal profile fields available</p>}
+            </div>
+
+            {/* Business Overview Fields */}
+            <div className="space-y-4">
+              <div className="flex items-center space-x-2">
+                <h4 className="font-medium text-lg">Business Overview Analysis</h4>
+                <Badge variant="outline">
+                  {selectedAnalysisDetails.businessOverviewFields?.filter(f => f.hasOutput).length || 0} / {selectedAnalysisDetails.businessOverviewFields?.length || 0} Complete
+                </Badge>
+              </div>
+              <p className="text-sm text-gray-600">AI analysis of business information, industry data, and company overview</p>
+              
+              {selectedAnalysisDetails.businessOverviewFields?.map((field, index) => (
+                <div key={field.field} className="border rounded-lg overflow-hidden">
+                  {/* Field Header */}
+                  <div className="bg-orange-50 p-4 border-b">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-3">
+                        <div className="flex items-center space-x-2">
+                          {getStatusIcon(field.status)}
+                          <h5 className="font-medium">{field.name}</h5>
+                        </div>
+                        <Badge variant="outline">{field.service}</Badge>
+                        <Badge variant={field.hasOutput ? 'default' : 'secondary'}>
+                          {field.hasOutput ? 'Has Output' : 'No Output'}
+                        </Badge>
+                      </div>
+                      <div className="flex space-x-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => togglePromptExpansion(field.field)}
+                        >
+                          {expandedPrompts.has(field.field) ? 'Hide Details' : 'Show Details'}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => toggleOutputExpansion(field.field)}
+                          disabled={!field.hasOutput}
+                        >
+                          {expandedOutputs.has(field.field) ? 'Hide Output' : 'Show Output'}
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-600 mt-2">{field.description}</p>
+                  </div>
+
+                  {/* Expandable Content for Details (Prompt) */}
+                  {expandedPrompts.has(field.field) && (
+                    <div className="p-4 border-t bg-orange-50">
+                      {/* AI Prompt */}
+                      <div>
+                        <h6 className="font-medium text-sm mb-2">AI Prompt</h6>
+                        <div className="bg-white p-3 rounded border text-sm font-mono whitespace-pre-wrap max-h-64 overflow-y-auto">
+                          {field.prompt}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Expandable Content for Output */}
+                  {expandedOutputs.has(field.field) && (
+                    <div className="p-4 border-t bg-green-50">
+                      {/* AI Output */}
+                      <div>
+                        <h6 className="font-medium text-sm mb-2">AI Output</h6>
+                        {field.hasOutput ? (
+                          <div className="bg-white p-3 rounded border">
+                            <div className="space-y-2">
+                              <div>
+                                <span className="font-medium text-sm">Analysis:</span>
+                                <p className="text-sm mt-1">{field.output.value || 'No analysis text available'}</p>
+                              </div>
+                              {field.output.confidence && (
+                                <div className="flex items-center space-x-2">
+                                  <span className="font-medium text-sm">Confidence:</span>
+                                  <Badge variant="outline">{Math.round(field.output.confidence * 100)}%</Badge>
+                                </div>
+                              )}
+                              {field.output.summary && (
+                                <div>
+                                  <span className="font-medium text-sm">Summary:</span>
+                                  <p className="text-sm mt-1 text-gray-700">{field.output.summary}</p>
+                                </div>
+                              )}
+                              {field.output.sourceQuotes && field.output.sourceQuotes.length > 0 && (
+                                <div>
+                                  <span className="font-medium text-sm">Source Quotes:</span>
+                                  <div className="mt-1 space-y-1">
+                                    {field.output.sourceQuotes.slice(0, 3).map((quote: any, idx: number) => (
+                                      <div key={idx} className="text-xs bg-gray-50 p-2 rounded border">
+                                        <p className="italic">"{quote.quote}"</p>
+                                        <p className="text-gray-600 mt-1">- {quote.speaker} ({quote.reason})</p>
+                                      </div>
+                                    ))}
+                                    {field.output.sourceQuotes.length > 3 && (
+                                      <p className="text-xs text-gray-500">
+                                        +{field.output.sourceQuotes.length - 3} more quotes
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="bg-gray-50 p-3 rounded border text-sm text-gray-500">
+                            No output available - analysis not yet completed
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )) || <p className="text-gray-500">No business overview fields available</p>}
             </div>
           </CardContent>
         </Card>

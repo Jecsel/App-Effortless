@@ -316,6 +316,69 @@ Return your analysis in this exact JSON format:
           }
         ];
 
+        // Add Business Overview fields
+        const businessOverviewFields = [
+          {
+            field: 'website',
+            name: 'Website URL',
+            description: 'Primary business website or online presence',
+            prompt: 'Extract website URL from meeting transcript and GHL contact data',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'industryType',
+            name: 'Industry Type',
+            description: 'Business industry category and sector classification',
+            prompt: 'Identify industry type from transcript analysis and business context',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'businessDescription',
+            name: 'Business Description',
+            description: 'Comprehensive overview of business operations and services',
+            prompt: 'Extract detailed business description from meeting transcript and external sources',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'businessRunningLength',
+            name: 'Business Running Length',
+            description: 'How long the business has been operating',
+            prompt: 'Determine business age and operational timeline from conversation',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'primaryClientTypes',
+            name: 'Primary Client Types',
+            description: 'Target customer segments and client demographics',
+            prompt: 'Identify primary client types and target market from transcript',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'coreCompanyValues',
+            name: 'Core Company Values',
+            description: 'Fundamental business values and principles',
+            prompt: 'Extract company values and culture from business discussion',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'currentSoftwareTools',
+            name: 'Current Software Tools',
+            description: 'Software systems and tools currently used by the business',
+            prompt: 'Identify mentioned software, tools, and technology stack',
+            service: 'BusinessOverviewOrchestrator'
+          },
+          {
+            field: 'socialPages',
+            name: 'Social Media Pages',
+            description: 'Social media presence and platform usage',
+            prompt: 'Discover social media pages and online presence',
+            service: 'BusinessOverviewOrchestrator'
+          }
+        ];
+
+        // Combine personal profile and business overview fields
+        const allAnalysisFields = [...analysisFields, ...businessOverviewFields];
+
         // Get cached analysis data from analysisShareLinks
         const cachedData = analysisLinks.length > 0 && analysisLinks[0].cachedAnalysisData 
           ? analysisLinks[0].cachedAnalysisData 
@@ -331,6 +394,7 @@ Return your analysis in this exact JSON format:
             const submission = workflowSubmissions[0];
             // Format data to match expected analysis structure
             sharedWorkflowData = {
+              // Personal Profile fields
               passions: submission.passions ? {
                 value: submission.passions,
                 confidence: 0.85,
@@ -360,6 +424,55 @@ Return your analysis in this exact JSON format:
                 confidence: 0.85,
                 sourceQuotes: [],
                 summary: submission.currentReading.substring(0, 100) + '...'
+              } : null,
+              // Business Overview fields
+              website: submission.website ? {
+                value: submission.website,
+                confidence: submission.aiConfidenceScores?.website || 0.75,
+                sourceQuotes: [],
+                summary: `Website: ${submission.website}`
+              } : null,
+              industryType: submission.industryType ? {
+                value: submission.industryType,
+                confidence: submission.aiConfidenceScores?.industryType || 0.75,
+                sourceQuotes: [],
+                summary: `Industry: ${submission.industryType}`
+              } : null,
+              businessDescription: submission.businessDescription ? {
+                value: submission.businessDescription,
+                confidence: submission.aiConfidenceScores?.businessDescription || 0.75,
+                sourceQuotes: [],
+                summary: submission.businessDescription.substring(0, 100) + '...'
+              } : null,
+              businessRunningLength: submission.businessRunningLength ? {
+                value: submission.businessRunningLength,
+                confidence: submission.aiConfidenceScores?.businessRunningLength || 0.75,
+                sourceQuotes: [],
+                summary: `Running: ${submission.businessRunningLength}`
+              } : null,
+              primaryClientTypes: submission.primaryClientTypes ? {
+                value: Array.isArray(submission.primaryClientTypes) ? submission.primaryClientTypes.join(', ') : submission.primaryClientTypes,
+                confidence: submission.aiConfidenceScores?.primaryClientTypes || 0.75,
+                sourceQuotes: [],
+                summary: `Clients: ${Array.isArray(submission.primaryClientTypes) ? submission.primaryClientTypes.slice(0, 3).join(', ') : submission.primaryClientTypes}`
+              } : null,
+              coreCompanyValues: submission.coreCompanyValues ? {
+                value: Array.isArray(submission.coreCompanyValues) ? submission.coreCompanyValues.join(', ') : submission.coreCompanyValues,
+                confidence: submission.aiConfidenceScores?.coreCompanyValues || 0.75,
+                sourceQuotes: [],
+                summary: `Values: ${Array.isArray(submission.coreCompanyValues) ? submission.coreCompanyValues.slice(0, 3).join(', ') : submission.coreCompanyValues}`
+              } : null,
+              currentSoftwareTools: submission.currentSoftwareTools ? {
+                value: Array.isArray(submission.currentSoftwareTools) ? submission.currentSoftwareTools.join(', ') : submission.currentSoftwareTools,
+                confidence: submission.aiConfidenceScores?.currentSoftwareTools || 0.75,
+                sourceQuotes: [],
+                summary: `Tools: ${Array.isArray(submission.currentSoftwareTools) ? submission.currentSoftwareTools.slice(0, 3).join(', ') : submission.currentSoftwareTools}`
+              } : null,
+              socialPages: submission.socialPages ? {
+                value: Array.isArray(submission.socialPages) ? submission.socialPages.join(', ') : submission.socialPages,
+                confidence: submission.aiConfidenceScores?.socialPages || 0.75,
+                sourceQuotes: [],
+                summary: `Social: ${Array.isArray(submission.socialPages) ? submission.socialPages.slice(0, 2).join(', ') : submission.socialPages}`
               } : null
             };
           }
@@ -368,9 +481,9 @@ Return your analysis in this exact JSON format:
         // Use shared workflow data if available, otherwise fall back to cached data
         const analysisData = sharedWorkflowData || cachedData;
 
-        // Build response with analysis details
-        const analysisDetails = analysisFields.map(field => {
-          const fieldData = analysisData && analysisData[field.field];
+        // Build response with analysis details (both personal profile and business overview)
+        const analysisDetails = allAnalysisFields.map(field => {
+          const fieldData = analysisData && (analysisData as any)[field.field];
           const hasOutput = Boolean(fieldData);
           
           return {
@@ -381,6 +494,10 @@ Return your analysis in this exact JSON format:
           };
         });
 
+        // Separate personal profile and business overview fields for organized display
+        const personalProfileDetails = analysisDetails.slice(0, 5); // First 5 are personal profile
+        const businessOverviewDetails = analysisDetails.slice(5); // Rest are business overview
+
         return {
           meetingId,
           meetingTitle: meeting[0].title,
@@ -388,7 +505,9 @@ Return your analysis in this exact JSON format:
           transcriptLength: transcript.length > 0 ? transcript[0].content?.length || 0 : 0,
           analysisStatus: analysisLinks.length > 0 ? analysisLinks[0].analysisStatus : 'no_analysis',
           analysisFields: analysisDetails,
-          totalFields: analysisFields.length,
+          personalProfileFields: personalProfileDetails,
+          businessOverviewFields: businessOverviewDetails,
+          totalFields: allAnalysisFields.length,
           completedFields: analysisDetails.filter(f => f.status === 'completed').length
         };
       }
