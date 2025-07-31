@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Play, Bug, Database, Clock, CheckCircle, XCircle, Activity, Search, RefreshCw } from 'lucide-react';
+import { Loader2, Play, Bug, Database, Clock, CheckCircle, XCircle, Activity, Search, RefreshCw, Brain } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
@@ -163,6 +163,34 @@ function MeetingDebugPage() {
     },
   });
 
+  // Run AI analysis for a meeting
+  const runAnalysis = useMutation({
+    mutationFn: async (meetingId: number) => {
+      const response = await apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
+        method: 'POST',
+        body: {}
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Analysis Started",
+        description: `AI analysis initiated for meeting ${meetingId}. This may take a few minutes.`,
+      });
+      // Refresh analysis details after starting analysis
+      setTimeout(() => {
+        getAnalysisDetails.mutate(parseInt(testMeetingId));
+      }, 3000);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to Start Analysis",
+        description: error.details || 'Failed to start AI analysis',
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleTestSingleMeeting = () => {
     const id = parseInt(testMeetingId);
     if (isNaN(id)) {
@@ -176,6 +204,19 @@ function MeetingDebugPage() {
     testSingleMeeting.mutate(id);
     // Also get analysis details
     getAnalysisDetails.mutate(id);
+  };
+
+  const handleAnalyzeMeeting = () => {
+    const id = parseInt(testMeetingId);
+    if (isNaN(id)) {
+      toast({
+        title: "Invalid Meeting ID",
+        description: "Please enter a valid numeric meeting ID",
+        variant: "destructive",
+      });
+      return;
+    }
+    runAnalysis.mutate(id);
   };
 
   const togglePromptExpansion = (fieldName: string) => {
@@ -325,10 +366,12 @@ function MeetingDebugPage() {
                 value={testMeetingId}
                 onChange={(e) => setTestMeetingId(e.target.value)}
                 type="number"
+                className="flex-1"
               />
               <Button
                 onClick={handleTestSingleMeeting}
                 disabled={testSingleMeeting.isPending || !testMeetingId}
+                variant="outline"
               >
                 {testSingleMeeting.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -336,6 +379,17 @@ function MeetingDebugPage() {
                   <Play className="h-4 w-4 mr-2" />
                 )}
                 Test
+              </Button>
+              <Button
+                onClick={handleAnalyzeMeeting}
+                disabled={runAnalysis.isPending || !testMeetingId}
+              >
+                {runAnalysis.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                ) : (
+                  <Brain className="h-4 w-4 mr-2" />
+                )}
+                Analyze
               </Button>
             </div>
           </CardContent>
