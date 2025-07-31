@@ -7,7 +7,8 @@ import {
   sharedAnalysisWorkflowSubmissions, 
   analysisShareLinks, 
   meetings, 
-  transcripts 
+  transcripts,
+  salesAnalyses 
 } from '../../shared/schema';
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
@@ -304,6 +305,29 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       } : undefined;
       analysisResult = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
     } else if (step === 3) {
+      // Fetch Sales Analysis data for the meeting
+      let salesAnalysisData;
+      try {
+        const salesAnalysisRecords = await db
+          .select()
+          .from(salesAnalyses)
+          .where(eq(salesAnalyses.meetingId, meeting[0].id))
+          .limit(1);
+        
+        if (salesAnalysisRecords.length > 0) {
+          const record = salesAnalysisRecords[0];
+          salesAnalysisData = {
+            currentChallenges: record.currentChallenges?.challenges || [],
+            companyValues: record.companyValues?.values || [],
+            roleSpecifications: record.roleSpecifications || {},
+            jobDescription: record.jobDescription || {},
+            talentProfile: record.talentProfile || {}
+          };
+        }
+      } catch (error) {
+        console.warn('Could not fetch Sales Analysis data:', error);
+      }
+
       const previousData = submission.length > 0 ? {
         personalProfile: {
           fullName: submission[0].fullName || undefined,
@@ -316,8 +340,9 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           website: submission[0].website || undefined,
           industryType: submission[0].industryType || undefined,
           businessDescription: submission[0].businessDescription || undefined,
-        }
-      } : undefined;
+        },
+        salesAnalysis: salesAnalysisData
+      } : { salesAnalysis: salesAnalysisData };
       analysisResult = await AIWorkflowAnalyzer.analyzeOperationalInsights(context, previousData);
     } else if (step === 4) {
       const allPreviousData = submission.length > 0 ? {

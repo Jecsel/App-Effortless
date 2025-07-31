@@ -302,6 +302,26 @@ export class AIWorkflowAnalyzer {
       - Company Values: ${previousData.businessCore.coreCompanyValues?.join(', ') || 'Not specified'}
     ` : '';
 
+    // Include Sales Analysis Modal data as PRIMARY source for challenges
+    const salesAnalysisContext = previousData?.salesAnalysis ? `
+      🎯 SALES ANALYSIS MODAL DATA (PRIMARY SOURCE - USE THESE FIRST):
+      Current Challenges from Sales Analysis:
+      ${previousData.salesAnalysis.currentChallenges?.map((challenge: string, index: number) => 
+        `${index + 1}. ${challenge} [Source: Sales Analysis Modal - HIGH PRIORITY]`
+      ).join('\n      ') || 'None identified'}
+      
+      Company Values: ${previousData.salesAnalysis.companyValues?.join(', ') || 'Not specified'}
+      Role Specifications: ${previousData.salesAnalysis.roleSpecifications ? JSON.stringify(previousData.salesAnalysis.roleSpecifications, null, 2) : 'Not specified'}
+      
+      ⭐ CRITICAL: Include ALL Sales Analysis challenges in your response with source="sales_analysis"
+      ⭐ Transform each Sales Analysis challenge into proper structured format with:
+         - challenge: [challenge text]
+         - impact: "high" (assume high impact for all sales analysis challenges)
+         - urgency: "immediate" (assume immediate for all sales analysis challenges)
+         - category: [determine from challenge content]
+         - source: "sales_analysis"
+    ` : '';
+
     const industryType = previousData?.businessCore?.industryType || '';
     const industrySpecificPrompt = this.getIndustrySpecificPrompt(industryType);
 
@@ -311,10 +331,13 @@ export class AIWorkflowAnalyzer {
 
       ${personalContext}
       ${businessContext}
+      ${salesAnalysisContext}
 
       ANALYSIS REQUIREMENTS:
 
-      1. CURRENT CHALLENGES (Extract and categorize):
+      1. CURRENT CHALLENGES (PRIORITIZE SALES ANALYSIS MODAL DATA):
+         ⭐ PRIMARY: Use challenges from Sales Analysis Modal data above (if available) as the foundation
+         ⭐ SUPPLEMENT: Extract additional challenges from transcript for:
          - Operational challenges (process inefficiencies, workflow issues)
          - Technology challenges (software limitations, integration issues)
          - Customer service challenges (communication, response times)
