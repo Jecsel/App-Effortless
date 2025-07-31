@@ -1,7 +1,7 @@
 // Meeting testing and debugging routes
 import express from 'express';
 import { db } from '../db';
-import { meetings, transcripts, analysisShareLinks, meetingClientLinks } from '../../shared/schema';
+import { meetings, transcripts, analysisShareLinks, meetingClientLinks, sharedAnalysisWorkflowSubmissions } from '../../shared/schema';
 import { eq, desc, and, sql } from 'drizzle-orm';
 import { MeetingDebugger, debuggedMeetingOperation, debugMeeting, debugMeetingError } from '../utils/meetingDebugger';
 import { SharedAnalysisLogger } from '../utils/logger';
@@ -316,17 +316,38 @@ Return your analysis in this exact JSON format:
           }
         ];
 
-        // Get cached analysis data if available
+        // Get cached analysis data from analysisShareLinks
         const cachedData = analysisLinks.length > 0 && analysisLinks[0].cachedAnalysisData 
           ? analysisLinks[0].cachedAnalysisData 
           : null;
 
+        // Also check sharedAnalysisWorkflowSubmissions for analysis data
+        let sharedWorkflowData = null;
+        if (analysisLinks.length > 0) {
+          const workflowSubmissions = await db.select().from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, analysisLinks[0].shareToken));
+          
+          if (workflowSubmissions.length > 0) {
+            const submission = workflowSubmissions[0];
+            sharedWorkflowData = {
+              passions: submission.passions,
+              personality: submission.personality,
+              techComfort: submission.techComfortLevel,
+              freeTime: submission.freeTimeActivities,
+              currentReading: submission.currentReading
+            };
+          }
+        }
+
+        // Use shared workflow data if available, otherwise fall back to cached data
+        const analysisData = sharedWorkflowData || cachedData;
+
         // Build response with analysis details
         const analysisDetails = analysisFields.map(field => ({
           ...field,
-          hasOutput: cachedData && cachedData[field.field],
-          output: cachedData && cachedData[field.field] ? cachedData[field.field] : null,
-          status: cachedData && cachedData[field.field] ? 'completed' : 'pending'
+          hasOutput: analysisData && analysisData[field.field],
+          output: analysisData && analysisData[field.field] ? analysisData[field.field] : null,
+          status: analysisData && analysisData[field.field] ? 'completed' : 'pending'
         }));
 
         return {
