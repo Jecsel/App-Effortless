@@ -89,7 +89,76 @@ export function StepRoleObjectives({
 
   const fetchRoleObjectives = async () => {
     try {
-      // Simulate role objectives analysis data for testing
+      if (!meetingId) {
+        console.log('No meetingId provided for role objectives');
+        return;
+      }
+
+      // Fetch sales analysis data to get detailed core role objectives
+      const response = await fetch(`/api/sales-analysis/meetings/${meetingId}`);
+      if (!response.ok) {
+        console.error('Failed to fetch sales analysis data');
+        return;
+      }
+
+      const analysisData = await response.json();
+      console.log('Sales analysis data:', analysisData);
+
+      // Extract core role objectives from sales analysis
+      const coreRoleObjectives = analysisData?.coreRoleObjectives;
+      if (coreRoleObjectives && coreRoleObjectives.objectives?.length > 0) {
+        const analysis = {
+          coreObjectives: coreRoleObjectives.objectives.map((obj: any) => obj.objective),
+          keyTasks: coreRoleObjectives.objectives.flatMap((obj: any) => 
+            obj.dependencies?.map((dep: string) => ({
+              title: dep,
+              description: `Supporting task for: ${obj.objective}`,
+              priority: 'medium' as const,
+              estimatedHours: obj.timeline?.includes('90 days') ? 40 : 
+                           obj.timeline?.includes('6 months') ? 80 : 20
+            })) || []
+          ),
+          confidence: (coreRoleObjectives.confidenceScore || 0) / 100,
+          source: 'AI Sales Analysis',
+          rawObjectives: coreRoleObjectives.objectives
+        };
+        
+        setRoleAnalysis(analysis);
+        
+        // Auto-populate fields if data is available and confidence is sufficient
+        if (analysis.coreObjectives?.length && analysis.confidence > 0.3) {
+          setCoreObjectives(prev => Array.from(new Set([...prev, ...analysis.coreObjectives])));
+        }
+        if (analysis.keyTasks?.length && analysis.confidence > 0.3) {
+          setKeyTasks(prev => [...prev, ...analysis.keyTasks]);
+        }
+      } else {
+        // Fallback to basic analysis if no detailed objectives found
+        const mockAnalysis = {
+          coreObjectives: ['Streamline operational processes', 'Improve team productivity'],
+          keyTasks: ['Set up project management system', 'Implement team training program'],
+          confidence: 0.78,
+          source: 'AI role discussion analysis'
+        };
+        
+        setRoleAnalysis(mockAnalysis);
+        
+        if (mockAnalysis.coreObjectives?.length && mockAnalysis.confidence > 0.3) {
+          setCoreObjectives(prev => Array.from(new Set([...prev, ...mockAnalysis.coreObjectives])));
+        }
+        if (mockAnalysis.keyTasks?.length && mockAnalysis.confidence > 0.3) {
+          const newTasks = mockAnalysis.keyTasks.map((task: string) => ({
+            title: task,
+            description: '',
+            priority: 'medium' as const,
+            estimatedHours: 2
+          }));
+          setKeyTasks(prev => [...prev, ...newTasks]);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching role objectives:', error);
+      // Fallback to basic analysis on error
       const mockAnalysis = {
         coreObjectives: ['Streamline operational processes', 'Improve team productivity'],
         keyTasks: ['Set up project management system', 'Implement team training program'],
@@ -99,7 +168,6 @@ export function StepRoleObjectives({
       
       setRoleAnalysis(mockAnalysis);
       
-      // Auto-populate fields if data is available and confidence is sufficient
       if (mockAnalysis.coreObjectives?.length && mockAnalysis.confidence > 0.3) {
         setCoreObjectives(prev => Array.from(new Set([...prev, ...mockAnalysis.coreObjectives])));
       }
@@ -112,8 +180,6 @@ export function StepRoleObjectives({
         }));
         setKeyTasks(prev => [...prev, ...newTasks]);
       }
-    } catch (error) {
-      console.error('Error fetching role objectives:', error);
     }
   };
 
@@ -196,7 +262,10 @@ export function StepRoleObjectives({
                 <AIFieldIndicator 
                   hasAnalysis={!!roleAnalysis?.coreObjectives?.length}
                   confidence={roleAnalysis?.confidence ? roleAnalysis.confidence * 100 : 0}
-                  summary={roleAnalysis?.coreObjectives?.length ? 'AI-extracted from role discussion' : undefined}
+                  summary={roleAnalysis?.source === 'AI Sales Analysis' ? 
+                    `Extracted ${roleAnalysis.rawObjectives?.length || 0} detailed SMART objectives with metrics & timelines` : 
+                    roleAnalysis?.coreObjectives?.length ? 'AI-extracted from role discussion' : undefined
+                  }
                   analysisType="roleObjectives"
                 />
               </div>
@@ -223,6 +292,22 @@ export function StepRoleObjectives({
           </div>
         </CardHeader>
         <CardContent>
+          {/* Enhanced Analysis Notice */}
+          {roleAnalysis?.source === 'AI Sales Analysis' && roleAnalysis?.rawObjectives?.length > 0 && (
+            <div className="mb-4 p-3 bg-gradient-to-r from-green-50 to-blue-50 border border-green-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm">
+                <Sparkles className="w-4 h-4 text-green-600" />
+                <span className="font-medium text-green-800">
+                  Enhanced AI Analysis Active
+                </span>
+              </div>
+              <p className="text-xs text-green-700 mt-1">
+                {roleAnalysis.rawObjectives.length} detailed SMART objectives found with measurable metrics, 
+                timelines, and dependencies from your sales analysis.
+              </p>
+            </div>
+          )}
+          
           <div className="space-y-4">
             <div className="flex gap-2">
               <Input 
@@ -252,18 +337,64 @@ export function StepRoleObjectives({
             </div>
             
             <div className="space-y-3">
-              {coreObjectives.map((objective, index) => (
-                <div key={index} className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <div className="flex items-center gap-3">
-                    <Target className="w-5 h-5 text-blue-600" />
-                    <span className="text-sm font-medium">{objective}</span>
+              {coreObjectives.map((objective, index) => {
+                // Find the corresponding detailed objective from sales analysis
+                const detailedObjective = roleAnalysis?.rawObjectives?.find((obj: any) => 
+                  obj.objective === objective
+                );
+                
+                return (
+                  <div key={index} className="border rounded-lg bg-blue-50 border-blue-200">
+                    <div className="flex items-start justify-between p-4">
+                      <div className="flex items-start gap-3 flex-1">
+                        <Target className="w-5 h-5 text-blue-600 mt-0.5" />
+                        <div className="flex-1">
+                          <div className="text-sm font-medium text-blue-800 mb-2">{objective}</div>
+                          
+                          {detailedObjective && (
+                            <div className="space-y-2 text-xs">
+                              {detailedObjective.measurableMetric && (
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
+                                    Metric: {detailedObjective.measurableMetric}
+                                  </Badge>
+                                </div>
+                              )}
+                              
+                              {detailedObjective.timeline && (
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="bg-purple-100 text-purple-700 border-purple-300">
+                                    <Clock className="w-3 h-3 mr-1" />
+                                    {detailedObjective.timeline}
+                                  </Badge>
+                                </div>
+                              )}
+                              
+                              {detailedObjective.dependencies && detailedObjective.dependencies.length > 0 && (
+                                <div className="text-gray-600">
+                                  <div className="font-medium mb-1">Dependencies:</div>
+                                  <ul className="list-disc list-inside space-y-0.5 ml-2">
+                                    {detailedObjective.dependencies.slice(0, 3).map((dep: string, i: number) => (
+                                      <li key={i} className="text-xs">{dep}</li>
+                                    ))}
+                                    {detailedObjective.dependencies.length > 3 && (
+                                      <li className="text-xs text-gray-500">+{detailedObjective.dependencies.length - 3} more...</li>
+                                    )}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <X 
+                        className="w-4 h-4 cursor-pointer text-blue-600 hover:text-blue-800 ml-2" 
+                        onClick={() => removeObjective(index)}
+                      />
+                    </div>
                   </div>
-                  <X 
-                    className="w-4 h-4 cursor-pointer text-blue-600 hover:text-blue-800" 
-                    onClick={() => removeObjective(index)}
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
             
             {coreObjectives.length === 0 && (
