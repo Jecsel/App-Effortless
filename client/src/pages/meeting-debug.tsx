@@ -241,7 +241,7 @@ function MeetingDebugPage() {
     getAnalysisDetails.mutate(id);
   };
 
-  const handleAnalyzeMeeting = () => {
+  const handleAnalyzeMeeting = async () => {
     const id = parseInt(testMeetingId);
     if (isNaN(id)) {
       toast({
@@ -251,6 +251,32 @@ function MeetingDebugPage() {
       });
       return;
     }
+
+    try {
+      // Check if analysis already exists
+      const existingAnalysis = await apiRequest(`/api/sales-analysis/meetings/${id}/sales-analysis`, {
+        method: 'GET'
+      });
+
+      if (existingAnalysis?.analysis) {
+        // Analysis exists, confirm with user
+        const confirmReanalyze = window.confirm(
+          `Analysis already exists for meeting ${id}. Do you want to re-analyze and overwrite the existing analysis?`
+        );
+        
+        if (!confirmReanalyze) {
+          toast({
+            title: "Analysis Cancelled",
+            description: "Existing analysis preserved",
+          });
+          return;
+        }
+      }
+    } catch (error) {
+      // No existing analysis or error checking, proceed with analysis
+      console.log('No existing analysis found or error checking, proceeding...');
+    }
+
     runAnalysis.mutate(id);
   };
 
