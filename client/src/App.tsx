@@ -23,6 +23,7 @@ import { TradieVATestHub } from "@/pages/tradieva-test-hub";
 import OAuthTest from "@/pages/oauth-test";
 import { DebugPage } from "@/pages/DebugPage";
 import CacheManagement from "@/pages/cache-management";
+import MeetingDebugPage from "@/pages/meeting-debug";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -52,6 +53,7 @@ function ProtectedRouter() {
       <Route path="/opportunity-mapping" component={OpportunityMapping} />
       <Route path="/sync-management" component={SyncManagement} />
       <Route path="/cache-management" component={CacheManagement} />
+      <Route path="/meeting-debug" component={MeetingDebugPage} />
       <Route path="/smart-form-demo" component={SmartFormDemo} />
       <Route path="/phase-two-demo" component={PhaseTwoDemoPage} />
       <Route path="/phase-three-demo" component={PhaseThreeDemoPage} />

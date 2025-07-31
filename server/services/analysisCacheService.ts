@@ -3,6 +3,11 @@ import { analysisShareLinks, transcripts, meetings } from '../../shared/schema';
 import { eq, and, isNull, lt } from 'drizzle-orm';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { ClaudeBatchAnalysisService } from './claudeBatchAnalysisService';
+import { PassionAnalysisService } from './passionAnalysisService';
+import { PersonalityAnalysisService } from './personalityAnalysisService';
+import { TechComfortAnalysisService } from './techComfortAnalysisService';
+import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
+import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 
 export interface CachedAnalysisData {
   passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
