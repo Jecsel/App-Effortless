@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Play, Bug, Database, Clock, CheckCircle, XCircle, Activity, Search, RefreshCw, Brain } from 'lucide-react';
+import { Loader2, Play, Bug, Database, Clock, CheckCircle, XCircle, Activity, Search, RefreshCw, Brain, ExternalLink } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
@@ -168,14 +168,14 @@ function MeetingDebugPage() {
     mutationFn: async (meetingId: number) => {
       const response = await apiRequest(`/api/sales-analysis/meetings/${meetingId}/analyze`, {
         method: 'POST',
-        body: {}
+        data: {}
       });
       return response;
     },
     onSuccess: (data) => {
       toast({
         title: "Analysis Started",
-        description: `AI analysis initiated for meeting ${meetingId}. This may take a few minutes.`,
+        description: `AI analysis initiated for meeting ${data.meetingId || 'unknown'}. This may take a few minutes.`,
       });
       // Refresh analysis details after starting analysis
       setTimeout(() => {
@@ -391,6 +391,16 @@ function MeetingDebugPage() {
                 )}
                 Analyze
               </Button>
+              {runAnalysis.isSuccess && (
+                <Button
+                  onClick={() => window.open(`/shared-analysis/${testMeetingId}`, '_blank')}
+                  variant="default"
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  View Analysis
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
