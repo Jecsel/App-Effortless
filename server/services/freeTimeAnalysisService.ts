@@ -41,7 +41,19 @@ export class FreeTimeAnalysisService {
 
       const content = response.content[0];
       if (content.type === 'text') {
-        const analysisResult = JSON.parse(content.text);
+        let analysisResult;
+        try {
+          analysisResult = this.parseJSONWithRecovery(content.text);
+        } catch (parseError) {
+          SharedAnalysisLogger.error('JSON parsing failed in free time analysis', parseError);
+          // Return fallback result
+          return {
+            freeTimeActivities: '',
+            confidence: 0.1,
+            sourceQuotes: [],
+            summary: 'Analysis failed due to response parsing error'
+          };
+        }
         
         const result: FreeTimeAnalysisResult = {
           freeTimeActivities: analysisResult.freeTimeActivities || '',
@@ -64,6 +76,56 @@ export class FreeTimeAnalysisService {
     }
 
     throw new Error('Failed to analyze free time activities');
+  }
+
+  private parseJSONWithRecovery(jsonText: string): any {
+    // Clean the response text to extract JSON
+    let cleanedText = jsonText;
+    
+    // Remove code block markers if present
+    if (cleanedText.includes('```json')) {
+      cleanedText = cleanedText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+    } else if (cleanedText.includes('```')) {
+      cleanedText = cleanedText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+    }
+    
+    // Trim whitespace
+    cleanedText = cleanedText.trim();
+    
+    try {
+      return JSON.parse(cleanedText);
+    } catch (parseError) {
+      SharedAnalysisLogger.error('Initial JSON parse failed, attempting recovery', parseError);
+      
+      // Try to fix common JSON issues
+      let fixedText = cleanedText;
+      
+      // Fix trailing commas
+      fixedText = fixedText.replace(/,(\s*[}\]])/g, '$1');
+      
+      // Fix missing commas between array elements
+      fixedText = fixedText.replace(/"\s+"/g, '", "');
+      fixedText = fixedText.replace(/"\s+\]/g, '"]');
+      fixedText = fixedText.replace(/}\s+"/g, '}, "');
+      fixedText = fixedText.replace(/}\s+{/g, '}, {');
+      
+      try {
+        return JSON.parse(fixedText);
+      } catch (secondError) {
+        // Progressive truncation to find valid JSON
+        for (let i = fixedText.length - 1; i > fixedText.length / 2; i--) {
+          if (fixedText[i] === '}') {
+            const truncated = fixedText.substring(0, i + 1);
+            try {
+              return JSON.parse(truncated);
+            } catch (error) {
+              // Continue trying shorter versions
+            }
+          }
+        }
+        throw parseError;
+      }
+    }
   }
 
   private buildFreeTimePrompt(transcript: string): string {
@@ -92,6 +154,8 @@ export class FreeTimeAnalysisService {
     Transcript:
     ${transcript}
 
+    CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+    
     Respond with JSON in this exact format:
     {
       "freeTimeActivities": "Descriptive text about their free time activities and interests based on what was mentioned in the conversation",
@@ -107,6 +171,12 @@ export class FreeTimeAnalysisService {
       ],
       "summary": "Brief summary of their free time interests and activities"
     }
+    
+    FORMATTING REQUIREMENTS:
+    - Return only valid JSON, no extra text or explanations
+    - All string values must be properly escaped with double quotes
+    - No trailing commas after the last element in arrays or objects
+    - Ensure all brackets and braces are properly closed
 
     Be generous with extracting activities - even brief mentions should be included if they indicate leisure, personal interests, or non-work activities.
     If multiple activities are mentioned, include them all in a comprehensive description.

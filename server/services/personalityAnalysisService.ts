@@ -102,6 +102,8 @@ ANALYSIS REQUIREMENTS:
 4. Extract 2-3 specific supporting quotes that demonstrate these traits
 5. Provide confidence scores for each quote (0.1-1.0)
 
+CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+
 RESPONSE FORMAT (valid JSON only):
 {
   "personality": "Brief description of personality traits and communication style (2-3 sentences)",
@@ -125,7 +127,12 @@ ANALYSIS FOCUS:
 - Work style preferences (structured, flexible, independent)
 - Interaction preferences (formal, casual, technical discussion)
 
-Return ONLY valid JSON. Ensure quotes are verbatim from the transcript.`;
+FORMATTING REQUIREMENTS:
+- Return only valid JSON, no extra text or explanations
+- All string values must be properly escaped with double quotes
+- No trailing commas after the last element in arrays or objects
+- Ensure all brackets and braces are properly closed
+- Quotes must be verbatim from the transcript`;
   }
 
   private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
@@ -146,7 +153,7 @@ Return ONLY valid JSON. Ensure quotes are verbatim from the transcript.`;
         throw new Error('No JSON found in response');
       }
 
-      const parsed = JSON.parse(jsonMatch[0]);
+      const parsed = this.parseJSONWithRecovery(jsonMatch[0]);
 
       // Validate response structure
       if (!parsed.personality || !Array.isArray(parsed.sourceQuotes)) {
@@ -177,6 +184,56 @@ Return ONLY valid JSON. Ensure quotes are verbatim from the transcript.`;
         sourceQuotes: [],
         summary: 'Analysis could not be completed'
       };
+    }
+  }
+
+  private parseJSONWithRecovery(jsonText: string): any {
+    // Clean the response text to extract JSON
+    let cleanedText = jsonText;
+    
+    // Remove code block markers if present
+    if (cleanedText.includes('```json')) {
+      cleanedText = cleanedText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+    } else if (cleanedText.includes('```')) {
+      cleanedText = cleanedText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+    }
+    
+    // Trim whitespace
+    cleanedText = cleanedText.trim();
+    
+    try {
+      return JSON.parse(cleanedText);
+    } catch (parseError) {
+      SharedAnalysisLogger.error('Initial JSON parse failed, attempting recovery', parseError);
+      
+      // Try to fix common JSON issues
+      let fixedText = cleanedText;
+      
+      // Fix trailing commas
+      fixedText = fixedText.replace(/,(\s*[}\]])/g, '$1');
+      
+      // Fix missing commas between array elements
+      fixedText = fixedText.replace(/"\s+"/g, '", "');
+      fixedText = fixedText.replace(/"\s+\]/g, '"]');
+      fixedText = fixedText.replace(/}\s+"/g, '}, "');
+      fixedText = fixedText.replace(/}\s+{/g, '}, {');
+      
+      try {
+        return JSON.parse(fixedText);
+      } catch (secondError) {
+        // Progressive truncation to find valid JSON
+        for (let i = fixedText.length - 1; i > fixedText.length / 2; i--) {
+          if (fixedText[i] === '}') {
+            const truncated = fixedText.substring(0, i + 1);
+            try {
+              return JSON.parse(truncated);
+            } catch (error) {
+              // Continue trying shorter versions
+            }
+          }
+        }
+        throw parseError;
+      }
     }
   }
 }

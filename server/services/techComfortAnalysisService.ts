@@ -48,7 +48,19 @@ export class TechComfortAnalysisService {
 
       const content = response.content[0];
       if (content.type === 'text') {
-        const analysisResult = JSON.parse(content.text);
+        let analysisResult;
+        try {
+          analysisResult = this.parseJSONWithRecovery(content.text);
+        } catch (parseError) {
+          SharedAnalysisLogger.error('JSON parsing failed in tech comfort analysis', parseError);
+          // Return fallback result
+          return {
+            techComfortLevel: 'intermediate',
+            confidence: 0.1,
+            sourceQuotes: [],
+            summary: 'Analysis failed due to response parsing error'
+          };
+        }
         
         const result: TechComfortAnalysisResult = {
           techComfortLevel: analysisResult.techComfortLevel || 'intermediate',
@@ -71,6 +83,56 @@ export class TechComfortAnalysisService {
     }
 
     throw new Error('Failed to analyze tech comfort level');
+  }
+
+  private parseJSONWithRecovery(jsonText: string): any {
+    // Clean the response text to extract JSON
+    let cleanedText = jsonText;
+    
+    // Remove code block markers if present
+    if (cleanedText.includes('```json')) {
+      cleanedText = cleanedText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+    } else if (cleanedText.includes('```')) {
+      cleanedText = cleanedText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+    }
+    
+    // Trim whitespace
+    cleanedText = cleanedText.trim();
+    
+    try {
+      return JSON.parse(cleanedText);
+    } catch (parseError) {
+      SharedAnalysisLogger.error('Initial JSON parse failed, attempting recovery', parseError);
+      
+      // Try to fix common JSON issues
+      let fixedText = cleanedText;
+      
+      // Fix trailing commas
+      fixedText = fixedText.replace(/,(\s*[}\]])/g, '$1');
+      
+      // Fix missing commas between array elements
+      fixedText = fixedText.replace(/"\s+"/g, '", "');
+      fixedText = fixedText.replace(/"\s+\]/g, '"]');
+      fixedText = fixedText.replace(/}\s+"/g, '}, "');
+      fixedText = fixedText.replace(/}\s+{/g, '}, {');
+      
+      try {
+        return JSON.parse(fixedText);
+      } catch (secondError) {
+        // Progressive truncation to find valid JSON
+        for (let i = fixedText.length - 1; i > fixedText.length / 2; i--) {
+          if (fixedText[i] === '}') {
+            const truncated = fixedText.substring(0, i + 1);
+            try {
+              return JSON.parse(truncated);
+            } catch (error) {
+              // Continue trying shorter versions
+            }
+          }
+        }
+        throw parseError;
+      }
+    }
   }
 
   private buildTechComfortPrompt(transcript: string): string {
@@ -110,6 +172,8 @@ export class TechComfortAnalysisService {
     Transcript:
     ${transcript}
 
+    CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+    
     Respond with JSON in this exact format:
     {
       "techComfortLevel": "beginner|intermediate|advanced|expert",
@@ -125,6 +189,12 @@ export class TechComfortAnalysisService {
       ],
       "summary": "Brief summary of their comfort with apps, software, video calling, AI, and digital tools based on evidence"
     }
+    
+    FORMATTING REQUIREMENTS:
+    - Return only valid JSON, no extra text or explanations
+    - All string values must be properly escaped with double quotes
+    - No trailing commas after the last element in arrays or objects
+    - Ensure all brackets and braces are properly closed
 
     Only include quotes about DIGITAL TECHNOLOGY comfort (apps, software, digital tools), NOT professional domain expertise.
     `;

@@ -117,6 +117,8 @@ ANALYSIS REQUIREMENTS:
 TRANSCRIPT:
 ${transcript}
 
+CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+
 Respond ONLY with valid JSON in this exact format:
 {
   "passions": "A concise summary of their main passions and interests",
@@ -132,6 +134,12 @@ Respond ONLY with valid JSON in this exact format:
   ],
   "summary": "Brief explanation of what drives this person personally"
 }
+
+FORMATTING REQUIREMENTS:
+- Return only valid JSON, no extra text or explanations
+- All string values must be properly escaped with double quotes
+- No trailing commas after the last element in arrays or objects
+- Ensure all brackets and braces are properly closed
 
 If no clear passions are mentioned, respond with confidence below 0.3 and indicate what information is missing.`;
   }
@@ -154,7 +162,7 @@ If no clear passions are mentioned, respond with confidence below 0.3 and indica
         throw new Error('No valid JSON found in response');
       }
 
-      const parsed = JSON.parse(jsonMatch[0]);
+      const parsed = this.parseJSONWithRecovery(jsonMatch[0]);
       
       // Validate required fields
       if (!parsed.passions || typeof parsed.confidence !== 'number') {
@@ -209,5 +217,55 @@ If no clear passions are mentioned, respond with confidence below 0.3 and indica
       })),
       summary: passions
     };
+  }
+
+  private parseJSONWithRecovery(jsonText: string): any {
+    // Clean the response text to extract JSON
+    let cleanedText = jsonText;
+    
+    // Remove code block markers if present
+    if (cleanedText.includes('```json')) {
+      cleanedText = cleanedText.replace(/```json\s*/g, '').replace(/```\s*$/g, '');
+    } else if (cleanedText.includes('```')) {
+      cleanedText = cleanedText.replace(/```\s*/g, '').replace(/```\s*$/g, '');
+    }
+    
+    // Trim whitespace
+    cleanedText = cleanedText.trim();
+    
+    try {
+      return JSON.parse(cleanedText);
+    } catch (parseError) {
+      SharedAnalysisLogger.error('Initial JSON parse failed, attempting recovery', parseError);
+      
+      // Try to fix common JSON issues
+      let fixedText = cleanedText;
+      
+      // Fix trailing commas
+      fixedText = fixedText.replace(/,(\s*[}\]])/g, '$1');
+      
+      // Fix missing commas between array elements
+      fixedText = fixedText.replace(/"\s+"/g, '", "');
+      fixedText = fixedText.replace(/"\s+\]/g, '"]');
+      fixedText = fixedText.replace(/}\s+"/g, '}, "');
+      fixedText = fixedText.replace(/}\s+{/g, '}, {');
+      
+      try {
+        return JSON.parse(fixedText);
+      } catch (secondError) {
+        // Progressive truncation to find valid JSON
+        for (let i = fixedText.length - 1; i > fixedText.length / 2; i--) {
+          if (fixedText[i] === '}') {
+            const truncated = fixedText.substring(0, i + 1);
+            try {
+              return JSON.parse(truncated);
+            } catch (error) {
+              // Continue trying shorter versions
+            }
+          }
+        }
+        throw parseError;
+      }
+    }
   }
 }
