@@ -263,7 +263,36 @@ export class AnalysisCacheService {
         };
       }
 
-      // Save to cache
+      // Validate that we have sufficient analysis data before marking as complete
+      const essentialFields = ['passions', 'personality', 'techComfort', 'freeTime', 'currentReading'];
+      const analyzedFields = Object.keys(cachedData).filter(k => k !== 'analysisVersion' && k !== 'processedAt');
+      const missingFields = essentialFields.filter(field => !analyzedFields.includes(field));
+      
+      if (missingFields.length > 2) {
+        // If more than 2 essential fields are missing, mark as failed instead of incomplete
+        SharedAnalysisLogger.warn('Analysis incomplete - too many failed services', { 
+          shareToken, 
+          meetingId,
+          analyzedFields,
+          missingFields,
+          successCount: analyzedFields.length,
+          requiredCount: essentialFields.length
+        });
+        
+        await db.update(analysisShareLinks)
+          .set({ 
+            analysisStatus: 'failed',
+            analysisCompletedAt: new Date(),
+            cachedAnalysisData: cachedData, // Save partial data for debugging
+            analysisVersion: this.CURRENT_VERSION,
+            cacheUpdatedAt: new Date()
+          })
+          .where(eq(analysisShareLinks.shareToken, shareToken));
+        
+        throw new Error(`Analysis incomplete: ${missingFields.length} of ${essentialFields.length} essential services failed`);
+      }
+
+      // Save to cache only if we have sufficient data
       await db.update(analysisShareLinks)
         .set({
           analysisStatus: 'complete',
