@@ -96,8 +96,12 @@ export function StepOperationalInsights({
   // Watch for form changes and auto-save
   useEffect(() => {
     const formData = {
-      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'manual' as const })),
-      busyImpact,
+      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
+      busyImpact: {
+        quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+        jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+        customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+      },
       timeAllocation,
       teamStructure,
       goals12Months: { transcriptGoals: goals12Months },
