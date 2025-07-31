@@ -72,24 +72,24 @@ export class EnhancedBusinessAnalysisService {
       // Get industry template for smart defaults
       const industryTemplate = this.getIndustryTemplate(industryType);
 
-      // Sequential analysis with rate limit protection
+      // Optimized sequential analysis with higher rate limits (450k tokens/min)
       console.log('🎯 Analyzing primary client types...');
       const clientTypesAnalysis = await this.analyzeClientTypes(transcriptText, industryTemplate);
       
-      // 3-second delay between analyses
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Minimal delay between analyses with increased rate limits
+      await new Promise(resolve => setTimeout(resolve, 800));
       
       console.log('💎 Analyzing core company values...');
       const companyValuesAnalysis = await this.analyzeCompanyValues(transcriptText, industryTemplate);
       
-      // 3-second delay between analyses
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Minimal delay between analyses with increased rate limits
+      await new Promise(resolve => setTimeout(resolve, 800));
       
       console.log('🛠️ Analyzing software tools...');
       const softwareToolsAnalysis = await this.analyzeSoftwareTools(transcriptText, industryTemplate);
 
-      // 3-second delay for business running length
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      // Minimal delay for business running length analysis
+      await new Promise(resolve => setTimeout(resolve, 800));
       
       console.log('📅 Analyzing business timeline...');
       const businessRunningLength = await this.analyzeBusinessRunningLength(transcriptText);

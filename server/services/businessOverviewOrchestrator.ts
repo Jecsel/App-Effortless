@@ -61,20 +61,20 @@ export class BusinessOverviewOrchestrator {
         // Continue without transcript analysis - use other sources
       }
 
-      // Step 3: Website analysis (if website URL available, with rate limit handling)
+      // Step 3: Website analysis (if website URL available)
       console.log('🌐 Step 3: Analyzing website content...');
       let websiteAnalysis = null;
       const websiteUrl = transcriptAnalysis?.websiteUrl || ghlData.website;
       if (websiteUrl) {
         try {
-          // Add delay before website analysis to avoid rate limits
-          await new Promise(resolve => setTimeout(resolve, 3000));
+          // Reduced delay with higher rate limits (450k tokens/min)
+          await new Promise(resolve => setTimeout(resolve, 500));
           websiteAnalysis = await WebsiteAnalysisService.analyzeWebsite(websiteUrl);
           if (websiteAnalysis) {
             sources.push('Website Content Analysis');
           }
         } catch (error: any) {
-          console.warn('Website analysis failed, likely due to rate limits:', error.message);
+          console.warn('Website analysis failed:', error.message);
           // Continue without website analysis
         }
       }
@@ -83,8 +83,8 @@ export class BusinessOverviewOrchestrator {
       console.log('🎯 Step 4: Enhanced array fields analysis...');
       let enhancedArrayAnalysis = null;
       try {
-        // Add delay before enhanced analysis to avoid rate limits
-        await new Promise(resolve => setTimeout(resolve, 5000));
+        // Minimal delay with higher rate limits (450k tokens/min)
+        await new Promise(resolve => setTimeout(resolve, 1000));
         const industryType = transcriptAnalysis?.industryType || ghlData.industryType || 'Professional Services';
         
         enhancedArrayAnalysis = await EnhancedBusinessAnalysisService.analyzeBusinessArrayFields(meetingId, industryType);
@@ -92,17 +92,17 @@ export class BusinessOverviewOrchestrator {
           sources.push('Enhanced Array Fields Analysis');
         }
       } catch (error: any) {
-        console.warn('Enhanced array analysis failed, likely due to rate limits:', error.message);
+        console.warn('Enhanced array analysis failed:', error.message);
         // Continue without enhanced analysis
       }
 
-      // Step 5: Social media discovery (if website available, with rate limit handling)
+      // Step 5: Social media discovery (if website available)
       console.log('📱 Step 5: Discovering social media presence...');
       let socialAnalysis = null;
       if (websiteUrl) {
         try {
-          // Add delay before social media analysis to avoid rate limits
-          await new Promise(resolve => setTimeout(resolve, 4000));
+          // Minimal delay with higher rate limits (450k tokens/min)
+          await new Promise(resolve => setTimeout(resolve, 500));
           const businessName = websiteAnalysis?.companyName || ghlData.companyName;
           const industryType = websiteAnalysis?.industryType || transcriptAnalysis?.industryType || ghlData.industryType;
           
@@ -115,7 +115,7 @@ export class BusinessOverviewOrchestrator {
             sources.push('Social Media Discovery');
           }
         } catch (error: any) {
-          console.warn('Social media discovery failed, likely due to rate limits:', error.message);
+          console.warn('Social media discovery failed:', error.message);
           // Continue without social media analysis
         }
       }
