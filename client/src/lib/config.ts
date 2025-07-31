@@ -7,9 +7,9 @@ export const config = {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     
-    // In development, use localhost:5000
+    // In development, use the same port as the application (not hardcoded 5000)
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return `ws://localhost:5000${path}`;
+      return `${protocol === 'wss:' ? 'ws:' : 'ws:'}//${host}${path}`;
     }
     
     // In production, use the current domain

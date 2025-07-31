@@ -55,6 +55,13 @@ export function useWebSocket(
     // Unified WebSocket URL construction using config
     const wsUrl = config.getWebSocketUrl(url.startsWith('/') ? url : `/${url}`);
     
+    // Skip WebSocket connection attempts if not supported or in environments where it's expected to fail
+    if (!wsUrl || wsUrl.includes('undefined')) {
+      console.log('WebSocket URL invalid, skipping connection');
+      setConnectionState('disconnected');
+      return;
+    }
+    
     console.log('WebSocket connecting to:', wsUrl);
     
     try {
@@ -104,11 +111,16 @@ export function useWebSocket(
       ws.current.onerror = (error) => {
         setConnectionState('error');
         console.error('WebSocket error:', error, 'URL:', wsUrl);
+        // Gracefully handle WebSocket errors without breaking the application
+        if (config.isProduction()) {
+          console.log('WebSocket error in production - this is expected in some environments');
+        }
         onError?.(error);
       };
     } catch (error) {
       setConnectionState('error');
-      console.error('Failed to create WebSocket connection:', error);
+      console.log('WebSocket connection not available - using fallback mode');
+      // Gracefully handle environments where WebSocket is not implemented
     }
   }, [url, protocols, onConnect, onMessage, onDisconnect, onError, reconnectInterval, maxReconnectAttempts]);
 

@@ -836,7 +836,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
         if (meeting.length > 0 && transcript.length > 0) {
           try {
-            const monitor = PerformanceMonitor.start('ai_personal_profile_analysis');
+            PerformanceMonitor.start('ai_personal_profile_analysis');
             
             const context = {
               meetingId: meetingId,
@@ -848,8 +848,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
             const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
             
-            const perfResult = monitor.stop();
-            const perfTime = 150;
+            const perfTime = PerformanceMonitor.end('ai_personal_profile_analysis');
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
               hasPassionAnalysis: !!aiResult.data.passions,

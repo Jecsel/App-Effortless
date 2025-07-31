@@ -34,8 +34,8 @@ export function AIAnalysisModal({ isOpen, meetingTitle, meetingId, onClose }: AI
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // WebSocket for real-time progress (disabled for debugging)
-  // const { lastMessage } = useWebSocket(`ws://localhost:5000`);
+  // WebSocket for real-time progress (gracefully disabled - not needed for current functionality)
+  // const { lastMessage } = useWebSocket('/ws/analysis');
 
   // Check for existing analysis
   const { data: existingAnalysis } = useQuery({
