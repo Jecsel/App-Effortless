@@ -232,6 +232,9 @@ export function StepOperationalInsights({
           if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
             console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
             setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
+          } else if (stepData.removedChallenges && Array.isArray(stepData.removedChallenges)) {
+            console.log('🔍 Loading removed challenges from database (direct path):', stepData.removedChallenges);
+            setRemovedChallenges(new Set(stepData.removedChallenges));
           }
           
           // Also load saved goals - critical functionality for transcript-based goals

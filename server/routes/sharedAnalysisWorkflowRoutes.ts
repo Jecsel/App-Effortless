@@ -702,6 +702,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         timeAllocation: data.timeAllocationData,
         teamStructure: data.teamStructureData,
         goals12Months: data.goals12Months,
+        removedChallenges: data.removedChallenges || [], // Include removed challenges
       };
     } else if (step === 4) {
       stepData = {
