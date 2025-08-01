@@ -71,7 +71,13 @@ export function StepOperationalInsights({
   }, []);
   
   // Track manually removed challenges to prevent re-adding them
-  const [removedChallenges, setRemovedChallenges] = useState<Set<string>>(new Set());
+  const [removedChallenges, setRemovedChallenges] = useState<Set<string>>(() => {
+    // Initialize from saved data if available
+    if (initialData?.removedChallenges && Array.isArray(initialData.removedChallenges)) {
+      return new Set(initialData.removedChallenges);
+    }
+    return new Set();
+  });
   
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
@@ -154,17 +160,19 @@ export function StepOperationalInsights({
         timeAllocation,
         teamStructure,
         goals12Months: { transcriptGoals: goals12Months },
+        removedChallenges: Array.from(removedChallenges), // Save removed challenges
       };
       
       console.log('🔍 AUTOSAVING with data:', {
         currentChallenges,
-        formDataChallenges: formData.currentChallenges
+        formDataChallenges: formData.currentChallenges,
+        removedChallenges: Array.from(removedChallenges)
       });
       onDataChange(formData);
     } else {
       console.log('🔍 Skipping autosave - still loading data');
     }
-  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange, isLoadingData]);
+  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
 
   // Load saved user challenges from database when component mounts
   useEffect(() => {
@@ -423,6 +431,7 @@ export function StepOperationalInsights({
       timeAllocation,
       teamStructure,
       goals12Months: { transcriptGoals: goals12Months },
+      removedChallenges: Array.from(removedChallenges), // Save removed challenges
     };
     onDataChange(completeData);
     onNext();
