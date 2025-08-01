@@ -13,6 +13,8 @@ import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp } from 'lu
 import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { useQuery } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 
 interface StepOperationalInsightsProps {
   shareToken: string;
@@ -37,6 +39,25 @@ export function StepOperationalInsights({
   isLoading = false,
   aiSuggestions
 }: StepOperationalInsightsProps) {
+  // Fetch sales analysis data if meetingId is available
+  const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery({
+    queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
+    enabled: !!meetingId,
+    staleTime: 60000, // 1 minute
+  });
+
+  // Debug logging
+  useEffect(() => {
+    console.log('🔍 StepOperationalInsights - Sales Analysis Data:', {
+      meetingId,
+      salesAnalysisData,
+      isLoadingSalesAnalysis,
+      salesAnalysisError,
+      challenges: salesAnalysisData?.currentChallenges?.challenges,
+      challengesCount: salesAnalysisData?.currentChallenges?.challenges?.length
+    });
+  }, [meetingId, salesAnalysisData, isLoadingSalesAnalysis, salesAnalysisError]);
+
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
@@ -261,8 +282,8 @@ export function StepOperationalInsights({
                 Current Challenges
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
-                confidence={90}
+                hasAnalysis={!!salesAnalysisData?.currentChallenges?.challenges?.length || !!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
+                confidence={salesAnalysisData?.currentChallenges?.confidenceScore || 90}
                 summary="AI-extracted from sales call analysis"
                 analysisType="operational"
               />
@@ -272,8 +293,48 @@ export function StepOperationalInsights({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <div className="flex gap-2">
+            <div className="space-y-3">
+              {/* Combined all challenges in one clean list */}
+              <ul className="space-y-2">
+                {/* Sales analysis challenges from database */}
+                {salesAnalysisData?.currentChallenges?.challenges?.map((challenge: string, index: number) => (
+                  <li key={`sales-${index}`} className="flex items-start gap-2">
+                    <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                    <span className="text-sm">{challenge}</span>
+                  </li>
+                ))}
+                
+                {/* AI-generated challenges from operational analysis (if no sales analysis challenges) */}
+                {(!salesAnalysisData?.currentChallenges?.challenges || salesAnalysisData.currentChallenges.challenges.length === 0) &&
+                  (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
+                    const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                    if (!challengeText) return null;
+                    return (
+                      <li key={`ai-${index}`} className="flex items-start gap-2">
+                        <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                        <span className="text-sm">{challengeText}</span>
+                      </li>
+                    );
+                  })
+                }
+
+                {/* User-added challenges with edit capability */}
+                {currentChallenges.map((challenge, index) => (
+                  <li key={`user-${index}`} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{challenge}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(currentChallenges, setCurrentChallenges, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              
+              {/* Add challenge input */}
+              <div className="flex gap-2 mt-4">
                 <Input 
                   placeholder="Add a current challenge (e.g., Too much manual work)"
                   onKeyPress={(e) => {
@@ -287,7 +348,7 @@ export function StepOperationalInsights({
                 <Button 
                   type="button" 
                   variant="outline" 
-                  size="sm"
+                  size="icon"
                   onClick={(e) => {
                     const input = e.currentTarget.parentElement?.querySelector('input');
                     if (input) {
@@ -300,47 +361,8 @@ export function StepOperationalInsights({
                 </Button>
               </div>
               
-              {/* Combined Challenges Display - Sales Analysis Modal Format */}
-              <div className="space-y-2">
-                {/* AI-generated challenges from sales analysis and operational analysis */}
-                {(operationalAnalysis?.currentChallenges || []).map((challenge: any, index: number) => {
-                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                  return (
-                    <div key={`ai-op-${index}`} className="flex items-start gap-2">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                      <span className="text-sm text-gray-700">{challengeText}</span>
-                    </div>
-                  );
-                })}
-                
-                {/* AI suggestions from sales analysis */}
-                {(aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
-                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                  return (
-                    <div key={`ai-sug-${index}`} className="flex items-start gap-2">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                      <span className="text-sm text-gray-700">{challengeText}</span>
-                    </div>
-                  );
-                })}
-
-                {/* User-added challenges with edit capability */}
-                {currentChallenges.map((challenge, index) => (
-                  <div key={`user-${index}`} className="flex items-start justify-between gap-2 group">
-                    <div className="flex items-start gap-2 flex-1">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                      <span className="text-sm text-gray-700">{challenge}</span>
-                    </div>
-                    <X 
-                      className="w-4 h-4 cursor-pointer text-red-600 hover:text-red-800 mt-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                      onClick={() => removeListItem(currentChallenges, setCurrentChallenges, index)}
-                    />
-                  </div>
-                ))}
-              </div>
-              
-              {currentChallenges.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
+              {currentChallenges.length === 0 && !salesAnalysisData?.currentChallenges?.challenges?.length && !operationalAnalysis?.currentChallenges?.length && !aiSuggestions?.currentChallenges?.length && (
+                <div className="text-center py-6 text-gray-500">
                   <Badge variant="destructive" className="mb-2">Required</Badge>
                   <p className="text-sm">Add at least one current challenge</p>
                 </div>
