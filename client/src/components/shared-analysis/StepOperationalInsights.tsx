@@ -499,8 +499,8 @@ export function StepOperationalInsights({
                   (currentChallenges.length > 0 ? 75 : 0)}
                 summary={aiMetadata?.currentChallengesAnalysis?.evidenceQuotes?.[0] || 
                   "AI-extracted from sales call analysis"}
+                evidence={aiMetadata?.currentChallengesEvidence || []}
                 analysisType="operational"
-                fieldAnalysis={aiMetadata?.currentChallengesAnalysis}
               />
             </div>
             <CardDescription>
