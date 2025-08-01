@@ -1,7 +1,7 @@
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { useAIFieldStyling } from '@/hooks/useAIFieldStyling';
-import { ReactNode } from 'react';
+import { ReactNode, cloneElement, isValidElement } from 'react';
 import { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 interface FormFieldWithAIProps<
@@ -37,7 +37,14 @@ export function FormFieldWithAI<
   required = false,
   className = ''
 }: FormFieldWithAIProps<TFieldValues, TName>) {
-  const { fieldProps, containerClasses, labelClasses } = useAIFieldStyling(aiData, { analysisType });
+  const { fieldProps, containerClasses, labelClasses, inputStyling, isLowConfidencePreFilled } = useAIFieldStyling(aiData, { analysisType });
+
+  // Apply styling to children if it's a low-confidence pre-filled field
+  const styledChildren = isLowConfidencePreFilled && isValidElement(children)
+    ? cloneElement(children as React.ReactElement, {
+        className: `${(children as React.ReactElement).props.className || ''} ${inputStyling}`.trim()
+      })
+    : children;
 
   return (
     <FormField
@@ -53,7 +60,7 @@ export function FormFieldWithAI<
             <AIFieldIndicator {...fieldProps} />
           </div>
           <FormControl>
-            {children}
+            {styledChildren}
           </FormControl>
           <FormMessage />
         </FormItem>

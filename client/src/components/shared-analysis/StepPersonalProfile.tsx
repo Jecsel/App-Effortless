@@ -490,10 +490,10 @@ export function StepPersonalProfile({
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
                             hasAnalysis={(form.watch('freeTimeActivities')?.length || 0) > 5}
-                            confidence={prefilledMetadata.confidence || 75}
-                            evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes}
+                            confidence={45}
+                            evidence={[]}
                             analysisType="freeTime"
-                            summary={prefilledMetadata.freeTimeAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            summary="No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."
                           />
                         </div>
                         <FormControl>

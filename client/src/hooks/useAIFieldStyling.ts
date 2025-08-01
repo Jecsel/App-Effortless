@@ -50,10 +50,23 @@ export function useAIFieldStyling(
       : 'font-medium text-gray-700';
   }, [fieldProps.hasAnalysis]);
 
+  // Determine if this is a low-confidence pre-filled field
+  const isLowConfidencePreFilled = fieldProps.hasAnalysis && 
+                                   fieldProps.confidence && 
+                                   fieldProps.confidence < 0.6;
+
+  const inputStyling = useMemo(() => {
+    return isLowConfidencePreFilled 
+      ? 'text-gray-500 italic placeholder:text-gray-400'
+      : '';
+  }, [isLowConfidencePreFilled]);
+
   return {
     fieldProps,
     containerClasses,
     labelClasses,
-    hasAIAnalysis: fieldProps.hasAnalysis
+    inputStyling,
+    hasAIAnalysis: fieldProps.hasAnalysis,
+    isLowConfidencePreFilled
   };
 }

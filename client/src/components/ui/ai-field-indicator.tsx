@@ -24,23 +24,34 @@ export function AIFieldIndicator({
 
   const config = getAIFieldConfig(analysisType);
   const formattedEvidence = evidence ? formatEvidence(evidence) : [];
+  
+  // Determine if analysis is unclear/weak (confidence < 60% or no clear evidence)
+  const isUnclearAnalysis = (confidence && confidence < 0.6) || 
+                           (formattedEvidence.length === 0 && summary && summary.toLowerCase().includes('no clear'));
+  
+  // Choose icon color based on analysis clarity
+  const iconClass = isUnclearAnalysis 
+    ? "w-4 h-4 text-yellow-500 cursor-help hover:text-yellow-600 transition-colors"
+    : "w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors";
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      {/* Blue Brain Icon with Optional Tooltip */}
+      {/* Brain Icon with Tooltip - Blue for clear analysis, Yellow for unclear */}
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Brain className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors" />
+            <Brain className={iconClass} />
           </TooltipTrigger>
           {(formattedEvidence.length > 0 || summary) && (
             <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
               <div className="space-y-3">
                 <div className={AI_FIELD_CLASSES.tooltip.header}>
-                  <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                  <div className={`w-5 h-5 ${isUnclearAnalysis ? 'bg-yellow-500' : 'bg-blue-500'} rounded-full flex items-center justify-center`}>
                     <span className="text-white text-xs font-bold">AI</span>
                   </div>
-                  <span className={AI_FIELD_CLASSES.tooltip.title}>Supporting Evidence</span>
+                  <span className={AI_FIELD_CLASSES.tooltip.title}>
+                    {isUnclearAnalysis ? 'Unclear Analysis' : 'Supporting Evidence'}
+                  </span>
                   {confidence && (
                     <Badge variant="outline" className={AI_FIELD_CLASSES.tooltip.confidence}>
                       {formatConfidence(confidence)}% confidence
@@ -86,8 +97,16 @@ export function AIFieldIndicator({
                   </div>
                 )}
                 
-                {/* Show basic AI analysis info even without detailed evidence */}
-                {formattedEvidence.length === 0 && summary && (
+                {/* Show explanation for unclear analysis */}
+                {isUnclearAnalysis && formattedEvidence.length === 0 && (
+                  <div className="text-sm text-yellow-700 bg-yellow-50 p-3 rounded-md border border-yellow-200">
+                    <p className="font-medium mb-1">Why is this unclear?</p>
+                    <p>{summary || "The transcript doesn't contain clear discussion about this topic. This field has been pre-filled based on limited information or industry patterns."}</p>
+                  </div>
+                )}
+                
+                {/* Show basic AI analysis info for clear analysis without detailed evidence */}
+                {!isUnclearAnalysis && formattedEvidence.length === 0 && summary && (
                   <div className="text-sm text-gray-600">
                     AI analysis applied to this field
                   </div>

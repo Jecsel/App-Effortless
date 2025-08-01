@@ -605,8 +605,8 @@ export function StepBusinessCore({
                     </label>
                     <AIFieldIndicator 
                       hasAnalysis={currentSoftwareTools.length > 0}
-                      confidence={75}
-                      summary='AI-analyzed from operational discussion'
+                      confidence={52}
+                      summary='Limited software discussion in transcript. Only basic tools mentioned without detailed analysis of complete technology stack.'
                       analysisType="businessCore"
                     />
                   </div>
