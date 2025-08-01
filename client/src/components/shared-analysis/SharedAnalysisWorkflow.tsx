@@ -76,34 +76,41 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           setCurrentStepData(data);
         }
         
-        // If we're on Step 5 (Summary), load all previous steps' data
-        if (workflowState.currentStep === 5) {
-          console.log('📊 Loading all previous steps data for Summary Review');
-          const allStepsData: any = {};
-          
-          // Load data for steps 1-4
-          for (let step = 1; step <= 4; step++) {
-            try {
-              const stepData = await getStepData(step);
-              if (stepData) {
-                allStepsData[`step${step}`] = stepData;
-                console.log(`✅ Loaded Step ${step} data for summary`);
-              }
-            } catch (error) {
-              console.error(`❌ Failed to load Step ${step} data:`, error);
-            }
-          }
-          
-          // Update workflowData with all steps' data
-          console.log('📊 All steps data loaded:', allStepsData);
-          // Instead of updateStepData, directly update the workflowData state
-          Object.keys(allStepsData).forEach(key => {
-            const stepNumber = parseInt(key.replace('step', ''));
-            updateStepData(stepNumber, allStepsData[key]);
-          });
-        }
+
       };
       loadStepData();
+    }
+  }, [workflowState?.currentStep, isInitialized, getStepData]);
+
+  // Load all steps data when navigating to Step 5
+  useEffect(() => {
+    if (workflowState?.currentStep === 5 && isInitialized) {
+      const loadAllStepsData = async () => {
+        console.log('📊 Loading all steps data for Summary Review...');
+        
+        // Load data for all previous steps
+        const promises = [1, 2, 3, 4].map(async (step) => {
+          try {
+            const data = await getStepData(step);
+            return { step, data };
+          } catch (error) {
+            console.error(`Failed to load step ${step}:`, error);
+            return { step, data: null };
+          }
+        });
+
+        const results = await Promise.all(promises);
+        
+        // Update workflowData for each step
+        results.forEach(({ step, data }) => {
+          if (data) {
+            updateStepData(step, data);
+            console.log(`✅ Loaded Step ${step} data`);
+          }
+        });
+      };
+
+      loadAllStepsData();
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, updateStepData]);
 
@@ -380,19 +387,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 5:
-        // For Step 5, ensure workflowData contains all steps' data
-        const finalReviewData = {
-          ...workflowData,
-          step1: workflowData.step1 || {},
-          step2: workflowData.step2 || {},
-          step3: workflowData.step3 || {},
-          step4: workflowData.step4 || {}
-        };
         return (
           <StepFinalReview
             {...commonProps}
-            workflowData={finalReviewData}
-            onDataChange={(data) => handleStepDataChange(5, data)}
+            workflowData={workflowData}
+            onDataChange={(data: any) => handleStepDataChange(5, data)}
             onComplete={() => completeWorkflow()}
             isCompleting={isCompleting}
           />
