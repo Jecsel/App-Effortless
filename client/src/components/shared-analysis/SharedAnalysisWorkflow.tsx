@@ -12,6 +12,7 @@ import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
 import { StepRoleObjectives } from './StepRoleObjectives';
 import { StepFinalReview } from './StepFinalReview';
+import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -20,6 +21,11 @@ interface SharedAnalysisWorkflowProps {
 
 export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
+  const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, 'idle' | 'triggered' | 'analyzing' | 'complete'>>({
+    2: 'idle',
+    3: 'idle', 
+    4: 'idle'
+  });
   
   // Debug logging
   console.log('🔍 SharedAnalysisWorkflow rendering with:', { shareToken, meetingId });
@@ -82,9 +88,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
     if (shouldTriggerStep2Analysis) {
       console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
+      setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
       // Trigger Step 2 analysis in background so it's ready when user navigates
       setTimeout(() => {
-        analyzeStep(2);
+        setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
+        analyzeStep(2).finally(() => {
+          setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
+        });
       }, 1000); // Small delay to ensure Step 1 completion is fully processed
     }
   }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
@@ -116,12 +126,39 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
     if (shouldTriggerStep3Analysis) {
       console.log('🚀 Step 2 completed and user on Step 3 - auto-triggering enhanced operational insights analysis with sales data');
+      setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
       // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
       setTimeout(() => {
-        analyzeStep(3);
+        setAnalysisStatuses(prev => ({ ...prev, 3: 'analyzing' }));
+        analyzeStep(3).finally(() => {
+          setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
+        });
       }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
     }
   }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+
+  // Auto-trigger Step 4 analysis when Step 3 completes and user navigates to Step 4
+  useEffect(() => {
+    const shouldTriggerStep4Analysis = 
+      workflowState?.currentStep === 4 && 
+      workflowState?.progress?.[2]?.isComplete && 
+      meetingId && 
+      isInitialized &&
+      !isAnalyzing && // Don't trigger if already analyzing
+      !workflowState?.progress?.[3]?.isComplete; // Don't trigger if Step 4 already complete
+
+    if (shouldTriggerStep4Analysis) {
+      console.log('🚀 Step 3 completed and user on Step 4 - auto-triggering role objectives analysis');
+      setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+      // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
+      setTimeout(() => {
+        setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+        analyzeStep(4).finally(() => {
+          setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+        });
+      }, 1500);
+    }
+  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
 
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
@@ -217,35 +254,53 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     switch (currentStep) {
       case 1:
         return (
-          <StepPersonalProfile
-            {...commonProps}
-            meetingId={workflowData?.meetingId}
-            initialData={currentStepData}
-            onDataChange={(data) => handleStepDataChange(1, data)}
-            onAiAnalyze={() => handleAiAnalyze(1)}
-          />
+          <div>
+            <StepPersonalProfile
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(1, data)}
+              onAiAnalyze={() => handleAiAnalyze(1)}
+            />
+            <AnalysisStatusIndicator 
+              nextStepNumber={2} 
+              status={analysisStatuses[2]} 
+            />
+          </div>
         );
       
       case 2:
         return (
-          <StepBusinessCore
-            {...commonProps}
-            meetingId={workflowData?.meetingId}
-            initialData={currentStepData}
-            onDataChange={(data) => handleStepDataChange(2, data)}
-            onAiAnalyze={() => handleAiAnalyze(2)}
-          />
+          <div>
+            <StepBusinessCore
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(2, data)}
+              onAiAnalyze={() => handleAiAnalyze(2)}
+            />
+            <AnalysisStatusIndicator 
+              nextStepNumber={3} 
+              status={analysisStatuses[3]} 
+            />
+          </div>
         );
       
       case 3:
         return (
-          <StepOperationalInsights
-            {...commonProps}
-            meetingId={workflowData?.meetingId}
-            initialData={currentStepData}
-            onDataChange={(data) => handleStepDataChange(3, data)}
-            onAiAnalyze={() => handleAiAnalyze(3)}
-          />
+          <div>
+            <StepOperationalInsights
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(3, data)}
+              onAiAnalyze={() => handleAiAnalyze(3)}
+            />
+            <AnalysisStatusIndicator 
+              nextStepNumber={4} 
+              status={analysisStatuses[4]} 
+            />
+          </div>
         );
       
       case 4:
