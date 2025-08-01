@@ -387,7 +387,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           goals12Months: submission[0].goals12Months || undefined,
           timeAllocation: submission[0].timeAllocationData || undefined,
           teamStructure: submission[0].teamStructureData || undefined,
-          busyImpact: submission[0].busyImpactData || undefined,
+          busyImpact: (submission[0].busyImpactData as any) || undefined,
         },
         salesAnalysis: salesAnalysisData // Include sales analysis data for enhanced objectives
       } : { salesAnalysis: salesAnalysisData };
@@ -401,8 +401,43 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       fieldsAnalyzed: Object.keys(analysisResult?.data || {}).length 
     });
 
-    // Save enhanced metadata to database for Step 4
-    if (step === 4 && analysisResult?.metadata) {
+    // Save analysis results to database for Steps 3 and 4
+    if (step === 3 && analysisResult?.data) {
+      try {
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (currentSubmission.length > 0) {
+          // Save Step 3 analysis results (current challenges, goals, etc.)
+          const stepData = analysisResult.data as any;
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set({
+              currentChallenges: stepData.currentChallenges || [],
+              goals12Months: stepData.goals12Months || undefined,
+              timeAllocationData: stepData.timeAllocation || undefined,
+              teamStructureData: stepData.teamStructure || undefined,
+              busyImpactData: stepData.busyImpact || undefined,
+              lastModifiedAt: new Date(),
+            })
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+          SharedAnalysisLogger.info('Enhanced Step 3 analysis results saved to database', {
+            token,
+            confidence,
+            challengesCount: stepData.currentChallenges?.length || 0,
+            hasGoals: !!stepData.goals12Months,
+            hasTimeAllocation: !!stepData.timeAllocation
+          });
+        }
+      } catch (saveError) {
+        SharedAnalysisLogger.error('Failed to save Step 3 analysis results', saveError, { token });
+        // Continue with response even if save fails
+      }
+    } else if (step === 4 && analysisResult?.metadata) {
       try {
         const currentSubmission = await db
           .select()
