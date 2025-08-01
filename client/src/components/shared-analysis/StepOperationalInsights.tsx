@@ -205,13 +205,18 @@ export function StepOperationalInsights({
           // Only set challenges if we actually have saved data, 
           // otherwise keep the initialData from parent
           if (userChallenges.length > 0 || savedChallenges.length > 0) {
-            setCurrentChallenges(userChallenges);
+            // Remove duplicates from saved challenges
+            const uniqueChallenges = [...new Set(userChallenges.filter(c => c && c.trim() !== ''))];
+            setCurrentChallenges(uniqueChallenges);
           } else if (Array.isArray(initialData?.currentChallenges)) {
             // Fallback to initialData if no saved challenges
             const initialChallenges = initialData.currentChallenges
               .filter((item: any) => typeof item === 'string' ? item : item.challenge)
-              .map((item: any) => typeof item === 'string' ? item : item.challenge || '');
-            setCurrentChallenges(initialChallenges);
+              .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
+              .filter(c => c && c.trim() !== '');
+            // Remove duplicates from initial data
+            const uniqueInitialChallenges = [...new Set(initialChallenges)];
+            setCurrentChallenges(uniqueInitialChallenges);
           }
           
           // Also load saved goals - critical functionality for transcript-based goals
@@ -279,7 +284,13 @@ export function StepOperationalInsights({
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
-        setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c) && !removedChallenges.has(c))]);
+        // Create a unique set of challenges to prevent duplicates
+        setCurrentChallenges(prev => {
+          const combined = [...prev, ...challengeStrings];
+          const uniqueChallenges = [...new Set(combined)]
+            .filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
+          return uniqueChallenges;
+        });
       }
       if (aiSuggestions.goals12Months && goals12Months.length === 0) {
         // Only apply AI suggestions if we don't already have saved goals and haven't loaded from database
@@ -389,7 +400,7 @@ export function StepOperationalInsights({
     const itemToRemove = list[index];
     if (itemToRemove) {
       // Track removed challenges to prevent re-adding
-      setRemovedChallenges(prev => new Set([...prev, itemToRemove]));
+      setRemovedChallenges(prev => new Set([...Array.from(prev), itemToRemove]));
     }
     setList(list.filter((_, i) => i !== index));
   };
