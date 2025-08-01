@@ -127,92 +127,68 @@ export function StepRoleObjectives({
         return;
       }
 
-      // Fetch sales analysis data to get detailed core role objectives
-      const response = await fetch(`/api/sales-analysis/meetings/${meetingId}`);
+      // Fetch workflow step data to get enhanced objectives
+      const response = await fetch(`/api/shared-workflow/meeting/${meetingId}/step/4/data`);
       if (!response.ok) {
-        console.error('Failed to fetch sales analysis data');
+        console.error('Failed to fetch workflow step data');
         return;
       }
 
-      const analysisData = await response.json();
-      console.log('Sales analysis data:', analysisData);
+      const stepDataResponse = await response.json();
+      console.log('Workflow step data:', stepDataResponse);
 
-      // Extract core role objectives from sales analysis
-      const coreRoleObjectives = analysisData?.coreRoleObjectives;
-      if (coreRoleObjectives && coreRoleObjectives.objectives?.length > 0) {
+      // Check for enhanced objectives in the response
+      if (stepDataResponse.success && stepDataResponse.enhancedMetadata?.enhancedObjectives?.length > 0) {
+        const enhancedObjs = stepDataResponse.enhancedMetadata.enhancedObjectives;
         const analysis = {
-          coreObjectives: coreRoleObjectives.objectives.map((obj: any) => obj.objective),
-          keyTasks: coreRoleObjectives.objectives.flatMap((obj: any) => 
+          coreObjectives: enhancedObjs.map((obj: any) => obj.objective),
+          keyTasks: enhancedObjs.flatMap((obj: any) => 
             obj.dependencies?.map((dep: string) => ({
               title: dep,
               description: `Supporting task for: ${obj.objective}`,
               priority: 'medium' as const,
-              estimatedHours: obj.timeline?.includes('90 days') ? 40 : 
-                           obj.timeline?.includes('6 months') ? 80 : 20
+              estimatedHours: 10
             })) || []
-          ),
-          confidence: (coreRoleObjectives.confidenceScore || 0) / 100,
-          source: 'AI Sales Analysis',
-          rawObjectives: coreRoleObjectives.objectives
+          ).slice(0, 5),
+          confidence: stepDataResponse.enhancedMetadata.confidence || 0.82,
+          source: stepDataResponse.enhancedMetadata.source || 'AI Analysis',
+          rawObjectives: enhancedObjs
+        };
+        
+        setRoleAnalysis(analysis);
+        setEnhancedObjectives(enhancedObjs);
+        setAnalysisMetadata(stepDataResponse.enhancedMetadata);
+        
+        // Auto-populate fields with enhanced objectives
+        if (analysis.coreObjectives?.length) {
+          setCoreObjectives(analysis.coreObjectives);
+        }
+        if (analysis.keyTasks?.length) {
+          setKeyTasks(analysis.keyTasks);
+        }
+      } else if (stepDataResponse.success && stepDataResponse.stepData?.coreObjectives?.length > 0) {
+        // Use regular objectives if no enhanced ones available
+        const analysis = {
+          coreObjectives: stepDataResponse.stepData.coreObjectives,
+          keyTasks: stepDataResponse.stepData.keyTasks || [],
+          confidence: 0.75,
+          source: 'Workflow Data'
         };
         
         setRoleAnalysis(analysis);
         
-        // Auto-populate fields if data is available and confidence is sufficient
-        if (analysis.coreObjectives?.length && analysis.confidence > 0.3) {
-          setCoreObjectives(prev => Array.from(new Set([...prev, ...analysis.coreObjectives])));
+        if (analysis.coreObjectives?.length) {
+          setCoreObjectives(analysis.coreObjectives);
         }
-        if (analysis.keyTasks?.length && analysis.confidence > 0.3) {
-          setKeyTasks(prev => [...prev, ...analysis.keyTasks]);
+        if (analysis.keyTasks?.length) {
+          setKeyTasks(analysis.keyTasks);
         }
       } else {
-        // Fallback to basic analysis if no detailed objectives found
-        const mockAnalysis = {
-          coreObjectives: ['Streamline operational processes', 'Improve team productivity'],
-          keyTasks: ['Set up project management system', 'Implement team training program'],
-          confidence: 0.78,
-          source: 'AI role discussion analysis'
-        };
-        
-        setRoleAnalysis(mockAnalysis);
-        
-        if (mockAnalysis.coreObjectives?.length && mockAnalysis.confidence > 0.3) {
-          setCoreObjectives(prev => Array.from(new Set([...prev, ...mockAnalysis.coreObjectives])));
-        }
-        if (mockAnalysis.keyTasks?.length && mockAnalysis.confidence > 0.3) {
-          const newTasks = mockAnalysis.keyTasks.map((task: string) => ({
-            title: task,
-            description: '',
-            priority: 'medium' as const,
-            estimatedHours: 2
-          }));
-          setKeyTasks(prev => [...prev, ...newTasks]);
-        }
+        // No objectives found - this will trigger AI analysis on the backend
+        console.log('No objectives found in workflow data');
       }
     } catch (error) {
       console.error('Error fetching role objectives:', error);
-      // Fallback to basic analysis on error
-      const mockAnalysis = {
-        coreObjectives: ['Streamline operational processes', 'Improve team productivity'],
-        keyTasks: ['Set up project management system', 'Implement team training program'],
-        confidence: 0.78,
-        source: 'AI role discussion analysis'
-      };
-      
-      setRoleAnalysis(mockAnalysis);
-      
-      if (mockAnalysis.coreObjectives?.length && mockAnalysis.confidence > 0.3) {
-        setCoreObjectives(prev => Array.from(new Set([...prev, ...mockAnalysis.coreObjectives])));
-      }
-      if (mockAnalysis.keyTasks?.length && mockAnalysis.confidence > 0.3) {
-        const newTasks = mockAnalysis.keyTasks.map((task: string) => ({
-          title: task,
-          description: '',
-          priority: 'medium' as const,
-          estimatedHours: 2
-        }));
-        setKeyTasks(prev => [...prev, ...newTasks]);
-      }
     }
   };
 
