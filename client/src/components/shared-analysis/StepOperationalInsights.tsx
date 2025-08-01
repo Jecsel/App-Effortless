@@ -146,15 +146,22 @@ export function StepOperationalInsights({
           const stepData = await response.json();
           const savedChallenges = stepData.currentChallenges || [];
           
-          // Filter for user-added challenges only
+          console.log('🔍 Loading saved challenges:', savedChallenges);
+          
+          // Filter for user-added challenges only (including 'inferred' source)
           const userChallenges = savedChallenges
             .filter((item: any) => {
               const source = typeof item === 'object' ? item.source : 'user';
               return source === 'user' || source === 'inferred';
             })
-            .map((item: any) => 
-              typeof item === 'string' ? item : item.challenge || ''
-            );
+            .map((item: any) => {
+              const challenge = typeof item === 'string' ? item : item.challenge || '';
+              console.log('🔍 Processing saved challenge:', { item, challenge, source: typeof item === 'object' ? item.source : 'unknown' });
+              return challenge;
+            })
+            .filter(c => c.trim() !== '');
+          
+          console.log('🔍 Filtered user challenges:', userChallenges);
           
           if (userChallenges.length > 0) {
             setCurrentChallenges(userChallenges);
@@ -359,32 +366,52 @@ export function StepOperationalInsights({
                 </Button>
               </div>
               
-              {/* Combined all challenges in one clean list */}
+              {/* Combined all challenges in one unified list with edit capability */}
               <ul className="space-y-2">
-                {/* Sales analysis challenges from database */}
+                {/* Sales analysis challenges from database - now editable */}
                 {salesAnalysisData?.currentChallenges?.challenges?.map((challenge: string, index: number) => (
-                  <li key={`sales-${index}`} className="flex items-start gap-2">
-                    <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                    <span className="text-sm">{challenge}</span>
+                  <li key={`sales-${index}`} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{challenge}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => {
+                        // Add to user challenges for removal tracking
+                        const updatedChallenges = [...currentChallenges, `REMOVE_SALES:${challenge}`];
+                        setCurrentChallenges(updatedChallenges);
+                      }}
+                    />
                   </li>
                 ))}
                 
-                {/* AI-generated challenges from operational analysis (if no sales analysis challenges) */}
+                {/* AI-generated challenges from operational analysis (if no sales analysis challenges) - now editable */}
                 {(!salesAnalysisData?.currentChallenges?.challenges || salesAnalysisData.currentChallenges.challenges.length === 0) &&
                   (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
                     const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
                     if (!challengeText) return null;
                     return (
-                      <li key={`ai-${index}`} className="flex items-start gap-2">
-                        <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                        <span className="text-sm">{challengeText}</span>
+                      <li key={`ai-${index}`} className="flex items-start justify-between gap-2 group">
+                        <div className="flex items-start gap-2 flex-1">
+                          <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                          <span className="text-sm">{challengeText}</span>
+                        </div>
+                        <X 
+                          className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                          onClick={() => {
+                            // Add to user challenges for removal tracking
+                            const updatedChallenges = [...currentChallenges, `REMOVE_AI:${challengeText}`];
+                            setCurrentChallenges(updatedChallenges);
+                          }}
+                        />
                       </li>
                     );
                   })
                 }
 
                 {/* User-added challenges with edit capability */}
-                {currentChallenges.map((challenge, index) => (
+                {currentChallenges.filter(c => !c.startsWith('REMOVE_')).map((challenge, index) => (
                   <li key={`user-${index}`} className="flex items-start justify-between gap-2 group">
                     <div className="flex items-start gap-2 flex-1">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
