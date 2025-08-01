@@ -697,7 +697,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       };
     } else if (step === 3) {
       stepData = {
-        currentChallenges: data.currentChallenges,
+        currentChallenges: data.currentChallenges || [],
         busyImpact: data.busyImpactData,
         timeAllocation: data.timeAllocationData,
         teamStructure: data.teamStructureData,

@@ -254,13 +254,32 @@ export class WorkflowStepManager {
           currentSoftwareTools: stepData.currentSoftwareTools,
         });
       } else if (stepNumber === 3) {
+        // Get current submission to check for AI-generated challenges
+        const currentSubmission = await this.getCurrentSubmission(shareToken);
+        const existingChallenges = currentSubmission?.currentChallenges || [];
+        const userChallenges = stepData.currentChallenges || [];
+        
         Object.assign(updateData, {
-          currentChallenges: stepData.currentChallenges,
           busyImpactData: stepData.busyImpact,
           timeAllocationData: stepData.timeAllocation,
           teamStructureData: stepData.teamStructure,
           goals12Months: stepData.goals12Months,
         });
+        
+        // Only update currentChallenges if user has actual data or no AI-generated data exists
+        if (userChallenges.length > 0 || existingChallenges.length === 0) {
+          updateData.currentChallenges = userChallenges;
+          SharedAnalysisLogger.info(`Step 3 autosave: updating challenges`, { 
+            token: shareToken,
+            userChallengesCount: userChallenges.length,
+            existingChallengesCount: existingChallenges.length
+          });
+        } else {
+          SharedAnalysisLogger.info(`Step 3 autosave: preserving AI-generated challenges`, { 
+            token: shareToken,
+            preservedChallengesCount: existingChallenges.length
+          });
+        }
       } else if (stepNumber === 4) {
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
