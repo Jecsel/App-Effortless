@@ -126,6 +126,7 @@ export const operationalInsightsSchema = z.object({
       source: z.enum(['transcript', 'industry-benchmark', 'ai-suggested']).optional(),
     })).optional(),
   }).optional(),
+  removedChallenges: z.array(z.string()).optional(), // Track manually removed challenges
 });
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
