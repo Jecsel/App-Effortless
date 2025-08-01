@@ -237,6 +237,12 @@ export function StepOperationalInsights({
             setRemovedChallenges(new Set(stepData.removedChallenges));
           }
           
+          // Load AI metadata for field indicators
+          if (stepData.metadata) {
+            console.log('🔍 Loading AI metadata:', stepData.metadata);
+            setAiMetadata(stepData.metadata);
+          }
+          
           // Also load saved goals - critical functionality for transcript-based goals
           console.log('🔍 Step data received:', stepData);
           console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
@@ -349,6 +355,9 @@ export function StepOperationalInsights({
   // Auto-population with operational insights analysis
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
   const [industryGoalSuggestions, setIndustryGoalSuggestions] = useState<string[]>([]);
+  
+  // AI metadata for field indicators
+  const [aiMetadata, setAiMetadata] = useState<any>(null);
 
   useEffect(() => {
     if (meetingId && !operationalAnalysis?.hasLoadedFromDatabase && goals12Months.length === 0) {
@@ -485,10 +494,13 @@ export function StepOperationalInsights({
                 Current Challenges
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={currentChallenges.length > 0}
-                confidence={90}
-                summary="AI-extracted from sales call analysis"
+                hasAnalysis={!!aiMetadata?.currentChallengesAnalysis || currentChallenges.length > 0}
+                confidence={aiMetadata?.currentChallengesAnalysis?.confidence || 
+                  (currentChallenges.length > 0 ? 75 : 0)}
+                summary={aiMetadata?.currentChallengesAnalysis?.evidenceQuotes?.[0] || 
+                  "AI-extracted from sales call analysis"}
                 analysisType="operational"
+                fieldAnalysis={aiMetadata?.currentChallengesAnalysis}
               />
             </div>
             <CardDescription>
@@ -608,10 +620,13 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={goals12Months.length > 0}
-                confidence={85}
-                summary='AI-analyzed from meeting discussion'
+                hasAnalysis={!!aiMetadata?.goals12MonthsAnalysis || goals12Months.length > 0}
+                confidence={aiMetadata?.goals12MonthsAnalysis?.confidence || 
+                  (goals12Months.length > 0 ? 80 : 0)}
+                summary={aiMetadata?.goals12MonthsAnalysis?.evidenceQuotes?.[0] || 
+                  'AI-analyzed from meeting discussion'}
                 analysisType="operational"
+                fieldAnalysis={aiMetadata?.goals12MonthsAnalysis}
               />
             </div>
             <CardDescription>

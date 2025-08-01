@@ -475,6 +475,26 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         if (currentSubmission.length > 0) {
           // Save Step 3 analysis results (current challenges, goals, etc.)
           const stepData = analysisResult.data as any;
+          
+          // Save Step 3 AI analysis metadata to aiConfidenceScores
+          const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          const updatedAiScores = {
+            ...currentAiScores,
+            autoAnalyzedStep3: true,
+            analysisTimestampStep3: new Date().toISOString(),
+            confidenceStep3: analysisResult.overallConfidence,
+            // Add operational insights-specific analysis metadata
+            currentChallengesAnalysis: analysisResult.metadata?.currentChallengesAnalysis,
+            goals12MonthsAnalysis: analysisResult.metadata?.goals12MonthsAnalysis,
+            timeAllocationAnalysis: analysisResult.metadata?.timeAllocationAnalysis,
+            teamStructureAnalysis: analysisResult.metadata?.teamStructureAnalysis,
+            busyImpactAnalysis: analysisResult.metadata?.busyImpactAnalysis,
+            // Add detailed evidence if available
+            currentChallengesEvidence: analysisResult.metadata?.currentChallengesEvidence || [],
+            goals12MonthsEvidence: analysisResult.metadata?.goals12MonthsEvidence || [],
+            sourcesStep3: analysisResult.metadata?.sources || []
+          };
+          
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
@@ -483,9 +503,17 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
               timeAllocationData: stepData.timeAllocation || undefined,
               teamStructureData: stepData.teamStructure || undefined,
               busyImpactData: stepData.busyImpact || undefined,
+              aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
             })
             .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+          SharedAnalysisLogger.info('Step 3 AI analysis data and metadata saved', { 
+            token, 
+            confidence: analysisResult.overallConfidence,
+            hasCurrentChallenges: !!stepData.currentChallenges?.length,
+            hasGoals: !!stepData.goals12Months
+          });
 
           // Mark Step 3 as complete after successful AI analysis and data save
           await WorkflowStepManager.markStepComplete(token, 3);
@@ -872,6 +900,42 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           metadata.currentSoftwareToolsConfidence = aiScores.currentSoftwareToolsConfidence;
         }
       }
+    } else if (step === 3) {
+      // Include stored AI analysis metadata for Step 3
+      const aiScores = data.aiConfidenceScores as any;
+      if (aiScores) {
+        metadata.autoAnalyzedStep3 = aiScores.autoAnalyzedStep3;
+        metadata.analysisTimestampStep3 = aiScores.analysisTimestampStep3;
+        metadata.confidenceStep3 = aiScores.confidenceStep3;
+        
+        // Add operational insights-specific analysis metadata
+        if (aiScores.currentChallengesAnalysis) {
+          metadata.currentChallengesAnalysis = aiScores.currentChallengesAnalysis;
+        }
+        if (aiScores.goals12MonthsAnalysis) {
+          metadata.goals12MonthsAnalysis = aiScores.goals12MonthsAnalysis;
+        }
+        if (aiScores.timeAllocationAnalysis) {
+          metadata.timeAllocationAnalysis = aiScores.timeAllocationAnalysis;
+        }
+        if (aiScores.teamStructureAnalysis) {
+          metadata.teamStructureAnalysis = aiScores.teamStructureAnalysis;
+        }
+        if (aiScores.busyImpactAnalysis) {
+          metadata.busyImpactAnalysis = aiScores.busyImpactAnalysis;
+        }
+        
+        // Add field-specific evidence
+        if (aiScores.currentChallengesEvidence) {
+          metadata.currentChallengesEvidence = aiScores.currentChallengesEvidence;
+        }
+        if (aiScores.goals12MonthsEvidence) {
+          metadata.goals12MonthsEvidence = aiScores.goals12MonthsEvidence;
+        }
+        if (aiScores.sourcesStep3) {
+          metadata.sourcesStep3 = aiScores.sourcesStep3;
+        }
+      }
     } else if (step === 4) {
       // Include enhanced role objectives metadata if available
       const enhancedObjectivesData = data.aiConfidenceScores as any;
@@ -1195,6 +1259,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         goals12Months: data.goals12Months,
         timeAllocation: data.timeAllocationData
       };
+      
+
     } else if (step === 4) {
       // Check if we have enhanced objectives in AI confidence scores
       const aiScores = data.aiConfidenceScores as any;
