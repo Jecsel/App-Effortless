@@ -27,11 +27,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     4: 'idle'
   });
 
-  // Debug logging for analysis statuses
-  console.log('🔍 Current analysis statuses:', analysisStatuses);
-  
-  // Debug logging
-  console.log('🔍 SharedAnalysisWorkflow rendering with:', { shareToken, meetingId });
+
   
   const {
     workflowState,
@@ -53,19 +49,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     error
   } = useSharedWorkflow({ shareToken: shareToken || undefined, meetingId });
 
-  // Debug workflow state
-  console.log('🔍 Workflow state:', {
-    isInitialized,
-    isInitializing,
-    isStateLoading,
-    workflowState: workflowState ? {
-      currentStep: workflowState.currentStep,
-      totalSteps: workflowState.totalSteps
-    } : null,
-    workflowData,
-    meetingId,
-    error: error?.message
-  });
+
 
   // Load step data when step changes
   useEffect(() => {
@@ -103,7 +87,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[2] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep2Analysis) {
-      console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
+
       setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
       // Trigger Step 2 analysis in background so it's ready when user navigates
       setTimeout(async () => {
@@ -136,24 +120,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       !isAnalyzing && // Don't trigger if already analyzing
       analysisStatuses[3] === 'idle'; // Only if not already triggered
 
-    console.log('🔍 Step 3 auto-trigger check:', {
-      currentStep: workflowState?.currentStep,
-      step2Complete: workflowState?.progress?.[1]?.isComplete,
-      step3Complete: workflowState?.progress?.[2]?.isComplete,
-      analysisStatus: analysisStatuses[3],
-      meetingId,
-      isInitialized,
-      isAnalyzing,
-      shouldTrigger: shouldTriggerStep3Analysis,
-      progressArray: workflowState?.progress?.map(p => ({ 
-        step: p.stepNumber, 
-        complete: p.isComplete 
-      })),
-      timestamp: new Date().toISOString()
-    });
-
     if (shouldTriggerStep3Analysis) {
-      console.log('🚀 Step 2 completed and user on Step 3 - auto-triggering enhanced operational insights analysis with sales data');
       setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
       // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
       setTimeout(async () => {
@@ -187,7 +154,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[4] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep4Analysis) {
-      console.log('🚀 Step 3 completed and user on Step 4 - auto-triggering role objectives analysis');
+
       setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
       // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
       setTimeout(async () => {
@@ -227,7 +194,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   }
 
   if (isInitializing) {
-    console.log('🔄 Showing initialization loading state');
     return (
       <div className="max-w-2xl mx-auto mt-8">
         <Card>
@@ -260,7 +226,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   }
 
   if (!workflowState) {
-    console.log('🔄 Showing workflow state loading (no workflowState)');
     return (
       <div className="max-w-2xl mx-auto mt-8">
         <Card>
@@ -364,7 +329,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
           useEffect(() => {
             const loadAllData = async () => {
-              console.log('📊 Loading all steps data for Summary Review...');
+
               const stepData: any = {
                 step1: {},
                 step2: {},
@@ -386,7 +351,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 stepData.step3 = data3 || {};
                 stepData.step4 = data4 || {};
 
-                console.log('✅ All steps data loaded:', stepData);
+
               } catch (error) {
                 console.error('Failed to load steps data:', error);
               }
@@ -452,10 +417,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               if (stepNumber <= currentStep || 
                   workflowState.progress[stepNumber - 1]?.isComplete ||
                   stepNumber === currentStep + 1) {
-                console.log(`🧭 Navigating to step ${stepNumber} from step ${currentStep}`);
                 goToStep(stepNumber);
               } else {
-                console.log(`🚫 Navigation to step ${stepNumber} blocked - not accessible yet`);
               }
             }}
           />

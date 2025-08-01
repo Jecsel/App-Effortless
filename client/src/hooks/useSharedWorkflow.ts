@@ -30,8 +30,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Debug logging
-  console.log('🔍 useSharedWorkflow hook initialized:', { shareToken, meetingId, isInitialized });
+
 
   // Determine API path based on whether we have shareToken or meetingId
   const apiPath = shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`;
@@ -39,15 +38,12 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Initialize workflow
   const initializeMutation = useMutation({
     mutationFn: async () => {
-      console.log('🚀 Starting workflow initialization for:', { shareToken, meetingId });
       const response = await apiRequest(`${apiPath}/initialize`, {
         method: 'POST'
       });
-      console.log('✅ Initialization response:', response);
       return response;
     },
     onSuccess: (data) => {
-      console.log('✅ Workflow initialized successfully:', data);
       setIsInitialized(true);
       
       // Set meeting ID in workflow data if available
@@ -75,9 +71,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const { data: workflowState, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
-      console.log('🔄 Fetching workflow state for:', { shareToken, meetingId });
       const response = await apiRequest(`${apiPath}/state`);
-      console.log('✅ Workflow state response:', response);
       // Extract workflowState from the response structure
       return response.workflowState || response;
     },
@@ -126,7 +120,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       });
     },
     onSuccess: (data, stepNumber) => {
-      console.log(`🎉 Step ${stepNumber} AI analysis completed - refreshing workflow state for auto-trigger detection`);
+
       
       toast({
         title: "AI Analysis Complete",
@@ -243,14 +237,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
 
   // Auto-initialize on mount
   useEffect(() => {
-    console.log('🔄 Auto-initialization check:', { 
-      shareToken: !!shareToken, 
-      isInitialized, 
-      isPending: initializeMutation.isPending 
-    });
-    
     if (shareToken && !isInitialized && !initializeMutation.isPending) {
-      console.log('🚀 Triggering auto-initialization');
       initializeMutation.mutate();
     }
   }, [shareToken, isInitialized, initializeMutation]);
