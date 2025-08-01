@@ -58,6 +58,9 @@ export function StepOperationalInsights({
     });
   }, [meetingId, salesAnalysisData, isLoadingSalesAnalysis, salesAnalysisError]);
 
+  // Track loading state to prevent premature autosave
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
@@ -120,22 +123,25 @@ export function StepOperationalInsights({
     },
   });
 
-  // Watch for form changes and auto-save
+  // Watch for form changes and auto-save - only after data is loaded
   useEffect(() => {
-    const formData = {
-      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
-      busyImpact: {
-        quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
-        jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
-        customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
-      },
-      timeAllocation,
-      teamStructure,
-      goals12Months: { transcriptGoals: goals12Months },
-    };
-    
-    onDataChange(formData);
-  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange]);
+    if (!isLoadingData) {
+      const formData = {
+        currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
+        busyImpact: {
+          quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+          jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+          customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+        },
+        timeAllocation,
+        teamStructure,
+        goals12Months: { transcriptGoals: goals12Months },
+      };
+      
+      console.log('🔍 Autosaving with currentChallenges:', currentChallenges);
+      onDataChange(formData);
+    }
+  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange, isLoadingData]);
 
   // Load saved user challenges from database when component mounts
   useEffect(() => {
@@ -177,6 +183,9 @@ export function StepOperationalInsights({
         }
       } catch (error) {
         console.log('Could not load saved challenges:', error);
+      } finally {
+        // Mark loading as complete
+        setIsLoadingData(false);
       }
     };
 
