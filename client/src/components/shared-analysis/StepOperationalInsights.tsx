@@ -206,7 +206,8 @@ export function StepOperationalInsights({
           // otherwise keep the initialData from parent
           if (userChallenges.length > 0 || savedChallenges.length > 0) {
             // Remove duplicates from saved challenges
-            const uniqueChallenges = [...new Set(userChallenges.filter(c => c && c.trim() !== ''))];
+            const filteredChallenges = userChallenges.filter((c: string) => c && c.trim() !== '');
+            const uniqueChallenges = Array.from(new Set(filteredChallenges));
             setCurrentChallenges(uniqueChallenges);
           } else if (Array.isArray(initialData?.currentChallenges)) {
             // Fallback to initialData if no saved challenges
@@ -215,7 +216,7 @@ export function StepOperationalInsights({
               .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
               .filter(c => c && c.trim() !== '');
             // Remove duplicates from initial data
-            const uniqueInitialChallenges = [...new Set(initialChallenges)];
+            const uniqueInitialChallenges = Array.from(new Set(initialChallenges));
             setCurrentChallenges(uniqueInitialChallenges);
           }
           
@@ -287,8 +288,8 @@ export function StepOperationalInsights({
         // Create a unique set of challenges to prevent duplicates
         setCurrentChallenges(prev => {
           const combined = [...prev, ...challengeStrings];
-          const uniqueChallenges = [...new Set(combined)]
-            .filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
+          const filteredCombined = combined.filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
+          const uniqueChallenges = Array.from(new Set(filteredCombined));
           return uniqueChallenges;
         });
       }
