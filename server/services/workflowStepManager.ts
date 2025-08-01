@@ -121,13 +121,34 @@ export class WorkflowStepManager {
     }
 
     try {
-      // Check if all required fields are present and non-empty
-      const missingFields = requiredFields.filter(field => !data[field] || (typeof data[field] === 'string' && data[field].trim() === ''));
+      // Check if all required fields are present and have meaningful content
+      const missingFields = requiredFields.filter(field => {
+        const value = data[field];
+        
+        // Check for missing or empty strings
+        if (!value || (typeof value === 'string' && value.trim() === '')) {
+          return true;
+        }
+        
+        // Special validation for Step 3 currentChallenges - must have at least one challenge
+        if (stepNumber === 3 && field === 'currentChallenges') {
+          return !Array.isArray(value) || value.length === 0;
+        }
+        
+        // Special validation for Step 4 coreObjectives - must have at least one objective
+        if (stepNumber === 4 && field === 'coreObjectives') {
+          return !Array.isArray(value) || value.length === 0;
+        }
+        
+        return false;
+      });
       
       if (missingFields.length > 0) {
         SharedAnalysisLogger.warn(`Step ${stepNumber} validation failed - missing required fields`, { 
           stepNumber, 
-          missingFields 
+          missingFields,
+          currentChallengesCount: stepNumber === 3 ? (Array.isArray(data.currentChallenges) ? data.currentChallenges.length : 0) : 'N/A',
+          coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A'
         });
         return { isValid: false, errors: [`Missing required fields: ${missingFields.join(', ')}`] };
       }
@@ -135,7 +156,9 @@ export class WorkflowStepManager {
       SharedAnalysisLogger.info(`Step ${stepNumber} validation passed`, { 
         stepNumber, 
         fieldCount: Object.keys(data).length,
-        requiredFields 
+        requiredFields,
+        currentChallengesCount: stepNumber === 3 ? (Array.isArray(data.currentChallenges) ? data.currentChallenges.length : 0) : 'N/A',
+        coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A'
       });
       return { isValid: true, errors: [] };
     } catch (error: any) {
