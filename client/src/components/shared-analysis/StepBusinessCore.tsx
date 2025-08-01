@@ -49,7 +49,24 @@ export function StepBusinessCore({
   const getAIFieldData = (fieldName: string) => {
     if (!aiAnalysisMetadata) return { hasAnalysis: false };
     
-    const fieldData = aiAnalysisMetadata[fieldName];
+    // Check if we have general analysis metadata (Step 2 format)
+    if (aiAnalysisMetadata.combinedConfidence && !aiAnalysisMetadata[`${fieldName}Analysis`]) {
+      // Use general metadata for all fields
+      const hasValue = form.watch(fieldName);
+      if (!hasValue) return { hasAnalysis: false };
+      
+      return {
+        hasAnalysis: true,
+        confidence: (aiAnalysisMetadata.combinedConfidence || 0.75) * 100,
+        evidence: [], // No field-specific evidence available
+        summary: `AI-analyzed from ${aiAnalysisMetadata.sources?.join(', ') || 'multiple sources'}`
+      };
+    }
+    
+    // Look for field-specific analysis (e.g., websiteAnalysis for website field)
+    const analysisKey = `${fieldName}Analysis`;
+    const fieldData = aiAnalysisMetadata[analysisKey];
+    
     if (!fieldData) return { hasAnalysis: false };
     
     return {
@@ -92,9 +109,9 @@ export function StepBusinessCore({
         console.log('📋 Step 2 data response:', response);
         
         // Store AI analysis metadata for tooltip display
-        if (response.aiAnalysisMetadata || response.metadata) {
-          setAiAnalysisMetadata(response.aiAnalysisMetadata || response.metadata);
-          console.log('✅ Set AI analysis metadata:', response.aiAnalysisMetadata || response.metadata);
+        if (response.metadata) {
+          setAiAnalysisMetadata(response.metadata);
+          console.log('✅ Set AI analysis metadata:', response.metadata);
         }
         
         if (response.stepData) {

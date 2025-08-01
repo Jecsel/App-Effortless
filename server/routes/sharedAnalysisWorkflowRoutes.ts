@@ -407,12 +407,53 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
     // Save analysis results to database and mark steps complete for Steps 2, 3, and 4
     if (step === 2 && analysisResult?.data) {
       try {
+        // Save Step 2 AI analysis metadata to aiConfidenceScores
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (currentSubmission.length > 0) {
+          const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          const updatedAiScores = {
+            ...currentAiScores,
+            autoAnalyzed: true,
+            analysisTimestamp: new Date().toISOString(),
+            confidence: analysisResult.overallConfidence,
+            // Add business-specific analysis metadata
+            websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
+            industryAnalysis: analysisResult.metadata?.industryAnalysis,
+            businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
+            businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
+            primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
+            coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
+            currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
+            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis
+          };
+
+          // Update aiConfidenceScores in database
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set({
+              aiConfidenceScores: updatedAiScores,
+              lastModifiedAt: new Date()
+            })
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+          SharedAnalysisLogger.info('Step 2 AI analysis metadata saved', { 
+            token, 
+            confidence,
+            fieldsAnalyzed: Object.keys(analysisResult.metadata || {}).length 
+          });
+        }
+
         // Mark Step 2 as complete after successful AI analysis
         await WorkflowStepManager.markStepComplete(token, 2);
         SharedAnalysisLogger.info('Step 2 marked complete after AI analysis', { token, confidence });
       } catch (saveError) {
-        SharedAnalysisLogger.error('Failed to mark Step 2 complete', saveError, { token });
-        // Continue with response even if mark complete fails
+        SharedAnalysisLogger.error('Failed to save Step 2 analysis', saveError, { token });
+        // Continue with response even if save fails
       }
     } else if (step === 3 && analysisResult?.data) {
       try {
@@ -768,6 +809,40 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       
       // Merge enhanced metadata from auto-analysis (if just completed)
       metadata = { ...metadata, ...enhancedMetadata };
+    } else if (step === 2) {
+      // Include stored AI analysis metadata for business fields
+      const aiScores = data.aiConfidenceScores as any;
+      if (aiScores) {
+        metadata.autoAnalyzed = aiScores.autoAnalyzed;
+        metadata.analysisTimestamp = aiScores.analysisTimestamp;
+        metadata.confidence = aiScores.confidence;
+        
+        // Add business-specific analysis metadata
+        if (aiScores.websiteAnalysis) {
+          metadata.websiteAnalysis = aiScores.websiteAnalysis;
+        }
+        if (aiScores.industryAnalysis) {
+          metadata.industryAnalysis = aiScores.industryAnalysis;
+        }
+        if (aiScores.businessDescriptionAnalysis) {
+          metadata.businessDescriptionAnalysis = aiScores.businessDescriptionAnalysis;
+        }
+        if (aiScores.businessRunningLengthAnalysis) {
+          metadata.businessRunningLengthAnalysis = aiScores.businessRunningLengthAnalysis;
+        }
+        if (aiScores.primaryClientTypesAnalysis) {
+          metadata.primaryClientTypesAnalysis = aiScores.primaryClientTypesAnalysis;
+        }
+        if (aiScores.coreCompanyValuesAnalysis) {
+          metadata.coreCompanyValuesAnalysis = aiScores.coreCompanyValuesAnalysis;
+        }
+        if (aiScores.currentSoftwareToolsAnalysis) {
+          metadata.currentSoftwareToolsAnalysis = aiScores.currentSoftwareToolsAnalysis;
+        }
+        if (aiScores.socialPagesAnalysis) {
+          metadata.socialPagesAnalysis = aiScores.socialPagesAnalysis;
+        }
+      }
     } else if (step === 4) {
       // Include enhanced role objectives metadata if available
       const enhancedObjectivesData = data.aiConfidenceScores as any;
