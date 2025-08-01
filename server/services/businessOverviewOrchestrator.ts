@@ -150,6 +150,12 @@ export class BusinessOverviewOrchestrator {
           sources,
           analysisDate: new Date().toISOString(),
           processingTime,
+          // Pass through enhanced analysis metadata for field-specific evidence
+          ...(enhancedArrayAnalysis?.metadata && {
+            clientTypesAnalysis: enhancedArrayAnalysis.metadata.clientTypesAnalysis,
+            companyValuesAnalysis: enhancedArrayAnalysis.metadata.companyValuesAnalysis,
+            softwareToolsAnalysis: enhancedArrayAnalysis.metadata.softwareToolsAnalysis
+          })
         }
       };
 

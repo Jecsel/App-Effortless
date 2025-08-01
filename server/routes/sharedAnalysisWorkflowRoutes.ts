@@ -421,7 +421,8 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             autoAnalyzed: true,
             analysisTimestamp: new Date().toISOString(),
             confidence: analysisResult.overallConfidence,
-            // Add business-specific analysis metadata
+            // Add business-specific analysis metadata from BusinessOverviewOrchestrator
+            sources: analysisResult.metadata?.sources || [],
             websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
             industryAnalysis: analysisResult.metadata?.industryAnalysis,
             businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
@@ -429,7 +430,15 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
             coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
             currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
-            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis
+            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis,
+            // Add detailed field-specific evidence from EnhancedBusinessAnalysisService
+            primaryClientTypesEvidence: analysisResult.metadata?.clientTypesAnalysis?.evidenceQuotes || [],
+            coreCompanyValuesEvidence: analysisResult.metadata?.companyValuesAnalysis?.evidenceQuotes || [],
+            currentSoftwareToolsEvidence: analysisResult.metadata?.softwareToolsAnalysis?.evidenceQuotes || [],
+            // Field-specific confidence scores
+            primaryClientTypesConfidence: analysisResult.metadata?.clientTypesAnalysis?.confidence,
+            coreCompanyValuesConfidence: analysisResult.metadata?.companyValuesAnalysis?.confidence,
+            currentSoftwareToolsConfidence: analysisResult.metadata?.softwareToolsAnalysis?.confidence
           };
 
           // Update aiConfidenceScores in database
@@ -841,6 +850,26 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         }
         if (aiScores.socialPagesAnalysis) {
           metadata.socialPagesAnalysis = aiScores.socialPagesAnalysis;
+        }
+        
+        // Add field-specific evidence and confidence scores
+        if (aiScores.primaryClientTypesEvidence) {
+          metadata.primaryClientTypesEvidence = aiScores.primaryClientTypesEvidence;
+        }
+        if (aiScores.coreCompanyValuesEvidence) {
+          metadata.coreCompanyValuesEvidence = aiScores.coreCompanyValuesEvidence;
+        }
+        if (aiScores.currentSoftwareToolsEvidence) {
+          metadata.currentSoftwareToolsEvidence = aiScores.currentSoftwareToolsEvidence;
+        }
+        if (aiScores.primaryClientTypesConfidence) {
+          metadata.primaryClientTypesConfidence = aiScores.primaryClientTypesConfidence;
+        }
+        if (aiScores.coreCompanyValuesConfidence) {
+          metadata.coreCompanyValuesConfidence = aiScores.coreCompanyValuesConfidence;
+        }
+        if (aiScores.currentSoftwareToolsConfidence) {
+          metadata.currentSoftwareToolsConfidence = aiScores.currentSoftwareToolsConfidence;
         }
       }
     } else if (step === 4) {

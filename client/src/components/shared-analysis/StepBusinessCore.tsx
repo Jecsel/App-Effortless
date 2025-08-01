@@ -49,32 +49,46 @@ export function StepBusinessCore({
   const getAIFieldData = (fieldName: string) => {
     if (!aiAnalysisMetadata) return { hasAnalysis: false };
     
-    // Check if we have general analysis metadata (Step 2 format)
-    if (aiAnalysisMetadata.combinedConfidence && !aiAnalysisMetadata[`${fieldName}Analysis`]) {
-      // Use general metadata for all fields
-      const hasValue = form.watch(fieldName);
-      if (!hasValue) return { hasAnalysis: false };
-      
+    const hasValue = form.watch(fieldName);
+    if (!hasValue) return { hasAnalysis: false };
+    
+    // Check for field-specific evidence from EnhancedBusinessAnalysisService
+    const evidenceKey = `${fieldName}Evidence`;
+    const confidenceKey = `${fieldName}Confidence`;
+    
+    if (aiAnalysisMetadata[evidenceKey] && aiAnalysisMetadata[evidenceKey].length > 0) {
       return {
         hasAnalysis: true,
-        confidence: (aiAnalysisMetadata.combinedConfidence || 0.75) * 100,
-        evidence: [], // No field-specific evidence available
+        confidence: (aiAnalysisMetadata[confidenceKey] || 0.75) * 100,
+        evidence: aiAnalysisMetadata[evidenceKey],
+        summary: `AI-analyzed from meeting transcript`
+      };
+    }
+    
+    // Look for general field-specific analysis (e.g., websiteAnalysis for website field)
+    const analysisKey = `${fieldName}Analysis`;
+    const fieldData = aiAnalysisMetadata[analysisKey];
+    
+    if (fieldData && (fieldData.sourceQuotes || fieldData.confidence)) {
+      return {
+        hasAnalysis: true,
+        confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75,
+        evidence: fieldData.sourceQuotes || fieldData.evidence || [],
+        summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`
+      };
+    }
+    
+    // Fallback to general analysis metadata for basic confidence display
+    if (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence) {
+      return {
+        hasAnalysis: true,
+        confidence: (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence || 0.75) * 100,
+        evidence: [],
         summary: `AI-analyzed from ${aiAnalysisMetadata.sources?.join(', ') || 'multiple sources'}`
       };
     }
     
-    // Look for field-specific analysis (e.g., websiteAnalysis for website field)
-    const analysisKey = `${fieldName}Analysis`;
-    const fieldData = aiAnalysisMetadata[analysisKey];
-    
-    if (!fieldData) return { hasAnalysis: false };
-    
-    return {
-      hasAnalysis: true,
-      confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 78,
-      evidence: fieldData.sourceQuotes || fieldData.evidence || [],
-      summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`
-    };
+    return { hasAnalysis: false };
   };
 
   // Fetch GHL contact data for auto-population
