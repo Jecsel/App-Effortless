@@ -212,10 +212,20 @@ export function StepOperationalInsights({
           }
           
           // Also load saved goals
-          if (stepData.goals12Months?.transcriptGoals) {
-            console.log('🔍 Loading saved goals from database:', stepData.goals12Months.transcriptGoals);
+          if (stepData.goals12Months?.transcriptGoals && Array.isArray(stepData.goals12Months.transcriptGoals)) {
+            console.log('🔍 Loading saved transcript goals from database:', stepData.goals12Months.transcriptGoals);
             setGoals12Months(stepData.goals12Months.transcriptGoals);
             // Mark that we have loaded goals from database to prevent overrides
+            setOperationalAnalysis({ 
+              hasLoadedFromDatabase: true,
+              goals12Months: stepData.goals12Months,
+              confidence: 0.85,
+              source: 'Database (transcript-based)'
+            });
+          } else if (Array.isArray(stepData.goals12Months)) {
+            // Handle legacy array format
+            console.log('🔍 Loading goals from legacy array format:', stepData.goals12Months);
+            setGoals12Months(stepData.goals12Months);
             setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else if (Array.isArray(initialData?.goals12Months)) {
             // Fallback to initialData for goals
@@ -223,7 +233,8 @@ export function StepOperationalInsights({
             setGoals12Months(initialData.goals12Months);
             setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else {
-            console.log('🔍 No saved goals found - starting with empty array');
+            console.log('🔍 No saved goals found - will fetch AI suggestions');
+            setOperationalAnalysis({ hasLoadedFromDatabase: false });
           }
         }
       } catch (error) {
@@ -588,15 +599,30 @@ export function StepOperationalInsights({
               
               <div className="space-y-2">
                 {goals12Months.map((goal, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
-                    <span className="text-sm">{goal}</span>
+                  <div key={index} className="flex items-center justify-between p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
+                    <div className="flex-1">
+                      <span className="text-sm font-medium text-green-900">{goal}</span>
+                      {operationalAnalysis?.source && (
+                        <div className="text-xs text-green-700 mt-1 flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" />
+                          {operationalAnalysis.source}
+                        </div>
+                      )}
+                    </div>
                     <X 
-                      className="w-4 h-4 cursor-pointer text-green-600 hover:text-green-800" 
+                      className="w-4 h-4 cursor-pointer text-green-600 hover:text-green-800 flex-shrink-0" 
                       onClick={() => removeListItem(goals12Months, setGoals12Months, index)}
                     />
                   </div>
                 ))}
               </div>
+              
+              {/* Show when transcript goals are loaded but hidden message for debugging */}
+              {goals12Months.length > 0 && operationalAnalysis?.source && (
+                <div className="text-xs text-green-600 bg-green-50 p-2 rounded border-l-2 border-green-400">
+                  ✓ Showing {goals12Months.length} goals from {operationalAnalysis.source}
+                </div>
+              )}
               
               {/* AI-Generated Industry-specific goal suggestions */}
               {industryGoalSuggestions.length > 0 && (
