@@ -70,6 +70,9 @@ export function StepOperationalInsights({
     });
   }, []);
   
+  // Track manually removed challenges to prevent re-adding them
+  const [removedChallenges, setRemovedChallenges] = useState<Set<string>>(new Set());
+  
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
@@ -222,8 +225,7 @@ export function StepOperationalInsights({
             setOperationalAnalysis({ 
               hasLoadedFromDatabase: true,
               goals12Months: stepData.stepData.goals12Months,
-              confidence: 0.85,
-              source: 'Database (transcript-based)'
+              confidence: 0.85
             });
             console.log('✅ Goals state updated with transcript goals:', stepData.stepData.goals12Months.transcriptGoals);
           } else if (Array.isArray(stepData.stepData?.goals12Months)) {
@@ -277,7 +279,7 @@ export function StepOperationalInsights({
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
-        setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c))]);
+        setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c) && !removedChallenges.has(c))]);
       }
       if (aiSuggestions.goals12Months && goals12Months.length === 0) {
         // Only apply AI suggestions if we don't already have saved goals and haven't loaded from database
@@ -384,6 +386,11 @@ export function StepOperationalInsights({
   };
 
   const removeListItem = (list: string[], setList: (items: string[]) => void, index: number) => {
+    const itemToRemove = list[index];
+    if (itemToRemove) {
+      // Track removed challenges to prevent re-adding
+      setRemovedChallenges(prev => new Set([...prev, itemToRemove]));
+    }
     setList(list.filter((_, i) => i !== index));
   };
 
