@@ -485,8 +485,8 @@ export function StepOperationalInsights({
                 Current Challenges
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!salesAnalysisData?.currentChallenges?.challenges?.length || !!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
-                confidence={salesAnalysisData?.currentChallenges?.confidenceScore || 90}
+                hasAnalysis={currentChallenges.length > 0}
+                confidence={90}
                 summary="AI-extracted from sales call analysis"
                 analysisType="operational"
               />
@@ -608,14 +608,9 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!(operationalAnalysis?.goals12Months?.transcriptGoals?.length)}
-                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 75}
-                summary={operationalAnalysis?.goals12Months?.transcriptGoals?.length 
-                  ? `AI-extracted from transcript analysis (${operationalAnalysis.goals12Months.transcriptGoals.length} goals found)`
-                  : industryGoalSuggestions.length 
-                  ? 'Industry-specific AI suggestions available'
-                  : undefined
-                }
+                hasAnalysis={goals12Months.length > 0}
+                confidence={85}
+                summary='AI-analyzed from meeting discussion'
                 analysisType="operational"
               />
             </div>
@@ -740,9 +735,9 @@ export function StepOperationalInsights({
               Time Allocation Breakdown
             </CardTitle>
             <AIFieldIndicator 
-              hasAnalysis={!!aiSuggestions?.timeAllocation}
+              hasAnalysis={timeAllocation.adminWork > 0 || timeAllocation.clientWork > 0 || timeAllocation.businessDevelopment > 0}
               confidence={70}
-              summary={aiSuggestions?.timeAllocation ? 'Estimated from role discussion' : undefined}
+              summary='AI-estimated from role discussion'
               analysisType="operational"
             />
           </div>

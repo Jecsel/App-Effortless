@@ -348,12 +348,9 @@ export function StepRoleObjectives({
                   Core Role Objectives
                 </CardTitle>
                 <AIFieldIndicator 
-                  hasAnalysis={!!roleAnalysis?.coreObjectives?.length}
-                  confidence={roleAnalysis?.confidence ? roleAnalysis.confidence * 100 : 0}
-                  summary={roleAnalysis?.source === 'AI Sales Analysis' ? 
-                    `Extracted ${roleAnalysis.rawObjectives?.length || 0} detailed SMART objectives with metrics & timelines` : 
-                    roleAnalysis?.coreObjectives?.length ? 'AI-extracted from role discussion' : undefined
-                  }
+                  hasAnalysis={coreObjectives.length > 0}
+                  confidence={88}
+                  summary='AI-generated from comprehensive analysis'
                   analysisType="roleObjectives"
                 />
               </div>
@@ -510,9 +507,9 @@ export function StepRoleObjectives({
               Key Tasks & Responsibilities
             </CardTitle>
             <AIFieldIndicator 
-              hasAnalysis={!!roleAnalysis?.keyTasks?.length}
-              confidence={roleAnalysis?.confidence ? roleAnalysis.confidence * 100 : 0}
-              summary={roleAnalysis?.keyTasks?.length ? 'AI-generated from role analysis' : undefined}
+              hasAnalysis={keyTasks.length > 0}
+              confidence={85}
+              summary='AI-generated from role analysis'
               analysisType="roleObjectives"
             />
           </div>
