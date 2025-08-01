@@ -287,6 +287,7 @@ export class WorkflowStepManager {
           timeAllocationData: stepData.timeAllocation,
           teamStructureData: stepData.teamStructure,
           goals12Months: stepData.goals12Months,
+          removedChallenges: stepData.removedChallenges, // Track manually removed challenges
         });
         
         // Merge user challenges with existing challenges to preserve both

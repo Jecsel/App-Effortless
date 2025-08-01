@@ -161,6 +161,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     contractors?: number;
   }>(),
   goals12Months: json("goals_12_months").$type<string[]>(),
+  removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges
   
   // Step 4: Role Objectives & Tasks
   coreObjectives: json("core_objectives").$type<string[]>(),

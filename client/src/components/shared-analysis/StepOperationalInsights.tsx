@@ -228,6 +228,12 @@ export function StepOperationalInsights({
             setCurrentChallenges(uniqueInitialChallenges);
           }
           
+          // Load removed challenges
+          if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
+            console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
+            setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
+          }
+          
           // Also load saved goals - critical functionality for transcript-based goals
           console.log('🔍 Step data received:', stepData);
           console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
