@@ -40,7 +40,7 @@ export function StepOperationalInsights({
   aiSuggestions
 }: StepOperationalInsightsProps) {
   // Fetch sales analysis data if meetingId is available
-  const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery({
+  const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery<any>({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
     enabled: !!meetingId,
     staleTime: 60000, // 1 minute
