@@ -411,10 +411,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
           return (
             <StepFinalReview
-              {...commonProps}
+              shareToken={shareToken || ''}
               workflowData={allData}
               onDataChange={(data: any) => handleStepDataChange(5, data)}
               onComplete={() => completeWorkflow()}
+              onBack={previousStep}
               isCompleting={isCompleting}
             />
           );

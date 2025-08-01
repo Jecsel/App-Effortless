@@ -32,6 +32,18 @@ export function StepFinalReview({
   onBack,
   isCompleting = false
 }: StepFinalReviewProps) {
+  // Debug logging to identify the issue
+  console.log('🔍 StepFinalReview props:', {
+    shareToken,
+    shareTokenType: typeof shareToken,
+    shareTokenValue: shareToken,
+    workflowData,
+    onDataChange,
+    onComplete,
+    onBack,
+    isCompleting
+  });
+
   const step1Data = workflowData.step1 || {};
   const step2Data = workflowData.step2 || {};
   const step3Data = workflowData.step3 || {};
