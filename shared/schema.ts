@@ -171,6 +171,8 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     priority: 'high' | 'medium' | 'low';
     estimatedHours?: number;
   }>>(),
+  talentWorkHours: text("talent_work_hours"), // e.g., "9 AM - 5 PM" or "40 hours/week"
+  talentWorkTimezone: text("talent_work_timezone"), // e.g., "America/New_York"
   
   // Workflow metadata
   stepCompletionStatus: json("step_completion_status").$type<{
@@ -435,6 +437,8 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   goals12Months: true,
   coreObjectives: true,
   keyTasks: true,
+  talentWorkHours: true,
+  talentWorkTimezone: true,
   stepCompletionStatus: true,
   aiConfidenceScores: true,
   userEditCounts: true,

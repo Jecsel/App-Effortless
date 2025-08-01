@@ -9,7 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock } from 'lucide-react';
+import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock, Globe } from 'lucide-react';
 import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
@@ -44,6 +44,10 @@ export function StepRoleObjectives({
     priority: 'high' | 'medium' | 'low';
     estimatedHours?: number;
   }>>(initialData?.keyTasks || []);
+  const [talentWorkHours, setTalentWorkHours] = useState<string>(initialData?.talentWorkHours || '');
+  const [talentWorkTimezone, setTalentWorkTimezone] = useState<string>(
+    initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
 
   const form = useForm<RoleObjectives>({
     resolver: zodResolver(roleObjectivesSchema),
@@ -58,13 +62,15 @@ export function StepRoleObjectives({
     const formData = {
       coreObjectives,
       keyTasks,
+      talentWorkHours,
+      talentWorkTimezone,
     };
     
     const validData = roleObjectivesSchema.partial().safeParse(formData);
     if (validData.success) {
       onDataChange(validData.data);
     }
-  }, [coreObjectives, keyTasks, onDataChange]);
+  }, [coreObjectives, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Apply AI suggestions when available
   useEffect(() => {
@@ -239,6 +245,8 @@ export function StepRoleObjectives({
     const completeData = {
       coreObjectives,
       keyTasks,
+      talentWorkHours,
+      talentWorkTimezone,
     };
     onDataChange(completeData);
     onNext();
@@ -624,6 +632,98 @@ export function StepRoleObjectives({
               </div>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Talent's Work Hours */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                Talent's Work Hours
+              </CardTitle>
+              <CardDescription>
+                Specify the required work hours and timezone for this role
+              </CardDescription>
+            </div>
+            <AIFieldIndicator 
+              hasAnalysis={!!talentWorkHours}
+              confidence={talentWorkHours ? 80 : 0}
+              summary={talentWorkHours ? 'AI-extracted from conversation' : undefined}
+              analysisType="operational"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Work Hours Input */}
+            <div className="space-y-2">
+              <label htmlFor="work-hours" className="text-sm font-medium text-gray-700">
+                Work Hours
+              </label>
+              <Input
+                id="work-hours"
+                placeholder="e.g., 9 AM - 5 PM or 40 hours/week"
+                value={talentWorkHours}
+                onChange={(e) => setTalentWorkHours(e.target.value)}
+                className={talentWorkHours && talentWorkHours.includes('AI') ? 'italic text-gray-500' : ''}
+              />
+              <p className="text-xs text-gray-500">
+                Enter the expected work schedule or total hours
+              </p>
+            </div>
+
+            {/* Timezone Selector */}
+            <div className="space-y-2">
+              <label htmlFor="timezone" className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                <Globe className="w-4 h-4" />
+                Timezone
+              </label>
+              <Select value={talentWorkTimezone} onValueChange={setTalentWorkTimezone}>
+                <SelectTrigger id="timezone">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="America/New_York">Eastern Time (ET)</SelectItem>
+                  <SelectItem value="America/Chicago">Central Time (CT)</SelectItem>
+                  <SelectItem value="America/Denver">Mountain Time (MT)</SelectItem>
+                  <SelectItem value="America/Los_Angeles">Pacific Time (PT)</SelectItem>
+                  <SelectItem value="America/Phoenix">Arizona Time</SelectItem>
+                  <SelectItem value="Europe/London">London (GMT/BST)</SelectItem>
+                  <SelectItem value="Europe/Paris">Paris (CET/CEST)</SelectItem>
+                  <SelectItem value="Europe/Berlin">Berlin (CET/CEST)</SelectItem>
+                  <SelectItem value="Asia/Dubai">Dubai (GST)</SelectItem>
+                  <SelectItem value="Asia/Kolkata">India (IST)</SelectItem>
+                  <SelectItem value="Asia/Shanghai">China (CST)</SelectItem>
+                  <SelectItem value="Asia/Tokyo">Japan (JST)</SelectItem>
+                  <SelectItem value="Australia/Sydney">Sydney (AEDT/AEST)</SelectItem>
+                  <SelectItem value="Australia/Melbourne">Melbourne (AEDT/AEST)</SelectItem>
+                  <SelectItem value="Australia/Perth">Perth (AWST)</SelectItem>
+                  <SelectItem value="Pacific/Auckland">New Zealand (NZDT/NZST)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">
+                Timezone for the work hours specified
+              </p>
+            </div>
+          </div>
+
+          {/* AI Pre-fill Notice */}
+          {talentWorkHours && talentWorkHours.includes('AI') && (
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm">
+                <Sparkles className="w-4 h-4 text-blue-600" />
+                <span className="font-medium text-blue-800">
+                  AI Pre-filled
+                </span>
+              </div>
+              <p className="text-xs text-blue-700 mt-1">
+                These work hours were extracted from the conversation. Please verify and adjust if needed.
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 

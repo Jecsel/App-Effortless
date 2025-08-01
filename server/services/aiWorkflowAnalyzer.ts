@@ -6,6 +6,7 @@ import { PersonalityAnalysisService } from './personalityAnalysisService';
 import { TechComfortAnalysisService } from './techComfortAnalysisService';
 import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
 import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
+import { WorkHoursAnalysisService } from './workHoursAnalysisService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -286,19 +287,53 @@ export class AIWorkflowAnalyzer {
             estimatedHours: 20
           }));
 
+        // Analyze work hours from transcript
+        let workHoursData: Partial<RoleObjectives> = {};
+        let workHoursMetadata: any = {};
+        
+        try {
+          const workHoursService = new WorkHoursAnalysisService();
+          const workHoursResult = await workHoursService.analyzeWorkHours(context.meetingTranscript);
+          
+          if (workHoursResult.confidence > 0.3 && workHoursResult.workHours) {
+            workHoursData = {
+              talentWorkHours: workHoursResult.workHours,
+              talentWorkTimezone: workHoursResult.workTimezone
+            };
+            workHoursMetadata = {
+              workHoursAnalysis: {
+                confidence: workHoursResult.confidence,
+                sourceQuotes: workHoursResult.sourceQuotes,
+                summary: workHoursResult.summary
+              }
+            };
+            
+            SharedAnalysisLogger.info('Work hours analysis completed', {
+              confidence: workHoursResult.confidence,
+              workHoursFound: !!workHoursResult.workHours,
+              timezoneFound: !!workHoursResult.workTimezone
+            });
+          }
+        } catch (error) {
+          SharedAnalysisLogger.error('Work hours analysis failed', error);
+        }
+
         SharedAnalysisLogger.aiAnalysis(4, Date.now(), improvedResult.confidence, {
-          fieldsExtracted: 2,
+          fieldsExtracted: 2 + (workHoursData.talentWorkHours ? 1 : 0),
           totalObjectives: improvedResult.objectives.length,
-          improvedAnalysis: true
+          improvedAnalysis: true,
+          hasWorkHours: !!workHoursData.talentWorkHours
         });
 
         return {
           data: {
             coreObjectives,
-            keyTasks
+            keyTasks,
+            ...workHoursData
           },
           metadata: {
             ...improvedResult.metadata,
+            ...workHoursMetadata,
             enhancedObjectives: improvedResult.objectives,
             source: 'Improved Multi-Context Analysis',
             rawObjectives: improvedResult.objectives // For UI display
@@ -1068,6 +1103,7 @@ Transcript: ${transcript}`
     overallConfidence: number;
   }> {
     const data: Partial<RoleObjectives> = {};
+    let overallConfidence = 0.3;
     
     // Generate objectives based on challenges identified
     const challenges = previousData?.operationalInsights?.currentChallenges || [];
@@ -1086,11 +1122,31 @@ Transcript: ${transcript}`
           estimatedHours: 20
         };
       }).slice(0, 3);
+      
+      overallConfidence = 0.8;
+    }
+
+    // Try to extract work hours from transcript
+    try {
+      const workHoursService = new WorkHoursAnalysisService();
+      const workHoursResult = await workHoursService.analyzeWorkHours(transcript);
+      
+      if (workHoursResult.confidence > 0.3 && workHoursResult.workHours) {
+        data.talentWorkHours = workHoursResult.workHours;
+        data.talentWorkTimezone = workHoursResult.workTimezone;
+        
+        SharedAnalysisLogger.info('Fallback: Work hours extracted', {
+          confidence: workHoursResult.confidence,
+          workHours: workHoursResult.workHours
+        });
+      }
+    } catch (error) {
+      SharedAnalysisLogger.warn('Fallback: Work hours extraction failed', error);
     }
 
     return {
       data,
-      overallConfidence: challenges.length > 0 ? 0.8 : 0.3
+      overallConfidence
     };
   }
 

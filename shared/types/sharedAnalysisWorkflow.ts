@@ -150,6 +150,8 @@ export const roleObjectivesSchema = z.object({
     priority: z.enum(['high', 'medium', 'low']),
     estimatedHours: z.number().optional(),
   })).optional(),
+  talentWorkHours: z.string().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
+  talentWorkTimezone: z.string().optional(), // e.g., "America/New_York"
 });
 
 export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
