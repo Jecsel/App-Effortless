@@ -254,12 +254,16 @@ export function StepOperationalInsights({
           : [];
         setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c))]);
       }
-      if (aiSuggestions.goals12Months) {
+      if (aiSuggestions.goals12Months && goals12Months.length === 0) {
+        // Only apply AI suggestions if we don't already have saved goals
+        console.log('🔍 Applying AI goal suggestions (no saved goals found)');
         if (Array.isArray(aiSuggestions.goals12Months)) {
           setGoals12Months(aiSuggestions.goals12Months);
         } else if (typeof aiSuggestions.goals12Months === 'object' && aiSuggestions.goals12Months.transcriptGoals) {
           setGoals12Months(aiSuggestions.goals12Months.transcriptGoals);
         }
+      } else if (aiSuggestions.goals12Months && goals12Months.length > 0) {
+        console.log('🔍 Skipping AI goal suggestions - already have saved goals:', goals12Months.length);
       }
       if (aiSuggestions.busyImpact) {
         const busyImpactUpdate = {
@@ -282,7 +286,7 @@ export function StepOperationalInsights({
         setTeamStructure(prev => ({ ...prev, ...aiSuggestions.teamStructure }));
       }
     }
-  }, [aiSuggestions]);
+  }, [aiSuggestions, goals12Months]);
 
   // Auto-population with operational insights analysis
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
@@ -312,11 +316,15 @@ export function StepOperationalInsights({
           return Array.from(new Set(combined));
         });
       }
-      if (mockAnalysis.goals12Months?.length && mockAnalysis.confidence > 0.3) {
+      if (mockAnalysis.goals12Months?.length && mockAnalysis.confidence > 0.3 && goals12Months.length === 0) {
+        // Only auto-populate if we don't already have saved goals
+        console.log('🔍 Auto-populating goals from operational analysis');
         setGoals12Months(prev => {
           const combined = [...prev, ...mockAnalysis.goals12Months];
           return Array.from(new Set(combined));
         });
+      } else if (goals12Months.length > 0) {
+        console.log('🔍 Skipping operational analysis goals - already have saved goals');
       }
     } catch (error) {
       console.error('Error fetching operational insights:', error);
