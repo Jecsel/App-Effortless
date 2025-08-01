@@ -114,12 +114,14 @@ export function StepFinalReview({
               <div>
                 <h4 className="font-semibold text-base mb-3 text-gray-700">Core Objectives:</h4>
                 <div className="space-y-2">
-                  {step4Data.coreObjectives.map((objective: string, index: number) => (
+                  {step4Data.coreObjectives.map((objective: any, index: number) => (
                     <div key={index} className="flex items-start gap-3 p-3 bg-white rounded-lg">
                       <div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-xs font-semibold text-blue-600">
                         {index + 1}
                       </div>
-                      <span className="text-sm text-gray-700">{objective}</span>
+                      <span className="text-sm text-gray-700">
+                        {typeof objective === 'string' ? objective : objective.objective || objective}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -235,9 +237,9 @@ export function StepFinalReview({
               </h4>
               {step3Data.currentChallenges?.length > 0 ? (
                 <ul className="space-y-1">
-                  {step3Data.currentChallenges.slice(0, 2).map((challenge: string, index: number) => (
+                  {step3Data.currentChallenges.slice(0, 2).map((challenge: any, index: number) => (
                     <li key={index} className="text-sm text-gray-700 line-clamp-1">
-                      • {challenge}
+                      • {typeof challenge === 'string' ? challenge : challenge.challenge || challenge}
                     </li>
                   ))}
                   {step3Data.currentChallenges.length > 2 && (
@@ -258,9 +260,9 @@ export function StepFinalReview({
               </h4>
               {step3Data.goals12Months?.length > 0 ? (
                 <ul className="space-y-1">
-                  {step3Data.goals12Months.slice(0, 2).map((goal: string, index: number) => (
+                  {step3Data.goals12Months.slice(0, 2).map((goal: any, index: number) => (
                     <li key={index} className="text-sm text-gray-700 line-clamp-1">
-                      • {goal}
+                      • {typeof goal === 'string' ? goal : goal.goal || goal}
                     </li>
                   ))}
                   {step3Data.goals12Months.length > 2 && (
