@@ -210,6 +210,18 @@ export function StepOperationalInsights({
               .map((item: any) => typeof item === 'string' ? item : item.challenge || '');
             setCurrentChallenges(initialChallenges);
           }
+          
+          // Also load saved goals
+          if (stepData.goals12Months?.transcriptGoals) {
+            console.log('🔍 Loading saved goals from database:', stepData.goals12Months.transcriptGoals);
+            setGoals12Months(stepData.goals12Months.transcriptGoals);
+          } else if (Array.isArray(initialData?.goals12Months)) {
+            // Fallback to initialData for goals
+            console.log('🔍 Loading goals from initialData:', initialData.goals12Months);
+            setGoals12Months(initialData.goals12Months);
+          } else {
+            console.log('🔍 No saved goals found - starting with empty array');
+          }
         }
       } catch (error) {
         console.log('Could not load saved challenges:', error);
