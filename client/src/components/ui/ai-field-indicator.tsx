@@ -27,13 +27,13 @@ export function AIFieldIndicator({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      {/* Blue Brain Icon with Tooltip */}
-      {formattedEvidence.length > 0 && (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Brain className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors" />
-            </TooltipTrigger>
+      {/* Blue Brain Icon with Optional Tooltip */}
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Brain className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors" />
+          </TooltipTrigger>
+          {(formattedEvidence.length > 0 || summary) && (
             <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
               <div className="space-y-3">
                 <div className={AI_FIELD_CLASSES.tooltip.header}>
@@ -56,38 +56,47 @@ export function AIFieldIndicator({
                   </div>
                 )}
                 
-                <div className="space-y-3">
-                  {formattedEvidence.slice(0, 3).map((quote: any, index: number) => (
-                    <div key={index} className="space-y-1">
-                      <div className={AI_FIELD_CLASSES.tooltip.quote}>
-                        "{quote.quote}"
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-gray-500">
-                        <span className={AI_FIELD_CLASSES.tooltip.speaker}>{quote.speaker}</span>
-                        {quote.timestamp && (
-                          <span className={AI_FIELD_CLASSES.tooltip.timestamp}>{quote.timestamp}</span>
+                {formattedEvidence.length > 0 && (
+                  <div className="space-y-3">
+                    {formattedEvidence.slice(0, 3).map((quote: any, index: number) => (
+                      <div key={index} className="space-y-1">
+                        <div className={AI_FIELD_CLASSES.tooltip.quote}>
+                          "{quote.quote}"
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-gray-500">
+                          <span className={AI_FIELD_CLASSES.tooltip.speaker}>{quote.speaker}</span>
+                          {quote.timestamp && (
+                            <span className={AI_FIELD_CLASSES.tooltip.timestamp}>{quote.timestamp}</span>
+                          )}
+                        </div>
+                        {quote.reason && (
+                          <div className={AI_FIELD_CLASSES.tooltip.reason}>
+                            {quote.reason}
+                          </div>
+                        )}
+                        {quote.confidence && (
+                          <div className="text-xs text-right">
+                            <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+                              {formatConfidence(quote.confidence)}% confidence
+                            </Badge>
+                          </div>
                         )}
                       </div>
-                      {quote.reason && (
-                        <div className={AI_FIELD_CLASSES.tooltip.reason}>
-                          {quote.reason}
-                        </div>
-                      )}
-                      {quote.confidence && (
-                        <div className="text-xs text-right">
-                          <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
-                            {formatConfidence(quote.confidence)}% confidence
-                          </Badge>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
+                
+                {/* Show basic AI analysis info even without detailed evidence */}
+                {formattedEvidence.length === 0 && summary && (
+                  <div className="text-sm text-gray-600">
+                    AI analysis applied to this field
+                  </div>
+                )}
               </div>
             </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
+          )}
+        </Tooltip>
+      </TooltipProvider>
       
       {/* AI Analyzed Badge */}
       <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100">

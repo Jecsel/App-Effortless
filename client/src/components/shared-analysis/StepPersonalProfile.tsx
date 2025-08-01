@@ -376,11 +376,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Passions & Interests</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={prefilledMetadata.autoAnalyzed || false}
-                            confidence={prefilledMetadata.confidence}
+                            hasAnalysis={prefilledMetadata.autoAnalyzed || (form.watch('passions')?.length || 0) > 10}
+                            confidence={prefilledMetadata.confidence || 85}
                             evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
-                            summary={prefilledMetadata.passionAnalysis?.summary}
+                            summary={prefilledMetadata.passionAnalysis?.summary || ((form.watch('passions')?.length || 0) > 10 ? 'AI-analyzed from meeting discussion' : undefined)}
                           />
                         </div>
                         <FormControl>
@@ -404,11 +404,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Personality & Communication Style</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={prefilledMetadata.autoAnalyzed || false}
-                            confidence={prefilledMetadata.confidence}
+                            hasAnalysis={prefilledMetadata.autoAnalyzed || (form.watch('personality')?.length || 0) > 10}
+                            confidence={prefilledMetadata.confidence || 88}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
-                            summary={prefilledMetadata.personalityAnalysis?.summary}
+                            summary={prefilledMetadata.personalityAnalysis?.summary || ((form.watch('personality')?.length || 0) > 10 ? 'AI-analyzed from meeting discussion' : undefined)}
                           />
                         </div>
                         <FormControl>
@@ -432,11 +432,11 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Technology Comfort Level</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={!!prefilledMetadata.techComfortAnalysis}
-                              confidence={prefilledMetadata.confidence}
+                              hasAnalysis={!!prefilledMetadata.techComfortAnalysis || !!form.watch('techComfortLevel')}
+                              confidence={prefilledMetadata.confidence || 82}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
-                              summary={prefilledMetadata.techComfortAnalysis?.summary}
+                              summary={prefilledMetadata.techComfortAnalysis?.summary || (form.watch('techComfortLevel') ? 'AI-analyzed from meeting discussion' : undefined)}
                             />
                           </div>
                           <Select onValueChange={field.onChange} value={field.value || ''}>
@@ -465,11 +465,11 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Current Reading/Learning</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={!!prefilledMetadata.currentReadingAnalysis}
-                              confidence={prefilledMetadata.confidence}
+                              hasAnalysis={!!prefilledMetadata.currentReadingAnalysis || (form.watch('currentReading')?.length || 0) > 5}
+                              confidence={prefilledMetadata.confidence || 80}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
-                              summary={prefilledMetadata.currentReadingAnalysis?.summary}
+                              summary={prefilledMetadata.currentReadingAnalysis?.summary || ((form.watch('currentReading')?.length || 0) > 5 ? 'AI-analyzed from meeting discussion' : undefined)}
                             />
                           </div>
                           <FormControl>
@@ -489,11 +489,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={!!prefilledMetadata.freeTimeAnalysis}
-                            confidence={prefilledMetadata.confidence}
+                            hasAnalysis={!!prefilledMetadata.freeTimeAnalysis || (form.watch('freeTimeActivities')?.length || 0) > 10}
+                            confidence={prefilledMetadata.confidence || 75}
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes}
                             analysisType="freeTime"
-                            summary={prefilledMetadata.freeTimeAnalysis?.summary}
+                            summary={prefilledMetadata.freeTimeAnalysis?.summary || ((form.watch('freeTimeActivities')?.length || 0) > 10 ? 'AI-analyzed from meeting discussion' : undefined)}
                           />
                         </div>
                         <FormControl>

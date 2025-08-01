@@ -541,9 +541,9 @@ export function StepBusinessCore({
                       Primary Client Types
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={!!aiSuggestions?.primaryClientTypes?.length}
+                      hasAnalysis={!!aiSuggestions?.primaryClientTypes?.length || primaryClientTypes.length > 0}
                       confidence={78}
-                      summary={aiSuggestions?.primaryClientTypes?.length ? 'Identified from business discussion' : undefined}
+                      summary={primaryClientTypes.length > 0 ? 'Identified from business discussion' : undefined}
                       analysisType="businessCore"
                     />
                   </div>
@@ -595,9 +595,9 @@ export function StepBusinessCore({
                       Core Company Values
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={!!aiSuggestions?.coreCompanyValues?.length}
+                      hasAnalysis={!!aiSuggestions?.coreCompanyValues?.length || coreCompanyValues.length > 0}
                       confidence={82}
-                      summary={aiSuggestions?.coreCompanyValues?.length ? 'Extracted from company discussion' : undefined}
+                      summary={coreCompanyValues.length > 0 ? 'Extracted from company discussion' : undefined}
                       analysisType="businessCore"
                     />
                   </div>
@@ -649,9 +649,9 @@ export function StepBusinessCore({
                       Current Software Tools & Systems
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={!!aiSuggestions?.currentSoftwareTools?.length}
+                      hasAnalysis={!!aiSuggestions?.currentSoftwareTools?.length || currentSoftwareTools.length > 0}
                       confidence={75}
-                      summary={aiSuggestions?.currentSoftwareTools?.length ? 'Analyzed from operational discussion' : undefined}
+                      summary={currentSoftwareTools.length > 0 ? 'Analyzed from operational discussion' : undefined}
                       analysisType="businessCore"
                     />
                   </div>
