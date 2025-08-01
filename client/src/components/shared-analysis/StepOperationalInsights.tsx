@@ -112,13 +112,16 @@ export function StepOperationalInsights({
 
   // Apply AI suggestions when available
   useEffect(() => {
+    console.log('🔍 StepOperationalInsights: aiSuggestions received:', aiSuggestions);
     if (aiSuggestions) {
       if (aiSuggestions.currentChallenges) {
+        console.log('🔍 Processing currentChallenges from aiSuggestions:', aiSuggestions.currentChallenges);
         const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
           ? aiSuggestions.currentChallenges.map((item: any) => 
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
+        console.log('🔍 Processed challenge strings:', challengeStrings);
         setCurrentChallenges(challengeStrings);
       }
       if (aiSuggestions.goals12Months) {
@@ -170,6 +173,7 @@ export function StepOperationalInsights({
         source: 'AI transcript analysis'
       };
       
+      console.log('🔍 Setting operationalAnalysis mock data:', mockAnalysis);
       setOperationalAnalysis(mockAnalysis);
       
       // Auto-populate fields if data is available and confidence is sufficient
@@ -301,7 +305,15 @@ export function StepOperationalInsights({
               </div>
               
               {/* AI Analysis Display (Read-only) */}
-              {(operationalAnalysis?.currentChallenges?.length || aiSuggestions?.currentChallenges?.length) && (
+              {(() => {
+                const shouldShowAISection = operationalAnalysis?.currentChallenges?.length || aiSuggestions?.currentChallenges?.length;
+                console.log('🔍 AI Analysis section check:', {
+                  shouldShow: shouldShowAISection,
+                  operationalChallenges: operationalAnalysis?.currentChallenges,
+                  aiSuggestionsChallenges: aiSuggestions?.currentChallenges
+                });
+                return shouldShowAISection;
+              })() && (
                 <div className="mb-4 p-4 bg-gray-50 rounded-lg border">
                   <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
                     <Target className="w-4 h-4 text-red-500" />
@@ -313,6 +325,7 @@ export function StepOperationalInsights({
                   <ul className="space-y-2">
                     {(operationalAnalysis?.currentChallenges || aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
                       const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                      console.log('🔍 Rendering AI challenge:', { challenge, challengeText, index });
                       return (
                         <li key={index} className="flex items-start gap-2">
                           <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
