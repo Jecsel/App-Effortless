@@ -196,12 +196,11 @@ export class AIWorkflowAnalyzer {
 
       return {
         data: analysis.data,
+        overallConfidence: analysis.overallConfidence,
         metadata: {
-          ...analysis.metadata,
           salesAnalysisIntegrated: !!salesAnalysisData,
           salesChallengesIncluded: salesAnalysisData?.currentChallenges?.length || 0
-        },
-        overallConfidence: analysis.overallConfidence
+        }
       };
     });
   }

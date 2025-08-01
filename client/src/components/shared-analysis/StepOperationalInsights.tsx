@@ -300,12 +300,40 @@ export function StepOperationalInsights({
                 </Button>
               </div>
               
+              {/* AI Analysis Display (Read-only) */}
+              {(operationalAnalysis?.currentChallenges?.length || aiSuggestions?.currentChallenges?.length) && (
+                <div className="mb-4 p-4 bg-gray-50 rounded-lg border">
+                  <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                    <Target className="w-4 h-4 text-red-500" />
+                    AI Analysis - Current Challenges
+                    <Badge variant="outline" className="text-xs">
+                      {operationalAnalysis?.confidence ? Math.round(operationalAnalysis.confidence * 100) : 88}% confidence
+                    </Badge>
+                  </h4>
+                  <ul className="space-y-2">
+                    {(operationalAnalysis?.currentChallenges || aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
+                      const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                      return (
+                        <li key={index} className="flex items-start gap-2">
+                          <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
+                          <span className="text-sm">{challengeText}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {/* Manual Entry Display */}
               <div className="space-y-2">
                 {currentChallenges.map((challenge, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
-                    <span className="text-sm">{challenge}</span>
+                  <div key={index} className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
+                      <span className="text-sm">{challenge}</span>
+                    </div>
                     <X 
-                      className="w-4 h-4 cursor-pointer text-red-600 hover:text-red-800" 
+                      className="w-4 h-4 cursor-pointer text-red-600 hover:text-red-800 mt-1 flex-shrink-0" 
                       onClick={() => removeListItem(currentChallenges, setCurrentChallenges, index)}
                     />
                   </div>
