@@ -61,6 +61,15 @@ export function StepOperationalInsights({
   // Track loading state to prevent premature autosave
   const [isLoadingData, setIsLoadingData] = useState(true);
   
+  // Debug component lifecycle
+  useEffect(() => {
+    console.log('🔍 StepOperationalInsights component mounted:', {
+      shareToken,
+      isLoadingData,
+      initialCurrentChallenges: currentChallenges
+    });
+  }, []);
+  
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
@@ -125,6 +134,12 @@ export function StepOperationalInsights({
 
   // Watch for form changes and auto-save - only after data is loaded
   useEffect(() => {
+    console.log('🔍 Autosave effect triggered:', {
+      isLoadingData,
+      currentChallenges,
+      challengesCount: currentChallenges.length
+    });
+    
     if (!isLoadingData) {
       const formData = {
         currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
@@ -138,8 +153,13 @@ export function StepOperationalInsights({
         goals12Months: { transcriptGoals: goals12Months },
       };
       
-      console.log('🔍 Autosaving with currentChallenges:', currentChallenges);
+      console.log('🔍 AUTOSAVING with data:', {
+        currentChallenges,
+        formDataChallenges: formData.currentChallenges
+      });
       onDataChange(formData);
+    } else {
+      console.log('🔍 Skipping autosave - still loading data');
     }
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange, isLoadingData]);
 
@@ -152,7 +172,8 @@ export function StepOperationalInsights({
           const stepData = await response.json();
           const savedChallenges = stepData.currentChallenges || [];
           
-          console.log('🔍 Loading saved challenges:', savedChallenges);
+          console.log('🔍 Loading saved challenges from database:', savedChallenges);
+          console.log('🔍 Initial data from parent:', initialData?.currentChallenges);
           
           // Extract ALL challenges (both user and AI-generated) that aren't from sales analysis
           const userChallenges = savedChallenges
@@ -178,11 +199,27 @@ export function StepOperationalInsights({
           
           console.log('🔍 Filtered user challenges for display:', userChallenges);
           
-          // Always set the challenges, even if empty, to ensure state is updated
-          setCurrentChallenges(userChallenges);
+          // Only set challenges if we actually have saved data, 
+          // otherwise keep the initialData from parent
+          if (userChallenges.length > 0 || savedChallenges.length > 0) {
+            setCurrentChallenges(userChallenges);
+          } else if (Array.isArray(initialData?.currentChallenges)) {
+            // Fallback to initialData if no saved challenges
+            const initialChallenges = initialData.currentChallenges
+              .filter((item: any) => typeof item === 'string' ? item : item.challenge)
+              .map((item: any) => typeof item === 'string' ? item : item.challenge || '');
+            setCurrentChallenges(initialChallenges);
+          }
         }
       } catch (error) {
         console.log('Could not load saved challenges:', error);
+        // On error, fallback to initialData
+        if (Array.isArray(initialData?.currentChallenges)) {
+          const initialChallenges = initialData.currentChallenges
+            .filter((item: any) => typeof item === 'string' ? item : item.challenge)
+            .map((item: any) => typeof item === 'string' ? item : item.challenge || '');
+          setCurrentChallenges(initialChallenges);
+        }
       } finally {
         // Mark loading as complete
         setIsLoadingData(false);
@@ -192,7 +229,7 @@ export function StepOperationalInsights({
     // Add a small delay to ensure the component is fully mounted
     const timer = setTimeout(loadSavedChallenges, 100);
     return () => clearTimeout(timer);
-  }, [shareToken]);
+  }, [shareToken, initialData?.currentChallenges]);
 
   // Apply AI suggestions when available
   useEffect(() => {
