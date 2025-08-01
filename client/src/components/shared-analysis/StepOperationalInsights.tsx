@@ -137,6 +137,37 @@ export function StepOperationalInsights({
     onDataChange(formData);
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, onDataChange]);
 
+  // Load saved user challenges from database when component mounts
+  useEffect(() => {
+    const loadSavedChallenges = async () => {
+      try {
+        const response = await fetch(`/api/shared-workflow/${shareToken}/step/3/data`);
+        if (response.ok) {
+          const stepData = await response.json();
+          const savedChallenges = stepData.currentChallenges || [];
+          
+          // Filter for user-added challenges only
+          const userChallenges = savedChallenges
+            .filter((item: any) => {
+              const source = typeof item === 'object' ? item.source : 'user';
+              return source === 'user' || source === 'inferred';
+            })
+            .map((item: any) => 
+              typeof item === 'string' ? item : item.challenge || ''
+            );
+          
+          if (userChallenges.length > 0) {
+            setCurrentChallenges(userChallenges);
+          }
+        }
+      } catch (error) {
+        console.log('Could not load saved challenges:', error);
+      }
+    };
+
+    loadSavedChallenges();
+  }, [shareToken]);
+
   // Apply AI suggestions when available
   useEffect(() => {
     if (aiSuggestions) {
@@ -146,7 +177,7 @@ export function StepOperationalInsights({
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
-        setCurrentChallenges(challengeStrings);
+        setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c))]);
       }
       if (aiSuggestions.goals12Months) {
         if (Array.isArray(aiSuggestions.goals12Months)) {
