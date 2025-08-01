@@ -615,12 +615,7 @@ export function StepOperationalInsights({
                   <div key={index} className="flex items-center justify-between p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
                     <div className="flex-1">
                       <span className="text-sm font-medium text-green-900">{goal}</span>
-                      {operationalAnalysis?.source && (
-                        <div className="text-xs text-green-700 mt-1 flex items-center gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          {operationalAnalysis.source}
-                        </div>
-                      )}
+
                     </div>
                     <X 
                       className="w-4 h-4 cursor-pointer text-green-600 hover:text-green-800 flex-shrink-0" 
