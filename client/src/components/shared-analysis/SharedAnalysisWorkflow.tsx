@@ -75,10 +75,37 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         if (data) {
           setCurrentStepData(data);
         }
+        
+        // If we're on Step 5 (Summary), load all previous steps' data
+        if (workflowState.currentStep === 5) {
+          console.log('📊 Loading all previous steps data for Summary Review');
+          const allStepsData: any = {};
+          
+          // Load data for steps 1-4
+          for (let step = 1; step <= 4; step++) {
+            try {
+              const stepData = await getStepData(step);
+              if (stepData) {
+                allStepsData[`step${step}`] = stepData;
+                console.log(`✅ Loaded Step ${step} data for summary`);
+              }
+            } catch (error) {
+              console.error(`❌ Failed to load Step ${step} data:`, error);
+            }
+          }
+          
+          // Update workflowData with all steps' data
+          console.log('📊 All steps data loaded:', allStepsData);
+          // Instead of updateStepData, directly update the workflowData state
+          Object.keys(allStepsData).forEach(key => {
+            const stepNumber = parseInt(key.replace('step', ''));
+            updateStepData(stepNumber, allStepsData[key]);
+          });
+        }
       };
       loadStepData();
     }
-  }, [workflowState?.currentStep, isInitialized, getStepData]);
+  }, [workflowState?.currentStep, isInitialized, getStepData, updateStepData]);
 
   // Check if Step 2 is already complete and set status accordingly
   useEffect(() => {
@@ -353,10 +380,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 5:
+        // For Step 5, ensure workflowData contains all steps' data
+        const finalReviewData = {
+          ...workflowData,
+          step1: workflowData.step1 || {},
+          step2: workflowData.step2 || {},
+          step3: workflowData.step3 || {},
+          step4: workflowData.step4 || {}
+        };
         return (
           <StepFinalReview
             {...commonProps}
-            workflowData={workflowData}
+            workflowData={finalReviewData}
             onDataChange={(data) => handleStepDataChange(5, data)}
             onComplete={() => completeWorkflow()}
             isCompleting={isCompleting}
