@@ -61,9 +61,15 @@ export function StepOperationalInsights({
   // Handle backward compatibility for currentChallenges
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
-      return initialData.currentChallenges.map((item: any) => 
-        typeof item === 'string' ? item : item.challenge || ''
-      );
+      // Filter for user-added challenges only (not AI-generated from sales analysis)
+      return initialData.currentChallenges
+        .filter((item: any) => {
+          const source = typeof item === 'object' ? item.source : 'user';
+          return source === 'user' || source === 'inferred';
+        })
+        .map((item: any) => 
+          typeof item === 'string' ? item : item.challenge || ''
+        );
     }
     return [];
   });

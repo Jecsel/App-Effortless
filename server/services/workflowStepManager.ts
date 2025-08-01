@@ -289,20 +289,26 @@ export class WorkflowStepManager {
           goals12Months: stepData.goals12Months,
         });
         
-        // Only update currentChallenges if user has actual data or no AI-generated data exists
-        if (userChallenges.length > 0 || existingChallenges.length === 0) {
-          updateData.currentChallenges = userChallenges;
-          SharedAnalysisLogger.info(`Step 3 autosave: updating challenges`, { 
-            token: shareToken,
-            userChallengesCount: userChallenges.length,
-            existingChallengesCount: existingChallenges.length
-          });
-        } else {
-          SharedAnalysisLogger.info(`Step 3 autosave: preserving AI-generated challenges`, { 
-            token: shareToken,
-            preservedChallengesCount: existingChallenges.length
-          });
-        }
+        // Merge user challenges with existing challenges to preserve both
+        const mergedChallenges = [...existingChallenges];
+        
+        // Add user challenges that aren't already in the existing list
+        userChallenges.forEach((userChallenge: any) => {
+          const challengeText = typeof userChallenge === 'string' ? userChallenge : userChallenge.challenge;
+          const existingTexts = mergedChallenges.map(c => typeof c === 'string' ? c : c.challenge);
+          
+          if (challengeText && !existingTexts.includes(challengeText)) {
+            mergedChallenges.push(typeof userChallenge === 'string' ? { challenge: userChallenge, source: 'user' } : userChallenge);
+          }
+        });
+        
+        updateData.currentChallenges = mergedChallenges;
+        SharedAnalysisLogger.info(`Step 3 autosave: merged challenges`, { 
+          token: shareToken,
+          userChallengesCount: userChallenges.length,
+          existingChallengesCount: existingChallenges.length,
+          mergedChallengesCount: mergedChallenges.length
+        });
       } else if (stepNumber === 4) {
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
