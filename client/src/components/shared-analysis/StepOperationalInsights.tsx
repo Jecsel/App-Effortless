@@ -148,31 +148,41 @@ export function StepOperationalInsights({
           
           console.log('🔍 Loading saved challenges:', savedChallenges);
           
-          // Filter for user-added challenges only (including 'inferred' source)
+          // Extract ALL challenges (both user and AI-generated) that aren't from sales analysis
           const userChallenges = savedChallenges
             .filter((item: any) => {
-              const source = typeof item === 'object' ? item.source : 'user';
-              return source === 'user' || source === 'inferred';
+              if (typeof item === 'string') return true; // Legacy string format
+              if (typeof item === 'object' && item.challenge) {
+                const source = item.source;
+                // Include user, inferred, and any non-sales analysis challenges
+                return source === 'user' || source === 'inferred' || !source;
+              }
+              return false;
             })
             .map((item: any) => {
               const challenge = typeof item === 'string' ? item : item.challenge || '';
-              console.log('🔍 Processing saved challenge:', { item, challenge, source: typeof item === 'object' ? item.source : 'unknown' });
+              console.log('🔍 Processing saved challenge:', { 
+                item, 
+                challenge, 
+                source: typeof item === 'object' ? item.source : 'string-format' 
+              });
               return challenge;
             })
-            .filter(c => c.trim() !== '');
+            .filter((c: string) => c && c.trim() !== '');
           
-          console.log('🔍 Filtered user challenges:', userChallenges);
+          console.log('🔍 Filtered user challenges for display:', userChallenges);
           
-          if (userChallenges.length > 0) {
-            setCurrentChallenges(userChallenges);
-          }
+          // Always set the challenges, even if empty, to ensure state is updated
+          setCurrentChallenges(userChallenges);
         }
       } catch (error) {
         console.log('Could not load saved challenges:', error);
       }
     };
 
-    loadSavedChallenges();
+    // Add a small delay to ensure the component is fully mounted
+    const timer = setTimeout(loadSavedChallenges, 100);
+    return () => clearTimeout(timer);
   }, [shareToken]);
 
   // Apply AI suggestions when available
@@ -411,7 +421,7 @@ export function StepOperationalInsights({
                 }
 
                 {/* User-added challenges with edit capability */}
-                {currentChallenges.filter(c => !c.startsWith('REMOVE_')).map((challenge, index) => (
+                {currentChallenges.filter((c: string) => !c.startsWith('REMOVE_')).map((challenge, index) => (
                   <li key={`user-${index}`} className="flex items-start justify-between gap-2 group">
                     <div className="flex items-start gap-2 flex-1">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
