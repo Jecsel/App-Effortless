@@ -89,6 +89,35 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
 
+  // Auto-trigger Step 3 analysis when Step 2 completes and user navigates to Step 3
+  useEffect(() => {
+    const shouldTriggerStep3Analysis = 
+      workflowState?.currentStep === 3 && 
+      workflowState?.progress?.[1]?.isComplete && 
+      meetingId && 
+      isInitialized &&
+      !isAnalyzing && // Don't trigger if already analyzing
+      !workflowState?.progress?.[2]?.isComplete; // Don't trigger if Step 3 already complete
+
+    console.log('🔍 Step 3 auto-trigger check:', {
+      currentStep: workflowState?.currentStep,
+      step2Complete: workflowState?.progress?.[1]?.isComplete,
+      step3Complete: workflowState?.progress?.[2]?.isComplete,
+      meetingId,
+      isInitialized,
+      isAnalyzing,
+      shouldTrigger: shouldTriggerStep3Analysis
+    });
+
+    if (shouldTriggerStep3Analysis) {
+      console.log('🚀 Step 2 completed and user on Step 3 - auto-triggering enhanced operational insights analysis with sales data');
+      // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
+      setTimeout(() => {
+        analyzeStep(3);
+      }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
+    }
+  }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
     setCurrentStepData(data);

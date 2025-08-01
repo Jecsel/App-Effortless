@@ -153,48 +153,6 @@ export function StepOperationalInsights({
 
   // Auto-population with operational insights analysis
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
-  const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
-
-  // Check if business overview fields are populated (from Step 2)
-  const checkBusinessOverviewCompletion = async () => {
-    if (!shareToken || hasAutoTriggered) return;
-    
-    try {
-      const response = await fetch(`/api/shared-workflow/${shareToken}/step/2/data`, {
-        credentials: 'include'
-      });
-      
-      if (response.ok) {
-        const stepData = await response.json();
-        const businessData = stepData.data;
-        
-        // Check if business overview has key fields populated
-        const hasBusinessData = businessData?.industryType || 
-                               businessData?.businessDescription || 
-                               businessData?.website ||
-                               (businessData?.primaryClientTypes && businessData.primaryClientTypes.length > 0);
-        
-        if (hasBusinessData && !hasAutoTriggered) {
-          console.log('🚀 Auto-triggering operational insights analysis based on populated business overview');
-          setHasAutoTriggered(true);
-          
-          // Delay slightly to ensure step 3 is fully loaded
-          setTimeout(() => {
-            if (onAiAnalyze && !isLoading) {
-              onAiAnalyze();
-            }
-          }, 1000);
-        }
-      }
-    } catch (error) {
-      console.error('Error checking business overview completion:', error);
-    }
-  };
-
-  // Auto-trigger when component mounts and business overview is complete
-  useEffect(() => {
-    checkBusinessOverviewCompletion();
-  }, [shareToken, hasAutoTriggered, onAiAnalyze, isLoading]);
 
   useEffect(() => {
     if (meetingId && !operationalAnalysis) {
@@ -250,7 +208,7 @@ export function StepOperationalInsights({
 
   const onSubmit = () => {
     const completeData = {
-      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'user_input' as const })),
+      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
       busyImpact: {
         quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
         jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
