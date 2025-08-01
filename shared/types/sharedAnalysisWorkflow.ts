@@ -133,7 +133,17 @@ export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
 
 // Step 4: Role Objectives & Tasks
 export const roleObjectivesSchema = z.object({
-  coreObjectives: z.array(z.string()).optional(),
+  coreObjectives: z.array(z.union([
+    z.string(), // Support legacy string format
+    z.object({
+      objective: z.string(),
+      metric: z.string(),
+      timebound: z.string(),
+      dependencies: z.array(z.string()).optional(),
+      priority: z.enum(['high', 'medium', 'low']).optional(),
+      category: z.enum(['operational', 'technical', 'communication', 'growth', 'efficiency']).optional(),
+    })
+  ])).optional(),
   keyTasks: z.array(z.object({
     title: z.string(),
     description: z.string(),
@@ -143,6 +153,18 @@ export const roleObjectivesSchema = z.object({
 });
 
 export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
+
+// Enhanced objective structure for internal processing
+export interface EnhancedObjective {
+  objective: string;
+  metric: string;
+  timebound: string;
+  dependencies?: string[];
+  priority?: 'high' | 'medium' | 'low';
+  category?: 'operational' | 'technical' | 'communication' | 'growth' | 'efficiency';
+  source?: 'transcript' | 'sales-analysis' | 'industry-template' | 'ai-generated' | 'combined';
+  confidence?: number;
+}
 
 // Complete workflow data
 export const sharedAnalysisWorkflowSchema = z.object({

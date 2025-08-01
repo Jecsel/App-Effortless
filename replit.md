@@ -44,6 +44,7 @@ Preferred communication style: Simple, everyday language.
 - **UI Components**: Dashboard, Meeting Management, Analytics Views, Setup, Meeting Debug Center, and a comprehensive 3-phase smart form system for progressive analysis and industry adaptation.
 - **AI Analysis Features**: Confidence-based AI filtering and auto-filling, re-analysis functionality, JSON parsing recovery, and intelligent auto-population of fields with evidence tooltips. Enhanced 12-month goals analysis with transcript-based extraction prioritized over industry suggestions.
 - **Enhanced Operational Insights**: Two-tier goal system prioritizing transcript-based goals as primary source with industry-specific AI-generated suggestions as secondary. Includes confidence indicators and source attribution.
+- **Improved Core Role Objectives (Step 4)**: Enhanced objective generation using comprehensive context from all previous steps (personal profile, business core, operational insights). Features SMART objectives with measurable metrics, hidden timebound targets, and dependencies. Intelligent deduplication and prioritization based on challenges, industry context, and AI analysis.
 
 ### System Design Choices
 - **Progressive Enhancement**: Three-phase system (Foundation, Intelligence, Industry Adaptation) with dynamic field templates and adaptive UI themes.

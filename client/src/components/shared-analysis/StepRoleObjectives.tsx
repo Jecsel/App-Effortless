@@ -37,7 +37,7 @@ export function StepRoleObjectives({
   isLoading = false,
   aiSuggestions
 }: StepRoleObjectivesProps) {
-  const [coreObjectives, setCoreObjectives] = useState<string[]>(initialData?.coreObjectives || []);
+  const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
   const [keyTasks, setKeyTasks] = useState<Array<{
     title: string;
     description: string;
@@ -217,8 +217,14 @@ export function StepRoleObjectives({
   };
 
   const addObjective = (objective: string) => {
-    if (objective.trim() && !coreObjectives.includes(objective.trim())) {
-      setCoreObjectives([...coreObjectives, objective.trim()]);
+    if (objective.trim()) {
+      // Check if objective already exists (either as string or object)
+      const exists = coreObjectives.some(obj => 
+        typeof obj === 'string' ? obj === objective.trim() : obj.objective === objective.trim()
+      );
+      if (!exists) {
+        setCoreObjectives([...coreObjectives, objective.trim()]);
+      }
     }
   };
 
@@ -452,43 +458,46 @@ export function StepRoleObjectives({
                   obj.objective === objective
                 );
                 
+                // Check if this is an enhanced objective object or just a string
+                const isEnhancedFormat = typeof objective === 'object' && objective.objective;
+                const objectiveText = isEnhancedFormat ? objective.objective : objective;
+                const objectiveData = isEnhancedFormat ? objective : detailedObjective;
+                
                 return (
                   <div key={index} className="border rounded-lg bg-blue-50 border-blue-200">
                     <div className="flex items-start justify-between p-4">
                       <div className="flex items-start gap-3 flex-1">
                         <Target className="w-5 h-5 text-blue-600 mt-0.5" />
                         <div className="flex-1">
-                          <div className="text-sm font-medium text-blue-800 mb-2">{objective}</div>
+                          <div className="text-sm font-medium text-blue-800 mb-2">{objectiveText}</div>
                           
-                          {detailedObjective && (
+                          {objectiveData && (
                             <div className="space-y-2 text-xs">
-                              {detailedObjective.measurableMetric && (
+                              {(objectiveData.measurableMetric || objectiveData.metric) && (
                                 <div className="flex items-center gap-2">
                                   <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
-                                    Metric: {detailedObjective.measurableMetric}
+                                    Metric: {objectiveData.measurableMetric || objectiveData.metric}
                                   </Badge>
                                 </div>
                               )}
                               
-                              {detailedObjective.timeline && (
-                                <div className="flex items-center gap-2">
+                              {/* Hide timebound as per user request */}
+                              {objectiveData.timebound && (
+                                <div className="hidden">
                                   <Badge variant="outline" className="bg-purple-100 text-purple-700 border-purple-300">
                                     <Clock className="w-3 h-3 mr-1" />
-                                    {detailedObjective.timeline}
+                                    {objectiveData.timebound}
                                   </Badge>
                                 </div>
                               )}
                               
-                              {detailedObjective.dependencies && detailedObjective.dependencies.length > 0 && (
+                              {objectiveData.dependencies && objectiveData.dependencies.length > 0 && (
                                 <div className="text-gray-600">
                                   <div className="font-medium mb-1">Dependencies:</div>
                                   <ul className="list-disc list-inside space-y-0.5 ml-2">
-                                    {detailedObjective.dependencies.slice(0, 3).map((dep: string, i: number) => (
+                                    {objectiveData.dependencies.map((dep: string, i: number) => (
                                       <li key={i} className="text-xs">{dep}</li>
                                     ))}
-                                    {detailedObjective.dependencies.length > 3 && (
-                                      <li className="text-xs text-gray-500">+{detailedObjective.dependencies.length - 3} more...</li>
-                                    )}
                                   </ul>
                                 </div>
                               )}

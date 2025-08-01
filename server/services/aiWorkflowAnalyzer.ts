@@ -15,6 +15,7 @@ import {
   RoleObjectives 
 } from '../../shared/types/sharedAnalysisWorkflow';
 import { EnhancedRoleObjectivesService } from './enhancedRoleObjectivesService';
+import { ImprovedObjectivesService } from './improvedObjectivesService';
 
 interface TranscriptSegment {
   speaker: string;
@@ -254,31 +255,41 @@ export class AIWorkflowAnalyzer {
       });
 
       try {
-        // Use the enhanced service for comprehensive analysis
-        const enhancedResult = await EnhancedRoleObjectivesService.generateEnhancedObjectives(
+        // Use the improved objectives service for comprehensive analysis
+        const improvedResult = await ImprovedObjectivesService.generateImprovedObjectives(
           context.meetingTranscript,
-          allPreviousData?.salesAnalysis,
           allPreviousData?.personalProfile,
           allPreviousData?.businessCore,
           allPreviousData?.operationalInsights,
+          allPreviousData?.salesAnalysis,
           context.meetingId
         );
 
-        // Convert enhanced objectives to standard format
-        const coreObjectives = enhancedResult.objectives.map(obj => obj.objective);
-        const keyTasks = enhancedResult.objectives
+        // Convert to the enhanced format for UI display
+        const coreObjectives = improvedResult.objectives.map(obj => ({
+          objective: obj.objective,
+          metric: obj.metric,
+          timebound: obj.timebound,
+          dependencies: obj.dependencies || [],
+          priority: obj.priority || 'medium',
+          category: obj.category || 'operational'
+        }));
+
+        // Also create key tasks from objectives
+        const keyTasks = improvedResult.objectives
           .filter(obj => obj.category === 'operational' || obj.category === 'technical')
+          .slice(0, 3)
           .map((obj, index) => ({
-            title: `Task ${index + 1}: ${obj.objective.substring(0, 50)}...`,
-            description: obj.measurableMetric || 'Implementation and optimization task',
-            priority: obj.priority,
-            estimatedHours: obj.estimatedHours || 20
+            title: `Implement: ${obj.objective.substring(0, 50)}...`,
+            description: `${obj.metric}. Target: ${obj.timebound}`,
+            priority: obj.priority || 'medium',
+            estimatedHours: 20
           }));
 
-        SharedAnalysisLogger.aiAnalysis(4, Date.now(), enhancedResult.overallConfidence, {
+        SharedAnalysisLogger.aiAnalysis(4, Date.now(), improvedResult.confidence, {
           fieldsExtracted: 2,
-          totalObjectives: enhancedResult.objectives.length,
-          enhancedAnalysis: true
+          totalObjectives: improvedResult.objectives.length,
+          improvedAnalysis: true
         });
 
         return {
@@ -287,12 +298,12 @@ export class AIWorkflowAnalyzer {
             keyTasks
           },
           metadata: {
-            ...enhancedResult.analysisMetadata,
-            enhancedObjectives: enhancedResult.objectives,
-            source: 'Enhanced Multi-Source Analysis',
-            rawObjectives: enhancedResult.objectives // For UI display
+            ...improvedResult.metadata,
+            enhancedObjectives: improvedResult.objectives,
+            source: 'Improved Multi-Context Analysis',
+            rawObjectives: improvedResult.objectives // For UI display
           },
-          overallConfidence: enhancedResult.overallConfidence
+          overallConfidence: improvedResult.confidence
         };
       } catch (error) {
         SharedAnalysisLogger.error('Enhanced role objectives analysis failed, falling back to basic analysis', error);
