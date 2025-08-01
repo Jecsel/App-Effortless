@@ -211,9 +211,12 @@ export function StepOperationalInsights({
             setCurrentChallenges(initialChallenges);
           }
           
-          // Also load saved goals
+          // Also load saved goals - critical functionality for transcript-based goals
+          console.log('🔍 Step data received:', stepData);
+          console.log('🔍 Goals from step data:', stepData.goals12Months);
+          
           if (stepData.goals12Months?.transcriptGoals && Array.isArray(stepData.goals12Months.transcriptGoals)) {
-            console.log('🔍 Loading saved transcript goals from database:', stepData.goals12Months.transcriptGoals);
+            console.log('✅ Loading saved transcript goals from database:', stepData.goals12Months.transcriptGoals);
             setGoals12Months(stepData.goals12Months.transcriptGoals);
             // Mark that we have loaded goals from database to prevent overrides
             setOperationalAnalysis({ 
@@ -222,6 +225,7 @@ export function StepOperationalInsights({
               confidence: 0.85,
               source: 'Database (transcript-based)'
             });
+            console.log('✅ Goals state updated with transcript goals');
           } else if (Array.isArray(stepData.goals12Months)) {
             // Handle legacy array format
             console.log('🔍 Loading goals from legacy array format:', stepData.goals12Months);
@@ -233,7 +237,7 @@ export function StepOperationalInsights({
             setGoals12Months(initialData.goals12Months);
             setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else {
-            console.log('🔍 No saved goals found - will fetch AI suggestions');
+            console.log('❌ No saved goals found - will fetch AI suggestions');
             setOperationalAnalysis({ hasLoadedFromDatabase: false });
           }
         }
@@ -257,9 +261,16 @@ export function StepOperationalInsights({
     return () => clearTimeout(timer);
   }, [shareToken, initialData?.currentChallenges]);
 
-  // Apply AI suggestions when available
+  // Apply AI suggestions when available - but only if we haven't loaded from database
   useEffect(() => {
-    if (aiSuggestions) {
+    console.log('🔍 AI suggestions effect triggered:', {
+      hasAiSuggestions: !!aiSuggestions,
+      hasLoadedFromDatabase: operationalAnalysis?.hasLoadedFromDatabase,
+      currentGoalsCount: goals12Months.length,
+      operationalAnalysis
+    });
+    
+    if (aiSuggestions && !operationalAnalysis?.hasLoadedFromDatabase) {
       if (aiSuggestions.currentChallenges) {
         const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
           ? aiSuggestions.currentChallenges.map((item: any) => 
@@ -269,15 +280,15 @@ export function StepOperationalInsights({
         setCurrentChallenges(prev => [...prev, ...challengeStrings.filter(c => !prev.includes(c))]);
       }
       if (aiSuggestions.goals12Months && goals12Months.length === 0) {
-        // Only apply AI suggestions if we don't already have saved goals
-        console.log('🔍 Applying AI goal suggestions (no saved goals found)');
+        // Only apply AI suggestions if we don't already have saved goals and haven't loaded from database
+        console.log('🔍 Applying AI goal suggestions (no saved goals and no database load)');
         if (Array.isArray(aiSuggestions.goals12Months)) {
           setGoals12Months(aiSuggestions.goals12Months);
         } else if (typeof aiSuggestions.goals12Months === 'object' && aiSuggestions.goals12Months.transcriptGoals) {
           setGoals12Months(aiSuggestions.goals12Months.transcriptGoals);
         }
       } else if (aiSuggestions.goals12Months && goals12Months.length > 0) {
-        console.log('🔍 Skipping AI goal suggestions - already have saved goals:', goals12Months.length);
+        console.log('🔍 Skipping AI goal suggestions - already have goals:', goals12Months.length);
       }
       if (aiSuggestions.busyImpact) {
         const busyImpactUpdate = {
@@ -299,6 +310,8 @@ export function StepOperationalInsights({
       if (aiSuggestions.teamStructure) {
         setTeamStructure(prev => ({ ...prev, ...aiSuggestions.teamStructure }));
       }
+    } else if (operationalAnalysis?.hasLoadedFromDatabase) {
+      console.log('🔍 Skipping AI suggestions - data already loaded from database');
     }
   }, [aiSuggestions, goals12Months]);
 
