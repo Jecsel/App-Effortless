@@ -630,13 +630,6 @@ export function StepOperationalInsights({
                 ))}
               </div>
               
-              {/* Show when transcript goals are loaded but hidden message for debugging */}
-              {goals12Months.length > 0 && operationalAnalysis?.source && (
-                <div className="text-xs text-green-600 bg-green-50 p-2 rounded border-l-2 border-green-400">
-                  ✓ Showing {goals12Months.length} goals from {operationalAnalysis.source}
-                </div>
-              )}
-              
               {/* AI-Generated Industry-specific goal suggestions */}
               {industryGoalSuggestions.length > 0 && (
                 <div className="mt-4 p-4 bg-blue-50 rounded-lg">
