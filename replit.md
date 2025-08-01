@@ -2,9 +2,25 @@
 
 ## Overview
 
-This is a full-stack Zoom sales call analytics application built with React, Express, and TypeScript. The application integrates with Zoom's API to fetch meeting recordings and transcripts, then performs AI-powered analysis to extract sales insights like talk time ratios, sentiment analysis, keywords, and action items.
+This is a comprehensive AI-powered business intelligence platform built with React, Express, and TypeScript. The application transforms professional communication through intelligent workflow management and adaptive analysis technologies, integrating with Zoom's API to fetch meeting recordings and transcripts, then performing advanced AI-powered analysis.
 
-The core purpose is to provide advanced AI analysis of sales calls, converting raw transcripts into structured, actionable insights for challenges, goals, team structure, and impact analysis. This includes sophisticated AI prompts using Anthropic Claude with multi-source intelligence (Sales Analysis Modal + transcript + industry benchmarks) and a comprehensive UI for interaction. The project aims to deliver precise operational insights and enhance user experience through advanced AI integration.
+The core purpose is to provide sophisticated 6-step shared analysis workflow that converts raw meeting transcripts into structured, actionable business insights including personal profiles, business intelligence, operational insights, and role objectives. This includes advanced AI prompts using Anthropic Claude Sonnet 4.0 with multi-context intelligence and a comprehensive UI for progressive analysis. The project delivers precise operational insights through a Material Design-inspired interface with confidence-based AI indicators and real-time monitoring capabilities.
+
+## Recent Major Updates (August 2025)
+
+### ✅ **Work Hours Feature Complete**
+- Added "Talent's Work Hours" field to Step 4 (Role Objectives) with timezone selector
+- Created WorkHoursAnalysisService for AI-powered work schedule extraction from transcripts
+- Updated database schema with talent_work_hours and talent_work_timezone columns
+- Integrated work hours analysis into main and fallback AI analysis methods
+- Field auto-populates with blue brain icon when AI detects work hours in transcripts
+
+### ✅ **Production Deployment Ready**
+- Comprehensive production features summary completed
+- All deployment issues resolved (WebSocket, CORS, environment detection)
+- Zero-configuration deployment with automatic production environment detection
+- Enterprise-grade security, monitoring, and error handling implemented
+- Health check endpoints and real-time monitoring dashboard active
 
 ## User Preferences
 
