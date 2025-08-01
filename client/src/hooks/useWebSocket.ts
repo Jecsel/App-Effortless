@@ -56,8 +56,8 @@ export function useWebSocket(
     const wsUrl = config.getWebSocketUrl(url.startsWith('/') ? url : `/${url}`);
     
     // Skip WebSocket connection attempts if not supported or in environments where it's expected to fail
-    if (!wsUrl || wsUrl.includes('undefined')) {
-      console.log('WebSocket URL invalid, skipping connection');
+    if (!wsUrl || wsUrl.includes('undefined') || wsUrl.includes('analysis')) {
+      console.log('WebSocket connection disabled for:', url);
       setConnectionState('disconnected');
       return;
     }
