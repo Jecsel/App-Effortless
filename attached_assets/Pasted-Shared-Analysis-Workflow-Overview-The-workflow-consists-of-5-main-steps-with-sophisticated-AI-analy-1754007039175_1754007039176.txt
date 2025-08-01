@@ -1,0 +1,303 @@
+Shared Analysis Workflow Overview
+The workflow consists of 5 main steps with sophisticated AI analysis at each stage:
+
+Step 1: Personal Profile
+Fields analyzed:
+
+Full Name, Email, Mobile, Birthday
+Passions (AI-extracted with source quotes)
+Personality traits
+Tech comfort level (beginner/intermediate/advanced/expert)
+Free time activities
+Current reading interests
+AI Analysis Trigger:
+
+Manual: User clicks "AI Generate" button
+Automatic: Background analysis when step loads
+Analysis Services Used:
+
+PassionAnalysisService - Extracts passions with supporting quotes
+PersonalityAnalysisService - Analyzes personality traits
+TechComfortAnalysisService - Determines technical skill level
+FreeTimeAnalysisService - Identifies hobbies and activities
+CurrentReadingAnalysisService - Finds reading preferences
+Step 2: Business Core
+Fields analyzed:
+
+Website URL
+Social media pages
+Industry type
+Business description
+Primary client types
+Core company values
+Business running length
+Current software tools
+AI Analysis Trigger:
+
+Uses BusinessOverviewOrchestrator for multi-source analysis
+Combines: GHL CRM data + Website scraping + Social media + Transcript analysis
+Automatic background processing when Step 1 completes
+Multi-Source Intelligence:
+
+GoHighLevel CRM contact data
+Website content scraping and analysis
+Social media profile analysis
+Meeting transcript extraction
+Step 3: Operational Insights
+Fields analyzed:
+
+Current challenges
+12-month goals
+Time allocation data
+Team structure information
+Business impact when busy
+AI Analysis Trigger:
+
+Builds on previous steps' data
+Contextual analysis using personal profile + business core information
+Step 4: Role Objectives (Enhanced)
+Fields analyzed:
+
+Core role objectives
+Key tasks and responsibilities
+Enhanced AI Analysis:
+This is where the sophisticated Enhanced Role Objectives Service comes in:
+
+Analysis Sources:
+
+Sales Analysis Data - Existing detailed SMART objectives with metrics, timelines, dependencies
+Previous Step Data - Personal profile, business core, operational insights
+Industry Best Practices - Virtual assistant benchmarks and standards
+Enhanced Objectives Format:
+Each objective includes:
+
+SMART criteria compliance
+Measurable metrics
+Specific timelines
+Dependencies list
+Priority levels
+Confidence scores
+Supporting evidence quotes
+Step 5: Final Review
+Comprehensive summary of all data
+Workflow completion and submission
+
+Complete Shared Analysis Workflow Explanation
+Step-by-Step Process Overview
+Step 1: Personal Profile
+When AI Analysis Triggers:
+
+Manual: User clicks "AI Generate" button
+Automatic: Background analysis when step loads (if enabled)
+AI Analysis Services & Prompts:
+
+1. Passions Analysis (PassionAnalysisService)
+
+PROMPT: "You are an expert at analyzing business conversations to extract personal passions and interests. Analyze this TradieVA strategy session transcript to identify the customer's passions, interests, hobbies, and what drives them personally.
+ANALYSIS REQUIREMENTS:
+1. Extract genuine passions and interests mentioned directly or implied
+2. Look for statements about:
+   - What they love doing outside of work
+   - Hobbies and personal interests
+   - What motivates them personally
+   - Family activities they enjoy
+   - Sports, creative pursuits, learning interests
+   - What they're passionate about in business (beyond just profit)
+   - Personal values and what matters to them
+3. Identify specific quotes that support your analysis
+4. Provide confidence scores for each finding
+5. Focus on personal/human elements, not just business interests
+Return JSON with: passions, confidence, sourceQuotes, summary"
+2. Personality Analysis (PersonalityAnalysisService)
+
+PROMPT: "You are an expert personality and communication style analyst. Analyze this sales call transcript to extract personality traits and communication patterns.
+ANALYSIS REQUIREMENTS:
+1. Identify personality characteristics and communication style
+2. Focus on traits like: introvert/extrovert, detail-oriented/big picture, direct/diplomatic, technical/non-technical, formal/casual
+3. Look for communication preferences: email vs phone, quick decisions vs deliberation, likes structure vs flexibility
+4. Extract 2-3 specific supporting quotes that demonstrate these traits
+ANALYSIS FOCUS:
+- Communication patterns (direct, indirect, technical, casual)
+- Decision-making style (quick, deliberative, collaborative)
+- Personality traits (analytical, relationship-focused, detail-oriented)
+- Work style preferences (structured, flexible, independent)
+- Interaction preferences (formal, casual, technical discussion)
+Return JSON with: personality, confidence, sourceQuotes, summary"
+3. Tech Comfort Analysis (TechComfortAnalysisService)
+
+Analyzes mentions of software, tools, technical processes
+Determines: beginner/intermediate/advanced/expert level
+4. Free Time & Reading Analysis
+
+Extracts hobbies, interests, current reading materials
+Builds personal connection opportunities
+Step 2: Business Core
+When AI Analysis Triggers:
+
+Automatic: Triggered when Step 1 completes
+Uses BusinessOverviewOrchestrator for multi-source analysis
+Multi-Source Analysis Process:
+
+1. GHL Contact Data Extraction
+
+Pulls website, company name, custom fields from CRM
+2. Meeting Transcript Analysis
+
+PROMPT: "Analyze this sales call transcript and extract the following business information:
+Extract and return ONLY a JSON object with these fields:
+{
+  "industryType": "Specific industry (e.g., 'Plumbing Services', 'Electrical Services', 'Construction', 'Marketing Agency')",
+  "businessDescription": "Brief description of what the business does (2-3 sentences max)",
+  "businessRunningLength": "How long the business has been operating (e.g., '5 years', '10+ years', 'Started in 2019')",
+  "confidence": 0.8
+}
+Focus on explicit mentions in the conversation. For businessRunningLength, look for phrases like:
+- "been in business for X years"
+- "started the company in"
+- "we've been doing this for"
+- "X years of experience"
+Be conservative with confidence scoring (0.0-1.0). Only use high confidence (>0.7) if explicitly mentioned."
+3. Website Content Analysis (WebsiteAnalysisService)
+
+Scrapes and analyzes website content
+Extracts services, company description, values
+4. Social Media Discovery (SocialMediaDiscoveryService)
+
+Finds Facebook, LinkedIn, Instagram profiles
+Analyzes social presence and content
+5. Enhanced Array Fields Analysis (EnhancedBusinessAnalysisService)
+
+Client types, company values, software tools
+Industry-specific analysis
+Step 3: Operational Insights
+When AI Analysis Triggers:
+
+Manual: User clicks "AI Generate"
+Context-Aware: Uses data from Steps 1 & 2 for enhanced analysis
+Analysis Areas:
+
+Current business challenges
+12-month goals and objectives
+Time allocation patterns
+Team structure analysis
+Business impact when busy
+Step 4: Role Objectives (ENHANCED)
+When AI Analysis Triggers:
+
+Manual: User clicks "AI Generate"
+Multi-Source Intelligence: This is the sophisticated enhanced system
+Enhanced Role Objectives Service Process:
+
+1. Extract Sales Analysis Objectives
+
+Pulls existing SMART objectives from sales analysis
+High confidence (0.95) with detailed metrics, timelines, dependencies
+2. Industry Template Matching
+
+// Example Water Treatment Industry Template:
+{
+  industryName: 'Water Treatment & Infrastructure',
+  commonObjectives: [
+    {
+      objective: 'Streamline estimating process to reduce response time by 60%',
+      priority: 'high',
+      category: 'operational',
+      estimatedHours: 20,
+      dependencies: ['Access to pricing database', 'Estimating software training']
+    },
+    {
+      objective: 'Implement predictive maintenance scheduling system',
+      priority: 'medium',
+      category: 'technical',
+      estimatedHours: 15,
+      dependencies: ['Equipment monitoring access', 'Maintenance history data']
+    }
+  ]
+}
+3. AI-Generated Complementary Objectives
+
+COMPREHENSIVE PROMPT: "# Virtual Assistant Role Objectives Analysis
+## Context Information
+**Business Type**: ${businessCore?.industryType || 'General Business'}
+**Business Description**: ${businessCore?.businessDescription || 'Not specified'}
+**Team Structure**: ${operationalInsights?.teamStructure?.totalEmployees || 'Unknown'} employees
+**Current Challenges**: ${operationalInsights?.currentChallenges?.map((c: any) => c.challenge).join(', ') || 'Not specified'}
+**Personal Profile**: ${personalProfile?.techComfortLevel || 'Unknown'} tech comfort level
+## Existing Objectives Analysis
+**From Sales Analysis** (${salesObjectives.length} objectives):
+${salesObjectives.map(obj => `- ${obj.objective} (Metric: ${obj.measurableMetric || 'TBD'}, Timeline: ${obj.timeline || 'TBD'})`).join('\n')}
+**From Industry Templates** (${industryObjectives.length} objectives):
+${industryObjectives.map(obj => `- ${obj.objective} (Priority: ${obj.priority}, Category: ${obj.category})`).join('\n')}
+## Meeting Transcript Analysis
+Based on this sales conversation transcript, identify additional specific role objectives:
+## Analysis Requirements
+Generate 3-5 additional SMART objectives that:
+1. **Fill gaps** not covered by existing sales analysis or industry templates
+2. **Address specific pain points** mentioned in the transcript
+3. **Leverage the VA's skills** based on personal profile and tech comfort
+4. **Consider business context** including team size, challenges, and industry
+5. **Are realistic and achievable** within 90 days
+## Response Format
+Return ONLY a JSON array with this exact structure:
+[
+  {
+    "objective": "Specific, actionable objective statement",
+    "measurableMetric": "Quantifiable success metric (e.g., '80% reduction in time', '95% accuracy rate')",
+    "timeline": "Realistic timeframe (e.g., 'Within 60 days', 'By end of Q2')",
+    "dependencies": ["Specific requirement 1", "Specific requirement 2"],
+    "priority": "high|medium|low",
+    "category": "operational|technical|communication|growth|efficiency",
+    "estimatedHours": 25,
+    "successCriteria": ["Measurable success indicator 1", "Measurable success indicator 2"],
+    "riskFactors": ["Potential obstacle 1", "Potential obstacle 2"],
+    "confidence": 0.85,
+    "evidence": [
+      {
+        "quote": "Relevant transcript quote that supports this objective",
+        "speaker": "Speaker name",
+        "context": "Why this quote is relevant"
+      }
+    ]
+  }
+]
+Focus on objectives that would have the highest impact on business efficiency and complement the existing objectives."
+4. Objective Merging & Prioritization
+
+Removes duplicates
+Sorts by priority (high/medium/low) and confidence
+Limits to top 8 objectives
+5. Enhanced Metadata Generation
+
+Creates detailed objective cards with:
+SMART criteria compliance
+Measurable metrics
+Specific timelines
+Dependencies lists
+Priority levels
+Confidence scores
+Supporting evidence quotes
+Step 5: Final Review
+When AI Analysis Triggers:
+
+Comprehensive Summary: Consolidates all previous steps
+Validation: Ensures data completeness
+Export Preparation: Formats for final submission
+Data Flow & Storage
+Database Storage Points:
+
+Step completion → stepCompletionStatus field
+AI analysis results → aiConfidenceScores field
+Enhanced metadata → Stored with analysis results
+Auto-save → All form data continuously saved
+WebSocket Updates:
+
+Real-time progress indicators
+AI analysis status updates
+Step completion notifications
+Enhanced Objectives Display:
+
+Detailed cards with metrics, timelines, dependencies
+Confidence indicators
+Evidence tooltips
+Priority badges
+Source attribution (Sales Analysis, Industry Template, AI-Generated)
