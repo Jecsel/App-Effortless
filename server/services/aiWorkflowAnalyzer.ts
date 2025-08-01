@@ -139,7 +139,8 @@ export class AIWorkflowAnalyzer {
   // Step 3: Operational Insights AI Analysis
   static async analyzeOperationalInsights(
     context: AIAnalysisContext,
-    previousData?: { personalProfile?: Partial<PersonalProfile>, businessCore?: Partial<BusinessCore> }
+    previousData?: { personalProfile?: Partial<PersonalProfile>, businessCore?: Partial<BusinessCore> },
+    salesAnalysisData?: any
   ): Promise<{
     data: Partial<OperationalInsights>;
     metadata?: any;
@@ -150,23 +151,82 @@ export class AIWorkflowAnalyzer {
     }
 
     return PerformanceMonitor.measure('ai_operational_insights_analysis', async () => {
-      SharedAnalysisLogger.info('Starting operational insights AI analysis', { 
+      SharedAnalysisLogger.info('Starting enhanced operational insights AI analysis', { 
         hasPreviousData: !!previousData,
-        transcriptLength: context.meetingTranscript.length 
+        hasSalesAnalysis: !!salesAnalysisData,
+        transcriptLength: context.meetingTranscript.length,
+        salesChallengesCount: salesAnalysisData?.currentChallenges?.length || 0
       });
 
-      const prompt = this.buildOperationalInsightsPrompt(context, previousData);
+      const enhancedPreviousData = {
+        ...previousData,
+        salesAnalysis: salesAnalysisData
+      };
+
+      const prompt = this.buildOperationalInsightsPrompt(context, enhancedPreviousData);
       const analysis = await this.extractOperationalInsightsFromTranscript(context.meetingTranscript, prompt);
       
+      // Enhance the current challenges with Sales Analysis data if available
+      if (salesAnalysisData?.currentChallenges && Array.isArray(salesAnalysisData.currentChallenges)) {
+        const salesChallenges = salesAnalysisData.currentChallenges.map((challenge: string, index: number) => ({
+          challenge: challenge,
+          impact: "high",
+          urgency: "immediate",
+          category: this.categorizeChallengeFromText(challenge),
+          source: "sales_analysis"
+        }));
+
+        // Ensure we include ALL sales analysis challenges
+        const existingChallenges = analysis.data.currentChallenges || [];
+        const combinedChallenges = [...salesChallenges, ...existingChallenges];
+        
+        analysis.data.currentChallenges = combinedChallenges;
+        
+        SharedAnalysisLogger.info('Enhanced current challenges with sales analysis data', {
+          salesChallengesAdded: salesChallenges.length,
+          totalChallenges: combinedChallenges.length
+        });
+      }
+      
       SharedAnalysisLogger.aiAnalysis(3, Date.now(), analysis.overallConfidence, {
-        fieldsExtracted: Object.keys(analysis.data).length
+        fieldsExtracted: Object.keys(analysis.data).length,
+        enhancedWithSalesAnalysis: !!salesAnalysisData,
+        totalChallenges: analysis.data.currentChallenges?.length || 0
       });
 
       return {
         data: analysis.data,
+        metadata: {
+          ...analysis.metadata,
+          salesAnalysisIntegrated: !!salesAnalysisData,
+          salesChallengesIncluded: salesAnalysisData?.currentChallenges?.length || 0
+        },
         overallConfidence: analysis.overallConfidence
       };
     });
+  }
+
+  // Helper method to categorize challenges based on content
+  private static categorizeChallengeFromText(challengeText: string): string {
+    const lowerText = challengeText.toLowerCase();
+    
+    if (lowerText.includes('time') || lowerText.includes('pricing') || lowerText.includes('estimating') || lowerText.includes('administrative')) {
+      return 'operational';
+    }
+    if (lowerText.includes('technology') || lowerText.includes('software') || lowerText.includes('digital') || lowerText.includes('system')) {
+      return 'technology';
+    }
+    if (lowerText.includes('customer') || lowerText.includes('client') || lowerText.includes('communication')) {
+      return 'customer';
+    }
+    if (lowerText.includes('growth') || lowerText.includes('expansion') || lowerText.includes('market')) {
+      return 'growth';
+    }
+    if (lowerText.includes('cost') || lowerText.includes('financial') || lowerText.includes('budget') || lowerText.includes('revenue')) {
+      return 'financial';
+    }
+    
+    return 'operational'; // Default category
   }
 
   // Step 4: Enhanced Role Objectives AI Analysis

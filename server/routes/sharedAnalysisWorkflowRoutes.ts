@@ -340,17 +340,39 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           website: submission[0].website || undefined,
           industryType: submission[0].industryType || undefined,
           businessDescription: submission[0].businessDescription || undefined,
-        },
-        salesAnalysis: salesAnalysisData
-      } : { salesAnalysis: salesAnalysisData };
-      analysisResult = await AIWorkflowAnalyzer.analyzeOperationalInsights(context, previousData);
+        }
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeOperationalInsights(context, previousData, salesAnalysisData);
     } else if (step === 4) {
+      // Fetch Sales Analysis data for the meeting (for step 4)
+      let salesAnalysisData;
+      try {
+        const salesAnalysisRecords = await db
+          .select()
+          .from(salesAnalyses)
+          .where(eq(salesAnalyses.meetingId, meeting[0].id))
+          .limit(1);
+        
+        if (salesAnalysisRecords.length > 0) {
+          const record = salesAnalysisRecords[0];
+          salesAnalysisData = {
+            currentChallenges: record.currentChallenges?.challenges || [],
+            companyValues: record.companyValues?.values || [],
+            roleSpecifications: record.roleSpecifications || {},
+            jobDescription: record.jobDescription || {},
+            talentProfile: record.talentProfile || {}
+          };
+        }
+      } catch (error) {
+        console.warn('Could not fetch Sales Analysis data for step 4:', error);
+      }
+
       const allPreviousData = submission.length > 0 ? {
         personalProfile: {
           fullName: submission[0].fullName || undefined,
           passions: submission[0].passions || undefined,
           personality: submission[0].personality || undefined,
-          techComfortLevel: submission[0].techComfortLevel || undefined,
+          techComfortLevel: (submission[0].techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert") || undefined,
         },
         businessCore: {
           industryType: submission[0].industryType || undefined,
@@ -361,7 +383,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           currentSoftwareTools: submission[0].currentSoftwareTools || undefined,
         },
         operationalInsights: {
-          currentChallenges: submission[0].currentChallenges || undefined,
+          currentChallenges: (submission[0].currentChallenges as any) || undefined,
           goals12Months: submission[0].goals12Months || undefined,
           timeAllocation: submission[0].timeAllocationData || undefined,
           teamStructure: submission[0].teamStructureData || undefined,
@@ -405,8 +427,8 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              coreObjectives: analysisResult.data.coreObjectives,
-              keyTasks: analysisResult.data.keyTasks,
+              coreObjectives: (analysisResult.data as any).coreObjectives,
+              keyTasks: (analysisResult.data as any).keyTasks,
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
             })
