@@ -213,23 +213,23 @@ export function StepOperationalInsights({
           
           // Also load saved goals - critical functionality for transcript-based goals
           console.log('🔍 Step data received:', stepData);
-          console.log('🔍 Goals from step data:', stepData.goals12Months);
+          console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
           
-          if (stepData.goals12Months?.transcriptGoals && Array.isArray(stepData.goals12Months.transcriptGoals)) {
-            console.log('✅ Loading saved transcript goals from database:', stepData.goals12Months.transcriptGoals);
-            setGoals12Months(stepData.goals12Months.transcriptGoals);
+          if (stepData.stepData?.goals12Months?.transcriptGoals && Array.isArray(stepData.stepData.goals12Months.transcriptGoals)) {
+            console.log('✅ Loading saved transcript goals from database:', stepData.stepData.goals12Months.transcriptGoals);
+            setGoals12Months(stepData.stepData.goals12Months.transcriptGoals);
             // Mark that we have loaded goals from database to prevent overrides
             setOperationalAnalysis({ 
               hasLoadedFromDatabase: true,
-              goals12Months: stepData.goals12Months,
+              goals12Months: stepData.stepData.goals12Months,
               confidence: 0.85,
               source: 'Database (transcript-based)'
             });
-            console.log('✅ Goals state updated with transcript goals');
-          } else if (Array.isArray(stepData.goals12Months)) {
+            console.log('✅ Goals state updated with transcript goals:', stepData.stepData.goals12Months.transcriptGoals);
+          } else if (Array.isArray(stepData.stepData?.goals12Months)) {
             // Handle legacy array format
-            console.log('🔍 Loading goals from legacy array format:', stepData.goals12Months);
-            setGoals12Months(stepData.goals12Months);
+            console.log('🔍 Loading goals from legacy array format:', stepData.stepData.goals12Months);
+            setGoals12Months(stepData.stepData.goals12Months);
             setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else if (Array.isArray(initialData?.goals12Months)) {
             // Fallback to initialData for goals
