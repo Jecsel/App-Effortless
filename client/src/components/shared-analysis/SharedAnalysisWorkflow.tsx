@@ -26,6 +26,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     3: 'idle', 
     4: 'idle'
   });
+
+  // Debug logging for analysis statuses
+  console.log('🔍 Current analysis statuses:', analysisStatuses);
   
   // Debug logging
   console.log('🔍 SharedAnalysisWorkflow rendering with:', { shareToken, meetingId });
@@ -77,14 +80,23 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData]);
 
+  // Check if Step 2 is already complete and set status accordingly
+  useEffect(() => {
+    if (workflowState?.progress?.[1]?.isComplete) {
+      setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
+    }
+  }, [workflowState?.progress?.[1]?.isComplete]);
+
   // Background processing: Auto-trigger Step 2 analysis when Step 1 completes
   useEffect(() => {
     const shouldTriggerStep2Analysis = 
       workflowState?.currentStep === 1 && 
       workflowState?.progress?.[0]?.isComplete && 
+      !workflowState?.progress?.[1]?.isComplete && // Only if Step 2 not already complete
       meetingId && 
       isInitialized &&
-      !isAnalyzing; // Don't trigger if already analyzing
+      !isAnalyzing && // Don't trigger if already analyzing
+      analysisStatuses[2] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep2Analysis) {
       console.log('🔥 Step 1 completed - triggering background Step 2 analysis');
@@ -100,22 +112,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }
       }, 1000); // Small delay to ensure Step 1 completion is fully processed
     }
-  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+
+  // Check if Step 3 is already complete and set status accordingly
+  useEffect(() => {
+    if (workflowState?.progress?.[2]?.isComplete) {
+      setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
+    }
+  }, [workflowState?.progress?.[2]?.isComplete]);
 
   // Auto-trigger Step 3 analysis when Step 2 completes and user navigates to Step 3
   useEffect(() => {
     const shouldTriggerStep3Analysis = 
       workflowState?.currentStep === 3 && 
       workflowState?.progress?.[1]?.isComplete && 
+      !workflowState?.progress?.[2]?.isComplete && // Only if Step 3 not already complete
       meetingId && 
       isInitialized &&
       !isAnalyzing && // Don't trigger if already analyzing
-      !workflowState?.progress?.[2]?.isComplete; // Don't trigger if Step 3 already complete
+      analysisStatuses[3] === 'idle'; // Only if not already triggered
 
     console.log('🔍 Step 3 auto-trigger check:', {
       currentStep: workflowState?.currentStep,
       step2Complete: workflowState?.progress?.[1]?.isComplete,
       step3Complete: workflowState?.progress?.[2]?.isComplete,
+      analysisStatus: analysisStatuses[3],
       meetingId,
       isInitialized,
       isAnalyzing,
@@ -141,17 +162,25 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }
       }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
     }
-  }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+  }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+
+  // Check if Step 4 is already complete and set status accordingly
+  useEffect(() => {
+    if (workflowState?.progress?.[3]?.isComplete) {
+      setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+    }
+  }, [workflowState?.progress?.[3]?.isComplete]);
 
   // Auto-trigger Step 4 analysis when Step 3 completes and user navigates to Step 4
   useEffect(() => {
     const shouldTriggerStep4Analysis = 
       workflowState?.currentStep === 4 && 
       workflowState?.progress?.[2]?.isComplete && 
+      !workflowState?.progress?.[3]?.isComplete && // Only if Step 4 not already complete
       meetingId && 
       isInitialized &&
       !isAnalyzing && // Don't trigger if already analyzing
-      !workflowState?.progress?.[3]?.isComplete; // Don't trigger if Step 4 already complete
+      analysisStatuses[4] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep4Analysis) {
       console.log('🚀 Step 3 completed and user on Step 4 - auto-triggering role objectives analysis');
@@ -167,7 +196,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }
       }, 1500);
     }
-  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep]);
+  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {

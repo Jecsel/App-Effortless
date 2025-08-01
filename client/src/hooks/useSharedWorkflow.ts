@@ -232,8 +232,13 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   }, [workflowState, goToStep]);
 
   // AI analysis helpers
-  const analyzeStep = useCallback((stepNumber: number) => {
-    aiAnalysisMutation.mutate(stepNumber);
+  const analyzeStep = useCallback(async (stepNumber: number) => {
+    return new Promise<void>((resolve, reject) => {
+      aiAnalysisMutation.mutate(stepNumber, {
+        onSuccess: () => resolve(),
+        onError: (error) => reject(error)
+      });
+    });
   }, [aiAnalysisMutation]);
 
   // Auto-initialize on mount
