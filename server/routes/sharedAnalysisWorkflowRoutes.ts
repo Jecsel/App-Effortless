@@ -1,7 +1,7 @@
 // API routes for the new 5-step shared analysis workflow
 import { Router } from 'express';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { db } from '../db';
 import { 
   sharedAnalysisWorkflowSubmissions, 
@@ -13,8 +13,11 @@ import {
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
 import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
+import { improvedObjectivesService } from '../services/improvedObjectivesService';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+
+const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
   personalProfileSchema,
   businessCoreSchema,
@@ -967,14 +970,15 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       });
     }
 
-    const tempToken = `meeting_${meetingId}_temp`;
-
-    // Try to find existing submission
+    // First try to find submission by meeting ID
     let submission = await db
       .select()
       .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, tempToken))
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+      .orderBy(desc(sharedAnalysisWorkflowSubmissions.lastModifiedAt))
       .limit(1);
+      
+    const tempToken = submission.length > 0 ? submission[0].shareToken : `meeting_${meetingId}_temp`;
 
     // If no submission exists, create one with AI analysis
     if (submission.length === 0) {
@@ -1028,7 +1032,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               confidenceThreshold: 0.5
             };
 
-            const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+            const aiResult = await aiWorkflowAnalyzer.analyzePersonalProfile(context);
             
             const perfTime = PerformanceMonitor.end('ai_personal_profile_analysis');
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
@@ -1094,9 +1098,19 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         // Convert enhanced objectives to simple core objectives format
         const simplifiedObjectives = aiScores.enhancedObjectives.map((obj: any) => obj.objective);
         
+        // Generate key tasks from dependencies
+        const enhancedTasks = aiScores.enhancedObjectives.flatMap((obj: any) => 
+          obj.dependencies?.map((dep: string) => ({
+            title: dep,
+            description: `Supporting task for: ${obj.objective}`,
+            priority: obj.priority || 'medium',
+            estimatedHours: 10
+          })) || []
+        ).slice(0, 5);
+        
         stepData = {
           coreObjectives: simplifiedObjectives,
-          keyTasks: data.keyTasks || []
+          keyTasks: enhancedTasks.length > 0 ? enhancedTasks : data.keyTasks || []
         };
         
         // Include enhanced metadata
@@ -1109,10 +1123,127 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
           enhancedObjectives: aiScores.enhancedObjectives
         };
       } else {
-        stepData = {
-          coreObjectives: data.coreObjectives || [],
-          keyTasks: data.keyTasks || []
-        };
+        // No enhanced objectives yet - trigger AI analysis automatically
+        try {
+          const meeting = await db
+            .select()
+            .from(meetings)
+            .where(eq(meetings.id, meetingId))
+            .limit(1);
+
+          const transcript = await db
+            .select()
+            .from(transcripts)
+            .where(eq(transcripts.meetingId, meetingId))
+            .limit(1);
+
+          if (meeting.length > 0 && transcript.length > 0 && data.id) {
+            // Check if we have data from previous steps
+            const hasStep1Data = data.passions || data.personality;
+            const hasStep2Data = data.website || data.industryType;
+            const hasStep3Data = data.currentChallenges || data.goals12Months;
+            
+            if (hasStep1Data && hasStep2Data && hasStep3Data) {
+              // Trigger AI analysis for improved objectives
+              PerformanceMonitor.start('ai_improved_objectives_analysis');
+              
+              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
+                transcript: transcript[0].rawText,
+                personalProfile: {
+                  personality: data.personality,
+                  passions: data.passions,
+                  techComfortLevel: data.techComfortLevel,
+                  freeTimeActivities: data.freeTimeActivities,
+                  currentReading: data.currentReading
+                },
+                businessCore: {
+                  website: data.website,
+                  industryType: data.industryType,
+                  businessDescription: data.businessDescription,
+                  businessRunningLength: data.businessRunningLength,
+                  primaryClientTypes: data.primaryClientTypes,
+                  coreCompanyValues: data.coreCompanyValues,
+                  currentSoftwareTools: data.currentSoftwareTools
+                },
+                operationalInsights: {
+                  currentChallenges: data.currentChallenges,
+                  goals12Months: data.goals12Months,
+                  timeAllocation: data.timeAllocationData
+                }
+              });
+              
+              const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
+              
+              // Save enhanced objectives
+              if (improvedAnalysis.success && improvedAnalysis.objectives.length > 0) {
+                const updatedConfidenceScores = {
+                  ...(data.aiConfidenceScores || {}),
+                  enhancedObjectives: improvedAnalysis.objectives,
+                  autoAnalyzed: true,
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: 0.82,
+                  source: 'AI'
+                };
+                
+                await db
+                  .update(sharedAnalysisWorkflowSubmissions)
+                  .set({
+                    aiConfidenceScores: updatedConfidenceScores,
+                    lastModifiedAt: new Date()
+                  })
+                  .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+                
+                // Return the enhanced objectives
+                const simplifiedObjectives = improvedAnalysis.objectives.map(obj => obj.objective);
+                const enhancedTasks = improvedAnalysis.objectives.flatMap(obj => 
+                  obj.dependencies?.map(dep => ({
+                    title: dep,
+                    description: `Supporting task for: ${obj.objective}`,
+                    priority: obj.priority || 'medium',
+                    estimatedHours: 10
+                  })) || []
+                ).slice(0, 5);
+                
+                stepData = {
+                  coreObjectives: simplifiedObjectives,
+                  keyTasks: enhancedTasks.length > 0 ? enhancedTasks : data.keyTasks || []
+                };
+                
+                enhancedMetadata = {
+                  autoAnalyzed: true,
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: 0.82,
+                  source: 'AI',
+                  enhancedObjectives: improvedAnalysis.objectives
+                };
+              } else {
+                // Use fallback objectives
+                stepData = {
+                  coreObjectives: data.coreObjectives || [],
+                  keyTasks: data.keyTasks || []
+                };
+              }
+            } else {
+              // Missing data from previous steps
+              stepData = {
+                coreObjectives: data.coreObjectives || [],
+                keyTasks: data.keyTasks || []
+              };
+            }
+          } else {
+            // No meeting or transcript
+            stepData = {
+              coreObjectives: data.coreObjectives || [],
+              keyTasks: data.keyTasks || []
+            };
+          }
+        } catch (error) {
+          SharedAnalysisLogger.error('Failed to run automatic AI analysis for step 4', error);
+          stepData = {
+            coreObjectives: data.coreObjectives || [],
+            keyTasks: data.keyTasks || []
+          };
+        }
       }
     }
 

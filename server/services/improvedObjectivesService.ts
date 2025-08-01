@@ -437,3 +437,5 @@ Focus on practical, high-impact objectives that align with the business's curren
     return totalConfidence / objectives.length;
   }
 }
+
+export const improvedObjectivesService = new ImprovedObjectivesService();
