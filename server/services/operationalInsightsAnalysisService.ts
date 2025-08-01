@@ -88,21 +88,47 @@ export class OperationalInsightsAnalysisService {
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
+Extract and return ONLY a JSON object with this enhanced structure:
 {
   "currentChallenges": ["Challenge 1", "Challenge 2"],
-  "goals12Months": ["Goal 1", "Goal 2"],
+  "goals12Months": {
+    "transcriptGoals": ["Explicit goal 1", "Explicit goal 2"],
+    "industryBenchmarkGoals": ["Industry goal 1", "Industry goal 2"],
+    "suggestedGoals": [
+      {
+        "goal": "Goal description",
+        "category": "growth|efficiency|technology|team|revenue",
+        "priority": "high|medium|low",
+        "timeframe": "Q1|Q2|Q3|Q4|ongoing",
+        "source": "transcript|industry|inferred"
+      }
+    ]
+  },
   "timeAllocation": ["Activity 1 - 30%", "Activity 2 - 20%"],
   "currentSoftwareTools": ["Tool 1", "Tool 2"],
   "confidence": 0.8
 }
 
 EXTRACTION GUIDELINES:
+
+🎯 TRANSCRIPT GOALS (PRIMARY - HIGHEST PRIORITY):
+- Look for explicit mentions: "want to", "plan to", "hoping to", "next year", "goal is", "aiming for"
+- Extract specific targets: revenue numbers, growth percentages, expansion plans
+- Include improvement objectives: efficiency gains, quality improvements, capability building
+- Capture timeline-specific goals: quarterly targets, annual objectives
+
+🏭 INDUSTRY BENCHMARK GOALS (SECONDARY):
+- Generate 3-5 industry-appropriate goals based on business context
+- Focus on common growth opportunities for this type of business
+- Include technology adoption, process improvement, market expansion
+- Ensure they complement (don't duplicate) transcript goals
+
+📊 OTHER EXTRACTION:
 - currentChallenges: Business problems, pain points, frustrations mentioned
-- goals12Months: Specific objectives, targets, aspirations for next year
 - timeAllocation: How time is spent (meetings, admin, client work, etc.)
 - currentSoftwareTools: Software, apps, systems currently being used
 
+PRIORITIZATION: Transcript goals = HIGH priority. Industry goals = MEDIUM priority.
 Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how explicitly these topics were discussed.`
           }]
         })

@@ -1141,4 +1141,77 @@ router.patch('/meeting/:meetingId/step/:stepNumber', async (req, res) => {
   }
 });
 
+// GET AI suggestions for a specific step
+router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const stepNumber = parseInt(req.params.stepNumber);
+    
+    if (isNaN(meetingId) || isNaN(stepNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID or step number'
+      });
+    }
+
+    // Handle Step 3 (Operational Insights) AI suggestions
+    if (stepNumber === 3) {
+      try {
+        SharedAnalysisLogger.info('Fetching AI suggestions for Step 3', { meetingId, stepNumber });
+        
+        const operationalInsightsService = await import('../services/operationalInsightsAnalysisService');
+        const result = await operationalInsightsService.OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
+        
+        if (result) {
+          SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
+            meetingId, 
+            hasGoals: !!result.goals12Months,
+            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
+            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0
+          });
+          
+          return res.json({
+            success: true,
+            data: {
+              goals12Months: result.goals12Months,
+              currentChallenges: result.currentChallenges,
+              confidence: result.confidence || 0.75
+            },
+            metadata: {
+              stepNumber,
+              meetingId,
+              source: 'AI transcript analysis',
+              timestamp: new Date().toISOString()
+            }
+          });
+        } else {
+          SharedAnalysisLogger.info('No AI operational insights found for meeting', { meetingId });
+        }
+      } catch (error) {
+        SharedAnalysisLogger.error('Error fetching operational insights', error, { meetingId, stepNumber });
+      }
+    }
+
+    // For other steps or fallback, return empty data structure
+    res.json({
+      success: true,
+      data: {},
+      metadata: {
+        stepNumber,
+        meetingId,
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Error fetching AI suggestions', error, { 
+      meetingId: parseInt(req.params.meetingId),
+      stepNumber: parseInt(req.params.stepNumber)
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch AI suggestions'
+    });
+  }
+});
+
 export default router;

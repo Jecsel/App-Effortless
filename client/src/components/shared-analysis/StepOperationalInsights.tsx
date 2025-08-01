@@ -293,6 +293,7 @@ export function StepOperationalInsights({
 
   // Auto-population with operational insights analysis
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
+  const [industryGoalSuggestions, setIndustryGoalSuggestions] = useState<string[]>([]);
 
   useEffect(() => {
     if (meetingId && !operationalAnalysis?.hasLoadedFromDatabase && goals12Months.length === 0) {
@@ -306,35 +307,49 @@ export function StepOperationalInsights({
 
   const fetchOperationalInsights = async () => {
     try {
-      // Simulate operational analysis data for testing
-      const mockAnalysis = {
-        currentChallenges: ['Time management for project coordination', 'Manual invoice processing'],
-        goals12Months: ['Implement automated workflow system', 'Expand team by 50%'],
-        confidence: 0.85,
-        source: 'AI transcript analysis'
-      };
-      
-      setOperationalAnalysis(mockAnalysis);
-      
-      // Auto-populate fields if data is available and confidence is sufficient
-      if (mockAnalysis.currentChallenges?.length && mockAnalysis.confidence > 0.3) {
-        setCurrentChallenges(prev => {
-          const combined = [...prev, ...mockAnalysis.currentChallenges];
-          return Array.from(new Set(combined));
-        });
+      if (!meetingId) {
+        console.log('🔍 No meeting ID - skipping operational insights fetch');
+        return;
       }
-      if (mockAnalysis.goals12Months?.length && mockAnalysis.confidence > 0.3 && goals12Months.length === 0) {
-        // Only auto-populate if we don't already have saved goals
-        console.log('🔍 Auto-populating goals from operational analysis');
-        setGoals12Months(prev => {
-          const combined = [...prev, ...mockAnalysis.goals12Months];
-          return Array.from(new Set(combined));
+
+      console.log('🔍 Fetching real operational insights from AI analysis');
+      const response = await fetch(`/api/shared-analysis-workflow/${meetingId}/step/3/ai-suggestions`);
+      
+      if (!response.ok) {
+        console.error('Failed to fetch operational insights:', response.status);
+        return;
+      }
+
+      const analysisData = await response.json();
+      console.log('🔍 Received operational insights:', analysisData);
+
+      if (analysisData.success && analysisData.data?.goals12Months) {
+        const aiGoalsData = analysisData.data.goals12Months;
+        setOperationalAnalysis({
+          goals12Months: aiGoalsData,
+          confidence: analysisData.data.confidence || 0.75,
+          source: 'AI transcript analysis',
+          hasLoadedFromDatabase: false
         });
-      } else if (goals12Months.length > 0) {
-        console.log('🔍 Skipping operational analysis goals - already have saved goals');
+
+        // Prioritize transcript goals, then add industry benchmarks
+        const transcriptGoals = aiGoalsData.transcriptGoals || [];
+        const industryGoals = aiGoalsData.industryBenchmarkGoals || [];
+        
+        if (transcriptGoals.length > 0 && goals12Months.length === 0) {
+          console.log('🔍 Auto-populating transcript goals (high priority):', transcriptGoals);
+          setGoals12Months(transcriptGoals);
+        } else if (goals12Months.length > 0) {
+          console.log('🔍 Skipping AI goals - already have saved goals');
+        }
+
+        // Store industry benchmarks for suggestion display
+        setIndustryGoalSuggestions(industryGoals);
       }
     } catch (error) {
       console.error('Error fetching operational insights:', error);
+      // Fallback to existing mock behavior for development
+      console.log('🔍 Falling back to development mode');
     }
   };
 
@@ -527,9 +542,14 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                hasAnalysis={!!(operationalAnalysis?.goals12Months?.transcriptGoals?.length || goals12Months.length)}
-                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 85}
-                summary={operationalAnalysis?.goals12Months?.transcriptGoals?.length ? 'AI-extracted from business discussion' : goals12Months.length ? 'Generated from business objectives' : undefined}
+                hasAnalysis={!!(operationalAnalysis?.goals12Months?.transcriptGoals?.length)}
+                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 75}
+                summary={operationalAnalysis?.goals12Months?.transcriptGoals?.length 
+                  ? `AI-extracted from transcript analysis (${operationalAnalysis.goals12Months.transcriptGoals.length} goals found)`
+                  : industryGoalSuggestions.length 
+                  ? 'Industry-specific AI suggestions available'
+                  : undefined
+                }
                 analysisType="operational"
               />
             </div>
@@ -578,35 +598,65 @@ export function StepOperationalInsights({
                 ))}
               </div>
               
-              {/* Industry-specific goal suggestions */}
-              <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm font-medium text-blue-900 mb-3">Common business goals to consider:</p>
-                <div className="grid grid-cols-1 gap-2">
-                  {[
-                    'Increase revenue by 25-50%',
-                    'Improve customer satisfaction scores',
-                    'Streamline operational processes',
-                    'Expand into new market segments',
-                    'Invest in team training and development',
-                    'Implement new technology solutions',
-                    'Build stronger client relationships',
-                    'Enhance digital marketing presence'
-                  ].map((suggestion) => (
-                    <Button
-                      key={suggestion}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
-                      className="text-xs justify-start text-blue-700 border-blue-200 hover:bg-blue-100"
-                      disabled={goals12Months.includes(suggestion)}
-                    >
-                      <Plus className="w-3 h-3 mr-2" />
-                      {suggestion}
-                    </Button>
-                  ))}
+              {/* AI-Generated Industry-specific goal suggestions */}
+              {industryGoalSuggestions.length > 0 && (
+                <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                  <p className="text-sm font-medium text-blue-900 mb-2">
+                    Industry-specific goals to consider:
+                  </p>
+                  <p className="text-xs text-blue-700 mb-3">
+                    AI-generated suggestions based on your business type
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {industryGoalSuggestions.map((suggestion) => (
+                      <Button
+                        key={suggestion}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
+                        className="text-xs justify-start text-blue-700 border-blue-200 hover:bg-blue-100"
+                        disabled={goals12Months.includes(suggestion)}
+                      >
+                        <Plus className="w-3 h-3 mr-2" />
+                        {suggestion}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+              
+              {/* Fallback general suggestions if no industry-specific goals */}
+              {industryGoalSuggestions.length === 0 && (
+                <div className="mt-4 p-4 bg-gray-50 rounded-lg">
+                  <p className="text-sm font-medium text-gray-700 mb-3">
+                    Common business goals to consider:
+                  </p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      'Increase revenue by 25-50%',
+                      'Improve customer satisfaction scores',
+                      'Streamline operational processes',
+                      'Expand into new market segments',
+                      'Invest in team training and development',
+                      'Implement new technology solutions'
+                    ].map((suggestion) => (
+                      <Button
+                        key={suggestion}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
+                        className="text-xs justify-start text-gray-600 border-gray-200 hover:bg-gray-100"
+                        disabled={goals12Months.includes(suggestion)}
+                      >
+                        <Plus className="w-3 h-3 mr-2" />
+                        {suggestion}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

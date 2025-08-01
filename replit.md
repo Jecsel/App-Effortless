@@ -42,7 +42,8 @@ Preferred communication style: Simple, everyday language.
 - **GoHighLevel CRM Integration**: Server-to-server API access, contact and opportunity synchronization, intelligent email-based matching, confidence scoring, and real-time sync status.
 - **Analytics Engine**: Calculates customer vs. sales rep talk time, performs sentiment analysis, extracts keywords, and detects action items. Features advanced AI analysis for personality, passions, tech comfort, free time activities, and current reading. Also includes comprehensive business overview analysis (website, industry, description, running length, client types, values, tools, social media) and core role objectives (SMART criteria).
 - **UI Components**: Dashboard, Meeting Management, Analytics Views, Setup, Meeting Debug Center, and a comprehensive 3-phase smart form system for progressive analysis and industry adaptation.
-- **AI Analysis Features**: Confidence-based AI filtering and auto-filling, re-analysis functionality, JSON parsing recovery, and intelligent auto-population of fields with evidence tooltips.
+- **AI Analysis Features**: Confidence-based AI filtering and auto-filling, re-analysis functionality, JSON parsing recovery, and intelligent auto-population of fields with evidence tooltips. Enhanced 12-month goals analysis with transcript-based extraction prioritized over industry suggestions.
+- **Enhanced Operational Insights**: Two-tier goal system prioritizing transcript-based goals as primary source with industry-specific AI-generated suggestions as secondary. Includes confidence indicators and source attribution.
 
 ### System Design Choices
 - **Progressive Enhancement**: Three-phase system (Foundation, Intelligence, Industry Adaptation) with dynamic field templates and adaptive UI themes.

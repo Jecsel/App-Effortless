@@ -469,16 +469,26 @@ export class AIWorkflowAnalyzer {
          - Customer communication challenges and preferred methods
          - Impact level assessment for each area
 
-      3. 12-MONTH GOALS (Multi-source synthesis):
-         - Extract explicit goals mentioned in transcript
-         - Generate industry-appropriate benchmark goals
-         - Suggest strategic goals based on identified challenges
+      3. 12-MONTH GOALS (PRIORITIZE TRANSCRIPT DATA):
          
-         For each goal, categorize by:
-         - Category: growth/efficiency/technology/team/revenue
-         - Priority: high/medium/low
-         - Timeframe: Q1/Q2/Q3/Q4/ongoing
-         - Source: transcript/industry-benchmark/ai-suggested
+         **PRIMARY SOURCE - TRANSCRIPT GOALS (HIGHEST PRIORITY):**
+         ⭐ Extract ALL explicit goals, targets, aspirations mentioned in the transcript
+         ⭐ Look for phrases: "want to", "plan to", "hoping to", "next year", "goal is", "aiming for", "by the end of"
+         ⭐ Include revenue targets, growth plans, expansion ideas, improvement objectives
+         ⭐ Capture both specific numbers/targets and qualitative objectives
+         ⭐ Mark all transcript goals with priority="high" and source="transcript"
+         
+         **SECONDARY SOURCE - INDUSTRY BENCHMARKS:**
+         - Generate 3-5 industry-appropriate goals for ${industryType} businesses
+         - Base on common opportunities and best practices for this industry
+         - Ensure they complement (don't duplicate) transcript goals
+         - Mark with priority="medium" and source="industry_benchmark"
+         
+         **CATEGORIZATION FOR ALL GOALS:**
+         - Category: growth/efficiency/technology/team/revenue/operational
+         - Priority: "high" for transcript goals, "medium" for industry benchmarks, "low" for inferred
+         - Timeframe: Q1/Q2/Q3/Q4/ongoing (based on context clues)
+         - Source: "transcript"/"industry_benchmark"/"inferred"
 
       4. TEAM STRUCTURE & ORGANIZATION:
          - Current team size and roles
@@ -559,11 +569,13 @@ export class AIWorkflowAnalyzer {
         - Specialized workforce training and retention
         
         Common 12-month goals for this industry:
-        - Obtain additional safety certifications
-        - Expand service offerings (new treatment types)
-        - Increase government contract portfolio
-        - Invest in specialized equipment upgrades
-        - Develop long-term maintenance contracts
+        - Obtain additional safety certifications and compliance approvals
+        - Expand service offerings (new treatment technologies or service areas)
+        - Increase government and municipal contract portfolio
+        - Invest in specialized equipment upgrades for efficiency
+        - Develop long-term maintenance contracts with recurring revenue
+        - Improve project completion times and reduce overruns
+        - Build strategic partnerships with engineering firms
       `;
     } else if (industry.includes('technology') || industry.includes('software') || industry.includes('it')) {
       return `
@@ -576,11 +588,13 @@ export class AIWorkflowAnalyzer {
         - Integration and API management challenges
         
         Common 12-month goals for this industry:
-        - Implement automated testing and CI/CD
-        - Expand product feature set
-        - Improve customer support response times
-        - Enhance security infrastructure
-        - Scale development team
+        - Implement automated testing and CI/CD pipelines
+        - Expand product feature set and API capabilities
+        - Improve customer support response times and self-service options
+        - Enhance security infrastructure and compliance (SOC2, GDPR)
+        - Scale development team with specialized roles
+        - Increase monthly recurring revenue by 25-50%
+        - Launch new product lines or market segments
       `;
     } else if (industry.includes('consulting') || industry.includes('professional services')) {
       return `
@@ -593,21 +607,32 @@ export class AIWorkflowAnalyzer {
         - Client communication and expectation management
         
         Common 12-month goals for this industry:
-        - Develop standardized service offerings
-        - Implement client relationship management system
-        - Expand into new market segments
-        - Improve project delivery efficiency
-        - Build thought leadership and marketing presence
+        - Develop standardized service offerings and pricing models
+        - Implement comprehensive client relationship management system
+        - Expand into new market segments or geographic regions
+        - Improve project delivery efficiency and reduce scope creep
+        - Build thought leadership through content marketing and speaking
+        - Increase average project value by 20-30%
+        - Develop passive income streams and recurring revenue models
       `;
     } else {
       return `
         GENERAL BUSINESS FOCUS:
         - Operational efficiency and process optimization
-        - Customer acquisition and retention
+        - Customer acquisition and retention strategies
         - Technology adoption and digital transformation
         - Team development and organizational growth
-        - Financial management and profitability
+        - Financial management and profitability improvement
         - Market expansion and competitive positioning
+        
+        Common 12-month goals for general businesses:
+        - Increase revenue by 25-50% through growth initiatives
+        - Improve operational efficiency and reduce costs by 15-20%
+        - Implement new technology solutions for automation
+        - Expand team with key hires in critical areas
+        - Develop new products or service offerings
+        - Improve customer satisfaction and retention rates
+        - Establish stronger market presence and brand recognition
       `;
     }
   }
