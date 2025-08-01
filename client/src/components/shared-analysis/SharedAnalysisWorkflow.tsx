@@ -106,7 +106,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       meetingId,
       isInitialized,
       isAnalyzing,
-      shouldTrigger: shouldTriggerStep3Analysis
+      shouldTrigger: shouldTriggerStep3Analysis,
+      progressArray: workflowState?.progress?.map(p => ({ 
+        step: p.stepNumber, 
+        complete: p.isComplete 
+      })),
+      timestamp: new Date().toISOString()
     });
 
     if (shouldTriggerStep3Analysis) {

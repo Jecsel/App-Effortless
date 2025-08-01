@@ -126,10 +126,15 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       });
     },
     onSuccess: (data, stepNumber) => {
+      console.log(`🎉 Step ${stepNumber} AI analysis completed - refreshing workflow state for auto-trigger detection`);
+      
       toast({
         title: "AI Analysis Complete",
         description: `Step ${stepNumber} analysis completed with suggestions`
       });
+      
+      // Refresh workflow state to detect step completion for auto-triggers
+      setTimeout(() => refetchState(), 500);
     },
     onError: (error: any) => {
       toast({

@@ -401,8 +401,17 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       fieldsAnalyzed: Object.keys(analysisResult?.data || {}).length 
     });
 
-    // Save analysis results to database for Steps 3 and 4
-    if (step === 3 && analysisResult?.data) {
+    // Save analysis results to database and mark steps complete for Steps 2, 3, and 4
+    if (step === 2 && analysisResult?.data) {
+      try {
+        // Mark Step 2 as complete after successful AI analysis
+        await WorkflowStepManager.markStepComplete(token, 2);
+        SharedAnalysisLogger.info('Step 2 marked complete after AI analysis', { token, confidence });
+      } catch (saveError) {
+        SharedAnalysisLogger.error('Failed to mark Step 2 complete', saveError, { token });
+        // Continue with response even if mark complete fails
+      }
+    } else if (step === 3 && analysisResult?.data) {
       try {
         const currentSubmission = await db
           .select()
@@ -425,7 +434,10 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             })
             .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
-          SharedAnalysisLogger.info('Enhanced Step 3 analysis results saved to database', {
+          // Mark Step 3 as complete after successful AI analysis and data save
+          await WorkflowStepManager.markStepComplete(token, 3);
+
+          SharedAnalysisLogger.info('Enhanced Step 3 analysis results saved and step marked complete', {
             token,
             confidence,
             challengesCount: stepData.currentChallenges?.length || 0,
