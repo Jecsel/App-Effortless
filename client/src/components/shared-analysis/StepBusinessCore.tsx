@@ -43,6 +43,22 @@ export function StepBusinessCore({
   const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
+
+  // Helper function to get AI analysis data for a specific field
+  const getAIFieldData = (fieldName: string) => {
+    if (!aiAnalysisMetadata) return { hasAnalysis: false };
+    
+    const fieldData = aiAnalysisMetadata[fieldName];
+    if (!fieldData) return { hasAnalysis: false };
+    
+    return {
+      hasAnalysis: true,
+      confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 78,
+      evidence: fieldData.sourceQuotes || fieldData.evidence || [],
+      summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`
+    };
+  };
 
   // Fetch GHL contact data for auto-population
   const { data: contactData } = useQuery<ContactPrefillResponse>({
@@ -74,6 +90,12 @@ export function StepBusinessCore({
         });
         
         console.log('📋 Step 2 data response:', response);
+        
+        // Store AI analysis metadata for tooltip display
+        if (response.aiAnalysisMetadata || response.metadata) {
+          setAiAnalysisMetadata(response.aiAnalysisMetadata || response.metadata);
+          console.log('✅ Set AI analysis metadata:', response.aiAnalysisMetadata || response.metadata);
+        }
         
         if (response.stepData) {
           const stepData = response.stepData;
@@ -394,9 +416,7 @@ export function StepBusinessCore({
                           Website URL
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={(form.watch('website')?.length || 0) > 5}
-                          confidence={85}
-                          summary='AI-analyzed from business data'
+                          {...getAIFieldData('website')}
                           analysisType="businessCore"
                         />
                       </div>
@@ -419,9 +439,7 @@ export function StepBusinessCore({
                           <Badge variant="destructive" className="text-xs">Required</Badge>
                         </FormLabel>
                         <AIFieldIndicator 
-                          hasAnalysis={(form.watch('industryType')?.length || 0) > 3}
-                          confidence={90}
-                          summary='AI-detected from business context'
+                          {...getAIFieldData('industryType')}
                           analysisType="businessCore"
                         />
                       </div>
@@ -442,9 +460,7 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>Business Description</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={(form.watch('businessDescription')?.length || 0) > 10}
-                        confidence={88}
-                        summary='AI-generated from transcript analysis'
+                        {...getAIFieldData('businessDescription')}
                         analysisType="businessCore"
                       />
                     </div>
@@ -468,9 +484,7 @@ export function StepBusinessCore({
                     <div className="flex items-center justify-between mb-2">
                       <FormLabel>How Long Has Your Business Been Running?</FormLabel>
                       <AIFieldIndicator 
-                        hasAnalysis={(form.watch('businessRunningLength')?.length || 0) > 3}
-                        confidence={75}
-                        summary='AI-extracted from sales call analysis'
+                        {...getAIFieldData('businessRunningLength')}
                         analysisType="businessCore"
                       />
                     </div>
@@ -496,9 +510,7 @@ export function StepBusinessCore({
                       Primary Client Types
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={primaryClientTypes.length > 0}
-                      confidence={78}
-                      summary='AI-identified from business discussion'
+                      {...getAIFieldData('primaryClientTypes')}
                       analysisType="businessCore"
                     />
                   </div>
@@ -550,9 +562,7 @@ export function StepBusinessCore({
                       Core Company Values
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={coreCompanyValues.length > 0}
-                      confidence={82}
-                      summary='AI-extracted from company discussion'
+                      {...getAIFieldData('coreCompanyValues')}
                       analysisType="businessCore"
                     />
                   </div>
@@ -604,9 +614,7 @@ export function StepBusinessCore({
                       Current Software Tools & Systems
                     </label>
                     <AIFieldIndicator 
-                      hasAnalysis={currentSoftwareTools.length > 0}
-                      confidence={52}
-                      summary='Limited software discussion in transcript. Only basic tools mentioned without detailed analysis of complete technology stack.'
+                      {...getAIFieldData('currentSoftwareTools')}
                       analysisType="businessCore"
                     />
                   </div>
