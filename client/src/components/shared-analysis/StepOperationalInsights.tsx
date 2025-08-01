@@ -215,10 +215,13 @@ export function StepOperationalInsights({
           if (stepData.goals12Months?.transcriptGoals) {
             console.log('🔍 Loading saved goals from database:', stepData.goals12Months.transcriptGoals);
             setGoals12Months(stepData.goals12Months.transcriptGoals);
+            // Mark that we have loaded goals from database to prevent overrides
+            setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else if (Array.isArray(initialData?.goals12Months)) {
             // Fallback to initialData for goals
             console.log('🔍 Loading goals from initialData:', initialData.goals12Months);
             setGoals12Months(initialData.goals12Months);
+            setOperationalAnalysis({ hasLoadedFromDatabase: true });
           } else {
             console.log('🔍 No saved goals found - starting with empty array');
           }
@@ -292,10 +295,14 @@ export function StepOperationalInsights({
   const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
 
   useEffect(() => {
-    if (meetingId && !operationalAnalysis) {
+    if (meetingId && !operationalAnalysis?.hasLoadedFromDatabase && goals12Months.length === 0) {
+      // Only fetch operational insights if we don't already have saved goals
+      console.log('🔍 Fetching operational insights (no saved goals found)');
       fetchOperationalInsights();
+    } else if (operationalAnalysis?.hasLoadedFromDatabase || goals12Months.length > 0) {
+      console.log('🔍 Skipping operational insights fetch - database data loaded or saved goals exist');
     }
-  }, [meetingId]);
+  }, [meetingId, goals12Months, operationalAnalysis]);
 
   const fetchOperationalInsights = async () => {
     try {
