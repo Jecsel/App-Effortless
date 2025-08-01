@@ -82,37 +82,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData]);
 
-  // Load all steps data when navigating to Step 5
-  useEffect(() => {
-    if (workflowState?.currentStep === 5 && isInitialized) {
-      const loadAllStepsData = async () => {
-        console.log('📊 Loading all steps data for Summary Review...');
-        
-        // Load data for all previous steps
-        const promises = [1, 2, 3, 4].map(async (step) => {
-          try {
-            const data = await getStepData(step);
-            return { step, data };
-          } catch (error) {
-            console.error(`Failed to load step ${step}:`, error);
-            return { step, data: null };
-          }
-        });
 
-        const results = await Promise.all(promises);
-        
-        // Update workflowData for each step
-        results.forEach(({ step, data }) => {
-          if (data) {
-            updateStepData(step, data);
-            console.log(`✅ Loaded Step ${step} data`);
-          }
-        });
-      };
-
-      loadAllStepsData();
-    }
-  }, [workflowState?.currentStep, isInitialized, getStepData, updateStepData]);
 
   // Check if Step 2 is already complete and set status accordingly
   useEffect(() => {
@@ -387,15 +357,70 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 5:
-        return (
-          <StepFinalReview
-            {...commonProps}
-            workflowData={workflowData}
-            onDataChange={(data: any) => handleStepDataChange(5, data)}
-            onComplete={() => completeWorkflow()}
-            isCompleting={isCompleting}
-          />
-        );
+        // Create a component that loads all data before rendering
+        const Step5Wrapper = () => {
+          const [allData, setAllData] = useState<any>(null);
+          const [loading, setLoading] = useState(true);
+
+          useEffect(() => {
+            const loadAllData = async () => {
+              console.log('📊 Loading all steps data for Summary Review...');
+              const stepData: any = {
+                step1: {},
+                step2: {},
+                step3: {},
+                step4: {}
+              };
+
+              // Load all steps data in parallel
+              try {
+                const [data1, data2, data3, data4] = await Promise.all([
+                  getStepData(1).catch(() => ({})),
+                  getStepData(2).catch(() => ({})),
+                  getStepData(3).catch(() => ({})),
+                  getStepData(4).catch(() => ({}))
+                ]);
+
+                stepData.step1 = data1 || {};
+                stepData.step2 = data2 || {};
+                stepData.step3 = data3 || {};
+                stepData.step4 = data4 || {};
+
+                console.log('✅ All steps data loaded:', stepData);
+              } catch (error) {
+                console.error('Failed to load steps data:', error);
+              }
+
+              setAllData(stepData);
+              setLoading(false);
+            };
+
+            loadAllData();
+          }, []);
+
+          if (loading) {
+            return (
+              <div className="flex items-center justify-center py-12">
+                <div className="text-center space-y-4">
+                  <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+                  <p className="text-gray-600">Loading summary data...</p>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <StepFinalReview
+              {...commonProps}
+              workflowData={allData}
+              onDataChange={(data: any) => handleStepDataChange(5, data)}
+              onComplete={() => completeWorkflow()}
+              isCompleting={isCompleting}
+            />
+          );
+        };
+
+        return <Step5Wrapper />;
       
       default:
         return (
