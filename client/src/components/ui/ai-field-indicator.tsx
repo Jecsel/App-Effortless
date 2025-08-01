@@ -98,18 +98,7 @@ export function AIFieldIndicator({
         </Tooltip>
       </TooltipProvider>
       
-      {/* AI Analyzed Badge */}
-      <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100">
-        <Brain className="w-3 h-3 mr-1" />
-        AI Analyzed
-      </Badge>
-      
-      {/* Display confidence percentage prominently */}
-      {confidence && (
-        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-300">
-          {formatConfidence(confidence)}% confidence
-        </Badge>
-      )}
+
     </div>
   );
 }
