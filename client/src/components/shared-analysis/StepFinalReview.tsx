@@ -64,6 +64,8 @@ export function StepFinalReview({
   const handleCompleteAnalysis = () => {
     onDataChange({ reviewed: true, reviewedAt: new Date() });
     onComplete();
+    // Redirect to tradieva.com.au after completion
+    window.location.href = 'http://tradieva.com.au/';
   };
 
   return (
@@ -398,7 +400,7 @@ export function StepFinalReview({
           ) : (
             <CheckCircle className="w-4 h-4 mr-2" />
           )}
-          Complete Analysis
+          Close
         </Button>
       </div>
     </div>
