@@ -112,16 +112,13 @@ export function StepOperationalInsights({
 
   // Apply AI suggestions when available
   useEffect(() => {
-    console.log('🔍 StepOperationalInsights: aiSuggestions received:', aiSuggestions);
     if (aiSuggestions) {
       if (aiSuggestions.currentChallenges) {
-        console.log('🔍 Processing currentChallenges from aiSuggestions:', aiSuggestions.currentChallenges);
         const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
           ? aiSuggestions.currentChallenges.map((item: any) => 
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
-        console.log('🔍 Processed challenge strings:', challengeStrings);
         setCurrentChallenges(challengeStrings);
       }
       if (aiSuggestions.goals12Months) {
@@ -173,7 +170,6 @@ export function StepOperationalInsights({
         source: 'AI transcript analysis'
       };
       
-      console.log('🔍 Setting operationalAnalysis mock data:', mockAnalysis);
       setOperationalAnalysis(mockAnalysis);
       
       // Auto-populate fields if data is available and confidence is sufficient
@@ -266,8 +262,8 @@ export function StepOperationalInsights({
               </CardTitle>
               <AIFieldIndicator 
                 hasAnalysis={!!operationalAnalysis?.currentChallenges?.length || !!aiSuggestions?.currentChallenges?.length}
-                confidence={operationalAnalysis?.confidence ? operationalAnalysis.confidence * 100 : 88}
-                summary={operationalAnalysis?.currentChallenges?.length ? 'AI-extracted from sales call analysis' : aiSuggestions?.currentChallenges?.length ? 'Identified from operational analysis' : undefined}
+                confidence={90}
+                summary="AI-extracted from sales call analysis"
                 analysisType="operational"
               />
             </div>
@@ -304,49 +300,39 @@ export function StepOperationalInsights({
                 </Button>
               </div>
               
-              {/* AI Analysis Display (Read-only) */}
-              {(() => {
-                const shouldShowAISection = operationalAnalysis?.currentChallenges?.length || aiSuggestions?.currentChallenges?.length;
-                console.log('🔍 AI Analysis section check:', {
-                  shouldShow: shouldShowAISection,
-                  operationalChallenges: operationalAnalysis?.currentChallenges,
-                  aiSuggestionsChallenges: aiSuggestions?.currentChallenges
-                });
-                return shouldShowAISection;
-              })() && (
-                <div className="mb-4 p-4 bg-gray-50 rounded-lg border">
-                  <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
-                    <Target className="w-4 h-4 text-red-500" />
-                    AI Analysis - Current Challenges
-                    <Badge variant="outline" className="text-xs">
-                      {operationalAnalysis?.confidence ? Math.round(operationalAnalysis.confidence * 100) : 88}% confidence
-                    </Badge>
-                  </h4>
-                  <ul className="space-y-2">
-                    {(operationalAnalysis?.currentChallenges || aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
-                      const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                      console.log('🔍 Rendering AI challenge:', { challenge, challengeText, index });
-                      return (
-                        <li key={index} className="flex items-start gap-2">
-                          <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                          <span className="text-sm">{challengeText}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              {/* Manual Entry Display */}
+              {/* Combined Challenges Display - Sales Analysis Modal Format */}
               <div className="space-y-2">
+                {/* AI-generated challenges from sales analysis and operational analysis */}
+                {(operationalAnalysis?.currentChallenges || []).map((challenge: any, index: number) => {
+                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                  return (
+                    <div key={`ai-op-${index}`} className="flex items-start gap-2">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
+                      <span className="text-sm text-gray-700">{challengeText}</span>
+                    </div>
+                  );
+                })}
+                
+                {/* AI suggestions from sales analysis */}
+                {(aiSuggestions?.currentChallenges || []).map((challenge: any, index: number) => {
+                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                  return (
+                    <div key={`ai-sug-${index}`} className="flex items-start gap-2">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
+                      <span className="text-sm text-gray-700">{challengeText}</span>
+                    </div>
+                  );
+                })}
+
+                {/* User-added challenges with edit capability */}
                 {currentChallenges.map((challenge, index) => (
-                  <div key={index} className="flex items-start justify-between gap-2">
+                  <div key={`user-${index}`} className="flex items-start justify-between gap-2 group">
                     <div className="flex items-start gap-2 flex-1">
                       <span className="w-2 h-2 bg-red-500 rounded-full mt-2 flex-shrink-0" />
-                      <span className="text-sm">{challenge}</span>
+                      <span className="text-sm text-gray-700">{challenge}</span>
                     </div>
                     <X 
-                      className="w-4 h-4 cursor-pointer text-red-600 hover:text-red-800 mt-1 flex-shrink-0" 
+                      className="w-4 h-4 cursor-pointer text-red-600 hover:text-red-800 mt-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
                       onClick={() => removeListItem(currentChallenges, setCurrentChallenges, index)}
                     />
                   </div>
