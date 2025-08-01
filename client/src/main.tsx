@@ -2,6 +2,10 @@ import { createRoot } from "react-dom/client";
 import { StrictMode } from "react";
 import App from "./App";
 import "./index.css";
+import { setupConsoleFilter } from "./utils/consoleFilter";
+
+// Setup console filter to suppress browser extension errors
+setupConsoleFilter();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
