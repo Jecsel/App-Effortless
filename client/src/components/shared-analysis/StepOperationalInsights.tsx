@@ -215,7 +215,7 @@ export function StepOperationalInsights({
           if (userChallenges.length > 0 || savedChallenges.length > 0) {
             // Remove duplicates from saved challenges
             const filteredChallenges = userChallenges.filter((c: string) => c && c.trim() !== '');
-            const uniqueChallenges = Array.from(new Set(filteredChallenges));
+            const uniqueChallenges = Array.from(new Set(filteredChallenges)) as string[];
             setCurrentChallenges(uniqueChallenges);
           } else if (Array.isArray(initialData?.currentChallenges)) {
             // Fallback to initialData if no saved challenges

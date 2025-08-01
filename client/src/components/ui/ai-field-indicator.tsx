@@ -1,4 +1,4 @@
-import { Info, Sparkles } from 'lucide-react';
+import { Brain, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getAIFieldConfig, formatConfidence, formatEvidence, AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
@@ -27,12 +27,12 @@ export function AIFieldIndicator({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      {/* Blue Info Icon with Tooltip */}
+      {/* Blue Brain Icon with Tooltip */}
       {formattedEvidence.length > 0 && (
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Info className={AI_FIELD_CLASSES.icon} />
+              <Brain className="w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors" />
             </TooltipTrigger>
             <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
               <div className="space-y-3">
@@ -90,10 +90,17 @@ export function AIFieldIndicator({
       )}
       
       {/* AI Analyzed Badge */}
-      <Badge variant="secondary" className={`text-xs ${config.badgeColor}`}>
-        <Sparkles className="w-3 h-3 mr-1" />
+      <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100">
+        <Brain className="w-3 h-3 mr-1" />
         AI Analyzed
       </Badge>
+      
+      {/* Display confidence percentage prominently */}
+      {confidence && (
+        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-300">
+          {formatConfidence(confidence)}% confidence
+        </Badge>
+      )}
     </div>
   );
 }
