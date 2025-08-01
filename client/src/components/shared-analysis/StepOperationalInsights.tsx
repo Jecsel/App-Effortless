@@ -294,6 +294,34 @@ export function StepOperationalInsights({
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
+              {/* Add challenge input at the top */}
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a current challenge (e.g., Too much manual work)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addListItem(currentChallenges, setCurrentChallenges, e.currentTarget.value);
+                      e.currentTarget.value = '';
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(currentChallenges, setCurrentChallenges, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              
               {/* Combined all challenges in one clean list */}
               <ul className="space-y-2">
                 {/* Sales analysis challenges from database */}
@@ -332,34 +360,6 @@ export function StepOperationalInsights({
                   </li>
                 ))}
               </ul>
-              
-              {/* Add challenge input */}
-              <div className="flex gap-2 mt-4">
-                <Input 
-                  placeholder="Add a current challenge (e.g., Too much manual work)"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addListItem(currentChallenges, setCurrentChallenges, e.currentTarget.value);
-                      e.currentTarget.value = '';
-                    }
-                  }}
-                />
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="icon"
-                  onClick={(e) => {
-                    const input = e.currentTarget.parentElement?.querySelector('input');
-                    if (input) {
-                      addListItem(currentChallenges, setCurrentChallenges, input.value);
-                      input.value = '';
-                    }
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
-              </div>
               
               {currentChallenges.length === 0 && !salesAnalysisData?.currentChallenges?.challenges?.length && !operationalAnalysis?.currentChallenges?.length && !aiSuggestions?.currentChallenges?.length && (
                 <div className="text-center py-6 text-gray-500">
