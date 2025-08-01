@@ -470,12 +470,23 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
           };
 
+          // Extract simplified objectives from enhanced objectives
+          const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => obj.objective) || [];
+          const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
+            obj.dependencies?.map((dep: string) => ({
+              title: dep,
+              description: `Supporting task for: ${obj.objective}`,
+              priority: 'medium' as const,
+              estimatedHours: 10
+            })) || []
+          ).slice(0, 5) || [];
+          
           // Save enhanced objectives data to database
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              coreObjectives: (analysisResult.data as any).coreObjectives,
-              keyTasks: (analysisResult.data as any).keyTasks,
+              coreObjectives: simplifiedObjectives,
+              keyTasks: simplifiedTasks,
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
             })
@@ -1077,10 +1088,32 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         timeAllocation: data.timeAllocationData
       };
     } else if (step === 4) {
-      stepData = {
-        coreObjectives: data.coreObjectives,
-        keyTasks: data.keyTasks
-      };
+      // Check if we have enhanced objectives in AI confidence scores
+      const aiScores = data.aiConfidenceScores as any;
+      if (aiScores?.enhancedObjectives && aiScores.enhancedObjectives.length > 0) {
+        // Convert enhanced objectives to simple core objectives format
+        const simplifiedObjectives = aiScores.enhancedObjectives.map((obj: any) => obj.objective);
+        
+        stepData = {
+          coreObjectives: simplifiedObjectives,
+          keyTasks: data.keyTasks || []
+        };
+        
+        // Include enhanced metadata
+        enhancedMetadata = {
+          ...enhancedMetadata,
+          autoAnalyzed: aiScores.autoAnalyzed,
+          analysisTimestamp: aiScores.analysisTimestamp,
+          confidence: aiScores.confidence,
+          source: aiScores.source,
+          enhancedObjectives: aiScores.enhancedObjectives
+        };
+      } else {
+        stepData = {
+          coreObjectives: data.coreObjectives || [],
+          keyTasks: data.keyTasks || []
+        };
+      }
     }
 
     res.json({
