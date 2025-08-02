@@ -20,7 +20,8 @@ import {
   Grid3X3,
   List,
   Video,
-  AlertCircle
+  AlertCircle,
+  X
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -43,15 +44,34 @@ interface GHLCustomer {
 
 export default function CustomersPage() {
   const { user } = useAuth();
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [actualSearchQuery, setActualSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [filterMode, setFilterMode] = useState<'all' | 'with-meetings' | 'without-meetings'>('all');
   const [callTypeFilter, setCallTypeFilter] = useState<'all' | 'tradieva' | 'strategy' | 'discovery' | 'follow-up' | 'kickoff' | 'other'>('all');
   const [selectedCustomer, setSelectedCustomer] = useState<GHLCustomer | null>(null);
 
+  // Function to execute search
+  const executeSearch = () => {
+    setActualSearchQuery(searchInput.trim());
+  };
+
+  // Function to clear search
+  const clearSearch = () => {
+    setSearchInput("");
+    setActualSearchQuery("");
+  };
+
+  // Handle Enter key press in search input
+  const handleSearchKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      executeSearch();
+    }
+  };
+
   const { data: customers = [], isLoading, error, refetch, isRefetching } = useQuery<GHLCustomer[]>({
-    queryKey: searchQuery.trim() 
-      ? ['/api/ghl/contacts', `?search=${encodeURIComponent(searchQuery.trim())}`]
+    queryKey: actualSearchQuery.trim() 
+      ? ['/api/ghl/contacts', `?search=${encodeURIComponent(actualSearchQuery.trim())}`]
       : ['/api/ghl/contacts'],
     queryFn: async ({ queryKey }) => {
       const url = queryKey.join('');
@@ -121,14 +141,14 @@ export default function CustomersPage() {
   });
 
   const filteredCustomers = enhancedCustomers.filter(customer => {
-    // Search filter
-    const searchLower = searchQuery.toLowerCase();
+    // Search filter - use actualSearchQuery for consistency with API search
+    const searchLower = actualSearchQuery.toLowerCase();
     const fullName = `${customer.firstName || ''} ${customer.lastName || ''}`.trim();
-    const matchesSearch = !searchQuery || (
+    const matchesSearch = !actualSearchQuery || (
       fullName.toLowerCase().includes(searchLower) ||
       customer.email?.toLowerCase().includes(searchLower) ||
       customer.companyName?.toLowerCase().includes(searchLower) ||
-      customer.phone?.includes(searchQuery) ||
+      customer.phone?.includes(actualSearchQuery) ||
       customer.tags?.some(tag => tag.toLowerCase().includes(searchLower))
     );
 
@@ -308,13 +328,42 @@ export default function CustomersPage() {
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-4 mb-6">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
-          <Input
-            placeholder="Search customers by name, email, company, or tags..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
+          <div className="flex">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
+              <Input
+                placeholder="Search customers by name, email, company, or tags..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={handleSearchKeyPress}
+                className="pl-10 rounded-r-none border-r-0"
+              />
+            </div>
+            <Button 
+              onClick={executeSearch}
+              className="rounded-l-none border-l-0"
+              variant="outline"
+              size="default"
+              disabled={isLoading}
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+          </div>
+          {actualSearchQuery && (
+            <div className="mt-2 flex items-center gap-2">
+              <Badge variant="secondary" className="text-sm">
+                Searching for: "{actualSearchQuery}"
+              </Badge>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={clearSearch}
+                className="h-6 w-6 p-0"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
         
         <Select value={filterMode} onValueChange={(value: any) => setFilterMode(value)}>
@@ -393,7 +442,7 @@ export default function CustomersPage() {
             <Users className="h-12 w-12 mx-auto mb-4 text-gray-400" />
             <h3 className="text-lg font-medium mb-2">No customers found</h3>
             <p className="text-gray-600">
-              {searchQuery ? 'Try adjusting your search criteria.' : 'No customers have been synced yet.'}
+              {actualSearchQuery ? 'Try adjusting your search criteria.' : 'No customers have been synced yet.'}
             </p>
           </CardContent>
         </Card>
