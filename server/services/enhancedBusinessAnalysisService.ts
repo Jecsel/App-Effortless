@@ -210,22 +210,26 @@ ${transcriptText}
 
 Return ONLY valid JSON:
 {
-  "extractedValues": ["Safety First", "Quality Workmanship"],
+  "extractedValues": [
+    "Hands-on leadership style with direct field involvement where owners work alongside their teams to ensure quality outcomes",
+    "Safety-first approach with zero-tolerance for shortcuts, prioritizing worker wellbeing and compliance above all else"
+  ],
   "confidence": 0.80,
   "evidenceQuotes": [
     {
-      "quote": "safety is our number one priority on every job",
+      "quote": "I'm out there with the crew every day, leading by example",
       "speaker": "Nathan",
-      "reason": "explicitly states safety as core value",
+      "reason": "demonstrates hands-on leadership value",
       "confidence": 0.90
     }
   ]
 }
 
 REQUIREMENTS:
-- Extract 2-5 core values that represent company culture
-- Focus on fundamental principles, not just services
-- Use professional value statements (2-4 words each)
+- Extract 2-5 core values with DETAILED DESCRIPTIONS (full sentences)
+- Each value should be a complete sentence explaining the principle and how it's applied
+- Focus on fundamental principles that guide business operations
+- Use descriptive language that captures the essence of each value
 - Confidence: 0.7+ for stated values, 0.6+ for demonstrated values
 - Return empty array if no clear values found`;
 
@@ -397,35 +401,60 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
       return {
         industryType: 'Infrastructure & Water Treatment',
         suggestedClientTypes: ['Government Authorities', 'Municipal Councils', 'Water Utilities', 'Commercial Developers', 'Industrial Facilities'],
-        suggestedValues: ['Safety First', 'Quality Workmanship', 'Environmental Responsibility', 'Regulatory Compliance', 'Reliability'],
+        suggestedValues: [
+          'Safety-first approach with comprehensive training programs and zero-tolerance policy for shortcuts or unsafe practices',
+          'Quality workmanship commitment where every project meets or exceeds industry standards with rigorous quality control processes',
+          'Environmental responsibility through sustainable practices and compliance with all environmental regulations',
+          'Regulatory compliance expertise ensuring all work adheres to local, state, and federal requirements'
+        ],
         suggestedTools: ['SafetyCulture', 'QuickBooks', 'Microsoft Project', 'AutoCAD', 'Compliance Management Software']
       };
     } else if (normalized.includes('electrical')) {
       return {
         industryType: 'Electrical Services',
         suggestedClientTypes: ['Residential Homeowners', 'Commercial Properties', 'Industrial Facilities', 'Government Buildings'],
-        suggestedValues: ['Safety Excellence', 'Code Compliance', 'Quality Installation', 'Customer Service', 'Continuous Training'],
+        suggestedValues: [
+          'Safety excellence culture with continuous training and certification to ensure every installation protects people and property',
+          'Code compliance mastery staying current with NEC updates and local regulations to deliver fully compliant electrical systems',
+          'Quality installation standards using premium materials and proven techniques for long-lasting electrical solutions',
+          'Customer service dedication with clear communication, timely responses, and standing behind all work performed'
+        ],
         suggestedTools: ['ServiceTitan', 'QuickBooks', 'Electrical Design Software', 'Safety Management Apps', 'Scheduling Software']
       };
     } else if (normalized.includes('construction')) {
       return {
         industryType: 'Construction',
         suggestedClientTypes: ['Residential Developers', 'Commercial Clients', 'Government Projects', 'Renovation Clients'],
-        suggestedValues: ['Quality Construction', 'Safety Standards', 'Timely Delivery', 'Budget Management', 'Customer Satisfaction'],
+        suggestedValues: [
+          'Quality construction philosophy building structures that stand the test of time through meticulous attention to detail',
+          'Safety standards leadership creating injury-free jobsites through comprehensive safety programs and daily toolbox talks',
+          'Timely delivery commitment with realistic scheduling and proactive communication to meet or exceed project deadlines',
+          'Budget management transparency providing accurate estimates and cost control throughout the project lifecycle'
+        ],
         suggestedTools: ['Procore', 'QuickBooks', 'Microsoft Project', 'AutoCAD', 'Safety Compliance Apps']
       };
     } else if (normalized.includes('marketing')) {
       return {
         industryType: 'Marketing Agency',
         suggestedClientTypes: ['Small Businesses', 'E-commerce Companies', 'Professional Services', 'Local Businesses'],
-        suggestedValues: ['Data-Driven Results', 'Creative Excellence', 'Client Partnership', 'Transparent Reporting', 'ROI Focus'],
+        suggestedValues: [
+          'Data-driven results orientation where every campaign decision is backed by analytics and measurable outcomes',
+          'Creative excellence pushing boundaries while maintaining brand consistency to capture audience attention',
+          'Client partnership approach treating each client\'s success as our own with collaborative strategy development',
+          'Transparent reporting commitment providing clear insights into campaign performance and ROI metrics'
+        ],
         suggestedTools: ['Google Analytics', 'HubSpot', 'Facebook Ads Manager', 'Mailchimp', 'Slack']
       };
     } else {
       return {
         industryType: 'Professional Services',
         suggestedClientTypes: ['Small Businesses', 'Professional Services', 'Commercial Clients', 'Local Community'],
-        suggestedValues: ['Professional Excellence', 'Customer Service', 'Quality Delivery', 'Integrity', 'Innovation'],
+        suggestedValues: [
+          'Professional excellence standard delivering expert solutions that exceed client expectations consistently',
+          'Customer service commitment building lasting relationships through responsive communication and personalized attention',
+          'Quality delivery focus ensuring every project meets the highest standards of accuracy and completeness',
+          'Integrity foundation conducting all business with transparency, honesty, and ethical practices'
+        ],
         suggestedTools: ['Microsoft Office', 'QuickBooks', 'Google Workspace', 'CRM Software', 'Project Management Tools']
       };
     }
