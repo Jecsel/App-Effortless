@@ -14,6 +14,30 @@ import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { apiRequest } from '@/lib/queryClient';
 
+// Utility function to capitalize names properly
+const capitalizeName = (name: string): string => {
+  return name
+    .toLowerCase()
+    .split(' ')
+    .map(word => word.trim())
+    .filter(word => word.length > 0)
+    .map(word => {
+      // Handle special cases like O'Connor, McDonald, etc.
+      if (word.includes("'")) {
+        return word.split("'").map(part => 
+          part.charAt(0).toUpperCase() + part.slice(1)
+        ).join("'");
+      }
+      if (word.includes('-')) {
+        return word.split('-').map(part => 
+          part.charAt(0).toUpperCase() + part.slice(1)
+        ).join('-');
+      }
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+};
+
 interface StepPersonalProfileProps {
   shareToken: string;
   meetingId?: number;
@@ -302,7 +326,14 @@ export function StepPersonalProfile({
                         <Badge variant="destructive" className="text-xs">Required</Badge>
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter your full name" {...field} />
+                        <Input 
+                          placeholder="Enter your full name" 
+                          {...field}
+                          onChange={(e) => {
+                            const capitalizedValue = capitalizeName(e.target.value);
+                            field.onChange(capitalizedValue);
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
