@@ -433,26 +433,40 @@ router.get('/customers/:id/opportunities', requireAuth, async (req, res) => {
   try {
     const customerId = parseInt(req.params.id);
     
-    // Get all opportunities for this customer
-    const customerOpportunities = await db.select({
-      id: ghlOpportunities.id,
-      ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
-      name: ghlOpportunities.name,
-      monetaryValue: ghlOpportunities.monetaryValue,
-      status: ghlOpportunities.status,
-      source: ghlOpportunities.source,
-      assignedTo: ghlOpportunities.assignedTo,
-      pipelineId: ghlOpportunities.pipelineId,
-      pipelineStageId: ghlOpportunities.pipelineStageId,
-      expectedCloseDate: ghlOpportunities.expectedCloseDate,
-      customFields: ghlOpportunities.customFields,
-      locationId: ghlOpportunities.locationId,
-      createdAt: ghlOpportunities.createdAt,
-      updatedAt: ghlOpportunities.updatedAt
+    // First get the customer's GHL contact ID from our database
+    const customer = await db.select({
+      ghlContactId: ghlContacts.ghlContactId
     })
-    .from(ghlOpportunities)
-    .where(eq(ghlOpportunities.contactId, customerId))
-    .orderBy(desc(ghlOpportunities.createdAt));
+    .from(ghlContacts)
+    .where(eq(ghlContacts.id, customerId))
+    .limit(1);
+
+    if (!customer.length) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    const ghlContactId = customer[0].ghlContactId;
+    
+    // Fetch opportunities directly from GHL API
+    const ghlOpportunities = await ghlService.getContactOpportunities(ghlContactId);
+    
+    // Transform GHL opportunities to match our interface
+    const customerOpportunities = ghlOpportunities.map((opp: any) => ({
+      id: opp.id,
+      ghlOpportunityId: opp.id,
+      name: opp.name || opp.title || 'Unnamed Opportunity',
+      monetaryValue: opp.monetaryValue ? parseInt(opp.monetaryValue) : null,
+      status: opp.status,
+      source: opp.source,
+      assignedTo: opp.assignedTo,
+      pipelineId: opp.pipelineId,
+      pipelineStageId: opp.pipelineStageId,
+      expectedCloseDate: opp.expectedCloseDate,
+      customFields: opp.customFields,
+      locationId: opp.locationId,
+      createdAt: opp.dateCreated || new Date().toISOString(),
+      updatedAt: opp.dateUpdated || new Date().toISOString()
+    }));
 
     res.json(customerOpportunities);
   } catch (error) {
