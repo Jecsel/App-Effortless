@@ -595,6 +595,17 @@ export function StepBusinessCore({
                         Company Values
                       </label>
                       <div className="flex items-center gap-2">
+                        {coreCompanyValues.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setCoreCompanyValues([])}
+                            className="text-xs text-red-600 hover:text-red-700"
+                          >
+                            Clear All
+                          </Button>
+                        )}
                         {aiAnalysisMetadata?.coreCompanyValues?.confidence && (
                           <div className="flex items-center gap-2">
                             <div className="relative w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
