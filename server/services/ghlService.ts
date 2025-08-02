@@ -898,6 +898,174 @@ export class GHLService {
       return [];
     }
   }
+
+  /**
+   * Sync all opportunities from GHL for all contacts
+   */
+  async syncOpportunities(options: { maxOpportunities?: number } = {}): Promise<{
+    success: boolean;
+    opportunitiesSynced: number;
+    opportunitiesUpdated: number;
+    totalProcessed: number;
+    errors: string[];
+    message: string;
+  }> {
+    const { maxOpportunities = 1000 } = options;
+    let opportunitiesSynced = 0;
+    let opportunitiesUpdated = 0;
+    let totalProcessed = 0;
+    const errors: string[] = [];
+
+    try {
+      console.log('🔄 Starting opportunities sync from GHL...');
+
+      // Method 1: Try to get all opportunities at once
+      let allOpportunities: any[] = [];
+      
+      try {
+        console.log('📡 Fetching all opportunities from GHL...');
+        const response = await this.makeGHLRequest(`/opportunities/?locationId=${this.locationId}&limit=${maxOpportunities}`);
+        allOpportunities = response.opportunities || [];
+        console.log(`📥 Retrieved ${allOpportunities.length} opportunities from GHL`);
+      } catch (error) {
+        console.log('❌ Failed to fetch all opportunities, trying contact-by-contact approach');
+        errors.push(`Failed to fetch all opportunities: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        
+        // Method 2: Get opportunities contact by contact
+        try {
+          const contacts = await db.select({
+            id: ghlContacts.id,
+            ghlContactId: ghlContacts.ghlContactId,
+            firstName: ghlContacts.firstName,
+            lastName: ghlContacts.lastName
+          }).from(ghlContacts).limit(100); // Limit to prevent timeout
+
+          console.log(`📋 Fetching opportunities for ${contacts.length} contacts...`);
+          
+          for (const contact of contacts) {
+            try {
+              const contactOpportunities = await this.getContactOpportunities(contact.ghlContactId);
+              allOpportunities.push(...contactOpportunities.map(opp => ({
+                ...opp,
+                contactId: contact.id // Map to our internal contact ID
+              })));
+              
+              if (contactOpportunities.length > 0) {
+                console.log(`📄 Found ${contactOpportunities.length} opportunities for ${contact.firstName} ${contact.lastName}`);
+              }
+            } catch (contactError) {
+              errors.push(`Failed to fetch opportunities for contact ${contact.id}: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
+            }
+          }
+        } catch (contactError) {
+          errors.push(`Failed to fetch contacts for opportunity sync: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
+        }
+      }
+
+      // Process and store opportunities
+      for (const ghlOpp of allOpportunities) {
+        try {
+          totalProcessed++;
+          
+          // Determine contact ID
+          let contactId: number | null = null;
+          
+          if (ghlOpp.contactId) {
+            // If we have a direct contact ID mapping
+            contactId = typeof ghlOpp.contactId === 'number' ? ghlOpp.contactId : parseInt(ghlOpp.contactId);
+          } else if (ghlOpp.contact?.id) {
+            // Find our internal contact ID by GHL contact ID
+            const contact = await db.select({
+              id: ghlContacts.id
+            })
+            .from(ghlContacts)
+            .where(eq(ghlContacts.ghlContactId, ghlOpp.contact.id))
+            .limit(1);
+            
+            if (contact.length > 0) {
+              contactId = contact[0].id;
+            }
+          }
+
+          if (!contactId) {
+            console.log(`⚠️ Skipping opportunity ${ghlOpp.id} - no contact mapping found`);
+            continue;
+          }
+
+          // Check if opportunity already exists
+          const existingOpp = await db.select()
+            .from(ghlOpportunities)
+            .where(eq(ghlOpportunities.ghlOpportunityId, ghlOpp.id))
+            .limit(1);
+
+          const opportunityData: InsertGhlOpportunity = {
+            ghlOpportunityId: ghlOpp.id,
+            contactId: contactId,
+            name: ghlOpp.name || ghlOpp.title || 'Unnamed Opportunity',
+            monetaryValue: ghlOpp.monetaryValue ? parseInt(ghlOpp.monetaryValue.toString()) : null,
+            status: ghlOpp.status || null,
+            source: ghlOpp.source || null,
+            assignedTo: ghlOpp.assignedTo || null,
+            pipelineId: ghlOpp.pipelineId || null,
+            pipelineStageId: ghlOpp.pipelineStageId || null,
+            expectedCloseDate: ghlOpp.expectedCloseDate || null,
+            customFields: ghlOpp.customFields || null,
+            locationId: this.locationId,
+          };
+
+          if (existingOpp.length > 0) {
+            // Update existing opportunity
+            await db.update(ghlOpportunities)
+              .set({
+                ...opportunityData,
+                updatedAt: new Date(),
+              })
+              .where(eq(ghlOpportunities.ghlOpportunityId, ghlOpp.id));
+            
+            opportunitiesUpdated++;
+            console.log(`🔄 Updated opportunity: ${opportunityData.name}`);
+          } else {
+            // Insert new opportunity
+            await db.insert(ghlOpportunities).values(opportunityData);
+            opportunitiesSynced++;
+            console.log(`✅ Synced new opportunity: ${opportunityData.name}`);
+          }
+
+        } catch (oppError) {
+          const errorMsg = `Failed to process opportunity ${ghlOpp.id}: ${oppError instanceof Error ? oppError.message : 'Unknown error'}`;
+          errors.push(errorMsg);
+          console.error('❌', errorMsg);
+        }
+      }
+
+      const totalSynced = opportunitiesSynced + opportunitiesUpdated;
+      
+      console.log(`✅ Opportunities sync completed: ${opportunitiesSynced} new, ${opportunitiesUpdated} updated, ${totalProcessed} processed`);
+      
+      return {
+        success: true,
+        opportunitiesSynced,
+        opportunitiesUpdated,
+        totalProcessed,
+        errors,
+        message: `Successfully synced ${totalSynced} opportunities (${opportunitiesSynced} new, ${opportunitiesUpdated} updated)`
+      };
+
+    } catch (error) {
+      const errorMsg = `Opportunities sync failed: ${error instanceof Error ? error.message : 'Unknown error'}`;
+      console.error('❌', errorMsg);
+      errors.push(errorMsg);
+      
+      return {
+        success: false,
+        opportunitiesSynced,
+        opportunitiesUpdated,
+        totalProcessed,
+        errors,
+        message: errorMsg
+      };
+    }
+  }
 }
 
 // Export singleton instance

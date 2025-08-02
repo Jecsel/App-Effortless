@@ -54,13 +54,22 @@ router.post('/sync-contacts-simple', requireAuth, async (req, res) => {
   }
 });
 
-// Sync GHL opportunities - placeholder for future implementation
+// Sync GHL opportunities
 router.post('/sync-opportunities', requireAuth, async (req, res) => {
-  res.json({
-    success: true,
-    opportunitiesSynced: 0,
-    message: 'Opportunities sync not yet implemented'
-  });
+  try {
+    const { maxOpportunities = 1000 } = req.body;
+    const result = await ghlService.syncOpportunities({ maxOpportunities });
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      opportunitiesSynced: 0,
+      opportunitiesUpdated: 0,
+      totalProcessed: 0,
+      errors: [error instanceof Error ? error.message : 'Unknown error'],
+      message: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
 });
 
 // Get GHL contacts with optional search
@@ -433,40 +442,26 @@ router.get('/customers/:id/opportunities', requireAuth, async (req, res) => {
   try {
     const customerId = parseInt(req.params.id);
     
-    // First get the customer's GHL contact ID from our database
-    const customer = await db.select({
-      ghlContactId: ghlContacts.ghlContactId
+    // Get all opportunities for this customer from local database
+    const customerOpportunities = await db.select({
+      id: ghlOpportunities.id,
+      ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
+      name: ghlOpportunities.name,
+      monetaryValue: ghlOpportunities.monetaryValue,
+      status: ghlOpportunities.status,
+      source: ghlOpportunities.source,
+      assignedTo: ghlOpportunities.assignedTo,
+      pipelineId: ghlOpportunities.pipelineId,
+      pipelineStageId: ghlOpportunities.pipelineStageId,
+      expectedCloseDate: ghlOpportunities.expectedCloseDate,
+      customFields: ghlOpportunities.customFields,
+      locationId: ghlOpportunities.locationId,
+      createdAt: ghlOpportunities.createdAt,
+      updatedAt: ghlOpportunities.updatedAt
     })
-    .from(ghlContacts)
-    .where(eq(ghlContacts.id, customerId))
-    .limit(1);
-
-    if (!customer.length) {
-      return res.status(404).json({ error: 'Customer not found' });
-    }
-
-    const ghlContactId = customer[0].ghlContactId;
-    
-    // Fetch opportunities directly from GHL API
-    const ghlOpportunities = await ghlService.getContactOpportunities(ghlContactId);
-    
-    // Transform GHL opportunities to match our interface
-    const customerOpportunities = ghlOpportunities.map((opp: any) => ({
-      id: opp.id,
-      ghlOpportunityId: opp.id,
-      name: opp.name || opp.title || 'Unnamed Opportunity',
-      monetaryValue: opp.monetaryValue ? parseInt(opp.monetaryValue) : null,
-      status: opp.status,
-      source: opp.source,
-      assignedTo: opp.assignedTo,
-      pipelineId: opp.pipelineId,
-      pipelineStageId: opp.pipelineStageId,
-      expectedCloseDate: opp.expectedCloseDate,
-      customFields: opp.customFields,
-      locationId: opp.locationId,
-      createdAt: opp.dateCreated || new Date().toISOString(),
-      updatedAt: opp.dateUpdated || new Date().toISOString()
-    }));
+    .from(ghlOpportunities)
+    .where(eq(ghlOpportunities.contactId, customerId))
+    .orderBy(desc(ghlOpportunities.createdAt));
 
     res.json(customerOpportunities);
   } catch (error) {
