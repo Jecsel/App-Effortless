@@ -428,6 +428,39 @@ router.get('/customers/:id/analyses', async (req, res) => {
   }
 });
 
+// Get opportunities for a specific customer
+router.get('/customers/:id/opportunities', requireAuth, async (req, res) => {
+  try {
+    const customerId = parseInt(req.params.id);
+    
+    // Get all opportunities for this customer
+    const customerOpportunities = await db.select({
+      id: ghlOpportunities.id,
+      ghlOpportunityId: ghlOpportunities.ghlOpportunityId,
+      name: ghlOpportunities.name,
+      monetaryValue: ghlOpportunities.monetaryValue,
+      status: ghlOpportunities.status,
+      source: ghlOpportunities.source,
+      assignedTo: ghlOpportunities.assignedTo,
+      pipelineId: ghlOpportunities.pipelineId,
+      pipelineStageId: ghlOpportunities.pipelineStageId,
+      expectedCloseDate: ghlOpportunities.expectedCloseDate,
+      customFields: ghlOpportunities.customFields,
+      locationId: ghlOpportunities.locationId,
+      createdAt: ghlOpportunities.createdAt,
+      updatedAt: ghlOpportunities.updatedAt
+    })
+    .from(ghlOpportunities)
+    .where(eq(ghlOpportunities.contactId, customerId))
+    .orderBy(desc(ghlOpportunities.createdAt));
+
+    res.json(customerOpportunities);
+  } catch (error) {
+    console.error('Error fetching customer opportunities:', error);
+    res.status(500).json({ error: 'Failed to fetch opportunities' });
+  }
+});
+
 // Get meeting counts for all customers
 router.get('/customers/meeting-counts', requireAuth, async (req, res) => {
   try {

@@ -34,7 +34,8 @@ import {
   FileText,
   AlertCircle,
   Copy,
-  BarChart3
+  BarChart3,
+  DollarSign
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -47,6 +48,23 @@ interface GHLCustomer {
   companyName?: string;
   source?: string;
   tags?: string[];
+  locationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface GHLOpportunity {
+  id: number;
+  ghlOpportunityId: string;
+  name: string;
+  monetaryValue?: number;
+  status?: string;
+  source?: string;
+  assignedTo?: string;
+  pipelineId?: string;
+  pipelineStageId?: string;
+  expectedCloseDate?: string;
+  customFields?: any;
   locationId: string;
   createdAt: string;
   updatedAt: string;
@@ -348,6 +366,12 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
     enabled: !!customer?.id,
   });
 
+  // Fetch customer's opportunities
+  const { data: customerOpportunities = [], isLoading: loadingOpportunities } = useQuery<GHLOpportunity[]>({
+    queryKey: [`/api/ghl/customers/${customer?.id}/opportunities`],
+    enabled: !!customer?.id,
+  });
+
   // Filter meetings based on search criteria
   const filteredMeetings = meetingLinks.filter(meetingLink => {
     if (!meetingFilter) return true;
@@ -417,10 +441,14 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
         </DialogHeader>
 
         <Tabs defaultValue="contact" className="overflow-hidden">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="contact" className="flex items-center space-x-2">
               <Users className="h-4 w-4" />
               <span>Contact Info</span>
+            </TabsTrigger>
+            <TabsTrigger value="opportunities" className="flex items-center space-x-2">
+              <DollarSign className="h-4 w-4" />
+              <span>Opportunities ({customerOpportunities.length})</span>
             </TabsTrigger>
             <TabsTrigger value="meetings" className="flex items-center space-x-2">
               <Video className="h-4 w-4" />
@@ -513,6 +541,125 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                     <p>{formatDate(customer.updatedAt)}</p>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Opportunities Tab */}
+          <TabsContent value="opportunities" className="space-y-4 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center space-x-2 text-lg">
+                  <DollarSign className="h-5 w-5" />
+                  <span>Opportunities</span>
+                  <Badge variant="secondary">
+                    {customerOpportunities.length}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <ScrollArea className="h-[500px]">
+                  {loadingOpportunities ? (
+                    <div className="p-4 space-y-3">
+                      {[...Array(3)].map((_, i) => (
+                        <div key={i} className="animate-pulse">
+                          <div className="h-4 bg-gray-300 rounded mb-2"></div>
+                          <div className="h-3 bg-gray-200 rounded mb-1"></div>
+                          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : customerOpportunities.length === 0 ? (
+                    <div className="p-6 text-center text-gray-500">
+                      <DollarSign className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                      <p className="text-sm">No opportunities found</p>
+                      <p className="text-xs">This customer doesn't have any opportunities yet</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-0">
+                      {customerOpportunities.map((opportunity, index) => (
+                        <div 
+                          key={opportunity.id}
+                          className={`p-4 hover:bg-gray-50 transition-colors ${
+                            index !== customerOpportunities.length - 1 ? 'border-b' : ''
+                          }`}
+                        >
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex-1 pr-2">
+                              <h4 className="font-medium text-sm">
+                                {opportunity.name}
+                              </h4>
+                              <div className="flex items-center space-x-3 text-xs text-gray-500 mt-1">
+                                <div className="flex items-center space-x-1">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>{formatDate(opportunity.createdAt)}</span>
+                                </div>
+                                {opportunity.expectedCloseDate && (
+                                  <div className="flex items-center space-x-1">
+                                    <Target className="h-3 w-3" />
+                                    <span>Close: {formatDate(opportunity.expectedCloseDate)}</span>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            {opportunity.monetaryValue && (
+                              <Badge 
+                                variant="outline" 
+                                className="text-xs ml-2 bg-green-50 text-green-700"
+                              >
+                                ${(opportunity.monetaryValue / 100).toLocaleString()}
+                              </Badge>
+                            )}
+                          </div>
+                          
+                          <div className="space-y-2 mb-3">
+                            {opportunity.status && (
+                              <div className="flex items-center space-x-2 text-xs">
+                                <span className="font-medium">Status:</span>
+                                <Badge variant="outline" className="text-xs">
+                                  {opportunity.status}
+                                </Badge>
+                              </div>
+                            )}
+                            
+                            {opportunity.pipelineStageId && (
+                              <div className="flex items-center space-x-2 text-xs">
+                                <span className="font-medium">Pipeline Stage:</span>
+                                <span className="text-gray-600">{opportunity.pipelineStageId}</span>
+                              </div>
+                            )}
+                            
+                            {opportunity.assignedTo && (
+                              <div className="flex items-center space-x-2 text-xs">
+                                <span className="font-medium">Assigned To:</span>
+                                <span className="text-gray-600">{opportunity.assignedTo}</span>
+                              </div>
+                            )}
+                            
+                            {opportunity.source && (
+                              <div className="flex items-center space-x-2 text-xs">
+                                <span className="font-medium">Source:</span>
+                                <span className="text-gray-600">{opportunity.source}</span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <Badge variant="outline" className="text-xs">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Opportunity
+                              </Badge>
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              Updated: {formatDate(opportunity.updatedAt)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
               </CardContent>
             </Card>
           </TabsContent>
