@@ -32,7 +32,7 @@ export interface IStorage {
   deleteZoomCredentials(userId: number): Promise<void>;
 
   // Meeting methods
-  getMeetings(userId: number): Promise<Meeting[]>;
+  getMeetings(userId: number, userRole?: string): Promise<Meeting[]>;
   getMeetingById(id: number): Promise<Meeting | undefined>;
   getMeetingByZoomId(zoomMeetingId: string): Promise<Meeting | undefined>;
   createMeeting(meeting: InsertMeeting): Promise<Meeting>;
@@ -104,7 +104,17 @@ export class DatabaseStorage implements IStorage {
       .where(eq(zoomCredentials.userId, userId));
   }
 
-  async getMeetings(userId: number): Promise<Meeting[]> {
+  async getMeetings(userId: number, userRole?: string): Promise<Meeting[]> {
+    // If user is a manager, return all meetings across all users
+    if (userRole === 'manager') {
+      const allMeetings = await db
+        .select()
+        .from(meetings)
+        .orderBy(desc(meetings.startTime));
+      
+      return allMeetings;
+    }
+    
     // Return meetings for specific user (user 3 has all the real TradieVA data)
     const userMeetings = await db
       .select()

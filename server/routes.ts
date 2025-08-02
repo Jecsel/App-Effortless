@@ -468,7 +468,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const parsedTranscript = zoomService.parseTranscript(transcriptText);
 
       // Get meeting from database and create transcript if needed
-      const meetings = await storage.getMeetings(userId);
+      const user = await storage.getUser(userId);
+      const meetings = await storage.getMeetings(userId, user?.role);
       const meeting = meetings.find(m => m.zoomMeetingId === zoomMeetingId);
       if (meeting) {
         // Try to get existing transcript
@@ -505,12 +506,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/meetings", requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.id;
+      const user = await storage.getUser(userId);
       
-      // Get meetings directly from database using Drizzle
-      const meetingsResults = await db.select()
-        .from(meetings)
-        .where(eq(meetings.userId, userId))
-        .orderBy(meetings.startTime);
+      // Get meetings based on user role (managers see all meetings)
+      const meetingsResults = await storage.getMeetings(userId, user?.role);
       
       // Enhance meetings with transcript and analysis status
       const enhancedMeetings = await Promise.all(
@@ -831,7 +830,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = parseInt(req.params.userId);
       console.log(`Dashboard API called for user ID: ${userId}`);
       
-      const meetings = await storage.getMeetings(userId);
+      const user = await storage.getUser(userId);
+      const meetings = await storage.getMeetings(userId, user?.role);
       console.log(`Found ${meetings.length} meetings for user ${userId}`);
       
       const analyses = await storage.getAnalysesByUserId(userId);
