@@ -329,9 +329,10 @@ export function StepPersonalProfile({
                         <Input 
                           placeholder="Enter your full name" 
                           {...field}
-                          onChange={(e) => {
+                          onBlur={(e) => {
                             const capitalizedValue = capitalizeName(e.target.value);
                             field.onChange(capitalizedValue);
+                            field.onBlur(); // Ensure original onBlur is called
                           }}
                         />
                       </FormControl>
