@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/queryClient";
 interface User {
   id: number;
   username: string;
+  role: string; // 'admin' or 'manager'
 }
 
 interface AuthContextType {

@@ -11,6 +11,7 @@ import Analytics from "@/pages/analytics";
 import Setup from "@/pages/setup";
 import { AccountPage } from "@/pages/account";
 import LoginPage from "@/pages/login";
+import UnauthorizedPage from "@/pages/unauthorized";
 import Customers from "@/pages/customers";
 import AutoMatchPage from "@/pages/auto-match";
 import OpportunityMapping from "@/pages/opportunity-mapping";
@@ -29,9 +30,23 @@ import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import LoadingOverlay from "@/components/loading-overlay";
 import { SessionErrorHandler } from "@/components/session-error-handler";
+import { canAccessRoute } from "@/config/navigation";
+import { useLocation } from "wouter";
+
+// Component to check if user has access to a route
+function RoleProtectedRoute({ path, component: Component, ...props }: any) {
+  const { user } = useAuth();
+  
+  if (!user || !canAccessRoute(path, user.role)) {
+    return <UnauthorizedPage />;
+  }
+  
+  return <Route path={path} component={Component} {...props} />;
+}
 
 function ProtectedRouter() {
   const { user, isLoading } = useAuth();
+  const [location] = useLocation();
 
   if (isLoading) {
     return <LoadingOverlay message="Loading..." />;
@@ -39,6 +54,11 @@ function ProtectedRouter() {
 
   if (!user) {
     return <LoginPage />;
+  }
+
+  // Check if user has access to current route (skip for shared-analysis)
+  if (!location.startsWith('/shared-analysis/') && !canAccessRoute(location, user.role)) {
+    return <UnauthorizedPage />;
   }
 
   return (

@@ -3,10 +3,15 @@ import { ChartScatter, User, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
+import { getNavigationItems } from "@/config/navigation";
 
 export default function Header() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+  
+  // Get navigation items based on user role
+  const navigationItems = user ? getNavigationItems(user.role) : [];
+  const desktopNavItems = navigationItems.filter(item => !item.mobileOnly);
 
   const isActive = (path: string) => {
     if (path === "/" && location === "/") return true;
@@ -26,42 +31,15 @@ export default function Header() {
               <h1 className="text-xl font-medium text-gray-900">SalesCall Analytics</h1>
             </div>
             <nav className="hidden md:flex space-x-8">
-              <Link href="/" className={`${isActive('/') || isActive('/dashboard') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Dashboard
-              </Link>
-              <Link href="/meetings" className={`${isActive('/meetings') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Meetings
-              </Link>
-              <Link href="/customers" className={`${isActive('/customers') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Customers
-              </Link>
-              <Link href="/auto-match" className={`${isActive('/auto-match') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Auto-Match
-              </Link>
-              <Link href="/opportunity-mapping" className={`${isActive('/opportunity-mapping') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Opportunity Mapping
-              </Link>
-              <Link href="/sync-management" className={`${isActive('/sync-management') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Sync Management
-              </Link>
-              <Link href="/cache-management" className={`${isActive('/cache-management') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Cache Management
-              </Link>
-              <Link href="/meeting-debug" className={`${isActive('/meeting-debug') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Meeting Debug
-              </Link>
-              <Link href="/analytics" className={`${isActive('/analytics') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Analytics
-              </Link>
-              <Link href="/tradieva-test-hub" className={`${isActive('/tradieva-test-hub') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                TradieVA Test Hub
-              </Link>
-              <Link href="/setup" className={`${isActive('/setup') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Setup
-              </Link>
-              <Link href="/account" className={`${isActive('/account') ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}>
-                Account
-              </Link>
+              {desktopNavItems.map((item) => (
+                <Link 
+                  key={item.path}
+                  href={item.path} 
+                  className={`${isActive(item.path) || (item.path === '/' && isActive('/dashboard')) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}
+                >
+                  {item.label}
+                </Link>
+              ))}
             </nav>
           </div>
           <div className="flex items-center space-x-4">

@@ -1,0 +1,46 @@
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home } from "lucide-react";
+
+export interface NavItem {
+  path: string;
+  label: string;
+  icon?: any;
+  desktopOnly?: boolean;
+  mobileOnly?: boolean;
+}
+
+export const navigationConfig: Record<string, NavItem[]> = {
+  admin: [
+    { path: "/", label: "Dashboard", icon: BarChart3 },
+    { path: "/meetings", label: "Meetings", icon: Calendar },
+    { path: "/customers", label: "Customers", icon: Users },
+    { path: "/analytics", label: "Analytics", icon: PieChart, desktopOnly: true },
+    { path: "/auto-match", label: "Auto-Match", icon: UserCheck, desktopOnly: true },
+    { path: "/opportunity-mapping", label: "Opportunity Mapping", icon: FileBarChart2, desktopOnly: true },
+    { path: "/sync-management", label: "Sync Management", icon: RefreshCw },
+    { path: "/cache-management", label: "Cache Management", icon: Database, desktopOnly: true },
+    { path: "/meeting-debug", label: "Meeting Debug", icon: Bug },
+    { path: "/tradieva-test-hub", label: "TradieVA Test Hub", icon: Home, desktopOnly: true },
+    { path: "/setup", label: "Setup", icon: Settings },
+    { path: "/account", label: "Account", icon: Users, desktopOnly: true },
+  ],
+  manager: [
+    { path: "/", label: "Dashboard", icon: BarChart3 },
+    { path: "/meetings", label: "Meetings", icon: Calendar },
+    { path: "/customers", label: "Contacts", icon: Users }, // Note: renamed to "Contacts" for managers
+  ]
+};
+
+export function getNavigationItems(role: string): NavItem[] {
+  return navigationConfig[role] || navigationConfig.manager;
+}
+
+export function canAccessRoute(path: string, role: string): boolean {
+  const allowedRoutes = getNavigationItems(role);
+  
+  // Check exact match or if path starts with an allowed route
+  return allowedRoutes.some(route => {
+    if (route.path === "/" && (path === "/" || path === "/dashboard")) return true;
+    if (route.path !== "/" && path.startsWith(route.path)) return true;
+    return false;
+  });
+}
