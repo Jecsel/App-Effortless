@@ -8,7 +8,7 @@ export default function Meetings() {
   const { user } = useAuth();
   
   const { data: meetings = [], isLoading, error } = useQuery<Meeting[]>({
-    queryKey: ['/api/meetings', user?.id],
+    queryKey: ['/api/meetings'],
     enabled: !!user, // Only run query when user is authenticated
   });
 
