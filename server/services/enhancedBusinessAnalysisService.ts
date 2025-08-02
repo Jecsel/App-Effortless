@@ -183,54 +183,54 @@ REQUIREMENTS:
   }
 
   /**
-   * Analyze core company values with enhanced prompts
+   * Analyze core company values with enhanced prompts matching AI Sales Analysis format
    */
   private static async analyzeCompanyValues(transcriptText: string, industryTemplate: any) {
-    const prompt = `Analyze this sales call transcript to identify CORE COMPANY VALUES and principles. Look for:
+    const prompt = `You are an expert business analyst. Analyze this meeting transcript to extract company values, culture indicators, work style preferences, and business philosophy. 
 
-EXPLICIT VALUES:
-- Quality standards: "We always...", "Quality is important"
-- Customer service philosophy: "Customer first", "We care about..."
-- Work ethics: "Safety first", "Professional standards"
-- Business principles: "Reliability", "Transparency", "Innovation"
-
-IMPLICIT VALUES (from behavior/approach):
-- Communication style indicates values (direct, caring, professional)
-- Problem-solving approach shows methodology values
-- How they describe their work reveals priorities
-- Relationship with customers shows service values
+Focus on identifying:
+- Leadership style and management approach
+- Quality standards and work ethics  
+- Customer service philosophy
+- Business principles and core beliefs
+- Communication style and team dynamics
+- Problem-solving methodology
+- Relationship approach with customers/clients
 
 INDUSTRY CONTEXT (${industryTemplate.industryType}):
-- Consider these relevant values: ${industryTemplate.suggestedValues.join(', ')}
-- Safety and compliance often important in infrastructure
-- Quality and reliability critical for technical services
+Consider industry-specific values like safety, compliance, quality, reliability, customer service standards.
 
 TRANSCRIPT:
 ${transcriptText}
 
+Extract company culture indicators, work style preferences, and business philosophy as descriptive phrases that capture the essence of how this business operates.
+
 Return ONLY valid JSON:
 {
   "extractedValues": [
-    "Hands-on leadership style with direct field involvement where owners work alongside their teams to ensure quality outcomes",
-    "Safety-first approach with zero-tolerance for shortcuts, prioritizing worker wellbeing and compliance above all else"
+    "Hands-on leadership style with direct field involvement",
+    "Family business approach with wife as business partner", 
+    "Quality workmanship with owner oversight",
+    "Direct communication style",
+    "Practical problem-solving approach"
   ],
-  "confidence": 0.80,
+  "confidence": 0.85,
   "evidenceQuotes": [
     {
       "quote": "I'm out there with the crew every day, leading by example",
       "speaker": "Nathan",
-      "reason": "demonstrates hands-on leadership value",
+      "reason": "demonstrates hands-on leadership style",
       "confidence": 0.90
     }
   ]
 }
 
 REQUIREMENTS:
-- Extract 2-5 core values with DETAILED DESCRIPTIONS (full sentences)
-- Each value should be a complete sentence explaining the principle and how it's applied
-- Focus on fundamental principles that guide business operations
-- Use descriptive language that captures the essence of each value
-- Confidence: 0.7+ for stated values, 0.6+ for demonstrated values
+- Extract 3-6 company culture indicators as descriptive phrases
+- Focus on work style, leadership approach, business philosophy
+- Use natural descriptive language that captures company culture
+- Each value should be a complete descriptive phrase (not just keywords)
+- Confidence: 0.7+ for explicit mentions, 0.6+ for demonstrated behaviors
 - Return empty array if no clear values found`;
 
     return await this.callClaudeAnalysis(prompt, 'coreCompanyValues');
