@@ -2,6 +2,7 @@ import { db } from '../db';
 import { meetings, ghlContacts, meetingClientLinks } from '../../shared/schema';
 import { eq, and, notExists, sql } from 'drizzle-orm';
 import { ghlService } from './ghlService';
+import { SharedAnalysisLogger } from '../utils/logger';
 
 interface MatchingResult {
   totalProcessed: number;
@@ -17,7 +18,7 @@ export class AutoMatcher {
    * Auto-match all meetings to GHL contacts based on participant emails
    */
   async matchAllMeetings(): Promise<MatchingResult> {
-    console.log('🔍 Starting auto-matching process for all meetings...');
+    SharedAnalysisLogger.info('🔍 Starting auto-matching process for all meetings...');
     
     const result: MatchingResult = {
       totalProcessed: 0,
@@ -39,7 +40,7 @@ export class AutoMatcher {
           )
         );
 
-      console.log(`📊 Found ${unlinkedMeetings.length} meetings without GHL links`);
+      SharedAnalysisLogger.info(`📊 Found ${unlinkedMeetings.length} meetings without GHL links`);
 
       for (const meeting of unlinkedMeetings) {
         result.totalProcessed++;
@@ -55,7 +56,7 @@ export class AutoMatcher {
             result.lowConfidenceMatches++;
           }
           
-          console.log(`✅ Meeting ${meeting.id} matched to contact ${matchResult.contactId} (${matchResult.confidenceScore || 0}% confidence)`);
+          SharedAnalysisLogger.info(`✅ Meeting ${meeting.id} matched to contact ${matchResult.contactId} (${matchResult.confidenceScore || 0}% confidence)`);
         } else {
           result.failedMatches++;
         }
@@ -66,10 +67,10 @@ export class AutoMatcher {
         }
       }
 
-      console.log(`🎯 Auto-matching complete:`, result);
+      SharedAnalysisLogger.info(`🎯 Auto-matching complete:`, result);
       
     } catch (error) {
-      console.error('❌ Error during auto-matching:', error);
+      SharedAnalysisLogger.error('❌ Error during auto-matching:', error);
       throw error;
     }
 
@@ -87,13 +88,13 @@ export class AutoMatcher {
     error?: string;
   }> {
     if (!meeting.participants || !Array.isArray(meeting.participants)) {
-      console.log(`⚠️ Meeting ${meeting.id} has no participants data: ${JSON.stringify(meeting.participants)}`);
+      SharedAnalysisLogger.info(`⚠️ Meeting ${meeting.id} has no participants data: ${JSON.stringify(meeting.participants)}`);
       return { success: false, error: 'No participants found in meeting data' };
     }
 
-    console.log(`🔍 Processing meeting ${meeting.id}: "${meeting.title}" with ${meeting.participants.length} participants`);
+    SharedAnalysisLogger.info(`🔍 Processing meeting ${meeting.id}: "${meeting.title}" with ${meeting.participants.length} participants`);
     meeting.participants.forEach((p: any, i: number) => {
-      console.log(`  Participant ${i + 1}: ${JSON.stringify(p)}`);
+      SharedAnalysisLogger.info(`  Participant ${i + 1}: ${JSON.stringify(p)}`);
     });
 
     // Strategy 1: Email matching (95% confidence - most reliable)
@@ -120,7 +121,7 @@ export class AutoMatcher {
             }
           }
         } catch (error) {
-          console.error(`Error matching email ${participant.email}:`, error);
+          SharedAnalysisLogger.error(`Error matching email ${participant.email}:`, error);
           continue;
         }
       }
@@ -140,7 +141,7 @@ export class AutoMatcher {
           );
           
           if (success) {
-            console.log(`📝 Direct title match found: "${meeting.title}" -> ${directTitleMatch.firstName} ${directTitleMatch.lastName} (85% confidence)`);
+            SharedAnalysisLogger.info(`📝 Direct title match found: "${meeting.title}" -> ${directTitleMatch.firstName} ${directTitleMatch.lastName} (85% confidence)`);
             return {
               success: true,
               contactId: directTitleMatch.id,
@@ -150,7 +151,7 @@ export class AutoMatcher {
           }
         }
       } catch (error) {
-        console.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
+        SharedAnalysisLogger.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
       }
     }
 
@@ -173,7 +174,7 @@ export class AutoMatcher {
           );
           
           if (success) {
-            console.log(`📅 Title+Calendar match found: ${meeting.title} -> ${titleMatch.contact.email} (${titleMatch.confidence}% confidence)`);
+            SharedAnalysisLogger.info(`📅 Title+Calendar match found: ${meeting.title} -> ${titleMatch.contact.email} (${titleMatch.confidence}% confidence)`);
             return {
               success: true,
               contactId: parseInt(titleMatch.contact.id),
@@ -182,10 +183,10 @@ export class AutoMatcher {
             };
           }
         } else if (titleMatch && titleMatch.message && !titleMatch.message.includes('No matching calendar appointments')) {
-          console.log(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
+          SharedAnalysisLogger.info(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
         }
       } catch (error) {
-        console.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
+        SharedAnalysisLogger.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
       }
     }
 
@@ -213,7 +214,7 @@ export class AutoMatcher {
             }
           }
         } catch (error) {
-          console.error(`Error matching phone ${participant.phone}:`, error);
+          SharedAnalysisLogger.error(`Error matching phone ${participant.phone}:`, error);
           continue;
         }
       }
@@ -243,7 +244,7 @@ export class AutoMatcher {
             }
           }
         } catch (error) {
-          console.error(`Error matching name ${participant.name}:`, error);
+          SharedAnalysisLogger.error(`Error matching name ${participant.name}:`, error);
           continue;
         }
       }
@@ -274,7 +275,7 @@ export class AutoMatcher {
         .where(eq(ghlContacts.email, variation));
       
       if (contacts.length > 0) {
-        console.log(`📧 Email match found with variation: ${cleanEmail} -> ${variation}`);
+        SharedAnalysisLogger.info(`📧 Email match found with variation: ${cleanEmail} -> ${variation}`);
         return contacts[0];
       }
     }
@@ -336,7 +337,7 @@ export class AutoMatcher {
         .where(eq(ghlContacts.phone, phoneVariation));
       
       if (contacts.length > 0) {
-        console.log(`📞 Phone match found: ${phone} -> ${phoneVariation}`);
+        SharedAnalysisLogger.info(`📞 Phone match found: ${phone} -> ${phoneVariation}`);
         return contacts[0];
       }
     }
@@ -436,7 +437,7 @@ export class AutoMatcher {
       const bestMatch = scoredContacts[0];
       
       if (bestMatch.similarity > 0.6) {
-        console.log(`📛 Name match found: "${cleanName}" -> "${bestMatch.contact.firstName} ${bestMatch.contact.lastName}" (${Math.round(bestMatch.similarity * 100)}% similarity)`);
+        SharedAnalysisLogger.info(`📛 Name match found: "${cleanName}" -> "${bestMatch.contact.firstName} ${bestMatch.contact.lastName}" (${Math.round(bestMatch.similarity * 100)}% similarity)`);
         return bestMatch.contact;
       }
     }
@@ -512,7 +513,7 @@ export class AutoMatcher {
         );
 
       if (existingLink.length > 0) {
-        console.log(`🔗 Meeting link already exists: Meeting ${meetingId} -> Contact ${contactId}`);
+        SharedAnalysisLogger.info(`🔗 Meeting link already exists: Meeting ${meetingId} -> Contact ${contactId}`);
         
         // Update if new confidence is higher
         if (confidenceScore > (existingLink[0].confidenceScore || 0)) {
@@ -524,7 +525,7 @@ export class AutoMatcher {
             })
             .where(eq(meetingClientLinks.id, existingLink[0].id));
           
-          console.log(`🔄 Updated meeting link with higher confidence: ${confidenceScore}% (${matchMethod})`);
+          SharedAnalysisLogger.info(`🔄 Updated meeting link with higher confidence: ${confidenceScore}% (${matchMethod})`);
         }
         
         return true;
@@ -542,7 +543,7 @@ export class AutoMatcher {
       
       return true;
     } catch (error) {
-      console.error('Error creating meeting link:', error);
+      SharedAnalysisLogger.error('Error creating meeting link:', error);
       return false;
     }
   }
@@ -551,7 +552,7 @@ export class AutoMatcher {
    * Bulk match meetings for improved performance
    */
   async bulkMatchMeetings(meetingIds: number[]): Promise<MatchingResult> {
-    console.log(`🔍 Starting bulk matching for ${meetingIds.length} meetings...`);
+    SharedAnalysisLogger.info(`🔍 Starting bulk matching for ${meetingIds.length} meetings...`);
     
     const result: MatchingResult = {
       totalProcessed: 0,
@@ -576,7 +577,7 @@ export class AutoMatcher {
           )
         );
 
-      console.log(`📊 Found ${unlinkedMeetings.length} unlinked meetings from specified list`);
+      SharedAnalysisLogger.info(`📊 Found ${unlinkedMeetings.length} unlinked meetings from specified list`);
 
       // Process in batches for better performance
       const batchSize = 5;
@@ -603,13 +604,13 @@ export class AutoMatcher {
                 result.lowConfidenceMatches++;
               }
               
-              console.log(`✅ Bulk match: Meeting ${batch[index].id} -> Contact ${matchResult.contactId} (${matchResult.confidenceScore || 0}% confidence)`);
+              SharedAnalysisLogger.info(`✅ Bulk match: Meeting ${batch[index].id} -> Contact ${matchResult.contactId} (${matchResult.confidenceScore || 0}% confidence)`);
             } else {
               result.failedMatches++;
             }
           } else {
             result.failedMatches++;
-            console.error(`❌ Bulk match error for meeting ${batch[index].id}:`, promiseResult.reason);
+            SharedAnalysisLogger.error(`❌ Bulk match error for meeting ${batch[index].id}:`, promiseResult.reason);
           }
         });
 
@@ -619,10 +620,10 @@ export class AutoMatcher {
         }
       }
 
-      console.log(`🎯 Bulk matching complete:`, result);
+      SharedAnalysisLogger.info(`🎯 Bulk matching complete:`, result);
       
     } catch (error) {
-      console.error('❌ Error during bulk matching:', error);
+      SharedAnalysisLogger.error('❌ Error during bulk matching:', error);
       throw error;
     }
 

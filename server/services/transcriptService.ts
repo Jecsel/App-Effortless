@@ -2,6 +2,7 @@ import axios from 'axios';
 import { db } from '../db';
 import { meetings, transcripts } from '../../shared/schema';
 import { eq, sql } from 'drizzle-orm';
+import { SharedAnalysisLogger } from '../utils/logger';
 
 class TranscriptService {
   private async getZoomAccessToken(): Promise<string> {
@@ -50,7 +51,7 @@ class TranscriptService {
       );
 
       if (!transcriptFile || !transcriptFile.download_url) {
-        console.log(`No transcript file found for meeting ${meetingId}`);
+        SharedAnalysisLogger.info(`No transcript file found for meeting ${meetingId}`);
         return null;
       }
 
@@ -149,13 +150,13 @@ class TranscriptService {
         .limit(1);
 
       if (meeting.length === 0) {
-        console.log(`Meeting ${meetingId} not found in database`);
+        SharedAnalysisLogger.info(`Meeting ${meetingId} not found in database`);
         return false;
       }
 
       const zoomMeetingId = meeting[0].zoomMeetingId;
       if (!zoomMeetingId) {
-        console.log(`Meeting ${meetingId} has no Zoom meeting ID`);
+        SharedAnalysisLogger.info(`Meeting ${meetingId} has no Zoom meeting ID`);
         return false;
       }
 
@@ -163,7 +164,7 @@ class TranscriptService {
       const transcriptContent = await this.fetchMeetingTranscript(zoomMeetingId);
       
       if (!transcriptContent || transcriptContent.length === 0) {
-        console.log(`No transcript content available for meeting ${meetingId}`);
+        SharedAnalysisLogger.info(`No transcript content available for meeting ${meetingId}`);
         return false;
       }
 
@@ -196,10 +197,10 @@ class TranscriptService {
           });
       }
 
-      console.log(`Successfully synced transcript for meeting ${meetingId}`);
+      SharedAnalysisLogger.info(`Successfully synced transcript for meeting ${meetingId}`);
       return true;
     } catch (error) {
-      console.error(`Error syncing transcript for meeting ${meetingId}:`, error);
+      SharedAnalysisLogger.error(`Error syncing transcript for meeting ${meetingId}:`, error);
       return false;
     }
   }
@@ -216,7 +217,7 @@ class TranscriptService {
       .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
       .where(sql`${transcripts.id} IS NULL`);
 
-      console.log(`Found ${meetingsWithoutTranscripts.length} meetings without transcripts`);
+      SharedAnalysisLogger.info(`Found ${meetingsWithoutTranscripts.length} meetings without transcripts`);
 
       let synced = 0;
       let failed = 0;

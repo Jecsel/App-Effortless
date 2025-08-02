@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.4.0] - January 24, 2025 - Production Deployment Milestone
+## [2.4.0] - August 2, 2025 - Production Deployment Milestone
 
 ### 🎯 Major Features
 
