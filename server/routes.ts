@@ -80,7 +80,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (err) {
           return res.status(500).json({ message: "Registration successful but login failed" });
         }
-        res.json({ message: "Registration successful", user: { id: user.id, username: user.username } });
+        res.json({ message: "Registration successful", user: { id: user.id, username: user.username, role: user.role } });
       });
     } catch (error) {
       res.status(500).json({ message: "Registration failed" });
@@ -101,7 +101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         res.json({ 
           message: "Login successful", 
-          user: { id: user.id, username: user.username } 
+          user: { id: user.id, username: user.username, role: user.role } 
         });
       });
     })(req, res, next);
@@ -155,7 +155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/me", (req: any, res) => {
     if (req.isAuthenticated()) {
-      res.json({ user: { id: req.user.id, username: req.user.username } });
+      res.json({ user: { id: req.user.id, username: req.user.username, role: req.user.role } });
     } else {
       res.status(401).json({ message: "Not authenticated" });
     }
