@@ -587,53 +587,87 @@ export function StepBusinessCore({
                 </div>
 
                 {/* Core Company Values */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-sm font-medium text-gray-700">
-                      Core Company Values
-                    </label>
-                    <AIFieldIndicator 
-                      {...getAIFieldData('coreCompanyValues')}
-                      analysisType="businessCore"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex gap-2">
-                      <Input 
-                        placeholder="Add company value (e.g., Quality craftsmanship, Customer first)"
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addListItem(coreCompanyValues, setCoreCompanyValues, e.currentTarget.value);
-                            e.currentTarget.value = '';
-                          }
-                        }}
-                      />
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        size="sm"
-                        onClick={(e) => {
-                          const input = e.currentTarget.parentElement?.querySelector('input');
-                          if (input) {
-                            addListItem(coreCompanyValues, setCoreCompanyValues, input.value);
-                            input.value = '';
-                          }
-                        }}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Button>
+                <div className="col-span-2">
+                  <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-medium text-gray-900">
+                        Company Values
+                      </label>
+                      <div className="flex items-center gap-2">
+                        {aiAnalysisMetadata?.coreCompanyValues?.confidence && (
+                          <div className="flex items-center gap-2">
+                            <div className="relative w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                              <div 
+                                className="absolute inset-y-0 left-0 bg-green-500 rounded-full"
+                                style={{ width: `${aiAnalysisMetadata.coreCompanyValues.confidence * 100}%` }}
+                              />
+                            </div>
+                            <span className="text-sm font-medium text-gray-700">
+                              {Math.round(aiAnalysisMetadata.coreCompanyValues.confidence * 100)}%
+                            </span>
+                          </div>
+                        )}
+                        <AIFieldIndicator 
+                          {...getAIFieldData('coreCompanyValues')}
+                          analysisType="businessCore"
+                        />
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {coreCompanyValues.map((value, index) => (
-                        <Badge key={index} variant="secondary" className="flex items-center gap-1">
-                          {value}
-                          <X 
-                            className="w-3 h-3 cursor-pointer" 
-                            onClick={() => removeListItem(coreCompanyValues, setCoreCompanyValues, index)}
-                          />
-                        </Badge>
-                      ))}
+                    
+                    <div className="space-y-3">
+                      <div className="flex gap-2">
+                        <Textarea 
+                          placeholder="Describe a company value in detail (e.g., 'Hands-on leadership style with direct field involvement')"
+                          className="min-h-[60px]"
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter' && e.shiftKey === false) {
+                              e.preventDefault();
+                              const value = e.currentTarget.value.trim();
+                              if (value) {
+                                addListItem(coreCompanyValues, setCoreCompanyValues, value);
+                                e.currentTarget.value = '';
+                              }
+                            }
+                          }}
+                        />
+                        <Button 
+                          type="button" 
+                          variant="outline" 
+                          size="sm"
+                          className="h-[60px]"
+                          onClick={(e) => {
+                            const textarea = e.currentTarget.parentElement?.querySelector('textarea');
+                            if (textarea) {
+                              const value = textarea.value.trim();
+                              if (value) {
+                                addListItem(coreCompanyValues, setCoreCompanyValues, value);
+                                textarea.value = '';
+                              }
+                            }
+                          }}
+                        >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </div>
+                      
+                      {coreCompanyValues.length > 0 && (
+                        <div className="bg-white rounded-md p-3 space-y-2">
+                          {coreCompanyValues.map((value, index) => (
+                            <div key={index} className="flex items-start gap-3 group">
+                              <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
+                              <p className="text-sm text-gray-700 flex-1">{value}</p>
+                              <X 
+                                className="w-4 h-4 text-gray-400 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" 
+                                onClick={() => removeListItem(coreCompanyValues, setCoreCompanyValues, index)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      
+                      <p className="text-xs text-gray-500 italic">
+                        Add descriptive company values that reflect your business culture and approach
+                      </p>
                     </div>
                   </div>
                 </div>

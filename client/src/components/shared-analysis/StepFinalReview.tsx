@@ -219,6 +219,21 @@ export function StepFinalReview({
               </div>
             </div>
           </div>
+          
+          {/* Company Values */}
+          {step2Data.coreCompanyValues?.length > 0 && (
+            <div className="mt-6 col-span-2">
+              <h4 className="text-sm font-medium text-gray-500 mb-3">Company Values</h4>
+              <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+                {step2Data.coreCompanyValues.map((value: string, index: number) => (
+                  <div key={index} className="flex items-start gap-3">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
+                    <p className="text-sm text-gray-700">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
