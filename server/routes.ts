@@ -1046,6 +1046,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const { default: shareAnalysisRouter } = await import('./routes/shareAnalysisRoutes');
   app.use('/api/share-analysis', shareAnalysisRouter);
 
+  // Register webhook routes
+  const { default: webhookRouter } = await import('./routes/webhookRoutes');
+  app.use('/api/webhooks', webhookRouter);
+
   const httpServer = createServer(app);
   return httpServer;
 }
