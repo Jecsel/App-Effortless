@@ -4,6 +4,7 @@ import { eq, and, lt } from 'drizzle-orm';
 import { ZoomService } from './zoomService';
 import { GHLService } from './ghlService';
 import { dbHealthChecker } from '../utils/dbHealthCheck';
+import { globalSyncProgressTracker } from './syncProgressTracker';
 // Auto-matching service import disabled for performance
 
 interface SyncResult {
@@ -163,16 +164,30 @@ export class SyncScheduler {
 
     console.log(`🚀 Starting ${syncType} sync for user ${userId} (${triggerType})`);
 
+    // Start progress tracking
+    globalSyncProgressTracker.startTracking(userId, syncType);
+
     try {
       let result: SyncResult;
 
-      if (syncType === 'zoom') {
-        result = await this.executeZoomSync(userId);
-      } else if (syncType === 'ghl') {
-        result = await this.executeGHLSync(userId);
-      } else {
-        throw new Error(`Unknown sync type: ${syncType}`);
-      }
+      // Add timeout protection to prevent stuck syncs
+      const SYNC_TIMEOUT = 30 * 60 * 1000; // 30 minutes timeout
+      
+      const syncPromise = syncType === 'zoom' 
+        ? this.executeZoomSync(userId)
+        : syncType === 'ghl'
+        ? this.executeGHLSync(userId)
+        : Promise.reject(new Error(`Unknown sync type: ${syncType}`));
+
+      // Create timeout promise
+      const timeoutPromise = new Promise<SyncResult>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error(`${syncType} sync timed out after ${SYNC_TIMEOUT / 1000 / 60} minutes`));
+        }, SYNC_TIMEOUT);
+      });
+
+      // Race between sync completion and timeout
+      result = await Promise.race([syncPromise, timeoutPromise]);
 
       const duration = Math.floor((Date.now() - startTime) / 1000);
 
@@ -223,23 +238,54 @@ export class SyncScheduler {
       
       console.log(`✅ ${syncType} sync completed for user ${userId}: ${result.itemsAdded} added, ${result.itemsUpdated} updated, ${result.itemsSkipped} skipped in ${duration}s`);
       
+      // Complete progress tracking
+      globalSyncProgressTracker.completeTracking(userId, syncType, result.success, 
+        `Sync completed: ${result.itemsAdded} added, ${result.itemsUpdated} updated`);
+      
       return result;
 
     } catch (error) {
       const duration = Math.floor((Date.now() - startTime) / 1000);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      
+      // Enhanced error logging for debugging
+      console.error(`❌ ${syncType} sync failed for user ${userId}:`, {
+        error: errorMessage,
+        duration: `${duration}s`,
+        triggerType,
+        timestamp: new Date().toISOString()
+      });
+
+      // Check if this was a timeout error
+      const isTimeout = errorMessage.includes('timed out');
+      const finalErrorMessage = isTimeout 
+        ? `${errorMessage} - Process automatically terminated to prevent system issues`
+        : errorMessage;
 
       // Update sync history with error
       await db.update(syncHistory)
         .set({
           status: 'failed',
-          errorMessage,
+          errorMessage: finalErrorMessage,
           completedAt: new Date(),
           duration,
         })
         .where(eq(syncHistory.id, historyRecord.id));
 
-      console.error(`❌ ${syncType} sync failed for user ${userId}:`, errorMessage);
+      // Log timeout specifically for monitoring
+      if (isTimeout) {
+        console.error(`🚨 CRITICAL: ${syncType} sync timed out for user ${userId} - automatic cleanup initiated`);
+        globalSyncProgressTracker.addAlert({
+          userId,
+          syncType,
+          severity: 'critical',
+          title: `${syncType.toUpperCase()} Sync Timeout`,
+          message: `Sync timed out after 30 minutes and was automatically terminated`
+        });
+      }
+
+      // Complete progress tracking with failure
+      globalSyncProgressTracker.completeTracking(userId, syncType, false, finalErrorMessage);
 
       return {
         success: false,
@@ -248,10 +294,12 @@ export class SyncScheduler {
         itemsUpdated: 0,
         itemsSkipped: 0,
         duration,
-        errorMessage,
+        errorMessage: finalErrorMessage,
       };
     } finally {
+      // Always clean up running sync tracking
       this.runningSync.delete(syncKey);
+      console.log(`🧹 Cleaned up ${syncType} sync tracking for user ${userId}`);
     }
   }
 
@@ -322,21 +370,44 @@ export class SyncScheduler {
       
       console.log(`🔄 Starting ${lastSyncTimestamp ? 'incremental' : 'full'} GHL sync for user ${userId}${lastSyncTimestamp ? ` since ${lastSyncTimestamp.toISOString()}` : ''}`);
       
-      // Sync GHL contacts with incremental option
+      let totalProcessed = 0;
+      let totalAdded = 0;
+      let totalUpdated = 0;
+      
+      // Step 1: Sync GHL contacts with incremental option
+      console.log(`📞 Syncing GHL contacts...`);
       const contactResult = await ghlService.syncContacts({
         maxContacts: lastSyncTimestamp ? 500 : 2000, // Limit for incremental syncs
         since: lastSyncTimestamp || undefined
       });
+      
+      totalProcessed += contactResult.totalProcessed || 0;
+      totalAdded += contactResult.contactsSynced || 0;
+      totalUpdated += contactResult.contactsUpdated || 0;
+      
+      console.log(`📞 Contacts sync completed: ${contactResult.contactsSynced} synced, ${contactResult.contactsUpdated} updated`);
+      
+      // Step 2: Sync GHL opportunities 
+      console.log(`💼 Syncing GHL opportunities...`);
+      const opportunityResult = await ghlService.syncOpportunities({
+        maxOpportunities: lastSyncTimestamp ? 1000 : 5000 // Higher limit for opportunities
+      });
+      
+      totalProcessed += opportunityResult.totalProcessed || 0;
+      totalAdded += opportunityResult.opportunitiesSynced || 0;
+      totalUpdated += opportunityResult.opportunitiesUpdated || 0;
+      
+      console.log(`💼 Opportunities sync completed: ${opportunityResult.opportunitiesSynced} synced, ${opportunityResult.opportunitiesUpdated} updated`);
       
       // Auto-matching runs separately via dedicated service
       // const autoMatcher = new AutoMatcherService();
       // const matchResult = await autoMatcher.runComprehensiveMatching();
       
       return {
-        success: contactResult.success,
-        itemsProcessed: contactResult.totalProcessed || 0,
-        itemsAdded: contactResult.contactsSynced || 0,
-        itemsUpdated: contactResult.contactsUpdated || 0,
+        success: contactResult.success && opportunityResult.success,
+        itemsProcessed: totalProcessed,
+        itemsAdded: totalAdded,
+        itemsUpdated: totalUpdated,
         itemsSkipped: 0,
         duration: 0, // Will be set by caller
       };

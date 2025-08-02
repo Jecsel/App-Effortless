@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { globalSyncScheduler } from '../services/syncScheduler';
+import { globalSyncProgressTracker } from '../services/syncProgressTracker';
 import { db } from '../db';
 
 const router = Router();
@@ -295,6 +296,139 @@ router.get('/stats', async (req: any, res: any) => {
     console.error('Error fetching sync statistics:', error);
     res.status(500).json({ 
       error: 'Failed to fetch sync statistics',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// === PROGRESS TRACKING ENDPOINTS ===
+
+// Get current sync progress for all sync types
+router.get('/progress', async (req: any, res: any) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
+    
+    const allProgress = globalSyncProgressTracker.getAllProgress();
+    const userProgress = allProgress.filter(p => p.userId === userId);
+    
+    res.json({
+      activeProgress: userProgress,
+      hasActiveSync: userProgress.some(p => p.status === 'running')
+    });
+  } catch (error) {
+    console.error('Error fetching sync progress:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch sync progress',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Get progress for a specific sync type
+router.get('/progress/:syncType', async (req: any, res: any) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    const userId = req.user.id;
+    const { syncType } = req.params;
+    
+    if (!['zoom', 'ghl'].includes(syncType)) {
+      return res.status(400).json({ error: 'Invalid sync type' });
+    }
+    
+    const progress = globalSyncProgressTracker.getProgress(userId, syncType as 'zoom' | 'ghl');
+    
+    res.json({
+      syncType,
+      progress: progress || null,
+      isActive: progress?.status === 'running'
+    });
+  } catch (error) {
+    console.error('Error fetching specific sync progress:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch sync progress',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// === ADMIN ALERTS ENDPOINTS ===
+
+// Get admin alerts
+router.get('/alerts', async (req: any, res: any) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    
+    const onlyUnacknowledged = req.query.unacknowledged === 'true';
+    const alerts = globalSyncProgressTracker.getAlerts(onlyUnacknowledged);
+    
+    res.json({
+      alerts,
+      unacknowledgedCount: globalSyncProgressTracker.getAlerts(true).length,
+      totalCount: globalSyncProgressTracker.getAlerts(false).length
+    });
+  } catch (error) {
+    console.error('Error fetching alerts:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch alerts',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Acknowledge an alert
+router.post('/alerts/:alertId/acknowledge', async (req: any, res: any) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    
+    const { alertId } = req.params;
+    const success = globalSyncProgressTracker.acknowledgeAlert(alertId);
+    
+    if (!success) {
+      return res.status(404).json({ error: 'Alert not found' });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Alert acknowledged successfully',
+      alertId 
+    });
+  } catch (error) {
+    console.error('Error acknowledging alert:', error);
+    res.status(500).json({ 
+      error: 'Failed to acknowledge alert',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// === PRODUCTION-SAFE PROGRESS ENDPOINTS ===
+
+// Get progress for production admin monitoring
+router.get('/progress-admin', async (req: any, res: any) => {
+  try {
+    const allProgress = globalSyncProgressTracker.getAllProgress();
+    const alerts = globalSyncProgressTracker.getAlerts(true); // Only unacknowledged
+    
+    res.json({
+      activeProgress: allProgress,
+      hasActiveSync: allProgress.some(p => p.status === 'running'),
+      criticalAlerts: alerts.filter(a => a.severity === 'critical'),
+      warningAlerts: alerts.filter(a => a.severity === 'warning'),
+      totalUnacknowledgedAlerts: alerts.length
+    });
+  } catch (error) {
+    console.error('Error fetching admin progress:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch admin progress',
       details: error instanceof Error ? error.message : 'Unknown error'
     });
   }

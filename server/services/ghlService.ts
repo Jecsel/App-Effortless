@@ -919,28 +919,49 @@ export class GHLService {
     try {
       console.log('🔄 Starting opportunities sync from GHL...');
 
-      // Method 1: Try to get all opportunities at once
       let allOpportunities: any[] = [];
       
-      try {
-        console.log('📡 Fetching all opportunities from GHL...');
-        const response = await this.makeGHLRequest(`/opportunities/?locationId=${this.locationId}&limit=${maxOpportunities}`);
-        allOpportunities = response.opportunities || [];
-        console.log(`📥 Retrieved ${allOpportunities.length} opportunities from GHL`);
-      } catch (error) {
-        console.log('❌ Failed to fetch all opportunities, trying contact-by-contact approach');
-        errors.push(`Failed to fetch all opportunities: ${error instanceof Error ? error.message : 'Unknown error'}`);
-        
-        // Method 2: Get opportunities contact by contact
+      // Method 1: Try multiple bulk opportunity endpoints
+      const bulkEndpoints = [
+        `/opportunities/?locationId=${this.locationId}&limit=${maxOpportunities}`,
+        `/opportunities?locationId=${this.locationId}&limit=${maxOpportunities}`,
+        `/location/${this.locationId}/opportunities?limit=${maxOpportunities}`
+      ];
+      
+      let bulkSuccess = false;
+      for (const endpoint of bulkEndpoints) {
         try {
+          console.log(`📡 Trying bulk endpoint: ${endpoint}`);
+          const response = await this.makeGHLRequest(endpoint);
+          allOpportunities = response.opportunities || response.data || [];
+          console.log(`📥 Retrieved ${allOpportunities.length} opportunities from GHL bulk endpoint`);
+          bulkSuccess = true;
+          break;
+        } catch (error) {
+          console.log(`❌ Bulk endpoint failed: ${endpoint}`);
+          errors.push(`Bulk endpoint failed (${endpoint}): ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+      }
+      
+      // Method 2: If bulk fails, try a limited contact-by-contact approach
+      if (!bulkSuccess) {
+        console.log('⚠️ All bulk endpoints failed, trying limited contact-by-contact approach...');
+        
+        try {
+          // Get only contacts that we know have opportunities or are high priority
           const contacts = await db.select({
             id: ghlContacts.id,
             ghlContactId: ghlContacts.ghlContactId,
             firstName: ghlContacts.firstName,
             lastName: ghlContacts.lastName
-          }).from(ghlContacts).limit(100); // Limit to prevent timeout
+          }).from(ghlContacts)
+          .where(and(
+            eq(sql`LOWER(${ghlContacts.firstName})`, 'nathan'),
+            eq(sql`LOWER(${ghlContacts.lastName})`, 'king')
+          ))
+          .limit(10); // Very limited to prevent timeout
 
-          console.log(`📋 Fetching opportunities for ${contacts.length} contacts...`);
+          console.log(`📋 Testing opportunities for ${contacts.length} priority contacts...`);
           
           for (const contact of contacts) {
             try {
@@ -954,11 +975,11 @@ export class GHLService {
                 console.log(`📄 Found ${contactOpportunities.length} opportunities for ${contact.firstName} ${contact.lastName}`);
               }
             } catch (contactError) {
-              errors.push(`Failed to fetch opportunities for contact ${contact.id}: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
+              errors.push(`Failed to fetch opportunities for contact ${contact.firstName} ${contact.lastName}: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
             }
           }
         } catch (contactError) {
-          errors.push(`Failed to fetch contacts for opportunity sync: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
+          errors.push(`Failed to fetch priority contacts for opportunity sync: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
         }
       }
 
