@@ -63,17 +63,38 @@ router.post('/ghl/opportunity-status', async (req, res) => {
       });
     }
 
-    // Find the contact in our database
+    // Find contact in our database by email address (more reliable than GHL contact ID)
+    const contactEmail = object?.contact?.email;
+    if (!contactEmail) {
+      console.log(`❌ No contact email provided in webhook data`);
+      return res.status(400).json({
+        success: false,
+        message: 'Contact email not provided in webhook'
+      });
+    }
+
+    console.log(`🔍 Searching for contact with email: ${contactEmail}`);
     const contact = await db.select()
       .from(ghlContacts)
-      .where(eq(ghlContacts.ghlContactId, contactId))
+      .where(eq(ghlContacts.email, contactEmail))
       .limit(1);
 
+    console.log(`📋 Database query result: found ${contact.length} contacts`);
     if (contact.length === 0) {
-      console.log(`❌ Contact ${contactId} not found in our database`);
+      // Try a more flexible search to help debug
+      const allContacts = await db.select({ email: ghlContacts.email, firstName: ghlContacts.firstName })
+        .from(ghlContacts)
+        .limit(5);
+      console.log(`📋 Sample contacts in database:`, allContacts);
+      
+      console.log(`❌ Contact ${contactEmail} not found in our database`);
       return res.status(404).json({
         success: false,
-        message: 'Contact not found in database'
+        message: 'Contact not found in database',
+        debug: { 
+          searchedEmail: contactEmail,
+          sampleContacts: allContacts.map(c => c.email)
+        }
       });
     }
 
