@@ -58,11 +58,7 @@ router.post('/trigger-admin/:syncType', async (req: any, res: any) => {
     
     console.log(`🔄 Manual ${syncType} sync triggered for user ${userId}`);
     
-    if (syncType === 'zoom') {
-      await globalSyncScheduler.triggerZoomSync(userId);
-    } else {
-      await globalSyncScheduler.triggerGhlSync(userId);
-    }
+    await globalSyncScheduler.triggerManualSync(userId, syncType);
     
     res.json({ 
       success: true, 
