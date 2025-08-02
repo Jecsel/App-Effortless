@@ -14,6 +14,7 @@ import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
+import { SharedAnalysisLogger as log } from '@/utils/logger';
 
 interface StepBusinessCoreProps {
   shareToken: string;
@@ -120,12 +121,12 @@ export function StepBusinessCore({
           method: 'GET'
         });
         
-        console.log('📋 Step 2 data response:', response);
+        log.debug('Step 2 data response received', response);
         
         // Store AI analysis metadata for tooltip display
         if (response.metadata) {
           setAiAnalysisMetadata(response.metadata);
-          console.log('✅ Set AI analysis metadata:', response.metadata);
+          log.debug('Set AI analysis metadata', response.metadata);
         }
         
         if (response.stepData) {
@@ -134,19 +135,19 @@ export function StepBusinessCore({
           // Set business information explicitly
           if (stepData.website) {
             form.setValue('website', stepData.website);
-            console.log('✅ Set website:', stepData.website);
+            log.debug('Set website from step data', { website: stepData.website });
           }
           if (stepData.industryType) {
             form.setValue('industryType', stepData.industryType);
-            console.log('✅ Set industryType:', stepData.industryType);
+            log.debug('Set industryType from step data', { industryType: stepData.industryType });
           }
           if (stepData.businessDescription) {
             form.setValue('businessDescription', stepData.businessDescription);
-            console.log('✅ Set businessDescription:', stepData.businessDescription);
+            log.debug('Set businessDescription from step data', { businessDescription: stepData.businessDescription });
           }
           if (stepData.businessRunningLength) {
             form.setValue('businessRunningLength', stepData.businessRunningLength);
-            console.log('✅ Set businessRunningLength:', stepData.businessRunningLength);
+            log.debug('Set businessRunningLength from step data', { businessRunningLength: stepData.businessRunningLength });
           }
           
           // Set array fields
@@ -174,24 +175,24 @@ export function StepBusinessCore({
   // Also handle initialData when it becomes available
   useEffect(() => {
     if (initialData && Object.keys(initialData).length > 0) {
-      console.log('📋 Applying Step 2 initialData:', initialData);
+      log.debug('Applying Step 2 initialData', initialData);
       
       // Set business information from initialData
       if (initialData.website) {
         form.setValue('website', initialData.website);
-        console.log('✅ Set website from initialData:', initialData.website);
+        log.debug('Set website from initialData', { website: initialData.website });
       }
       if (initialData.industryType) {
         form.setValue('industryType', initialData.industryType);
-        console.log('✅ Set industryType from initialData:', initialData.industryType);
+        log.debug('Set industryType from initialData', { industryType: initialData.industryType });
       }
       if (initialData.businessDescription) {
         form.setValue('businessDescription', initialData.businessDescription);
-        console.log('✅ Set businessDescription from initialData:', initialData.businessDescription);
+        log.debug('Set businessDescription from initialData', { businessDescription: initialData.businessDescription });
       }
       if (initialData.businessRunningLength) {
         form.setValue('businessRunningLength', initialData.businessRunningLength);
-        console.log('✅ Set businessRunningLength from initialData:', initialData.businessRunningLength);
+        log.debug('Set businessRunningLength from initialData', { businessRunningLength: initialData.businessRunningLength });
       }
       
       // Set array fields from initialData
@@ -217,7 +218,7 @@ export function StepBusinessCore({
         onDataChange(data);
       }
     } catch (error) {
-      console.warn('Data change callback error:', error);
+      log.warn('Data change callback error', error);
     }
   }, [onDataChange]);
 
@@ -247,7 +248,7 @@ export function StepBusinessCore({
         }
       }
     } catch (error) {
-      console.warn('Form data change error:', error);
+      log.warn('Form data change error', error);
     }
   }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, handleDataChange, lastFormData]);
 
@@ -272,14 +273,14 @@ export function StepBusinessCore({
                   form.setValue(key as keyof BusinessCore, value as any);
                 }
               } catch (formError) {
-                console.warn(`Form setValue error for key ${key}:`, formError);
+                log.warn(`Form setValue error for key ${key}`, formError);
               }
             }
           }
         });
       }
     } catch (error) {
-      console.warn('AI suggestions application error:', error);
+      log.warn('AI suggestions application error', error);
     }
   }, [aiSuggestions, form]);
 
@@ -325,14 +326,14 @@ export function StepBusinessCore({
                      !form.getValues('businessRunningLength');
       
       if (isEmpty) {
-        console.log('🚀 Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
+        log.info('Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
         setHasAutoTriggered(true);
         // Extended delay to avoid rate limiting issues
         setTimeout(() => {
           try {
             onAiAnalyze();
           } catch (error) {
-            console.warn('Business Overview auto-trigger failed:', error);
+            log.warn('Business Overview auto-trigger failed', error);
           }
         }, 10000); // 10 second delay to avoid rate limits
       }
@@ -345,7 +346,7 @@ export function StepBusinessCore({
         setList([...list, item.trim()]);
       }
     } catch (error) {
-      console.warn('Add list item error:', error);
+      log.warn('Add list item error', error);
     }
   };
 
@@ -355,7 +356,7 @@ export function StepBusinessCore({
         setList(list.filter((_, i) => i !== index));
       }
     } catch (error) {
-      console.warn('Remove list item error:', error);
+      log.warn('Remove list item error', error);
     }
   };
 
@@ -365,7 +366,7 @@ export function StepBusinessCore({
         onAiAnalyze();
       }
     } catch (error) {
-      console.warn('AI analyze trigger error:', error);
+      log.warn('AI analyze trigger error', error);
     }
   };
 
@@ -387,7 +388,7 @@ export function StepBusinessCore({
         onNext();
       }
     } catch (error) {
-      console.warn('Form submission error:', error);
+      log.warn('Form submission error', error);
     }
   };
 

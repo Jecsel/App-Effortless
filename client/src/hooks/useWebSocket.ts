@@ -56,13 +56,21 @@ export function useWebSocket(
     const wsUrl = config.getWebSocketUrl(url.startsWith('/') ? url : `/${url}`);
     
     // Skip WebSocket connection attempts if not supported or in environments where it's expected to fail
-    if (!wsUrl || wsUrl.includes('undefined') || wsUrl.includes('analysis')) {
+    if (!wsUrl || wsUrl.includes('undefined')) {
+      if (config.isProduction()) {
+        // In production, silently skip WebSocket connection for unsupported paths
+        setConnectionState('disconnected');
+        return;
+      }
       console.log('WebSocket connection disabled for:', url);
       setConnectionState('disconnected');
       return;
     }
     
-    console.log('WebSocket connecting to:', wsUrl);
+    // Don't log WebSocket connections in production to reduce console noise
+    if (!config.isProduction()) {
+      console.log('WebSocket connecting to:', wsUrl);
+    }
     
     try {
       ws.current = new WebSocket(wsUrl, protocols);
@@ -70,7 +78,9 @@ export function useWebSocket(
       ws.current.onopen = () => {
         setConnectionState('connected');
         reconnectAttempts.current = 0;
-        console.log('WebSocket connected successfully to:', wsUrl);
+        if (!config.isProduction()) {
+          console.log('WebSocket connected successfully to:', wsUrl);
+        }
         onConnect?.();
       };
 
@@ -87,9 +97,9 @@ export function useWebSocket(
       ws.current.onclose = (event) => {
         setConnectionState('disconnected');
         
-        // Enhanced logging for production debugging
-        if (config.isProduction()) {
-          console.log('WebSocket closed in production:', {
+        // In development, log WebSocket close details for debugging
+        if (!config.isProduction()) {
+          console.log('WebSocket closed:', {
             code: event.code,
             reason: event.reason,
             wasClean: event.wasClean,
@@ -110,17 +120,18 @@ export function useWebSocket(
 
       ws.current.onerror = (error) => {
         setConnectionState('error');
-        console.error('WebSocket error:', error, 'URL:', wsUrl);
-        // Gracefully handle WebSocket errors without breaking the application
-        if (config.isProduction()) {
-          console.log('WebSocket error in production - this is expected in some environments');
+        // In production, don't log WebSocket errors as they're expected in some environments
+        if (!config.isProduction()) {
+          console.error('WebSocket error:', error, 'URL:', wsUrl);
         }
         onError?.(error);
       };
     } catch (error) {
       setConnectionState('error');
-      console.log('WebSocket connection not available - using fallback mode');
       // Gracefully handle environments where WebSocket is not implemented
+      if (!config.isProduction()) {
+        console.log('WebSocket connection not available - using fallback mode');
+      }
     }
   }, [url, protocols, onConnect, onMessage, onDisconnect, onError, reconnectInterval, maxReconnectAttempts]);
 
@@ -142,10 +153,14 @@ export function useWebSocket(
       try {
         ws.current.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Failed to send WebSocket message:', error);
+        if (!config.isProduction()) {
+          console.error('Failed to send WebSocket message:', error);
+        }
       }
     } else {
-      console.warn('WebSocket is not connected');
+      if (!config.isProduction()) {
+        console.warn('WebSocket is not connected');
+      }
     }
   }, []);
 
@@ -188,7 +203,9 @@ export function useAnalysisWebSocket(meetingId: number) {
         }
       },
       onError: (error) => {
-        console.error('Analysis WebSocket error:', error);
+        if (!config.isProduction()) {
+          console.error('Analysis WebSocket error:', error);
+        }
         setAnalysisProgress(prev => prev ? { ...prev, status: 'error' } : null);
       }
     }
