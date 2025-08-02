@@ -956,8 +956,8 @@ export class GHLService {
             lastName: ghlContacts.lastName
           }).from(ghlContacts)
           .where(and(
-            eq(sql`LOWER(${ghlContacts.firstName})`, 'nathan'),
-            eq(sql`LOWER(${ghlContacts.lastName})`, 'king')
+            eq(ghlContacts.firstName, 'Nathan'),
+            eq(ghlContacts.lastName, 'King')
           ))
           .limit(10); // Very limited to prevent timeout
 
