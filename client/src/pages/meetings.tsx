@@ -7,10 +7,12 @@ import type { Meeting } from "@shared/schema";
 export default function Meetings() {
   const { user } = useAuth();
   
-  const { data: meetings = [], isLoading, error } = useQuery<Meeting[]>({
+  const { data, isLoading, error } = useQuery<{meetings: Meeting[]}>({
     queryKey: ['/api/meetings'],
     enabled: !!user, // Only run query when user is authenticated
   });
+
+  const meetings = data?.meetings || [];
 
   if (isLoading) {
     return <LoadingOverlay message="Loading meetings..." />;
