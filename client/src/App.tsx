@@ -25,6 +25,7 @@ import OAuthTest from "@/pages/oauth-test";
 import { DebugPage } from "@/pages/DebugPage";
 import CacheManagement from "@/pages/cache-management";
 import MeetingDebugPage from "@/pages/meeting-debug";
+import EmailManagement from "@/pages/email-management";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -85,6 +86,7 @@ function ProtectedRouter() {
       </Route>
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
+      <Route path="/email-management" component={EmailManagement} />
       <Route path="/login">
         {/* Redirect logged-in users away from login page */}
         <Dashboard />

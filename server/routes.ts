@@ -20,6 +20,7 @@ import { analysisFeedbackRoutes } from "./routes/analysisFeedbackRoutes";
 import industryDetectionRoutes from "./routes/industryDetectionRoutes";
 import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
+import { registerEmailRoutes } from "./routes/emailRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
@@ -958,6 +959,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Meeting testing and debugging routes
   app.use('/api/meeting-test', meetingTestRoutes);
+  
+  // Email routes
+  registerEmailRoutes(app);
   
   // Debug and logging routes for production monitoring
   const debugRoutes = await import('./routes/debugRoutes');

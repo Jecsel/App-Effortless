@@ -5,6 +5,7 @@ import { eq, and } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
 import NotificationService from '../services/notificationService';
+import { emailService } from '../services/emailService';
 
 const router = Router();
 
@@ -195,7 +196,37 @@ router.post('/ghl/opportunity-status', async (req, res) => {
 
         console.log(`📧 Share link ready for ${meeting.title}: ${shareUrl}`);
 
-        // Send notification to client
+        // Send Mailtrap email notification
+        try {
+          const customerName = `${dbContact.firstName} ${dbContact.lastName}`.trim() || 'Customer';
+          const customerEmail = dbContact.email;
+          
+          if (customerEmail) {
+            console.log(`📧 Sending analysis complete email to ${customerEmail} using Mailtrap`);
+            
+            const emailSent = await emailService.sendEmailWithTemplate(
+              'analysis_complete',
+              customerEmail,
+              {
+                customerName,
+                analysisUrl: shareUrl
+              }
+            );
+
+            if (emailSent) {
+              console.log(`✅ Analysis complete email sent successfully via Mailtrap to ${customerEmail}`);
+            } else {
+              console.log(`❌ Failed to send analysis complete email via Mailtrap to ${customerEmail}`);
+            }
+          } else {
+            console.log(`⚠️ No email address found for contact, skipping Mailtrap notification`);
+          }
+        } catch (emailError) {
+          console.error(`❌ Mailtrap email error for meeting ${meeting.id}:`, emailError);
+          // Don't fail the webhook if email fails
+        }
+
+        // Send notification to client (existing system)
         try {
           const notificationResults = await NotificationService.sendShareLinkNotification({
             recipientEmail: dbContact.email || '',
