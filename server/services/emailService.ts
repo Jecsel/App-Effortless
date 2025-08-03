@@ -41,14 +41,14 @@ export class EmailService {
         accountId: ACCOUNT_ID
       });
       
-      // For Testing/Sandbox, we also need SMTP transport
-      // Using API token for authentication with Mailtrap sandbox
+      // For Testing/Sandbox, we need SMTP transport
+      // Using API token with the standard 'api' username
       this.smtpTransporter = nodemailer.createTransport({
         host: "sandbox.smtp.mailtrap.io",
         port: 2525,
         auth: {
-          user: "api", // Standard API user
-          pass: MAILTRAP_API_TOKEN  // Your API token as password
+          user: "api", // Standard username for API token auth
+          pass: MAILTRAP_API_TOKEN  // API token as password
         }
       });
       
@@ -66,44 +66,31 @@ export class EmailService {
   }
 
   private async sendViaMailtrap(params: EmailParams): Promise<boolean> {
-    // Mailtrap Sandbox SMTP credentials - HARDCODED FOR TESTING
-    // Note: These are temporary test credentials
-    const SMTP_HOST = "sandbox.smtp.mailtrap.io";
-    const SMTP_PORT = 2525;
-    const SMTP_USERNAME = "07f4dbf61b8122"; // Test inbox username
-    const SMTP_PASSWORD = "d7fc5d57bc6eac"; // Test inbox password
-
-    // Credentials are now hardcoded, no need to check
-
     try {
-      console.log(`[EmailService] Sending email to Mailtrap Testing Sandbox: ${params.to}`);
+      console.log(`[EmailService] Sending email via Mailtrap SMTP: ${params.to}`);
       
-      // Create SMTP transporter with Mailtrap sandbox credentials
-      const transporter = nodemailer.createTransport({
-        host: SMTP_HOST,
-        port: SMTP_PORT,
-        auth: {
-          user: SMTP_USERNAME,
-          pass: SMTP_PASSWORD
-        }
-      });
-
-      // Send email
-      const info = await transporter.sendMail({
+      // Use SMTP transport for Mailtrap Testing/Sandbox
+      if (!this.smtpTransporter) {
+        console.error('[EmailService] SMTP transporter not initialized');
+        return false;
+      }
+      
+      const mailOptions = {
         from: `"${this.fromName}" <${this.fromEmail}>`,
         to: params.to,
         subject: params.subject,
         text: params.text || this.stripHtml(params.html || ''),
         html: params.html || this.textToHtml(params.text || '')
-      });
+      };
       
-      console.log(`[EmailService] Email captured in Mailtrap Testing Sandbox!`);
-      console.log(`[EmailService] Message ID: ${info.messageId}`);
+      const info = await this.smtpTransporter.sendMail(mailOptions);
+      
+      console.log(`[EmailService] Email sent successfully via Mailtrap SMTP!`);
+      console.log(`[EmailService] Message ID:`, info.messageId);
       console.log(`[EmailService] View your test emails at: https://mailtrap.io/inboxes`);
-      console.log(`[EmailService] Note: This is a testing sandbox - emails are captured, not delivered to real addresses`);
       return true;
     } catch (error: any) {
-      console.error('[EmailService] Mailtrap Testing error:', error);
+      console.error('[EmailService] Mailtrap SMTP error:', error.message);
       
       // Try to extract more specific error info
       if (error.response?.data) {
