@@ -26,7 +26,7 @@ export class EmailService {
 
   constructor() {
     // Hardcoded credentials as requested
-    const MAILTRAP_API_TOKEN = "fe57f6602cc09d93ab93456e149a2924";
+    const MAILTRAP_API_TOKEN = "54dcbfafeab3aacce03990f06973c0a6";
     const TEST_INBOX_ID = 3264379; // Your test inbox ID
     const ACCOUNT_ID = 2166258; // Your account ID
     
