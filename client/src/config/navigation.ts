@@ -28,6 +28,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/", label: "Dashboard", icon: BarChart3 },
     { path: "/meetings", label: "Meetings", icon: Calendar },
     { path: "/customers", label: "Contacts", icon: Users }, // Note: renamed to "Contacts" for managers
+    { path: "/email-management", label: "Email Management", icon: Mail, desktopOnly: true },
   ]
 };
 
