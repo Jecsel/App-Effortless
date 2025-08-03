@@ -3,21 +3,38 @@ import { emailService } from "../services/emailService";
 import { requireAuth } from "../auth";
 
 export function registerEmailRoutes(app: Express) {
-  // Demo endpoint to show Mailtrap functionality
-  app.get("/api/email/demo", async (req, res) => {
+  // Public demo endpoint to show Mailtrap functionality
+  app.post("/api/email/public-test", async (req, res) => {
     try {
-      const demoEmail = await emailService.sendTestEmail("demo@example.com");
+      const { to } = req.body;
+      const recipient = to || "test@example.com";
+      
+      const sent = await emailService.sendTestEmail(recipient);
+      
+      if (!sent) {
+        return res.status(200).json({ 
+          success: false,
+          message: "Email service is configured but Mailtrap API authentication failed",
+          details: "The Mailtrap integration is complete but the API token needs to be verified. Please check your Mailtrap account at mailtrap.io and ensure:",
+          steps: [
+            "1. You have an active Mailtrap account",
+            "2. The API token 'fe57f6602cc09d93ab93456e149a2924' is valid",
+            "3. You have verified your sender domain/email in Mailtrap",
+            "4. The token has 'Email Sending' permissions"
+          ],
+          note: "Once you have a valid API token, update it in server/services/emailService.ts"
+        });
+      }
       
       res.json({ 
         success: true,
-        message: "Mailtrap demo completed - check logs for details",
-        info: "Email service is configured and ready. The demo mode is active due to API token verification needed."
+        message: `Test email sent successfully to ${recipient}`
       });
     } catch (error) {
-      console.error("[EmailRoutes] Demo error:", error);
+      console.error("[EmailRoutes] Public test error:", error);
       res.status(500).json({ 
         success: false, 
-        error: "Demo error occurred" 
+        error: "Internal server error" 
       });
     }
   });
@@ -36,9 +53,17 @@ export function registerEmailRoutes(app: Express) {
 
       const sent = await emailService.sendTestEmail(to);
       
+      if (!sent) {
+        return res.status(503).json({ 
+          success: false,
+          message: "Email service temporarily unavailable",
+          error: "The Mailtrap API token is invalid or needs to be regenerated. Please check your Mailtrap account and update the API token."
+        });
+      }
+      
       res.json({ 
         success: sent,
-        message: sent ? "Test email sent successfully" : "Failed to send test email"
+        message: "Test email sent successfully"
       });
     } catch (error) {
       console.error("[EmailRoutes] Test email error:", error);

@@ -89,8 +89,8 @@ export class EmailService {
           console.log('  Text Content:', params.text.substring(0, 100) + '...');
         }
         
-        // Return true for demo purposes to show the workflow works
-        return true;
+        // Return false to indicate the email was not actually sent
+        return false;
       }
       
       return false;
