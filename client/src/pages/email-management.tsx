@@ -44,7 +44,7 @@ type TemplateEmailForm = z.infer<typeof templateEmailSchema>;
 
 export default function EmailManagement() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<'test' | 'custom' | 'template'>('test');
+  const [activeTab, setActiveTab] = useState<'test' | 'custom' | 'template' | 'config'>('config');
   const [templateVariables, setTemplateVariables] = useState<Record<string, string>>({});
 
   // Forms
@@ -202,6 +202,7 @@ export default function EmailManagement() {
       {/* Tab Navigation */}
       <div className="flex space-x-1 mb-6 border-b">
         {[
+          { key: 'config', label: 'Configuration', icon: AlertCircle },
           { key: 'test', label: 'Test Email', icon: TestTube },
           { key: 'custom', label: 'Custom Email', icon: Send },
           { key: 'template', label: 'Template Email', icon: FileText }
@@ -220,6 +221,72 @@ export default function EmailManagement() {
           </button>
         ))}
       </div>
+
+      {/* Configuration Tab */}
+      {activeTab === 'config' && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-yellow-600" />
+              Mailtrap Configuration Required
+            </CardTitle>
+            <CardDescription>
+              To use Mailtrap Testing/Sandbox, you need to provide your SMTP credentials
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Alert className="mb-6">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                <strong>Important:</strong> Mailtrap Testing uses SMTP credentials, not API tokens.
+              </AlertDescription>
+            </Alert>
+            
+            <div className="space-y-4">
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <h3 className="font-semibold mb-2">How to get your Mailtrap SMTP credentials:</h3>
+                <ol className="list-decimal list-inside space-y-2 text-sm">
+                  <li>Go to <a href="https://mailtrap.io" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline">mailtrap.io</a> and log in</li>
+                  <li>Navigate to <strong>Email Testing → Inboxes</strong></li>
+                  <li>Click on <strong>"My Inbox"</strong> (or create a new inbox)</li>
+                  <li>Go to the <strong>"Show Credentials"</strong> or <strong>"SMTP Settings"</strong> section</li>
+                  <li>Copy the <strong>Username</strong> and <strong>Password</strong></li>
+                </ol>
+              </div>
+
+              <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg">
+                <h3 className="font-semibold mb-2 flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 text-yellow-600" />
+                  Update Required
+                </h3>
+                <p className="text-sm mb-3">
+                  To enable email testing, update the following values in <code className="bg-yellow-100 px-1 py-0.5 rounded">server/services/emailService.ts</code>:
+                </p>
+                <div className="bg-white p-3 rounded border border-yellow-200 font-mono text-xs">
+                  <div>const SMTP_USERNAME = "YOUR_INBOX_USERNAME"; // e.g., "07f4dbf61b8122"</div>
+                  <div>const SMTP_PASSWORD = "YOUR_INBOX_PASSWORD"; // e.g., "d7fc5d57bc6eac"</div>
+                </div>
+              </div>
+
+              <Alert>
+                <AlertDescription>
+                  <strong>Note:</strong> The API token (fe57f6602cc09d93ab93456e149a2924) you provided is for the Mailtrap API, 
+                  but Testing/Sandbox requires SMTP credentials instead.
+                </AlertDescription>
+              </Alert>
+
+              <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+                <h3 className="font-semibold mb-2">What is Mailtrap Testing?</h3>
+                <p className="text-sm">
+                  Mailtrap Testing/Sandbox captures all emails sent from your application without delivering them to real addresses. 
+                  This is perfect for development and testing, as you can inspect emails in the Mailtrap inbox without worrying about 
+                  accidentally sending emails to real users.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Test Email Tab */}
       {activeTab === 'test' && (

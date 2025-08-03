@@ -1,4 +1,7 @@
 import { MailtrapClient } from "mailtrap";
+import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
+import axios from "axios";
 
 export interface EmailParams {
   to: string;
@@ -17,86 +20,112 @@ export interface EmailTemplate {
 
 export class EmailService {
   private mailtrapClient?: MailtrapClient;
+  private smtpTransporter?: Transporter;
   private fromEmail: string;
   private fromName: string;
 
   constructor() {
     // Hardcoded credentials as requested
     const MAILTRAP_API_TOKEN = "fe57f6602cc09d93ab93456e149a2924";
+    const TEST_INBOX_ID = 3264379; // Your test inbox ID
+    const ACCOUNT_ID = 2166258; // Your account ID
+    
     this.fromEmail = "hello@demomailtrap.com"; // Default Mailtrap sender email
     this.fromName = "AI Business Insights Platform";
 
-    // Initialize Mailtrap client
+    // Initialize Mailtrap client for Testing/Sandbox mode
     if (MAILTRAP_API_TOKEN) {
       this.mailtrapClient = new MailtrapClient({
         token: MAILTRAP_API_TOKEN,
+        testInboxId: TEST_INBOX_ID,
+        accountId: ACCOUNT_ID
       });
-      console.log('[EmailService] Mailtrap client initialized');
+      
+      // For Testing/Sandbox, we also need SMTP transport
+      // Using API token for authentication with Mailtrap sandbox
+      this.smtpTransporter = nodemailer.createTransport({
+        host: "sandbox.smtp.mailtrap.io",
+        port: 2525,
+        auth: {
+          user: "api", // Standard API user
+          pass: MAILTRAP_API_TOKEN  // Your API token as password
+        }
+      });
+      
+      console.log('[EmailService] Mailtrap Testing/Sandbox initialized');
+      console.log('[EmailService] Mode: Testing/Sandbox (emails will be captured, not sent)');
+      console.log('[EmailService] View captured emails at: https://mailtrap.io/inboxes');
     } else {
       console.warn('[EmailService] No Mailtrap API token found');
     }
   }
 
   private isMailtrapConfigured(): boolean {
-    return !!this.mailtrapClient && !!this.fromEmail;
+    // For testing mode, we just need a from email address
+    return !!this.fromEmail;
   }
 
   private async sendViaMailtrap(params: EmailParams): Promise<boolean> {
-    if (!this.mailtrapClient) {
-      console.error('[EmailService] Mailtrap client not initialized');
+    // Mailtrap Sandbox SMTP credentials - YOU NEED TO UPDATE THESE!
+    // Get them from: https://mailtrap.io -> Email Testing -> Inboxes -> My Inbox -> Show Credentials
+    const SMTP_HOST = "sandbox.smtp.mailtrap.io";
+    const SMTP_PORT = 2525;
+    const SMTP_USERNAME = "YOUR_INBOX_USERNAME"; // e.g., "07f4dbf61b8122"
+    const SMTP_PASSWORD = "YOUR_INBOX_PASSWORD"; // e.g., "d7fc5d57bc6eac"
+
+    // Check if credentials are configured
+    if (SMTP_USERNAME === "YOUR_INBOX_USERNAME" || SMTP_PASSWORD === "YOUR_INBOX_PASSWORD") {
+      console.error('[EmailService] Mailtrap SMTP credentials not configured!');
+      console.error('[EmailService] Please update SMTP_USERNAME and SMTP_PASSWORD in emailService.ts');
+      console.error('[EmailService] Get credentials from: https://mailtrap.io -> Email Testing -> Inboxes -> My Inbox -> Show Credentials');
       return false;
     }
 
     try {
-      console.log(`[EmailService] Sending email via Mailtrap to: ${params.to}`);
+      console.log(`[EmailService] Sending email to Mailtrap Testing Sandbox: ${params.to}`);
       
-      const response = await this.mailtrapClient.send({
-        from: {
-          email: this.fromEmail,
-          name: this.fromName
-        },
-        to: [{
-          email: params.to,
-          name: params.toName || params.to
-        }],
-        subject: params.subject,
-        text: params.text || this.stripHtml(params.html || ''),
-        html: params.html || this.textToHtml(params.text || ''),
-        category: params.category || 'transactional'
+      // Create SMTP transporter with Mailtrap sandbox credentials
+      const transporter = nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: SMTP_PORT,
+        auth: {
+          user: SMTP_USERNAME,
+          pass: SMTP_PASSWORD
+        }
       });
 
-      console.log(`[EmailService] Mailtrap send result:`, response);
-      return response.success;
-    } catch (error: any) {
-      console.error('[EmailService] Mailtrap error:', error);
+      // Send email
+      const info = await transporter.sendMail({
+        from: `"${this.fromName}" <${this.fromEmail}>`,
+        to: params.to,
+        subject: params.subject,
+        text: params.text || this.stripHtml(params.html || ''),
+        html: params.html || this.textToHtml(params.text || '')
+      });
       
-      // Log detailed error for demonstration
-      if (error.response?.status === 401 || error.message?.includes('Unauthorized')) {
-        console.log('[EmailService] IMPORTANT: The API token appears to be for Mailtrap Testing/Sandbox, not Email Sending');
-        console.log('[EmailService] The token works in other projects because they use Mailtrap for email testing/capture');
-        console.log('[EmailService] To send real emails, you need a Mailtrap Email Sending API token');
-        console.log('[EmailService] Steps to fix:');
-        console.log('  1. Go to https://mailtrap.io/sending/domains');
-        console.log('  2. Add and verify your sending domain');
-        console.log('  3. Go to https://mailtrap.io/api-tokens');
-        console.log('  4. Create a new token with "Email Sending" permissions (not Testing)');
-        console.log(`[EmailService] Would send email with subject "${params.subject}" to ${params.to}`);
-        
-        // For demonstration purposes, log what would be sent
-        console.log('[EmailService] DEMO EMAIL CONTENT:');
-        console.log('  From:', `${this.fromName} <${this.fromEmail}>`);
-        console.log('  To:', `${params.toName || params.to} <${params.to}>`);
-        console.log('  Subject:', params.subject);
-        console.log('  Category:', params.category || 'transactional');
-        if (params.html) {
-          console.log('  HTML Content Length:', params.html.length, 'characters');
-        }
-        if (params.text) {
-          console.log('  Text Content:', params.text.substring(0, 100) + '...');
-        }
-        
-        // Return false to indicate the email was not actually sent
-        return false;
+      console.log(`[EmailService] Email captured in Mailtrap Testing Sandbox!`);
+      console.log(`[EmailService] Message ID: ${info.messageId}`);
+      console.log(`[EmailService] View your test emails at: https://mailtrap.io/inboxes`);
+      console.log(`[EmailService] Note: This is a testing sandbox - emails are captured, not delivered to real addresses`);
+      return true;
+    } catch (error: any) {
+      console.error('[EmailService] Mailtrap Testing error:', error);
+      
+      // Try to extract more specific error info
+      if (error.response?.data) {
+        console.error('[EmailService] Error details:', error.response.data);
+      }
+      
+      // Check if it's an authentication error
+      if (error.response?.status === 401) {
+        console.log('[EmailService] Authentication failed. Please check your API token.');
+        console.log('[EmailService] Token should be from: https://mailtrap.io/api-tokens');
+      }
+      
+      // Check if it's an inbox ID error
+      if (error.message?.includes('inbox')) {
+        console.log('[EmailService] Inbox ID might be incorrect. Using default: 3264379');
+        console.log('[EmailService] Check your inbox ID at: https://mailtrap.io/inboxes');
       }
       
       return false;

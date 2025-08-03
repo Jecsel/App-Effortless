@@ -45,18 +45,15 @@ export function registerEmailRoutes(app: Express) {
       if (!sent) {
         return res.status(200).json({ 
           success: false,
-          message: "Email service is configured but using wrong token type",
-          tokenType: "Testing/Sandbox (current) vs Email Sending (needed)",
-          details: "The API token works in other projects because they use Mailtrap for email testing/capture, not real email sending",
-          currentToken: "fe57f6602cc09d93ab93456e149a2924 (Testing/Sandbox token)",
-          steps: [
-            "1. This token is for Mailtrap Testing - it captures emails in sandbox",
-            "2. To send real emails, you need Mailtrap Email Sending service",
-            "3. Go to https://mailtrap.io/sending/domains and add/verify your domain",
-            "4. Go to https://mailtrap.io/api-tokens and create 'Email Sending' token",
-            "5. Replace the token in server/services/emailService.ts"
-          ],
-          alternativeSolution: "If you want to keep using Testing/Sandbox mode, the emails will be captured at https://mailtrap.io/inboxes instead of being sent"
+          message: "Email not sent - check server logs for details",
+          mode: "Mailtrap Testing/Sandbox",
+          details: "Using Mailtrap Testing mode. Emails should be captured in your Mailtrap inbox.",
+          checkInbox: "https://mailtrap.io/inboxes",
+          troubleshooting: [
+            "Check server logs for specific error details",
+            "Verify API token is correct",
+            "Check inbox ID matches your account"
+          ]
         });
       }
       
