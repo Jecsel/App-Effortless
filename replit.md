@@ -76,19 +76,19 @@ The core purpose is to provide sophisticated 6-step shared analysis workflow tha
 
 ### ⚠️ **Mailtrap Email Service - Configuration Required** (August 2025)
 - **Core Email Service**: Email service configured for Mailtrap Testing/Sandbox mode
-- **Current Issue**: Mailtrap Testing requires SMTP credentials (username/password), not API tokens
+- **Current Issue**: API token (54dcbfafeab3aacce03990f06973c0a6) returns "Unauthorized" error
 - **Configuration Needed**: 
   - Navigate to Email Management page → Configuration tab for detailed instructions
-  - Update `SMTP_USERNAME` and `SMTP_PASSWORD` in `server/services/emailService.ts`
+  - Either provide valid API token or use SMTP credentials
   - Get credentials from: mailtrap.io → Email Testing → Inboxes → My Inbox → Show Credentials
 - **Template System**: Pre-built email templates ready for testing
 - **Email Management UI**: Full-featured admin interface with configuration guide
 - **API Endpoints**:
-  - `POST /api/email/test` - Send test emails (requires SMTP configuration)
+  - `POST /api/email/test` - Send test emails (requires valid credentials)
   - `POST /api/email/send` - Send custom emails
   - `POST /api/email/send-template` - Send template-based emails
   - `GET /api/email/templates` - List available templates
-- **Important Note**: API token provided (fe57f6602cc09d93ab93456e149a2924) is for Mailtrap Email Sending API, not for Testing/Sandbox which uses SMTP
+- **Implementation Status**: System ready but awaiting valid Mailtrap credentials from user
 
 ## User Preferences
 

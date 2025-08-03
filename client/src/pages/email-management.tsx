@@ -270,8 +270,8 @@ export default function EmailManagement() {
 
               <Alert>
                 <AlertDescription>
-                  <strong>Note:</strong> The API token (fe57f6602cc09d93ab93456e149a2924) you provided is for the Mailtrap API, 
-                  but Testing/Sandbox requires SMTP credentials instead.
+                  <strong>Note:</strong> The API token (54dcbfafeab3aacce03990f06973c0a6) you provided returns "Unauthorized" error. 
+                  Please verify your API token is correct or use SMTP credentials instead.
                 </AlertDescription>
               </Alert>
 
