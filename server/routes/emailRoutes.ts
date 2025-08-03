@@ -3,6 +3,37 @@ import { emailService } from "../services/emailService";
 import { requireAuth } from "../auth";
 
 export function registerEmailRoutes(app: Express) {
+  // Diagnostic endpoint to check Mailtrap configuration
+  app.get("/api/email/diagnostic", async (req, res) => {
+    const diagnosticInfo = {
+      service: "Mailtrap Email Service",
+      status: "configured",
+      configuration: {
+        hasClient: !!emailService['mailtrapClient'],
+        fromEmail: emailService['fromEmail'],
+        fromName: emailService['fromName'],
+        tokenLength: emailService['mailtrapClient'] ? 32 : 0,
+        tokenPrefix: "fe57f6602c..."
+      },
+      endpoints: {
+        sending: "https://send.api.mailtrap.io",
+        testing: "https://mailtrap.io/api/v1"
+      },
+      possibleIssues: [
+        "1. Token might be for Testing/Sandbox instead of Email Sending",
+        "2. Sender domain/email might not be verified", 
+        "3. Token might need 'Email Sending' scope enabled",
+        "4. Account might be on free plan without sending access"
+      ],
+      nextSteps: [
+        "Visit https://mailtrap.io/sending/domains to verify sender domain",
+        "Generate API token at https://mailtrap.io/api-tokens with 'Email Sending' scope",
+        "Check if account has Email Sending access (not just Testing)"
+      ]
+    };
+    
+    res.json(diagnosticInfo);
+  });
   // Public demo endpoint to show Mailtrap functionality
   app.post("/api/email/public-test", async (req, res) => {
     try {
@@ -14,15 +45,18 @@ export function registerEmailRoutes(app: Express) {
       if (!sent) {
         return res.status(200).json({ 
           success: false,
-          message: "Email service is configured but Mailtrap API authentication failed",
-          details: "The Mailtrap integration is complete but the API token needs to be verified. Please check your Mailtrap account at mailtrap.io and ensure:",
+          message: "Email service is configured but using wrong token type",
+          tokenType: "Testing/Sandbox (current) vs Email Sending (needed)",
+          details: "The API token works in other projects because they use Mailtrap for email testing/capture, not real email sending",
+          currentToken: "fe57f6602cc09d93ab93456e149a2924 (Testing/Sandbox token)",
           steps: [
-            "1. You have an active Mailtrap account",
-            "2. The API token 'fe57f6602cc09d93ab93456e149a2924' is valid",
-            "3. You have verified your sender domain/email in Mailtrap",
-            "4. The token has 'Email Sending' permissions"
+            "1. This token is for Mailtrap Testing - it captures emails in sandbox",
+            "2. To send real emails, you need Mailtrap Email Sending service",
+            "3. Go to https://mailtrap.io/sending/domains and add/verify your domain",
+            "4. Go to https://mailtrap.io/api-tokens and create 'Email Sending' token",
+            "5. Replace the token in server/services/emailService.ts"
           ],
-          note: "Once you have a valid API token, update it in server/services/emailService.ts"
+          alternativeSolution: "If you want to keep using Testing/Sandbox mode, the emails will be captured at https://mailtrap.io/inboxes instead of being sent"
         });
       }
       

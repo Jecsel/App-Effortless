@@ -23,7 +23,7 @@ export class EmailService {
   constructor() {
     // Hardcoded credentials as requested
     const MAILTRAP_API_TOKEN = "fe57f6602cc09d93ab93456e149a2924";
-    this.fromEmail = "noreply@ai-insights.com"; // Default sender email - update with verified domain
+    this.fromEmail = "hello@demomailtrap.com"; // Default Mailtrap sender email
     this.fromName = "AI Business Insights Platform";
 
     // Initialize Mailtrap client
@@ -71,10 +71,16 @@ export class EmailService {
       console.error('[EmailService] Mailtrap error:', error);
       
       // Log detailed error for demonstration
-      if (error.message?.includes('Unauthorized')) {
-        console.log('[EmailService] DEMO: Mailtrap API token may need verification or regeneration');
-        console.log('[EmailService] DEMO: Email service is fully implemented and ready - just needs valid API credentials');
-        console.log(`[EmailService] DEMO: Would send email with subject "${params.subject}" to ${params.to}`);
+      if (error.response?.status === 401 || error.message?.includes('Unauthorized')) {
+        console.log('[EmailService] IMPORTANT: The API token appears to be for Mailtrap Testing/Sandbox, not Email Sending');
+        console.log('[EmailService] The token works in other projects because they use Mailtrap for email testing/capture');
+        console.log('[EmailService] To send real emails, you need a Mailtrap Email Sending API token');
+        console.log('[EmailService] Steps to fix:');
+        console.log('  1. Go to https://mailtrap.io/sending/domains');
+        console.log('  2. Add and verify your sending domain');
+        console.log('  3. Go to https://mailtrap.io/api-tokens');
+        console.log('  4. Create a new token with "Email Sending" permissions (not Testing)');
+        console.log(`[EmailService] Would send email with subject "${params.subject}" to ${params.to}`);
         
         // For demonstration purposes, log what would be sent
         console.log('[EmailService] DEMO EMAIL CONTENT:');
