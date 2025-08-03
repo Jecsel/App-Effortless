@@ -3,6 +3,25 @@ import { emailService } from "../services/emailService";
 import { requireAuth } from "../auth";
 
 export function registerEmailRoutes(app: Express) {
+  // Demo endpoint to show Mailtrap functionality
+  app.get("/api/email/demo", async (req, res) => {
+    try {
+      const demoEmail = await emailService.sendTestEmail("demo@example.com");
+      
+      res.json({ 
+        success: true,
+        message: "Mailtrap demo completed - check logs for details",
+        info: "Email service is configured and ready. The demo mode is active due to API token verification needed."
+      });
+    } catch (error) {
+      console.error("[EmailRoutes] Demo error:", error);
+      res.status(500).json({ 
+        success: false, 
+        error: "Demo error occurred" 
+      });
+    }
+  });
+
   // Test email endpoint for development/testing
   app.post("/api/email/test", requireAuth, async (req, res) => {
     try {

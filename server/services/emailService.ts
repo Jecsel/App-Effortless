@@ -23,7 +23,7 @@ export class EmailService {
   constructor() {
     // Hardcoded credentials as requested
     const MAILTRAP_API_TOKEN = "fe57f6602cc09d93ab93456e149a2924";
-    this.fromEmail = "mailtrap@demomailtrap.com"; // Default sender email
+    this.fromEmail = "noreply@ai-insights.com"; // Default sender email - update with verified domain
     this.fromName = "AI Business Insights Platform";
 
     // Initialize Mailtrap client
@@ -67,7 +67,7 @@ export class EmailService {
 
       console.log(`[EmailService] Mailtrap send result:`, response);
       return response.success;
-    } catch (error) {
+    } catch (error: any) {
       console.error('[EmailService] Mailtrap error:', error);
       
       // Log detailed error for demonstration

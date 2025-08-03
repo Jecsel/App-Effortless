@@ -83,7 +83,7 @@ export default function EmailManagement() {
 
   // Mutations
   const testEmailMutation = useMutation({
-    mutationFn: (data: TestEmailForm) => apiRequest('/api/email/test', 'POST', data),
+    mutationFn: (data: TestEmailForm) => apiRequest('/api/email/test', { method: 'POST', data }),
     onSuccess: (response: any) => {
       if (response.success) {
         toast({
@@ -109,7 +109,7 @@ export default function EmailManagement() {
   });
 
   const customEmailMutation = useMutation({
-    mutationFn: (data: CustomEmailForm) => apiRequest('/api/email/send', 'POST', data),
+    mutationFn: (data: CustomEmailForm) => apiRequest('/api/email/send', { method: 'POST', data }),
     onSuccess: (response: any) => {
       if (response.success) {
         toast({
@@ -135,7 +135,7 @@ export default function EmailManagement() {
   });
 
   const templateEmailMutation = useMutation({
-    mutationFn: (data: TemplateEmailForm) => apiRequest('/api/email/send-template', 'POST', data),
+    mutationFn: (data: TemplateEmailForm) => apiRequest('/api/email/send-template', { method: 'POST', data }),
     onSuccess: (response: any) => {
       if (response.success) {
         toast({
