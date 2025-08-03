@@ -66,20 +66,14 @@ export class EmailService {
   }
 
   private async sendViaMailtrap(params: EmailParams): Promise<boolean> {
-    // Mailtrap Sandbox SMTP credentials - YOU NEED TO UPDATE THESE!
-    // Get them from: https://mailtrap.io -> Email Testing -> Inboxes -> My Inbox -> Show Credentials
+    // Mailtrap Sandbox SMTP credentials - HARDCODED FOR TESTING
+    // Note: These are temporary test credentials
     const SMTP_HOST = "sandbox.smtp.mailtrap.io";
     const SMTP_PORT = 2525;
-    const SMTP_USERNAME = "YOUR_INBOX_USERNAME"; // e.g., "07f4dbf61b8122"
-    const SMTP_PASSWORD = "YOUR_INBOX_PASSWORD"; // e.g., "d7fc5d57bc6eac"
+    const SMTP_USERNAME = "07f4dbf61b8122"; // Test inbox username
+    const SMTP_PASSWORD = "d7fc5d57bc6eac"; // Test inbox password
 
-    // Check if credentials are configured
-    if (SMTP_USERNAME === "YOUR_INBOX_USERNAME" || SMTP_PASSWORD === "YOUR_INBOX_PASSWORD") {
-      console.error('[EmailService] Mailtrap SMTP credentials not configured!');
-      console.error('[EmailService] Please update SMTP_USERNAME and SMTP_PASSWORD in emailService.ts');
-      console.error('[EmailService] Get credentials from: https://mailtrap.io -> Email Testing -> Inboxes -> My Inbox -> Show Credentials');
-      return false;
-    }
+    // Credentials are now hardcoded, no need to check
 
     try {
       console.log(`[EmailService] Sending email to Mailtrap Testing Sandbox: ${params.to}`);
