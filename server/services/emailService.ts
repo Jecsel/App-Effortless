@@ -27,7 +27,7 @@ export class EmailService {
 
   constructor() {
     // Email configuration
-    this.emailMode = 'testing'; // Using Mailtrap Testing/Sandbox mode
+    this.emailMode = 'production'; // Using Mailtrap Email Sending API for real emails
     
     // Mailtrap credentials
     const MAILTRAP_API_TOKEN = "54dcbfafeab3aacce03990f06973c0a6";
@@ -393,6 +393,17 @@ export class EmailService {
       .split('\n')
       .map(line => `<p>${line}</p>`)
       .join('\n');
+  }
+
+  public async sendTestEmail(to: string): Promise<boolean> {
+    return this.sendEmailWithTemplate(
+      'welcome_email',
+      to,
+      {
+        firstName: to.split('@')[0],
+        loginUrl: `${process.env.BASE_URL || 'http://localhost:5000'}/login`
+      }
+    );
   }
 
   public getAvailableTemplates() {
