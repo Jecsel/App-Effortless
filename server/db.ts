@@ -2,6 +2,7 @@ import { Pool, neonConfig } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-serverless';
 import ws from "ws";
 import * as schema from "@shared/schema";
+import { config } from './config/environment';
 
 // Configure Neon with robust WebSocket handling
 neonConfig.webSocketConstructor = ws;
@@ -12,15 +13,15 @@ neonConfig.wsProxy = (host) => `wss://${host}/v2`;
 // Configure pool connection options for stability
 neonConfig.poolQueryViaFetch = true;
 
-if (!process.env.DATABASE_URL) {
+if (!config.database.url) {
   throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
+    "Database URL must be set. Did you forget to provision a database?",
   );
 }
 
 // Create pool with enhanced error handling and connection management
 export const pool = new Pool({ 
-  connectionString: process.env.DATABASE_URL,
+  connectionString: config.database.url,
   // Connection pool configuration for stability
   max: 20, // Maximum number of connections
   idleTimeoutMillis: 30000, // Close idle connections after 30 seconds
