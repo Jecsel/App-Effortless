@@ -31,6 +31,7 @@ export class EmailService {
     
     // Mailtrap credentials
     const MAILTRAP_API_TOKEN = process.env.MAILTRAP_PRODUCTION_API_TOKEN || "54dcbfafeab3aacce03990f06973c0a6";
+    console.log('[EmailService] Using API token:', MAILTRAP_API_TOKEN ? `${MAILTRAP_API_TOKEN.substring(0, 8)}...` : 'none');
     const TEST_INBOX_ID = 3859393; // For testing mode only
     const ACCOUNT_ID = 2166258;
     
