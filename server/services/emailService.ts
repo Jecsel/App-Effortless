@@ -1,5 +1,5 @@
 import { MailtrapClient } from "mailtrap";
-import nodemailer from "nodemailer";
+import { createTransport } from "nodemailer";
 import type { Transporter } from "nodemailer";
 import axios from "axios";
 
@@ -27,7 +27,7 @@ export class EmailService {
 
   constructor() {
     // Email configuration
-    this.emailMode = 'production'; // Using Mailtrap Email Sending API for real emails
+    this.emailMode = 'testing'; // Using Mailtrap Testing/Sandbox mode
     
     // Mailtrap credentials
     const MAILTRAP_API_TOKEN = "54dcbfafeab3aacce03990f06973c0a6";
@@ -52,7 +52,7 @@ export class EmailService {
           accountId: ACCOUNT_ID
         });
         
-        this.smtpTransporter = nodemailer.createTransporter({
+        this.smtpTransporter = createTransport({
           host: "sandbox.smtp.mailtrap.io",
           port: 2525,
           auth: {
