@@ -27,21 +27,19 @@ export class EmailService {
 
   constructor() {
     // Email configuration
-    this.emailMode = 'production'; // Change to 'testing' for Mailtrap sandbox
+    this.emailMode = 'production'; // Using Mailtrap Email Sending API for real emails
     
-    // Testing mode credentials (Mailtrap Sandbox)
-    const SMTP_USERNAME = "d223b508d4be2c";
-    const SMTP_PASSWORD = "f97e708b0cdc7a";
+    // Mailtrap credentials
     const MAILTRAP_API_TOKEN = "54dcbfafeab3aacce03990f06973c0a6";
-    const TEST_INBOX_ID = 3859393;
+    const TEST_INBOX_ID = 3859393; // For testing mode only
     const ACCOUNT_ID = 2166258;
     
-    // Production mode credentials (Gmail SMTP)
-    // To use Gmail, you need an App Password from: https://myaccount.google.com/apppasswords
-    const GMAIL_USER = "tjecsel3@gmail.com"; // Your Gmail address
-    const GMAIL_APP_PASSWORD = ""; // Add your 16-character Gmail App Password here (e.g., "abcd efgh ijkl mnop")
+    // SMTP credentials for testing mode
+    const SMTP_USERNAME = "d223b508d4be2c";
+    const SMTP_PASSWORD = "f97e708b0cdc7a";
     
-    this.fromEmail = this.emailMode === 'production' ? GMAIL_USER : "hello@example.com";
+    // Email settings
+    this.fromEmail = "hello@demomailtrap.com"; // Mailtrap verified sender domain
     this.fromName = "AI Business Insights";
 
     // Initialize based on mode
@@ -54,7 +52,7 @@ export class EmailService {
           accountId: ACCOUNT_ID
         });
         
-        this.smtpTransporter = nodemailer.createTransport({
+        this.smtpTransporter = nodemailer.createTransporter({
           host: "sandbox.smtp.mailtrap.io",
           port: 2525,
           auth: {
@@ -68,35 +66,68 @@ export class EmailService {
         console.log('[EmailService] View captured emails at: https://mailtrap.io/inboxes');
       }
     } else {
-      // Production mode - Gmail SMTP
-      if (GMAIL_APP_PASSWORD) {
-        this.smtpTransporter = nodemailer.createTransport({
-          service: 'gmail',
-          auth: {
-            user: GMAIL_USER,
-            pass: GMAIL_APP_PASSWORD
-          }
+      // Production mode - Mailtrap Email Sending API
+      if (MAILTRAP_API_TOKEN) {
+        this.mailtrapClient = new MailtrapClient({
+          token: MAILTRAP_API_TOKEN
         });
         
-        console.log('[EmailService] Gmail SMTP initialized');
+        console.log('[EmailService] Mailtrap Email Sending API initialized');
         console.log('[EmailService] Mode: Production (emails will be sent to real addresses)');
         console.log('[EmailService] From:', this.fromEmail);
+        console.log('[EmailService] Note: Make sure sender domain is verified in Mailtrap');
       } else {
-        console.warn('[EmailService] Gmail App Password not configured');
-        console.warn('[EmailService] To send real emails, add your Gmail App Password');
-        console.warn('[EmailService] Get it from: https://myaccount.google.com/apppasswords');
+        console.warn('[EmailService] Mailtrap API token not configured');
+        console.warn('[EmailService] Cannot send emails without API token');
       }
     }
   }
 
   private isMailtrapConfigured(): boolean {
-    // For testing mode, we just need a from email address
-    return !!this.fromEmail;
+    return !!this.mailtrapClient;
   }
 
-  private async sendViaMailtrap(params: EmailParams): Promise<boolean> {
+  private async sendViaMailtrapProduction(params: EmailParams): Promise<boolean> {
     try {
-      console.log(`[EmailService] Sending email via Mailtrap SMTP: ${params.to}`);
+      console.log(`[EmailService] Sending real email via Mailtrap Email API: ${params.to}`);
+      
+      if (!this.mailtrapClient) {
+        console.error('[EmailService] Mailtrap client not initialized');
+        return false;
+      }
+      
+      const response = await this.mailtrapClient.send({
+        from: {
+          email: this.fromEmail,
+          name: this.fromName
+        },
+        to: [{
+          email: params.to,
+          name: params.toName || params.to
+        }],
+        subject: params.subject,
+        text: params.text || this.stripHtml(params.html || ''),
+        html: params.html || this.textToHtml(params.text || ''),
+        category: params.category || 'default'
+      });
+      
+      console.log(`[EmailService] Email sent successfully to ${params.to}!`);
+      console.log(`[EmailService] Response:`, response);
+      return true;
+    } catch (error: any) {
+      console.error('[EmailService] Mailtrap Email API error:', error.message);
+      
+      if (error.response?.data) {
+        console.error('[EmailService] Error details:', error.response.data);
+      }
+      
+      return false;
+    }
+  }
+
+  private async sendViaMailtrapTesting(params: EmailParams): Promise<boolean> {
+    try {
+      console.log(`[EmailService] Sending email via Mailtrap SMTP (Testing): ${params.to}`);
       
       // Use SMTP transport for Mailtrap Testing/Sandbox
       if (!this.smtpTransporter) {
@@ -120,60 +151,6 @@ export class EmailService {
       return true;
     } catch (error: any) {
       console.error('[EmailService] Mailtrap SMTP error:', error.message);
-      
-      // Try to extract more specific error info
-      if (error.response?.data) {
-        console.error('[EmailService] Error details:', error.response.data);
-      }
-      
-      // Check if it's an authentication error
-      if (error.response?.status === 401) {
-        console.log('[EmailService] Authentication failed. Please check your API token.');
-        console.log('[EmailService] Token should be from: https://mailtrap.io/api-tokens');
-      }
-      
-      // Check if it's an inbox ID error
-      if (error.message?.includes('inbox')) {
-        console.log('[EmailService] Inbox ID might be incorrect. Using default: 3264379');
-        console.log('[EmailService] Check your inbox ID at: https://mailtrap.io/inboxes');
-      }
-      
-      return false;
-    }
-  }
-
-  private async sendViaGmail(params: EmailParams): Promise<boolean> {
-    try {
-      console.log(`[EmailService] Sending email via Gmail SMTP: ${params.to}`);
-      
-      if (!this.smtpTransporter) {
-        console.error('[EmailService] Gmail SMTP transporter not initialized');
-        console.error('[EmailService] Please add your Gmail App Password in emailService.ts');
-        return false;
-      }
-      
-      const mailOptions = {
-        from: `"${this.fromName}" <${this.fromEmail}>`,
-        to: params.to,
-        subject: params.subject,
-        text: params.text || this.stripHtml(params.html || ''),
-        html: params.html || this.textToHtml(params.text || '')
-      };
-      
-      const info = await this.smtpTransporter.sendMail(mailOptions);
-      
-      console.log(`[EmailService] Email sent successfully via Gmail!`);
-      console.log(`[EmailService] Message ID:`, info.messageId);
-      console.log(`[EmailService] Email sent to:`, params.to);
-      return true;
-    } catch (error: any) {
-      console.error('[EmailService] Gmail SMTP error:', error.message);
-      
-      if (error.code === 'EAUTH') {
-        console.error('[EmailService] Authentication failed. Please check your Gmail App Password');
-        console.error('[EmailService] Get an App Password from: https://myaccount.google.com/apppasswords');
-      }
-      
       return false;
     }
   }
@@ -183,17 +160,17 @@ export class EmailService {
     console.log(`[EmailService] Mode: ${this.emailMode}`);
     
     if (this.emailMode === 'production') {
-      // Send real email via Gmail SMTP
-      const sent = await this.sendViaGmail(params);
+      // Send real email via Mailtrap Email Sending API
+      const sent = await this.sendViaMailtrapProduction(params);
       if (sent) {
-        console.log(`[EmailService] Email sent successfully via Gmail`);
+        console.log(`[EmailService] Email sent successfully via Mailtrap Email API`);
         return true;
       }
     } else {
       // Send to Mailtrap sandbox
-      const sent = await this.sendViaMailtrap(params);
+      const sent = await this.sendViaMailtrapTesting(params);
       if (sent) {
-        console.log(`[EmailService] Email sent successfully via Mailtrap`);
+        console.log(`[EmailService] Email sent successfully via Mailtrap Testing`);
         return true;
       }
     }
@@ -269,24 +246,24 @@ export class EmailService {
           <p>Great news! Your business analysis has been completed and is ready for review.</p>
           <p>Our AI has analyzed your meeting recordings and generated comprehensive insights including:</p>
           <ul>
-            <li>Personal profile analysis</li>
-            <li>Business overview and insights</li>
-            <li>Operational recommendations</li>
-            <li>Role objectives and goals</li>
+            <li>Personal profile and communication style</li>
+            <li>Business overview and market position</li>
+            <li>Operational insights and opportunities</li>
+            <li>Strategic recommendations</li>
           </ul>
           <div style="text-align: center; margin: 30px 0;">
             <a href="${analysisUrl}" class="button">View Your Analysis</a>
           </div>
-          <p>This link will be active for 30 days. We recommend reviewing your analysis soon and providing feedback to help us improve.</p>
+          <p>This link will be active for 30 days.</p>
           <p>Best regards,<br>The AI Business Insights Team</p>
         `
       }),
-      text: `Your Business Analysis is Complete!\n\nHi ${customerName},\n\nYour business analysis has been completed and is ready for review.\n\nView your analysis: ${analysisUrl}\n\nThis link will be active for 30 days.\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Your Business Analysis is Complete\n\nHi ${customerName},\n\nGreat news! Your business analysis has been completed and is ready for review.\n\nView your analysis: ${analysisUrl}\n\nThis link will be active for 30 days.\n\nBest regards,\nThe AI Business Insights Team`
     };
   }
 
   private getTwoFactorAuthTemplate(variables: Record<string, any>): EmailTemplate {
-    const { code } = variables;
+    const { code, expiryMinutes } = variables;
     
     return {
       subject: 'Your Two-Factor Authentication Code',
@@ -295,163 +272,157 @@ export class EmailService {
         content: `
           <p>Your verification code is:</p>
           <div style="text-align: center; margin: 30px 0;">
-            <div style="font-size: 32px; font-weight: bold; background: #f0f0f0; padding: 20px; border-radius: 8px; display: inline-block; letter-spacing: 4px;">${code}</div>
+            <h1 style="font-size: 36px; letter-spacing: 5px; color: #333;">${code}</h1>
           </div>
-          <p>This code will expire in 10 minutes for security reasons.</p>
+          <p>This code will expire in ${expiryMinutes} minutes.</p>
           <p>If you didn't request this code, please ignore this email.</p>
+          <p>Best regards,<br>The AI Business Insights Team</p>
         `
       }),
-      text: `Your Two-Factor Authentication Code\n\nYour verification code is: ${code}\n\nThis code will expire in 10 minutes.\n\nIf you didn't request this code, please ignore this email.`
+      text: `Your Two-Factor Authentication Code\n\nYour verification code is: ${code}\n\nThis code will expire in ${expiryMinutes} minutes.\n\nIf you didn't request this code, please ignore this email.\n\nBest regards,\nThe AI Business Insights Team`
     };
   }
 
   private getStrategyFormInvitationTemplate(variables: Record<string, any>): EmailTemplate {
-    const { customerName, strategyFormUrl, magicToken } = variables;
+    const { recipientName, formUrl, senderName } = variables;
     
     return {
-      subject: 'Complete Your Strategy Form - AI Business Insights',
+      subject: 'Invitation to Complete Strategy Analysis Form',
       html: this.generateEmailHtml({
-        title: 'Complete Your Strategy Form',
+        title: 'You\'re Invited!',
         content: `
-          <p>Hi ${customerName},</p>
-          <p>Thank you for choosing our AI Business Insights platform! We're ready to create your personalized business analysis.</p>
-          <p>To get started, please complete your strategy form using the secure link below:</p>
+          <p>Hi ${recipientName},</p>
+          <p>${senderName} has invited you to complete a comprehensive strategy analysis form.</p>
+          <p>This form will help us understand your business better and provide tailored insights.</p>
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${strategyFormUrl}?token=${magicToken}" class="button">Complete Strategy Form</a>
+            <a href="${formUrl}" class="button">Complete the Form</a>
           </div>
-          <p>This secure link is personalized for you and will help us:</p>
-          <ul>
-            <li>Understand your business goals and challenges</li>
-            <li>Tailor our AI analysis to your specific needs</li>
-            <li>Provide more accurate and actionable insights</li>
-          </ul>
-          <p>The form should take about 10-15 minutes to complete.</p>
+          <p>The form should take approximately 15-20 minutes to complete.</p>
           <p>Best regards,<br>The AI Business Insights Team</p>
         `
       }),
-      text: `Complete Your Strategy Form - AI Business Insights\n\nHi ${customerName},\n\nThank you for choosing our platform! Please complete your strategy form:\n\n${strategyFormUrl}?token=${magicToken}\n\nThis will help us provide more accurate and actionable insights.\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Invitation to Complete Strategy Analysis Form\n\nHi ${recipientName},\n\n${senderName} has invited you to complete a comprehensive strategy analysis form.\n\nComplete the form: ${formUrl}\n\nThe form should take approximately 15-20 minutes to complete.\n\nBest regards,\nThe AI Business Insights Team`
     };
   }
 
-  private generateEmailHtml(data: { title: string; content: string }): string {
+  private generateEmailHtml(params: { title: string; content: string }): string {
     return `
       <!DOCTYPE html>
       <html>
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>
-          body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            margin: 0;
-            padding: 0;
-          }
-          .container { 
-            max-width: 600px; 
-            margin: 0 auto; 
-            background: #ffffff;
-          }
-          .header { 
-            background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%);
-            color: white; 
-            padding: 30px 20px;
-            text-align: center;
-          }
-          .header h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 600;
-          }
-          .content { 
-            padding: 30px 20px;
-          }
-          .button { 
-            display: inline-block; 
-            padding: 12px 30px; 
-            background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%);
-            color: white !important; 
-            text-decoration: none; 
-            border-radius: 6px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-          }
-          .button:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(26, 115, 232, 0.3);
-          }
-          ul {
-            padding-left: 20px;
-          }
-          li {
-            margin-bottom: 8px;
-          }
-          .footer {
-            background: #f8f9fa;
-            padding: 20px;
-            text-align: center;
-            font-size: 14px;
-            color: #666;
-            border-top: 1px solid #e8eaed;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>${data.title}</h1>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>${params.title}</title>
+          <style>
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+              line-height: 1.6;
+              color: #333;
+              background-color: #f4f4f4;
+              margin: 0;
+              padding: 0;
+            }
+            .container {
+              max-width: 600px;
+              margin: 0 auto;
+              padding: 20px;
+            }
+            .card {
+              background-color: white;
+              border-radius: 8px;
+              box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+              padding: 40px;
+            }
+            h1 {
+              color: #333;
+              margin-bottom: 24px;
+              font-size: 24px;
+              font-weight: 600;
+            }
+            p {
+              margin: 16px 0;
+            }
+            ul {
+              margin: 16px 0;
+              padding-left: 24px;
+            }
+            .button {
+              display: inline-block;
+              padding: 12px 24px;
+              background-color: #4F46E5;
+              color: white !important;
+              text-decoration: none;
+              border-radius: 6px;
+              font-weight: 500;
+              margin: 16px 0;
+            }
+            .button:hover {
+              background-color: #4338CA;
+            }
+            .footer {
+              text-align: center;
+              margin-top: 32px;
+              padding-top: 32px;
+              border-top: 1px solid #e5e5e5;
+              color: #666;
+              font-size: 14px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="card">
+              <h1>${params.title}</h1>
+              ${params.content}
+              <div class="footer">
+                <p>© 2025 AI Business Insights Platform. All rights reserved.</p>
+              </div>
+            </div>
           </div>
-          <div class="content">
-            ${data.content}
-          </div>
-          <div class="footer">
-            <p>AI Business Insights Platform<br>
-            Transforming professional communication through intelligent workflow management</p>
-          </div>
-        </div>
-      </body>
+        </body>
       </html>
     `;
   }
 
   private stripHtml(html: string): string {
-    return html
-      .replace(/<[^>]*>/g, '')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .trim();
+    return html.replace(/<[^>]*>/g, '');
   }
 
   private textToHtml(text: string): string {
     return text
-      .replace(/\n\n/g, '</p><p>')
-      .replace(/\n/g, '<br>')
-      .replace(/^/, '<p>')
-      .replace(/$/, '</p>');
+      .split('\n')
+      .map(line => `<p>${line}</p>`)
+      .join('\n');
   }
 
-  // Test method for development
-  public async sendTestEmail(to: string): Promise<boolean> {
-    return this.sendEmail({
-      to,
-      subject: 'Test Email from AI Business Insights Platform',
-      html: this.generateEmailHtml({
-        title: 'Test Email',
-        content: `
-          <p>This is a test email from the AI Business Insights Platform.</p>
-          <p>If you're receiving this, the email service is working correctly!</p>
-          <p>Timestamp: ${new Date().toISOString()}</p>
-        `
-      }),
-      category: 'test'
-    });
+  public getAvailableTemplates() {
+    return [
+      {
+        name: 'welcome_email',
+        displayName: 'Welcome Email',
+        description: 'Sent when a new user signs up',
+        variables: ['firstName', 'loginUrl']
+      },
+      {
+        name: 'analysis_complete',
+        displayName: 'Analysis Complete',
+        description: 'Sent when AI analysis is complete',
+        variables: ['customerName', 'analysisUrl']
+      },
+      {
+        name: 'two_factor_auth',
+        displayName: 'Two-Factor Authentication',
+        description: 'Sent for 2FA verification',
+        variables: ['code', 'expiryMinutes']
+      },
+      {
+        name: 'strategy_form_invitation',
+        displayName: 'Strategy Form Invitation',
+        description: 'Invite someone to complete a strategy form',
+        variables: ['recipientName', 'formUrl', 'senderName']
+      }
+    ];
   }
 }
 
-// Create singleton instance
 export const emailService = new EmailService();
