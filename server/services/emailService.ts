@@ -23,43 +23,69 @@ export class EmailService {
   private smtpTransporter?: Transporter;
   private fromEmail: string;
   private fromName: string;
+  private emailMode: 'testing' | 'production' = 'testing';
 
   constructor() {
-    // Hardcoded credentials as requested
+    // Email configuration
+    this.emailMode = 'production'; // Change to 'testing' for Mailtrap sandbox
+    
+    // Testing mode credentials (Mailtrap Sandbox)
     const SMTP_USERNAME = "d223b508d4be2c";
     const SMTP_PASSWORD = "f97e708b0cdc7a";
     const MAILTRAP_API_TOKEN = "54dcbfafeab3aacce03990f06973c0a6";
-    const TEST_INBOX_ID = 3859393; // Updated inbox ID from curl command
-    const ACCOUNT_ID = 2166258; // Your account ID
+    const TEST_INBOX_ID = 3859393;
+    const ACCOUNT_ID = 2166258;
     
-    this.fromEmail = "hello@example.com"; // Email from curl example
-    this.fromName = "Mailtrap Test";
+    // Production mode credentials (Gmail SMTP)
+    // To use Gmail, you need an App Password from: https://myaccount.google.com/apppasswords
+    const GMAIL_USER = "tjecsel3@gmail.com"; // Your Gmail address
+    const GMAIL_APP_PASSWORD = ""; // Add your 16-character Gmail App Password here (e.g., "abcd efgh ijkl mnop")
+    
+    this.fromEmail = this.emailMode === 'production' ? GMAIL_USER : "hello@example.com";
+    this.fromName = "AI Business Insights";
 
-    // Initialize Mailtrap client for Testing/Sandbox mode
-    if (MAILTRAP_API_TOKEN) {
-      this.mailtrapClient = new MailtrapClient({
-        token: MAILTRAP_API_TOKEN,
-        testInboxId: TEST_INBOX_ID,
-        accountId: ACCOUNT_ID
-      });
-      
-      // For Testing/Sandbox, we need SMTP transport
-      // Using SMTP credentials provided
-      this.smtpTransporter = nodemailer.createTransport({
-        host: "sandbox.smtp.mailtrap.io",
-        port: 2525,
-        auth: {
-          user: SMTP_USERNAME, // SMTP username
-          pass: SMTP_PASSWORD  // SMTP password
-        }
-      });
-      
-      console.log('[EmailService] Mailtrap Testing/Sandbox initialized');
-      console.log('[EmailService] Mode: Testing/Sandbox (emails will be captured, not sent)');
-      console.log('[EmailService] View captured emails at: https://mailtrap.io/inboxes');
-      console.log('[EmailService] NOTE: SMTP credentials may need to be updated in emailService.ts');
+    // Initialize based on mode
+    if (this.emailMode === 'testing') {
+      // Testing mode - Mailtrap Sandbox
+      if (MAILTRAP_API_TOKEN) {
+        this.mailtrapClient = new MailtrapClient({
+          token: MAILTRAP_API_TOKEN,
+          testInboxId: TEST_INBOX_ID,
+          accountId: ACCOUNT_ID
+        });
+        
+        this.smtpTransporter = nodemailer.createTransport({
+          host: "sandbox.smtp.mailtrap.io",
+          port: 2525,
+          auth: {
+            user: SMTP_USERNAME,
+            pass: SMTP_PASSWORD
+          }
+        });
+        
+        console.log('[EmailService] Mailtrap Testing/Sandbox initialized');
+        console.log('[EmailService] Mode: Testing/Sandbox (emails will be captured, not sent)');
+        console.log('[EmailService] View captured emails at: https://mailtrap.io/inboxes');
+      }
     } else {
-      console.warn('[EmailService] No Mailtrap API token found');
+      // Production mode - Gmail SMTP
+      if (GMAIL_APP_PASSWORD) {
+        this.smtpTransporter = nodemailer.createTransport({
+          service: 'gmail',
+          auth: {
+            user: GMAIL_USER,
+            pass: GMAIL_APP_PASSWORD
+          }
+        });
+        
+        console.log('[EmailService] Gmail SMTP initialized');
+        console.log('[EmailService] Mode: Production (emails will be sent to real addresses)');
+        console.log('[EmailService] From:', this.fromEmail);
+      } else {
+        console.warn('[EmailService] Gmail App Password not configured');
+        console.warn('[EmailService] To send real emails, add your Gmail App Password');
+        console.warn('[EmailService] Get it from: https://myaccount.google.com/apppasswords');
+      }
     }
   }
 
@@ -116,10 +142,55 @@ export class EmailService {
     }
   }
 
+  private async sendViaGmail(params: EmailParams): Promise<boolean> {
+    try {
+      console.log(`[EmailService] Sending email via Gmail SMTP: ${params.to}`);
+      
+      if (!this.smtpTransporter) {
+        console.error('[EmailService] Gmail SMTP transporter not initialized');
+        console.error('[EmailService] Please add your Gmail App Password in emailService.ts');
+        return false;
+      }
+      
+      const mailOptions = {
+        from: `"${this.fromName}" <${this.fromEmail}>`,
+        to: params.to,
+        subject: params.subject,
+        text: params.text || this.stripHtml(params.html || ''),
+        html: params.html || this.textToHtml(params.text || '')
+      };
+      
+      const info = await this.smtpTransporter.sendMail(mailOptions);
+      
+      console.log(`[EmailService] Email sent successfully via Gmail!`);
+      console.log(`[EmailService] Message ID:`, info.messageId);
+      console.log(`[EmailService] Email sent to:`, params.to);
+      return true;
+    } catch (error: any) {
+      console.error('[EmailService] Gmail SMTP error:', error.message);
+      
+      if (error.code === 'EAUTH') {
+        console.error('[EmailService] Authentication failed. Please check your Gmail App Password');
+        console.error('[EmailService] Get an App Password from: https://myaccount.google.com/apppasswords');
+      }
+      
+      return false;
+    }
+  }
+
   public async sendEmail(params: EmailParams): Promise<boolean> {
     console.log(`[EmailService] Attempting to send email to: ${params.to}`);
+    console.log(`[EmailService] Mode: ${this.emailMode}`);
     
-    if (this.isMailtrapConfigured()) {
+    if (this.emailMode === 'production') {
+      // Send real email via Gmail SMTP
+      const sent = await this.sendViaGmail(params);
+      if (sent) {
+        console.log(`[EmailService] Email sent successfully via Gmail`);
+        return true;
+      }
+    } else {
+      // Send to Mailtrap sandbox
       const sent = await this.sendViaMailtrap(params);
       if (sent) {
         console.log(`[EmailService] Email sent successfully via Mailtrap`);
