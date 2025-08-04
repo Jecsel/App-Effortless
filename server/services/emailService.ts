@@ -39,7 +39,7 @@ export class EmailService {
     const SMTP_PASSWORD = "f97e708b0cdc7a";
     
     // Email settings
-    this.fromEmail = "hello@demomailtrap.com"; // Mailtrap verified sender domain
+    this.fromEmail = "hello@effortlessva.ai"; // Your verified sender domain
     this.fromName = "AI Business Insights";
 
     // Initialize based on mode
