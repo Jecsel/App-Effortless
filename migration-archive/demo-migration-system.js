@@ -5,7 +5,7 @@
  * Shows the complete migration system functionality safely
  */
 
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -110,7 +110,8 @@ class MigrationDemo {
           console.log(`   ❌ ${tool.name}: Invalid tool name`);
           return;
         }
-        const result = execSync(`which ${tool.name}`, { encoding: 'utf8', stdio: 'pipe' });
+        // Use execFileSync with array arguments to prevent shell injection
+        const result = execFileSync('which', [tool.name], { encoding: 'utf8' });
         console.log(`   ✅ ${tool.name}: ${result.trim()}`);
       } catch {
         console.log(`   ❌ ${tool.name}: Not found`);
@@ -133,9 +134,17 @@ class MigrationDemo {
     for (const db of databases) {
       if (db.url) {
         try {
-          // Test connection by running a simple query
-          const testCmd = `psql "${db.url}" -c "SELECT version();" 2>/dev/null | head -3 | tail -1`;
-          const result = execSync(testCmd, { encoding: 'utf8', timeout: 5000 });
+          // Test connection by running a simple query using execFileSync for safety
+          const result = execFileSync('psql', [
+            db.url,
+            '-c', 'SELECT version();',
+            '-t', // tuples only
+            '-A'  // unaligned output
+          ], { 
+            encoding: 'utf8', 
+            timeout: 5000,
+            stdio: ['ignore', 'pipe', 'ignore'] // ignore stderr to prevent log pollution
+          });
           console.log(`   ✅ ${db.name}: Connected - ${result.trim().substring(0, 50)}...`);
         } catch (error) {
           console.log(`   ⚠️  ${db.name}: Connection test failed`);
