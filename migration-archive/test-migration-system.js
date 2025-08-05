@@ -71,9 +71,13 @@ class MigrationSystemTester {
     }
     
     try {
-      const { execSync } = require('child_process');
-      execSync(`${command} --version`, { stdio: 'ignore' });
-      return true;
+      const { spawnSync } = require('child_process');
+      // Use spawnSync with separate arguments to prevent command injection
+      const result = spawnSync(command, ['--version'], { 
+        stdio: 'ignore',
+        timeout: 5000  // 5 second timeout
+      });
+      return result.status === 0;
     } catch {
       return false;
     }
