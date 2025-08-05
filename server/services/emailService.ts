@@ -29,16 +29,15 @@ export class EmailService {
     // Email configuration
     this.emailMode = 'production'; // Using Mailtrap Email Sending API for real emails
     
-    // Mailtrap credentials
-    // Force use of the new production token
-    const MAILTRAP_API_TOKEN = "9cadbce6fa0cce2ec15a5ea6a3fe6a58";
+    // Mailtrap credentials from environment variables
+    const MAILTRAP_API_TOKEN = process.env.MAILTRAP_API_TOKEN;
     console.log('[EmailService] Using API token:', MAILTRAP_API_TOKEN ? `${MAILTRAP_API_TOKEN.substring(0, 8)}...` : 'none');
-    const TEST_INBOX_ID = 3859393; // For testing mode only
-    const ACCOUNT_ID = 2166258;
+    const TEST_INBOX_ID = parseInt(process.env.MAILTRAP_INBOX_ID || '3859393');
+    const ACCOUNT_ID = parseInt(process.env.MAILTRAP_ACCOUNT_ID || '2166258');
     
-    // SMTP credentials for testing mode
-    const SMTP_USERNAME = "d223b508d4be2c";
-    const SMTP_PASSWORD = "f97e708b0cdc7a";
+    // SMTP credentials for testing mode from environment
+    const SMTP_USERNAME = process.env.MAILTRAP_SMTP_USERNAME;
+    const SMTP_PASSWORD = process.env.MAILTRAP_SMTP_PASSWORD;
     
     // Email settings
     this.fromEmail = "hello@effortlessva.ai"; // Your verified sender domain
