@@ -263,8 +263,8 @@ export default function EmailManagement() {
                   To enable email testing, update the following values in <code className="bg-yellow-100 px-1 py-0.5 rounded">server/services/emailService.ts</code>:
                 </p>
                 <div className="bg-white p-3 rounded border border-yellow-200 font-mono text-xs">
-                  <div>const SMTP_USERNAME = "YOUR_INBOX_USERNAME"; // e.g., "07f4dbf61b8122"</div>
-                  <div>const SMTP_PASSWORD = "YOUR_INBOX_PASSWORD"; // e.g., "d7fc5d57bc6eac"</div>
+                  <div>const SMTP_USERNAME = "YOUR_INBOX_USERNAME"; // Copy from Mailtrap SMTP settings</div>
+                  <div>const SMTP_PASSWORD = "YOUR_INBOX_PASSWORD"; // Copy from Mailtrap SMTP settings</div>
                 </div>
               </div>
 
