@@ -39,10 +39,14 @@ class DatabaseMigrator {
 
   /**
    * Safely escape shell arguments to prevent injection
+   * Uses single quotes for better shell safety
    */
   escapeShellArg(arg) {
-    // For PostgreSQL credentials and file paths, escape quotes and special chars
-    return `"${arg.replace(/["\\$`]/g, '\\$&')}"`;
+    if (typeof arg !== 'string') {
+      throw new Error('Shell argument must be a string');
+    }
+    // Use single quotes and escape any single quotes in the argument
+    return `'${arg.replace(/'/g, "'\"'\"'")}'`;
   }
 
   /**
@@ -61,9 +65,22 @@ class DatabaseMigrator {
   }
 
   /**
-   * Execute shell command with proper error handling
+   * Execute shell command with proper error handling and validation
    */
   executeCommand(command, description) {
+    // Input validation
+    if (typeof command !== 'string' || command.trim().length === 0) {
+      throw new Error('Command must be a non-empty string');
+    }
+    
+    // Only allow PostgreSQL commands to prevent arbitrary command execution
+    const allowedCommands = ['pg_dump', 'psql', 'PGPASSWORD='];
+    const hasAllowedCommand = allowedCommands.some(cmd => command.includes(cmd));
+    
+    if (!hasAllowedCommand) {
+      throw new Error(`Command not allowed. Only PostgreSQL commands are permitted: ${allowedCommands.join(', ')}`);
+    }
+    
     console.log(`\n🔄 ${description}...`);
     console.log(`Command: ${command.replace(/password=[^&\s]+/gi, 'password=***')}`);
     
@@ -71,7 +88,8 @@ class DatabaseMigrator {
       const output = execSync(command, { 
         stdio: 'pipe',
         encoding: 'utf-8',
-        maxBuffer: 50 * 1024 * 1024 // 50MB buffer for large dumps
+        maxBuffer: 50 * 1024 * 1024, // 50MB buffer for large dumps
+        timeout: 300000 // 5 minute timeout
       });
       console.log(`✅ ${description} completed successfully`);
       return output;
