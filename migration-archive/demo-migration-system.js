@@ -99,9 +99,17 @@ class MigrationDemo {
       { name: 'tsx', description: 'TypeScript executor' }
     ];
     
+    // Whitelist of allowed tool names for security
+    const allowedTools = new Set(['pg_dump', 'psql', 'node', 'tsx']);
+    
     console.log('🔧 Tool Availability:');
     tools.forEach(tool => {
       try {
+        // Validate tool name against whitelist to prevent command injection
+        if (!allowedTools.has(tool.name)) {
+          console.log(`   ❌ ${tool.name}: Invalid tool name`);
+          return;
+        }
         const result = execSync(`which ${tool.name}`, { encoding: 'utf8', stdio: 'pipe' });
         console.log(`   ✅ ${tool.name}: ${result.trim()}`);
       } catch {
