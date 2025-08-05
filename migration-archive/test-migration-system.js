@@ -64,6 +64,12 @@ class MigrationSystemTester {
    * Check if command exists
    */
   commandExists(command) {
+    // Allowlist of commands for security
+    const allowedCommands = ['pg_dump', 'psql'];
+    if (!allowedCommands.includes(command)) {
+      return false;
+    }
+    
     try {
       const { execSync } = require('child_process');
       execSync(`${command} --version`, { stdio: 'ignore' });
