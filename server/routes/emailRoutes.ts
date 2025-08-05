@@ -13,7 +13,7 @@ export function registerEmailRoutes(app: Express) {
         fromEmail: emailService['fromEmail'],
         fromName: emailService['fromName'],
         tokenLength: emailService['mailtrapClient'] ? 32 : 0,
-        tokenPrefix: "fe57f6602c..."
+        tokenPrefix: emailService['mailtrapClient'] ? "***...***" : "none"
       },
       endpoints: {
         sending: "https://send.api.mailtrap.io",
