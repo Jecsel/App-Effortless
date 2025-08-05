@@ -4,7 +4,7 @@ const { eq } = require('drizzle-orm');
 
 async function checkMetadata() {
   try {
-    const token = '9682edcf53d09877467b89a3fd52bc5537422e79b5a1b6e92b1f274a80d3831c';
+    const token = process.env.CHECK_SHARE_TOKEN || '9682edcf53d09877467b89a3fd52bc5537422e79b5a1b6e92b1f274a80d3831c';
     
     const submission = await db
       .select()
