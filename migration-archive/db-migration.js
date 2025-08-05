@@ -38,6 +38,14 @@ class DatabaseMigrator {
   }
 
   /**
+   * Safely escape shell arguments to prevent injection
+   */
+  escapeShellArg(arg) {
+    // For PostgreSQL credentials and file paths, escape quotes and special chars
+    return `"${arg.replace(/["\\$`]/g, '\\$&')}"`;
+  }
+
+  /**
    * Parse PostgreSQL connection URL into components
    */
   parseDbUrl(url) {
@@ -84,10 +92,10 @@ class DatabaseMigrator {
     const backupFile = path.join(BACKUP_DIR, `prod-backup-${TIMESTAMP}.sql`);
     const prodDb = this.parseDbUrl(this.prodDbUrl);
     
-    const pgDumpCmd = `PGPASSWORD="${prodDb.password}" pg_dump ` +
-      `-h ${prodDb.host} -p ${prodDb.port} -U ${prodDb.username} ` +
-      `-d ${prodDb.database} --no-owner --no-privileges ` +
-      `${prodDb.ssl ? '--no-password' : ''} > "${backupFile}"`;
+    const pgDumpCmd = `PGPASSWORD=${this.escapeShellArg(prodDb.password)} pg_dump ` +
+      `-h ${this.escapeShellArg(prodDb.host)} -p ${prodDb.port} -U ${this.escapeShellArg(prodDb.username)} ` +
+      `-d ${this.escapeShellArg(prodDb.database)} --no-owner --no-privileges ` +
+      `${prodDb.ssl ? '--no-password' : ''} > ${this.escapeShellArg(backupFile)}`;
     
     this.executeCommand(pgDumpCmd, 'Creating production database backup');
     
@@ -102,11 +110,11 @@ class DatabaseMigrator {
     const exportFile = path.join(BACKUP_DIR, `dev-export-${TIMESTAMP}.sql`);
     const devDb = this.parseDbUrl(this.devDbUrl);
     
-    const pgDumpCmd = `PGPASSWORD="${devDb.password}" pg_dump ` +
-      `-h ${devDb.host} -p ${devDb.port} -U ${devDb.username} ` +
-      `-d ${devDb.database} --no-owner --no-privileges ` +
+    const pgDumpCmd = `PGPASSWORD=${this.escapeShellArg(devDb.password)} pg_dump ` +
+      `-h ${this.escapeShellArg(devDb.host)} -p ${devDb.port} -U ${this.escapeShellArg(devDb.username)} ` +
+      `-d ${this.escapeShellArg(devDb.database)} --no-owner --no-privileges ` +
       `--data-only --disable-triggers ` +
-      `${devDb.ssl ? '--no-password' : ''} > "${exportFile}"`;
+      `${devDb.ssl ? '--no-password' : ''} > ${this.escapeShellArg(exportFile)}`;
     
     this.executeCommand(pgDumpCmd, 'Exporting development database data');
     
@@ -121,9 +129,9 @@ class DatabaseMigrator {
     const prodDb = this.parseDbUrl(this.prodDbUrl);
     
     // First, clear existing data (with confirmation)
-    const clearDataCmd = `PGPASSWORD="${prodDb.password}" psql ` +
-      `-h ${prodDb.host} -p ${prodDb.port} -U ${prodDb.username} ` +
-      `-d ${prodDb.database} ${prodDb.ssl ? '' : ''} ` +
+    const clearDataCmd = `PGPASSWORD=${this.escapeShellArg(prodDb.password)} psql ` +
+      `-h ${this.escapeShellArg(prodDb.host)} -p ${prodDb.port} -U ${this.escapeShellArg(prodDb.username)} ` +
+      `-d ${this.escapeShellArg(prodDb.database)} ${prodDb.ssl ? '' : ''} ` +
       `-c "TRUNCATE TABLE users, meetings, transcripts, analyses, ghl_contacts, meeting_client_links, sync_history RESTART IDENTITY CASCADE;"`;
     
     console.log('\n⚠️  WARNING: This will clear all existing production data!');
@@ -135,9 +143,9 @@ class DatabaseMigrator {
     this.executeCommand(clearDataCmd, 'Clearing production database');
     
     // Import the development data
-    const importCmd = `PGPASSWORD="${prodDb.password}" psql ` +
-      `-h ${prodDb.host} -p ${prodDb.port} -U ${prodDb.username} ` +
-      `-d ${prodDb.database} ${prodDb.ssl ? '' : ''} < "${exportFile}"`;
+    const importCmd = `PGPASSWORD=${this.escapeShellArg(prodDb.password)} psql ` +
+      `-h ${this.escapeShellArg(prodDb.host)} -p ${prodDb.port} -U ${this.escapeShellArg(prodDb.username)} ` +
+      `-d ${this.escapeShellArg(prodDb.database)} ${prodDb.ssl ? '' : ''} < ${this.escapeShellArg(exportFile)}`;
     
     this.executeCommand(importCmd, 'Importing development data to production');
   }
@@ -162,10 +170,10 @@ class DatabaseMigrator {
     const results = {};
     
     for (const query of validationQueries) {
-      const cmd = `PGPASSWORD="${prodDb.password}" psql ` +
-        `-h ${prodDb.host} -p ${prodDb.port} -U ${prodDb.username} ` +
-        `-d ${prodDb.database} ${prodDb.ssl ? '' : ''} ` +
-        `-t -c "${query}"`;
+      const cmd = `PGPASSWORD=${this.escapeShellArg(prodDb.password)} psql ` +
+        `-h ${this.escapeShellArg(prodDb.host)} -p ${prodDb.port} -U ${this.escapeShellArg(prodDb.username)} ` +
+        `-d ${this.escapeShellArg(prodDb.database)} ${prodDb.ssl ? '' : ''} ` +
+        `-t -c ${this.escapeShellArg(query)}`;
       
       try {
         const output = this.executeCommand(cmd, `Running validation query: ${query}`);
@@ -193,9 +201,9 @@ class DatabaseMigrator {
     const prodDb = this.parseDbUrl(this.prodDbUrl);
     
     // Drop and recreate database (this is destructive!)
-    const rollbackCmd = `PGPASSWORD="${prodDb.password}" psql ` +
-      `-h ${prodDb.host} -p ${prodDb.port} -U ${prodDb.username} ` +
-      `-d ${prodDb.database} ${prodDb.ssl ? '' : ''} < "${backupFile}"`;
+    const rollbackCmd = `PGPASSWORD=${this.escapeShellArg(prodDb.password)} psql ` +
+      `-h ${this.escapeShellArg(prodDb.host)} -p ${prodDb.port} -U ${this.escapeShellArg(prodDb.username)} ` +
+      `-d ${this.escapeShellArg(prodDb.database)} ${prodDb.ssl ? '' : ''} < ${this.escapeShellArg(backupFile)}`;
     
     this.executeCommand(rollbackCmd, 'Restoring from backup');
     console.log('✅ Rollback completed successfully');
