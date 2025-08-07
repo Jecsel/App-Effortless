@@ -5,6 +5,7 @@ import { ZoomService } from './zoomService';
 import { GHLService } from './ghlService';
 import { dbHealthChecker } from '../utils/dbHealthCheck';
 import { globalSyncProgressTracker } from './syncProgressTracker';
+import { storage } from '../storage';
 // Auto-matching service import disabled for performance
 
 interface SyncResult {
@@ -337,15 +338,58 @@ export class SyncScheduler {
       const meetings = await zoomService.getMeetings(accessToken, fromDate);
       
       console.log(`📹 Found ${meetings.length} ${lastSyncTimestamp ? 'new/updated' : ''} meetings from Zoom`);
+      console.log(`📹 Sample meeting data:`, meetings.length > 0 ? JSON.stringify(meetings[0], null, 2) : 'No meetings');
       
-      // Meetings processed and stored via zoom service
-      // For now, return basic metrics
+      // Process and store each meeting
+      let itemsAdded = 0;
+      let itemsUpdated = 0;
+      let itemsSkipped = 0;
+      
+      console.log(`📹 Starting to process ${meetings.length} meetings...`);
+      for (const meeting of meetings) {
+        try {
+          console.log(`📹 Processing meeting: ${meeting.topic} (ID: ${meeting.id})`);
+          // Check if meeting already exists
+          const existingMeeting = await storage.getMeetingByZoomId(meeting.id.toString());
+          
+          const meetingData = {
+            userId: userId,
+            zoomMeetingId: meeting.id.toString(),
+            title: meeting.topic,
+            startTime: new Date(meeting.start_time),
+            duration: meeting.duration,
+            status: 'completed' as const,
+            participants: meeting.participants?.map(p => ({
+              name: p.name,
+              email: p.user_email || undefined
+            })) || []
+          };
+          
+          if (existingMeeting) {
+            // Update existing meeting
+            await storage.updateMeeting(existingMeeting.id, meetingData);
+            itemsUpdated++;
+            console.log(`📹 Updated meeting: ${meeting.topic}`);
+          } else {
+            // Create new meeting
+            await storage.createMeeting(meetingData);
+            itemsAdded++;
+            console.log(`📹 Added new meeting: ${meeting.topic}`);
+          }
+        } catch (error) {
+          console.error(`❌ Failed to process meeting ${meeting.id} (${meeting.topic}):`, error);
+          itemsSkipped++;
+        }
+      }
+      
+      console.log(`📹 Zoom sync completed: ${itemsAdded} added, ${itemsUpdated} updated, ${itemsSkipped} skipped`);
+      
       return {
         success: true,
         itemsProcessed: meetings.length,
-        itemsAdded: 0, // Would track new meetings
-        itemsUpdated: 0, // Would track updated meetings
-        itemsSkipped: 0,
+        itemsAdded,
+        itemsUpdated,
+        itemsSkipped,
         duration: 0, // Will be set by caller
       };
     } catch (error) {
