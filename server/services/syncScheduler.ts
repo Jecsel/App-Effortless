@@ -330,66 +330,85 @@ export class SyncScheduler {
         throw new Error('Zoom credentials not configured');
       }
       
-      // Get access token and fetch meetings
+      // Get access token
       const accessToken = await zoomService.getAccessToken(accountId, clientId, clientSecret);
+      
+      // Get all users in the Zoom account
+      const zoomUsers = await zoomService.getUsers(accessToken);
+      console.log(`👥 Found ${zoomUsers.length} Zoom users to sync from`);
+      
+      let totalItemsAdded = 0;
+      let totalItemsUpdated = 0;
+      let totalItemsSkipped = 0;
+      let totalMeetingsFound = 0;
       
       // For incremental sync, only fetch meetings from last sync date
       const fromDate = lastSyncTimestamp ? lastSyncTimestamp.toISOString().split('T')[0] : undefined;
-      const meetings = await zoomService.getMeetings(accessToken, fromDate);
       
-      console.log(`📹 Found ${meetings.length} ${lastSyncTimestamp ? 'new/updated' : ''} meetings from Zoom`);
-      console.log(`📹 Sample meeting data:`, meetings.length > 0 ? JSON.stringify(meetings[0], null, 2) : 'No meetings');
-      
-      // Process and store each meeting
-      let itemsAdded = 0;
-      let itemsUpdated = 0;
-      let itemsSkipped = 0;
-      
-      console.log(`📹 Starting to process ${meetings.length} meetings...`);
-      for (const meeting of meetings) {
+      // Sync meetings from each Zoom user
+      for (const zoomUser of zoomUsers) {
         try {
-          console.log(`📹 Processing meeting: ${meeting.topic} (ID: ${meeting.id})`);
-          // Check if meeting already exists
-          const existingMeeting = await storage.getMeetingByZoomId(meeting.id.toString());
+          console.log(`📹 Syncing meetings for user: ${zoomUser.first_name} ${zoomUser.last_name} (${zoomUser.email})`);
           
-          const meetingData = {
-            userId: userId,
-            zoomMeetingId: meeting.id.toString(),
-            title: meeting.topic,
-            startTime: new Date(meeting.start_time),
-            duration: meeting.duration,
-            status: 'completed' as const,
-            participants: meeting.participants?.map(p => ({
-              name: p.name,
-              email: p.user_email || undefined
-            })) || []
-          };
+          // Get meetings for this specific user
+          const userMeetings = await zoomService.getMeetingsForUser(accessToken, zoomUser.id, fromDate);
+          totalMeetingsFound += userMeetings.length;
           
-          if (existingMeeting) {
-            // Update existing meeting
-            await storage.updateMeeting(existingMeeting.id, meetingData);
-            itemsUpdated++;
-            console.log(`📹 Updated meeting: ${meeting.topic}`);
-          } else {
-            // Create new meeting
-            await storage.createMeeting(meetingData);
-            itemsAdded++;
-            console.log(`📹 Added new meeting: ${meeting.topic}`);
+          console.log(`📹 Found ${userMeetings.length} meetings for ${zoomUser.first_name} ${zoomUser.last_name}`);
+          
+          // Process meetings for this user
+          for (const meeting of userMeetings) {
+            try {
+              console.log(`📹 Processing meeting: ${meeting.topic} (ID: ${meeting.id}) from ${zoomUser.first_name} ${zoomUser.last_name}`);
+              
+              // Check if meeting already exists
+              const existingMeeting = await storage.getMeetingByZoomId(meeting.id.toString());
+              
+              const meetingData = {
+                userId: userId,
+                zoomUserId: zoomUser.id,
+                zoomAccountId: accountId,
+                zoomMeetingId: meeting.id.toString(),
+                title: meeting.topic,
+                startTime: new Date(meeting.start_time),
+                duration: meeting.duration,
+                status: 'completed' as const,
+                participants: meeting.participants?.map(p => ({
+                  name: p.name,
+                  email: p.user_email || undefined
+                })) || []
+              };
+              
+              if (existingMeeting) {
+                // Update existing meeting with source user info
+                await storage.updateMeeting(existingMeeting.id, meetingData);
+                totalItemsUpdated++;
+                console.log(`📹 Updated meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+              } else {
+                // Create new meeting with source user info
+                await storage.createMeeting(meetingData);
+                totalItemsAdded++;
+                console.log(`📹 Added new meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+              }
+            } catch (error) {
+              console.error(`❌ Failed to process meeting ${meeting.id} (${meeting.topic}) from ${zoomUser.first_name} ${zoomUser.last_name}:`, error);
+              totalItemsSkipped++;
+            }
           }
         } catch (error) {
-          console.error(`❌ Failed to process meeting ${meeting.id} (${meeting.topic}):`, error);
-          itemsSkipped++;
+          console.error(`❌ Failed to sync meetings for user ${zoomUser.first_name} ${zoomUser.last_name}:`, error);
+          // Continue with other users
         }
       }
       
-      console.log(`📹 Zoom sync completed: ${itemsAdded} added, ${itemsUpdated} updated, ${itemsSkipped} skipped`);
+      console.log(`📹 Zoom sync completed: ${totalItemsAdded} added, ${totalItemsUpdated} updated, ${totalItemsSkipped} skipped from ${zoomUsers.length} users`);
       
       return {
         success: true,
-        itemsProcessed: meetings.length,
-        itemsAdded,
-        itemsUpdated,
-        itemsSkipped,
+        itemsProcessed: totalMeetingsFound,
+        itemsAdded: totalItemsAdded,
+        itemsUpdated: totalItemsUpdated,
+        itemsSkipped: totalItemsSkipped,
         duration: 0, // Will be set by caller
       };
     } catch (error) {

@@ -22,6 +22,7 @@ import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
 import { registerEmailRoutes } from "./routes/emailRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
+import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
 import { eq, inArray } from 'drizzle-orm';
@@ -1049,6 +1050,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register share analysis routes
   const { default: shareAnalysisRouter } = await import('./routes/shareAnalysisRoutes');
   app.use('/api/share-analysis', shareAnalysisRouter);
+
+  // Get Zoom user mapping
+  app.get('/api/zoom/users', requireAuth, async (req: any, res: any) => {
+    try {
+      const users = await zoomUserMappingService.getAllUsers();
+      
+      res.json({
+        users,
+        totalUsers: users.length,
+        lastUpdated: Date.now()
+      });
+    } catch (error) {
+      console.error('Error fetching Zoom users:', error);
+      res.status(500).json({ 
+        error: 'Failed to fetch Zoom users',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
 
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');

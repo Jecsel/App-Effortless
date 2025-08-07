@@ -96,6 +96,10 @@ export class ZoomService {
   }
 
   async getMeetings(accessToken: string, from?: string, to?: string): Promise<ZoomMeeting[]> {
+    return this.getMeetingsForUser(accessToken, 'me', from, to);
+  }
+
+  async getMeetingsForUser(accessToken: string, userId: string, from?: string, to?: string): Promise<ZoomMeeting[]> {
     const params = new URLSearchParams({
       type: 'past',
       page_size: '30',
@@ -104,7 +108,7 @@ export class ZoomService {
     if (from) params.append('from', from);
     if (to) params.append('to', to);
 
-    const response = await fetch(`${this.baseUrl}/users/me/meetings?${params}`, {
+    const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
       headers: {
         'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
@@ -113,8 +117,8 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom API Error: ${response.status} ${response.statusText}`, errorText);
-      throw new Error(`Failed to get meetings: ${response.statusText} - ${errorText}`);
+      console.error(`Zoom API Error for user ${userId}: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get meetings for user ${userId}: ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();
