@@ -50,6 +50,26 @@ interface ZoomParticipantsResponse {
   participants: ZoomMeetingParticipant[];
 }
 
+interface ZoomUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  type: number;
+  status: string;
+  created_at: string;
+  last_login_time: string;
+  timezone: string;
+  verified: number;
+}
+
+interface ZoomUsersResponse {
+  page_count: number;
+  page_size: number;
+  total_records: number;
+  users: ZoomUser[];
+}
+
 export class ZoomService {
   private baseUrl = 'https://api.zoom.us/v2';
 
@@ -275,6 +295,41 @@ export class ZoomService {
     }
 
     return parsed;
+  }
+
+  async getUsers(accessToken: string): Promise<ZoomUser[]> {
+    const response = await fetch(`${this.baseUrl}/users`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Zoom Users API Error: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get users: ${response.statusText} - ${errorText}`);
+    }
+
+    const data: ZoomUsersResponse = await response.json();
+    return data.users || [];
+  }
+
+  async getCurrentUser(accessToken: string): Promise<ZoomUser> {
+    const response = await fetch(`${this.baseUrl}/users/me`, {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Zoom Current User API Error: ${response.status} ${response.statusText}`, errorText);
+      throw new Error(`Failed to get current user: ${response.statusText} - ${errorText}`);
+    }
+
+    return await response.json();
   }
 }
 
