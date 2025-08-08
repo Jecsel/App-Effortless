@@ -1360,6 +1360,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Transcript not found" });
       }
 
+      // CASCADE DELETION: Delete associated meeting records first
+      // Find any meetings that were created from this transcript
+      await db.delete(meetings).where(eq(meetings.transcriptId, transcriptId));
+
+      // Delete the transcript record
       await storage.deleteUploadedTranscript(transcriptId);
       res.status(204).send();
     } catch (error: any) {
