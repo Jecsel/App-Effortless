@@ -261,27 +261,49 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       });
     }
 
+    // Try to find transcript - if none exists, check for existing sales analysis
     const transcript = await db
       .select()
       .from(transcripts)
       .where(eq(transcripts.meetingId, meeting[0].id))
       .limit(1);
 
-    if (transcript.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Transcript not found'
-      });
-    }
+    let context: any;
 
-    // Build AI analysis context
-    const context = {
-      meetingId: meeting[0].id,
-      meetingTranscript: transcript[0].rawText,
-      participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
-      meetingDuration: meeting[0].duration,
-      confidenceThreshold: 0.7
-    };
+    // If no transcript, check if there's existing sales analysis data
+    if (transcript.length === 0) {
+      const existingSalesAnalysis = await db
+        .select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meeting[0].id))
+        .limit(1);
+
+      if (existingSalesAnalysis.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'No transcript or analysis data available for this meeting. This shared analysis requires either a meeting transcript or existing sales analysis data.'
+        });
+      }
+      
+      // Use sales analysis data as fallback
+      context = {
+        meetingId: meeting[0].id,
+        meetingTranscript: '', // No transcript available
+        salesAnalysisData: existingSalesAnalysis[0], // Pass the entire sales analysis record
+        participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
+        meetingDuration: meeting[0].duration,
+        confidenceThreshold: 0.7
+      };
+    } else {
+      // Build AI analysis context with transcript
+      context = {
+        meetingId: meeting[0].id,
+        meetingTranscript: transcript[0].rawText,
+        participantEmails: meeting[0].participants.map(p => p.email).filter(Boolean) as string[],
+        meetingDuration: meeting[0].duration,
+        confidenceThreshold: 0.7
+      };
+    }
 
     // Get previous step data if needed
     const submission = await db
