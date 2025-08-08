@@ -1274,12 +1274,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Extract meeting metadata from request body
       const { meetingTitle, meetingDate, meetingParticipants, ...transcriptFields } = req.body;
 
+      // Convert participants from string to array if needed
+      let participantsArray: string[] = [];
+      if (typeof meetingParticipants === 'string') {
+        participantsArray = meetingParticipants
+          .split(',')
+          .map(p => p.trim())
+          .filter(p => p);
+      } else if (Array.isArray(meetingParticipants)) {
+        participantsArray = meetingParticipants;
+      }
+
       const transcriptData = insertUploadedTranscriptSchema.parse({
         ...transcriptFields,
         ghlContactId: contactId,
         uploadedBy: req.user.id,
         meetingDate: meetingDate ? new Date(meetingDate) : undefined,
-        meetingParticipants: meetingParticipants || []
+        meetingParticipants: participantsArray
       });
 
       // Normalize the file path from upload URL
@@ -1305,7 +1316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: displayTitle,
         startTime: meetingDate ? new Date(meetingDate) : new Date(),
         duration: 3600, // Default 1 hour, can be updated later
-        participants: Array.isArray(meetingParticipants) ? meetingParticipants : [],
+        participants: participantsArray.map(name => ({ name })),
         status: 'completed',
         source: 'manual',
         transcriptId: transcript.id
@@ -1403,15 +1414,124 @@ export async function registerRoutes(app: Express): Promise<Server> {
         analysisStatus: 'processing'
       });
 
-      // TODO: Implement AI analysis integration
-      // This would integrate with the existing analysis services
-      res.json({ 
-        message: "Analysis started", 
-        transcriptId,
-        status: "processing" 
-      });
+      // Get the transcript content for analysis
+      let rawText = transcript.rawText;
+      
+      // If rawText is not available but we have a file path, try to extract it
+      if (!rawText && transcript.filePath) {
+        try {
+          const objectStorageService = new ObjectStorageService();
+          const objectFile = await objectStorageService.getObjectEntityFile(
+            objectStorageService.normalizeObjectEntityPath(transcript.filePath)
+          );
+          
+          // Download and read the file content
+          const buffer = await new Promise<Buffer>((resolve, reject) => {
+            const chunks: Buffer[] = [];
+            const stream = objectFile.createReadStream();
+            stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+            stream.on('end', () => resolve(Buffer.concat(chunks)));
+            stream.on('error', reject);
+          });
+          
+          rawText = buffer.toString('utf-8');
+          
+          // Update the transcript with the extracted text
+          await storage.updateUploadedTranscript(transcriptId, {
+            rawText: rawText
+          });
+        } catch (fileError) {
+          console.error("Error reading transcript file:", fileError);
+          await storage.updateUploadedTranscript(transcriptId, {
+            analysisStatus: 'failed'
+          });
+          return res.status(500).json({ error: "Failed to read transcript file" });
+        }
+      }
+      
+      if (!rawText) {
+        await storage.updateUploadedTranscript(transcriptId, {
+          analysisStatus: 'failed'
+        });
+        return res.status(400).json({ error: "No transcript content available for analysis" });
+      }
+
+      try {
+        // Find the associated meeting for this transcript
+        const meeting = await storage.getMeetingByTranscriptId(transcriptId);
+        if (!meeting) {
+          await storage.updateUploadedTranscript(transcriptId, {
+            analysisStatus: 'failed'
+          });
+          return res.status(400).json({ error: "No associated meeting found for transcript" });
+        }
+
+        let analysisId = null;
+        let salesAnalysisId = null;
+
+        // Run basic analysis
+        try {
+          const basicAnalysisResult = await analysisService.analyzeTranscript(rawText);
+          if (basicAnalysisResult) {
+            const analysis = await storage.createAnalysis({
+              meetingId: meeting.id,
+              ...basicAnalysisResult
+            });
+            analysisId = analysis.id;
+          }
+        } catch (basicAnalysisError) {
+          console.error("Error running basic analysis:", basicAnalysisError);
+          // Continue with sales analysis even if basic analysis fails
+        }
+
+        // Run sales analysis (for TradieVA strategy sessions)
+        try {
+          const salesAnalysisResult = await salesAnalysisService.analyzeTradieVAMeeting(rawText);
+          if (salesAnalysisResult) {
+            const salesAnalysis = await storage.createSalesAnalysis({
+              meetingId: meeting.id,
+              ...salesAnalysisResult
+            });
+            salesAnalysisId = salesAnalysis.id;
+          }
+        } catch (salesAnalysisError) {
+          console.error("Error running sales analysis:", salesAnalysisError);
+          // Continue even if sales analysis fails
+        }
+
+        // Update the transcript with links to the analyses and mark as completed
+        await storage.updateUploadedTranscript(transcriptId, {
+          linkedAnalysisId: analysisId,
+          linkedSalesAnalysisId: salesAnalysisId,
+          analysisStatus: 'completed'
+        });
+
+        res.json({ 
+          message: "Analysis completed successfully", 
+          transcriptId,
+          status: "completed",
+          analysisId,
+          salesAnalysisId
+        });
+      } catch (analysisError) {
+        console.error("Error during analysis:", analysisError);
+        await storage.updateUploadedTranscript(transcriptId, {
+          analysisStatus: 'failed'
+        });
+        return res.status(500).json({ error: "Analysis failed: " + (analysisError instanceof Error ? analysisError.message : "Unknown error") });
+      }
     } catch (error: any) {
       console.error("Error starting analysis:", error);
+      try {
+        const transcriptIdParam = req.params.transcriptId;
+        if (transcriptIdParam) {
+          await storage.updateUploadedTranscript(parseInt(transcriptIdParam), {
+            analysisStatus: 'failed'
+          });
+        }
+      } catch (updateError) {
+        console.error("Error updating transcript status to failed:", updateError);
+      }
       res.status(500).json({ error: "Failed to start analysis" });
     }
   });

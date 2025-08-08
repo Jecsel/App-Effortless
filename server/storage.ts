@@ -38,6 +38,7 @@ export interface IStorage {
   getMeetings(userId: number, userRole?: string): Promise<Meeting[]>;
   getMeetingById(id: number): Promise<Meeting | undefined>;
   getMeetingByZoomId(zoomMeetingId: string): Promise<Meeting | undefined>;
+  getMeetingByTranscriptId(transcriptId: number): Promise<Meeting | undefined>;
   createMeeting(meeting: InsertMeeting): Promise<Meeting>;
   updateMeeting(id: number, meeting: Partial<Meeting>): Promise<Meeting | undefined>;
 
@@ -142,6 +143,11 @@ export class DatabaseStorage implements IStorage {
 
   async getMeetingByZoomId(zoomMeetingId: string): Promise<Meeting | undefined> {
     const [meeting] = await db.select().from(meetings).where(eq(meetings.zoomMeetingId, zoomMeetingId));
+    return meeting || undefined;
+  }
+
+  async getMeetingByTranscriptId(transcriptId: number): Promise<Meeting | undefined> {
+    const [meeting] = await db.select().from(meetings).where(eq(meetings.transcriptId, transcriptId));
     return meeting || undefined;
   }
 
