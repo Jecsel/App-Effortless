@@ -1070,6 +1070,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug James Russell's meetings
+  app.get('/api/zoom/debug-james-russell', requireAuth, async (req: any, res: any) => {
+    try {
+      const credentials = await storage.getZoomCredentials(req.user.id);
+      if (!credentials) {
+        return res.status(404).json({ message: "Zoom credentials not found" });
+      }
+
+      // Get fresh access token
+      let accessToken = credentials.accessToken;
+      if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        accessToken = await zoomService.getAccessToken(
+          credentials.accountId,
+          credentials.clientId,
+          credentials.clientSecret
+        );
+      }
+
+      // Get meetings for James Russell from the last 30 days
+      const fromDate = new Date();
+      fromDate.setDate(fromDate.getDate() - 30);
+      
+      console.log(`🔍 DEBUG: Fetching James Russell meetings from ${fromDate.toISOString()}`);
+      
+      try {
+        const jamesMeetings = await zoomService.getMeetingsForUser(
+          accessToken, 
+          'james@buildersva.com', 
+          fromDate
+        );
+        
+        console.log(`🔍 DEBUG: Found ${jamesMeetings.length} meetings for James Russell`);
+        
+        // Check if Anthony Khoury meeting is in the list
+        const anthonyMeeting = jamesMeetings.find(m => 
+          m.topic.toLowerCase().includes('anthony') || 
+          m.topic.toLowerCase().includes('khoury') ||
+          m.topic.toLowerCase().includes('tradieva kick-off') ||
+          m.topic.toLowerCase().includes('tradieva') ||
+          m.topic.toLowerCase().includes('kick-off')
+        );
+        
+        // Also check what users we can see in the account
+        const allUsers = await zoomService.getUsers(accessToken);
+        const jamesUser = allUsers.find(u => u.email === 'james@buildersva.com');
+        
+        res.json({
+          searchPeriod: {
+            from: fromDate.toISOString(),
+            to: new Date().toISOString()
+          },
+          jamesRussellMeetings: jamesMeetings.map(m => ({
+            id: m.id,
+            topic: m.topic,
+            start_time: m.start_time,
+            duration: m.duration,
+            type: m.type,
+            status: m.status
+          })),
+          totalMeetingsFound: jamesMeetings.length,
+          anthonyKhouryMeetingFound: !!anthonyMeeting,
+          anthonyKhouryMeeting: anthonyMeeting ? {
+            id: anthonyMeeting.id,
+            topic: anthonyMeeting.topic,
+            start_time: anthonyMeeting.start_time,
+            duration: anthonyMeeting.duration,
+            status: anthonyMeeting.status
+          } : null,
+          jamesUserInfo: jamesUser ? {
+            id: jamesUser.id,
+            email: jamesUser.email,
+            first_name: jamesUser.first_name,
+            last_name: jamesUser.last_name,
+            status: jamesUser.status,
+            type: jamesUser.type,
+            pmi: jamesUser.pmi
+          } : null,
+          jamesUserFoundInAccount: !!jamesUser
+        });
+        
+      } catch (apiError: any) {
+        console.error('🔍 DEBUG: Error fetching James Russell meetings from API:', apiError.message);
+        
+        res.status(400).json({
+          error: "Failed to fetch James Russell meetings",
+          apiError: apiError.message,
+          troubleshooting: apiError.message.includes('404') 
+            ? "James Russell might not have meetings or permission issues"
+            : apiError.message.includes('401')
+            ? "Authentication issues with James Russell's account"
+            : apiError.message.includes('403')
+            ? "Permission issues - app might not have access to James Russell's meetings"
+            : "Unknown API error"
+        });
+      }
+
+    } catch (error: any) {
+      console.error('🔍 DEBUG: James Russell debug failed:', error);
+      res.status(500).json({ 
+        message: "Debug failed", 
+        error: error.message 
+      });
+    }
+  });
+
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');
   app.use('/api/webhooks', webhookRouter);
