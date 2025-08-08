@@ -1289,22 +1289,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create transcript record first
       const transcript = await storage.createUploadedTranscript(transcriptData);
 
-      // Create meeting record if meeting metadata is provided
+      // Always create meeting record for uploaded transcripts
       let meeting = null;
-      if (meetingTitle && meetingDate && meetingParticipants) {
-        const meetingData = {
-          userId: req.user.id,
-          title: meetingTitle,
-          startTime: new Date(meetingDate),
-          duration: 3600, // Default 1 hour, can be updated later
-          participants: Array.isArray(meetingParticipants) ? meetingParticipants : [],
-          status: 'completed',
-          source: 'manual',
-          transcriptId: transcript.id
-        };
+      
+      // Use provided meeting title or clean up filename as fallback
+      const displayTitle = meetingTitle || 
+        transcriptData.originalFileName
+          .replace(/\.(vtt|srt|txt|docx|pdf)$/i, '') // Remove file extension
+          .replace(/[_\-\.]/g, ' ') // Replace underscores, dashes, dots with spaces
+          .replace(/\s+/g, ' ') // Replace multiple spaces with single space
+          .trim();
+      
+      const meetingData = {
+        userId: req.user.id,
+        title: displayTitle,
+        startTime: meetingDate ? new Date(meetingDate) : new Date(),
+        duration: 3600, // Default 1 hour, can be updated later
+        participants: Array.isArray(meetingParticipants) ? meetingParticipants : [],
+        status: 'completed',
+        source: 'manual',
+        transcriptId: transcript.id
+      };
 
-        meeting = await storage.createMeeting(meetingData);
-      }
+      meeting = await storage.createMeeting(meetingData);
 
       res.status(201).json({ transcript, meeting });
     } catch (error: any) {
