@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,6 +12,7 @@ import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import type { Meeting } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -151,6 +152,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
+  const [userFilter, setUserFilter] = useState("all");
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
@@ -159,12 +161,28 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
   const { data: batchData, isLoading: batchLinksLoading } = useBatchMeetingLinks(meetingIds);
+  
+  // Load Zoom accounts for user filter
+  const { data: zoomAccountsData } = useQuery<{
+    accounts: Array<{
+      zoom_user_id: string;
+      email: string;
+      first_name: string;
+      last_name: string;
+      display_name: string;
+      displayName: string;
+    }>;
+  }>({
+    queryKey: ['/api/zoom/accounts-status'],
+    refetchInterval: false,
+  });
 
   // Filter meetings based on search and filters
   const filteredMeetings = useMemo(() => {
     return meetings.filter(meeting => {
       const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesFilter = filter === "all" || meeting.status === filter;
+      const matchesUser = userFilter === "all" || meeting.zoomUserId === userFilter;
       
       // Meeting type filter logic with precise matching
       let matchesMeetingType = true;
@@ -194,9 +212,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                            !title.includes('kick-off');
       }
       
-      return matchesSearch && matchesFilter && matchesMeetingType;
+      return matchesSearch && matchesFilter && matchesMeetingType && matchesUser;
     });
-  }, [meetings, searchTerm, filter, meetingTypeFilter]);
+  }, [meetings, searchTerm, filter, meetingTypeFilter, userFilter]);
 
   const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
 
@@ -302,6 +320,34 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                   Other Types
                 </div>
               </SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={userFilter} onValueChange={setUserFilter}>
+            <SelectTrigger className="w-full sm:w-52">
+              <User className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="All Users" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">
+                <div className="flex items-center">
+                  <Check className="h-4 w-4 mr-2 text-green-600" />
+                  All Users
+                </div>
+              </SelectItem>
+              {zoomAccountsData?.accounts?.map((account) => (
+                <SelectItem key={account.zoom_user_id} value={account.zoom_user_id}>
+                  <div className="flex items-center">
+                    <User className="h-4 w-4 mr-2 text-blue-600" />
+                    <div className="flex flex-col">
+                      <span className="font-medium">
+                        {account.displayName || `${account.first_name || ''} ${account.last_name || ''}`.trim() || 'Unknown User'}
+                      </span>
+                      <span className="text-xs text-gray-500">{account.email}</span>
+                    </div>
+                  </div>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
