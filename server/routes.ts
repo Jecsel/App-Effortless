@@ -1313,6 +1313,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       meeting = await storage.createMeeting(meetingData);
 
+      // Create meeting-client link so the meeting appears in the customer's meeting list
+      await db.insert(meetingClientLinks).values({
+        meetingId: meeting.id,
+        ghlContactId: contactId,
+        relationshipType: 'transcript_upload',
+        confidenceScore: 100, // 100% confidence since manually uploaded for this customer
+        matchMethod: 'manual_upload',
+        verifiedByUser: true
+      });
+
       res.status(201).json({ transcript, meeting });
     } catch (error: any) {
       console.error("Error creating transcript and meeting:", error);
