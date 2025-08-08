@@ -51,12 +51,14 @@ export const meetings = pgTable("meetings", {
   userId: integer("user_id").notNull(), // Our app user who owns the credential
   zoomUserId: text("zoom_user_id"), // Which Zoom user hosted the meeting
   zoomAccountId: text("zoom_account_id"), // Which Zoom account the meeting belongs to
-  zoomMeetingId: text("zoom_meeting_id").notNull().unique(),
+  zoomMeetingId: text("zoom_meeting_id").unique(), // Made nullable for manual meetings
   title: text("title").notNull(),
   startTime: timestamp("start_time").notNull(),
   duration: integer("duration").notNull(), // in seconds
   participants: json("participants").$type<Array<{name: string, email?: string}>>().notNull(),
   status: text("status").notNull(), // 'analyzing', 'completed', 'failed'
+  source: text("source").notNull().default("zoom"), // 'zoom' or 'manual'
+  transcriptId: integer("transcript_id"), // Link to uploaded_transcripts for manual meetings
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -372,6 +374,8 @@ export const insertMeetingSchema = createInsertSchema(meetings).pick({
   userId: true,
   zoomUserId: true,
   zoomAccountId: true,
+  source: true,
+  transcriptId: true,
   zoomMeetingId: true,
   title: true,
   startTime: true,

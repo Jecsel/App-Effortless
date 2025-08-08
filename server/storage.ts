@@ -146,19 +146,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createMeeting(insertMeeting: InsertMeeting): Promise<Meeting> {
+    // For Zoom meetings, use conflict resolution
+    if (insertMeeting.zoomMeetingId) {
+      const [meeting] = await db
+        .insert(meetings)
+        .values(insertMeeting)
+        .onConflictDoUpdate({
+          target: meetings.zoomMeetingId,
+          set: {
+            title: insertMeeting.title,
+            startTime: insertMeeting.startTime,
+            duration: insertMeeting.duration,
+            participants: insertMeeting.participants,
+            status: insertMeeting.status,
+          }
+        })
+        .returning();
+      return meeting;
+    }
+    
+    // For manual meetings, just insert without conflict resolution
     const [meeting] = await db
       .insert(meetings)
       .values(insertMeeting)
-      .onConflictDoUpdate({
-        target: meetings.zoomMeetingId,
-        set: {
-          title: insertMeeting.title,
-          startTime: insertMeeting.startTime,
-          duration: insertMeeting.duration,
-          participants: insertMeeting.participants,
-          status: insertMeeting.status,
-        }
-      })
       .returning();
     return meeting;
   }

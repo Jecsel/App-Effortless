@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,10 +70,24 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center space-x-3">
             <div className="flex-1 min-w-0">
-              <h3 className="font-medium text-sm text-gray-900 truncate">
-                {meeting.title}
-              </h3>
-              <div className="flex items-center space-x-2 mt-1">
+              <div className="flex items-center space-x-2 mb-1">
+                <h3 className="font-medium text-sm text-gray-900 truncate">
+                  {meeting.title}
+                </h3>
+                {/* Source Badge */}
+                {meeting.source === 'manual' ? (
+                  <Badge variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                    <FileText className="w-3 h-3 mr-1" />
+                    Manual
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                    <Video className="w-3 h-3 mr-1" />
+                    Zoom
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center space-x-2">
                 <div className="flex items-center text-xs text-gray-500">
                   <Calendar className="w-3 h-3 mr-1" />
                   {new Date(meeting.startTime).toLocaleDateString()}

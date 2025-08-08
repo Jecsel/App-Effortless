@@ -1263,7 +1263,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create transcript record after upload
+  // Create transcript record and meeting after upload
   app.post("/api/customers/:contactId/transcripts", requireAuth, async (req: any, res: any) => {
     try {
       const contactId = parseInt(req.params.contactId);
@@ -1271,21 +1271,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid contact ID" });
       }
 
+      // Extract meeting metadata from request body
+      const { meetingTitle, meetingDate, meetingParticipants, ...transcriptFields } = req.body;
+
       const transcriptData = insertUploadedTranscriptSchema.parse({
-        ...req.body,
+        ...transcriptFields,
         ghlContactId: contactId,
-        uploadedBy: req.user.id
+        uploadedBy: req.user.id,
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
+        meetingParticipants: meetingParticipants || []
       });
 
       // Normalize the file path from upload URL
       const normalizedPath = objectStorageService.normalizeObjectEntityPath(transcriptData.filePath);
       transcriptData.filePath = normalizedPath;
 
+      // Create transcript record first
       const transcript = await storage.createUploadedTranscript(transcriptData);
-      res.status(201).json(transcript);
+
+      // Create meeting record if meeting metadata is provided
+      let meeting = null;
+      if (meetingTitle && meetingDate && meetingParticipants) {
+        const meetingData = {
+          userId: req.user.id,
+          title: meetingTitle,
+          startTime: new Date(meetingDate),
+          duration: 3600, // Default 1 hour, can be updated later
+          participants: Array.isArray(meetingParticipants) ? meetingParticipants : [],
+          status: 'completed',
+          source: 'manual',
+          transcriptId: transcript.id
+        };
+
+        meeting = await storage.createMeeting(meetingData);
+      }
+
+      res.status(201).json({ transcript, meeting });
     } catch (error: any) {
-      console.error("Error creating transcript:", error);
-      res.status(500).json({ error: "Failed to create transcript record" });
+      console.error("Error creating transcript and meeting:", error);
+      res.status(500).json({ error: "Failed to create transcript and meeting records" });
     }
   });
 

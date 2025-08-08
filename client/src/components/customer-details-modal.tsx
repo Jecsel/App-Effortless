@@ -115,6 +115,7 @@ interface MeetingLink {
 import { SalesAnalysisResult, AnalysisData } from '@shared/types';
 import { ObjectUploader } from './ObjectUploader';
 import type { UploadResult } from '@uppy/core';
+import { Textarea } from '@/components/ui/textarea';
 
 interface CustomerDetailsModalProps {
   customer: GHLCustomer | null;
@@ -142,6 +143,9 @@ function TranscriptsTab({ customer }: {
   customer: GHLCustomer;
 }) {
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [meetingTitle, setMeetingTitle] = useState('');
+  const [meetingDate, setMeetingDate] = useState('');
+  const [meetingParticipants, setMeetingParticipants] = useState('');
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -224,8 +228,14 @@ function TranscriptsTab({ customer }: {
       try {
         setUploadingFile(true);
         
-        // Create transcript record
-        await apiRequest(`/api/customers/${customer.id}/transcripts`, {
+        // Prepare participants array
+        const participantsArray = meetingParticipants
+          .split(',')
+          .map(p => ({ name: p.trim() }))
+          .filter(p => p.name);
+
+        // Create transcript record and meeting
+        const response = await apiRequest(`/api/customers/${customer.id}/transcripts`, {
           method: 'POST',
           data: {
             title: uploadedFile.name,
@@ -233,14 +243,25 @@ function TranscriptsTab({ customer }: {
             fileType: uploadedFile.type || 'application/octet-stream',
             originalFileName: uploadedFile.name,
             fileSize: uploadedFile.size,
-            analysisStatus: 'pending'
+            analysisStatus: 'pending',
+            // Meeting metadata
+            meetingTitle: meetingTitle || uploadedFile.name,
+            meetingDate: meetingDate || new Date().toISOString(),
+            meetingParticipants: participantsArray
           }
         });
 
         toast({
           title: "Upload Successful",
-          description: "Your transcript has been uploaded and saved.",
+          description: response.meeting 
+            ? "Transcript uploaded and meeting created successfully!"
+            : "Transcript uploaded successfully!",
         });
+        
+        // Clear form
+        setMeetingTitle('');
+        setMeetingDate('');
+        setMeetingParticipants('');
         
         refetchTranscripts();
       } catch (error) {
@@ -304,6 +325,59 @@ function TranscriptsTab({ customer }: {
           </p>
         </CardHeader>
         <CardContent>
+          {/* Meeting Details Form */}
+          <div className="space-y-4 mb-6 p-4 bg-gray-50 rounded-lg">
+            <div className="flex items-center space-x-2 mb-3">
+              <Calendar className="h-4 w-4 text-blue-600" />
+              <h4 className="text-sm font-medium">Meeting Details (Optional)</h4>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="meetingTitle" className="text-xs font-medium">
+                  Meeting Title
+                </Label>
+                <Input
+                  id="meetingTitle"
+                  placeholder="e.g., Strategy Session with John"
+                  value={meetingTitle}
+                  onChange={(e) => setMeetingTitle(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="meetingDate" className="text-xs font-medium">
+                  Meeting Date & Time
+                </Label>
+                <Input
+                  id="meetingDate"
+                  type="datetime-local"
+                  value={meetingDate}
+                  onChange={(e) => setMeetingDate(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="meetingParticipants" className="text-xs font-medium">
+                Meeting Participants
+              </Label>
+              <Textarea
+                id="meetingParticipants"
+                placeholder="Enter participant names separated by commas\ne.g., John Smith, Sarah Johnson, Mike Wilson"
+                value={meetingParticipants}
+                onChange={(e) => setMeetingParticipants(e.target.value)}
+                className="mt-1 h-16 resize-none"
+              />
+            </div>
+            
+            <div className="text-xs text-gray-500">
+              💡 Adding meeting details will create a meeting record that appears in the Meetings page
+            </div>
+          </div>
+
           <ObjectUploader
             maxNumberOfFiles={1}
             maxFileSize={50485760} // 50MB

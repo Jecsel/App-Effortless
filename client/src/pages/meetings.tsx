@@ -39,7 +39,7 @@ export default function Meetings() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Meetings</h1>
-        <p className="text-gray-600">View and analyze your Zoom meeting transcripts</p>
+        <p className="text-gray-600">View and analyze your Zoom meetings and uploaded transcript files</p>
       </div>
       <VirtualizedMeetingsTable meetings={meetings} />
     </div>
