@@ -41,7 +41,8 @@ import {
   Trash2,
   PlayCircle,
   FileIcon,
-  Plus
+  Plus,
+  Share2
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -761,6 +762,8 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
   const [meetingFilter, setMeetingFilter] = useState('');
   const [showFilteredOnly, setShowFilteredOnly] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [showShareDialog, setShowShareDialog] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -786,6 +789,55 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
       });
     },
   });
+
+  // Share analysis mutation
+  const createShareLinkMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedAnalysis || !selectedAnalysis.meetingId) {
+        throw new Error('No meeting ID available for sharing');
+      }
+      const response = await apiRequest(`/api/share-analysis/meetings/${selectedAnalysis.meetingId}/share`, {
+        method: 'POST',
+        data: { expiresInDays: 30 }
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      setShareUrl(data.shareUrl);
+      setShowShareDialog(true);
+      
+      toast({
+        title: "Share link created",
+        description: "Analysis link is ready to share"
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create share link",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive"
+      });
+    }
+  });
+
+  // Function to copy share URL to clipboard
+  const copyShareUrl = async () => {
+    if (shareUrl) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast({
+          title: "Link copied",
+          description: "Share link copied to clipboard"
+        });
+      } catch (error) {
+        toast({
+          title: "Failed to copy",
+          description: "Please copy the link manually",
+          variant: "destructive"
+        });
+      }
+    }
+  };
 
   // Fetch customer's linked meetings
   const { data: meetingLinks = [], isLoading: loadingMeetings } = useQuery<MeetingLink[]>({
@@ -1789,6 +1841,16 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </div>
                 <div className="flex space-x-2">
                   <Button
+                    onClick={() => createShareLinkMutation.mutate()}
+                    disabled={createShareLinkMutation.isPending}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    {createShareLinkMutation.isPending ? 'Creating...' : 'Share Analysis'}
+                  </Button>
+                  <Button
                     variant="outline"
                     size="sm"
                     onClick={() => {
@@ -1813,6 +1875,47 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Share Dialog */}
+      <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="w-5 h-5" />
+              Share Analysis
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Share this analysis with others using the link below. The link will expire in 30 days.
+            </p>
+            {shareUrl && (
+              <div className="space-y-3">
+                <div className="p-3 bg-gray-50 rounded-lg border">
+                  <p className="text-xs text-gray-500 mb-1">Share Link:</p>
+                  <p className="text-sm font-mono break-all">{shareUrl}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={copyShareUrl}
+                    className="flex-1"
+                  >
+                    <Copy className="w-4 h-4 mr-2" />
+                    Copy Link
+                  </Button>
+                  <Button
+                    onClick={() => window.open(shareUrl, '_blank')}
+                    variant="outline"
+                  >
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    Open
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </Dialog>
