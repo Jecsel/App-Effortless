@@ -24,8 +24,8 @@ import { registerEmailRoutes } from "./routes/emailRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { db } from './db';
-import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings } from '../shared/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers } from '../shared/schema';
+import { eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 import { config } from './config/environment';
 
@@ -1070,6 +1070,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Zoom accounts sync status for dashboard
+  app.get('/api/zoom/accounts-status', requireAuth, async (req: any, res: any) => {
+    try {
+      // Get all Zoom users with their meeting stats using Drizzle
+      const result = await db.select({
+        zoom_user_id: meetings.zoomUserId,
+        email: zoomAccountUsers.email,
+        first_name: zoomAccountUsers.firstName,
+        last_name: zoomAccountUsers.lastName,
+        display_name: zoomAccountUsers.displayName,
+        total_meetings: sql`count(*)`,
+        latest_meeting: sql`max(${meetings.startTime})`,
+        meetings_last_30_days: sql`count(case when ${meetings.startTime} >= current_date - interval '30 days' then 1 end)`,
+        recently_synced: sql`count(case when ${meetings.createdAt} >= current_date - interval '7 days' then 1 end)`,
+        last_sync_time: sql`max(${meetings.createdAt})`
+      })
+      .from(meetings)
+      .leftJoin(zoomAccountUsers, eq(meetings.zoomUserId, zoomAccountUsers.zoomUserId))
+      .where(isNotNull(meetings.zoomUserId))
+      .groupBy(
+        meetings.zoomUserId, 
+        zoomAccountUsers.email, 
+        zoomAccountUsers.firstName, 
+        zoomAccountUsers.lastName, 
+        zoomAccountUsers.displayName
+      )
+      .orderBy(sql`max(${meetings.createdAt}) desc`, sql`count(*) desc`);
+      
+      // Add status indicators
+      const accountsWithStatus = result.map((account: any) => ({
+        ...account,
+        status: account.recently_synced > 0 ? 'active' : 
+                account.meetings_last_30_days > 0 ? 'warning' : 'inactive',
+        displayName: account.display_name || `${account.first_name || ''} ${account.last_name || ''}`.trim() || account.email || 'Unknown User'
+      }));
+      
+      res.json({
+        accounts: accountsWithStatus,
+        totalAccounts: accountsWithStatus.length,
+        activeAccounts: accountsWithStatus.filter((a: any) => a.status === 'active').length,
+        lastUpdated: new Date().toISOString()
+      });
+    } catch (error: any) {
+      console.error('Error fetching Zoom accounts status:', error);
+      res.status(500).json({ 
+        error: 'Failed to fetch Zoom accounts status',
+        details: error.message 
+      });
+    }
+  });
+
   // Debug James Russell's meetings
   app.get('/api/zoom/debug-james-russell', requireAuth, async (req: any, res: any) => {
     try {
@@ -1081,6 +1132,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get fresh access token
       let accessToken = credentials.accessToken;
       if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Missing Zoom credentials" });
+        }
         accessToken = await zoomService.getAccessToken(
           credentials.accountId,
           credentials.clientId,
@@ -1098,7 +1152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const jamesMeetings = await zoomService.getMeetingsForUser(
           accessToken, 
           'james@buildersva.com', 
-          fromDate
+          fromDate.toISOString()
         );
         
         console.log(`🔍 DEBUG: Found ${jamesMeetings.length} meetings for James Russell`);
@@ -1125,9 +1179,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             id: m.id,
             topic: m.topic,
             start_time: m.start_time,
-            duration: m.duration,
-            type: m.type,
-            status: m.status
+            duration: m.duration
           })),
           totalMeetingsFound: jamesMeetings.length,
           anthonyKhouryMeetingFound: !!anthonyMeeting,
@@ -1135,8 +1187,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             id: anthonyMeeting.id,
             topic: anthonyMeeting.topic,
             start_time: anthonyMeeting.start_time,
-            duration: anthonyMeeting.duration,
-            status: anthonyMeeting.status
+            duration: anthonyMeeting.duration
           } : null,
           jamesUserInfo: jamesUser ? {
             id: jamesUser.id,
@@ -1144,8 +1195,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             first_name: jamesUser.first_name,
             last_name: jamesUser.last_name,
             status: jamesUser.status,
-            type: jamesUser.type,
-            pmi: jamesUser.pmi
+            type: jamesUser.type
           } : null,
           jamesUserFoundInAccount: !!jamesUser
         });

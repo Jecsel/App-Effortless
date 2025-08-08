@@ -3,6 +3,7 @@ import DashboardStats from "@/components/dashboard-stats";
 import RecentMeetings from "@/components/recent-meetings";
 import CallAnalytics from "@/components/call-analytics";
 import KeyInsights from "@/components/key-insights";
+import ZoomAccountsTable from "@/components/zoom-accounts-table";
 import LoadingOverlay from "@/components/loading-overlay";
 import { useAuth } from "@/hooks/use-auth";
 import type { Meeting, Analysis } from "@shared/schema";
@@ -78,6 +79,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <DashboardStats stats={dashboardData?.stats} />
+      <ZoomAccountsTable />
       <RecentMeetings meetings={dashboardData?.recentMeetings || []} />
       <CallAnalytics analyses={dashboardData?.analyses || []} />
       <KeyInsights analyses={dashboardData?.analyses || []} />
