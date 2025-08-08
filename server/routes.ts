@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
 import { zoomAccountService } from "./services/zoomAccountService";
-import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema } from "@shared/schema";
+import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema, insertUploadedTranscriptSchema, uploadedTranscripts } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import { registerGHLOAuthRoutes } from "./routes/ghlOAuth";
@@ -25,6 +25,7 @@ import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers } from '../shared/schema';
+import { ObjectStorageService } from './objectStorage';
 import { eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 import { config } from './config/environment';
@@ -1224,6 +1225,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "Debug failed", 
         error: error.message 
       });
+    }
+  });
+
+  // Customer Transcript Upload Routes
+  const objectStorageService = new ObjectStorageService();
+
+  // Get uploaded transcripts for a customer
+  app.get("/api/customers/:contactId/transcripts", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      if (isNaN(contactId)) {
+        return res.status(400).json({ error: "Invalid contact ID" });
+      }
+
+      const transcripts = await storage.getUploadedTranscriptsByContactId(contactId);
+      res.json(transcripts);
+    } catch (error: any) {
+      console.error("Error fetching transcripts:", error);
+      res.status(500).json({ error: "Failed to fetch transcripts" });
+    }
+  });
+
+  // Get upload URL for transcript file
+  app.post("/api/customers/:contactId/transcripts/upload-url", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      if (isNaN(contactId)) {
+        return res.status(400).json({ error: "Invalid contact ID" });
+      }
+
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error: any) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
+  });
+
+  // Create transcript record after upload
+  app.post("/api/customers/:contactId/transcripts", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      if (isNaN(contactId)) {
+        return res.status(400).json({ error: "Invalid contact ID" });
+      }
+
+      const transcriptData = insertUploadedTranscriptSchema.parse({
+        ...req.body,
+        ghlContactId: contactId,
+        uploadedBy: req.user.id
+      });
+
+      // Normalize the file path from upload URL
+      const normalizedPath = objectStorageService.normalizeObjectEntityPath(transcriptData.filePath);
+      transcriptData.filePath = normalizedPath;
+
+      const transcript = await storage.createUploadedTranscript(transcriptData);
+      res.status(201).json(transcript);
+    } catch (error: any) {
+      console.error("Error creating transcript:", error);
+      res.status(500).json({ error: "Failed to create transcript record" });
+    }
+  });
+
+  // Update transcript metadata
+  app.put("/api/customers/:contactId/transcripts/:transcriptId", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      const transcriptId = parseInt(req.params.transcriptId);
+      
+      if (isNaN(contactId) || isNaN(transcriptId)) {
+        return res.status(400).json({ error: "Invalid contact or transcript ID" });
+      }
+
+      // Verify the transcript belongs to this customer
+      const existingTranscript = await storage.getUploadedTranscriptById(transcriptId);
+      if (!existingTranscript || existingTranscript.ghlContactId !== contactId) {
+        return res.status(404).json({ error: "Transcript not found" });
+      }
+
+      const updatedTranscript = await storage.updateUploadedTranscript(transcriptId, req.body);
+      res.json(updatedTranscript);
+    } catch (error: any) {
+      console.error("Error updating transcript:", error);
+      res.status(500).json({ error: "Failed to update transcript" });
+    }
+  });
+
+  // Delete transcript
+  app.delete("/api/customers/:contactId/transcripts/:transcriptId", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      const transcriptId = parseInt(req.params.transcriptId);
+      
+      if (isNaN(contactId) || isNaN(transcriptId)) {
+        return res.status(400).json({ error: "Invalid contact or transcript ID" });
+      }
+
+      // Verify the transcript belongs to this customer
+      const existingTranscript = await storage.getUploadedTranscriptById(transcriptId);
+      if (!existingTranscript || existingTranscript.ghlContactId !== contactId) {
+        return res.status(404).json({ error: "Transcript not found" });
+      }
+
+      await storage.deleteUploadedTranscript(transcriptId);
+      res.status(204).send();
+    } catch (error: any) {
+      console.error("Error deleting transcript:", error);
+      res.status(500).json({ error: "Failed to delete transcript" });
+    }
+  });
+
+  // Trigger AI analysis for uploaded transcript
+  app.post("/api/customers/:contactId/transcripts/:transcriptId/analyze", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      const transcriptId = parseInt(req.params.transcriptId);
+      
+      if (isNaN(contactId) || isNaN(transcriptId)) {
+        return res.status(400).json({ error: "Invalid contact or transcript ID" });
+      }
+
+      const transcript = await storage.getUploadedTranscriptById(transcriptId);
+      if (!transcript || transcript.ghlContactId !== contactId) {
+        return res.status(404).json({ error: "Transcript not found" });
+      }
+
+      // Update status to processing
+      await storage.updateUploadedTranscript(transcriptId, {
+        analysisStatus: 'processing'
+      });
+
+      // TODO: Implement AI analysis integration
+      // This would integrate with the existing analysis services
+      res.json({ 
+        message: "Analysis started", 
+        transcriptId,
+        status: "processing" 
+      });
+    } catch (error: any) {
+      console.error("Error starting analysis:", error);
+      res.status(500).json({ error: "Failed to start analysis" });
+    }
+  });
+
+  // Download transcript file
+  app.get("/api/customers/:contactId/transcripts/:transcriptId/download", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      const transcriptId = parseInt(req.params.transcriptId);
+      
+      if (isNaN(contactId) || isNaN(transcriptId)) {
+        return res.status(400).json({ error: "Invalid contact or transcript ID" });
+      }
+
+      const transcript = await storage.getUploadedTranscriptById(transcriptId);
+      if (!transcript || transcript.ghlContactId !== contactId) {
+        return res.status(404).json({ error: "Transcript not found" });
+      }
+
+      // Get the file from object storage and stream it
+      const objectFile = await objectStorageService.getObjectEntityFile(transcript.filePath);
+      await objectStorageService.downloadObject(objectFile, res);
+    } catch (error: any) {
+      console.error("Error downloading transcript:", error);
+      res.status(500).json({ error: "Failed to download transcript" });
     }
   });
 

@@ -447,6 +447,7 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   sessionId: true,
 });
 
+
 export type InsertSharedAnalysisWorkflowSubmission = typeof sharedAnalysisWorkflowSubmissions.$inferInsert;
 export type SelectSharedAnalysisWorkflowSubmission = typeof sharedAnalysisWorkflowSubmissions.$inferSelect;
 
@@ -495,11 +496,62 @@ export const contactFormSubmissions = pgTable('contact_form_submissions', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
+// Uploaded Transcripts for Customers
+export const uploadedTranscripts = pgTable('uploaded_transcripts', {
+  id: serial('id').primaryKey(),
+  ghlContactId: integer('ghl_contact_id').references(() => ghlContacts.id).notNull(),
+  title: text('title').notNull(),
+  filePath: text('file_path').notNull(), // Object storage path
+  fileType: text('file_type').notNull(), // 'txt', 'vtt', 'srt', 'docx', etc.
+  originalFileName: text('original_file_name').notNull(),
+  fileSize: integer('file_size'), // in bytes
+  uploadedBy: integer('uploaded_by').references(() => users.id).notNull(),
+  analysisStatus: text('analysis_status').notNull().default('pending'), // 'pending', 'processing', 'completed', 'failed'
+  
+  // Meeting metadata (user-provided)
+  meetingDate: timestamp('meeting_date'),
+  meetingParticipants: json('meeting_participants').$type<string[]>(),
+  meetingNotes: text('meeting_notes'),
+  
+  // Analysis results (when processed)
+  extractedContent: json('extracted_content').$type<Array<{
+    speaker: string;
+    text: string;
+    timestamp?: string;
+  }>>(),
+  rawText: text('raw_text'),
+  
+  // Analysis linking
+  linkedAnalysisId: integer('linked_analysis_id'), // Links to analyses table
+  linkedSalesAnalysisId: integer('linked_sales_analysis_id'), // Links to salesAnalyses table
+  
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const insertUploadedTranscriptSchema = createInsertSchema(uploadedTranscripts).pick({
+  ghlContactId: true,
+  title: true,
+  filePath: true,
+  fileType: true,
+  originalFileName: true,
+  fileSize: true,
+  uploadedBy: true,
+  meetingDate: true,
+  meetingParticipants: true,
+  meetingNotes: true,
+});
+
+export type InsertUploadedTranscript = typeof uploadedTranscripts.$inferInsert;
+export type SelectUploadedTranscript = typeof uploadedTranscripts.$inferSelect;
+export type UploadedTranscript = SelectUploadedTranscript;
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   zoomCredentials: many(zoomCredentials),
   meetings: many(meetings),
   contactForms: many(contactFormSubmissions),
+  uploadedTranscripts: many(uploadedTranscripts),
 }));
 
 export const zoomCredentialsRelations = relations(zoomCredentials, ({ one }) => ({
@@ -531,6 +583,25 @@ export const contactFormSubmissionsRelations = relations(contactFormSubmissions,
   ghlContact: one(ghlContacts, {
     fields: [contactFormSubmissions.ghlContactId],
     references: [ghlContacts.ghlContactId],
+  }),
+}));
+
+export const uploadedTranscriptsRelations = relations(uploadedTranscripts, ({ one }) => ({
+  ghlContact: one(ghlContacts, {
+    fields: [uploadedTranscripts.ghlContactId],
+    references: [ghlContacts.id],
+  }),
+  uploadedBy: one(users, {
+    fields: [uploadedTranscripts.uploadedBy],
+    references: [users.id],
+  }),
+  linkedAnalysis: one(analyses, {
+    fields: [uploadedTranscripts.linkedAnalysisId],
+    references: [analyses.id],
+  }),
+  linkedSalesAnalysis: one(salesAnalyses, {
+    fields: [uploadedTranscripts.linkedSalesAnalysisId],
+    references: [salesAnalyses.id],
   }),
 }));
 

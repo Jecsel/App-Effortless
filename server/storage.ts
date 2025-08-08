@@ -5,6 +5,7 @@ import {
   transcripts, 
   analyses,
   salesAnalyses,
+  uploadedTranscripts,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -14,7 +15,9 @@ import {
   type Transcript,
   type InsertTranscript,
   type Analysis,
-  type InsertAnalysis
+  type InsertAnalysis,
+  type UploadedTranscript,
+  type InsertUploadedTranscript
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -46,6 +49,13 @@ export interface IStorage {
   getAnalysisByMeetingId(meetingId: number): Promise<Analysis | undefined>;
   createAnalysis(analysis: InsertAnalysis): Promise<Analysis>;
   getAnalysesByUserId(userId: number): Promise<Analysis[]>;
+  
+  // Uploaded Transcript methods
+  getUploadedTranscriptsByContactId(ghlContactId: number): Promise<UploadedTranscript[]>;
+  getUploadedTranscriptById(id: number): Promise<UploadedTranscript | undefined>;
+  createUploadedTranscript(transcript: InsertUploadedTranscript): Promise<UploadedTranscript>;
+  updateUploadedTranscript(id: number, transcript: Partial<UploadedTranscript>): Promise<UploadedTranscript | undefined>;
+  deleteUploadedTranscript(id: number): Promise<void>;
   
   // Sales Analysis methods
   getSalesAnalysisByMeetingId(meetingId: number): Promise<any | undefined>;
@@ -226,6 +236,44 @@ export class DatabaseStorage implements IStorage {
   // User list method for health checks
   async getUsers(): Promise<User[]> {
     return await db.select().from(users);
+  }
+
+  // Uploaded Transcript methods
+  async getUploadedTranscriptsByContactId(ghlContactId: number): Promise<UploadedTranscript[]> {
+    return await db
+      .select()
+      .from(uploadedTranscripts)
+      .where(eq(uploadedTranscripts.ghlContactId, ghlContactId))
+      .orderBy(desc(uploadedTranscripts.createdAt));
+  }
+
+  async getUploadedTranscriptById(id: number): Promise<UploadedTranscript | undefined> {
+    const [transcript] = await db
+      .select()
+      .from(uploadedTranscripts)
+      .where(eq(uploadedTranscripts.id, id));
+    return transcript || undefined;
+  }
+
+  async createUploadedTranscript(transcript: InsertUploadedTranscript): Promise<UploadedTranscript> {
+    const [created] = await db
+      .insert(uploadedTranscripts)
+      .values(transcript)
+      .returning();
+    return created;
+  }
+
+  async updateUploadedTranscript(id: number, updates: Partial<UploadedTranscript>): Promise<UploadedTranscript | undefined> {
+    const [updated] = await db
+      .update(uploadedTranscripts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(uploadedTranscripts.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteUploadedTranscript(id: number): Promise<void> {
+    await db.delete(uploadedTranscripts).where(eq(uploadedTranscripts.id, id));
   }
 }
 
