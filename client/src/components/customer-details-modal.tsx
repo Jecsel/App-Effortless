@@ -35,7 +35,13 @@ import {
   AlertCircle,
   Copy,
   BarChart3,
-  DollarSign
+  DollarSign,
+  Upload,
+  Download,
+  Trash2,
+  PlayCircle,
+  FileIcon,
+  Plus
 } from "lucide-react";
 
 interface GHLCustomer {
@@ -107,11 +113,364 @@ interface MeetingLink {
 }
 
 import { SalesAnalysisResult, AnalysisData } from '@shared/types';
+import { ObjectUploader } from './ObjectUploader';
+import type { UploadResult } from '@uppy/core';
 
 interface CustomerDetailsModalProps {
   customer: GHLCustomer | null;
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface UploadedTranscript {
+  id: number;
+  title: string;
+  filePath: string;
+  fileType: string;
+  originalFileName: string;
+  fileSize?: number;
+  analysisStatus: 'pending' | 'analyzing' | 'completed' | 'failed';
+  meetingDate?: string;
+  meetingParticipants?: string[];
+  meetingNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Transcripts Tab Component
+function TranscriptsTab({ customer }: {
+  customer: GHLCustomer;
+}) {
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch customer's uploaded transcripts
+  const { data: uploadedTranscripts = [], isLoading: loadingTranscripts, refetch: refetchTranscripts } = useQuery<UploadedTranscript[]>({
+    queryKey: [`/api/customers/${customer?.id}/transcripts`],
+    enabled: !!customer?.id,
+  });
+
+  // Delete transcript mutation
+  const deleteTranscriptMutation = useMutation({
+    mutationFn: async (transcriptId: number) => {
+      return await apiRequest(`/api/customers/${customer.id}/transcripts/${transcriptId}`, {
+        method: 'DELETE'
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Transcript Deleted",
+        description: "The transcript has been successfully deleted.",
+      });
+      refetchTranscripts();
+    },
+    onError: (error) => {
+      toast({
+        title: "Delete Failed",
+        description: error instanceof Error ? error.message : "Failed to delete transcript",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Analyze transcript mutation
+  const analyzeTranscriptMutation = useMutation({
+    mutationFn: async (transcriptId: number) => {
+      return await apiRequest(`/api/customers/${customer.id}/transcripts/${transcriptId}/analyze`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Analysis Started",
+        description: "AI analysis has been started for this transcript.",
+      });
+      refetchTranscripts();
+    },
+    onError: (error) => {
+      toast({
+        title: "Analysis Failed",
+        description: error instanceof Error ? error.message : "Failed to start analysis",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const handleGetUploadParameters = async () => {
+    try {
+      const response = await apiRequest(`/api/customers/${customer.id}/transcripts/upload-url`, {
+        method: 'POST'
+      });
+      return {
+        method: 'PUT' as const,
+        url: response.uploadURL,
+      };
+    } catch (error) {
+      toast({
+        title: "Upload Error",
+        description: "Failed to get upload URL",
+        variant: "destructive",
+      });
+      throw error;
+    }
+  };
+
+  const handleUploadComplete = async (result: UploadResult<Record<string, unknown>, Record<string, unknown>>) => {
+    if (result.successful && result.successful.length > 0) {
+      const uploadedFile = result.successful[0];
+      const uploadURL = uploadedFile.uploadURL;
+      
+      try {
+        setUploadingFile(true);
+        
+        // Create transcript record
+        await apiRequest(`/api/customers/${customer.id}/transcripts`, {
+          method: 'POST',
+          data: {
+            title: uploadedFile.name,
+            filePath: uploadURL,
+            fileType: uploadedFile.type || 'application/octet-stream',
+            originalFileName: uploadedFile.name,
+            fileSize: uploadedFile.size,
+            analysisStatus: 'pending'
+          }
+        });
+
+        toast({
+          title: "Upload Successful",
+          description: "Your transcript has been uploaded and saved.",
+        });
+        
+        refetchTranscripts();
+      } catch (error) {
+        toast({
+          title: "Upload Failed",
+          description: "File uploaded but failed to save record",
+          variant: "destructive",
+        });
+      } finally {
+        setUploadingFile(false);
+      }
+    }
+  };
+
+  const handleDownload = (transcript: UploadedTranscript) => {
+    window.open(`/api/customers/${customer.id}/transcripts/${transcript.id}/download`, '_blank');
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return 'bg-green-100 text-green-800';
+      case 'analyzing':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'failed':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-600';
+    }
+  };
+
+  const formatFileSize = (bytes?: number) => {
+    if (!bytes) return 'Unknown size';
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    if (bytes === 0) return '0 Bytes';
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    return Math.round(bytes / Math.pow(1024, i) * 100) / 100 + ' ' + sizes[i];
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Upload Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Upload className="h-5 w-5 text-blue-600" />
+            <span>Upload Meeting Transcript</span>
+          </CardTitle>
+          <p className="text-sm text-gray-600">
+            Upload a meeting transcript file for AI analysis and record keeping.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <ObjectUploader
+            maxNumberOfFiles={1}
+            maxFileSize={50485760} // 50MB
+            onGetUploadParameters={handleGetUploadParameters}
+            onComplete={handleUploadComplete}
+            buttonClassName="w-full"
+          >
+            <div className="flex items-center justify-center space-x-2 py-4">
+              <Plus className="h-5 w-5" />
+              <span>Choose File to Upload</span>
+            </div>
+          </ObjectUploader>
+          
+          {uploadingFile && (
+            <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+              <div className="flex items-center space-x-3">
+                <div className="animate-spin h-4 w-4 border border-blue-600 border-t-transparent rounded-full" />
+                <span className="text-sm text-blue-800">Saving transcript record...</span>
+              </div>
+            </div>
+          )}
+          
+          <div className="mt-4 text-sm text-gray-500">
+            <p className="flex items-center space-x-2">
+              <FileIcon className="h-4 w-4" />
+              <span>Supported formats: .txt, .vtt, .srt, .docx, .pdf (Max 50MB)</span>
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Transcripts List */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <FileText className="h-5 w-5 text-green-600" />
+              <span>Uploaded Transcripts</span>
+              <Badge variant="secondary">{uploadedTranscripts.length}</Badge>
+            </div>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <ScrollArea className="h-[500px]">
+            {loadingTranscripts ? (
+              <div className="p-4 space-y-3">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="animate-pulse">
+                    <div className="h-4 bg-gray-300 rounded mb-2"></div>
+                    <div className="h-3 bg-gray-200 rounded mb-1"></div>
+                    <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                  </div>
+                ))}
+              </div>
+            ) : uploadedTranscripts.length === 0 ? (
+              <div className="p-6 text-center text-gray-500">
+                <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No transcripts uploaded yet</p>
+                <p className="text-xs">Upload a meeting transcript to get started with AI analysis</p>
+              </div>
+            ) : (
+              <div className="space-y-0">
+                {uploadedTranscripts.map((transcript, index) => (
+                  <div 
+                    key={transcript.id}
+                    className={`p-4 hover:bg-gray-50 transition-colors ${
+                      index !== uploadedTranscripts.length - 1 ? 'border-b' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1 pr-4">
+                        <h4 className="font-medium text-sm mb-2">
+                          {transcript.title}
+                        </h4>
+                        
+                        <div className="flex items-center space-x-4 text-xs text-gray-600 mb-3">
+                          <div className="flex items-center space-x-1">
+                            <FileIcon className="h-3 w-3" />
+                            <span>{transcript.originalFileName}</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <Calendar className="h-3 w-3" />
+                            <span>{formatDate(transcript.createdAt)}</span>
+                          </div>
+                          <span>{formatFileSize(transcript.fileSize)}</span>
+                        </div>
+
+                        <div className="flex items-center space-x-3">
+                          <Badge className={`text-xs ${getStatusColor(transcript.analysisStatus)}`}>
+                            {transcript.analysisStatus}
+                          </Badge>
+                          
+                          {transcript.meetingDate && (
+                            <Badge variant="outline" className="text-xs">
+                              <Calendar className="h-3 w-3 mr-1" />
+                              Meeting: {formatDate(transcript.meetingDate)}
+                            </Badge>
+                          )}
+                          
+                          {transcript.meetingParticipants && transcript.meetingParticipants.length > 0 && (
+                            <Badge variant="outline" className="text-xs">
+                              <Users className="h-3 w-3 mr-1" />
+                              {transcript.meetingParticipants.length} participants
+                            </Badge>
+                          )}
+                        </div>
+
+                        {transcript.meetingNotes && (
+                          <p className="text-sm text-gray-600 mt-2 line-clamp-2">
+                            {transcript.meetingNotes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col space-y-2">
+                        <Button
+                          onClick={() => handleDownload(transcript)}
+                          variant="outline"
+                          size="sm"
+                          className="whitespace-nowrap"
+                        >
+                          <Download className="h-3 w-3 mr-2" />
+                          Download
+                        </Button>
+                        
+                        {transcript.analysisStatus === 'pending' && (
+                          <Button
+                            onClick={() => analyzeTranscriptMutation.mutate(transcript.id)}
+                            disabled={analyzeTranscriptMutation.isPending}
+                            size="sm"
+                            className="whitespace-nowrap"
+                          >
+                            {analyzeTranscriptMutation.isPending ? (
+                              <>
+                                <div className="animate-spin h-3 w-3 mr-2 border border-white border-t-transparent rounded-full" />
+                                Analyzing...
+                              </>
+                            ) : (
+                              <>
+                                <PlayCircle className="h-3 w-3 mr-2" />
+                                Analyze
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        
+                        <Button
+                          onClick={() => deleteTranscriptMutation.mutate(transcript.id)}
+                          disabled={deleteTranscriptMutation.isPending}
+                          variant="destructive"
+                          size="sm"
+                          className="whitespace-nowrap"
+                        >
+                          <Trash2 className="h-3 w-3 mr-2" />
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
 
 // AI Analysis Tab Component
@@ -372,6 +731,12 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
     enabled: !!customer?.id,
   });
 
+  // Fetch customer's uploaded transcripts
+  const { data: uploadedTranscripts = [], isLoading: loadingTranscripts, refetch: refetchTranscripts } = useQuery<UploadedTranscript[]>({
+    queryKey: [`/api/customers/${customer?.id}/transcripts`],
+    enabled: !!customer?.id,
+  });
+
   // Filter meetings based on search criteria
   const filteredMeetings = meetingLinks.filter(meetingLink => {
     if (!meetingFilter) return true;
@@ -441,7 +806,7 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
         </DialogHeader>
 
         <Tabs defaultValue="contact" className="overflow-hidden">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="contact" className="flex items-center space-x-2">
               <Users className="h-4 w-4" />
               <span>Contact Info</span>
@@ -453,6 +818,10 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
             <TabsTrigger value="meetings" className="flex items-center space-x-2">
               <Video className="h-4 w-4" />
               <span>Meetings ({displayedMeetings.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="transcripts" className="flex items-center space-x-2">
+              <FileText className="h-4 w-4" />
+              <span>Transcripts</span>
             </TabsTrigger>
             <TabsTrigger value="analyses" className="flex items-center space-x-2">
               <Brain className="h-4 w-4" />
@@ -662,6 +1031,11 @@ export default function CustomerDetailsModal({ customer, isOpen, onClose }: Cust
                 </ScrollArea>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Transcripts Tab */}
+          <TabsContent value="transcripts" className="space-y-4 mt-6">
+            <TranscriptsTab customer={customer} />
           </TabsContent>
 
           {/* Meetings Tab */}
