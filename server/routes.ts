@@ -1073,33 +1073,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get Zoom accounts sync status for dashboard
   app.get('/api/zoom/accounts-status', requireAuth, async (req: any, res: any) => {
     try {
-      // Get all Zoom users with their meeting stats using Drizzle
-      const result = await db.select({
-        zoom_user_id: meetings.zoomUserId,
-        email: zoomAccountUsers.email,
-        first_name: zoomAccountUsers.firstName,
-        last_name: zoomAccountUsers.lastName,
-        display_name: zoomAccountUsers.displayName,
-        total_meetings: sql`count(*)`,
-        latest_meeting: sql`max(${meetings.startTime})`,
-        meetings_last_30_days: sql`count(case when ${meetings.startTime} >= current_date - interval '30 days' then 1 end)`,
-        recently_synced: sql`count(case when ${meetings.createdAt} >= current_date - interval '7 days' then 1 end)`,
-        last_sync_time: sql`max(${meetings.createdAt})`
-      })
-      .from(meetings)
-      .leftJoin(zoomAccountUsers, eq(meetings.zoomUserId, zoomAccountUsers.zoomUserId))
-      .where(isNotNull(meetings.zoomUserId))
-      .groupBy(
-        meetings.zoomUserId, 
-        zoomAccountUsers.email, 
-        zoomAccountUsers.firstName, 
-        zoomAccountUsers.lastName, 
-        zoomAccountUsers.displayName
-      )
-      .orderBy(sql`max(${meetings.createdAt}) desc`, sql`count(*) desc`);
+      console.log('📊 Fetching Zoom accounts status for dashboard...');
+      
+      // Use raw SQL query for now to ensure it works
+      const query = `
+        SELECT 
+          m.zoom_user_id,
+          zau.email,
+          zau.first_name,
+          zau.last_name,
+          zau.display_name,
+          COUNT(*) as total_meetings,
+          MAX(m.start_time) as latest_meeting,
+          COUNT(CASE WHEN m.start_time >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as meetings_last_30_days,
+          COUNT(CASE WHEN m.created_at >= CURRENT_DATE - INTERVAL '7 days' THEN 1 END) as recently_synced,
+          MAX(m.created_at) as last_sync_time
+        FROM meetings m 
+        LEFT JOIN zoom_account_users zau ON m.zoom_user_id = zau.zoom_user_id
+        WHERE m.zoom_user_id IS NOT NULL
+        GROUP BY m.zoom_user_id, zau.email, zau.first_name, zau.last_name, zau.display_name
+        ORDER BY MAX(m.created_at) DESC, COUNT(*) DESC
+      `;
+      
+      const result = await db.execute(sql.raw(query));
+      const accounts = result.rows || [];
+      
+      console.log(`📊 Found ${accounts.length} Zoom accounts`);
       
       // Add status indicators
-      const accountsWithStatus = result.map((account: any) => ({
+      const accountsWithStatus = accounts.map((account: any) => ({
         ...account,
         status: account.recently_synced > 0 ? 'active' : 
                 account.meetings_last_30_days > 0 ? 'warning' : 'inactive',
@@ -1113,7 +1115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lastUpdated: new Date().toISOString()
       });
     } catch (error: any) {
-      console.error('Error fetching Zoom accounts status:', error);
+      console.error('❌ Error fetching Zoom accounts status:', error);
       res.status(500).json({ 
         error: 'Failed to fetch Zoom accounts status',
         details: error.message 
