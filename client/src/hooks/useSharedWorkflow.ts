@@ -76,7 +76,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       return response.workflowState || response;
     },
     enabled: isInitialized,
-    staleTime: 30000, // 30 seconds
+    staleTime: 0, // Force fresh data every time - was causing caching issues
+    gcTime: 0, // Don't cache at all for shared workflow state (cacheTime renamed to gcTime in v5)
     retry: 3,
   });
 
@@ -120,7 +121,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       });
     },
     onSuccess: (data, stepNumber) => {
-
+      // Invalidate all shared workflow queries to force fresh data
+      queryClient.invalidateQueries({ 
+        queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
+      });
       
       toast({
         title: "AI Analysis Complete",

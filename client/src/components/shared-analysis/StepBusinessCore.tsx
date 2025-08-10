@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,6 +45,7 @@ export function StepBusinessCore({
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
+  const queryClient = useQueryClient();
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
@@ -117,7 +118,14 @@ export function StepBusinessCore({
   useEffect(() => {
     const fetchStepData = async () => {
       try {
-        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+        // Force invalidate any cached data for this step first
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] 
+        });
+        
+        // Add cache-busting parameter to force fresh data
+        const cacheBuster = Date.now();
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data?t=${cacheBuster}`, {
           method: 'GET'
         });
         
