@@ -144,9 +144,12 @@ function TranscriptsTab({ customer }: {
   customer: GHLCustomer;
 }) {
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [uploadingText, setUploadingText] = useState(false);
   const [meetingTitle, setMeetingTitle] = useState('');
   const [meetingDate, setMeetingDate] = useState('');
   const [meetingParticipants, setMeetingParticipants] = useState('');
+  const [transcriptText, setTranscriptText] = useState('');
+  const [uploadMethod, setUploadMethod] = useState<'file' | 'text'>('file');
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -232,8 +235,8 @@ function TranscriptsTab({ customer }: {
         // Prepare participants array
         const participantsArray = meetingParticipants
           .split(',')
-          .map(p => ({ name: p.trim() }))
-          .filter(p => p.name);
+          .map(p => p.trim())
+          .filter(p => p);
 
         // Create transcript record and meeting
         const response = await apiRequest(`/api/customers/${customer.id}/transcripts`, {
@@ -274,6 +277,67 @@ function TranscriptsTab({ customer }: {
       } finally {
         setUploadingFile(false);
       }
+    }
+  };
+
+  const handleTextUpload = async () => {
+    if (!transcriptText.trim()) {
+      toast({
+        title: "Missing Content",
+        description: "Please enter transcript text before uploading",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setUploadingText(true);
+      
+      // Prepare participants array
+      const participantsArray = meetingParticipants
+        .split(',')
+        .map(p => p.trim())
+        .filter(p => p);
+
+      // Create transcript record from pasted text
+      const defaultTitle = meetingTitle || `Transcript - ${new Date().toLocaleDateString()}`;
+      const response = await apiRequest(`/api/customers/${customer.id}/transcripts/text`, {
+        method: 'POST',
+        data: {
+          title: defaultTitle,
+          transcriptContent: transcriptText,
+          fileType: 'text/plain',
+          originalFileName: `${defaultTitle}.txt`,
+          analysisStatus: 'pending',
+          // Meeting metadata
+          meetingTitle: defaultTitle,
+          meetingDate: meetingDate || new Date().toISOString(),
+          meetingParticipants: participantsArray
+        }
+      });
+
+      toast({
+        title: "Upload Successful",
+        description: response.meeting 
+          ? "Transcript saved and meeting created successfully!"
+          : "Transcript saved successfully!",
+      });
+      
+      // Clear form
+      setMeetingTitle('');
+      setMeetingDate('');
+      setMeetingParticipants('');
+      setTranscriptText('');
+      
+      refetchTranscripts();
+    } catch (error) {
+      toast({
+        title: "Upload Failed",
+        description: "Failed to save transcript text",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingText(false);
     }
   };
 
@@ -322,7 +386,7 @@ function TranscriptsTab({ customer }: {
             <span>Upload Meeting Transcript</span>
           </CardTitle>
           <p className="text-sm text-gray-600">
-            Upload a meeting transcript file for AI analysis and record keeping.
+            Upload a meeting transcript file or paste transcript text for AI analysis and record keeping.
           </p>
         </CardHeader>
         <CardContent>
@@ -340,7 +404,7 @@ function TranscriptsTab({ customer }: {
                 </Label>
                 <Input
                   id="meetingTitle"
-                  placeholder="e.g., Strategy Session with John"
+                  placeholder="e.g., TradieVA Discovery Session (Referred) - Adrian Jung"
                   value={meetingTitle}
                   onChange={(e) => setMeetingTitle(e.target.value)}
                   className="mt-1"
@@ -379,34 +443,91 @@ function TranscriptsTab({ customer }: {
             </div>
           </div>
 
-          <ObjectUploader
-            maxNumberOfFiles={1}
-            maxFileSize={50485760} // 50MB
-            onGetUploadParameters={handleGetUploadParameters}
-            onComplete={handleUploadComplete}
-            buttonClassName="w-full"
-          >
-            <div className="flex items-center justify-center space-x-2 py-4">
-              <Plus className="h-5 w-5" />
-              <span>Choose File to Upload</span>
-            </div>
-          </ObjectUploader>
-          
-          {uploadingFile && (
-            <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-              <div className="flex items-center space-x-3">
-                <div className="animate-spin h-4 w-4 border border-blue-600 border-t-transparent rounded-full" />
-                <span className="text-sm text-blue-800">Saving transcript record...</span>
+          {/* Upload Method Tabs */}
+          <Tabs value={uploadMethod} onValueChange={(value) => setUploadMethod(value as 'file' | 'text')} className="w-full">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="file" className="flex items-center space-x-2">
+                <Upload className="h-4 w-4" />
+                <span>Upload File</span>
+              </TabsTrigger>
+              <TabsTrigger value="text" className="flex items-center space-x-2">
+                <Copy className="h-4 w-4" />
+                <span>Paste Text</span>
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="file" className="space-y-4">
+              <ObjectUploader
+                maxNumberOfFiles={1}
+                maxFileSize={50485760} // 50MB
+                onGetUploadParameters={handleGetUploadParameters}
+                onComplete={handleUploadComplete}
+                buttonClassName="w-full"
+              >
+                <div className="flex items-center justify-center space-x-2 py-4">
+                  <Plus className="h-5 w-5" />
+                  <span>Choose File to Upload</span>
+                </div>
+              </ObjectUploader>
+              
+              {uploadingFile && (
+                <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                  <div className="flex items-center space-x-3">
+                    <div className="animate-spin h-4 w-4 border border-blue-600 border-t-transparent rounded-full" />
+                    <span className="text-sm text-blue-800">Saving transcript record...</span>
+                  </div>
+                </div>
+              )}
+              
+              <div className="text-sm text-gray-500">
+                <p className="flex items-center space-x-2">
+                  <FileIcon className="h-4 w-4" />
+                  <span>Supported formats: .txt, .vtt, .srt, .docx, .pdf (Max 50MB)</span>
+                </p>
               </div>
-            </div>
-          )}
-          
-          <div className="mt-4 text-sm text-gray-500">
-            <p className="flex items-center space-x-2">
-              <FileIcon className="h-4 w-4" />
-              <span>Supported formats: .txt, .vtt, .srt, .docx, .pdf (Max 50MB)</span>
-            </p>
-          </div>
+            </TabsContent>
+            
+            <TabsContent value="text" className="space-y-4">
+              <div className="space-y-3">
+                <Label htmlFor="transcriptText" className="text-sm font-medium">
+                  Transcript Content
+                </Label>
+                <Textarea
+                  id="transcriptText"
+                  placeholder="Paste your meeting transcript here...
+
+Example:
+[00:00:10] John Smith: Welcome to the TradieVA discovery session...
+[00:01:15] Adrian Jung: Thank you for having me. I'm excited to learn more...
+[00:02:30] John Smith: Let's start with understanding your current business..."
+                  value={transcriptText}
+                  onChange={(e) => setTranscriptText(e.target.value)}
+                  className="min-h-[200px] resize-y font-mono text-sm"
+                />
+                <div className="text-xs text-gray-500">
+                  Supports any text format including VTT timestamps, speaker names, and plain text conversations
+                </div>
+              </div>
+              
+              <Button 
+                onClick={handleTextUpload}
+                disabled={uploadingText || !transcriptText.trim()}
+                className="w-full"
+              >
+                {uploadingText ? (
+                  <div className="flex items-center space-x-2">
+                    <div className="animate-spin h-4 w-4 border border-white border-t-transparent rounded-full" />
+                    <span>Saving Transcript...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Save Transcript Text</span>
+                  </div>
+                )}
+              </Button>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
 

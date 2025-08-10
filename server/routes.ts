@@ -1341,6 +1341,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create transcript record from pasted text content
+  app.post("/api/customers/:contactId/transcripts/text", requireAuth, async (req: any, res: any) => {
+    try {
+      const contactId = parseInt(req.params.contactId);
+      if (isNaN(contactId)) {
+        return res.status(400).json({ error: "Invalid contact ID" });
+      }
+
+      // Extract meeting metadata and transcript content from request body
+      const { meetingTitle, meetingDate, meetingParticipants, transcriptContent, ...transcriptFields } = req.body;
+
+      if (!transcriptContent || typeof transcriptContent !== 'string' || !transcriptContent.trim()) {
+        return res.status(400).json({ error: "Transcript content is required" });
+      }
+
+      // Convert participants from string to array if needed
+      let participantsArray: string[] = [];
+      if (typeof meetingParticipants === 'string') {
+        participantsArray = meetingParticipants
+          .split(',')
+          .map(p => p.trim())
+          .filter(p => p);
+      } else if (Array.isArray(meetingParticipants)) {
+        participantsArray = meetingParticipants;
+      }
+
+      // For text uploads, we'll store the content in object storage
+      // First, save the text content to object storage
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      
+      // Upload the text content to object storage
+      await fetch(uploadURL, {
+        method: 'PUT',
+        body: transcriptContent,
+        headers: {
+          'Content-Type': 'text/plain'
+        }
+      });
+
+      const transcriptData = insertUploadedTranscriptSchema.parse({
+        ...transcriptFields,
+        ghlContactId: contactId,
+        uploadedBy: req.user.id,
+        filePath: uploadURL,
+        fileSize: new TextEncoder().encode(transcriptContent).length,
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
+        meetingParticipants: participantsArray
+      });
+
+      // Normalize the file path from upload URL
+      const normalizedPath = objectStorageService.normalizeObjectEntityPath(transcriptData.filePath);
+      transcriptData.filePath = normalizedPath;
+
+      // Create transcript record first
+      const transcript = await storage.createUploadedTranscript(transcriptData);
+
+      // Always create meeting record for uploaded transcripts
+      let meeting = null;
+      
+      // Use provided meeting title or generate a default one
+      const displayTitle = meetingTitle || `Transcript - ${new Date().toLocaleDateString()}`;
+      
+      const meetingData = {
+        userId: req.user.id,
+        title: displayTitle,
+        startTime: meetingDate ? new Date(meetingDate) : new Date(),
+        duration: 3600, // Default 1 hour, can be updated later
+        participants: participantsArray.map(name => ({ name })),
+        status: 'completed',
+        source: 'manual',
+        transcriptId: transcript.id
+      };
+
+      meeting = await storage.createMeeting(meetingData);
+
+      // Create meeting-client link so the meeting appears in the customer's meeting list
+      await db.insert(meetingClientLinks).values({
+        meetingId: meeting.id,
+        ghlContactId: contactId,
+        relationshipType: 'transcript_upload',
+        confidenceScore: 100, // 100% confidence since manually uploaded for this customer
+        matchMethod: 'manual_upload',
+        verifiedByUser: true
+      });
+
+      res.status(201).json({ transcript, meeting });
+    } catch (error: any) {
+      console.error("Error creating transcript from text:", error);
+      res.status(500).json({ error: "Failed to create transcript from text" });
+    }
+  });
+
   // Update transcript metadata
   app.put("/api/customers/:contactId/transcripts/:transcriptId", requireAuth, async (req: any, res: any) => {
     try {
