@@ -197,8 +197,8 @@ IMPORTANT GUIDELINES:
         }]
       });
 
-      const content = response.content[0];
-      const text = content.type === 'text' ? content.text : '';
+      const responseContent = response.content[0];
+      const text = responseContent.type === 'text' ? responseContent.text : '';
       const result = this.parseAnalysisResponse(text);
       return result;
 
