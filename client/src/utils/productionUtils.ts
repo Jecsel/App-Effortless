@@ -39,6 +39,11 @@ export const productionUtils = {
   getWebSocketUrl: (path: string = '') => {
     if (typeof window === 'undefined') return '';
     
+    // Disable WebSocket connections for shared analysis pages
+    if (window.location.pathname.includes('/shared-analysis/')) {
+      return '';
+    }
+    
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     

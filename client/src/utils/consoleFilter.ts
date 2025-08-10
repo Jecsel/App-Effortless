@@ -61,9 +61,23 @@ export function setupConsoleFilter() {
           urlString.includes('chrome-extension://') ||
           urlString.includes('moz-extension://')) {
         // Create a dummy WebSocket that immediately closes
-        super('ws://localhost:0');
+        super('data:text/plain;base64,');
         setTimeout(() => this.close(), 0);
         return;
+      }
+      
+      // For localhost connections, prevent creation entirely
+      if (urlString.includes('localhost:0') || urlString.includes('localhost:5000')) {
+        // Return a mock WebSocket object
+        const mockSocket = {
+          readyState: WebSocket.CLOSED,
+          close: () => {},
+          send: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false
+        };
+        return mockSocket as any;
       }
       
       super(url, protocols);
