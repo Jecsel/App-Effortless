@@ -348,12 +348,7 @@ export function StepRoleObjectives({
             <span className="text-sm text-gray-700">{objective.metric}</span>
           </div>
           
-          {objective.timebound && (
-            <div>
-              <span className="text-xs font-semibold text-blue-700">Timeline: </span>
-              <span className="text-sm text-gray-700">{objective.timebound}</span>
-            </div>
-          )}
+          {/* Timeline hidden as requested */}
           
           {objective.dependencies && objective.dependencies.length > 0 && (
             <div>

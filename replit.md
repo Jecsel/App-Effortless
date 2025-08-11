@@ -102,6 +102,7 @@ The core purpose is to provide sophisticated 6-step shared analysis workflow tha
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
+Role objectives display: Hide timeline information from objective cards.
 
 ## System Architecture
 
