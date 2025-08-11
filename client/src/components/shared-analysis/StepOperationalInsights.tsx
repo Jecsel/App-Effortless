@@ -529,7 +529,7 @@ export function StepOperationalInsights({
             ) : (
               <Sparkles className="w-4 h-4" />
             )}
-            AI Analyze
+            AI Analyze All
           </Button>
         )}
       </div>

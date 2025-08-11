@@ -43,6 +43,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     nextStep,
     previousStep,
     analyzeStep,
+    analyzeComprehensive,
     aiAnalysisResult,
     completeWorkflow,
     isCompleting,
@@ -177,7 +178,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle AI analysis
   const handleAiAnalyze = (stepNumber: number) => {
-    analyzeStep(stepNumber);
+    // Use comprehensive analysis for all steps to populate all fields at once
+    analyzeComprehensive();
   };
 
   if (!shareToken) {

@@ -51,7 +51,8 @@ export function StepBusinessCore({
   const getAIFieldData = (fieldName: string) => {
     if (!aiAnalysisMetadata) return { hasAnalysis: false };
     
-    const hasValue = form.watch(fieldName);
+    const formValues = form.watch();
+    const hasValue = formValues[fieldName as keyof BusinessCore];
     if (!hasValue) return { hasAnalysis: false };
     
     // Check for field-specific evidence from EnhancedBusinessAnalysisService
@@ -226,7 +227,7 @@ export function StepBusinessCore({
         onDataChange(data);
       }
     } catch (error) {
-      log.warn('Data change callback error', error);
+      log.warn('Data change callback error', { error: String(error) });
     }
   }, [onDataChange]);
 
@@ -256,7 +257,7 @@ export function StepBusinessCore({
         }
       }
     } catch (error) {
-      log.warn('Form data change error', error);
+      log.warn('Form data change error', { error: String(error) });
     }
   }, [watchedData, socialPages, primaryClientTypes, coreCompanyValues, currentSoftwareTools, handleDataChange, lastFormData]);
 
@@ -281,14 +282,14 @@ export function StepBusinessCore({
                   form.setValue(key as keyof BusinessCore, value as any);
                 }
               } catch (formError) {
-                log.warn(`Form setValue error for key ${key}`, formError);
+                log.warn(`Form setValue error for key ${key}`, { error: String(formError) });
               }
             }
           }
         });
       }
     } catch (error) {
-      log.warn('AI suggestions application error', error);
+      log.warn('AI suggestions application error', { error: String(error) });
     }
   }, [aiSuggestions, form]);
 
@@ -341,7 +342,7 @@ export function StepBusinessCore({
           try {
             onAiAnalyze();
           } catch (error) {
-            log.warn('Business Overview auto-trigger failed', error);
+            log.warn('Business Overview auto-trigger failed', { error: String(error) });
           }
         }, 10000); // 10 second delay to avoid rate limits
       }
@@ -354,7 +355,7 @@ export function StepBusinessCore({
         setList([...list, item.trim()]);
       }
     } catch (error) {
-      log.warn('Add list item error', error);
+      log.warn('Add list item error', { error: String(error) });
     }
   };
 
@@ -364,7 +365,7 @@ export function StepBusinessCore({
         setList(list.filter((_, i) => i !== index));
       }
     } catch (error) {
-      log.warn('Remove list item error', error);
+      log.warn('Remove list item error', { error: String(error) });
     }
   };
 
@@ -374,7 +375,7 @@ export function StepBusinessCore({
         onAiAnalyze();
       }
     } catch (error) {
-      log.warn('AI analyze trigger error', error);
+      log.warn('AI analyze trigger error', { error: String(error) });
     }
   };
 
@@ -396,7 +397,7 @@ export function StepBusinessCore({
         onNext();
       }
     } catch (error) {
-      log.warn('Form submission error', error);
+      log.warn('Form submission error', { error: String(error) });
     }
   };
 
@@ -434,7 +435,7 @@ export function StepBusinessCore({
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                AI Analyze
+                AI Analyze All
               </Button>
             )}
           </div>

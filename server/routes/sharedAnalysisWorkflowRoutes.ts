@@ -16,6 +16,7 @@ import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
 import { improvedObjectivesService } from '../services/improvedObjectivesService';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
+import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -1576,6 +1577,150 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
     res.status(500).json({
       success: false,
       message: 'Failed to fetch AI suggestions'
+    });
+  }
+});
+
+// Comprehensive AI analysis for all steps at once (two-phase approach)
+router.post('/:token/analyze-comprehensive', async (req, res) => {
+  try {
+    const { token } = req.params;
+    SharedAnalysisLogger.info('Starting comprehensive two-phase analysis', { token });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+
+    // Run comprehensive two-phase analysis
+    const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
+
+    // Get existing submission or create new one
+    let submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    const submissionId = submission.length > 0 ? submission[0].id : null;
+
+    // Map Phase 1 results to database fields
+    const phase1Data: any = {
+      // Personal Profile (Step 1)
+      fullName: analysisResults.phase1.fullName,
+      email: analysisResults.phase1.email,
+      mobile: analysisResults.phase1.mobile,
+      passions: analysisResults.phase1.passions?.join(', '),
+      personality: analysisResults.phase1.personality,
+      techComfortLevel: analysisResults.phase1.techComfortLevel,
+      freeTimeActivities: analysisResults.phase1.freeTimeActivities?.join(', '),
+      currentReading: analysisResults.phase1.currentReading?.join(', '),
+      
+      // Business Core (Step 2) - Phase 1 fields
+      website: analysisResults.phase1.website,
+      socialPages: analysisResults.phase1.socialPages?.join(', '),
+      industryType: analysisResults.phase1.industryType,
+      businessRunningLength: analysisResults.phase1.businessRunningLength,
+      currentSoftwareTools: analysisResults.phase1.currentSoftwareTools,
+      
+      // Operational Insights (Step 3) - Phase 1 fields
+      teamSize: analysisResults.phase1.teamStructure?.totalEmployees,
+      teamContractors: analysisResults.phase1.teamStructure?.contractors,
+      teamStructure: analysisResults.phase1.teamStructure,
+      busyImpact: analysisResults.phase1.busyImpact,
+      
+      // Role Objectives (Step 4) - Phase 1 fields
+      talentWorkHours: analysisResults.phase1.workHours,
+      talentWorkTimezone: analysisResults.phase1.workTimezone,
+    };
+
+    // Map Phase 2 results to database fields
+    const phase2Data: any = {
+      // Business Core (Step 2) - Phase 2 fields
+      businessDescription: analysisResults.phase2.businessDescription,
+      primaryClientTypes: analysisResults.phase2.primaryClientTypes,
+      coreCompanyValues: analysisResults.phase2.coreCompanyValues,
+      
+      // Operational Insights (Step 3) - Phase 2 fields
+      currentChallenges: analysisResults.phase2.currentChallenges,
+      goals12Months: analysisResults.phase2.goals12Months,
+      timeAllocation: analysisResults.phase2.timeAllocation,
+      
+      // Role Objectives (Step 4) - Phase 2 fields
+      coreObjectives: analysisResults.phase2.coreObjectives,
+      keyTasks: analysisResults.phase2.keyTasks,
+    };
+
+    // Combine all data for saving
+    const allData = {
+      ...phase1Data,
+      ...phase2Data,
+      confidence: analysisResults.overallConfidence,
+      lastUpdated: new Date(),
+      aiAnalysisMetadata: {
+        phase1Confidence: analysisResults.phase1.confidence,
+        phase2Confidence: analysisResults.phase2.confidence,
+        sourcesUsed: analysisResults.sourcesUsed,
+        transcriptAvailable: analysisResults.transcriptAvailable,
+        analysisTimestamp: analysisResults.analysisTimestamp
+      }
+    };
+
+    // Save to database
+    if (submissionId) {
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set(allData)
+        .where(eq(sharedAnalysisWorkflowSubmissions.id, submissionId));
+    } else {
+      await db.insert(sharedAnalysisWorkflowSubmissions).values({
+        shareToken: token,
+        ...allData
+      });
+    }
+
+    SharedAnalysisLogger.info('Comprehensive analysis completed and saved', {
+      token,
+      phase1Fields: Object.keys(analysisResults.phase1).filter(k => k !== 'confidence' && k !== 'evidence').length,
+      phase2Fields: Object.keys(analysisResults.phase2).filter(k => k !== 'confidence' && k !== 'evidence').length,
+      overallConfidence: analysisResults.overallConfidence
+    });
+
+    res.json({
+      success: true,
+      message: 'Comprehensive analysis completed',
+      data: {
+        phase1: analysisResults.phase1,
+        phase2: analysisResults.phase2,
+        overallConfidence: analysisResults.overallConfidence,
+        fieldsPopulated: {
+          step1: Object.keys(phase1Data).filter(k => phase1Data[k] && (k.startsWith('full') || k.startsWith('email') || k.startsWith('mobile') || k.startsWith('passion') || k.startsWith('personality') || k.startsWith('tech') || k.startsWith('free') || k.startsWith('current'))).length,
+          step2: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('website') || k.startsWith('social') || k.startsWith('industry') || k.startsWith('business') || k.startsWith('primary') || k.startsWith('core') || k.startsWith('currentSoftware'))).length,
+          step3: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('team') || k.startsWith('busy') || k.startsWith('currentChallenges') || k.startsWith('goals') || k.startsWith('time'))).length,
+          step4: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('coreObjectives') || k.startsWith('key') || k.startsWith('talent'))).length,
+        },
+        sourcesUsed: analysisResults.sourcesUsed
+      }
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Comprehensive analysis failed', error, { token: req.params.token });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to perform comprehensive analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });

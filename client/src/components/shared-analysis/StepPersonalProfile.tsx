@@ -305,7 +305,7 @@ export function StepPersonalProfile({
                 ) : (
                   <Sparkles className="w-4 h-4" />
                 )}
-                AI Analyze
+                AI Analyze All
               </Button>
             )}
           </div>

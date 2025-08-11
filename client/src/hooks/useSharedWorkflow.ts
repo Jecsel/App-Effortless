@@ -143,6 +143,36 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
+  // Comprehensive AI analysis mutation
+  const comprehensiveAnalysisMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: (data) => {
+      // Invalidate all shared workflow queries to force fresh data
+      queryClient.invalidateQueries({ 
+        queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
+      });
+      
+      toast({
+        title: "Comprehensive Analysis Complete",
+        description: "All form fields have been analyzed and populated with AI insights"
+      });
+      
+      // Refresh workflow state after delay to ensure all fields are updated
+      setTimeout(() => refetchState(), 1000);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Comprehensive Analysis Failed",
+        description: error.message || "Failed to perform comprehensive analysis",
+        variant: "destructive"
+      });
+    }
+  });
+
   // Mark step complete
   const markCompleteMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
@@ -239,6 +269,15 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     });
   }, [aiAnalysisMutation]);
 
+  const analyzeComprehensive = useCallback(async () => {
+    return new Promise<void>((resolve, reject) => {
+      comprehensiveAnalysisMutation.mutate(undefined, {
+        onSuccess: () => resolve(),
+        onError: (error) => reject(error)
+      });
+    });
+  }, [comprehensiveAnalysisMutation]);
+
   // Auto-initialize on mount
   useEffect(() => {
     if (shareToken && !isInitialized && !initializeMutation.isPending) {
@@ -264,7 +303,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     isStateLoading: stateLoading,
     isTransitioning: transitionMutation.isPending,
     isAutoSaving: autosaveMutation.isPending,
-    isAnalyzing: aiAnalysisMutation.isPending,
+    isAnalyzing: aiAnalysisMutation.isPending || comprehensiveAnalysisMutation.isPending,
     
     // Data management
     updateStepData,
@@ -277,6 +316,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     
     // AI features
     analyzeStep,
+    analyzeComprehensive,
     aiAnalysisResult: aiAnalysisMutation.data,
     
     // Completion
