@@ -35,19 +35,7 @@ function logDeploymentContext(): void {
  * Returns false for production environments or when real users exist
  */
 function shouldInitializeSampleData(): boolean {
-  // CRITICAL: Check for explicit production data initialization override
-  if (process.env.INITIALIZE_PRODUCTION_DATA === 'true') {
-    console.log('⚠️ ============================================');
-    console.log('⚠️ PRODUCTION DATA INITIALIZATION OVERRIDE ACTIVE');
-    console.log('⚠️ INITIALIZE_PRODUCTION_DATA=true detected');
-    console.log('⚠️ Sample data WILL be initialized in production');
-    console.log('⚠️ This should only be used for initial production setup');
-    console.log('⚠️ Remove this flag after initialization to prevent data loss');
-    console.log('⚠️ ============================================');
-    return true;
-  }
-  
-  // CRITICAL: Never initialize sample data under ANY of these conditions (unless override is active)
+  // CRITICAL: Never initialize sample data under ANY of these conditions
   
   // Condition 1: Any production environment indicator
   const productionIndicators = [
@@ -69,7 +57,6 @@ function shouldInitializeSampleData(): boolean {
       DEPLOYMENT_ID: !!process.env.DEPLOYMENT_ID,
       REPL_DEPLOYMENT: !!process.env.REPL_DEPLOYMENT
     });
-    console.log('💡 To initialize data in production, set INITIALIZE_PRODUCTION_DATA=true');
     return false;
   }
 
@@ -112,11 +99,8 @@ export async function initializeSampleData() {
   // Always log deployment context for maximum visibility
   logDeploymentContext();
   
-  // Check for explicit production override FIRST
-  const hasProductionOverride = process.env.INITIALIZE_PRODUCTION_DATA === 'true';
-  
-  // ULTIMATE FAIL-SAFE: Block ALL sample data in ANY Replit deployment environment (unless override is active)
-  if (process.env.REPLIT_ENVIRONMENT && !hasProductionOverride) {
+  // ULTIMATE FAIL-SAFE: Block ALL sample data in ANY Replit deployment environment
+  if (process.env.REPLIT_ENVIRONMENT) {
     console.log('🚫 ULTIMATE FAIL-SAFE: REPLIT_ENVIRONMENT detected - COMPLETELY BLOCKING sample data');
     console.log('   This is a Replit deployment environment, NO sample data will be initialized');
     return;

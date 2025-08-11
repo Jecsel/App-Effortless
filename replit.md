@@ -80,7 +80,6 @@ The core purpose is to provide sophisticated 6-step shared analysis workflow tha
 - Zero-configuration deployment with automatic production environment detection
 - Enterprise-grade security, monitoring, and error handling implemented
 - Health check endpoints and real-time monitoring dashboard active
-- **Production Data Initialization**: New override system allows initializing dev data in production using `INITIALIZE_PRODUCTION_DATA=true` environment variable (use only for initial setup)
 
 ### ✅ **Automated Shared Analysis Link System** (August 2025)
 - **Webhook-Based Triggering**: GoHighLevel webhook integration for real-time opportunity status changes
