@@ -269,12 +269,14 @@ export function StepRoleObjectives({
     if (!priority) return null;
 
     return (
-      <Card className="border-blue-200 bg-blue-50/30">
-        <CardHeader className="pb-3">
+      <Card className="border-blue-200 bg-blue-50/30 mb-6">
+        <CardHeader className="pb-4">
           <div className="flex items-start justify-between">
-            <CardTitle className="text-lg font-semibold text-blue-900 flex items-center gap-2">
-              <Target className="h-5 w-5" />
-              Key Priority: {priority.keyPriority}
+            <CardTitle className="text-lg font-bold text-blue-900 flex items-center gap-2">
+              <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold">
+                {index + 1}
+              </span>
+              {priority.keyPriority}
             </CardTitle>
             <Button
               variant="ghost" 
@@ -286,15 +288,18 @@ export function StepRoleObjectives({
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-6">
           {/* Core Responsibilities */}
           <div>
-            <h4 className="text-sm font-semibold text-gray-800 mb-2">Core Responsibilities:</h4>
-            <ul className="space-y-1">
+            <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+              <CheckSquare className="h-4 w-4 text-blue-600" />
+              Responsibilities:
+            </h4>
+            <ul className="space-y-3">
               {priority.coreResponsibilities.map((responsibility: string, i: number) => (
-                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
-                  <span className="text-blue-600 text-xs mt-0.5">•</span>
-                  {responsibility}
+                <li key={i} className="text-sm text-gray-700 flex items-start gap-3 leading-relaxed">
+                  <span className="text-blue-600 font-bold text-base mt-0.5 min-w-[6px]">•</span>
+                  <span className="flex-1">{responsibility}</span>
                 </li>
               ))}
             </ul>
@@ -302,12 +307,15 @@ export function StepRoleObjectives({
 
           {/* Success Metrics */}
           <div>
-            <h4 className="text-sm font-semibold text-gray-800 mb-2">Success Metrics:</h4>
-            <ul className="space-y-1">
+            <h4 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+              <Target className="h-4 w-4 text-green-600" />
+              Success Measurement:
+            </h4>
+            <ul className="space-y-3">
               {priority.successMetrics.map((metric: string, i: number) => (
-                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
-                  <span className="text-green-600 text-xs mt-0.5">✓</span>
-                  {metric}
+                <li key={i} className="text-sm text-gray-700 flex items-start gap-3 leading-relaxed">
+                  <span className="text-green-600 font-bold text-base mt-0.5 min-w-[6px]">•</span>
+                  <span className="flex-1">{metric}</span>
                 </li>
               ))}
             </ul>

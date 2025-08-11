@@ -272,41 +272,45 @@ ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
 ${transcript.substring(0, 2000)}...
 
 ## Task
-Generate 2-3 Key Priorities with structured responsibilities and success metrics organized by the Key Priorities/Outcomes framework. Focus on the core responsibilities of the outsourced role:
+Generate 2-3 comprehensive Key Priorities with highly detailed responsibilities and precise success metrics. Each priority should contain 4-6 specific, actionable responsibilities and 3-4 measurable success criteria with concrete timelines.
 
-### Key Priorities/Outcomes Framework:
-1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes
-2. **Bookkeeping**: Matching invoices to jobs, generating invoices, ensuring timely payments
-3. **Operations/Compliance**: Organizing documents, scheduling jobs, maintaining compliance records
-4. **Systems/Processes**: Documenting and updating SOPs for all tasks
+### Key Priorities Framework:
+1. **Communications & Customer Service**: Client inquiries, status updates, lead qualification, quote generation, relationship management
+2. **Operations & Project Administration**: Job scheduling, coordination, documentation, compliance, supplier relationships
+3. **Business Process Systematization**: SOP documentation, process optimization, system implementation, performance tracking
+
+### Detailed Responsibility Examples:
+- "Schedule jobs in advance including trades coordination and material delivery timing, organize all required documentation and work records for each project, manage supplier relationships and purchase order matching, maintain project timelines for current 2 renovations and 2-4 shed projects"
+- "Document and implement standard operating procedures for all recurring tasks, establish reporting systems for weekly/monthly business performance, create client aftercare follow-up processes, support business transition from operational bottleneck to strategic business development role"
 
 ### Success Measurement Examples:
-- Clients not asking for job status updates and no delays in responses
-- Accurate job costing and reporting
-- Passing random audits on job requirement checklists
+- "All jobs scheduled minimum 2 weeks in advance with confirmed trade availability, zero delays due to missing materials or documentation, 100% compliance record maintenance with all required permits and certifications readily accessible"
+- "All core business processes documented with step-by-step SOPs, consistent weekly reporting delivered without prompting, operational involvement reduced by 60% within 6 months allowing focus on new business development"
 
 ## Requirements:
-- Address gaps not covered by challenge-based objectives
-- Leverage the specific industry and business context
-- Consider the user's tech comfort level
-- Can realistically be achieved by a virtual assistant
-- Will have measurable business impact
-- Maximum of 3 key priorities with specific responsibilities and metrics
+- Generate highly specific, actionable responsibilities (4-6 per priority)
+- Include concrete timelines and measurable outcomes (3-4 per priority)
+- Leverage industry context and business specifics
+- Address operational bottlenecks and efficiency gains
+- Focus on systematic process improvement
+- Consider tech comfort level for implementation
 
 ## Required Format
 Return ONLY a JSON array with this structure:
 [
   {
-    "keyPriority": "Communication|Bookkeeping|Operations/Compliance|Systems/Processes",
+    "keyPriority": "Communications & Customer Service|Operations & Project Administration|Business Process Systematization",
     "coreResponsibilities": [
-      "Specific responsibility 1 (e.g., 'Respond to client inquiries within 2 hours during business hours')",
-      "Specific responsibility 2 (e.g., 'Provide proactive project status updates without client requests')",
-      "Specific responsibility 3 (e.g., 'Qualify leads and provide accurate quotes within 24 hours')"
+      "Highly detailed responsibility with specific actions, timelines, and scope (e.g., 'Manage all client communications including initial inquiry response within 2 hours, provide weekly project status updates with photos and timeline confirmations, coordinate with trades for scheduling and material delivery, maintain client relationship database with interaction history and project preferences')",
+      "Another comprehensive responsibility covering multiple related tasks...",
+      "Third detailed responsibility with implementation specifics...",
+      "Fourth responsibility focusing on optimization and efficiency..."
     ],
     "successMetrics": [
-      "Measurable outcome 1 (e.g., '95% of inquiries answered within 2 hours')",
-      "Measurable outcome 2 (e.g., 'Zero client follow-ups asking for status updates')",
-      "Measurable outcome 3 (e.g., '80% lead-to-quote conversion rate')"
+      "Specific measurable outcome with timeline (e.g., 'Client satisfaction maintained at 95%+ with zero complaints about communication delays, all project timelines met within 5% variance')",
+      "Quantifiable business impact metric (e.g., 'Administrative overhead reduced by 40% within 90 days, freeing up 15+ hours weekly for business development')",
+      "Process efficiency measurement (e.g., '100% compliance audit pass rate with all documentation readily accessible within 24 hours of request')",
+      "Performance benchmark with clear criteria..."
     ]
   }
 ]
