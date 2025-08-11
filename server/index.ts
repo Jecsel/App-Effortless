@@ -6,6 +6,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleData } from "./seedData";
 import passport from "./auth";
 import { config } from "./config/environment";
+import { initializePerformanceOptimizations } from "./db-indexes";
 
 const PgSession = ConnectPgSimple(session);
 
@@ -120,6 +121,16 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize performance optimizations (database indexes)
+  try {
+    console.log('🔧 Creating database performance indexes...');
+    await initializePerformanceOptimizations();
+    console.log('✅ Database indexes created successfully');
+  } catch (error: any) {
+    console.error('⚠️ Failed to create database indexes:', error?.message || error);
+    // Continue startup even if indexes fail to create
+  }
+  
   // Initialize sample data for demonstration (development only)
   // Multiple layers of error handling to prevent deployment crashes
   try {

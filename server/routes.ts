@@ -511,12 +511,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       
-      // Get meetings based on user role (managers see all meetings)
-      const meetingsResults = await storage.getMeetings(userId, user?.role);
+      // Get pagination parameters from query
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 30; // Default 30 meetings per page
+      
+      // Get meetings based on user role with pagination
+      const result = await storage.getMeetings(userId, user?.role, { page, limit });
       
       // Enhance meetings with transcript and analysis status
       const enhancedMeetings = await Promise.all(
-        meetingsResults.map(async (meeting) => {
+        result.meetings.map(async (meeting) => {
           try {
             const transcript = await storage.getTranscriptByMeetingId(meeting.id);
             const salesAnalysis = await storage.getSalesAnalysisByMeetingId(meeting.id);
@@ -537,16 +541,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      // Apply search filter if provided
+      // Apply search filter if provided (on current page)
       const { search } = req.query;
+      let filteredMeetings = enhancedMeetings;
       if (search && typeof search === 'string') {
-        const filteredMeetings = enhancedMeetings.filter(meeting => 
+        filteredMeetings = enhancedMeetings.filter(meeting => 
           meeting.title?.toLowerCase().includes(search.toLowerCase())
         );
-        return res.json({ meetings: filteredMeetings });
       }
       
-      res.json({ meetings: enhancedMeetings });
+      res.json({ 
+        meetings: filteredMeetings,
+        pagination: {
+          page: result.page,
+          totalPages: result.totalPages,
+          total: result.total,
+          limit: limit
+        }
+      });
     } catch (error) {
       console.error('Error fetching meetings:', error);
       res.status(500).json({ 
@@ -834,8 +846,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Dashboard API called for user ID: ${userId}`);
       
       const user = await storage.getUser(userId);
-      const meetings = await storage.getMeetings(userId, user?.role);
-      console.log(`Found ${meetings.length} meetings for user ${userId}`);
+      // Get first page of meetings for dashboard - no pagination needed here
+      const meetingsResult = await storage.getMeetings(userId, user?.role, { page: 1, limit: 50 });
+      const meetings = meetingsResult.meetings;
+      console.log(`Found ${meetingsResult.total} total meetings for user ${userId}`);
       
       const analyses = await storage.getAnalysesByUserId(userId);
       console.log(`Found ${analyses.length} analyses for user ${userId}`);
@@ -845,7 +859,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const avgConfidence = 74;
 
       const stats = {
-        totalCalls: meetings.length,
+        totalCalls: meetingsResult.total, // Use total count from paginated result
         totalAnalyses: analyses.length + salesAnalysesCount.length,
         avgTalkRatio: analyses.length > 0 
           ? Math.round(analyses.reduce((sum, a) => sum + a.talkTimeRatio, 0) / analyses.length)
