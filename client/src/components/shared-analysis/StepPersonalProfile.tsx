@@ -58,6 +58,7 @@ interface PrefilledMetadata {
   analysisTimestamp?: string;
   confidence?: number;
   passionAnalysis?: {
+    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -68,6 +69,7 @@ interface PrefilledMetadata {
     summary: string;
   };
   personalityAnalysis?: {
+    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -78,6 +80,7 @@ interface PrefilledMetadata {
     summary: string;
   };
   techComfortAnalysis?: {
+    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -88,6 +91,7 @@ interface PrefilledMetadata {
     summary: string;
   };
   currentReadingAnalysis?: {
+    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -98,6 +102,7 @@ interface PrefilledMetadata {
     summary: string;
   };
   freeTimeAnalysis?: {
+    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -120,7 +125,7 @@ export function StepPersonalProfile({
 }: StepPersonalProfileProps) {
   const [hasAiAnalyzed, setHasAiAnalyzed] = useState(false);
   const [prefilledMetadata, setPrefilledMetadata] = useState<PrefilledMetadata>({});
-  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(aiSuggestions?.metadata || {});
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>({});
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
