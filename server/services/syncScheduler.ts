@@ -342,28 +342,40 @@ export class SyncScheduler {
       let totalItemsSkipped = 0;
       let totalMeetingsFound = 0;
       
-      // For incremental sync, fetch from last sync date but ensure we capture at least last 7 days
-      let fromDate: string | undefined;
+      // Enhanced date range logic to prevent gaps in meeting capture
+      let fromDate: string;
+      let toDate: string;
+      
       if (lastSyncTimestamp) {
-        // Use last sync timestamp but ensure minimum of 7 days back to catch any missed meetings
-        const minDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        // For incremental sync, always ensure minimum 14-day lookback to catch delayed meetings
+        const minLookbackDays = 14;
+        const minDate = new Date(Date.now() - minLookbackDays * 24 * 60 * 60 * 1000);
         const syncDate = new Date(lastSyncTimestamp);
-        fromDate = (syncDate < minDate ? minDate : syncDate).toISOString().split('T')[0];
+        
+        // CRITICAL FIX: Use the EARLIER date (further back in time) to ensure no gaps
+        fromDate = (syncDate < minDate ? syncDate : minDate).toISOString().split('T')[0];
+        
+        console.log(`📅 Incremental sync: from ${fromDate} (${minLookbackDays}-day minimum applied)`);
       } else {
-        // Full sync: get last 30 days
-        fromDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        // Full sync: get last 45 days for comprehensive coverage
+        fromDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+        console.log(`📅 Full sync: from ${fromDate} (45-day comprehensive coverage)`);
       }
+      
+      // Always set explicit end date for API reliability
+      toDate = new Date().toISOString().split('T')[0];
+      console.log(`📅 Date range: ${fromDate} to ${toDate}`);
       
       // Sync meetings from each Zoom user
       for (const zoomUser of zoomUsers) {
         try {
           console.log(`📹 Syncing meetings for user: ${zoomUser.first_name} ${zoomUser.last_name} (${zoomUser.email})`);
           
-          // Get meetings for this specific user
-          const userMeetings = await zoomService.getMeetingsForUser(accessToken, zoomUser.id, fromDate);
+          // Get meetings for this specific user with enhanced pagination
+          const userMeetings = await zoomService.getMeetingsForUser(accessToken, zoomUser.id, fromDate, toDate);
           totalMeetingsFound += userMeetings.length;
           
-          console.log(`📹 Found ${userMeetings.length} meetings for ${zoomUser.first_name} ${zoomUser.last_name}`);
+          console.log(`📹 Found ${userMeetings.length} meetings for ${zoomUser.first_name} ${zoomUser.last_name} (${fromDate} to ${toDate})`);
           
           // Process meetings for this user
           for (const meeting of userMeetings) {

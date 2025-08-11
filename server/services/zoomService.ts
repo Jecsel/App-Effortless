@@ -100,29 +100,55 @@ export class ZoomService {
   }
 
   async getMeetingsForUser(accessToken: string, userId: string, from?: string, to?: string): Promise<ZoomMeeting[]> {
-    const params = new URLSearchParams({
-      type: 'past',
-      page_size: '30',
-    });
+    // Enhanced pagination to handle high-volume users
+    let allMeetings: any[] = [];
+    let nextPageToken = '';
+    let page = 1;
+    const maxPages = 10; // Safety limit to prevent infinite loops
 
-    if (from) params.append('from', from);
-    if (to) params.append('to', to);
+    do {
+      const params = new URLSearchParams({
+        type: 'past',
+        page_size: '300', // Increased from 30 to 300 (max allowed)
+      });
 
-    const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-    });
+      if (from) params.append('from', from);
+      if (to) params.append('to', to);
+      if (nextPageToken) params.append('next_page_token', nextPageToken);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error(`Zoom API Error for user ${userId}: ${response.status} ${response.statusText}`, errorText);
-      throw new Error(`Failed to get meetings for user ${userId}: ${response.statusText} - ${errorText}`);
-    }
+      console.log(`📄 Fetching page ${page} for user ${userId} (token: ${nextPageToken ? 'present' : 'none'})`);
 
-    const data = await response.json();
-    const meetings = data.meetings || [];
+      const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`Zoom API Error for user ${userId} page ${page}: ${response.status} ${response.statusText}`, errorText);
+        throw new Error(`Failed to get meetings for user ${userId}: ${response.statusText} - ${errorText}`);
+      }
+
+      const data = await response.json();
+      const pageMeetings = data.meetings || [];
+      allMeetings = allMeetings.concat(pageMeetings);
+      
+      console.log(`📄 Page ${page}: ${pageMeetings.length} meetings (total so far: ${allMeetings.length})`);
+      
+      nextPageToken = data.next_page_token || '';
+      page++;
+      
+      // Safety check to prevent infinite pagination
+      if (page > maxPages) {
+        console.warn(`⚠️ Hit pagination limit (${maxPages} pages) for user ${userId}, stopping`);
+        break;
+      }
+      
+    } while (nextPageToken && page <= maxPages);
+
+    const meetings = allMeetings;
 
     // Enhance meetings with detailed participant information including emails
     const enhancedMeetings = await Promise.all(
