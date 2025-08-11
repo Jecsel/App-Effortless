@@ -177,110 +177,103 @@ export function StepOperationalInsights({
     }
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
 
-  // Use React Query to fetch step data (auto-refetches when cache is invalidated)
-  const { data: stepDataResponse } = useQuery({
-    queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`],
-    queryFn: () => apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, { method: 'GET' }),
-    enabled: !!shareToken,
-    staleTime: 0, // Always refetch when cache is invalidated
-  });
-
-  // Load saved user challenges when step data changes
+  // Load saved user challenges from database when component mounts
   useEffect(() => {
-    const loadSavedChallenges = () => {
+    const loadSavedChallenges = async () => {
       try {
-        if (!stepDataResponse) return;
-        
-        const stepData = stepDataResponse;
-        const savedChallenges = stepData.currentChallenges || [];
+        const response = await fetch(`/api/shared-workflow/${shareToken}/step/3/data`);
+        if (response.ok) {
+          const stepData = await response.json();
+          const savedChallenges = stepData.currentChallenges || [];
           
-        console.log('🔍 Loading saved challenges from database:', savedChallenges);
-        console.log('🔍 Initial data from parent:', initialData?.currentChallenges);
-        
-        // Extract ALL challenges (both user and AI-generated) that aren't from sales analysis
-        const userChallenges = savedChallenges
-          .filter((item: any) => {
-            if (typeof item === 'string') return true; // Legacy string format
-            if (typeof item === 'object' && item.challenge) {
-              const source = item.source;
-              // Include user, inferred, and any non-sales analysis challenges
-              return source === 'user' || source === 'inferred' || !source;
-            }
-            return false;
-          })
-          .map((item: any) => {
-            const challenge = typeof item === 'string' ? item : item.challenge || '';
-            console.log('🔍 Processing saved challenge:', { 
-              item, 
-              challenge, 
-              source: typeof item === 'object' ? item.source : 'string-format' 
+          console.log('🔍 Loading saved challenges from database:', savedChallenges);
+          console.log('🔍 Initial data from parent:', initialData?.currentChallenges);
+          
+          // Extract ALL challenges (both user and AI-generated) that aren't from sales analysis
+          const userChallenges = savedChallenges
+            .filter((item: any) => {
+              if (typeof item === 'string') return true; // Legacy string format
+              if (typeof item === 'object' && item.challenge) {
+                const source = item.source;
+                // Include user, inferred, and any non-sales analysis challenges
+                return source === 'user' || source === 'inferred' || !source;
+              }
+              return false;
+            })
+            .map((item: any) => {
+              const challenge = typeof item === 'string' ? item : item.challenge || '';
+              console.log('🔍 Processing saved challenge:', { 
+                item, 
+                challenge, 
+                source: typeof item === 'object' ? item.source : 'string-format' 
+              });
+              return challenge;
+            })
+            .filter((c: string) => c && c.trim() !== '');
+          
+          console.log('🔍 Filtered user challenges for display:', userChallenges);
+          
+          // Only set challenges if we actually have saved data, 
+          // otherwise keep the initialData from parent
+          if (userChallenges.length > 0 || savedChallenges.length > 0) {
+            // Remove duplicates from saved challenges
+            const filteredChallenges = userChallenges.filter((c: string) => c && c.trim() !== '');
+            const uniqueChallenges = Array.from(new Set(filteredChallenges)) as string[];
+            setCurrentChallenges(uniqueChallenges);
+          } else if (Array.isArray(initialData?.currentChallenges)) {
+            // Fallback to initialData if no saved challenges
+            const initialChallenges = initialData.currentChallenges
+              .filter((item: any) => typeof item === 'string' ? item : item.challenge)
+              .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
+              .filter(c => c && c.trim() !== '');
+            // Remove duplicates from initial data
+            const uniqueInitialChallenges = Array.from(new Set(initialChallenges));
+            setCurrentChallenges(uniqueInitialChallenges);
+          }
+          
+          // Load removed challenges
+          if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
+            console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
+            setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
+          } else if (stepData.removedChallenges && Array.isArray(stepData.removedChallenges)) {
+            console.log('🔍 Loading removed challenges from database (direct path):', stepData.removedChallenges);
+            setRemovedChallenges(new Set(stepData.removedChallenges));
+          }
+          
+          // Load AI metadata for field indicators
+          if (stepData.metadata) {
+            console.log('🔍 Loading AI metadata:', stepData.metadata);
+            setAiMetadata(stepData.metadata);
+          }
+          
+          // Also load saved goals - critical functionality for transcript-based goals
+          console.log('🔍 Step data received:', stepData);
+          console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
+          
+          if (stepData.stepData?.goals12Months?.transcriptGoals && Array.isArray(stepData.stepData.goals12Months.transcriptGoals)) {
+            console.log('✅ Loading saved transcript goals from database:', stepData.stepData.goals12Months.transcriptGoals);
+            setGoals12Months(stepData.stepData.goals12Months.transcriptGoals);
+            // Mark that we have loaded goals from database to prevent overrides
+            setOperationalAnalysis({ 
+              hasLoadedFromDatabase: true,
+              goals12Months: stepData.stepData.goals12Months,
+              confidence: 0.85
             });
-            return challenge;
-          })
-          .filter((c: string) => c && c.trim() !== '');
-        
-        console.log('🔍 Filtered user challenges for display:', userChallenges);
-        
-        // Only set challenges if we actually have saved data, 
-        // otherwise keep the initialData from parent
-        if (userChallenges.length > 0 || savedChallenges.length > 0) {
-          // Remove duplicates from saved challenges
-          const filteredChallenges = userChallenges.filter((c: string) => c && c.trim() !== '');
-          const uniqueChallenges = Array.from(new Set(filteredChallenges)) as string[];
-          setCurrentChallenges(uniqueChallenges);
-        } else if (Array.isArray(initialData?.currentChallenges)) {
-          // Fallback to initialData if no saved challenges
-          const initialChallenges = initialData.currentChallenges
-            .filter((item: any) => typeof item === 'string' ? item : item.challenge)
-            .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
-            .filter(c => c && c.trim() !== '');
-          // Remove duplicates from initial data
-          const uniqueInitialChallenges = Array.from(new Set(initialChallenges));
-          setCurrentChallenges(uniqueInitialChallenges);
-        }
-        
-        // Load removed challenges
-        if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
-          console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
-          setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
-        } else if (stepData.removedChallenges && Array.isArray(stepData.removedChallenges)) {
-          console.log('🔍 Loading removed challenges from database (direct path):', stepData.removedChallenges);
-          setRemovedChallenges(new Set(stepData.removedChallenges));
-        }
-        
-        // Load AI metadata for field indicators
-        if (stepData.metadata) {
-          console.log('🔍 Loading AI metadata:', stepData.metadata);
-          setAiMetadata(stepData.metadata);
-        }
-        
-        // Also load saved goals - critical functionality for transcript-based goals
-        console.log('🔍 Step data received:', stepData);
-        console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
-        
-        if (stepData.stepData?.goals12Months?.transcriptGoals && Array.isArray(stepData.stepData.goals12Months.transcriptGoals)) {
-          console.log('✅ Loading saved transcript goals from database:', stepData.stepData.goals12Months.transcriptGoals);
-          setGoals12Months(stepData.stepData.goals12Months.transcriptGoals);
-          // Mark that we have loaded goals from database to prevent overrides
-          setOperationalAnalysis({ 
-            hasLoadedFromDatabase: true,
-            goals12Months: stepData.stepData.goals12Months,
-            confidence: 0.85
-          });
-          console.log('✅ Goals state updated with transcript goals:', stepData.stepData.goals12Months.transcriptGoals);
-        } else if (Array.isArray(stepData.stepData?.goals12Months)) {
-          // Handle legacy array format
-          console.log('🔍 Loading goals from legacy array format:', stepData.stepData.goals12Months);
-          setGoals12Months(stepData.stepData.goals12Months);
-          setOperationalAnalysis({ hasLoadedFromDatabase: true });
-        } else if (Array.isArray(initialData?.goals12Months)) {
-          // Fallback to initialData for goals
-          console.log('🔍 Loading goals from initialData:', initialData.goals12Months);
-          setGoals12Months(initialData.goals12Months);
-          setOperationalAnalysis({ hasLoadedFromDatabase: true });
-        } else {
-          console.log('❌ No saved goals found - will fetch AI suggestions');
-          setOperationalAnalysis({ hasLoadedFromDatabase: false });
+            console.log('✅ Goals state updated with transcript goals:', stepData.stepData.goals12Months.transcriptGoals);
+          } else if (Array.isArray(stepData.stepData?.goals12Months)) {
+            // Handle legacy array format
+            console.log('🔍 Loading goals from legacy array format:', stepData.stepData.goals12Months);
+            setGoals12Months(stepData.stepData.goals12Months);
+            setOperationalAnalysis({ hasLoadedFromDatabase: true });
+          } else if (Array.isArray(initialData?.goals12Months)) {
+            // Fallback to initialData for goals
+            console.log('🔍 Loading goals from initialData:', initialData.goals12Months);
+            setGoals12Months(initialData.goals12Months);
+            setOperationalAnalysis({ hasLoadedFromDatabase: true });
+          } else {
+            console.log('❌ No saved goals found - will fetch AI suggestions');
+            setOperationalAnalysis({ hasLoadedFromDatabase: false });
+          }
         }
       } catch (error) {
         console.log('Could not load saved challenges:', error);

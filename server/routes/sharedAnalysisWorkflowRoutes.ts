@@ -410,9 +410,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         },
         operationalInsights: {
           currentChallenges: (submission[0].currentChallenges as any) || undefined,
-          goals12Months: submission[0].goals12Months ? {
-            transcriptGoals: Array.isArray(submission[0].goals12Months) ? submission[0].goals12Months : [submission[0].goals12Months]
-          } : undefined,
+          goals12Months: submission[0].goals12Months || undefined,
           timeAllocation: submission[0].timeAllocationData || undefined,
           teamStructure: submission[0].teamStructureData || undefined,
           busyImpact: (submission[0].busyImpactData as any) || undefined,
@@ -1225,10 +1223,10 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               confidenceThreshold: 0.5
             };
 
-            const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+            const aiResult = await aiWorkflowAnalyzer.analyzePersonalProfile(context);
             
-            // PerformanceMonitor.stop();
-            SharedAnalysisLogger.info(`AI analysis completed for step ${step} (confidence: ${aiResult.overallConfidence})`, {
+            const perfTime = PerformanceMonitor.end('ai_personal_profile_analysis');
+            SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
               hasPassionAnalysis: !!aiResult.data.passions,
               passionQuotesFound: aiResult.metadata?.passionAnalysis?.evidenceQuotes?.length || 0,
@@ -1342,17 +1340,16 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const { ImprovedObjectivesService } = await import('../services/improvedObjectivesService');
-              const improvedAnalysis = await ImprovedObjectivesService.generateImprovedObjectives(
-                transcript[0].rawText,
-                {
+              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
+                transcript: transcript[0].rawText,
+                personalProfile: {
                   personality: data.personality,
                   passions: data.passions,
                   techComfortLevel: data.techComfortLevel,
                   freeTimeActivities: data.freeTimeActivities,
                   currentReading: data.currentReading
                 },
-                {
+                businessCore: {
                   website: data.website,
                   industryType: data.industryType,
                   businessDescription: data.businessDescription,
@@ -1361,19 +1358,17 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   coreCompanyValues: data.coreCompanyValues,
                   currentSoftwareTools: data.currentSoftwareTools
                 },
-                {
+                operationalInsights: {
                   currentChallenges: data.currentChallenges,
                   goals12Months: data.goals12Months,
                   timeAllocation: data.timeAllocationData
-                },
-                undefined,
-                meetingId
-              );
+                }
+              });
               
-              // const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
+              const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
               
               // Save enhanced objectives
-              if (improvedAnalysis?.objectives && improvedAnalysis.objectives.length > 0) {
+              if (improvedAnalysis.success && improvedAnalysis.objectives.length > 0) {
                 const updatedConfidenceScores = {
                   ...(data.aiConfidenceScores || {}),
                   enhancedObjectives: improvedAnalysis.objectives,
@@ -1392,9 +1387,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
                 
                 // Return the enhanced objectives
-                const simplifiedObjectives = improvedAnalysis.objectives.map((obj: any) => obj.objective);
-                const enhancedTasks = improvedAnalysis.objectives.flatMap((obj: any) => 
-                  obj.dependencies?.map((dep: string) => ({
+                const simplifiedObjectives = improvedAnalysis.objectives.map(obj => obj.objective);
+                const enhancedTasks = improvedAnalysis.objectives.flatMap(obj => 
+                  obj.dependencies?.map(dep => ({
                     title: dep,
                     description: `Supporting task for: ${obj.objective}`,
                     priority: obj.priority || 'medium',
@@ -1529,8 +1524,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
           SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
             meetingId, 
             hasGoals: !!result.goals12Months,
-            transcriptGoalsCount: Array.isArray(result.goals12Months) ? result.goals12Months.length : 0,
-            industryGoalsCount: 0,
+            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
+            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
             hasTeamStructure: !!result.teamStructure,
             hasBusyImpact: !!result.busyImpact
           });
@@ -1667,90 +1662,12 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       keyTasks: analysisResults.phase2.keyTasks,
     };
 
-    // Build detailed AI confidence scores for step data endpoint
-    const aiConfidenceScores = {
-      autoAnalyzed: true,
-      analysisTimestamp: analysisResults.analysisTimestamp,
-      confidence: analysisResults.overallConfidence,
-      
-      // Personal Profile (Step 1) analysis metadata
-      passionAnalysis: analysisResults.phase1.evidence?.passions ? {
-        confidence: analysisResults.phase1.confidence || 0.8,
-        evidence: analysisResults.phase1.evidence.passions,
-        source: 'Comprehensive Transcript Analysis'
-      } : undefined,
-      
-      personalityAnalysis: analysisResults.phase1.evidence?.personality ? {
-        confidence: analysisResults.phase1.confidence || 0.8,
-        evidence: analysisResults.phase1.evidence.personality,
-        source: 'Comprehensive Transcript Analysis'  
-      } : undefined,
-      
-      techComfortAnalysis: analysisResults.phase1.evidence?.techComfortLevel ? {
-        confidence: analysisResults.phase1.confidence || 0.8,
-        evidence: analysisResults.phase1.evidence.techComfortLevel,
-        source: 'Comprehensive Transcript Analysis'
-      } : undefined,
-      
-      freeTimeAnalysis: analysisResults.phase1.evidence?.freeTimeActivities ? {
-        confidence: analysisResults.phase1.confidence || 0.8,
-        evidence: analysisResults.phase1.evidence.freeTimeActivities,
-        source: 'Comprehensive Transcript Analysis'
-      } : undefined,
-      
-      currentReadingAnalysis: analysisResults.phase1.evidence?.currentReading ? {
-        confidence: analysisResults.phase1.confidence || 0.8,
-        evidence: analysisResults.phase1.evidence.currentReading,
-        source: 'Comprehensive Transcript Analysis'
-      } : undefined,
-
-      // Business Core (Step 2) analysis metadata
-      businessDescriptionAnalysis: analysisResults.phase2.evidence?.businessDescription ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.businessDescription,
-        source: 'Comprehensive Analysis'
-      } : undefined,
-      
-      primaryClientTypesAnalysis: analysisResults.phase2.evidence?.primaryClientTypes ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.primaryClientTypes,
-        source: 'Comprehensive Analysis'
-      } : undefined,
-      
-      coreCompanyValuesAnalysis: analysisResults.phase2.evidence?.coreCompanyValues ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.coreCompanyValues,
-        source: 'Comprehensive Analysis'
-      } : undefined,
-
-      // Operational Insights (Step 3) analysis metadata
-      currentChallengesAnalysis: analysisResults.phase2.evidence?.currentChallenges ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.currentChallenges,
-        source: 'Comprehensive Analysis'
-      } : undefined,
-      
-      goals12MonthsAnalysis: analysisResults.phase2.evidence?.goals12Months ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.goals12Months,
-        source: 'Comprehensive Analysis'
-      } : undefined,
-      
-      // Role Objectives (Step 4) analysis metadata
-      coreObjectivesAnalysis: analysisResults.phase2.evidence?.coreObjectives ? {
-        confidence: analysisResults.phase2.confidence || 0.8,
-        evidence: analysisResults.phase2.evidence.coreObjectives,
-        source: 'Comprehensive Analysis'
-      } : undefined
-    };
-
     // Combine all data for saving
     const allData = {
       ...phase1Data,
       ...phase2Data,
       confidence: analysisResults.overallConfidence,
       lastUpdated: new Date(),
-      aiConfidenceScores: aiConfidenceScores,
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,
         phase2Confidence: analysisResults.phase2.confidence,

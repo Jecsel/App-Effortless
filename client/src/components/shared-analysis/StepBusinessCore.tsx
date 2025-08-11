@@ -115,62 +115,71 @@ export function StepBusinessCore({
     },
   });
 
-  // Use React Query to fetch step data (auto-refetches when cache is invalidated)
-  const { data: stepDataResponse } = useQuery({
-    queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`],
-    queryFn: () => apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' }),
-    enabled: !!shareToken,
-    staleTime: 0, // Always refetch when cache is invalidated
-  });
-
-  // Update form when step data changes
+  // Fetch step data and metadata on mount
   useEffect(() => {
-    if (stepDataResponse) {
-      log.debug('Step 2 data updated from React Query:', stepDataResponse);
-      
-      // Store AI analysis metadata for tooltip display
-      if (stepDataResponse.metadata) {
-        setAiAnalysisMetadata(stepDataResponse.metadata);
-        log.debug('Set AI analysis metadata', stepDataResponse.metadata);
+    const fetchStepData = async () => {
+      try {
+        // Force invalidate any cached data for this step first
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] 
+        });
+        
+        // Add cache-busting parameter to force fresh data
+        const cacheBuster = Date.now();
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data?t=${cacheBuster}`, {
+          method: 'GET'
+        });
+        
+        log.debug('Step 2 data response received', response);
+        
+        // Store AI analysis metadata for tooltip display
+        if (response.metadata) {
+          setAiAnalysisMetadata(response.metadata);
+          log.debug('Set AI analysis metadata', response.metadata);
+        }
+        
+        if (response.stepData) {
+          const stepData = response.stepData;
+          
+          // Set business information explicitly
+          if (stepData.website) {
+            form.setValue('website', stepData.website);
+            log.debug('Set website from step data', { website: stepData.website });
+          }
+          if (stepData.industryType) {
+            form.setValue('industryType', stepData.industryType);
+            log.debug('Set industryType from step data', { industryType: stepData.industryType });
+          }
+          if (stepData.businessDescription) {
+            form.setValue('businessDescription', stepData.businessDescription);
+            log.debug('Set businessDescription from step data', { businessDescription: stepData.businessDescription });
+          }
+          if (stepData.businessRunningLength) {
+            form.setValue('businessRunningLength', stepData.businessRunningLength);
+            log.debug('Set businessRunningLength from step data', { businessRunningLength: stepData.businessRunningLength });
+          }
+          
+          // Set array fields
+          if (stepData.primaryClientTypes) {
+            setPrimaryClientTypes(stepData.primaryClientTypes);
+            form.setValue('primaryClientTypes', stepData.primaryClientTypes);
+          }
+          if (stepData.coreCompanyValues) {
+            setCoreCompanyValues(stepData.coreCompanyValues);
+            form.setValue('coreCompanyValues', stepData.coreCompanyValues);
+          }
+          if (stepData.currentSoftwareTools) {
+            setCurrentSoftwareTools(stepData.currentSoftwareTools);
+            form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
+          }
+        }
+      } catch (error) {
+        console.log('No existing step 2 data found:', error);
       }
-        
-      if (stepDataResponse.stepData) {
-        const stepData = stepDataResponse.stepData;
-        
-        // Set business information explicitly
-        if (stepData.website) {
-          form.setValue('website', stepData.website);
-          log.debug('Set website from step data', { website: stepData.website });
-        }
-        if (stepData.industryType) {
-          form.setValue('industryType', stepData.industryType);
-          log.debug('Set industryType from step data', { industryType: stepData.industryType });
-        }
-        if (stepData.businessDescription) {
-          form.setValue('businessDescription', stepData.businessDescription);
-          log.debug('Set businessDescription from step data', { businessDescription: stepData.businessDescription });
-        }
-        if (stepData.businessRunningLength) {
-          form.setValue('businessRunningLength', stepData.businessRunningLength);
-          log.debug('Set businessRunningLength from step data', { businessRunningLength: stepData.businessRunningLength });
-        }
-        
-        // Set array fields
-        if (stepData.primaryClientTypes) {
-          setPrimaryClientTypes(stepData.primaryClientTypes);
-          form.setValue('primaryClientTypes', stepData.primaryClientTypes);
-        }
-        if (stepData.coreCompanyValues) {
-          setCoreCompanyValues(stepData.coreCompanyValues);
-          form.setValue('coreCompanyValues', stepData.coreCompanyValues);
-        }
-        if (stepData.currentSoftwareTools) {
-          setCurrentSoftwareTools(stepData.currentSoftwareTools);
-          form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
-        }
-      }
-    }
-  }, [stepDataResponse, form]);
+    };
+
+    fetchStepData();
+  }, [shareToken, form]);
 
   // Also handle initialData when it becomes available
   useEffect(() => {

@@ -6,7 +6,6 @@ import KeyInsights from "@/components/key-insights";
 import ZoomAccountsTable from "@/components/zoom-accounts-table";
 import LoadingOverlay from "@/components/loading-overlay";
 import { useAuth } from "@/hooks/use-auth";
-import { getCacheSettings } from "@/lib/queryClient";
 import type { Meeting, Analysis } from "@shared/schema";
 
 interface DashboardData {
@@ -28,7 +27,6 @@ export default function Dashboard() {
   const { data: dashboardData, isLoading, error } = useQuery<DashboardData>({
     queryKey: ['/api/dashboard', user?.id], // Use authenticated user's ID
     enabled: !!user?.id, // Only fetch when user is available
-    ...getCacheSettings('dynamic'), // Dashboard data updates occasionally
   });
 
   console.log('Dashboard query state:', { isLoading, error, hasData: !!dashboardData, enabled: !!user?.id });

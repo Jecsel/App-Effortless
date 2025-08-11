@@ -4,12 +4,10 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { getNavigationItems } from "@/config/navigation";
-import { useQueryPrefetch } from "@/hooks/use-query-prefetch";
 
 export default function Header() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const { prefetchMeetings, prefetchDashboard, prefetchAnalytics, prefetchContacts } = useQueryPrefetch();
   
   // Get navigation items based on user role
   const navigationItems = user ? getNavigationItems(user.role) : [];
@@ -19,25 +17,6 @@ export default function Header() {
     if (path === "/" && location === "/") return true;
     if (path !== "/" && location.startsWith(path)) return true;
     return false;
-  };
-
-  // Prefetch data when hovering over navigation links
-  const handleNavHover = (path: string) => {
-    switch(path) {
-      case '/':
-      case '/dashboard':
-        prefetchDashboard();
-        break;
-      case '/meetings':
-        prefetchMeetings();
-        break;
-      case '/analytics':
-        prefetchAnalytics();
-        break;
-      case '/customers':
-        prefetchContacts();
-        break;
-    }
   };
 
   return (
@@ -57,7 +36,6 @@ export default function Header() {
                   key={item.path}
                   href={item.path} 
                   className={`${isActive(item.path) || (item.path === '/' && isActive('/dashboard')) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}
-                  onMouseEnter={() => handleNavHover(item.path)}
                 >
                   {item.label}
                 </Link>

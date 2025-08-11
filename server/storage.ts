@@ -20,7 +20,7 @@ import {
   type InsertUploadedTranscript
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -35,7 +35,7 @@ export interface IStorage {
   deleteZoomCredentials(userId: number): Promise<void>;
 
   // Meeting methods
-  getMeetings(userId: number, userRole?: string, options?: { page?: number, limit?: number }): Promise<{ meetings: Meeting[], total: number, page: number, totalPages: number }>;
+  getMeetings(userId: number, userRole?: string): Promise<Meeting[]>;
   getMeetingById(id: number): Promise<Meeting | undefined>;
   getMeetingByZoomId(zoomMeetingId: string): Promise<Meeting | undefined>;
   getMeetingByTranscriptId(transcriptId: number): Promise<Meeting | undefined>;
@@ -115,56 +115,25 @@ export class DatabaseStorage implements IStorage {
       .where(eq(zoomCredentials.userId, userId));
   }
 
-  async getMeetings(userId: number, userRole?: string, options?: { page?: number, limit?: number }): Promise<{ meetings: Meeting[], total: number, page: number, totalPages: number }> {
-    const page = options?.page || 1;
-    const limit = options?.limit || 30; // Default 30 meetings per page
-    const offset = (page - 1) * limit;
-    
-    // Get total count first
-    let totalCount: number;
-    if (userRole === 'manager') {
-      const countResult = await db.select({ count: sql<number>`count(*)` })
-        .from(meetings);
-      totalCount = Number(countResult[0].count);
-    } else {
-      const countResult = await db.select({ count: sql<number>`count(*)` })
-        .from(meetings)
-        .where(eq(meetings.userId, userId));
-      totalCount = Number(countResult[0].count);
-    }
-    
-    // If user is a manager, return all meetings across all users with pagination
+  async getMeetings(userId: number, userRole?: string): Promise<Meeting[]> {
+    // If user is a manager, return all meetings across all users
     if (userRole === 'manager') {
       const allMeetings = await db
         .select()
         .from(meetings)
-        .orderBy(desc(meetings.startTime))
-        .limit(limit)
-        .offset(offset);
+        .orderBy(desc(meetings.startTime));
       
-      return {
-        meetings: allMeetings,
-        total: totalCount,
-        page,
-        totalPages: Math.ceil(totalCount / limit)
-      };
+      return allMeetings;
     }
     
-    // Return meetings for specific user with pagination
+    // Return meetings for specific user (user 3 has all the real TradieVA data)
     const userMeetings = await db
       .select()
       .from(meetings)
       .where(eq(meetings.userId, userId))
-      .orderBy(desc(meetings.startTime))
-      .limit(limit)
-      .offset(offset);
+      .orderBy(desc(meetings.startTime));
     
-    return {
-      meetings: userMeetings,
-      total: totalCount,
-      page,
-      totalPages: Math.ceil(totalCount / limit)
-    };
+    return userMeetings;
   }
 
   async getMeetingById(id: number): Promise<Meeting | undefined> {
@@ -187,7 +156,7 @@ export class DatabaseStorage implements IStorage {
     if (insertMeeting.zoomMeetingId) {
       const [meeting] = await db
         .insert(meetings)
-        .values([insertMeeting])
+        .values(insertMeeting)
         .onConflictDoUpdate({
           target: meetings.zoomMeetingId,
           set: {
@@ -205,7 +174,7 @@ export class DatabaseStorage implements IStorage {
     // For manual meetings, just insert without conflict resolution
     const [meeting] = await db
       .insert(meetings)
-      .values([insertMeeting])
+      .values(insertMeeting)
       .returning();
     return meeting;
   }
@@ -227,7 +196,7 @@ export class DatabaseStorage implements IStorage {
   async createTranscript(insertTranscript: InsertTranscript): Promise<Transcript> {
     const [transcript] = await db
       .insert(transcripts)
-      .values([insertTranscript])
+      .values(insertTranscript)
       .returning();
     return transcript;
   }
@@ -245,7 +214,7 @@ export class DatabaseStorage implements IStorage {
   async createAnalysis(insertAnalysis: InsertAnalysis): Promise<Analysis> {
     const [analysis] = await db
       .insert(analyses)
-      .values([insertAnalysis])
+      .values(insertAnalysis)
       .returning();
     return analysis;
   }
@@ -262,7 +231,7 @@ export class DatabaseStorage implements IStorage {
   async createSalesAnalysis(analysis: any): Promise<any> {
     const [created] = await db
       .insert(salesAnalyses)
-      .values([analysis])
+      .values(analysis)
       .returning();
     return created;
   }

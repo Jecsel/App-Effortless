@@ -156,28 +156,13 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
       });
       
-      // Also invalidate specific step data queries
-      for (let step = 1; step <= 4; step++) {
-        queryClient.invalidateQueries({ 
-          queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${step}/data` : `/api/shared-workflow/meeting/${meetingId}/step/${step}/data`] 
-        });
-      }
-      
       toast({
-        title: "Comprehensive Analysis Complete", 
+        title: "Comprehensive Analysis Complete",
         description: "All form fields have been analyzed and populated with AI insights"
       });
       
-      // Refresh workflow state and refetch all step data after delay
-      setTimeout(() => {
-        refetchState();
-        // Force refetch of all step data
-        for (let step = 1; step <= 4; step++) {
-          queryClient.refetchQueries({ 
-            queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${step}/data` : `/api/shared-workflow/meeting/${meetingId}/step/${step}/data`] 
-          });
-        }
-      }, 1000);
+      // Refresh workflow state after delay to ensure all fields are updated
+      setTimeout(() => refetchState(), 1000);
     },
     onError: (error: any) => {
       toast({

@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,7 +12,7 @@ import { Loader2, Sparkles, CheckCircle, Database, Shield } from 'lucide-react';
 import { personalProfileSchema, PersonalProfile } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
-import { apiRequest, queryClient } from '@/lib/queryClient';
+import { apiRequest } from '@/lib/queryClient';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -58,7 +57,6 @@ interface PrefilledMetadata {
   analysisTimestamp?: string;
   confidence?: number;
   passionAnalysis?: {
-    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -69,7 +67,6 @@ interface PrefilledMetadata {
     summary: string;
   };
   personalityAnalysis?: {
-    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -80,7 +77,6 @@ interface PrefilledMetadata {
     summary: string;
   };
   techComfortAnalysis?: {
-    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -91,7 +87,6 @@ interface PrefilledMetadata {
     summary: string;
   };
   currentReadingAnalysis?: {
-    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -102,7 +97,6 @@ interface PrefilledMetadata {
     summary: string;
   };
   freeTimeAnalysis?: {
-    confidence: number;
     sourceQuotes: Array<{
       quote: string;
       speaker: string;
@@ -125,7 +119,6 @@ export function StepPersonalProfile({
 }: StepPersonalProfileProps) {
   const [hasAiAnalyzed, setHasAiAnalyzed] = useState(false);
   const [prefilledMetadata, setPrefilledMetadata] = useState<PrefilledMetadata>({});
-  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>({});
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
@@ -142,60 +135,65 @@ export function StepPersonalProfile({
     },
   });
 
-  // Use React Query to fetch step data (auto-refetches when cache is invalidated)
-  const { data: stepDataResponse } = useQuery({
-    queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`],
-    queryFn: () => apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
-    enabled: !!shareToken,
-    staleTime: 0, // Always refetch when cache is invalidated
-  });
-
-  // Update form when step data changes
+  // Fetch step data and metadata on mount
   useEffect(() => {
-    if (stepDataResponse?.stepData) {
-      const stepData = stepDataResponse.stepData;
-      console.log('📋 Step 1 data updated from React Query:', stepData);
-      
-      // Set contact information explicitly
-      if (stepData.fullName) {
-        form.setValue('fullName', stepData.fullName);
-        console.log('✅ Set fullName:', stepData.fullName);
+    const fetchStepData = async () => {
+      try {
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        
+        console.log('📋 Step 1 data response:', response);
+        
+        if (response.stepData) {
+          // Update form with ALL step data including contact information
+          const stepData = response.stepData;
+          
+          // Set contact information explicitly
+          if (stepData.fullName) {
+            form.setValue('fullName', stepData.fullName);
+            console.log('✅ Set fullName:', stepData.fullName);
+          }
+          if (stepData.email) {
+            form.setValue('email', stepData.email);
+            console.log('✅ Set email:', stepData.email);
+          }
+          if (stepData.mobile) {
+            form.setValue('mobile', stepData.mobile);
+            console.log('✅ Set mobile:', stepData.mobile);
+          }
+          if (stepData.birthday) {
+            form.setValue('birthday', stepData.birthday);
+          }
+          
+          // Set AI-analyzed fields
+          if (stepData.passions) {
+            form.setValue('passions', stepData.passions);
+          }
+          if (stepData.personality) {
+            form.setValue('personality', stepData.personality);
+          }
+          if (stepData.techComfortLevel) {
+            form.setValue('techComfortLevel', stepData.techComfortLevel);
+          }
+          if (stepData.freeTimeActivities) {
+            form.setValue('freeTimeActivities', stepData.freeTimeActivities);
+          }
+          if (stepData.currentReading) {
+            form.setValue('currentReading', stepData.currentReading);
+          }
+        }
+        
+        if (response.metadata) {
+          setPrefilledMetadata(response.metadata);
+        }
+      } catch (error) {
+        console.log('No existing step data found:', error);
       }
-      if (stepData.email) {
-        form.setValue('email', stepData.email);
-        console.log('✅ Set email:', stepData.email);
-      }
-      if (stepData.mobile) {
-        form.setValue('mobile', stepData.mobile);
-        console.log('✅ Set mobile:', stepData.mobile);
-      }
-      if (stepData.birthday) {
-        form.setValue('birthday', stepData.birthday);
-      }
-      
-      // Set AI-analyzed fields
-      if (stepData.passions) {
-        form.setValue('passions', stepData.passions);
-      }
-      if (stepData.personality) {
-        form.setValue('personality', stepData.personality);
-      }
-      if (stepData.techComfortLevel) {
-        form.setValue('techComfortLevel', stepData.techComfortLevel);
-      }
-      if (stepData.freeTimeActivities) {
-        form.setValue('freeTimeActivities', stepData.freeTimeActivities);
-      }
-      if (stepData.currentReading) {
-        form.setValue('currentReading', stepData.currentReading);
-      }
-    }
-    
-    if (stepDataResponse?.metadata) {
-      setPrefilledMetadata(stepDataResponse.metadata);
-      setAiAnalysisMetadata(stepDataResponse.metadata);
-    }
-  }, [stepDataResponse, form]);
+    };
+
+    fetchStepData();
+  }, [shareToken, form]);
 
   // Watch for form changes and auto-save
   const watchedData = form.watch();
@@ -262,14 +260,9 @@ export function StepPersonalProfile({
     }
   }, [initialData, form]);
 
-  // Handle AI analysis and cache invalidation
-  const handleAiAnalyze = async () => {
+  const handleAiAnalyze = () => {
     if (onAiAnalyze) {
-      await onAiAnalyze();
-      // Invalidate the cache after AI analysis to refresh the data
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
-      }, 2000);
+      onAiAnalyze();
     }
   };
 
@@ -415,11 +408,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Passions & Interests</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('passions')?.length || 0) > 5 || !!aiAnalysisMetadata?.passionAnalysis}
-                            confidence={aiAnalysisMetadata?.passionAnalysis?.confidence || prefilledMetadata.passionAnalysis?.confidence || prefilledMetadata.confidence || 85}
-                            evidence={aiAnalysisMetadata?.passionAnalysis?.sourceQuotes || prefilledMetadata.passionAnalysis?.sourceQuotes}
+                            hasAnalysis={(form.watch('passions')?.length || 0) > 5}
+                            confidence={prefilledMetadata.confidence || 85}
+                            evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
-                            summary={aiAnalysisMetadata?.passionAnalysis?.summary || prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            summary={prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
                           />
                         </div>
                         <FormControl>
@@ -443,11 +436,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Personality & Communication Style</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('personality')?.length || 0) > 5 || !!aiAnalysisMetadata?.personalityAnalysis}
-                            confidence={aiAnalysisMetadata?.personalityAnalysis?.confidence || prefilledMetadata.personalityAnalysis?.confidence || prefilledMetadata.confidence || 88}
-                            evidence={aiAnalysisMetadata?.personalityAnalysis?.sourceQuotes || prefilledMetadata.personalityAnalysis?.sourceQuotes}
+                            hasAnalysis={(form.watch('personality')?.length || 0) > 5}
+                            confidence={prefilledMetadata.confidence || 88}
+                            evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
-                            summary={aiAnalysisMetadata?.personalityAnalysis?.summary || prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
                           />
                         </div>
                         <FormControl>
@@ -471,11 +464,11 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Technology Comfort Level</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={!!form.watch('techComfortLevel') || !!aiAnalysisMetadata?.techComfortAnalysis}
-                              confidence={aiAnalysisMetadata?.techComfortAnalysis?.confidence || prefilledMetadata.techComfortAnalysis?.confidence || prefilledMetadata.confidence || 82}
-                              evidence={aiAnalysisMetadata?.techComfortAnalysis?.sourceQuotes || prefilledMetadata.techComfortAnalysis?.sourceQuotes}
+                              hasAnalysis={!!form.watch('techComfortLevel')}
+                              confidence={prefilledMetadata.confidence || 82}
+                              evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
-                              summary={aiAnalysisMetadata?.techComfortAnalysis?.summary || prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
                             />
                           </div>
                           <Select onValueChange={field.onChange} value={field.value || ''}>
@@ -504,11 +497,11 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Current Reading/Learning</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={(form.watch('currentReading')?.length || 0) > 3 || !!aiAnalysisMetadata?.currentReadingAnalysis}
-                              confidence={aiAnalysisMetadata?.currentReadingAnalysis?.confidence || prefilledMetadata.currentReadingAnalysis?.confidence || prefilledMetadata.confidence || 80}
-                              evidence={aiAnalysisMetadata?.currentReadingAnalysis?.sourceQuotes || prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
+                              hasAnalysis={(form.watch('currentReading')?.length || 0) > 3}
+                              confidence={prefilledMetadata.confidence || 80}
+                              evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
-                              summary={aiAnalysisMetadata?.currentReadingAnalysis?.summary || prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              summary={prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
                             />
                           </div>
                           <FormControl>
@@ -528,11 +521,11 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('freeTimeActivities')?.length || 0) > 5 || !!aiAnalysisMetadata?.freeTimeAnalysis}
-                            confidence={aiAnalysisMetadata?.freeTimeAnalysis?.confidence || prefilledMetadata.freeTimeAnalysis?.confidence || prefilledMetadata.confidence || 75}
-                            evidence={aiAnalysisMetadata?.freeTimeAnalysis?.sourceQuotes || prefilledMetadata.freeTimeAnalysis?.sourceQuotes}
+                            hasAnalysis={(form.watch('freeTimeActivities')?.length || 0) > 5}
+                            confidence={45}
+                            evidence={[]}
                             analysisType="freeTime"
-                            summary={aiAnalysisMetadata?.freeTimeAnalysis?.summary || prefilledMetadata.freeTimeAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            summary="No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."
                           />
                         </div>
                         <FormControl>
