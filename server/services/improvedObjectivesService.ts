@@ -272,27 +272,41 @@ ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
 ${transcript.substring(0, 2000)}...
 
 ## Task
-Generate 2-3 additional SMART objectives that:
-1. Address gaps not covered by challenge-based objectives
-2. Leverage the specific industry and business context
-3. Consider the user's tech comfort level
-4. Can realistically be achieved by a virtual assistant
-5. Will have measurable business impact
+Generate 2-3 comprehensive role objectives organized by Key Priorities/Outcomes. Focus on the main responsibilities and expected results of the outsourced role, commonly including:
+
+### Key Priorities/Outcomes Framework:
+1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes
+2. **Bookkeeping**: Matching invoices to jobs, generating invoices, ensuring timely payments
+3. **Operations/Compliance**: Organizing documents, scheduling jobs, maintaining compliance records
+4. **Systems/Processes**: Documenting and updating SOPs for all tasks
+
+### Success Measurement Examples:
+- Clients not asking for job status updates and no delays in responses
+- Accurate job costing and reporting
+- Passing random audits on job requirement checklists
+
+## Requirements:
+- Address gaps not covered by challenge-based objectives
+- Leverage the specific industry and business context
+- Consider the user's tech comfort level
+- Can realistically be achieved by a virtual assistant
+- Will have measurable business impact
+- Maximum of 3 objectives with clear success metrics
 
 ## Required Format
 Return ONLY a JSON array with this structure:
 [
   {
-    "objective": "Clear, action-oriented objective statement",
-    "metric": "Specific measurable outcome (e.g., '90% reduction in X' or '100% compliance with Y')",
+    "objective": "Clear, action-oriented objective statement focused on one of the 4 key priorities",
+    "metric": "Specific measurable outcome that defines success (e.g., 'Clients stop asking for status updates within 30 days' or '100% accurate job costing with zero reporting errors')",
     "timebound": "Within X days",
     "dependencies": ["Specific requirement 1", "Specific requirement 2"],
     "priority": "high|medium|low",
-    "category": "operational|technical|communication|growth|efficiency"
+    "category": "communication|bookkeeping|operational|systems"
   }
 ]
 
-Focus on practical, high-impact objectives that align with the business's current state and goals.`;
+Focus on practical, high-impact objectives that directly relate to the 4 key priorities and have clear, measurable success criteria.`;
   }
 
   private static parseAIResponse(content: string): EnhancedObjective[] {
