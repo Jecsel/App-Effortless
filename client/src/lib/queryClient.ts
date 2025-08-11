@@ -62,13 +62,26 @@ export const getQueryFn: <T>(options: {
     return await res.json();
   };
 
+// Optimized caching configuration
+const CACHE_TIMES = {
+  // Data that rarely changes - cache for 1 hour
+  static: 60 * 60 * 1000, // 1 hour
+  // Data that changes occasionally - cache for 5 minutes  
+  dynamic: 5 * 60 * 1000, // 5 minutes
+  // Real-time data - cache for 30 seconds
+  realtime: 30 * 1000, // 30 seconds
+};
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      // Default cache settings - data is fresh for 5 minutes
+      staleTime: CACHE_TIMES.dynamic,
+      // Keep data in cache for 10 minutes even if unused (gcTime in v5)
+      gcTime: 10 * 60 * 1000,
       retry: false,
     },
     mutations: {
@@ -76,3 +89,11 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Helper function to get cache settings based on data type
+export function getCacheSettings(type: 'static' | 'dynamic' | 'realtime') {
+  return {
+    staleTime: CACHE_TIMES[type],
+    gcTime: CACHE_TIMES[type] * 2, // Keep in cache for 2x the stale time
+  };
+}

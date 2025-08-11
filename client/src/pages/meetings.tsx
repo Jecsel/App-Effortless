@@ -1,16 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { VirtualizedMeetingsTable } from "@/components/virtualized-meetings-table";
 import LoadingOverlay from "@/components/loading-overlay";
 import { useAuth } from "@/hooks/use-auth";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getCacheSettings } from "@/lib/queryClient";
+import { useQueryPrefetch } from "@/hooks/use-query-prefetch";
 import type { Meeting } from "@shared/schema";
 
 export default function Meetings() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [limit] = useState(30); // 30 meetings per page
+  const { prefetchNextMeetingsPage } = useQueryPrefetch();
   
   const { data, isLoading, error } = useQuery<{
     meetings: Meeting[];
@@ -23,7 +26,15 @@ export default function Meetings() {
   }>({
     queryKey: ['/api/meetings', { page, limit }],
     enabled: !!user, // Only run query when user is authenticated
+    ...getCacheSettings('dynamic'), // Meetings data changes occasionally
   });
+
+  // Prefetch next page when current page loads
+  useEffect(() => {
+    if (data && page < data.pagination.totalPages) {
+      prefetchNextMeetingsPage(page, limit);
+    }
+  }, [data, page, limit, prefetchNextMeetingsPage]);
 
   const meetings = data?.meetings || [];
   const pagination = data?.pagination;

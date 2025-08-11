@@ -4,28 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import NotFound from "@/pages/not-found";
-import Dashboard from "@/pages/dashboard";
-import Meetings from "@/pages/meetings";
-import Analytics from "@/pages/analytics";
-import Setup from "@/pages/setup";
-import { AccountPage } from "@/pages/account";
-import LoginPage from "@/pages/login";
-import UnauthorizedPage from "@/pages/unauthorized";
-import Customers from "@/pages/customers";
-import AutoMatchPage from "@/pages/auto-match";
-import OpportunityMapping from "@/pages/opportunity-mapping";
-import SharedAnalysisPage from "@/pages/shared-analysis";
-import SyncManagement from "@/pages/sync-management";
-import SmartFormDemo from "@/pages/smart-form-demo";
-import PhaseTwoDemoPage from "@/pages/phase-two-demo";
-import PhaseThreeDemoPage from "@/pages/phase-three-demo";
-import { TradieVATestHub } from "@/pages/tradieva-test-hub";
-import OAuthTest from "@/pages/oauth-test";
-import { DebugPage } from "@/pages/DebugPage";
-import CacheManagement from "@/pages/cache-management";
-import MeetingDebugPage from "@/pages/meeting-debug";
-import EmailManagement from "@/pages/email-management";
+import { lazy, Suspense } from "react";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -33,6 +12,32 @@ import LoadingOverlay from "@/components/loading-overlay";
 import { SessionErrorHandler } from "@/components/session-error-handler";
 import { canAccessRoute } from "@/config/navigation";
 import { useLocation } from "wouter";
+
+// Eagerly loaded core pages
+import Dashboard from "@/pages/dashboard";
+import LoginPage from "@/pages/login";
+import UnauthorizedPage from "@/pages/unauthorized";
+import NotFound from "@/pages/not-found";
+
+// Lazy load all other pages for better performance
+const Meetings = lazy(() => import("@/pages/meetings"));
+const Analytics = lazy(() => import("@/pages/analytics"));
+const Setup = lazy(() => import("@/pages/setup"));
+const AccountPage = lazy(() => import("@/pages/account").then(m => ({ default: m.AccountPage })));
+const Customers = lazy(() => import("@/pages/customers"));
+const AutoMatchPage = lazy(() => import("@/pages/auto-match"));
+const OpportunityMapping = lazy(() => import("@/pages/opportunity-mapping"));
+const SharedAnalysisPage = lazy(() => import("@/pages/shared-analysis"));
+const SyncManagement = lazy(() => import("@/pages/sync-management"));
+const SmartFormDemo = lazy(() => import("@/pages/smart-form-demo"));
+const PhaseTwoDemoPage = lazy(() => import("@/pages/phase-two-demo"));
+const PhaseThreeDemoPage = lazy(() => import("@/pages/phase-three-demo"));
+const TradieVATestHub = lazy(() => import("@/pages/tradieva-test-hub").then(m => ({ default: m.TradieVATestHub })));
+const OAuthTest = lazy(() => import("@/pages/oauth-test"));
+const DebugPage = lazy(() => import("@/pages/DebugPage").then(m => ({ default: m.DebugPage })));
+const CacheManagement = lazy(() => import("@/pages/cache-management"));
+const MeetingDebugPage = lazy(() => import("@/pages/meeting-debug"));
+const EmailManagement = lazy(() => import("@/pages/email-management"));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -66,27 +71,107 @@ function ProtectedRouter() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/dashboard" component={Dashboard} />
-      <Route path="/meetings" component={Meetings} />
-      <Route path="/meetings/:id" component={Meetings} />
-      <Route path="/customers" component={Customers} />
-      <Route path="/analytics" component={Analytics} />
-      <Route path="/auto-match" component={AutoMatchPage} />
-      <Route path="/opportunity-mapping" component={OpportunityMapping} />
-      <Route path="/sync-management" component={SyncManagement} />
-      <Route path="/cache-management" component={CacheManagement} />
-      <Route path="/meeting-debug" component={MeetingDebugPage} />
-      <Route path="/smart-form-demo" component={SmartFormDemo} />
-      <Route path="/phase-two-demo" component={PhaseTwoDemoPage} />
-      <Route path="/phase-three-demo" component={PhaseThreeDemoPage} />
-      <Route path="/tradieva-test-hub" component={TradieVATestHub} />
-      <Route path="/oauth-test" component={OAuthTest} />
-      <Route path="/debug" component={DebugPage} />
-      <Route path="/shared-analysis/:meetingId">
-        {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
+      
+      {/* Lazy loaded routes wrapped in Suspense */}
+      <Route path="/meetings">
+        <Suspense fallback={<LoadingOverlay message="Loading meetings..." />}>
+          <Meetings />
+        </Suspense>
       </Route>
-      <Route path="/setup" component={Setup} />
-      <Route path="/account" component={AccountPage} />
-      <Route path="/email-management" component={EmailManagement} />
+      <Route path="/meetings/:id">
+        {(params) => (
+          <Suspense fallback={<LoadingOverlay message="Loading meetings..." />}>
+            <Meetings />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/customers">
+        <Suspense fallback={<LoadingOverlay message="Loading customers..." />}>
+          <Customers />
+        </Suspense>
+      </Route>
+      <Route path="/analytics">
+        <Suspense fallback={<LoadingOverlay message="Loading analytics..." />}>
+          <Analytics />
+        </Suspense>
+      </Route>
+      <Route path="/auto-match">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <AutoMatchPage />
+        </Suspense>
+      </Route>
+      <Route path="/opportunity-mapping">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <OpportunityMapping />
+        </Suspense>
+      </Route>
+      <Route path="/sync-management">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <SyncManagement />
+        </Suspense>
+      </Route>
+      <Route path="/cache-management">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <CacheManagement />
+        </Suspense>
+      </Route>
+      <Route path="/meeting-debug">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <MeetingDebugPage />
+        </Suspense>
+      </Route>
+      <Route path="/smart-form-demo">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <SmartFormDemo />
+        </Suspense>
+      </Route>
+      <Route path="/phase-two-demo">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <PhaseTwoDemoPage />
+        </Suspense>
+      </Route>
+      <Route path="/phase-three-demo">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <PhaseThreeDemoPage />
+        </Suspense>
+      </Route>
+      <Route path="/tradieva-test-hub">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <TradieVATestHub />
+        </Suspense>
+      </Route>
+      <Route path="/oauth-test">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <OAuthTest />
+        </Suspense>
+      </Route>
+      <Route path="/debug">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <DebugPage />
+        </Suspense>
+      </Route>
+      <Route path="/shared-analysis/:meetingId">
+        {(params) => (
+          <Suspense fallback={<LoadingOverlay message="Loading analysis..." />}>
+            <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />
+          </Suspense>
+        )}
+      </Route>
+      <Route path="/setup">
+        <Suspense fallback={<LoadingOverlay message="Loading setup..." />}>
+          <Setup />
+        </Suspense>
+      </Route>
+      <Route path="/account">
+        <Suspense fallback={<LoadingOverlay message="Loading account..." />}>
+          <AccountPage />
+        </Suspense>
+      </Route>
+      <Route path="/email-management">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <EmailManagement />
+        </Suspense>
+      </Route>
       <Route path="/login">
         {/* Redirect logged-in users away from login page */}
         <Dashboard />

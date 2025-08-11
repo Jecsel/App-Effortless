@@ -3,6 +3,7 @@ import CallAnalytics from "@/components/call-analytics";
 import KeyInsights from "@/components/key-insights";
 import LoadingOverlay from "@/components/loading-overlay";
 import { useAuth } from "@/hooks/use-auth";
+import { getCacheSettings } from "@/lib/queryClient";
 import type { Analysis } from "@shared/schema";
 
 interface AnalyticsData {
@@ -15,6 +16,7 @@ export default function Analytics() {
   const { data: dashboardData, isLoading, error } = useQuery<AnalyticsData>({
     queryKey: ['/api/dashboard', user?.id], // Use authenticated user's ID
     enabled: !!user?.id, // Only fetch when user is available
+    ...getCacheSettings('dynamic'), // Analytics data updates occasionally
   });
 
   if (isLoading) {
