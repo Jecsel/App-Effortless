@@ -676,7 +676,6 @@ export function StepOperationalInsights({
                 summary={aiMetadata?.goals12MonthsAnalysis?.evidenceQuotes?.[0] || 
                   'AI-analyzed from meeting discussion'}
                 analysisType="operational"
-                fieldAnalysis={aiMetadata?.goals12MonthsAnalysis}
               />
             </div>
             <CardDescription>
@@ -924,13 +923,13 @@ export function StepOperationalInsights({
           aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
             quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
               ? (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes)
-              : (localAiSuggestions?.busyImpact?.quoteResponseTimes?.current || aiSuggestions?.busyImpact?.quoteResponseTimes?.current),
+              : ((localAiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || (aiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || ''),
             jobUpdateFrequency: typeof (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency) === 'string'
               ? (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency)
-              : (localAiSuggestions?.busyImpact?.jobUpdateFrequency?.current || aiSuggestions?.busyImpact?.jobUpdateFrequency?.current),
+              : ((localAiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || (aiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || ''),
             customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
               ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
-              : (localAiSuggestions?.busyImpact?.customerCommunication?.current || aiSuggestions?.busyImpact?.customerCommunication?.current),
+              : ((localAiSuggestions?.busyImpact?.customerCommunication as any)?.current || (aiSuggestions?.busyImpact?.customerCommunication as any)?.current || ''),
             confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
             evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
           } : undefined}

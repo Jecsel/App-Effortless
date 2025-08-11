@@ -47,12 +47,8 @@ export const productionUtils = {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     
-    // In development, use localhost:5000
-    if (!productionUtils.isProduction()) {
-      return `ws://localhost:5000${path}`;
-    }
-    
-    // In production, use the current domain
+    // Always use the current host for WebSocket connections
+    // This works for both development and production environments
     return `${protocol}//${host}${path}`;
   },
   
