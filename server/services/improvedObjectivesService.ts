@@ -56,6 +56,10 @@ export class ImprovedObjectivesService {
       );
 
       // Step 3: Generate AI objectives with full context
+      SharedAnalysisLogger.info('About to call generateAIObjectivesWithContext', { 
+        challengeObjectivesCount: challengeBasedObjectives.length 
+      });
+      
       const aiObjectives = await this.generateAIObjectivesWithContext(
         transcript,
         contextData,
@@ -63,12 +67,26 @@ export class ImprovedObjectivesService {
         salesAnalysisData
       );
 
+      SharedAnalysisLogger.info('AI objectives generation returned', { 
+        aiObjectivesCount: aiObjectives.length,
+        aiObjectivesPreview: aiObjectives.map(obj => ({ 
+          objective: obj.objective,
+          hasPriorityStructure: !!obj.priorityStructure 
+        }))
+      });
+
       // Step 4: Merge and deduplicate objectives
       const mergedObjectives = this.mergeAndDeduplicateObjectives(
         challengeBasedObjectives,
         aiObjectives,
         salesAnalysisData?.coreRoleObjectives || []
       );
+
+      SharedAnalysisLogger.info('After merging objectives', { 
+        challengeObjectivesCount: challengeBasedObjectives.length,
+        aiObjectivesCount: aiObjectives.length,
+        mergedObjectivesCount: mergedObjectives.length
+      });
 
       // Step 5: Format objectives for display
       const formattedObjectives = this.formatObjectivesForDisplay(mergedObjectives);
@@ -87,7 +105,9 @@ export class ImprovedObjectivesService {
         metadata: {
           contextSources: ['personalProfile', 'businessCore', 'operationalInsights', 'transcript'],
           challengesAddressed: operationalInsights?.currentChallenges?.length || 0,
-          deduplicationApplied: mergedObjectives.length !== formattedObjectives.length
+          deduplicationApplied: mergedObjectives.length !== formattedObjectives.length,
+          enhancedObjectives: aiObjectives, // AI-generated objectives with priorityStructure
+          rawObjectives: mergedObjectives    // Merged but unformatted objectives
         }
       };
     } catch (error) {
@@ -213,6 +233,12 @@ export class ImprovedObjectivesService {
     challengeObjectives: EnhancedObjective[],
     salesAnalysisData: any
   ): Promise<EnhancedObjective[]> {
+    SharedAnalysisLogger.info('Starting AI objectives generation', { 
+      transcriptLength: transcript?.length || 0,
+      hasContext: !!contextData,
+      challengeObjectivesCount: challengeObjectives?.length || 0
+    });
+
     const prompt = this.buildContextualPrompt(
       transcript,
       contextData,
@@ -220,7 +246,14 @@ export class ImprovedObjectivesService {
       salesAnalysisData
     );
 
+    SharedAnalysisLogger.info('Built contextual prompt', { 
+      promptLength: prompt.length,
+      promptPreview: prompt.substring(0, 300) + '...'
+    });
+
     try {
+      SharedAnalysisLogger.info('Calling Anthropic API for objectives generation');
+      
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
         max_tokens: 3000,
@@ -232,7 +265,19 @@ export class ImprovedObjectivesService {
       });
 
       const content = (response.content[0] as any)?.text || '';
-      return this.parseAIResponse(content);
+      
+      SharedAnalysisLogger.info('Received AI response', { 
+        contentLength: content.length,
+        hasContent: !!content
+      });
+      
+      const result = this.parseAIResponse(content);
+      
+      SharedAnalysisLogger.info('AI objectives generation completed', { 
+        objectivesGenerated: result.length
+      });
+      
+      return result;
     } catch (error) {
       SharedAnalysisLogger.error('AI objectives generation failed', error);
       return [];
@@ -320,18 +365,34 @@ Focus on practical, high-impact priorities that directly address the business ne
 
   private static parseAIResponse(content: string): EnhancedObjective[] {
     try {
+      SharedAnalysisLogger.info('AI Response received for parsing', { 
+        contentLength: content.length,
+        contentPreview: content.substring(0, 500) + '...'
+      });
+
       const jsonMatch = content.match(/\[[\s\S]*\]/);
       if (!jsonMatch) {
+        SharedAnalysisLogger.warn('No JSON array found in AI response', { content });
         return [];
       }
 
       const priorityStructures = JSON.parse(jsonMatch[0]);
+      SharedAnalysisLogger.info('Parsed priority structures', { 
+        count: priorityStructures.length,
+        structures: priorityStructures 
+      });
       
       // Convert new priority-based structure to enhanced objectives for backward compatibility
       const objectives: EnhancedObjective[] = [];
       
       for (const priority of priorityStructures) {
         const { keyPriority, coreResponsibilities, successMetrics } = priority;
+        
+        SharedAnalysisLogger.info('Creating objective with priorityStructure', {
+          keyPriority,
+          responsibilitiesCount: coreResponsibilities?.length || 0,
+          metricsCount: successMetrics?.length || 0
+        });
         
         // Create a structured objective for each priority
         objectives.push({
@@ -352,9 +413,14 @@ Focus on practical, high-impact priorities that directly address the business ne
         });
       }
       
+      SharedAnalysisLogger.info('Generated enhanced objectives', { 
+        objectivesCount: objectives.length,
+        hasPriorityStructures: objectives.every(obj => obj.priorityStructure)
+      });
+      
       return objectives;
     } catch (error) {
-      SharedAnalysisLogger.error('Failed to parse AI response', error);
+      SharedAnalysisLogger.error('Failed to parse AI response', { error, content });
       return [];
     }
   }
@@ -373,7 +439,8 @@ Focus on practical, high-impact priorities that directly address the business ne
       priority: 'high' as const,
       category: 'operational' as const,
       source: 'sales-analysis' as const,
-      confidence: 0.95
+      confidence: 0.95,
+      priorityStructure: obj.priorityStructure // Preserve priorityStructure if it exists
     }));
 
     // Combine all objectives
@@ -426,7 +493,9 @@ Focus on practical, high-impact priorities that directly address the business ne
         objective: this.cleanObjectiveText(obj.objective),
         metric: this.cleanMetricText(obj.metric),
         timebound: this.standardizeTimebound(obj.timebound),
-        dependencies: obj.dependencies?.map(dep => this.cleanDependencyText(dep)) || []
+        dependencies: obj.dependencies?.map(dep => this.cleanDependencyText(dep)) || [],
+        // Explicitly preserve priorityStructure to ensure it's not lost
+        priorityStructure: obj.priorityStructure
       }));
   }
 

@@ -10,7 +10,7 @@ import { WebsiteAnalysisService } from './websiteAnalysisService';
 import { SocialMediaDiscoveryService } from './socialMediaDiscoveryService';
 import { BusinessFieldsAnalysisService } from './businessFieldsAnalysisService';
 import { OperationalInsightsAnalysisService } from './operationalInsightsAnalysisService';
-import { improvedObjectivesService } from './improvedObjectivesService';
+import { ImprovedObjectivesService } from './improvedObjectivesService';
 import { storage } from '../storage';
 
 interface Phase1Results {
@@ -56,6 +56,8 @@ interface Phase2Results {
   // Role Objectives (uses all context)
   coreObjectives?: any[];
   keyTasks?: any[];
+  enhancedObjectives?: any[];
+  rawObjectives?: any[];
   
   // Metadata
   confidence: Record<string, number>;
@@ -412,40 +414,53 @@ export class UnifiedAnalysisOrchestrator {
     // Wait for business and operational analyses
     await Promise.all(phase2Promises);
 
-    // Role Objectives (uses ALL previous context)
-    if (transcriptAvailable) {
-      const fullContext = {
-        ...analysisContext,
-        businessDescription: phase2Results.businessDescription,
-        challenges: phase2Results.currentChallenges,
-        goals: phase2Results.goals12Months,
-        clientTypes: phase2Results.primaryClientTypes,
-        values: phase2Results.coreCompanyValues
-      };
+    // Role Objectives (uses ALL previous context) - Always run regardless of transcript availability
+    const fullContext = {
+      businessDescription: phase2Results.businessDescription,
+      challenges: phase2Results.currentChallenges,
+      goals: phase2Results.goals12Months,
+      clientTypes: phase2Results.primaryClientTypes,
+      values: phase2Results.coreCompanyValues
+    };
 
-      try {
-        // Use ImprovedObjectivesService for comprehensive analysis
-        const roleResult = await ImprovedObjectivesService.generateImprovedObjectives(
-          meetingId,
-          phase1Results,  // Personal profile
-          { ...phase1Results, ...phase2Results }, // Business core
-          phase2Results,  // Operational insights
-          undefined       // Sales analysis (optional)
-        );
-        
-        if (roleResult) {
-          if (roleResult.objectives) {
-            phase2Results.coreObjectives = roleResult.objectives;
-            phase2Results.confidence.coreObjectives = roleResult.confidence || 0;
-          }
-          if (roleResult.workHours) {
-            phase1Results.workHours = roleResult.workHours;
-            phase1Results.confidence.workHours = 0.8;
-          }
+    try {
+      // Use ImprovedObjectivesService for comprehensive analysis
+      // Use empty string if no transcript available
+      const roleResult = await ImprovedObjectivesService.generateImprovedObjectives(
+        transcriptText || '', // Transcript text (empty if not available)
+        phase1Results,  // Personal profile
+        { ...phase1Results, ...phase2Results }, // Business core
+        phase2Results,  // Operational insights
+        undefined,      // Sales analysis (optional)
+        meetingId       // Meeting ID (last parameter)
+      );
+      
+      if (roleResult) {
+        if (roleResult.objectives) {
+          phase2Results.coreObjectives = roleResult.objectives;
+          phase2Results.confidence.coreObjectives = roleResult.confidence || 0;
         }
-      } catch (err) {
-        SharedAnalysisLogger.error('Role objectives analysis failed', err);
+        // Include enhanced objectives metadata for comprehensive analysis
+        if (roleResult.metadata) {
+          SharedAnalysisLogger.info('Role result metadata found', {
+            hasEnhancedObjectives: !!roleResult.metadata.enhancedObjectives,
+            hasRawObjectives: !!roleResult.metadata.rawObjectives,
+            enhancedObjectivesCount: roleResult.metadata.enhancedObjectives?.length || 0,
+            rawObjectivesCount: roleResult.metadata.rawObjectives?.length || 0,
+            metadataKeys: Object.keys(roleResult.metadata)
+          });
+          phase2Results.enhancedObjectives = roleResult.metadata.enhancedObjectives;
+          phase2Results.rawObjectives = roleResult.metadata.rawObjectives;
+        } else {
+          SharedAnalysisLogger.warn('Role result metadata is missing', {
+            hasRoleResult: !!roleResult,
+            roleResultKeys: roleResult ? Object.keys(roleResult) : []
+          });
+        }
+        // Note: workHours is handled separately in Phase 1, not from role objectives
       }
+    } catch (err) {
+      SharedAnalysisLogger.error('Role objectives analysis failed', err);
     }
 
     SharedAnalysisLogger.info('Phase 2 analysis completed', { 

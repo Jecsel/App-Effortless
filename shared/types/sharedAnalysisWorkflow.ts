@@ -142,6 +142,13 @@ export const roleObjectivesSchema = z.object({
       dependencies: z.array(z.string()).optional(),
       priority: z.enum(['high', 'medium', 'low']).optional(),
       category: z.enum(['operational', 'technical', 'communication', 'growth', 'efficiency']).optional(),
+      source: z.enum(['transcript', 'sales-analysis', 'industry-template', 'ai-generated', 'combined']).optional(),
+      confidence: z.number().optional(),
+      priorityStructure: z.object({
+        keyPriority: z.string(),
+        coreResponsibilities: z.array(z.string()),
+        successMetrics: z.array(z.string()),
+      }).optional(),
     })
   ])).optional(),
   keyTasks: z.array(z.object({

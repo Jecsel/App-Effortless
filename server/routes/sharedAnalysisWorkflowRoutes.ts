@@ -1668,6 +1668,14 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       ...phase2Data,
       confidence: analysisResults.overallConfidence,
       lastUpdated: new Date(),
+      aiConfidenceScores: {
+        autoAnalyzed: true,
+        analysisTimestamp: analysisResults.analysisTimestamp,
+        confidence: analysisResults.overallConfidence,
+        enhancedObjectives: analysisResults.phase2.enhancedObjectives || [],
+        rawObjectives: analysisResults.phase2.rawObjectives || [],
+        source: 'Comprehensive AI Analysis'
+      },
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,
         phase2Confidence: analysisResults.phase2.confidence,
