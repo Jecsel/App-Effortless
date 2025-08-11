@@ -404,7 +404,7 @@ export function StepPersonalProfile({
                           <FormLabel>Passions & Interests</FormLabel>
                           <AIFieldIndicator
                             hasAnalysis={(form.watch('passions')?.length || 0) > 5}
-                            confidence={prefilledMetadata.confidence || 85}
+                            confidence={prefilledMetadata.passionAnalysis?.confidence || prefilledMetadata.confidence || 85}
                             evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
                             summary={prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -432,7 +432,7 @@ export function StepPersonalProfile({
                           <FormLabel>Personality & Communication Style</FormLabel>
                           <AIFieldIndicator
                             hasAnalysis={(form.watch('personality')?.length || 0) > 5}
-                            confidence={prefilledMetadata.confidence || 88}
+                            confidence={prefilledMetadata.personalityAnalysis?.confidence || prefilledMetadata.confidence || 88}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
                             summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -460,7 +460,7 @@ export function StepPersonalProfile({
                             <FormLabel>Technology Comfort Level</FormLabel>
                             <AIFieldIndicator
                               hasAnalysis={!!form.watch('techComfortLevel')}
-                              confidence={prefilledMetadata.confidence || 82}
+                              confidence={prefilledMetadata.techComfortAnalysis?.confidence || prefilledMetadata.confidence || 82}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
                               summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -493,7 +493,7 @@ export function StepPersonalProfile({
                             <FormLabel>Current Reading/Learning</FormLabel>
                             <AIFieldIndicator
                               hasAnalysis={(form.watch('currentReading')?.length || 0) > 3}
-                              confidence={prefilledMetadata.confidence || 80}
+                              confidence={prefilledMetadata.currentReadingAnalysis?.confidence || prefilledMetadata.confidence || 80}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -517,10 +517,10 @@ export function StepPersonalProfile({
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
                             hasAnalysis={(form.watch('freeTimeActivities')?.length || 0) > 5}
-                            confidence={45}
-                            evidence={[]}
+                            confidence={prefilledMetadata.freeTimeAnalysis?.confidence || prefilledMetadata.confidence || 75}
+                            evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes}
                             analysisType="freeTime"
-                            summary="No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."
+                            summary={prefilledMetadata.freeTimeAnalysis?.summary || 'AI-analyzed from meeting discussion'}
                           />
                         </div>
                         <FormControl>

@@ -1223,10 +1223,10 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               confidenceThreshold: 0.5
             };
 
-            const aiResult = await aiWorkflowAnalyzer.analyzePersonalProfile(context);
+            const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
             
-            const perfTime = PerformanceMonitor.end('ai_personal_profile_analysis');
-            SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
+            // PerformanceMonitor.stop();
+            SharedAnalysisLogger.info(`AI analysis completed for step ${step} (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
               hasPassionAnalysis: !!aiResult.data.passions,
               passionQuotesFound: aiResult.metadata?.passionAnalysis?.evidenceQuotes?.length || 0,
@@ -1340,16 +1340,17 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
-                transcript: transcript[0].rawText,
-                personalProfile: {
+              const { ImprovedObjectivesService } = await import('../services/improvedObjectivesService');
+              const improvedAnalysis = await ImprovedObjectivesService.generateImprovedObjectives(
+                transcript[0].rawText,
+                {
                   personality: data.personality,
                   passions: data.passions,
                   techComfortLevel: data.techComfortLevel,
                   freeTimeActivities: data.freeTimeActivities,
                   currentReading: data.currentReading
                 },
-                businessCore: {
+                {
                   website: data.website,
                   industryType: data.industryType,
                   businessDescription: data.businessDescription,
@@ -1358,14 +1359,16 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   coreCompanyValues: data.coreCompanyValues,
                   currentSoftwareTools: data.currentSoftwareTools
                 },
-                operationalInsights: {
+                {
                   currentChallenges: data.currentChallenges,
                   goals12Months: data.goals12Months,
                   timeAllocation: data.timeAllocationData
-                }
-              });
+                },
+                undefined,
+                meetingId
+              );
               
-              const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
+              // const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
               
               // Save enhanced objectives
               if (improvedAnalysis.success && improvedAnalysis.objectives.length > 0) {
@@ -1387,9 +1390,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
                 
                 // Return the enhanced objectives
-                const simplifiedObjectives = improvedAnalysis.objectives.map(obj => obj.objective);
-                const enhancedTasks = improvedAnalysis.objectives.flatMap(obj => 
-                  obj.dependencies?.map(dep => ({
+                const simplifiedObjectives = improvedAnalysis.objectives.map((obj: any) => obj.objective);
+                const enhancedTasks = improvedAnalysis.objectives.flatMap((obj: any) => 
+                  obj.dependencies?.map((dep: string) => ({
                     title: dep,
                     description: `Supporting task for: ${obj.objective}`,
                     priority: obj.priority || 'medium',
@@ -1524,8 +1527,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
           SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
             meetingId, 
             hasGoals: !!result.goals12Months,
-            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
-            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
+            transcriptGoalsCount: Array.isArray(result.goals12Months) ? result.goals12Months.length : 0,
+            industryGoalsCount: 0,
             hasTeamStructure: !!result.teamStructure,
             hasBusyImpact: !!result.busyImpact
           });
