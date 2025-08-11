@@ -644,12 +644,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const zoomMeetings = await zoomService.getMeetings(accessToken, fromDate, toDate);
       
-      // Save new meetings
+      // Save new meetings and check existing ones for missing transcripts
       const savedMeetings = [];
+      const processedTranscripts = [];
+      
       for (const zoomMeeting of zoomMeetings) {
         const existing = await storage.getMeetingByZoomId(zoomMeeting.id.toString());
         
         if (!existing) {
+          // Create new meeting
           const meeting = await storage.createMeeting({
             userId,
             zoomMeetingId: zoomMeeting.id.toString(),
@@ -664,12 +667,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           // Process transcript asynchronously
           processTranscriptAsync(meeting.id, zoomMeeting.id.toString(), accessToken);
+        } else {
+          // Check if existing meeting needs transcript processing
+          const hasTranscript = await storage.getTranscriptByMeetingId(existing.id);
+          
+          if (!hasTranscript) {
+            console.log(`🔄 Retrying transcript for existing meeting: ${existing.title} (ID: ${existing.id})`);
+            processedTranscripts.push(existing.id);
+            
+            // Process transcript asynchronously
+            processTranscriptAsync(existing.id, zoomMeeting.id.toString(), accessToken);
+          }
         }
       }
 
       res.json({ 
-        message: `Synced ${savedMeetings.length} new meetings`,
-        meetings: savedMeetings 
+        message: `Synced ${savedMeetings.length} new meetings, processed ${processedTranscripts.length} missing transcripts`,
+        meetings: savedMeetings,
+        processedTranscripts: processedTranscripts.length
       });
     } catch (error) {
       console.error('Sync error:', error);
@@ -883,9 +898,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const meeting = await storage.getMeetingById(meetingId);
       if (!meeting) return;
 
+      console.log(`📝 Processing transcript for meeting: ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
+
       const transcriptText = await zoomService.getTranscriptForMeeting(accessToken, zoomMeetingId);
       
       if (transcriptText) {
+        console.log(`✅ Transcript found for ${meeting.title}, processing...`);
         const parsedTranscript = zoomService.parseTranscript(transcriptText);
         
         // Save transcript
@@ -894,6 +912,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           content: parsedTranscript,
           rawText: transcriptText,
         });
+
+        console.log(`💾 Transcript saved for ${meeting.title}`);
 
         // Analyze transcript
         const analysis = analysisService.analyzeTranscript(parsedTranscript, meeting.participants);
@@ -905,14 +925,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Update meeting status
         await storage.updateMeeting(meetingId, { status: 'completed' });
+        console.log(`🎉 Meeting ${meeting.title} fully processed with transcript`);
       } else {
+        console.log(`❌ No transcript available for ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
         await storage.updateMeeting(meetingId, { status: 'failed' });
       }
     } catch (error) {
-      console.error('Error processing transcript:', error);
+      console.error(`💥 Error processing transcript for meeting ${meetingId}:`, error);
       await storage.updateMeeting(meetingId, { status: 'failed' });
     }
   }
+
+  // Debug endpoint for transcript testing (no auth for testing)
+  app.get("/api/zoom/debug-transcript/:userId/:meetingId", async (req: any, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const zoomMeetingId = req.params.meetingId;
+      
+      console.log(`🔍 Debug transcript test for meeting ${zoomMeetingId}`);
+      
+      const credentials = await storage.getZoomCredentials(userId);
+      if (!credentials) {
+        return res.status(404).json({ message: "Zoom credentials not found" });
+      }
+
+      // Get fresh access token
+      let accessToken = credentials.accessToken;
+      if (!accessToken || !credentials.tokenExpiry || credentials.tokenExpiry < new Date()) {
+        if (!credentials.accountId || !credentials.clientId || !credentials.clientSecret) {
+          return res.status(400).json({ message: "Incomplete Zoom credentials" });
+        }
+        accessToken = await zoomService.getAccessToken(
+          credentials.accountId,
+          credentials.clientId,
+          credentials.clientSecret
+        );
+      }
+
+      // Test each step
+      console.log(`📞 Testing transcript retrieval for ${zoomMeetingId}`);
+      
+      // Step 1: Test recordings API
+      const recordings = await zoomService.getMeetingRecordings(accessToken, zoomMeetingId);
+      console.log(`📁 Recordings found:`, recordings);
+      
+      // Step 2: Test transcript availability
+      const transcriptText = await zoomService.getTranscriptForMeeting(accessToken, zoomMeetingId);
+      console.log(`📝 Transcript text length:`, transcriptText ? transcriptText.length : 0);
+
+      res.json({
+        meetingId: zoomMeetingId,
+        recordings: recordings,
+        hasTranscript: !!transcriptText,
+        transcriptLength: transcriptText ? transcriptText.length : 0,
+        transcriptPreview: transcriptText ? transcriptText.substring(0, 200) + '...' : null
+      });
+
+    } catch (error) {
+      console.error(`💥 Debug transcript error:`, error);
+      res.status(500).json({ 
+        message: "Debug transcript failed", 
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
 
   // Register GHL routes
   app.use('/api/ghl', ghlRoutes);
