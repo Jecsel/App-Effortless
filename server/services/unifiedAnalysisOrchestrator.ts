@@ -100,7 +100,7 @@ export class UnifiedAnalysisOrchestrator {
         participantEmails = meeting.participants
           .map((p: any) => p.email || p.user_email || '')
           .filter((email: string) => email && email.includes('@'));
-      } else if (typeof meeting.participants === 'string') {
+      } else if (typeof meeting.participants === 'string' && meeting.participants.length > 0) {
         // If it's a string, split and parse
         participantEmails = meeting.participants
           .split(',')
@@ -208,8 +208,8 @@ export class UnifiedAnalysisOrchestrator {
             const result = await service.analyzeFreeTimeActivities(transcriptText);
             if (result?.freeTimeActivities) {
               phase1Results.freeTimeActivities = Array.isArray(result.freeTimeActivities) 
-                ? result.freeTimeActivities.join(', ') 
-                : result.freeTimeActivities;
+                ? result.freeTimeActivities 
+                : [result.freeTimeActivities];
               phase1Results.confidence.freeTimeActivities = result.confidence || 0;
               phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
             }
@@ -227,8 +227,8 @@ export class UnifiedAnalysisOrchestrator {
             const result = await service.analyzeCurrentReading(transcriptText);
             if (result?.currentReading) {
               phase1Results.currentReading = Array.isArray(result.currentReading) 
-                ? result.currentReading.join(', ') 
-                : result.currentReading;
+                ? result.currentReading 
+                : [result.currentReading];
               phase1Results.confidence.currentReading = result.confidence || 0;
               phase1Results.evidence.currentReading = result.sourceQuotes;
             }
@@ -243,7 +243,7 @@ export class UnifiedAnalysisOrchestrator {
         (async () => {
           try {
             const service = new TeamStructureAnalysisService();
-            const result = await service.analyzeTeamAndBusyImpact(transcriptText);
+            const result = await service.analyzeTeamStructure(transcriptText);
             if (result) {
               phase1Results.teamStructure = result.teamStructure;
               phase1Results.busyImpact = result.busyImpact;
@@ -317,10 +317,10 @@ export class UnifiedAnalysisOrchestrator {
       (async () => {
         try {
           const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcriptText);
-          if (result?.platforms && result.platforms.length > 0) {
-            phase1Results.socialPages = result.platforms;
+          if (result?.socialPages && result.socialPages.length > 0) {
+            phase1Results.socialPages = result.socialPages;
             phase1Results.confidence.socialPages = result.confidence || 0;
-            phase1Results.evidence.socialPages = result.evidence;
+            phase1Results.evidence.socialPages = result.sourceQuotes;
             sourcesUsed.push('social');
           }
         } catch (err) {
@@ -424,8 +424,8 @@ export class UnifiedAnalysisOrchestrator {
       };
 
       try {
-        // Use ImprovedObjectivesService for comprehensive analysis
-        const roleResult = await ImprovedObjectivesService.generateImprovedObjectives(
+        // Use improvedObjectivesService for comprehensive analysis
+        const roleResult = await improvedObjectivesService.generateImprovedObjectives(
           meetingId,
           phase1Results,  // Personal profile
           { ...phase1Results, ...phase2Results }, // Business core
