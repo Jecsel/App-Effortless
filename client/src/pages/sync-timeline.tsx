@@ -149,6 +149,14 @@ export default function SyncTimeline() {
     return format(date, 'MMM d, HH:mm');
   };
 
+  const formatLocalTime = (timeString: string) => {
+    // Convert 24-hour time to 12-hour format with AM/PM
+    const [hours, minutes] = timeString.split(':').map(Number);
+    const period = hours >= 12 ? 'PM' : 'AM';
+    const displayHours = hours === 0 ? 12 : hours > 12 ? hours - 12 : hours;
+    return `${displayHours}:${minutes.toString().padStart(2, '0')} ${period}`;
+  };
+
   // Group time slots by hour for better display
   const groupedSlots = React.useMemo(() => {
     if (!timelineData?.timeSlots) return {};
@@ -226,7 +234,7 @@ export default function SyncTimeline() {
                         <div className="flex items-center justify-between">
                           <span className="font-medium">Next GHL Sync</span>
                           <Badge variant="outline">
-                            {format(new Date(timelineData.nextSyncTimes.ghl), 'HH:mm')}
+                            {formatLocalTime(format(new Date(timelineData.nextSyncTimes.ghl), 'HH:mm'))}
                           </Badge>
                         </div>
                         <Button
@@ -245,7 +253,7 @@ export default function SyncTimeline() {
                         <div className="flex items-center justify-between">
                           <span className="font-medium">Next Zoom Sync</span>
                           <Badge variant="outline">
-                            {format(new Date(timelineData.nextSyncTimes.zoom), 'HH:mm')}
+                            {formatLocalTime(format(new Date(timelineData.nextSyncTimes.zoom), 'HH:mm'))}
                           </Badge>
                         </div>
                         <Button
@@ -294,7 +302,9 @@ export default function SyncTimeline() {
                 <div className="space-y-6">
                   {Object.entries(groupedSlots).map(([hour, slots]) => (
                     <div key={hour} className="space-y-2">
-                      <h4 className="font-medium text-lg">{hour}:00 - {String(parseInt(hour) + 1).padStart(2, '0')}:00</h4>
+                      <h4 className="font-medium text-lg">
+                        {formatLocalTime(`${hour}:00`)} - {formatLocalTime(`${String(parseInt(hour) + 1).padStart(2, '0')}:00`)}
+                      </h4>
                       <div className="grid gap-2">
                         {slots.map((slot, index) => (
                           <div
@@ -305,7 +315,7 @@ export default function SyncTimeline() {
                               {getStatusIcon(slot.status)}
                               <div>
                                 <div className="font-medium">
-                                  {slot.timeString} - {slot.syncType.toUpperCase()}
+                                  {formatLocalTime(slot.timeString)} - {slot.syncType.toUpperCase()}
                                 </div>
                                 {slot.syncRecord && (
                                   <div className="text-sm text-muted-foreground">
