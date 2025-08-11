@@ -272,7 +272,7 @@ ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
 ${transcript.substring(0, 2000)}...
 
 ## Task
-Generate 2-3 comprehensive role objectives organized by Key Priorities/Outcomes. Focus on the main responsibilities and expected results of the outsourced role, commonly including:
+Generate 2-3 Key Priorities with structured responsibilities and success metrics organized by the Key Priorities/Outcomes framework. Focus on the core responsibilities of the outsourced role:
 
 ### Key Priorities/Outcomes Framework:
 1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes
@@ -291,22 +291,27 @@ Generate 2-3 comprehensive role objectives organized by Key Priorities/Outcomes.
 - Consider the user's tech comfort level
 - Can realistically be achieved by a virtual assistant
 - Will have measurable business impact
-- Maximum of 3 objectives with clear success metrics
+- Maximum of 3 key priorities with specific responsibilities and metrics
 
 ## Required Format
 Return ONLY a JSON array with this structure:
 [
   {
-    "objective": "Clear, action-oriented objective statement focused on one of the 4 key priorities",
-    "metric": "Specific measurable outcome that defines success (e.g., 'Clients stop asking for status updates within 30 days' or '100% accurate job costing with zero reporting errors')",
-    "timebound": "Within X days",
-    "dependencies": ["Specific requirement 1", "Specific requirement 2"],
-    "priority": "high|medium|low",
-    "category": "communication|bookkeeping|operational|systems"
+    "keyPriority": "Communication|Bookkeeping|Operations/Compliance|Systems/Processes",
+    "coreResponsibilities": [
+      "Specific responsibility 1 (e.g., 'Respond to client inquiries within 2 hours during business hours')",
+      "Specific responsibility 2 (e.g., 'Provide proactive project status updates without client requests')",
+      "Specific responsibility 3 (e.g., 'Qualify leads and provide accurate quotes within 24 hours')"
+    ],
+    "successMetrics": [
+      "Measurable outcome 1 (e.g., '95% of inquiries answered within 2 hours')",
+      "Measurable outcome 2 (e.g., 'Zero client follow-ups asking for status updates')",
+      "Measurable outcome 3 (e.g., '80% lead-to-quote conversion rate')"
+    ]
   }
 ]
 
-Focus on practical, high-impact objectives that directly relate to the 4 key priorities and have clear, measurable success criteria.`;
+Focus on practical, high-impact priorities that directly address the business needs with clear, measurable outcomes.`;
   }
 
   private static parseAIResponse(content: string): EnhancedObjective[] {
@@ -316,12 +321,34 @@ Focus on practical, high-impact objectives that directly relate to the 4 key pri
         return [];
       }
 
-      const objectives = JSON.parse(jsonMatch[0]);
-      return objectives.map((obj: any) => ({
-        ...obj,
-        source: 'ai-generated',
-        confidence: 0.8
-      }));
+      const priorityStructures = JSON.parse(jsonMatch[0]);
+      
+      // Convert new priority-based structure to enhanced objectives for backward compatibility
+      const objectives: EnhancedObjective[] = [];
+      
+      for (const priority of priorityStructures) {
+        const { keyPriority, coreResponsibilities, successMetrics } = priority;
+        
+        // Create a structured objective for each priority
+        objectives.push({
+          objective: `${keyPriority} Excellence`,
+          metric: successMetrics.join('; '),
+          timebound: 'Within 60 days',
+          dependencies: [],
+          priority: 'high' as const,
+          category: keyPriority.toLowerCase().replace(/[/\s]/g, '') as any,
+          source: 'ai-generated',
+          confidence: 0.8,
+          // Store the new structure as metadata
+          priorityStructure: {
+            keyPriority,
+            coreResponsibilities,
+            successMetrics
+          }
+        });
+      }
+      
+      return objectives;
     } catch (error) {
       SharedAnalysisLogger.error('Failed to parse AI response', error);
       return [];

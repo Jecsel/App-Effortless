@@ -263,75 +263,112 @@ export function StepRoleObjectives({
     }
   };
 
-  // Enhanced objective display component
+  // Key Priority display component (new structured format)
+  const KeyPriorityCard = ({ objective, index }: { objective: any; index: number }) => {
+    const priority = objective.priorityStructure;
+    if (!priority) return null;
+
+    return (
+      <Card className="border-blue-200 bg-blue-50/30">
+        <CardHeader className="pb-3">
+          <div className="flex items-start justify-between">
+            <CardTitle className="text-lg font-semibold text-blue-900 flex items-center gap-2">
+              <Target className="h-5 w-5" />
+              Key Priority: {priority.keyPriority}
+            </CardTitle>
+            <Button
+              variant="ghost" 
+              size="sm"
+              onClick={() => removeObjective(index)}
+              className="text-red-600 hover:text-red-800 h-6 w-6 p-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Core Responsibilities */}
+          <div>
+            <h4 className="text-sm font-semibold text-gray-800 mb-2">Core Responsibilities:</h4>
+            <ul className="space-y-1">
+              {priority.coreResponsibilities.map((responsibility: string, i: number) => (
+                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                  <span className="text-blue-600 text-xs mt-0.5">•</span>
+                  {responsibility}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Success Metrics */}
+          <div>
+            <h4 className="text-sm font-semibold text-gray-800 mb-2">Success Metrics:</h4>
+            <ul className="space-y-1">
+              {priority.successMetrics.map((metric: string, i: number) => (
+                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                  <span className="text-green-600 text-xs mt-0.5">✓</span>
+                  {metric}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  // Enhanced objective display component (legacy format)
   const EnhancedObjectiveCard = ({ objective, index }: { objective: any; index: number }) => (
     <Card className="border-blue-200 bg-blue-50/30">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between">
           <CardTitle className="text-sm font-medium text-blue-900 flex items-center gap-2">
             <Target className="h-4 w-4" />
-            Objective {index + 1}
+            {objective.objective}
             {objective.confidence && (
               <Badge variant="secondary" className="text-xs">
                 {Math.round(objective.confidence * 100)}% confidence
               </Badge>
             )}
           </CardTitle>
-          <Badge 
-            variant={objective.priority === 'high' ? 'destructive' : 
-                    objective.priority === 'medium' ? 'default' : 'secondary'}
-            className="text-xs"
+          <Button
+            variant="ghost" 
+            size="sm"
+            onClick={() => removeObjective(index)}
+            className="text-red-600 hover:text-red-800 h-6 w-6 p-0"
           >
-            {objective.priority} priority
-          </Badge>
+            <X className="h-4 w-4" />
+          </Button>
         </div>
       </CardHeader>
       <CardContent>
-        <p className="text-sm text-gray-700 mb-3">{objective.objective}</p>
-        
-        {objective.measurableMetric && (
-          <div className="mb-2">
-            <span className="text-xs font-medium text-blue-700">📊 Target Metric:</span>
-            <p className="text-xs text-gray-600 ml-4">{objective.measurableMetric}</p>
+        <div className="space-y-2">
+          <div>
+            <span className="text-xs font-semibold text-green-700">Metric: </span>
+            <span className="text-sm text-gray-700">{objective.metric}</span>
           </div>
-        )}
-        
-        {objective.timeline && (
-          <div className="mb-2">
-            <span className="text-xs font-medium text-blue-700">⏰ Timeline:</span>
-            <p className="text-xs text-gray-600 ml-4">{objective.timeline}</p>
-          </div>
-        )}
-        
-        {objective.dependencies && objective.dependencies.length > 0 && (
-          <div className="mb-2">
-            <span className="text-xs font-medium text-blue-700">🔗 Dependencies:</span>
-            <ul className="text-xs text-gray-600 ml-4 list-disc">
-              {objective.dependencies.map((dep: string, i: number) => (
-                <li key={i}>{dep}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        
-        {objective.estimatedHours && (
-          <div className="mb-2">
-            <span className="text-xs font-medium text-blue-700">⏱️ Estimated Hours:</span>
-            <p className="text-xs text-gray-600 ml-4">{objective.estimatedHours} hours</p>
-          </div>
-        )}
-        
-        {objective.evidence && objective.evidence.length > 0 && (
-          <div className="mt-3 p-2 bg-gray-50 rounded text-xs">
-            <span className="font-medium text-gray-700">📝 Supporting Evidence:</span>
-            {objective.evidence.slice(0, 1).map((evidence: any, i: number) => (
-              <div key={i} className="mt-1">
-                <p className="italic text-gray-600">"{evidence.quote}"</p>
-                <p className="text-gray-500 text-xs mt-1">— {evidence.speaker}</p>
-              </div>
-            ))}
-          </div>
-        )}
+          
+          {objective.timebound && (
+            <div>
+              <span className="text-xs font-semibold text-blue-700">Timeline: </span>
+              <span className="text-sm text-gray-700">{objective.timebound}</span>
+            </div>
+          )}
+          
+          {objective.dependencies && objective.dependencies.length > 0 && (
+            <div>
+              <span className="text-xs font-semibold text-orange-700">Dependencies: </span>
+              <ul className="text-sm text-gray-700 ml-4 mt-1">
+                {objective.dependencies.map((dep: string, i: number) => (
+                  <li key={i} className="flex items-start gap-1">
+                    <span className="text-orange-600">•</span>
+                    {dep}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );
@@ -441,49 +478,27 @@ export function StepRoleObjectives({
                 
                 // Check if this is an enhanced objective object or just a string
                 const isEnhancedFormat = typeof objective === 'object' && objective.objective;
-                const objectiveText = isEnhancedFormat ? objective.objective : objective;
                 const objectiveData = isEnhancedFormat ? objective : detailedObjective;
                 
+                // Check if we have the new priority structure format
+                if (objectiveData?.priorityStructure) {
+                  return <KeyPriorityCard key={index} objective={objectiveData} index={index} />;
+                }
+                
+                // Check if we have enhanced objective data
+                if (objectiveData && (objectiveData.metric || objectiveData.measurableMetric)) {
+                  return <EnhancedObjectiveCard key={index} objective={objectiveData} index={index} />;
+                }
+                
+                // Default simple objective display
+                const objectiveText = isEnhancedFormat ? objective.objective : objective;
                 return (
                   <div key={index} className="border rounded-lg bg-blue-50 border-blue-200">
                     <div className="flex items-start justify-between p-4">
                       <div className="flex items-start gap-3 flex-1">
                         <Target className="w-5 h-5 text-blue-600 mt-0.5" />
                         <div className="flex-1">
-                          <div className="text-sm font-medium text-blue-800 mb-2">{objectiveText}</div>
-                          
-                          {objectiveData && (
-                            <div className="space-y-2 text-xs">
-                              {(objectiveData.measurableMetric || objectiveData.metric) && (
-                                <div className="flex items-center gap-2">
-                                  <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300">
-                                    Metric: {objectiveData.measurableMetric || objectiveData.metric}
-                                  </Badge>
-                                </div>
-                              )}
-                              
-                              {/* Hide timebound as per user request */}
-                              {objectiveData.timebound && (
-                                <div className="hidden">
-                                  <Badge variant="outline" className="bg-purple-100 text-purple-700 border-purple-300">
-                                    <Clock className="w-3 h-3 mr-1" />
-                                    {objectiveData.timebound}
-                                  </Badge>
-                                </div>
-                              )}
-                              
-                              {objectiveData.dependencies && objectiveData.dependencies.length > 0 && (
-                                <div className="text-gray-600">
-                                  <div className="font-medium mb-1">Dependencies:</div>
-                                  <ul className="list-disc list-inside space-y-0.5 ml-2">
-                                    {objectiveData.dependencies.map((dep: string, i: number) => (
-                                      <li key={i} className="text-xs">{dep}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-                            </div>
-                          )}
+                          <div className="text-sm font-medium text-blue-800">{objectiveText}</div>
                         </div>
                       </div>
                       <X 

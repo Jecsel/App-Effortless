@@ -156,6 +156,13 @@ export const roleObjectivesSchema = z.object({
 
 export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
 
+// Priority structure for the new format
+export interface KeyPriorityStructure {
+  keyPriority: string;
+  coreResponsibilities: string[];
+  successMetrics: string[];
+}
+
 // Enhanced objective structure for internal processing
 export interface EnhancedObjective {
   objective: string;
@@ -166,6 +173,7 @@ export interface EnhancedObjective {
   category?: 'operational' | 'technical' | 'communication' | 'growth' | 'efficiency';
   source?: 'transcript' | 'sales-analysis' | 'industry-template' | 'ai-generated' | 'combined';
   confidence?: number;
+  priorityStructure?: KeyPriorityStructure; // New structured format
 }
 
 // Complete workflow data
