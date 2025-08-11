@@ -1,0 +1,153 @@
+// Team Structure Analysis Service - AI-powered extraction of team composition and operational impact
+import { anthropicClient } from './claudeService';
+import type { TeamStructure, BusyImpactAnalysis } from '../../shared/types/operationalAnalysis';
+
+export interface TeamStructureAnalysisResult {
+  teamStructure: TeamStructure & { evidence: string[]; confidence: number };
+  busyImpact: BusyImpactAnalysis & { evidence: string[]; confidence: number };
+}
+
+export class TeamStructureAnalysisService {
+  constructor(
+    private readonly meetingId: number,
+    private readonly transcript: string
+  ) {}
+
+  async analyzeTeamStructureAndImpact(): Promise<TeamStructureAnalysisResult> {
+    try {
+      console.log(`📊 Starting team structure and busy impact analysis for meeting ${this.meetingId}`);
+      
+      const prompt = this.buildTeamAnalysisPrompt();
+      
+      const response = await anthropicClient.messages.create({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 4000,
+        messages: [{
+          role: 'user',
+          content: prompt
+        }]
+      });
+
+      const responseText = response.content[0]?.type === 'text' ? response.content[0].text : '';
+      console.log(`🔍 Team analysis response:`, responseText.substring(0, 500));
+
+      // Parse the JSON response
+      const analysis = this.parseAnalysisResponse(responseText);
+      
+      console.log(`✅ Team structure analysis completed:`, {
+        totalEmployees: analysis.teamStructure.totalEmployees,
+        contractors: analysis.teamStructure.numberOfContractors,
+        quoteResponse: analysis.busyImpact.quoteResponseTime,
+        communicationQuality: analysis.busyImpact.customerCommunicationQuality
+      });
+
+      return analysis;
+    } catch (error) {
+      console.error('❌ Error in team structure analysis:', error);
+      return this.getDefaultAnalysis();
+    }
+  }
+
+  private buildTeamAnalysisPrompt(): string {
+    return `
+Analyze this business meeting transcript to extract team structure information and busy impact analysis. Focus on operational details about how the business is structured and how being busy affects operations.
+
+**TRANSCRIPT:**
+${this.transcript}
+
+**ANALYSIS TASK:**
+Extract the following information with supporting evidence from the transcript:
+
+1. **TEAM STRUCTURE:**
+   - Total employees (including the business owner)
+   - Number of contractors/freelancers
+   - Other team details (roles, specializations, remote arrangements, etc.)
+
+2. **BUSY IMPACT ANALYSIS:**
+   - Quote response times (how quickly they respond to quote requests)
+   - Job update frequency (how often they update clients on job progress)
+   - Customer communication quality (overall quality of client communication)
+
+**IMPORTANT INSTRUCTIONS:**
+- Only extract information that is explicitly mentioned or strongly implied in the transcript
+- Use direct quotes from the transcript as evidence
+- If information is not available, leave those fields empty
+- For busy impact analysis, use standard options where possible:
+  - Quote response times: "Same day", "1-2 days", "3-5 days", "1+ weeks"
+  - Job update frequency: "Daily updates", "Weekly updates", "At milestones", "When complete"
+  - Communication quality: "Excellent", "Good", "Fair", "Needs improvement"
+- If custom descriptions are needed, provide them in the appropriate fields
+
+**RESPONSE FORMAT (JSON only):**
+{
+  "teamStructure": {
+    "totalEmployees": number or null,
+    "numberOfContractors": number or null,
+    "otherTeamDetails": "string description or null",
+    "evidence": ["quote 1", "quote 2"],
+    "confidence": 0.0-1.0
+  },
+  "busyImpact": {
+    "quoteResponseTime": "standard option or custom text or null",
+    "jobUpdateFrequency": "standard option or custom text or null", 
+    "customerCommunicationQuality": "standard option or custom text or null",
+    "evidence": ["quote 1", "quote 2"],
+    "confidence": 0.0-1.0
+  }
+}
+
+Analyze the transcript now and provide the JSON response:`;
+  }
+
+  private parseAnalysisResponse(responseText: string): TeamStructureAnalysisResult {
+    try {
+      // Extract JSON from response
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('No JSON found in response');
+      }
+
+      const analysis = JSON.parse(jsonMatch[0]);
+      
+      // Validate and structure the response
+      return {
+        teamStructure: {
+          totalEmployees: analysis.teamStructure?.totalEmployees || null,
+          numberOfContractors: analysis.teamStructure?.numberOfContractors || null,
+          otherTeamDetails: analysis.teamStructure?.otherTeamDetails || null,
+          evidence: Array.isArray(analysis.teamStructure?.evidence) ? analysis.teamStructure.evidence : [],
+          confidence: analysis.teamStructure?.confidence || 0
+        },
+        busyImpact: {
+          quoteResponseTime: analysis.busyImpact?.quoteResponseTime || null,
+          jobUpdateFrequency: analysis.busyImpact?.jobUpdateFrequency || null,
+          customerCommunicationQuality: analysis.busyImpact?.customerCommunicationQuality || null,
+          evidence: Array.isArray(analysis.busyImpact?.evidence) ? analysis.busyImpact.evidence : [],
+          confidence: analysis.busyImpact?.confidence || 0
+        }
+      };
+    } catch (error) {
+      console.error('❌ Failed to parse team analysis response:', error);
+      return this.getDefaultAnalysis();
+    }
+  }
+
+  private getDefaultAnalysis(): TeamStructureAnalysisResult {
+    return {
+      teamStructure: {
+        totalEmployees: null,
+        numberOfContractors: null,
+        otherTeamDetails: null,
+        evidence: [],
+        confidence: 0
+      },
+      busyImpact: {
+        quoteResponseTime: null,
+        jobUpdateFrequency: null,
+        customerCommunicationQuality: null,
+        evidence: [],
+        confidence: 0
+      }
+    };
+  }
+}

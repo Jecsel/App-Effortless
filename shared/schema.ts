@@ -148,9 +148,14 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   // Step 3: Operational Insights
   currentChallenges: json("current_challenges").$type<string[]>(),
   busyImpactData: json("busy_impact_data").$type<{
-    quoteResponseTimes?: string;
-    jobUpdateFrequency?: string;
-    customerCommunication?: string;
+    quoteResponseTime?: string; // 'Same day', '1-2 days', '3-5 days', '1+ weeks', or custom text
+    jobUpdateFrequency?: string; // 'Daily updates', 'Weekly updates', 'At milestones', 'When complete', or custom text
+    customerCommunicationQuality?: string; // 'Excellent', 'Good', 'Fair', 'Needs improvement', or custom text
+    confidence?: number; // AI confidence score 0-1
+    evidence?: string[]; // Supporting quotes from transcript
+    customQuoteResponseTime?: string; // Custom response time description
+    customJobUpdateFrequency?: string; // Custom update frequency description
+    customCommunicationQuality?: string; // Custom communication approach
   }>(),
   timeAllocationData: json("time_allocation_data").$type<{
     adminWork?: number;
@@ -159,9 +164,11 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     other?: number;
   }>(),
   teamStructureData: json("team_structure_data").$type<{
-    totalEmployees?: number;
-    roles?: string[];
-    contractors?: number;
+    totalEmployees?: number; // Including the person themselves
+    numberOfContractors?: number; // Separate contractor count
+    otherTeamDetails?: string; // Text area for roles, specializations, remote work arrangements, etc.
+    confidence?: number; // AI confidence score 0-1
+    evidence?: string[]; // Supporting quotes from transcript
   }>(),
   goals12Months: json("goals_12_months").$type<string[]>(),
   removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges

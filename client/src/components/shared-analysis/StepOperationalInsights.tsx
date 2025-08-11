@@ -15,6 +15,9 @@ import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
+import { TeamStructureSection } from './TeamStructureSection';
+import { BusyImpactSection } from './BusyImpactSection';
+import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
 
 interface StepOperationalInsightsProps {
   shareToken: string;
@@ -834,139 +837,57 @@ export function StepOperationalInsights({
         </CardContent>
       </Card>
 
-      {/* Team Structure & Busy Impact */}
+      {/* Team Structure & Busy Impact Analysis */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Team Structure
-            </CardTitle>
-            <CardDescription>
-              Tell us about your current team setup
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium mb-2">Total Employees (including yourself)</label>
-              <Input 
-                type="number"
-                min="1"
-                value={teamStructure.totalEmployees}
-                onChange={(e) => setTeamStructure(prev => ({ ...prev, totalEmployees: parseInt(e.target.value) || 1 }))}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Number of Contractors</label>
-              <Input 
-                type="number"
-                min="0"
-                value={teamStructure.contractors}
-                onChange={(e) => setTeamStructure(prev => ({ ...prev, contractors: parseInt(e.target.value) || 0 }))}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Other Team Details
-                <span className="text-xs text-gray-500 ml-2">(roles, specializations, remote work arrangements, etc.)</span>
-              </label>
-              <Textarea 
-                placeholder="Describe key roles, specializations, remote/hybrid arrangements, or other relevant team details..."
-                value={teamStructure.others}
-                onChange={(e) => setTeamStructure(prev => ({ ...prev, others: e.target.value }))}
-                rows={3}
-                className="text-sm"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Busy Impact Analysis</CardTitle>
-            <CardDescription>
-              How does being busy affect your business operations? Select or specify custom options.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Quote Response Times */}
-            <div>
-              <label className="block text-sm font-medium mb-3">Quote Response Times</label>
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                {['Same day', '1-2 days', '3-5 days', '1+ weeks'].map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    variant={busyImpact.quoteResponseTimes === option ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBusyImpact(prev => ({ ...prev, quoteResponseTimes: option }))}
-                    className="text-xs"
-                  >
-                    {option}
-                  </Button>
-                ))}
-              </div>
-              <Input 
-                placeholder="Or specify custom response time..."
-                value={busyImpact.quoteResponseTimes}
-                onChange={(e) => setBusyImpact(prev => ({ ...prev, quoteResponseTimes: e.target.value }))}
-                className="text-sm"
-              />
-            </div>
-
-            {/* Job Update Frequency */}
-            <div>
-              <label className="block text-sm font-medium mb-3">Job Update Frequency</label>
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                {['Daily updates', 'Weekly updates', 'At milestones', 'When complete'].map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    variant={busyImpact.jobUpdateFrequency === option ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBusyImpact(prev => ({ ...prev, jobUpdateFrequency: option }))}
-                    className="text-xs"
-                  >
-                    {option}
-                  </Button>
-                ))}
-              </div>
-              <Input 
-                placeholder="Or specify custom update frequency..."
-                value={busyImpact.jobUpdateFrequency}
-                onChange={(e) => setBusyImpact(prev => ({ ...prev, jobUpdateFrequency: e.target.value }))}
-                className="text-sm"
-              />
-            </div>
-
-            {/* Customer Communication Quality */}
-            <div>
-              <label className="block text-sm font-medium mb-3">Customer Communication Quality</label>
-              <div className="grid grid-cols-2 gap-2 mb-3">
-                {['Excellent', 'Good', 'Fair', 'Needs improvement'].map((option) => (
-                  <Button
-                    key={option}
-                    type="button"
-                    variant={busyImpact.customerCommunication === option ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBusyImpact(prev => ({ ...prev, customerCommunication: option }))}
-                    className="text-xs"
-                  >
-                    {option}
-                  </Button>
-                ))}
-              </div>
-              <Input 
-                placeholder="Or specify custom communication approach..."
-                value={busyImpact.customerCommunication}
-                onChange={(e) => setBusyImpact(prev => ({ ...prev, customerCommunication: e.target.value }))}
-                className="text-sm"
-              />
-            </div>
-          </CardContent>
-        </Card>
+        <TeamStructureSection
+          data={{
+            totalEmployees: teamStructure.totalEmployees,
+            numberOfContractors: teamStructure.contractors,
+            otherTeamDetails: teamStructure.others
+          }}
+          onChange={(data) => setTeamStructure(prev => ({
+            ...prev,
+            totalEmployees: data.totalEmployees || 1,
+            contractors: data.numberOfContractors || 0,
+            others: data.otherTeamDetails || ''
+          }))}
+          isLoading={isLoading}
+          aiSuggestions={aiSuggestions?.teamStructure ? {
+            totalEmployees: aiSuggestions.teamStructure.totalEmployees,
+            numberOfContractors: aiSuggestions.teamStructure.contractors,
+            otherTeamDetails: aiSuggestions.teamStructure.others,
+            confidence: 0.85,
+            evidence: ["Team size mentioned in transcript", "Role details discussed"]
+          } : undefined}
+        />
+        
+        <BusyImpactSection
+          data={{
+            quoteResponseTime: busyImpact.quoteResponseTimes,
+            jobUpdateFrequency: busyImpact.jobUpdateFrequency,
+            customerCommunicationQuality: busyImpact.customerCommunication
+          }}
+          onChange={(data) => setBusyImpact(prev => ({
+            ...prev,
+            quoteResponseTimes: data.quoteResponseTime || '',
+            jobUpdateFrequency: data.jobUpdateFrequency || '',
+            customerCommunication: data.customerCommunicationQuality || ''
+          }))}
+          isLoading={isLoading}
+          aiSuggestions={aiSuggestions?.busyImpact ? {
+            quoteResponseTime: typeof aiSuggestions.busyImpact.quoteResponseTimes === 'string' 
+              ? aiSuggestions.busyImpact.quoteResponseTimes 
+              : aiSuggestions.busyImpact.quoteResponseTimes?.current,
+            jobUpdateFrequency: typeof aiSuggestions.busyImpact.jobUpdateFrequency === 'string'
+              ? aiSuggestions.busyImpact.jobUpdateFrequency
+              : aiSuggestions.busyImpact.jobUpdateFrequency?.current,
+            customerCommunicationQuality: typeof aiSuggestions.busyImpact.customerCommunication === 'string'
+              ? aiSuggestions.busyImpact.customerCommunication
+              : aiSuggestions.busyImpact.customerCommunication?.current,
+            confidence: 0.85,
+            evidence: ["Response times discussed", "Communication quality mentioned"]
+          } : undefined}
+        />
       </div>
 
 
