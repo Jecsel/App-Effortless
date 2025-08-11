@@ -342,8 +342,17 @@ export class SyncScheduler {
       let totalItemsSkipped = 0;
       let totalMeetingsFound = 0;
       
-      // For incremental sync, only fetch meetings from last sync date
-      const fromDate = lastSyncTimestamp ? lastSyncTimestamp.toISOString().split('T')[0] : undefined;
+      // For incremental sync, fetch from last sync date but ensure we capture at least last 7 days
+      let fromDate: string | undefined;
+      if (lastSyncTimestamp) {
+        // Use last sync timestamp but ensure minimum of 7 days back to catch any missed meetings
+        const minDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const syncDate = new Date(lastSyncTimestamp);
+        fromDate = (syncDate < minDate ? minDate : syncDate).toISOString().split('T')[0];
+      } else {
+        // Full sync: get last 30 days
+        fromDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      }
       
       // Sync meetings from each Zoom user
       for (const zoomUser of zoomUsers) {
