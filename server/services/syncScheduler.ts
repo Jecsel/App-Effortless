@@ -6,6 +6,7 @@ import { GHLService } from './ghlService';
 import { dbHealthChecker } from '../utils/dbHealthCheck';
 import { globalSyncProgressTracker } from './syncProgressTracker';
 import { storage } from '../storage';
+import { getNextScheduledTime, shouldSyncRun, SCHEDULE_CONFIG } from './scheduleUtils';
 // Auto-matching service import disabled for performance
 
 interface SyncResult {
@@ -67,16 +68,16 @@ export class SyncScheduler {
         {
           userId,
           syncType: 'zoom',
-          intervalMinutes: 15,
+          intervalMinutes: SCHEDULE_CONFIG.zoom.intervalMinutes,
           isActive: true,
-          nextRunAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes from now
+          nextRunAt: getNextScheduledTime('zoom'), // Next scheduled time based on fixed schedule
         },
         {
           userId,
           syncType: 'ghl',
-          intervalMinutes: 30,
+          intervalMinutes: SCHEDULE_CONFIG.ghl.intervalMinutes,
           isActive: true,
-          nextRunAt: new Date(Date.now() + 30 * 60 * 1000), // 30 minutes from now
+          nextRunAt: getNextScheduledTime('ghl'), // Next scheduled time based on fixed schedule
         },
       ];
 

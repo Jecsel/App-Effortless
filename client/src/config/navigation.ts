@@ -17,6 +17,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/auto-match", label: "Auto-Match", icon: UserCheck, desktopOnly: true },
     { path: "/opportunity-mapping", label: "Opportunity Mapping", icon: FileBarChart2, desktopOnly: true },
     { path: "/sync-management", label: "Sync Management", icon: RefreshCw },
+    { path: "/sync-timeline", label: "Sync Timeline", icon: RefreshCw },
     { path: "/cache-management", label: "Cache Management", icon: Database, desktopOnly: true },
     { path: "/meeting-debug", label: "Meeting Debug", icon: Bug },
     { path: "/tradieva-test-hub", label: "TradieVA Test Hub", icon: Home, desktopOnly: true },
