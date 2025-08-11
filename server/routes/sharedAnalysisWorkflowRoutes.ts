@@ -1615,21 +1615,28 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
 
     const submissionId = submission.length > 0 ? submission[0].id : null;
 
+    // Helper function to safely join arrays or return strings as-is
+    const safeJoin = (value: any, separator: string = ', '): string => {
+      if (!value) return '';
+      if (Array.isArray(value)) return value.join(separator);
+      return String(value);
+    };
+
     // Map Phase 1 results to database fields
     const phase1Data: any = {
       // Personal Profile (Step 1)
       fullName: analysisResults.phase1.fullName,
       email: analysisResults.phase1.email,
       mobile: analysisResults.phase1.mobile,
-      passions: analysisResults.phase1.passions?.join(', '),
+      passions: safeJoin(analysisResults.phase1.passions),
       personality: analysisResults.phase1.personality,
       techComfortLevel: analysisResults.phase1.techComfortLevel,
-      freeTimeActivities: analysisResults.phase1.freeTimeActivities?.join(', '),
-      currentReading: analysisResults.phase1.currentReading?.join(', '),
+      freeTimeActivities: safeJoin(analysisResults.phase1.freeTimeActivities),
+      currentReading: safeJoin(analysisResults.phase1.currentReading),
       
       // Business Core (Step 2) - Phase 1 fields
       website: analysisResults.phase1.website,
-      socialPages: analysisResults.phase1.socialPages?.join(', '),
+      socialPages: safeJoin(analysisResults.phase1.socialPages),
       industryType: analysisResults.phase1.industryType,
       businessRunningLength: analysisResults.phase1.businessRunningLength,
       currentSoftwareTools: analysisResults.phase1.currentSoftwareTools,
