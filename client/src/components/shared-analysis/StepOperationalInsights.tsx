@@ -177,14 +177,22 @@ export function StepOperationalInsights({
     }
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
 
-  // Load saved user challenges from database when component mounts
+  // Use React Query to fetch step data (auto-refetches when cache is invalidated)
+  const { data: stepDataResponse } = useQuery({
+    queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`],
+    queryFn: () => apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, { method: 'GET' }),
+    enabled: !!shareToken,
+    staleTime: 0, // Always refetch when cache is invalidated
+  });
+
+  // Load saved user challenges when step data changes
   useEffect(() => {
-    const loadSavedChallenges = async () => {
+    const loadSavedChallenges = () => {
       try {
-        const response = await fetch(`/api/shared-workflow/${shareToken}/step/3/data`);
-        if (response.ok) {
-          const stepData = await response.json();
-          const savedChallenges = stepData.currentChallenges || [];
+        if (!stepDataResponse) return;
+        
+        const stepData = stepDataResponse;
+        const savedChallenges = stepData.currentChallenges || [];
           
           console.log('🔍 Loading saved challenges from database:', savedChallenges);
           console.log('🔍 Initial data from parent:', initialData?.currentChallenges);

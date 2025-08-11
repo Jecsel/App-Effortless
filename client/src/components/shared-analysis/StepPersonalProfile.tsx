@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -135,65 +136,59 @@ export function StepPersonalProfile({
     },
   });
 
-  // Fetch step data and metadata on mount
-  useEffect(() => {
-    const fetchStepData = async () => {
-      try {
-        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
-          method: 'GET'
-        });
-        
-        console.log('📋 Step 1 data response:', response);
-        
-        if (response.stepData) {
-          // Update form with ALL step data including contact information
-          const stepData = response.stepData;
-          
-          // Set contact information explicitly
-          if (stepData.fullName) {
-            form.setValue('fullName', stepData.fullName);
-            console.log('✅ Set fullName:', stepData.fullName);
-          }
-          if (stepData.email) {
-            form.setValue('email', stepData.email);
-            console.log('✅ Set email:', stepData.email);
-          }
-          if (stepData.mobile) {
-            form.setValue('mobile', stepData.mobile);
-            console.log('✅ Set mobile:', stepData.mobile);
-          }
-          if (stepData.birthday) {
-            form.setValue('birthday', stepData.birthday);
-          }
-          
-          // Set AI-analyzed fields
-          if (stepData.passions) {
-            form.setValue('passions', stepData.passions);
-          }
-          if (stepData.personality) {
-            form.setValue('personality', stepData.personality);
-          }
-          if (stepData.techComfortLevel) {
-            form.setValue('techComfortLevel', stepData.techComfortLevel);
-          }
-          if (stepData.freeTimeActivities) {
-            form.setValue('freeTimeActivities', stepData.freeTimeActivities);
-          }
-          if (stepData.currentReading) {
-            form.setValue('currentReading', stepData.currentReading);
-          }
-        }
-        
-        if (response.metadata) {
-          setPrefilledMetadata(response.metadata);
-        }
-      } catch (error) {
-        console.log('No existing step data found:', error);
-      }
-    };
+  // Use React Query to fetch step data (auto-refetches when cache is invalidated)
+  const { data: stepDataResponse } = useQuery({
+    queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`],
+    queryFn: () => apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
+    enabled: !!shareToken,
+    staleTime: 0, // Always refetch when cache is invalidated
+  });
 
-    fetchStepData();
-  }, [shareToken, form]);
+  // Update form when step data changes
+  useEffect(() => {
+    if (stepDataResponse?.stepData) {
+      const stepData = stepDataResponse.stepData;
+      console.log('📋 Step 1 data updated from React Query:', stepData);
+      
+      // Set contact information explicitly
+      if (stepData.fullName) {
+        form.setValue('fullName', stepData.fullName);
+        console.log('✅ Set fullName:', stepData.fullName);
+      }
+      if (stepData.email) {
+        form.setValue('email', stepData.email);
+        console.log('✅ Set email:', stepData.email);
+      }
+      if (stepData.mobile) {
+        form.setValue('mobile', stepData.mobile);
+        console.log('✅ Set mobile:', stepData.mobile);
+      }
+      if (stepData.birthday) {
+        form.setValue('birthday', stepData.birthday);
+      }
+      
+      // Set AI-analyzed fields
+      if (stepData.passions) {
+        form.setValue('passions', stepData.passions);
+      }
+      if (stepData.personality) {
+        form.setValue('personality', stepData.personality);
+      }
+      if (stepData.techComfortLevel) {
+        form.setValue('techComfortLevel', stepData.techComfortLevel);
+      }
+      if (stepData.freeTimeActivities) {
+        form.setValue('freeTimeActivities', stepData.freeTimeActivities);
+      }
+      if (stepData.currentReading) {
+        form.setValue('currentReading', stepData.currentReading);
+      }
+    }
+    
+    if (stepDataResponse?.metadata) {
+      setPrefilledMetadata(stepDataResponse.metadata);
+    }
+  }, [stepDataResponse, form]);
 
   // Watch for form changes and auto-save
   const watchedData = form.watch();
