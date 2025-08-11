@@ -480,10 +480,11 @@ export class SyncScheduler {
   }
 
   async getSyncHistory(userId: number, limit = 50): Promise<typeof syncHistory.$inferSelect[]> {
+    const { desc } = await import('drizzle-orm');
     return await db.select()
       .from(syncHistory)
       .where(eq(syncHistory.userId, userId))
-      .orderBy(syncHistory.startedAt)
+      .orderBy(desc(syncHistory.startedAt)) // Most recent first
       .limit(limit);
   }
 
@@ -562,6 +563,72 @@ export class SyncScheduler {
       throw new Error(`Invalid sync type: ${syncType}`);
     }
     return await this.executeSync(userId, syncType as 'zoom' | 'ghl', 'manual');
+  }
+
+  // Get currently running syncs for a user
+  getRunningSyncs(userId: number): Array<{
+    userId: number;
+    syncType: 'zoom' | 'ghl';
+    status: 'running';
+    startedAt: Date;
+  }> {
+    const runningSyncs: Array<{
+      userId: number;
+      syncType: 'zoom' | 'ghl';
+      status: 'running';
+      startedAt: Date;
+    }> = [];
+
+    // Check both sync types for this user
+    ['zoom', 'ghl'].forEach(syncType => {
+      const syncKey = `${userId}-${syncType}`;
+      if (this.runningSync.has(syncKey)) {
+        // Get progress info to get start time
+        const progress = globalSyncProgressTracker.getProgress(userId, syncType as 'zoom' | 'ghl');
+        runningSyncs.push({
+          userId,
+          syncType: syncType as 'zoom' | 'ghl',
+          status: 'running',
+          startedAt: progress?.timestamp || new Date()
+        });
+      }
+    });
+
+    return runningSyncs;
+  }
+
+  // Get all currently running syncs across all users
+  getAllRunningSyncs(): Array<{
+    userId: number;
+    syncType: 'zoom' | 'ghl';
+    status: 'running';
+    startedAt: Date;
+  }> {
+    const runningSyncs: Array<{
+      userId: number;
+      syncType: 'zoom' | 'ghl';
+      status: 'running';
+      startedAt: Date;
+    }> = [];
+
+    // Parse all running sync keys
+    this.runningSync.forEach(syncKey => {
+      const [userIdStr, syncType] = syncKey.split('-');
+      const userId = parseInt(userIdStr);
+      
+      if (!isNaN(userId) && ['zoom', 'ghl'].includes(syncType)) {
+        // Get progress info to get start time
+        const progress = globalSyncProgressTracker.getProgress(userId, syncType as 'zoom' | 'ghl');
+        runningSyncs.push({
+          userId,
+          syncType: syncType as 'zoom' | 'ghl',
+          status: 'running',
+          startedAt: progress?.timestamp || new Date()
+        });
+      }
+    });
+
+    return runningSyncs;
   }
 
   // Cleanup method

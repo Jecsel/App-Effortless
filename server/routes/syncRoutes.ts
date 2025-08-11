@@ -14,27 +14,53 @@ router.get('/status-admin', async (req: any, res: any) => {
   try {
     const userId = PRODUCTION_USER_ID;
     
+    // Get running syncs (real-time status)
+    const runningSyncs = globalSyncScheduler.getRunningSyncs(userId);
+    
+    // Get recent history (already sorted by most recent first)
     const history = await globalSyncScheduler.getSyncHistory(userId, 10);
+    
+    // Get schedules and next sync times
     const schedules = await globalSyncScheduler.getSyncSchedules(userId);
     const nextSyncTimes = await globalSyncScheduler.getNextSyncTimes(userId);
     
-    // Get latest sync status for each service
-    const zoomHistory = history.filter(h => h.syncType === 'zoom');
-    const ghlHistory = history.filter(h => h.syncType === 'ghl');
+    // Get latest completed sync for each service (exclude running ones)
+    const zoomHistory = history.filter(h => 
+      h.syncType === 'zoom' && h.status !== 'running'
+    );
+    const ghlHistory = history.filter(h => 
+      h.syncType === 'ghl' && h.status !== 'running'
+    );
     
+    // Build response structure that matches frontend expectations
     const status = {
-      zoom: {
-        lastSync: zoomHistory[0]?.completedAt || null,
-        status: zoomHistory[0]?.status || 'pending',
-        nextSync: nextSyncTimes.zoom || null
+      runningSyncs: runningSyncs.map(sync => ({
+        id: `running-${sync.userId}-${sync.syncType}`,
+        userId: sync.userId,
+        syncType: sync.syncType,
+        status: 'running' as const,
+        itemsProcessed: 0,
+        itemsAdded: 0,
+        itemsUpdated: 0,
+        itemsSkipped: 0,
+        startedAt: sync.startedAt.toISOString(),
+        triggerType: 'scheduled' as const
+      })),
+      
+      lastCompletedSyncs: {
+        zoom: zoomHistory[0] || null,
+        ghl: ghlHistory[0] || null
       },
-      ghl: {
-        lastSync: ghlHistory[0]?.completedAt || null,
-        status: ghlHistory[0]?.status || 'pending',
-        nextSync: nextSyncTimes.ghl || null
+      
+      nextSyncTimes: {
+        zoom: nextSyncTimes.zoom?.toISOString() || null,
+        ghl: nextSyncTimes.ghl?.toISOString() || null
       },
+      
+      // Additional data for compatibility
       schedules,
-      recentActivity: history.slice(0, 5)
+      recentActivity: history.slice(0, 5),
+      currentTime: new Date().toISOString()
     };
     
     res.json(status);
