@@ -27,6 +27,7 @@ import { DebugPage } from "@/pages/DebugPage";
 import CacheManagement from "@/pages/cache-management";
 import MeetingDebugPage from "@/pages/meeting-debug";
 import EmailManagement from "@/pages/email-management";
+import TranscriptManager from "@/pages/transcript-manager";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -75,6 +76,7 @@ function ProtectedRouter() {
       <Route path="/opportunity-mapping" component={OpportunityMapping} />
       <Route path="/sync-management" component={SyncManagement} />
       <Route path="/sync-timeline" component={SyncTimeline} />
+      <Route path="/transcript-manager" component={TranscriptManager} />
       <Route path="/cache-management" component={CacheManagement} />
       <Route path="/meeting-debug" component={MeetingDebugPage} />
       <Route path="/smart-form-demo" component={SmartFormDemo} />

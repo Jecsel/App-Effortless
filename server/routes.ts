@@ -17,6 +17,7 @@ import pipelineMappingRoutes from "./routes/pipelineMappingRoutes";
 import opportunityMappingRoutes from "./routes/opportunityMappingRoutes";
 import syncRoutes from "./routes/syncRoutes";
 import timelineRoutes from "./routes/timelineRoutes";
+import { transcriptProcessingRoutes } from "./routes/transcriptProcessingRoutes";
 import { analysisFeedbackRoutes } from "./routes/analysisFeedbackRoutes";
 import industryDetectionRoutes from "./routes/industryDetectionRoutes";
 import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
@@ -1006,6 +1007,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/opportunity-mapping', opportunityMappingRoutes);
   app.use('/api/sync', syncRoutes);
   app.use('/api/timeline', timelineRoutes);
+  app.use('/api/transcript-processing', transcriptProcessingRoutes);
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
   app.use('/api/industry-detection', industryDetectionRoutes);
   

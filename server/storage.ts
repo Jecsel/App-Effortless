@@ -20,7 +20,7 @@ import {
   type InsertUploadedTranscript
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -66,6 +66,10 @@ export interface IStorage {
   
   // User list method for health checks
   getUsers(): Promise<User[]>;
+  
+  // Transcript processing methods
+  getMeetingsWithoutTranscripts(userId: number, limit?: number): Promise<Meeting[]>;
+  getTranscriptStats(userId: number, userRole?: string): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -252,6 +256,80 @@ export class DatabaseStorage implements IStorage {
   // User list method for health checks
   async getUsers(): Promise<User[]> {
     return await db.select().from(users);
+  }
+
+  // Transcript processing methods
+  async getMeetingsWithoutTranscripts(userId: number, limit: number = 50): Promise<Meeting[]> {
+    const user = await this.getUser(userId);
+    const isAdmin = user?.role === 'admin' || user?.role === 'manager';
+    
+    const query = db
+      .select()
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .where(
+        isAdmin 
+          ? sql`${transcripts.id} IS NULL`  // Admin sees all meetings without transcripts
+          : and(eq(meetings.userId, userId), sql`${transcripts.id} IS NULL`)  // User sees only their meetings
+      )
+      .limit(limit);
+      
+    const result = await query;
+    return result.map(row => row.meetings);
+  }
+
+  async getTranscriptStats(userId: number, userRole?: string): Promise<any> {
+    const isAdmin = userRole === 'admin' || userRole === 'manager';
+    
+    // Get total meetings count
+    const totalMeetingsQuery = db
+      .select({ count: sql<number>`count(*)` })
+      .from(meetings);
+      
+    if (!isAdmin) {
+      totalMeetingsQuery.where(eq(meetings.userId, userId));
+    }
+    
+    const [totalMeetingsResult] = await totalMeetingsQuery;
+    const totalMeetings = totalMeetingsResult.count;
+    
+    // Get meetings with transcripts count
+    const withTranscriptsQuery = db
+      .select({ count: sql<number>`count(*)` })
+      .from(meetings)
+      .innerJoin(transcripts, eq(meetings.id, transcripts.meetingId));
+      
+    if (!isAdmin) {
+      withTranscriptsQuery.where(eq(meetings.userId, userId));
+    }
+    
+    const [withTranscriptsResult] = await withTranscriptsQuery;
+    const withTranscripts = withTranscriptsResult.count;
+    
+    // Get status breakdown
+    const statusQuery = db
+      .select({
+        status: meetings.status,
+        count: sql<number>`count(*)`,
+        withTranscripts: sql<number>`count(${transcripts.id})`
+      })
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .groupBy(meetings.status);
+      
+    if (!isAdmin) {
+      statusQuery.where(eq(meetings.userId, userId));
+    }
+    
+    const statusBreakdown = await statusQuery;
+    
+    return {
+      totalMeetings,
+      withTranscripts,
+      withoutTranscripts: totalMeetings - withTranscripts,
+      percentage: totalMeetings > 0 ? Math.round((withTranscripts / totalMeetings) * 100) : 0,
+      statusBreakdown
+    };
   }
 
   // Uploaded Transcript methods
