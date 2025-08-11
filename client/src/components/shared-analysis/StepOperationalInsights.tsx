@@ -361,6 +361,9 @@ export function StepOperationalInsights({
   
   // AI metadata for field indicators
   const [aiMetadata, setAiMetadata] = useState<any>(null);
+  
+  // Local AI suggestions state (can be different from props)
+  const [localAiSuggestions, setLocalAiSuggestions] = useState<Partial<OperationalInsights> | null>(null);
 
   useEffect(() => {
     if (meetingId && !operationalAnalysis?.hasLoadedFromDatabase && goals12Months.length === 0) {
@@ -390,28 +393,72 @@ export function StepOperationalInsights({
       const analysisData = await response.json();
       console.log('🔍 Received operational insights:', analysisData);
 
-      if (analysisData.success && analysisData.data?.goals12Months) {
-        const aiGoalsData = analysisData.data.goals12Months;
-        setOperationalAnalysis({
-          goals12Months: aiGoalsData,
-          confidence: analysisData.data.confidence || 0.75,
-          source: 'AI transcript analysis',
-          hasLoadedFromDatabase: false
+      if (analysisData.success && analysisData.data) {
+        const responseData = analysisData.data;
+        
+        // Set AI suggestions state for team structure and busy impact
+        setLocalAiSuggestions({
+          teamStructure: responseData.teamStructure,
+          busyImpact: responseData.busyImpact,
+          goals12Months: responseData.goals12Months,
+          currentChallenges: responseData.currentChallenges
         });
 
-        // Prioritize transcript goals, then add industry benchmarks
-        const transcriptGoals = aiGoalsData.transcriptGoals || [];
-        const industryGoals = aiGoalsData.industryBenchmarkGoals || [];
+        // Set AI metadata for confidence indicators
+        setAiMetadata(analysisData.metadata || {});
         
-        if (transcriptGoals.length > 0 && goals12Months.length === 0) {
-          console.log('🔍 Auto-populating transcript goals (high priority):', transcriptGoals);
-          setGoals12Months(transcriptGoals);
-        } else if (goals12Months.length > 0) {
-          console.log('🔍 Skipping AI goals - already have saved goals');
+        // Handle goals data if available
+        if (responseData.goals12Months) {
+          const aiGoalsData = responseData.goals12Months;
+          setOperationalAnalysis({
+            goals12Months: aiGoalsData,
+            confidence: responseData.confidence || 0.75,
+            source: 'AI transcript analysis',
+            hasLoadedFromDatabase: false
+          });
+
+          // Prioritize transcript goals, then add industry benchmarks
+          const transcriptGoals = aiGoalsData.transcriptGoals || [];
+          const industryGoals = aiGoalsData.industryBenchmarkGoals || [];
+          
+          if (transcriptGoals.length > 0 && goals12Months.length === 0) {
+            console.log('🔍 Auto-populating transcript goals (high priority):', transcriptGoals);
+            setGoals12Months(transcriptGoals);
+          } else if (goals12Months.length > 0) {
+            console.log('🔍 Skipping AI goals - already have saved goals');
+          }
+
+          // Store industry benchmarks for suggestion display
+          setIndustryGoalSuggestions(industryGoals);
         }
 
-        // Store industry benchmarks for suggestion display
-        setIndustryGoalSuggestions(industryGoals);
+        // Auto-populate team structure if available
+        if (responseData.teamStructure && responseData.teamStructure.totalEmployees) {
+          console.log('🔍 Auto-populating team structure from AI:', responseData.teamStructure);
+          setTeamStructure(prev => ({
+            ...prev,
+            totalEmployees: responseData.teamStructure.totalEmployees || prev.totalEmployees,
+            contractors: responseData.teamStructure.contractors || prev.contractors,
+            others: responseData.teamStructure.others || prev.others
+          }));
+        }
+
+        // Auto-populate busy impact if available
+        if (responseData.busyImpact) {
+          console.log('🔍 Auto-populating busy impact from AI:', responseData.busyImpact);
+          const busyImpactUpdate = {
+            quoteResponseTimes: typeof responseData.busyImpact.quoteResponseTimes === 'string' 
+              ? responseData.busyImpact.quoteResponseTimes 
+              : responseData.busyImpact.quoteResponseTimes?.current || '',
+            jobUpdateFrequency: typeof responseData.busyImpact.jobUpdateFrequency === 'string'
+              ? responseData.busyImpact.jobUpdateFrequency
+              : responseData.busyImpact.jobUpdateFrequency?.current || '',
+            customerCommunication: typeof responseData.busyImpact.customerCommunication === 'string'
+              ? responseData.busyImpact.customerCommunication
+              : responseData.busyImpact.customerCommunication?.current || '',
+          };
+          setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
+        }
       }
     } catch (error) {
       console.error('Error fetching operational insights:', error);
@@ -852,12 +899,12 @@ export function StepOperationalInsights({
             others: data.otherTeamDetails || ''
           }))}
           isLoading={isLoading}
-          aiSuggestions={aiSuggestions?.teamStructure ? {
-            totalEmployees: aiSuggestions.teamStructure.totalEmployees,
-            numberOfContractors: aiSuggestions.teamStructure.contractors,
-            otherTeamDetails: aiSuggestions.teamStructure.others,
-            confidence: 0.85,
-            evidence: ["Team size mentioned in transcript", "Role details discussed"]
+          aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
+            totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
+            numberOfContractors: (localAiSuggestions?.teamStructure?.contractors || aiSuggestions?.teamStructure?.contractors),
+            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others),
+            confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
+            evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
           } : undefined}
         />
         
@@ -874,18 +921,18 @@ export function StepOperationalInsights({
             customerCommunication: data.customerCommunicationQuality || ''
           }))}
           isLoading={isLoading}
-          aiSuggestions={aiSuggestions?.busyImpact ? {
-            quoteResponseTime: typeof aiSuggestions.busyImpact.quoteResponseTimes === 'string' 
-              ? aiSuggestions.busyImpact.quoteResponseTimes 
-              : aiSuggestions.busyImpact.quoteResponseTimes?.current,
-            jobUpdateFrequency: typeof aiSuggestions.busyImpact.jobUpdateFrequency === 'string'
-              ? aiSuggestions.busyImpact.jobUpdateFrequency
-              : aiSuggestions.busyImpact.jobUpdateFrequency?.current,
-            customerCommunicationQuality: typeof aiSuggestions.busyImpact.customerCommunication === 'string'
-              ? aiSuggestions.busyImpact.customerCommunication
-              : aiSuggestions.busyImpact.customerCommunication?.current,
-            confidence: 0.85,
-            evidence: ["Response times discussed", "Communication quality mentioned"]
+          aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
+            quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
+              ? (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes)
+              : (localAiSuggestions?.busyImpact?.quoteResponseTimes?.current || aiSuggestions?.busyImpact?.quoteResponseTimes?.current),
+            jobUpdateFrequency: typeof (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency) === 'string'
+              ? (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency)
+              : (localAiSuggestions?.busyImpact?.jobUpdateFrequency?.current || aiSuggestions?.busyImpact?.jobUpdateFrequency?.current),
+            customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
+              ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
+              : (localAiSuggestions?.busyImpact?.customerCommunication?.current || aiSuggestions?.busyImpact?.customerCommunication?.current),
+            confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
+            evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
           } : undefined}
         />
       </div>
