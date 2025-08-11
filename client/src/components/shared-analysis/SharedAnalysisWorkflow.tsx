@@ -21,6 +21,7 @@ interface SharedAnalysisWorkflowProps {
 
 export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
+  const [aiSuggestionsData, setAiSuggestionsData] = useState<any>({});
   const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, 'idle' | 'triggered' | 'analyzing' | 'complete'>>({
     2: 'idle',
     3: 'idle', 
@@ -59,6 +60,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         const data = await getStepData(workflowState.currentStep);
         if (data) {
           setCurrentStepData(data);
+          // Also set AI suggestions if they exist in the step data
+          if (data.metadata) {
+            setAiSuggestionsData((prev: any) => ({
+              ...prev,
+              [`step${workflowState.currentStep}`]: data
+            }));
+          }
         }
         
 
@@ -177,9 +185,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   };
 
   // Handle AI analysis
-  const handleAiAnalyze = (stepNumber: number) => {
+  const handleAiAnalyze = async (stepNumber: number) => {
     // Use comprehensive analysis for all steps to populate all fields at once
-    analyzeComprehensive();
+    await analyzeComprehensive();
+    
+    // After analysis completes, reload the step data to get the AI suggestions
+    setTimeout(async () => {
+      const updatedData = await getStepData(stepNumber);
+      if (updatedData) {
+        setCurrentStepData(updatedData);
+        setAiSuggestionsData((prev: any) => ({
+          ...prev,
+          [`step${stepNumber}`]: updatedData
+        }));
+      }
+    }, 1500); // Give the server time to save the analysis results
   };
 
   if (!shareToken) {
@@ -257,7 +277,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       onNext: nextStep,
       onBack: previousStep,
       isLoading: isAnalyzing,
-      aiSuggestions: aiAnalysisResult?.analysisResult,
+      // Pass AI suggestions from the current step data (which includes metadata)
+      aiSuggestions: currentStepData,
+      aiAnalysisMetadata: currentStepData?.metadata,
     };
 
     switch (currentStep) {
@@ -266,7 +288,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           <div>
             <StepPersonalProfile
               {...commonProps}
-              meetingId={workflowData?.meetingId}
+              meetingId={workflowData?.meetingId || meetingId}
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(1, data)}
               onAiAnalyze={() => handleAiAnalyze(1)}
@@ -283,7 +305,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           <div>
             <StepBusinessCore
               {...commonProps}
-              meetingId={workflowData?.meetingId}
+              meetingId={workflowData?.meetingId || meetingId}
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(2, data)}
               onAiAnalyze={() => handleAiAnalyze(2)}
@@ -300,7 +322,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           <div>
             <StepOperationalInsights
               {...commonProps}
-              meetingId={workflowData?.meetingId}
+              meetingId={workflowData?.meetingId || meetingId}
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(3, data)}
               onAiAnalyze={() => handleAiAnalyze(3)}
@@ -316,7 +338,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         return (
           <StepRoleObjectives
             {...commonProps}
-            meetingId={workflowData?.meetingId}
+            meetingId={workflowData?.meetingId || meetingId}
             initialData={currentStepData}
             onDataChange={(data) => handleStepDataChange(4, data)}
             onAiAnalyze={() => handleAiAnalyze(4)}
