@@ -406,11 +406,24 @@ export class SyncScheduler {
                 await storage.updateMeeting(existingMeeting.id, meetingData);
                 totalItemsUpdated++;
                 console.log(`📹 Updated meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+                
+                // 🆕 Check for missing transcript in existing meeting
+                const existingTranscript = await storage.getTranscriptByMeetingId(existingMeeting.id);
+                if (!existingTranscript) {
+                  console.log(`📝 Missing transcript for: ${meeting.topic}, processing...`);
+                  this.processTranscriptAsync(existingMeeting.id, meeting.id.toString(), accessToken, zoomService);
+                }
               } else {
                 // Create new meeting with source user info
-                await storage.createMeeting(meetingData);
+                const newMeeting = await storage.createMeeting(meetingData);
                 totalItemsAdded++;
                 console.log(`📹 Added new meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+                
+                // 🆕 Process transcript for new meeting
+                if (newMeeting) {
+                  console.log(`📝 Processing transcript for new meeting: ${meeting.topic}`);
+                  this.processTranscriptAsync(newMeeting.id, meeting.id.toString(), accessToken, zoomService);
+                }
               }
             } catch (error) {
               console.error(`❌ Failed to process meeting ${meeting.id} (${meeting.topic}) from ${zoomUser.first_name} ${zoomUser.last_name}:`, error);
@@ -435,6 +448,42 @@ export class SyncScheduler {
       };
     } catch (error) {
       throw error;
+    }
+  }
+
+  // 🆕 Async transcript processing method
+  private async processTranscriptAsync(meetingId: number, zoomMeetingId: string, accessToken: string, zoomService: any) {
+    try {
+      const meeting = await storage.getMeetingById(meetingId);
+      if (!meeting) return;
+
+      console.log(`📝 Processing transcript for meeting: ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
+
+      const transcriptText = await zoomService.getTranscriptForMeeting(accessToken, zoomMeetingId);
+      
+      if (transcriptText) {
+        console.log(`✅ Transcript found for ${meeting.title}, saving...`);
+        const parsedTranscript = zoomService.parseTranscript(transcriptText);
+        
+        // Save transcript
+        await storage.createTranscript({
+          meetingId,
+          content: parsedTranscript,
+          rawText: transcriptText,
+        });
+
+        console.log(`💾 Transcript saved for ${meeting.title}`);
+
+        // Update meeting status
+        await storage.updateMeeting(meetingId, { status: 'completed' });
+        console.log(`🎉 Meeting ${meeting.title} fully processed with transcript`);
+      } else {
+        console.log(`❌ No transcript available for ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
+        await storage.updateMeeting(meetingId, { status: 'failed' });
+      }
+    } catch (error) {
+      console.error(`💥 Error processing transcript for meeting ${meetingId}:`, error);
+      await storage.updateMeeting(meetingId, { status: 'failed' });
     }
   }
 
