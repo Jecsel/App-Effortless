@@ -92,8 +92,22 @@ export class UnifiedAnalysisOrchestrator {
 
     // Load meeting data
     const meeting = await storage.getMeetingById(meetingId);
-    const participantEmails = meeting?.participants ? 
-      meeting.participants.split(',').map((p: string) => p.trim()).filter((e: string) => e.includes('@')) : [];
+    // Handle participants - could be array of objects or comma-separated string
+    let participantEmails: string[] = [];
+    if (meeting?.participants) {
+      if (Array.isArray(meeting.participants)) {
+        // If it's an array of objects, extract emails
+        participantEmails = meeting.participants
+          .map((p: any) => p.email || p.user_email || '')
+          .filter((email: string) => email && email.includes('@'));
+      } else if (typeof meeting.participants === 'string') {
+        // If it's a string, split and parse
+        participantEmails = meeting.participants
+          .split(',')
+          .map((p: string) => p.trim())
+          .filter((e: string) => e.includes('@'));
+      }
+    }
 
     // Initialize results
     const phase1Results: Phase1Results = {
@@ -174,7 +188,7 @@ export class UnifiedAnalysisOrchestrator {
         (async () => {
           try {
             const service = new TechComfortAnalysisService();
-            const result = await service.analyzeTechComfortLevel(transcriptText);
+            const result = await service.analyzeTechComfort(transcriptText);
             if (result?.techComfortLevel) {
               phase1Results.techComfortLevel = result.techComfortLevel;
               phase1Results.confidence.techComfortLevel = result.confidence || 0;
@@ -193,7 +207,9 @@ export class UnifiedAnalysisOrchestrator {
             const service = new FreeTimeAnalysisService();
             const result = await service.analyzeFreeTimeActivities(transcriptText);
             if (result?.freeTimeActivities) {
-              phase1Results.freeTimeActivities = result.freeTimeActivities;
+              phase1Results.freeTimeActivities = Array.isArray(result.freeTimeActivities) 
+                ? result.freeTimeActivities.join(', ') 
+                : result.freeTimeActivities;
               phase1Results.confidence.freeTimeActivities = result.confidence || 0;
               phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
             }
@@ -210,7 +226,9 @@ export class UnifiedAnalysisOrchestrator {
             const service = new CurrentReadingAnalysisService();
             const result = await service.analyzeCurrentReading(transcriptText);
             if (result?.currentReading) {
-              phase1Results.currentReading = result.currentReading;
+              phase1Results.currentReading = Array.isArray(result.currentReading) 
+                ? result.currentReading.join(', ') 
+                : result.currentReading;
               phase1Results.confidence.currentReading = result.confidence || 0;
               phase1Results.evidence.currentReading = result.sourceQuotes;
             }
@@ -225,7 +243,7 @@ export class UnifiedAnalysisOrchestrator {
         (async () => {
           try {
             const service = new TeamStructureAnalysisService();
-            const result = await service.analyzeTeamStructure(transcriptText);
+            const result = await service.analyzeTeamAndBusyImpact(transcriptText);
             if (result) {
               phase1Results.teamStructure = result.teamStructure;
               phase1Results.busyImpact = result.busyImpact;
@@ -250,7 +268,7 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.workHours = result.workHours;
               phase1Results.workTimezone = result.workTimezone;
               phase1Results.confidence.workHours = result.confidence || 0;
-              phase1Results.evidence.workHours = result.evidence;
+              phase1Results.evidence.workHours = result.sourceQuotes || [];
             }
           } catch (err) {
             SharedAnalysisLogger.error('Work hours analysis failed', err);
@@ -298,8 +316,7 @@ export class UnifiedAnalysisOrchestrator {
     phase1Promises.push(
       (async () => {
         try {
-          const service = new SocialMediaDiscoveryService();
-          const result = await service.discoverSocialMediaPages(transcriptText);
+          const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcriptText);
           if (result?.platforms && result.platforms.length > 0) {
             phase1Results.socialPages = result.platforms;
             phase1Results.confidence.socialPages = result.confidence || 0;
@@ -348,17 +365,17 @@ export class UnifiedAnalysisOrchestrator {
               phase2Results.businessDescription = result.businessDescription;
               phase2Results.confidence.businessDescription = result.confidence || 0;
             }
-            if (result.primaryClientTypes) {
-              phase2Results.primaryClientTypes = result.primaryClientTypes;
+            if ((result as any).primaryClientTypes) {
+              phase2Results.primaryClientTypes = (result as any).primaryClientTypes;
               phase2Results.confidence.primaryClientTypes = result.confidence || 0;
             }
-            if (result.coreCompanyValues) {
-              phase2Results.coreCompanyValues = result.coreCompanyValues;
+            if ((result as any).coreCompanyValues) {
+              phase2Results.coreCompanyValues = (result as any).coreCompanyValues;
               phase2Results.confidence.coreCompanyValues = result.confidence || 0;
             }
             // Also get software tools from Phase 1 service
-            if (result.currentSoftwareTools) {
-              phase1Results.currentSoftwareTools = result.currentSoftwareTools;
+            if ((result as any).currentSoftwareTools) {
+              phase1Results.currentSoftwareTools = (result as any).currentSoftwareTools;
               phase1Results.confidence.currentSoftwareTools = result.confidence || 0;
             }
             if (result.businessRunningLength) {
@@ -407,8 +424,8 @@ export class UnifiedAnalysisOrchestrator {
       };
 
       try {
-        // Use improvedObjectivesService for comprehensive analysis
-        const roleResult = await improvedObjectivesService.generateImprovedObjectives(
+        // Use ImprovedObjectivesService for comprehensive analysis
+        const roleResult = await ImprovedObjectivesService.generateImprovedObjectives(
           meetingId,
           phase1Results,  // Personal profile
           { ...phase1Results, ...phase2Results }, // Business core
