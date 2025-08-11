@@ -7,6 +7,7 @@ import { TechComfortAnalysisService } from './techComfortAnalysisService';
 import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
 import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 import { WorkHoursAnalysisService } from './workHoursAnalysisService';
+import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -201,7 +202,8 @@ export class AIWorkflowAnalyzer {
         overallConfidence: analysis.overallConfidence,
         metadata: {
           salesAnalysisIntegrated: !!salesAnalysisData,
-          salesChallengesIncluded: salesAnalysisData?.currentChallenges?.length || 0
+          salesChallengesIncluded: salesAnalysisData?.currentChallenges?.length || 0,
+          ...analysis.metadata // Include team structure and busy impact analysis metadata
         }
       };
     });
@@ -959,9 +961,71 @@ export class AIWorkflowAnalyzer {
   private static async extractOperationalInsightsFromTranscript(transcript: string, customPrompt?: string): Promise<{
     data: Partial<OperationalInsights>;
     overallConfidence: number;
+    metadata?: any;
   }> {
     try {
-      // Use the enhanced AI analysis through Anthropic API
+      // First, run specialized team structure analysis
+      let teamStructureData: any = {};
+      let busyImpactData: any = {};
+      let teamStructureMetadata: any = {};
+      
+      try {
+        SharedAnalysisLogger.info('Running specialized team structure and busy impact analysis');
+        const teamAnalysisService = new TeamStructureAnalysisService(0, transcript);
+        const teamAnalysisResult = await teamAnalysisService.analyzeTeamStructureAndImpact();
+        
+        if (teamAnalysisResult.teamStructure.confidence > 0.3) {
+          teamStructureData = {
+            totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
+            contractors: teamAnalysisResult.teamStructure.numberOfContractors,
+            others: teamAnalysisResult.teamStructure.otherTeamDetails,
+            remoteWorkArrangement: 'flexible' // Default fallback
+          };
+          
+          teamStructureMetadata.teamStructureAnalysis = {
+            confidence: teamAnalysisResult.teamStructure.confidence,
+            evidence: teamAnalysisResult.teamStructure.evidence
+          };
+          
+          SharedAnalysisLogger.info('Team structure analysis successful', {
+            confidence: teamAnalysisResult.teamStructure.confidence,
+            totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
+            contractors: teamAnalysisResult.teamStructure.numberOfContractors
+          });
+        }
+        
+        if (teamAnalysisResult.busyImpact.confidence > 0.3) {
+          busyImpactData = {
+            quoteResponseTimes: {
+              current: teamAnalysisResult.busyImpact.quoteResponseTime,
+              desired: teamAnalysisResult.busyImpact.quoteResponseTime // Use same as current for now
+            },
+            jobUpdateFrequency: {
+              current: teamAnalysisResult.busyImpact.jobUpdateFrequency,
+              communicationMethod: 'email' // Default fallback
+            },
+            customerCommunication: {
+              current: teamAnalysisResult.busyImpact.customerCommunicationQuality,
+              challenges: []
+            }
+          };
+          
+          teamStructureMetadata.busyImpactAnalysis = {
+            confidence: teamAnalysisResult.busyImpact.confidence,
+            evidence: teamAnalysisResult.busyImpact.evidence
+          };
+          
+          SharedAnalysisLogger.info('Busy impact analysis successful', {
+            confidence: teamAnalysisResult.busyImpact.confidence,
+            quoteResponse: teamAnalysisResult.busyImpact.quoteResponseTime,
+            communicationQuality: teamAnalysisResult.busyImpact.customerCommunicationQuality
+          });
+        }
+      } catch (teamAnalysisError) {
+        SharedAnalysisLogger.error('Specialized team structure analysis failed, falling back to generic AI', teamAnalysisError);
+      }
+
+      // Use the enhanced AI analysis through Anthropic API for other operational insights
       const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -987,20 +1051,6 @@ export class AIWorkflowAnalyzer {
       "source": "transcript|sales_analysis|inferred"
     }
   ],
-  "busyImpact": {
-    "quoteResponseTimes": {
-      "current": "current response time mentioned",
-      "desired": "desired response time if mentioned"
-    },
-    "jobUpdateFrequency": {
-      "current": "current update frequency mentioned",
-      "communicationMethod": "method mentioned"
-    },
-    "customerCommunication": {
-      "current": "current communication approach",
-      "challenges": ["challenge1", "challenge2"]
-    }
-  },
   "goals12Months": {
     "transcriptGoals": ["goal1", "goal2"],
     "suggestedGoals": [
@@ -1012,14 +1062,10 @@ export class AIWorkflowAnalyzer {
       }
     ]
   },
-  "teamStructure": {
-    "totalEmployees": number,
-    "roles": ["role1", "role2"],
-    "contractors": number,
-    "remoteWorkArrangement": "remote|hybrid|onsite|flexible"
-  },
   "confidence": number_between_0_and_1
 }
+
+Focus on challenges and goals. Team structure and busy impact analysis will be handled separately.
 
 Transcript: ${transcript}`
           }]
@@ -1039,11 +1085,12 @@ Transcript: ${transcript}`
       return {
         data: {
           currentChallenges: analysisData.currentChallenges || [],
-          busyImpact: analysisData.busyImpact || {},
+          busyImpact: Object.keys(busyImpactData).length > 0 ? busyImpactData : (analysisData.busyImpact || {}),
           goals12Months: analysisData.goals12Months || {},
-          teamStructure: analysisData.teamStructure || {}
+          teamStructure: Object.keys(teamStructureData).length > 0 ? teamStructureData : (analysisData.teamStructure || {})
         },
-        overallConfidence: analysisData.confidence || 0.7
+        overallConfidence: analysisData.confidence || 0.7,
+        metadata: Object.keys(teamStructureMetadata).length > 0 ? teamStructureMetadata : undefined
       };
 
     } catch (error) {

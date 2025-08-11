@@ -1,5 +1,5 @@
 // Team Structure Analysis Service - AI-powered extraction of team composition and operational impact
-import { anthropicClient } from './claudeService';
+import { Anthropic } from '@anthropic-ai/sdk';
 import type { TeamStructure, BusyImpactAnalysis } from '../../shared/types/operationalAnalysis';
 
 export interface TeamStructureAnalysisResult {
@@ -8,10 +8,16 @@ export interface TeamStructureAnalysisResult {
 }
 
 export class TeamStructureAnalysisService {
+  private anthropicClient: Anthropic;
+
   constructor(
     private readonly meetingId: number,
     private readonly transcript: string
-  ) {}
+  ) {
+    this.anthropicClient = new Anthropic({
+      apiKey: process.env.ANTHROPIC_API_KEY!
+    });
+  }
 
   async analyzeTeamStructureAndImpact(): Promise<TeamStructureAnalysisResult> {
     try {
@@ -19,7 +25,7 @@ export class TeamStructureAnalysisService {
       
       const prompt = this.buildTeamAnalysisPrompt();
       
-      const response = await anthropicClient.messages.create({
+      const response = await this.anthropicClient.messages.create({
         model: 'claude-3-5-sonnet-20241022',
         max_tokens: 4000,
         messages: [{
@@ -112,16 +118,16 @@ Analyze the transcript now and provide the JSON response:`;
       // Validate and structure the response
       return {
         teamStructure: {
-          totalEmployees: analysis.teamStructure?.totalEmployees || null,
-          numberOfContractors: analysis.teamStructure?.numberOfContractors || null,
-          otherTeamDetails: analysis.teamStructure?.otherTeamDetails || null,
+          totalEmployees: analysis.teamStructure?.totalEmployees || undefined,
+          numberOfContractors: analysis.teamStructure?.numberOfContractors || undefined,
+          otherTeamDetails: analysis.teamStructure?.otherTeamDetails || undefined,
           evidence: Array.isArray(analysis.teamStructure?.evidence) ? analysis.teamStructure.evidence : [],
           confidence: analysis.teamStructure?.confidence || 0
         },
         busyImpact: {
-          quoteResponseTime: analysis.busyImpact?.quoteResponseTime || null,
-          jobUpdateFrequency: analysis.busyImpact?.jobUpdateFrequency || null,
-          customerCommunicationQuality: analysis.busyImpact?.customerCommunicationQuality || null,
+          quoteResponseTime: analysis.busyImpact?.quoteResponseTime || undefined,
+          jobUpdateFrequency: analysis.busyImpact?.jobUpdateFrequency || undefined,
+          customerCommunicationQuality: analysis.busyImpact?.customerCommunicationQuality || undefined,
           evidence: Array.isArray(analysis.busyImpact?.evidence) ? analysis.busyImpact.evidence : [],
           confidence: analysis.busyImpact?.confidence || 0
         }
@@ -135,16 +141,16 @@ Analyze the transcript now and provide the JSON response:`;
   private getDefaultAnalysis(): TeamStructureAnalysisResult {
     return {
       teamStructure: {
-        totalEmployees: null,
-        numberOfContractors: null,
-        otherTeamDetails: null,
+        totalEmployees: undefined,
+        numberOfContractors: undefined,
+        otherTeamDetails: undefined,
         evidence: [],
         confidence: 0
       },
       busyImpact: {
-        quoteResponseTime: null,
-        jobUpdateFrequency: null,
-        customerCommunicationQuality: null,
+        quoteResponseTime: undefined,
+        jobUpdateFrequency: undefined,
+        customerCommunicationQuality: undefined,
         evidence: [],
         confidence: 0
       }
