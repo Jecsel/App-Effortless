@@ -96,7 +96,7 @@ export class ZoomAccountService {
 
       if (!tokenResponse.ok) {
         const errorText = await tokenResponse.text();
-        console.error('Failed to get Zoom access token:', errorText);
+        
         return { success: false, users: [], message: 'Failed to authenticate with Zoom API' };
       }
 
@@ -177,7 +177,7 @@ export class ZoomAccountService {
       };
 
     } catch (error) {
-      console.error('Error syncing account users:', error);
+      
       return { 
         success: false, 
         users: [], 
@@ -209,7 +209,7 @@ export class ZoomAccountService {
 
       if (!tokenResponse.ok) {
         const errorText = await tokenResponse.text();
-        console.error('Failed to get Zoom access token:', errorText);
+        
         return { success: false, meetings: [], message: 'Failed to authenticate with Zoom API' };
       }
 
@@ -329,7 +329,7 @@ export class ZoomAccountService {
             })));
           }
         } catch (userError) {
-          console.error(`Error fetching recordings for user ${user.email}:`, userError);
+          
           // Continue with next user instead of failing completely
         }
       }
@@ -341,7 +341,7 @@ export class ZoomAccountService {
       };
 
     } catch (error) {
-      console.error('Error syncing all users recordings:', error);
+      
       return {
         success: false,
         meetings: [],
@@ -372,7 +372,7 @@ export class ZoomAccountService {
       };
 
     } catch (error) {
-      console.error('Error getting account users:', error);
+      
       return { 
         success: false, 
         users: [], 
@@ -440,7 +440,7 @@ export class ZoomAccountService {
           .filter(entry => entry !== null);
       }
     } catch (error) {
-      console.error('Error parsing transcript:', error);
+      
       return [];
     }
   }

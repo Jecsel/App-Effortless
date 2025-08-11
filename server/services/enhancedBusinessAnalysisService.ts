@@ -73,25 +73,25 @@ export class EnhancedBusinessAnalysisService {
       const industryTemplate = this.getIndustryTemplate(industryType);
 
       // Optimized sequential analysis with higher rate limits (450k tokens/min)
-      console.log('🎯 Analyzing primary client types...');
+      
       const clientTypesAnalysis = await this.analyzeClientTypes(transcriptText, industryTemplate);
       
       // Minimal delay between analyses with increased rate limits
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      console.log('💎 Analyzing core company values...');
+      
       const companyValuesAnalysis = await this.analyzeCompanyValues(transcriptText, industryTemplate);
       
       // Minimal delay between analyses with increased rate limits
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      console.log('🛠️ Analyzing software tools...');
+      
       const softwareToolsAnalysis = await this.analyzeSoftwareTools(transcriptText, industryTemplate);
 
       // Minimal delay for business running length analysis
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      console.log('📅 Analyzing business timeline...');
+      
       const businessRunningLength = await this.analyzeBusinessRunningLength(transcriptText);
 
       return {
@@ -108,7 +108,7 @@ export class EnhancedBusinessAnalysisService {
       };
 
     } catch (error) {
-      console.error('Error in enhanced business analysis:', error);
+      
       // Return industry-based fallbacks
       const industryTemplate = this.getIndustryTemplate(industryType);
       return {
@@ -331,7 +331,7 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
       // Return the extracted time period or empty string
       return content.replace(/['"]/g, '').trim();
     } catch (error) {
-      console.error('Error analyzing business running length:', error);
+      
       return '';
     }
   }
@@ -380,7 +380,7 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
       };
 
     } catch (error) {
-      console.error(`Error in ${analysisType} analysis:`, error);
+      
       return {
         extractedTypes: [],
         extractedValues: [],

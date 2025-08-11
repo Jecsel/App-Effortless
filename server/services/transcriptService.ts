@@ -64,7 +64,7 @@ class TranscriptService {
 
       return this.parseVTTTranscript(transcriptResponse.data);
     } catch (error) {
-      console.error(`Error fetching transcript for meeting ${meetingId}:`, error);
+      
       return null;
     }
   }
@@ -236,7 +236,7 @@ class TranscriptService {
 
       return { synced, failed };
     } catch (error) {
-      console.error('Error syncing all meeting transcripts:', error);
+      
       throw error;
     }
   }

@@ -87,7 +87,7 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom OAuth Error: ${response.status} ${response.statusText}`, errorText);
+      
       throw new Error(`Failed to get access token: ${response.statusText} - ${errorText}`);
     }
 
@@ -116,7 +116,7 @@ export class ZoomService {
       if (to) params.append('to', to);
       if (nextPageToken) params.append('next_page_token', nextPageToken);
 
-      console.log(`📄 Fetching page ${page} for user ${userId} (token: ${nextPageToken ? 'present' : 'none'})`);
+      
 
       const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
         headers: {
@@ -127,7 +127,7 @@ export class ZoomService {
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`Zoom API Error for user ${userId} page ${page}: ${response.status} ${response.statusText}`, errorText);
+        
         throw new Error(`Failed to get meetings for user ${userId}: ${response.statusText} - ${errorText}`);
       }
 
@@ -135,7 +135,7 @@ export class ZoomService {
       const pageMeetings = data.meetings || [];
       allMeetings = allMeetings.concat(pageMeetings);
       
-      console.log(`📄 Page ${page}: ${pageMeetings.length} meetings (total so far: ${allMeetings.length})`);
+      
       
       nextPageToken = data.next_page_token || '';
       page++;
@@ -195,7 +195,7 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom Participants API Error for meeting ${meetingUuid}: ${response.status} ${response.statusText}`, errorText);
+      
       throw new Error(`Failed to get meeting participants: ${response.statusText} - ${errorText}`);
     }
 
@@ -213,7 +213,7 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom Recording API Error for meeting ${meetingId}: ${response.status} ${response.statusText}`, errorText);
+      
       throw new Error(`Failed to get meeting recordings: ${response.statusText} - ${errorText}`);
     }
 
@@ -248,7 +248,7 @@ export class ZoomService {
 
       return await this.downloadTranscript(transcriptFile.download_url, accessToken);
     } catch (error) {
-      console.error('Error getting transcript:', error);
+      
       return null;
     }
   }
@@ -337,7 +337,7 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom Users API Error: ${response.status} ${response.statusText}`, errorText);
+      
       throw new Error(`Failed to get users: ${response.statusText} - ${errorText}`);
     }
 
@@ -355,7 +355,7 @@ export class ZoomService {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`Zoom Current User API Error: ${response.status} ${response.statusText}`, errorText);
+      
       throw new Error(`Failed to get current user: ${response.statusText} - ${errorText}`);
     }
 

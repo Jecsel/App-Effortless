@@ -43,7 +43,7 @@ class SyncProgressTracker extends EventEmitter {
 
     this.activeProgress.set(key, progress);
     this.emit('progress', progress);
-    console.log(`📊 Started tracking ${syncType} sync progress for user ${userId}`);
+    
   }
 
   // Update progress for a sync
@@ -71,7 +71,7 @@ class SyncProgressTracker extends EventEmitter {
     
     // Log significant progress milestones
     if (updated.progress !== undefined && updated.progress % 25 === 0) {
-      console.log(`📊 ${syncType} sync ${updated.progress}% complete for user ${userId}: ${updated.stage}`);
+      
     }
   }
 
@@ -103,7 +103,7 @@ class SyncProgressTracker extends EventEmitter {
       }, 30000); // Keep final status for 30 seconds
     }
 
-    console.log(`📊 Completed tracking ${syncType} sync for user ${userId}: ${success ? 'SUCCESS' : 'FAILED'}`);
+    
   }
 
   // Get current progress for a sync
@@ -136,7 +136,7 @@ class SyncProgressTracker extends EventEmitter {
 
     this.emit('alert', fullAlert);
     
-    console.log(`🚨 ${alert.severity.toUpperCase()} ALERT: ${alert.title} - ${alert.message}`);
+    
     
     return id;
   }
@@ -167,7 +167,7 @@ class SyncProgressTracker extends EventEmitter {
     const removed = initialCount - this.alerts.length;
     
     if (removed > 0) {
-      console.log(`🧹 Cleaned up ${removed} old alerts (older than ${olderThanHours}h)`);
+      
     }
     
     return removed;

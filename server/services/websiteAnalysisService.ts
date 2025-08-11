@@ -31,14 +31,14 @@ export class WebsiteAnalysisService {
       // Clean and validate URL
       const cleanUrl = this.validateAndCleanUrl(url);
       if (!cleanUrl) {
-        console.log('Invalid URL provided:', url);
+        
         return null;
       }
 
       // Fetch website content
       const content = await this.fetchWebsiteContent(cleanUrl);
       if (!content || content.length < 100) {
-        console.log('Insufficient website content for analysis');
+        
         return null;
       }
 
@@ -59,7 +59,7 @@ export class WebsiteAnalysisService {
       };
 
     } catch (error) {
-      console.error('Error analyzing website:', error);
+      
       return null;
     }
   }
@@ -107,7 +107,7 @@ export class WebsiteAnalysisService {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        console.log(`HTTP ${response.status} for ${url}`);
+        
         return null;
       }
 
@@ -120,7 +120,7 @@ export class WebsiteAnalysisService {
       return textContent.substring(0, 8000);
 
     } catch (error) {
-      console.error('Error fetching website content:', error);
+      
       return null;
     }
   }
@@ -203,7 +203,7 @@ IMPORTANT GUIDELINES:
       return result;
 
     } catch (error) {
-      console.error('Error in Claude website analysis:', error);
+      
       return {
         confidence: 0.1
       };
@@ -234,7 +234,7 @@ IMPORTANT GUIDELINES:
       };
 
     } catch (error) {
-      console.error('Error parsing website analysis response:', error);
+      
       return {
         confidence: 0.1
       };

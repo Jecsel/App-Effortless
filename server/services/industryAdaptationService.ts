@@ -611,7 +611,7 @@ Provide JSON response with relevant industry-specific insights:
       return JSON.parse(jsonMatch ? jsonMatch[0] : '{}');
 
     } catch (error) {
-      console.error('Error generating industry-specific analysis:', error);
+      
       return {
         analysis: `Industry-specific analysis for ${industryType}`,
         keyInsights: [`General insights for ${industryType} businesses`],

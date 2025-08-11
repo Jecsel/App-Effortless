@@ -159,7 +159,7 @@ Analyze the transcript thoroughly and extract all available information:
       const jsonString = jsonMatch ? jsonMatch[0] : responseText;
       extractionResult = JSON.parse(jsonString);
     } catch (parseError) {
-      console.error('Failed to parse field extraction response:', parseError);
+      
       throw new Error('Invalid response format from field extraction');
     }
 
@@ -203,7 +203,7 @@ Analyze the transcript thoroughly and extract all available information:
     return result;
 
   } catch (error) {
-    console.error('Error in smart field extraction:', error);
+    
     
     // Return empty result on error
     return {
@@ -289,7 +289,7 @@ Only include fields with confidence ≥ 50%:
     }));
 
   } catch (error) {
-    console.error('Error extracting specific fields:', error);
+    
     return [];
   }
 }

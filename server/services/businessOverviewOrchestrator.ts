@@ -40,14 +40,14 @@ export class BusinessOverviewOrchestrator {
     
     try {
       // Step 1: Get GHL contact data (website URL, basic info)
-      console.log('🔍 Step 1: Extracting GHL contact data...');
+      
       const ghlData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
       if (ghlData.source !== 'none') {
         sources.push('GHL Contact Data');
       }
 
       // Step 2: Enhanced transcript analysis for business fields (with rate limit handling)
-      console.log('🧠 Step 2: Analyzing meeting transcript...');
+      
       let transcriptAnalysis = null;
       try {
         // Add delay before transcript analysis to avoid rate limits
@@ -62,7 +62,7 @@ export class BusinessOverviewOrchestrator {
       }
 
       // Step 3: Website analysis (if website URL available)
-      console.log('🌐 Step 3: Analyzing website content...');
+      
       let websiteAnalysis = null;
       const websiteUrl = transcriptAnalysis?.websiteUrl || ghlData.website;
       if (websiteUrl) {
@@ -80,7 +80,7 @@ export class BusinessOverviewOrchestrator {
       }
 
       // Step 4: Enhanced array fields analysis (Primary Client Types, Core Company Values, Software Tools)
-      console.log('🎯 Step 4: Enhanced array fields analysis...');
+      
       let enhancedArrayAnalysis = null;
       try {
         // Minimal delay with higher rate limits (450k tokens/min)
@@ -97,7 +97,7 @@ export class BusinessOverviewOrchestrator {
       }
 
       // Step 5: Social media discovery (if website available)
-      console.log('📱 Step 5: Discovering social media presence...');
+      
       let socialAnalysis = null;
       if (websiteUrl) {
         try {
@@ -121,7 +121,7 @@ export class BusinessOverviewOrchestrator {
       }
 
       // Step 6: Intelligent field consolidation
-      console.log('🔄 Step 6: Consolidating analysis results...');
+      
       const consolidatedResult = this.consolidateAnalysisResults(
         ghlData,
         transcriptAnalysis,
@@ -131,7 +131,7 @@ export class BusinessOverviewOrchestrator {
       );
 
       const processingTime = Date.now() - startTime;
-      console.log(`✅ Business overview analysis completed in ${processingTime}ms`);
+      
 
       return {
         ...consolidatedResult,
@@ -160,7 +160,7 @@ export class BusinessOverviewOrchestrator {
       };
 
     } catch (error) {
-      console.error('Error in business overview orchestration:', error);
+      
       
       // Return fallback result
       return {
@@ -272,7 +272,7 @@ export class BusinessOverviewOrchestrator {
     
     try {
       // First, get GHL data only (no AI calls to avoid rate limits)
-      console.log('⚡ Starting quick business analysis (GHL data only)...');
+      
       const ghlData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
 
       // Build result from GHL data only for immediate response
@@ -283,7 +283,7 @@ export class BusinessOverviewOrchestrator {
       if (ghlData?.businessDescription) result.businessDescription = ghlData.businessDescription;
       if (ghlData?.businessRunningLength) result.businessRunningLength = ghlData.businessRunningLength;
 
-      console.log(`⚡ Quick business analysis completed in ${Date.now() - startTime}ms (GHL only)`);
+      
       
       // Schedule comprehensive analysis with rate limiting for background processing
       this.scheduleDelayedComprehensiveAnalysis(meetingId);
@@ -291,7 +291,7 @@ export class BusinessOverviewOrchestrator {
       return result;
 
     } catch (error) {
-      console.error('Error in quick business analysis:', error);
+      
       return {};
     }
   }
@@ -303,7 +303,7 @@ export class BusinessOverviewOrchestrator {
     // Wait 30 seconds before running comprehensive analysis to avoid rate limits
     setTimeout(async () => {
       try {
-        console.log(`🔄 Starting delayed comprehensive analysis for meeting ${meetingId}...`);
+        
         const result = await this.analyzeBusinessOverview(meetingId);
         console.log(`✅ Delayed comprehensive analysis completed for meeting ${meetingId}:`, {
           fieldsPopulated: Object.keys(result).length - 1,
@@ -311,7 +311,7 @@ export class BusinessOverviewOrchestrator {
           sources: result.analysisMetadata.sources.length
         });
       } catch (error) {
-        console.error(`❌ Delayed comprehensive analysis failed for meeting ${meetingId}:`, error);
+        
       }
     }, 30000); // 30 second delay
   }
@@ -330,7 +330,7 @@ export class BusinessOverviewOrchestrator {
         });
       })
       .catch(error => {
-        console.error(`❌ Background analysis failed for meeting ${meetingId}:`, error);
+        
       });
   }
 }

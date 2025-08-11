@@ -21,7 +21,7 @@ class SalesAnalysisService {
 
   constructor() {
     if (!process.env.ANTHROPIC_API_KEY) {
-      console.error('ANTHROPIC_API_KEY is missing from environment variables');
+      
       throw new Error('ANTHROPIC_API_KEY is required');
     }
     
@@ -163,11 +163,11 @@ Please return your analysis in the following JSON structure:
         analysisResult = JSON.parse(fixedJson) as SalesAnalysisResult;
       }
 
-      console.log('✅ Analysis with feedback completed successfully');
+      
       return analysisResult;
 
     } catch (error) {
-      console.error('Error in Anthropic analysis with feedback:', error);
+      
       throw error;
     }
   }
@@ -189,7 +189,7 @@ Please return your analysis in the following JSON structure:
         .limit(1);
 
       if (!meeting[0] || !meeting[0].transcript) {
-        console.log(`No transcript found for meeting ${meetingId}`);
+        
         return null;
       }
 
@@ -204,7 +204,7 @@ Please return your analysis in the following JSON structure:
                                titleLower.includes('follow-up');
       
       if (!isTradieVAMeeting) {
-        console.log(`Meeting ${meetingId} is not a TradieVA meeting`);
+        
         return null;
       }
 
@@ -220,7 +220,7 @@ Please return your analysis in the following JSON structure:
       return analysisResult;
       
     } catch (error) {
-      console.error(`Error analyzing meeting ${meetingId}:`, error);
+      
       throw error;
     }
   }
@@ -354,8 +354,8 @@ FORMATTING REQUIREMENTS:
 - Double-check your JSON syntax before responding`;
 
     try {
-      console.log('Calling Anthropic API with model:', DEFAULT_MODEL_STR);
-      console.log('Transcript length:', transcriptText.length, 'characters');
+      
+      
       
       const response = await this.anthropic.messages.create({
         model: DEFAULT_MODEL_STR,
@@ -367,14 +367,14 @@ FORMATTING REQUIREMENTS:
         }]
       });
 
-      console.log('Anthropic API response received');
+      
       const content = response.content[0];
       if (content.type !== 'text') {
         throw new Error('Unexpected response type from Anthropic API');
       }
 
-      console.log('Raw response length:', content.text.length);
-      console.log('Response preview:', content.text.substring(0, 500) + '...');
+      
+      
 
       // Clean the response text to extract JSON
       let jsonText = content.text;
@@ -389,8 +389,8 @@ FORMATTING REQUIREMENTS:
       // Trim whitespace
       jsonText = jsonText.trim();
       
-      console.log('Cleaned JSON text length:', jsonText.length);
-      console.log('JSON preview:', jsonText.substring(0, 300) + '...');
+      
+      
       
       // Try to fix common JSON issues before parsing
       let fixedText = jsonText;
@@ -419,7 +419,7 @@ FORMATTING REQUIREMENTS:
       
       // Fix incomplete JSON at the end
       if (!fixedText.trim().endsWith('}')) {
-        console.log('JSON appears incomplete, attempting to fix...');
+        
         
         // Try to find the last complete field
         const lastCompleteIndex = Math.max(
@@ -443,22 +443,22 @@ FORMATTING REQUIREMENTS:
         }
       }
       
-      console.log('Fixed JSON text length:', fixedText.length);
-      console.log('Fixed JSON preview:', fixedText.substring(0, 500) + '...');
+      
+      
       
       // Parse the JSON response with comprehensive error recovery
       let analysisResult: SalesAnalysisResult;
       try {
         analysisResult = JSON.parse(fixedText) as SalesAnalysisResult;
       } catch (parseError) {
-        console.log('First parse attempt failed, trying comprehensive JSON repair...');
-        console.log('Parse error:', parseError instanceof Error ? parseError.message : 'Unknown error');
+        
+        
         
         // Try multiple recovery strategies
         analysisResult = this.attemptJSONRecovery(fixedText, parseError);
       }
       
-      console.log('Successfully parsed JSON response');
+      
       
       // Validate the structure
       this.validateAnalysisResult(analysisResult);
@@ -466,7 +466,7 @@ FORMATTING REQUIREMENTS:
       return analysisResult;
       
     } catch (error) {
-      console.error('Error in AI analysis:', error);
+      
       console.error('Error details:', {
         message: error instanceof Error ? error.message : 'Unknown message',
         name: error instanceof Error ? error.name : 'Unknown error type',
@@ -478,18 +478,18 @@ FORMATTING REQUIREMENTS:
   }
 
   private attemptJSONRecovery(jsonText: string, originalError: any): SalesAnalysisResult {
-    console.log('Attempting JSON recovery with multiple strategies...');
+    
     
     // Strategy 1: Find error position and try to fix array syntax
     if (originalError instanceof Error && originalError.message.includes('position')) {
       const positionMatch = originalError.message.match(/position (\d+)/);
       if (positionMatch) {
         const errorPos = parseInt(positionMatch[1]);
-        console.log(`JSON error at position ${errorPos}`);
+        
         
         // Look at the context around the error
         const context = jsonText.substring(Math.max(0, errorPos - 50), errorPos + 50);
-        console.log('Error context:', context);
+        
         
         // Try to fix common array syntax issues
         let fixedJson = jsonText;
@@ -503,7 +503,7 @@ FORMATTING REQUIREMENTS:
         try {
           return JSON.parse(fixedJson) as SalesAnalysisResult;
         } catch (secondError) {
-          console.log('Array syntax fix failed, trying truncation...');
+          
         }
       }
     }
@@ -514,7 +514,7 @@ FORMATTING REQUIREMENTS:
         const truncated = jsonText.substring(0, i + 1);
         try {
           const result = JSON.parse(truncated) as SalesAnalysisResult;
-          console.log(`Successfully recovered JSON by truncating at position ${i}`);
+          
           return result;
         } catch (error) {
           // Continue trying shorter versions
@@ -523,7 +523,7 @@ FORMATTING REQUIREMENTS:
     }
     
     // Strategy 3: Try to rebuild minimal valid structure
-    console.log('Creating fallback minimal structure...');
+    
     const fallbackResult: SalesAnalysisResult = {
       currentChallenges: {
         challenges: ["Unable to parse full analysis - JSON malformed"],
@@ -626,17 +626,17 @@ FORMATTING REQUIREMENTS:
           .update(salesAnalyses)
           .set(analysisData)
           .where(eq(salesAnalyses.meetingId, meetingId));
-        console.log(`Updated analysis for meeting ${meetingId}`);
+        
       } else {
         // Insert new analysis
         await db
           .insert(salesAnalyses)
           .values(analysisData);
-        console.log(`Saved new analysis for meeting ${meetingId}`);
+        
       }
 
     } catch (error) {
-      console.error(`Error saving analysis to database for meeting ${meetingId}:`, error);
+      
       throw error;
     }
   }
@@ -650,14 +650,14 @@ FORMATTING REQUIREMENTS:
         .limit(1);
 
       if (result.length === 0) {
-        console.log(`No analysis found for meeting ${meetingId}`);
+        
         return null;
       }
 
       return result[0] as SalesAnalysisResult;
       
     } catch (error) {
-      console.error(`Error getting analysis for meeting ${meetingId}:`, error);
+      
       throw error;
     }
   }
@@ -682,17 +682,17 @@ FORMATTING REQUIREMENTS:
         try {
           await this.analyzeTradieVAMeetingById(meeting.id);
           analyzed++;
-          console.log(`✅ Analyzed meeting ${meeting.id}: ${meeting.title}`);
+          
         } catch (error) {
           failed++;
-          console.error(`❌ Failed to analyze meeting ${meeting.id}: ${meeting.title}`, error);
+          
         }
       }
 
       return { analyzed, failed };
       
     } catch (error) {
-      console.error('Error in batch analysis:', error);
+      
       throw error;
     }
   }

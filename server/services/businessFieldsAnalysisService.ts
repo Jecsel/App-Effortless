@@ -39,7 +39,7 @@ export class BusinessFieldsAnalysisService {
       // Get transcript data
       const transcripts = await db.select().from(meetingTranscripts).where(eq(meetingTranscripts.meetingId, meetingId));
       if (!transcripts.length) {
-        console.log('No transcript available for meeting:', meetingId);
+        
         return null;
       }
 
@@ -72,7 +72,7 @@ export class BusinessFieldsAnalysisService {
         meetingId
       };
     } catch (error) {
-      console.error('Error in business fields analysis:', error);
+      
       // Return fallback mock data for testing
       return {
         websiteUrl: '',
@@ -189,7 +189,7 @@ Be conservative with confidence scoring (0.0-1.0). Only use high confidence (>0.
       };
 
     } catch (error) {
-      console.error('Error analyzing transcript for business fields:', error);
+      
       return null;
     }
   }

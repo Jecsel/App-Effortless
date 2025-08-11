@@ -68,10 +68,10 @@ class ZoomUserMappingService {
       }
       
       this.lastUpdated = Date.now();
-      console.log(`📋 Updated Zoom user cache with ${zoomUsers.length} users`);
+      
       
     } catch (error) {
-      console.error('❌ Failed to refresh Zoom user cache:', error);
+      
     }
   }
 

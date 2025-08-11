@@ -37,7 +37,7 @@ export class RoleObjectivesAnalysisService {
       };
       
     } catch (error) {
-      console.error('Error analyzing role objectives:', error);
+      
       return {
         confidence: 0,
         source: 'transcript'
@@ -130,7 +130,7 @@ Be specific and extract actual mentions from the conversation. Use moderate conf
       };
 
     } catch (error) {
-      console.error('Error analyzing transcript for role objectives:', error);
+      
       return null;
     }
   }

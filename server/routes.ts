@@ -1369,8 +1369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...transcriptFields,
         ghlContactId: contactId,
         uploadedBy: req.user.id,
-        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
-        meetingParticipants: participantsArray
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined
       });
 
       // Normalize the file path from upload URL
@@ -1466,8 +1465,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         uploadedBy: req.user.id,
         filePath: uploadURL,
         fileSize: new TextEncoder().encode(transcriptContent).length,
-        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
-        meetingParticipants: participantsArray
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined
       });
 
       // Normalize the file path from upload URL
@@ -1641,9 +1639,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         let analysisId = null;
         let salesAnalysisId = null;
 
+        // Helper function to parse raw transcript text
+        const parseTranscriptText = (text: string) => {
+          const lines = text.split('\n').filter(line => line.trim());
+          return lines.map((line, index) => ({
+            speaker: 'Speaker',
+            text: line.trim(),
+            timestamp: `${Math.floor(index * 30)}s`
+          }));
+        };
+
         // Run basic analysis
         try {
-          const basicAnalysisResult = await analysisService.analyzeTranscript(rawText);
+          const transcriptEntries = parseTranscriptText(rawText);
+          const participants = meeting.participants || [{ name: 'Unknown' }];
+          const basicAnalysisResult = await analysisService.analyzeTranscript(transcriptEntries, participants);
           if (basicAnalysisResult) {
             const analysis = await storage.createAnalysis({
               meetingId: meeting.id,

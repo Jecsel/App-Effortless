@@ -114,7 +114,7 @@ Important: Always select from the provided industry list exactly as written. If 
       const jsonString = jsonMatch ? jsonMatch[0] : responseText;
       result = JSON.parse(jsonString);
     } catch (parseError) {
-      console.error('Failed to parse industry detection response:', parseError);
+      
       throw new Error('Invalid response format from industry detection');
     }
 
@@ -138,7 +138,7 @@ Important: Always select from the provided industry list exactly as written. If 
     return result;
 
   } catch (error) {
-    console.error('Error in industry detection:', error);
+    
     
     // Return fallback result
     return {
@@ -209,7 +209,7 @@ Use lower confidence (50-70%) since this is based on limited metadata.
     };
 
   } catch (error) {
-    console.error('Quick industry detection failed:', error);
+    
     return {
       suggested: 'Other',
       confidence: 40,

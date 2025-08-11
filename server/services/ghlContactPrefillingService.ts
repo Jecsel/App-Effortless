@@ -68,7 +68,7 @@ export class GHLContactPrefillingService {
       };
 
     } catch (error) {
-      console.error('Error getting contact data for meeting:', error);
+      
       return {
         source: 'none',
         confidence: 0,

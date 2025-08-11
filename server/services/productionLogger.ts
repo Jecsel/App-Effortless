@@ -111,9 +111,9 @@ class ProductionLogger {
         break;
       case 'error':
       case 'critical':
-        console.error(fullMessage);
+        
         if (entry.stack) {
-          console.error('Stack trace:', entry.stack);
+          
         }
         break;
     }

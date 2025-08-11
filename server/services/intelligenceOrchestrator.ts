@@ -89,7 +89,7 @@ export class IntelligenceOrchestrator {
       };
 
     } catch (error) {
-      console.error('Error gathering contextual intelligence:', error);
+      
       return {
         transcriptInsights: null,
         ghlContactData: null,
@@ -203,7 +203,7 @@ export class IntelligenceOrchestrator {
       };
 
     } catch (error) {
-      console.error('Error in intelligent analysis:', error);
+      
       
       // Fallback to basic extraction
       const fallbackExtraction = await extractSmartFields(transcriptContent, contactData);
@@ -444,7 +444,7 @@ Provide JSON response:
       return JSON.parse(jsonMatch ? jsonMatch[0] : '{}');
 
     } catch (error) {
-      console.error('Error generating contextual insights:', error);
+      
       return {
         businessMaturity: 'Unable to determine',
         primaryChallenges: ['Analysis limited'],

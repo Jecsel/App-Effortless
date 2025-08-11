@@ -19,14 +19,14 @@ export class GhlOpportunityMappingService {
     errors: string[];
     summary: string;
   }> {
-    console.log('🚀 Starting GHL Opportunity Mapping Process...');
+    
     
     const { limit = 50, forceRefresh = false, meetingIds } = options;
     
     try {
       // Step 1: Get meetings to process
       const meetingsToProcess = await this.getMeetingsForOpportunityMapping(limit, forceRefresh, meetingIds);
-      console.log(`📋 Found ${meetingsToProcess.length} meetings to process for opportunity mapping`);
+      
       
       if (meetingsToProcess.length === 0) {
         return {
@@ -53,19 +53,19 @@ export class GhlOpportunityMappingService {
       for (const meeting of meetingsToProcess) {
         try {
           results.processed++;
-          console.log(`🎯 Processing meeting ${meeting.id}: "${meeting.title}"`);
+          
           
           const mappingResult = await this.mapMeetingToOpportunity(meeting);
           
           if (mappingResult.success && mappingResult.mappings.length > 0) {
             results.mapped++;
-            console.log(`✅ Mapped meeting ${meeting.id}: ${mappingResult.method} (${mappingResult.confidence}% confidence)`);
+            
             
             // Store the opportunity mapping
             await this.storeOpportunityMapping(meeting.id, mappingResult);
           } else {
             results.unmapped++;
-            console.log(`⚠️ No opportunity mapping found for meeting ${meeting.id}: "${meeting.title}"`);
+            
           }
           
           results.results.push({
@@ -80,12 +80,12 @@ export class GhlOpportunityMappingService {
           
         } catch (error) {
           results.errors.push(`Meeting ${meeting.id}: ${error instanceof Error ? error.message : 'Unknown error'}`);
-          console.error(`❌ Error processing meeting ${meeting.id}:`, error);
+          
         }
       }
       
       const summary = `GHL Opportunity Mapping Complete: ${results.mapped}/${results.processed} meetings mapped (${Math.round(results.mapped/results.processed*100)}% success rate)`;
-      console.log(`🎉 ${summary}`);
+      
       
       return {
         ...results,
@@ -93,7 +93,7 @@ export class GhlOpportunityMappingService {
       };
       
     } catch (error) {
-      console.error('❌ GHL Opportunity Mapping failed:', error);
+      
       return {
         success: false,
         processed: 0,
@@ -576,9 +576,9 @@ export class GhlOpportunityMappingService {
         });
       }
       
-      console.log(`💾 Stored ${mappingResult.mappings.length} opportunity mappings for meeting ${meetingId}`);
+      
     } catch (error) {
-      console.error(`❌ Error storing opportunity mapping for meeting ${meetingId}:`, error);
+      
     }
   }
   

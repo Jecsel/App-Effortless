@@ -86,7 +86,7 @@ async function fetchWebsiteContent(websiteUrl: string): Promise<string> {
     // Return first 2000 characters to stay within token limits
     return textContent.substring(0, 2000);
   } catch (error) {
-    console.error('❌ Failed to fetch website content:', error);
+    
     throw new Error(`Unable to analyze website: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
@@ -96,7 +96,7 @@ async function fetchWebsiteContent(websiteUrl: string): Promise<string> {
  */
 export async function detectIndustryFromWebsite(websiteUrl: string): Promise<WebsiteAnalysisResult> {
   try {
-    console.log('🔍 Analyzing website for industry detection:', websiteUrl);
+    
 
     // Fetch website content
     const websiteContent = await fetchWebsiteContent(websiteUrl);
@@ -151,7 +151,7 @@ Content: ${websiteContent}`
       };
     }
 
-    console.log('✅ Industry detected:', result.industry, `(${result.confidence}% confidence)`);
+    
     
     return {
       industry: result.industry,
@@ -160,7 +160,7 @@ Content: ${websiteContent}`
     };
 
   } catch (error) {
-    console.error('❌ Industry detection error:', error);
+    
     return {
       industry: 'Other',
       confidence: 0,

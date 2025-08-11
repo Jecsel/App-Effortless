@@ -65,7 +65,7 @@ export class SocialMediaDiscoveryService {
       };
 
     } catch (error) {
-      console.error('Error in social media discovery:', error);
+      
       return {
         socialPages: [],
         totalFound: 0,
@@ -123,7 +123,7 @@ export class SocialMediaDiscoveryService {
       return this.removeDuplicateSocialLinks(socialLinks);
 
     } catch (error) {
-      console.error('Error extracting social links from website:', error);
+      
       return [];
     }
   }
@@ -216,7 +216,7 @@ RULES:
       return Array.isArray(predictions) ? predictions : [];
 
     } catch (error) {
-      console.error('Error in AI-powered social media search:', error);
+      
       return [];
     }
   }

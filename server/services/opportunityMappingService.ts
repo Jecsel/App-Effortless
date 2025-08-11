@@ -118,7 +118,7 @@ export class OpportunityMappingService {
   // Strategy 2: Enhanced Calendar Integration
   private async mapViaCalendarIntegration(meetingData: any): Promise<any> {
     try {
-      console.log(`🔍 Calendar integration for meeting: "${meetingData.title}"`);
+      
       
       // Find calendar appointments that match this meeting
       const matchResult = await ghlService.findMatchingAppointments(
@@ -128,7 +128,7 @@ export class OpportunityMappingService {
       );
 
       if (!matchResult.success || matchResult.matches.length === 0) {
-        console.log(`⚠️ No calendar appointments found for: ${meetingData.title}`);
+        
         return {
           success: false,
           mappings: [],
@@ -138,7 +138,7 @@ export class OpportunityMappingService {
         };
       }
 
-      console.log(`📅 Found ${matchResult.matches.length} calendar appointments`);
+      
       const mappings = [];
       
       for (const appointment of matchResult.matches) {
@@ -165,9 +165,9 @@ export class OpportunityMappingService {
             }
           };
           mappings.push(calendarMapping);
-          console.log(`✅ Mapped appointment "${appointment.title}" to opportunity "${opportunityLink.opportunity.name}" (${opportunityLink.confidence}%)`);
+          
         } else {
-          console.log(`⚠️ Appointment "${appointment.title}" found but no linked opportunity`);
+          
         }
       }
 
@@ -186,7 +186,7 @@ export class OpportunityMappingService {
       };
 
     } catch (error) {
-      console.error('Calendar integration error:', error);
+      
       return {
         success: false,
         mappings: [],
@@ -307,7 +307,7 @@ export class OpportunityMappingService {
     .from(meetings)
     .innerJoin(meetingClientLinks, eq(meetings.id, meetingClientLinks.meetingId))
     .leftJoin(meetingOpportunityLinks, eq(meetings.id, meetingOpportunityLinks.meetingId))
-    .where(eq(meetingOpportunityLinks.meetingId, null))
+    .where(sql`${meetingOpportunityLinks.meetingId} IS NULL`)
     .limit(limit);
 
     const results = {
@@ -336,10 +336,10 @@ export class OpportunityMappingService {
 
         if (mappingResult.success && mappingResult.mappings.length > 0) {
           results.mapped++;
-          console.log(`✅ Mapped meeting ${meeting.id}: "${meeting.title}" via ${mappingResult.method} (${mappingResult.confidence}%)`);
+          
         } else {
           results.unmapped++;
-          console.log(`⚠️ No opportunity mapping for meeting ${meeting.id}: "${meeting.title}"`);
+          
         }
       } catch (error) {
         results.errors.push(`Meeting ${meeting.id}: ${error instanceof Error ? error.message : 'Unknown error'}`);

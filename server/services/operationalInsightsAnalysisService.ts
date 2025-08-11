@@ -40,12 +40,12 @@ export class OperationalInsightsAnalysisService {
       // Add team structure and busy impact analysis
       let teamStructureAnalysis = null;
       try {
-        console.log('🏗️ Starting team structure and busy impact analysis for meeting', meetingId);
+        
         const teamAnalysisService = new TeamStructureAnalysisService(meetingId, transcriptData.rawText);
         teamStructureAnalysis = await teamAnalysisService.analyzeTeamStructureAndImpact();
-        console.log('✅ Team analysis completed:', teamStructureAnalysis);
+        
       } catch (error) {
-        console.error('❌ Team structure analysis failed:', error);
+        
       }
       
       // Combine all analysis results
@@ -89,7 +89,7 @@ export class OperationalInsightsAnalysisService {
       return combinedAnalysis;
       
     } catch (error) {
-      console.error('Error analyzing operational insights:', error);
+      
       return {
         confidence: 0,
         source: 'transcript'
@@ -205,7 +205,7 @@ Be specific and extract actual mentions from the conversation. Use moderate conf
       };
 
     } catch (error) {
-      console.error('Error analyzing transcript for operational insights:', error);
+      
       return null;
     }
   }

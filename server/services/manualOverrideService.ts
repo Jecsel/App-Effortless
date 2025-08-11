@@ -26,7 +26,7 @@ class ManualOverrideService {
   // Create a manual override for an existing mapping
   async createManualOverride(request: ManualOverrideRequest): Promise<OverrideResult> {
     try {
-      console.log(`🔧 Creating manual override for meeting ${request.meetingId}...`);
+      
       
       // Get existing mapping for this meeting
       const existingMappings = await db.select()
@@ -45,7 +45,7 @@ class ManualOverrideService {
           .set({ isActive: false, updatedAt: new Date() })
           .where(eq(opportunityMappings.id, existingMapping.id));
         
-        console.log(`📝 Deactivated existing mapping (ID: ${existingMapping.id})`);
+        
       }
 
       // Create new manual override mapping
@@ -65,7 +65,7 @@ class ManualOverrideService {
       }).returning();
 
       const newMappingRecord = newMapping[0];
-      console.log(`✅ Created manual override mapping (ID: ${newMappingRecord.id})`);
+      
 
       // Create history record
       const historyRecord = await db.insert(mappingOverrideHistory).values({
@@ -85,7 +85,7 @@ class ManualOverrideService {
         }
       }).returning();
 
-      console.log(`📋 Created override history record (ID: ${historyRecord[0].id})`);
+      
 
       return {
         success: true,
@@ -97,7 +97,7 @@ class ManualOverrideService {
       };
 
     } catch (error) {
-      console.error('Error creating manual override:', error);
+      
       return {
         success: false,
         message: `Failed to create override: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -119,7 +119,7 @@ class ManualOverrideService {
 
       return mappings[0] || null;
     } catch (error) {
-      console.error('Error getting current mapping:', error);
+      
       return null;
     }
   }
@@ -134,7 +134,7 @@ class ManualOverrideService {
 
       return history;
     } catch (error) {
-      console.error('Error getting override history:', error);
+      
       return [];
     }
   }
@@ -183,7 +183,7 @@ class ManualOverrideService {
       };
 
     } catch (error) {
-      console.error('Error approving mapping:', error);
+      
       return {
         success: false,
         message: `Failed to approve mapping: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -233,7 +233,7 @@ class ManualOverrideService {
       };
 
     } catch (error) {
-      console.error('Error rejecting mapping:', error);
+      
       return {
         success: false,
         message: `Failed to reject mapping: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -262,7 +262,7 @@ class ManualOverrideService {
       );
 
     } catch (error) {
-      console.error('Error getting mappings requiring review:', error);
+      
       return [];
     }
   }
@@ -316,7 +316,7 @@ class ManualOverrideService {
       };
 
     } catch (error) {
-      console.error('Error getting override statistics:', error);
+      
       return {
         totalOverrides: 0,
         approvals: 0,

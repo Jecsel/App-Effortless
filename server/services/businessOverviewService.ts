@@ -226,7 +226,7 @@ export async function generateBusinessOverview(
       overwhelmStress: createField(result.overwhelmStress, contactData.overwhelmStress)
     };
   } catch (error) {
-    console.error('Error generating business overview:', error);
+    
     // Return fallback data structure on error
     const createFallbackField = (value: string = ''): BusinessOverviewField => ({
       value,

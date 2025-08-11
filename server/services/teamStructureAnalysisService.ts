@@ -21,7 +21,7 @@ export class TeamStructureAnalysisService {
 
   async analyzeTeamStructureAndImpact(): Promise<TeamStructureAnalysisResult> {
     try {
-      console.log(`📊 Starting team structure and busy impact analysis for meeting ${this.meetingId}`);
+      
       
       const prompt = this.buildTeamAnalysisPrompt();
       
@@ -35,7 +35,7 @@ export class TeamStructureAnalysisService {
       });
 
       const responseText = response.content[0]?.type === 'text' ? response.content[0].text : '';
-      console.log(`🔍 Team analysis response:`, responseText.substring(0, 500));
+      
 
       // Parse the JSON response
       const analysis = this.parseAnalysisResponse(responseText);
@@ -49,7 +49,7 @@ export class TeamStructureAnalysisService {
 
       return analysis;
     } catch (error) {
-      console.error('❌ Error in team structure analysis:', error);
+      
       return this.getDefaultAnalysis();
     }
   }
@@ -133,7 +133,7 @@ Analyze the transcript now and provide the JSON response:`;
         }
       };
     } catch (error) {
-      console.error('❌ Failed to parse team analysis response:', error);
+      
       return this.getDefaultAnalysis();
     }
   }

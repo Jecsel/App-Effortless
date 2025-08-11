@@ -27,8 +27,8 @@ export class NotificationService {
     const results: NotificationResult[] = [];
     const deliveryMethods = notification.deliveryMethods || ['email'];
 
-    console.log(`📧 Sending shared analysis link notification to ${notification.recipientName} (${notification.recipientEmail})`);
-    console.log(`🔗 Share URL: ${notification.shareUrl}`);
+    
+    
 
     for (const method of deliveryMethods) {
       try {
@@ -54,7 +54,7 @@ export class NotificationService {
         }
 
         results.push(result);
-        console.log(`${result.success ? '✅' : '❌'} ${method.toUpperCase()} notification: ${result.message}`);
+        
 
       } catch (error) {
         const errorResult: NotificationResult = {
@@ -64,7 +64,7 @@ export class NotificationService {
           timestamp: new Date()
         };
         results.push(errorResult);
-        console.error(`❌ Failed to send ${method} notification:`, error);
+        
       }
     }
 
@@ -82,10 +82,10 @@ export class NotificationService {
 
     const emailContent = this.generateEmailContent(notification);
     
-    console.log(`📧 EMAIL NOTIFICATION READY:`);
-    console.log(`To: ${notification.recipientEmail}`);
-    console.log(`Subject: ${emailContent.subject}`);
-    console.log(`Body Preview: ${emailContent.body.substring(0, 200)}...`);
+    
+    
+    
+    
     
     // TODO: Integrate with actual email service
     // For now, we'll simulate successful email sending
@@ -108,8 +108,8 @@ export class NotificationService {
 
     const smsContent = this.generateSMSContent(notification);
     
-    console.log(`📱 SMS NOTIFICATION READY:`);
-    console.log(`Message: ${smsContent}`);
+    
+    
     
     // TODO: Integrate with actual SMS service
     return {
@@ -143,7 +143,7 @@ export class NotificationService {
       timestamp: new Date().toISOString()
     };
 
-    console.log(`🔗 WEBHOOK NOTIFICATION PAYLOAD:`, JSON.stringify(webhookPayload, null, 2));
+    
     
     // TODO: Send to configured webhook endpoints
     return {

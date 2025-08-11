@@ -31,7 +31,7 @@ export class EmailService {
     
     // Mailtrap credentials from environment variables
     const MAILTRAP_API_TOKEN = process.env.MAILTRAP_API_TOKEN;
-    console.log('[EmailService] Using API token:', MAILTRAP_API_TOKEN ? `${MAILTRAP_API_TOKEN.substring(0, 8)}...` : 'none');
+    
     const TEST_INBOX_ID = parseInt(process.env.MAILTRAP_INBOX_ID || '3859393');
     const ACCOUNT_ID = parseInt(process.env.MAILTRAP_ACCOUNT_ID || '2166258');
     
@@ -62,9 +62,9 @@ export class EmailService {
           }
         });
         
-        console.log('[EmailService] Mailtrap Testing/Sandbox initialized');
-        console.log('[EmailService] Mode: Testing/Sandbox (emails will be captured, not sent)');
-        console.log('[EmailService] View captured emails at: https://mailtrap.io/inboxes');
+        
+        
+        
       }
     } else {
       // Production mode - Mailtrap Email Sending API
@@ -73,10 +73,10 @@ export class EmailService {
           token: MAILTRAP_API_TOKEN
         });
         
-        console.log('[EmailService] Mailtrap Email Sending API initialized');
-        console.log('[EmailService] Mode: Production (emails will be sent to real addresses)');
-        console.log('[EmailService] From:', this.fromEmail);
-        console.log('[EmailService] Note: Make sure sender domain is verified in Mailtrap');
+        
+        
+        
+        
       } else {
         console.warn('[EmailService] Mailtrap API token not configured');
         console.warn('[EmailService] Cannot send emails without API token');
@@ -90,10 +90,10 @@ export class EmailService {
 
   private async sendViaMailtrapProduction(params: EmailParams): Promise<boolean> {
     try {
-      console.log(`[EmailService] Sending real email via Mailtrap Email API: ${params.to}`);
+      
       
       if (!this.mailtrapClient) {
-        console.error('[EmailService] Mailtrap client not initialized');
+        
         return false;
       }
       
@@ -112,14 +112,14 @@ export class EmailService {
         category: params.category || 'default'
       });
       
-      console.log(`[EmailService] Email sent successfully to ${params.to}!`);
-      console.log(`[EmailService] Response:`, response);
+      
+      
       return true;
     } catch (error: any) {
-      console.error('[EmailService] Mailtrap Email API error:', error.message);
+      
       
       if (error.response?.data) {
-        console.error('[EmailService] Error details:', error.response.data);
+        
       }
       
       return false;
@@ -128,11 +128,11 @@ export class EmailService {
 
   private async sendViaMailtrapTesting(params: EmailParams): Promise<boolean> {
     try {
-      console.log(`[EmailService] Sending email via Mailtrap SMTP (Testing): ${params.to}`);
+      
       
       // Use SMTP transport for Mailtrap Testing/Sandbox
       if (!this.smtpTransporter) {
-        console.error('[EmailService] SMTP transporter not initialized');
+        
         return false;
       }
       
@@ -146,37 +146,37 @@ export class EmailService {
       
       const info = await this.smtpTransporter.sendMail(mailOptions);
       
-      console.log(`[EmailService] Email sent successfully via Mailtrap SMTP!`);
-      console.log(`[EmailService] Message ID:`, info.messageId);
-      console.log(`[EmailService] View your test emails at: https://mailtrap.io/inboxes`);
+      
+      
+      
       return true;
     } catch (error: any) {
-      console.error('[EmailService] Mailtrap SMTP error:', error.message);
+      
       return false;
     }
   }
 
   public async sendEmail(params: EmailParams): Promise<boolean> {
-    console.log(`[EmailService] Attempting to send email to: ${params.to}`);
-    console.log(`[EmailService] Mode: ${this.emailMode}`);
+    
+    
     
     if (this.emailMode === 'production') {
       // Send real email via Mailtrap Email Sending API
       const sent = await this.sendViaMailtrapProduction(params);
       if (sent) {
-        console.log(`[EmailService] Email sent successfully via Mailtrap Email API`);
+        
         return true;
       }
     } else {
       // Send to Mailtrap sandbox
       const sent = await this.sendViaMailtrapTesting(params);
       if (sent) {
-        console.log(`[EmailService] Email sent successfully via Mailtrap Testing`);
+        
         return true;
       }
     }
 
-    console.error(`[EmailService] All email providers failed for: ${params.to}`);
+    
     return false;
   }
 

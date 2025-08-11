@@ -37,7 +37,7 @@ class WebSocketService {
       const parsedUrl = parse(request.url || '', true);
       const pathname = parsedUrl.pathname || '';
       
-      console.log('WebSocket connection attempt to:', pathname);
+      
       
       // Generate client ID
       const clientId = this.generateClientId();
@@ -57,11 +57,11 @@ class WebSocketService {
 
       ws.on('close', () => {
         this.clients.delete(clientId);
-        console.log(`WebSocket client ${clientId} disconnected`);
+        
       });
 
       ws.on('error', (error) => {
-        console.error('WebSocket error for client', clientId, ':', error);
+        
         this.clients.delete(clientId);
       });
     });
@@ -72,7 +72,7 @@ class WebSocketService {
   }
 
   private handleAnalysisConnection(ws: WebSocket, clientId: string, meetingId: number) {
-    console.log(`Analysis WebSocket connected for meeting ${meetingId}, client: ${clientId}`);
+    
     
     // Update client connection with meeting ID
     const client = this.clients.get(clientId);
@@ -88,7 +88,7 @@ class WebSocketService {
           await this.startAnalysisWithProgress(ws, meetingId);
         }
       } catch (error) {
-        console.error('Error processing analysis WebSocket message:', error);
+        
         this.sendMessage(ws, {
           type: 'error',
           data: { message: 'Failed to process message' }
@@ -98,7 +98,7 @@ class WebSocketService {
   }
 
   private handleSyncConnection(ws: WebSocket, clientId: string) {
-    console.log(`Sync WebSocket connected, client: ${clientId}`);
+    
     
     ws.on('message', async (data) => {
       try {
@@ -109,13 +109,13 @@ class WebSocketService {
           this.sendSyncStatus(ws);
         }
       } catch (error) {
-        console.error('Error processing sync WebSocket message:', error);
+        
       }
     });
   }
 
   private handleGeneralConnection(ws: WebSocket, clientId: string) {
-    console.log(`General WebSocket connected, client: ${clientId}`);
+    
     
     // Send welcome message
     this.sendMessage(ws, {
@@ -182,7 +182,7 @@ class WebSocketService {
       });
 
     } catch (error) {
-      console.error('Error during analysis:', error);
+      
       this.sendMessage(ws, {
         type: 'analysis_progress',
         data: { 
@@ -240,5 +240,5 @@ export const webSocketService = new WebSocketService();
 // Initialize WebSocket server
 export function registerWebSocketHandlers(server: Server) {
   webSocketService.initialize(server);
-  console.log('WebSocket service initialized');
+  
 }

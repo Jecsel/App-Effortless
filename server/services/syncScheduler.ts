@@ -27,13 +27,13 @@ export class SyncScheduler {
     // Initialize schedules with a delay to ensure database is ready
     setTimeout(() => {
       this.initializeSchedules().catch(error => {
-        console.error('Failed to initialize sync schedules:', error);
+        
       });
     }, 2000);
   }
 
   private async initializeSchedules(): Promise<void> {
-    console.log('🔄 Initializing sync schedules...');
+    
     
     // Set up default schedules if they don't exist
     await this.ensureDefaultSchedules();
@@ -45,7 +45,7 @@ export class SyncScheduler {
       this.startSchedule(schedule);
     }
     
-    console.log(`✅ Initialized ${schedules.length} sync schedules`);
+    
   }
 
   private async ensureDefaultSchedules(): Promise<void> {
@@ -55,7 +55,7 @@ export class SyncScheduler {
       const userList = await db.select().from(users).limit(1);
       
       if (userList.length === 0) {
-        console.log('⚠️ No users found, skipping sync schedule initialization');
+        
         return;
       }
       
@@ -88,11 +88,11 @@ export class SyncScheduler {
         
         if (!existing) {
           await db.insert(syncSchedule).values(defaultSchedule);
-          console.log(`📅 Created default ${defaultSchedule.syncType} schedule for user ${userId}`);
+          
         }
       }
     } catch (error) {
-      console.error('Error ensuring default schedules:', error);
+      
     }
   }
 
@@ -107,10 +107,12 @@ export class SyncScheduler {
     // Check if sync is overdue and run immediately
     const now = new Date();
     if (schedule.nextRunAt && schedule.nextRunAt <= now) {
-      console.log(`🚨 ${schedule.syncType} sync is overdue for user ${schedule.userId}, running immediately`);
+      
       // Run overdue sync immediately but don't await it
       this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled')
-        .catch(error => console.error(`Failed overdue sync:`, error));
+        .catch(error => {
+          console.error('Background sync error:', error);
+        });
     }
 
     const interval = setInterval(async () => {
@@ -118,7 +120,7 @@ export class SyncScheduler {
     }, schedule.intervalMinutes * 60 * 1000);
 
     this.intervals.set(key, interval);
-    console.log(`⏰ Started ${schedule.syncType} sync every ${schedule.intervalMinutes} minutes for user ${schedule.userId}`);
+    
   }
 
   async executeSync(userId: number, syncType: 'zoom' | 'ghl', triggerType: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult> {
@@ -127,7 +129,7 @@ export class SyncScheduler {
     // Check database health before starting sync
     const dbHealthy = await dbHealthChecker.checkHealth();
     if (!dbHealthy) {
-      console.log(`❌ Database unhealthy, skipping ${syncType} sync for user ${userId}`);
+      
       return {
         success: false,
         itemsProcessed: 0,
@@ -141,7 +143,7 @@ export class SyncScheduler {
     
     // Prevent concurrent syncs of the same type
     if (this.runningSync.has(syncKey)) {
-      console.log(`⚠️ ${syncType} sync already running for user ${userId}, skipping`);
+      
       return {
         success: false,
         itemsProcessed: 0,
@@ -164,7 +166,7 @@ export class SyncScheduler {
       triggerType,
     }).returning();
 
-    console.log(`🚀 Starting ${syncType} sync for user ${userId} (${triggerType})`);
+    
 
     // Start progress tracking
     globalSyncProgressTracker.startTracking(userId, syncType);
@@ -238,7 +240,7 @@ export class SyncScheduler {
 
       result.duration = duration;
       
-      console.log(`✅ ${syncType} sync completed for user ${userId}: ${result.itemsAdded} added, ${result.itemsUpdated} updated, ${result.itemsSkipped} skipped in ${duration}s`);
+      
       
       // Complete progress tracking
       globalSyncProgressTracker.completeTracking(userId, syncType, result.success, 
@@ -276,7 +278,7 @@ export class SyncScheduler {
 
       // Log timeout specifically for monitoring
       if (isTimeout) {
-        console.error(`🚨 CRITICAL: ${syncType} sync timed out for user ${userId} - automatic cleanup initiated`);
+        
         globalSyncProgressTracker.addAlert({
           userId,
           syncType,
@@ -301,7 +303,7 @@ export class SyncScheduler {
     } finally {
       // Always clean up running sync tracking
       this.runningSync.delete(syncKey);
-      console.log(`🧹 Cleaned up ${syncType} sync tracking for user ${userId}`);
+      
     }
   }
 
@@ -320,7 +322,7 @@ export class SyncScheduler {
       
       const lastSyncTimestamp = scheduleRecord[0]?.lastSyncTimestamp;
       
-      console.log(`📹 Starting ${lastSyncTimestamp ? 'incremental' : 'full'} Zoom sync for user ${userId}${lastSyncTimestamp ? ` since ${lastSyncTimestamp.toISOString()}` : ''}`);
+      
       
       // Get Zoom credentials from environment
       const accountId = process.env.ZOOM_ACCOUNT_ID;
@@ -336,7 +338,7 @@ export class SyncScheduler {
       
       // Get all users in the Zoom account
       const zoomUsers = await zoomService.getUsers(accessToken);
-      console.log(`👥 Found ${zoomUsers.length} Zoom users to sync from`);
+      
       
       let totalItemsAdded = 0;
       let totalItemsUpdated = 0;
@@ -356,32 +358,32 @@ export class SyncScheduler {
         // CRITICAL FIX: Use the EARLIER date (further back in time) to ensure no gaps
         fromDate = (syncDate < minDate ? syncDate : minDate).toISOString().split('T')[0];
         
-        console.log(`📅 Incremental sync: from ${fromDate} (${minLookbackDays}-day minimum applied)`);
+        
       } else {
         // Full sync: get last 45 days for comprehensive coverage
         fromDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-        console.log(`📅 Full sync: from ${fromDate} (45-day comprehensive coverage)`);
+        
       }
       
       // Always set explicit end date for API reliability
       toDate = new Date().toISOString().split('T')[0];
-      console.log(`📅 Date range: ${fromDate} to ${toDate}`);
+      
       
       // Sync meetings from each Zoom user
       for (const zoomUser of zoomUsers) {
         try {
-          console.log(`📹 Syncing meetings for user: ${zoomUser.first_name} ${zoomUser.last_name} (${zoomUser.email})`);
+          
           
           // Get meetings for this specific user with enhanced pagination
           const userMeetings = await zoomService.getMeetingsForUser(accessToken, zoomUser.id, fromDate, toDate);
           totalMeetingsFound += userMeetings.length;
           
-          console.log(`📹 Found ${userMeetings.length} meetings for ${zoomUser.first_name} ${zoomUser.last_name} (${fromDate} to ${toDate})`);
+          
           
           // Process meetings for this user
           for (const meeting of userMeetings) {
             try {
-              console.log(`📹 Processing meeting: ${meeting.topic} (ID: ${meeting.id}) from ${zoomUser.first_name} ${zoomUser.last_name}`);
+              
               
               // Check if meeting already exists
               const existingMeeting = await storage.getMeetingByZoomId(meeting.id.toString());
@@ -405,38 +407,38 @@ export class SyncScheduler {
                 // Update existing meeting with source user info
                 await storage.updateMeeting(existingMeeting.id, meetingData);
                 totalItemsUpdated++;
-                console.log(`📹 Updated meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+                
                 
                 // 🆕 Check for missing transcript in existing meeting
                 const existingTranscript = await storage.getTranscriptByMeetingId(existingMeeting.id);
                 if (!existingTranscript) {
-                  console.log(`📝 Missing transcript for: ${meeting.topic}, processing...`);
+                  
                   this.processTranscriptAsync(existingMeeting.id, meeting.id.toString(), accessToken, zoomService);
                 }
               } else {
                 // Create new meeting with source user info
                 const newMeeting = await storage.createMeeting(meetingData);
                 totalItemsAdded++;
-                console.log(`📹 Added new meeting: ${meeting.topic} from ${zoomUser.first_name} ${zoomUser.last_name}`);
+                
                 
                 // 🆕 Process transcript for new meeting
                 if (newMeeting) {
-                  console.log(`📝 Processing transcript for new meeting: ${meeting.topic}`);
+                  
                   this.processTranscriptAsync(newMeeting.id, meeting.id.toString(), accessToken, zoomService);
                 }
               }
             } catch (error) {
-              console.error(`❌ Failed to process meeting ${meeting.id} (${meeting.topic}) from ${zoomUser.first_name} ${zoomUser.last_name}:`, error);
+              
               totalItemsSkipped++;
             }
           }
         } catch (error) {
-          console.error(`❌ Failed to sync meetings for user ${zoomUser.first_name} ${zoomUser.last_name}:`, error);
+          
           // Continue with other users
         }
       }
       
-      console.log(`📹 Zoom sync completed: ${totalItemsAdded} added, ${totalItemsUpdated} updated, ${totalItemsSkipped} skipped from ${zoomUsers.length} users`);
+      
       
       return {
         success: true,
@@ -457,12 +459,12 @@ export class SyncScheduler {
       const meeting = await storage.getMeetingById(meetingId);
       if (!meeting) return;
 
-      console.log(`📝 Processing transcript for meeting: ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
+      
 
       const transcriptText = await zoomService.getTranscriptForMeeting(accessToken, zoomMeetingId);
       
       if (transcriptText) {
-        console.log(`✅ Transcript found for ${meeting.title}, saving...`);
+        
         const parsedTranscript = zoomService.parseTranscript(transcriptText);
         
         // Save transcript
@@ -472,17 +474,17 @@ export class SyncScheduler {
           rawText: transcriptText,
         });
 
-        console.log(`💾 Transcript saved for ${meeting.title}`);
+        
 
         // Update meeting status
         await storage.updateMeeting(meetingId, { status: 'completed' });
-        console.log(`🎉 Meeting ${meeting.title} fully processed with transcript`);
+        
       } else {
-        console.log(`❌ No transcript available for ${meeting.title} (Zoom ID: ${zoomMeetingId})`);
+        
         await storage.updateMeeting(meetingId, { status: 'failed' });
       }
     } catch (error) {
-      console.error(`💥 Error processing transcript for meeting ${meetingId}:`, error);
+      
       await storage.updateMeeting(meetingId, { status: 'failed' });
     }
   }
@@ -502,14 +504,14 @@ export class SyncScheduler {
       
       const lastSyncTimestamp = scheduleRecord[0]?.lastSyncTimestamp;
       
-      console.log(`🔄 Starting ${lastSyncTimestamp ? 'incremental' : 'full'} GHL sync for user ${userId}${lastSyncTimestamp ? ` since ${lastSyncTimestamp.toISOString()}` : ''}`);
+      
       
       let totalProcessed = 0;
       let totalAdded = 0;
       let totalUpdated = 0;
       
       // Step 1: Sync GHL contacts with incremental option
-      console.log(`📞 Syncing GHL contacts...`);
+      
       const contactResult = await ghlService.syncContacts({
         maxContacts: lastSyncTimestamp ? 500 : 2000, // Limit for incremental syncs
         since: lastSyncTimestamp || undefined
@@ -519,10 +521,10 @@ export class SyncScheduler {
       totalAdded += contactResult.contactsSynced || 0;
       totalUpdated += contactResult.contactsUpdated || 0;
       
-      console.log(`📞 Contacts sync completed: ${contactResult.contactsSynced} synced, ${contactResult.contactsUpdated} updated`);
+      
       
       // Step 2: Sync GHL opportunities 
-      console.log(`💼 Syncing GHL opportunities...`);
+      
       const opportunityResult = await ghlService.syncOpportunities({
         maxOpportunities: lastSyncTimestamp ? 1000 : 5000 // Higher limit for opportunities
       });
@@ -531,7 +533,7 @@ export class SyncScheduler {
       totalAdded += opportunityResult.opportunitiesSynced || 0;
       totalUpdated += opportunityResult.opportunitiesUpdated || 0;
       
-      console.log(`💼 Opportunities sync completed: ${opportunityResult.opportunitiesSynced} synced, ${opportunityResult.opportunitiesUpdated} updated`);
+      
       
       // Auto-matching runs separately via dedicated service
       // const autoMatcher = new AutoMatcherService();

@@ -176,7 +176,7 @@ function generateTranscriptHash(transcript: string): string {
 function getCachedAnalysis(cacheKey: string): any | null {
   const cached = analysisCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    console.log(`📋 Cache hit for ${cacheKey}`);
+    
     return cached.data;
   }
   if (cached) {
@@ -263,7 +263,7 @@ async function processFieldGroup(
       .replace('{{industry}}', industry)
       .replace('{{contactData}}', JSON.stringify(contactData).slice(0, 500));
 
-    console.log(`🚀 Processing group: ${group.name} (Priority ${group.priority})`);
+    
     
     const response = await anthropic.messages.create({
       model: DEFAULT_MODEL_STR,
@@ -305,11 +305,11 @@ async function processFieldGroup(
     // Cache the result
     setCachedAnalysis(cacheKey, processedResult, generateTranscriptHash(transcript));
     
-    console.log(`✅ Completed group: ${group.name} with ${Object.keys(processedResult).length} fields`);
+    
     return processedResult;
 
   } catch (error) {
-    console.error(`❌ Error processing group ${group.name}:`, error);
+    
     // Return fallback data for this group
     const fallbackResult: Record<string, BusinessOverviewField> = {};
     for (const field of group.fields) {
@@ -330,7 +330,7 @@ export async function generateBusinessOverviewOptimized(
   contactData: any
 ): Promise<BusinessOverviewData> {
   const startTime = Date.now();
-  console.log('🧠 Starting optimized business overview generation...');
+  
 
   try {
     // Preprocess transcript for better performance
@@ -342,7 +342,7 @@ export async function generateBusinessOverviewOptimized(
     const lowGroups = FIELD_GROUPS.filter(g => g.priority === 3);
 
     // Stage 1: Process high-priority groups first
-    console.log('🎯 Processing high-priority fields...');
+    
     const highPriorityResults = await Promise.all(
       priorityGroups.map(group => 
         processFieldGroup(group, transcript, contactData, contactData.industry, preprocessed)
@@ -350,7 +350,7 @@ export async function generateBusinessOverviewOptimized(
     );
 
     // Stage 2: Process medium and low priority in parallel
-    console.log('⚡ Processing remaining fields in parallel...');
+    
     const remainingResults = await Promise.all([
       ...mediumGroups.map(group => 
         processFieldGroup(group, transcript, contactData, contactData.industry, preprocessed)
@@ -405,12 +405,12 @@ export async function generateBusinessOverviewOptimized(
     };
 
     const duration = Date.now() - startTime;
-    console.log(`🎉 Optimized analysis completed in ${duration}ms`);
+    
     
     return finalResult;
 
   } catch (error) {
-    console.error('❌ Error in optimized business overview generation:', error);
+    
     // Return complete fallback structure
     const createFallbackField = (value: string = ''): BusinessOverviewField => ({
       value,
@@ -446,7 +446,7 @@ export async function generateBusinessOverviewOptimized(
 // Helper function to clear cache (for testing/debugging)
 export function clearAnalysisCache(): void {
   analysisCache.clear();
-  console.log('🧹 Analysis cache cleared');
+  
 }
 
 // Cache statistics for monitoring

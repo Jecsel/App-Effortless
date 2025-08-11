@@ -56,7 +56,7 @@ export class PipelineMappingService {
     const existingMappings = await db.select().from(pipelineMappings);
     if (existingMappings.length === 0) {
       await db.insert(pipelineMappings).values(defaultMappings);
-      console.log('✅ Initialized default pipeline mappings');
+      
     }
 
     return defaultMappings;
@@ -93,7 +93,7 @@ export class PipelineMappingService {
     // Find pipeline mapping
     const mapping = await this.findPipelineMapping(meetingData.title);
     if (!mapping) {
-      console.log(`No pipeline mapping found for meeting: ${meetingData.title}`);
+      
       return [];
     }
 
@@ -108,7 +108,7 @@ export class PipelineMappingService {
       outcomeNotes: `Automatically mapped based on meeting title pattern: ${mapping.meetingTitlePattern}`
     };
 
-    console.log(`✅ Mapped meeting "${meetingData.title}" to pipeline stage: ${mapping.pipelineStage} (${mapping.confidence}% confidence)`);
+    
     
     return [opportunityLink];
   }
@@ -140,10 +140,10 @@ export class PipelineMappingService {
         
         if (opportunityLinks.length > 0) {
           results.mapped++;
-          console.log(`✅ Mapped meeting ${meeting.id}: "${meeting.title}"`);
+          
         } else {
           results.unmapped++;
-          console.log(`⚠️ No mapping found for meeting ${meeting.id}: "${meeting.title}"`);
+          
         }
       } catch (error) {
         results.errors.push(`Meeting ${meeting.id}: ${error instanceof Error ? error.message : 'Unknown error'}`);

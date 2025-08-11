@@ -143,7 +143,7 @@ export class GHLService {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error'
       });
-      console.log(`❌ Method 4 FAILED: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      
     }
 
     return results;
@@ -166,7 +166,7 @@ export class GHLService {
           const data = await this.makeGHLRequest(`/opportunities?locationId=${this.locationId}&contactId=${contactId}`);
           return data.opportunities || [];
         } catch (error3) {
-          console.log(`❌ All opportunities endpoints failed for contact ${contactId}`);
+          
           return [];
         }
       }
@@ -196,7 +196,7 @@ export class GHLService {
       const response = await this.makeGHLRequest(`/contacts/?locationId=${this.locationId}&query=${encodeURIComponent(email)}&limit=10`);
       return response.contacts || [];
     } catch (error) {
-      console.error('Error searching contacts by email:', error);
+      
       return [];
     }
   }
@@ -206,7 +206,7 @@ export class GHLService {
       const response = await this.makeGHLRequest(`/contacts/?locationId=${this.locationId}&query=${encodeURIComponent(name)}&limit=10`);
       return response.contacts || [];
     } catch (error) {
-      console.error('Error searching contacts by name:', error);
+      
       return [];
     }
   }
@@ -235,7 +235,7 @@ export class GHLService {
       const limit = 100;
 
       const syncType = since ? 'incremental' : 'comprehensive';
-      console.log(`🔄 Starting ${syncType} GHL contact sync (max: ${maxContacts}${since ? `, since: ${since.toISOString()}` : ''})`);
+      
 
       while (totalProcessed < maxContacts) {
         let url = `/contacts/?locationId=${this.locationId}&limit=${limit}`;
@@ -250,15 +250,15 @@ export class GHLService {
           url += `&startAfter=${Math.floor(since.getTime())}`;
         }
         
-        console.log(`📡 Fetching contacts from GHL: ${url}`);
+        
         const response = await this.makeGHLRequest(url);
 
         if (!response.contacts || response.contacts.length === 0) {
-          console.log('✅ No more contacts to fetch from GHL');
+          
           break;
         }
 
-        console.log(`📥 Processing ${response.contacts.length} contacts from batch`);
+        
 
         for (const contact of response.contacts) {
           try {
@@ -297,18 +297,18 @@ export class GHLService {
                 .set(insertData)
                 .where(eq(ghlContacts.ghlContactId, contact.id));
               contactsUpdated++;
-              console.log(`🔄 Updated contact: ${contactName}`);
+              
             } else {
               // Insert new contact
               await db.insert(ghlContacts).values(insertData);
               contactsSynced++;
-              console.log(`✅ Added new contact: ${contactName}`);
+              
             }
 
             totalProcessed++;
           } catch (insertError) {
             const errorMsg = `Failed to process contact ${contact.id}: ${insertError instanceof Error ? insertError.message : 'Unknown error'}`;
-            console.error('❌', errorMsg);
+            
             errors.push(errorMsg);
           }
         }
@@ -317,9 +317,9 @@ export class GHLService {
         if (response.meta && response.meta.nextPageUrl) {
           startAfter = response.meta.startAfter;
           startAfterId = response.meta.startAfterId;
-          console.log(`📄 Moving to next page: startAfter=${startAfter}, startAfterId=${startAfterId}`);
+          
         } else {
-          console.log('📄 No more pages available');
+          
           break;
         }
         
@@ -328,7 +328,7 @@ export class GHLService {
       }
 
       const message = `Sync completed: ${contactsSynced} new contacts, ${contactsUpdated} updated, ${totalProcessed} total processed${errors.length > 0 ? ` (${errors.length} errors)` : ''}`;
-      console.log(`🎯 ${message}`);
+      
 
       return {
         success: true,
@@ -340,7 +340,7 @@ export class GHLService {
       };
     } catch (error) {
       const errorMessage = `Failed to sync contacts: ${error instanceof Error ? error.message : 'Unknown error'}`;
-      console.error('💥 Sync failed:', error);
+      
       return {
         success: false,
         contactsSynced: 0,
@@ -364,7 +364,7 @@ export class GHLService {
       const response = await this.makeGHLRequest(endpoint);
       return response.opportunities || [];
     } catch (error) {
-      console.error('Error fetching opportunities:', error);
+      
       return [];
     }
   }
@@ -376,7 +376,7 @@ export class GHLService {
       const response = await this.makeGHLRequest(endpoint);
       return response.opportunity || response;
     } catch (error) {
-      console.error('Error fetching opportunity by ID:', error);
+      
       return null;
     }
   }
@@ -428,7 +428,7 @@ export class GHLService {
 
       return { opportunity: null, linkMethod: 'none', confidence: 0 };
     } catch (error) {
-      console.error('Error getting appointment opportunity:', error);
+      
       return { opportunity: null, linkMethod: 'error', confidence: 0 };
     }
   }
@@ -452,10 +452,10 @@ export class GHLService {
           const calendars = calendarsResponse.calendars || [];
           if (calendars.length > 0) {
             effectiveCalendarId = calendars[0].id;
-            console.log(`📅 Using calendar ID: ${effectiveCalendarId}`);
+            
           }
         } catch (calError) {
-          console.log('Could not fetch calendars, will try alternative approach');
+          
         }
       }
       
@@ -480,7 +480,7 @@ export class GHLService {
         message: `Retrieved ${response.events?.length || 0} calendar events`
       };
     } catch (error) {
-      console.error('Error fetching calendar events:', error);
+      
       return {
         success: false,
         events: [],
@@ -502,7 +502,7 @@ export class GHLService {
         message: 'Appointment details retrieved successfully'
       };
     } catch (error) {
-      console.error('Error fetching appointment:', error);
+      
       return {
         success: false,
         message: `Failed to fetch appointment: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -569,7 +569,7 @@ export class GHLService {
       };
       
     } catch (error) {
-      console.error('Error finding matching appointments:', error);
+      
       return {
         success: false,
         matches: [],
@@ -710,7 +710,7 @@ export class GHLService {
       
       // For title+calendar matching, we also need to try direct contact name matching
       // since appointments might not have detailed titles
-      console.log(`📅 Found ${appointmentMatches.matches.length} appointment matches for "${meetingTitle}"`);
+      
       
       let bestMatch = appointmentMatches.matches[0];
       let bestSimilarity = 0;
@@ -728,7 +728,7 @@ export class GHLService {
               // Calculate similarity between meeting title and contact name
               const nameSimilarity = this.calculateTitleSimilarity(meetingTitle, fullName);
               
-              console.log(`  📝 Checking "${fullName}" vs "${meetingTitle}": ${Math.round(nameSimilarity * 100)}% similarity`);
+              
               
               if (nameSimilarity > bestSimilarity) {
                 bestSimilarity = nameSimilarity;
@@ -737,7 +737,7 @@ export class GHLService {
               }
             }
           } catch (error) {
-            console.error(`Error getting contact details for ${appointment.contactId}:`, error);
+            
           }
         }
       }
@@ -746,7 +746,7 @@ export class GHLService {
       if (bestContact && bestSimilarity > 0.6) { // 60% threshold for title matching
         const confidence = Math.round(bestSimilarity * 85); // Max 85% for title+calendar matches
         
-        console.log(`✅ Title+Calendar match found: "${meetingTitle}" -> "${bestContact.firstName} ${bestContact.lastName}" (${confidence}% confidence)`);
+        
         
         return {
           success: true,
@@ -782,7 +782,7 @@ export class GHLService {
       };
       
     } catch (error) {
-      console.error('Error finding contact by title match:', error);
+      
       return {
         success: false,
         confidence: 0,
@@ -805,7 +805,7 @@ export class GHLService {
         message: 'Contact details retrieved successfully'
       };
     } catch (error) {
-      console.error('Error fetching contact by ID:', error);
+      
       return {
         success: false,
         message: `Failed to fetch contact: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -860,7 +860,7 @@ export class GHLService {
 
       return null;
     } catch (error) {
-      console.error('Error matching meeting to contact:', error);
+      
       return null;
     }
   }
@@ -885,7 +885,7 @@ export class GHLService {
       await db.insert(meetingClientLinks).values(linkData);
       return true;
     } catch (error) {
-      console.error('Error linking meeting to contact:', error);
+      
       return false;
     }
   }
@@ -894,7 +894,7 @@ export class GHLService {
     try {
       return await db.select().from(ghlOpportunities).where(eq(ghlOpportunities.contactId, parseInt(contactId)));
     } catch (error) {
-      console.error('Error getting contact opportunities from DB:', error);
+      
       return [];
     }
   }
@@ -917,7 +917,7 @@ export class GHLService {
     const errors: string[] = [];
 
     try {
-      console.log('🔄 Starting opportunities sync from GHL...');
+      
 
       let allOpportunities: any[] = [];
       
@@ -931,21 +931,21 @@ export class GHLService {
       let bulkSuccess = false;
       for (const endpoint of bulkEndpoints) {
         try {
-          console.log(`📡 Trying bulk endpoint: ${endpoint}`);
+          
           const response = await this.makeGHLRequest(endpoint);
           allOpportunities = response.opportunities || response.data || [];
-          console.log(`📥 Retrieved ${allOpportunities.length} opportunities from GHL bulk endpoint`);
+          
           bulkSuccess = true;
           break;
         } catch (error) {
-          console.log(`❌ Bulk endpoint failed: ${endpoint}`);
+          
           errors.push(`Bulk endpoint failed (${endpoint}): ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
       }
       
       // Method 2: If bulk fails, try a limited contact-by-contact approach
       if (!bulkSuccess) {
-        console.log('⚠️ All bulk endpoints failed, trying limited contact-by-contact approach...');
+        
         
         try {
           // Get only contacts that we know have opportunities or are high priority
@@ -961,7 +961,7 @@ export class GHLService {
           ))
           .limit(10); // Very limited to prevent timeout
 
-          console.log(`📋 Testing opportunities for ${contacts.length} priority contacts...`);
+          
           
           for (const contact of contacts) {
             try {
@@ -972,7 +972,7 @@ export class GHLService {
               })));
               
               if (contactOpportunities.length > 0) {
-                console.log(`📄 Found ${contactOpportunities.length} opportunities for ${contact.firstName} ${contact.lastName}`);
+                
               }
             } catch (contactError) {
               errors.push(`Failed to fetch opportunities for contact ${contact.firstName} ${contact.lastName}: ${contactError instanceof Error ? contactError.message : 'Unknown error'}`);
@@ -1009,7 +1009,7 @@ export class GHLService {
           }
 
           if (!contactId) {
-            console.log(`⚠️ Skipping opportunity ${ghlOpp.id} - no contact mapping found`);
+            
             continue;
           }
 
@@ -1044,24 +1044,24 @@ export class GHLService {
               .where(eq(ghlOpportunities.ghlOpportunityId, ghlOpp.id));
             
             opportunitiesUpdated++;
-            console.log(`🔄 Updated opportunity: ${opportunityData.name}`);
+            
           } else {
             // Insert new opportunity
             await db.insert(ghlOpportunities).values(opportunityData);
             opportunitiesSynced++;
-            console.log(`✅ Synced new opportunity: ${opportunityData.name}`);
+            
           }
 
         } catch (oppError) {
           const errorMsg = `Failed to process opportunity ${ghlOpp.id}: ${oppError instanceof Error ? oppError.message : 'Unknown error'}`;
           errors.push(errorMsg);
-          console.error('❌', errorMsg);
+          
         }
       }
 
       const totalSynced = opportunitiesSynced + opportunitiesUpdated;
       
-      console.log(`✅ Opportunities sync completed: ${opportunitiesSynced} new, ${opportunitiesUpdated} updated, ${totalProcessed} processed`);
+      
       
       return {
         success: true,
@@ -1074,7 +1074,7 @@ export class GHLService {
 
     } catch (error) {
       const errorMsg = `Opportunities sync failed: ${error instanceof Error ? error.message : 'Unknown error'}`;
-      console.error('❌', errorMsg);
+      
       errors.push(errorMsg);
       
       return {
