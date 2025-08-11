@@ -1524,7 +1524,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
             meetingId, 
             hasGoals: !!result.goals12Months,
             transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
-            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0
+            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
+            hasTeamStructure: !!result.teamStructure,
+            hasBusyImpact: !!result.busyImpact
           });
           
           return res.json({
@@ -1532,13 +1534,20 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
             data: {
               goals12Months: result.goals12Months,
               currentChallenges: result.currentChallenges,
+              teamStructure: result.teamStructure,
+              busyImpact: result.busyImpact,
+              timeAllocation: result.timeAllocation,
+              currentSoftwareTools: result.currentSoftwareTools,
               confidence: result.confidence || 0.75
             },
             metadata: {
               stepNumber,
               meetingId,
               source: 'AI transcript analysis',
-              timestamp: new Date().toISOString()
+              timestamp: new Date().toISOString(),
+              // Include AI analysis metadata for blue brain icons
+              teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
+              busyImpactAnalysis: result.metadata?.busyImpactAnalysis
             }
           });
         } else {

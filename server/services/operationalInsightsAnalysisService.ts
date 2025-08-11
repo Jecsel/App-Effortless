@@ -2,15 +2,19 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schema';
+import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
 
 interface OperationalInsightsAnalysis {
   currentChallenges?: string[];
   goals12Months?: string[];
   timeAllocation?: string[];
   currentSoftwareTools?: string[];
+  teamStructure?: any;
+  busyImpact?: any;
   confidence: number;
   source: 'transcript' | 'ghl' | 'combined';
   sourceDetails?: any;
+  metadata?: any;
 }
 
 export class OperationalInsightsAnalysisService {
@@ -33,10 +37,56 @@ export class OperationalInsightsAnalysisService {
       // Analyze transcript for operational insights
       const analysis = await this.analyzeTranscriptForOperationalInsights(transcriptData);
       
-      return analysis || {
-        confidence: 0,
-        source: 'transcript'
+      // Add team structure and busy impact analysis
+      let teamStructureAnalysis = null;
+      try {
+        console.log('🏗️ Starting team structure and busy impact analysis for meeting', meetingId);
+        const teamAnalysisService = new TeamStructureAnalysisService(meetingId, transcriptData.rawText);
+        teamStructureAnalysis = await teamAnalysisService.analyzeTeamStructureAndImpact();
+        console.log('✅ Team analysis completed:', teamStructureAnalysis);
+      } catch (error) {
+        console.error('❌ Team structure analysis failed:', error);
+      }
+      
+      // Combine all analysis results
+      const combinedAnalysis = {
+        ...(analysis || {}),
+        confidence: analysis?.confidence || 0,
+        source: 'transcript' as const
       };
+
+      // Add team structure and busy impact data if available
+      if (teamStructureAnalysis) {
+        combinedAnalysis.teamStructure = {
+          totalEmployees: teamStructureAnalysis.teamStructure.totalEmployees,
+          contractors: teamStructureAnalysis.teamStructure.numberOfContractors,
+          others: teamStructureAnalysis.teamStructure.otherTeamDetails,
+          confidence: teamStructureAnalysis.teamStructure.confidence,
+          evidence: teamStructureAnalysis.teamStructure.evidence
+        };
+        
+        combinedAnalysis.busyImpact = {
+          quoteResponseTimes: teamStructureAnalysis.busyImpact.quoteResponseTime,
+          jobUpdateFrequency: teamStructureAnalysis.busyImpact.jobUpdateFrequency,
+          customerCommunication: teamStructureAnalysis.busyImpact.customerCommunicationQuality,
+          confidence: teamStructureAnalysis.busyImpact.confidence,
+          evidence: teamStructureAnalysis.busyImpact.evidence
+        };
+
+        // Add metadata for AI indicators
+        combinedAnalysis.metadata = {
+          teamStructureAnalysis: {
+            confidence: teamStructureAnalysis.teamStructure.confidence,
+            evidence: teamStructureAnalysis.teamStructure.evidence
+          },
+          busyImpactAnalysis: {
+            confidence: teamStructureAnalysis.busyImpact.confidence,
+            evidence: teamStructureAnalysis.busyImpact.evidence
+          }
+        };
+      }
+      
+      return combinedAnalysis;
       
     } catch (error) {
       console.error('Error analyzing operational insights:', error);
