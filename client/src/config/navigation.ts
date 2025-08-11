@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail } from "lucide-react";
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -18,6 +18,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/opportunity-mapping", label: "Opportunity Mapping", icon: FileBarChart2, desktopOnly: true },
     { path: "/sync-management", label: "Sync Management", icon: RefreshCw },
     { path: "/sync-timeline", label: "Sync Timeline", icon: RefreshCw },
+    { path: "/transcript-manager", label: "Transcript Manager", icon: FileText },
     { path: "/cache-management", label: "Cache Management", icon: Database, desktopOnly: true },
     { path: "/meeting-debug", label: "Meeting Debug", icon: Bug },
     { path: "/tradieva-test-hub", label: "TradieVA Test Hub", icon: Home, desktopOnly: true },
