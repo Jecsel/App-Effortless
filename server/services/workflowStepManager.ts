@@ -295,8 +295,8 @@ export class WorkflowStepManager {
         
         // Add user challenges that aren't already in the existing list
         userChallenges.forEach((userChallenge: any) => {
-          const challengeText = typeof userChallenge === 'string' ? userChallenge : userChallenge.challenge;
-          const existingTexts = mergedChallenges.map(c => typeof c === 'string' ? c : c.challenge);
+          const challengeText = typeof userChallenge === 'string' ? userChallenge : userChallenge?.challenge;
+          const existingTexts = mergedChallenges.map((c: any) => typeof c === 'string' ? c : c?.challenge);
           
           if (challengeText && !existingTexts.includes(challengeText)) {
             mergedChallenges.push(typeof userChallenge === 'string' ? { challenge: userChallenge, source: 'user' } : userChallenge);
@@ -424,7 +424,7 @@ export class WorkflowStepManager {
         isValid: isComplete, // Simplified for now
         completedAt: isComplete ? submission.lastModifiedAt : undefined,
         fieldsCount: this.countFieldsForStep(submission, step),
-        requiredFieldsCount: requiredFields.length,
+        requiredFieldsCount: this.getTotalFieldsForStep(step),
       });
     }
 
@@ -457,5 +457,21 @@ export class WorkflowStepManager {
     }
     
     return count;
+  }
+
+  private static getTotalFieldsForStep(stepNumber: number): number {
+    if (stepNumber === 1) {
+      return 9; // fullName, email, mobile, birthday, passions, personality, techComfortLevel, freeTimeActivities, currentReading
+    } else if (stepNumber === 2) {
+      return 8; // website, socialPages, industryType, businessDescription, primaryClientTypes, coreCompanyValues, businessRunningLength, currentSoftwareTools
+    } else if (stepNumber === 3) {
+      return 5; // currentChallenges, busyImpactData, timeAllocationData, teamStructureData, goals12Months
+    } else if (stepNumber === 4) {
+      return 2; // coreObjectives, keyTasks
+    } else if (stepNumber === 5) {
+      return 0; // Summary step has no fields
+    }
+    
+    return 0;
   }
 }
