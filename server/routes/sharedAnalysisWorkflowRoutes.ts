@@ -8,7 +8,8 @@ import {
   analysisShareLinks, 
   meetings, 
   transcripts,
-  salesAnalyses 
+  salesAnalyses,
+  fieldVersions 
 } from '../../shared/schema';
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
@@ -1707,11 +1708,144 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       });
     }
 
+    // FAIL-SAFE: Create individual field versions for version control system
+    // Get meeting ID for field versions (reuse existing share link lookup if possible)
+    const fieldVersionShareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+    
+    const fieldVersionMeetingId = fieldVersionShareLink.length > 0 ? fieldVersionShareLink[0].meetingId : null;
+    
+    // Declare fieldVersionsToCreate at function scope for logging
+    const fieldVersionsToCreate = [];
+    
+    if (!fieldVersionMeetingId) {
+      SharedAnalysisLogger.error('Cannot create field versions without meeting ID', { token });
+    } else {
+      
+      // Helper function to create field version record
+      const createFieldVersion = (fieldPath: string, fieldValue: any, step: number, fieldName: string, confidence: number) => ({
+        meetingId: fieldVersionMeetingId,
+        shareToken: token,
+        fieldPath: fieldPath,
+        stepNumber: step,
+        fieldName: fieldName,
+        versionNumber: 1, // First version for this field
+        globalVersionNumber: 1, // Will be updated by database
+        fieldValue: fieldValue,
+        changeType: 'ai_analysis',
+        changeSource: 'comprehensive_analysis',
+        changeDescription: 'Initial AI analysis from transcript',
+        aiConfidence: confidence,
+        aiModel: 'claude-sonnet-4',
+        aiSourceQuotes: [],
+        isActive: true,
+        isLocked: false,
+        requiresReview: false,
+        createdAt: new Date()
+      });
+      
+      // Step 1 fields
+      if (phase1Data.passions) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'personalProfile.passions', 
+          phase1Data.passions, 
+          1, 
+          'passions', 
+          0.8
+        ));
+      }
+    
+      if (phase1Data.personality) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'personalProfile.personality', 
+          phase1Data.personality, 
+          1, 
+          'personality', 
+          0.8
+        ));
+      }
+      
+      if (phase1Data.techComfortLevel) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'personalProfile.techComfortLevel', 
+          phase1Data.techComfortLevel, 
+          1, 
+          'techComfortLevel', 
+          0.8
+        ));
+      }
+      
+      if (phase1Data.freeTimeActivities) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'personalProfile.freeTimeActivities', 
+          phase1Data.freeTimeActivities, 
+          1, 
+          'freeTimeActivities', 
+          0.8
+        ));
+      }
+      
+      if (phase1Data.currentReading) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'personalProfile.currentReading', 
+          phase1Data.currentReading, 
+          1, 
+          'currentReading', 
+          0.8
+        ));
+      }
+      
+      // Step 2 Business fields
+      if (phase1Data.website) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'businessCore.website', 
+          phase1Data.website, 
+          2, 
+          'website', 
+          0.8
+        ));
+      }
+      
+      if (phase2Data.businessDescription) {
+        fieldVersionsToCreate.push(createFieldVersion(
+          'businessCore.businessDescription', 
+          phase2Data.businessDescription, 
+          2, 
+          'businessDescription', 
+          0.8
+        ));
+      }
+      
+      // Insert all field versions in bulk
+      if (fieldVersionsToCreate.length > 0) {
+        try {
+          await db.insert(fieldVersions).values(fieldVersionsToCreate);
+          SharedAnalysisLogger.info('Field versions created successfully', {
+            token,
+            meetingId: fieldVersionMeetingId,
+            versionsCreated: fieldVersionsToCreate.length,
+            fields: fieldVersionsToCreate.map(f => f.fieldPath)
+          });
+        } catch (error) {
+          SharedAnalysisLogger.error('Failed to create field versions', {
+            token,
+            meetingId: fieldVersionMeetingId,
+            error: error instanceof Error ? error.message : 'Unknown error',
+            versionsAttempted: fieldVersionsToCreate.length
+          });
+        }
+      }
+    }
+
     SharedAnalysisLogger.info('Comprehensive analysis completed and saved', {
       token,
       phase1Fields: Object.keys(analysisResults.phase1).filter(k => k !== 'confidence' && k !== 'evidence').length,
       phase2Fields: Object.keys(analysisResults.phase2).filter(k => k !== 'confidence' && k !== 'evidence').length,
-      overallConfidence: analysisResults.overallConfidence
+      overallConfidence: analysisResults.overallConfidence,
+      fieldVersionsCreated: fieldVersionsToCreate.length
     });
 
     res.json({
@@ -1721,6 +1855,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         phase1: analysisResults.phase1,
         phase2: analysisResults.phase2,
         overallConfidence: analysisResults.overallConfidence,
+        fieldVersionsCreated: fieldVersionsToCreate.length,
         fieldsPopulated: {
           step1: Object.keys(phase1Data).filter(k => phase1Data[k] && (k.startsWith('full') || k.startsWith('email') || k.startsWith('mobile') || k.startsWith('passion') || k.startsWith('personality') || k.startsWith('tech') || k.startsWith('free') || k.startsWith('current'))).length,
           step2: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('website') || k.startsWith('social') || k.startsWith('industry') || k.startsWith('business') || k.startsWith('primary') || k.startsWith('core') || k.startsWith('currentSoftware'))).length,
