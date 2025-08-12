@@ -13,6 +13,14 @@ This AI-powered business intelligence platform, built with React, Express, and T
 
 ## Recent Changes (Updated: 2025-08-12)
 
+### ✅ WEBSITE URL VALIDATION FIX: Optional Field Correctly Configured
+- **VALIDATION SCHEMA FIXED**: Updated businessCoreSchema to properly handle empty website URLs as optional
+- **EMPTY STRING HANDLING**: Website field now accepts both empty strings (`""`) and valid URLs without validation errors
+- **STEP 2 COMPLETION**: Users can complete Step 2 (Business Core) without providing a website URL
+- **DATABASE COMPATIBILITY**: Both empty and valid URL values save correctly to database
+- **FORM VALIDATION**: No "Required" badge displayed on website field, matching its optional status
+- **SCHEMA IMPLEMENTATION**: `z.union([z.string().url(), z.literal("")]).optional()` allows empty or valid URL values
+
 ### ✅ AUTO-MATCHING FUNCTIONALITY: Production Deployed and Active
 - **PRODUCTION STATUS**: Live and operational across all meeting workflows with 13+ high-confidence matches identified
 - **INTELLIGENT NAME EXTRACTION**: Smart extraction of names from meeting titles with exclusion of common meeting terms 

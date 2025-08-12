@@ -39,7 +39,7 @@ export type PersonalProfile = z.infer<typeof personalProfileSchema>;
 
 // Step 2: Business Core Fields
 export const businessCoreSchema = z.object({
-  website: z.string().url().optional(),
+  website: z.union([z.string().url(), z.literal("")]).optional(),
   socialPages: z.array(z.string()).optional(),
   industryType: z.string().optional(),
   businessDescription: z.string().optional(),
