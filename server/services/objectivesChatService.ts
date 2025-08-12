@@ -5,6 +5,7 @@ interface ChatContext {
   transcript?: string;
   currentStep: number;
   submissionData: any;
+  currentObjectives?: any[];
 }
 
 interface ChatRequest {
@@ -33,7 +34,26 @@ interface TranscriptQuote {
   text: string;
   speaker: string;
   timestamp: string;
-  relevance: string;
+  relevance: 'high' | 'medium' | 'low';
+  context: string;
+  confidence: number;
+}
+
+interface SMARTValidation {
+  specific: boolean;
+  measurable: boolean;
+  achievable: boolean;
+  relevant: boolean;
+  timebound: boolean;
+  score: number;
+  suggestions: string[];
+}
+
+interface QuickAction {
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion';
+  label: string;
+  payload: any;
+  confidence?: number;
 }
 
 export async function generateObjectivesChat({
@@ -145,6 +165,151 @@ Remember: You're their coach, not just an AI assistant. Be specific, helpful, an
   }
 }
 
+// Phase 2: Enhanced transcript quote extraction
+function extractTranscriptQuotes(text: string, transcript?: string): TranscriptQuote[] {
+  if (!transcript) return [];
+  
+  const quotes: TranscriptQuote[] = [];
+  const sentences = transcript.split(/[.!?]+/).filter(s => s.trim().length > 20);
+  
+  // Look for relevant sentences based on keywords in the response
+  const keywords = extractKeywords(text);
+  
+  sentences.forEach((sentence, index) => {
+    const relevanceScore = calculateRelevance(sentence, keywords);
+    if (relevanceScore > 0.6) {
+      quotes.push({
+        id: `quote-${Date.now()}-${index}`,
+        text: sentence.trim(),
+        speaker: extractSpeaker(sentence) || 'Meeting Participant',
+        timestamp: `${Math.floor(index * 30)}s`,
+        relevance: relevanceScore > 0.8 ? 'high' : 'medium',
+        context: getQuoteContext(sentence, sentences, index),
+        confidence: relevanceScore
+      });
+    }
+  });
+  
+  return quotes.slice(0, 3); // Return top 3 most relevant quotes
+}
+
+// Phase 3: SMART validation for objectives
+function validateSMARTObjectives(objectives: any[]): SMARTValidation {
+  const validations = objectives.map(obj => {
+    const text = typeof obj === 'string' ? obj : obj.text || obj.objective || '';
+    return analyzeSMARTCriteria(text);
+  });
+  
+  const avgScore = validations.reduce((sum, v) => sum + calculateSMARTScore(v), 0) / Math.max(validations.length, 1);
+  
+  return {
+    specific: validations.every(v => v.specific),
+    measurable: validations.every(v => v.measurable),
+    achievable: validations.every(v => v.achievable),
+    relevant: validations.every(v => v.relevant),
+    timebound: validations.every(v => v.timebound),
+    score: avgScore,
+    suggestions: generateSMARTSuggestions(validations)
+  };
+}
+
+function analyzeSMARTCriteria(objective: string) {
+  const text = objective.toLowerCase();
+  
+  return {
+    specific: /\b(reduce|increase|improve|implement|create|develop)\b/.test(text) && text.length > 15,
+    measurable: /\d+|%|percent|by\s+\d|metric|measure/.test(text),
+    achievable: !/impossible|unrealistic|never/.test(text) && text.length < 200,
+    relevant: true, // Assume relevant in this context
+    timebound: /\b(by|within|daily|weekly|monthly|quarterly|annual)\b/.test(text)
+  };
+}
+
+function calculateSMARTScore(criteria: any): number {
+  const total = Object.values(criteria).filter(Boolean).length;
+  return total / 5;
+}
+
+function generateSMARTSuggestions(validations: any[]): string[] {
+  const suggestions = [];
+  const allCriteria = validations.reduce((acc, v) => {
+    Object.keys(v).forEach(key => {
+      acc[key] = acc[key] && v[key];
+    });
+    return acc;
+  }, { specific: true, measurable: true, achievable: true, relevant: true, timebound: true });
+  
+  if (!allCriteria.specific) suggestions.push("Make objectives more specific with clear action words");
+  if (!allCriteria.measurable) suggestions.push("Add measurable metrics or percentages");
+  if (!allCriteria.timebound) suggestions.push("Include timeframes like 'weekly' or 'by month end'");
+  
+  return suggestions;
+}
+
+function extractKeywords(text: string): string[] {
+  const words = text.toLowerCase().match(/\b\w{4,}\b/g) || [];
+  return words.filter(word => !['this', 'that', 'with', 'have', 'will', 'your', 'they', 'them'].includes(word));
+}
+
+function calculateRelevance(sentence: string, keywords: string[]): number {
+  const sentenceWords = sentence.toLowerCase().split(/\W+/);
+  const matches = keywords.filter(keyword => sentenceWords.some(word => word.includes(keyword))).length;
+  return Math.min(matches / Math.max(keywords.length, 1), 1);
+}
+
+function extractSpeaker(sentence: string): string | null {
+  const speakerMatch = sentence.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?):?\s/);
+  return speakerMatch ? speakerMatch[1] : null;
+}
+
+function getQuoteContext(sentence: string, allSentences: string[], index: number): string {
+  const prevSentence = index > 0 ? allSentences[index - 1].slice(-50) : '';
+  const nextSentence = index < allSentences.length - 1 ? allSentences[index + 1].slice(0, 50) : '';
+  return `${prevSentence}... ${nextSentence}...`.trim();
+}
+
+function extractObjectivesFromText(text: string): string[] {
+  const objectives = [];
+  const lines = text.split('\n');
+  
+  for (const line of lines) {
+    // Look for bullet points, numbered lists, or objective-like patterns
+    const match = line.match(/^[\s]*[-*•]\s*(.+)|^[\s]*\d+\.\s*(.+)|"([^"]+)"/);
+    if (match) {
+      const objective = match[1] || match[2] || match[3];
+      if (objective && objective.length > 10 && objective.length < 100) {
+        objectives.push(objective.trim());
+      }
+    }
+  }
+  
+  return objectives.slice(0, 3);
+}
+
+async function enhanceResponse(jsonResponse: any, context: ChatContext) {
+  // Add transcript quotes if not provided but transcript is available
+  if (!jsonResponse.transcriptQuotes && context.transcript) {
+    jsonResponse.transcriptQuotes = extractTranscriptQuotes(jsonResponse.message, context.transcript);
+  }
+  
+  // Add SMART validation if not provided but objectives exist
+  if (!jsonResponse.smartValidation && context.currentObjectives?.length) {
+    jsonResponse.smartValidation = validateSMARTObjectives(context.currentObjectives);
+  }
+  
+  // Generate quick actions based on suggestions
+  if (jsonResponse.suggestions && !jsonResponse.quickActions) {
+    jsonResponse.quickActions = jsonResponse.suggestions.map((suggestion: string, index: number) => ({
+      type: 'add_objective',
+      label: `Add: "${suggestion.slice(0, 30)}..."`,
+      payload: suggestion,
+      confidence: 0.8
+    }));
+  }
+  
+  return jsonResponse;
+}
+
 function buildContextPrompt(context: ChatContext): string {
   const { submissionData } = context;
   
@@ -206,15 +371,3 @@ function buildContextPrompt(context: ChatContext): string {
   return prompt;
 }
 
-function analyzeSMARTCriteria(objectiveText: string) {
-  // Basic SMART analysis - could be enhanced with more sophisticated checking
-  const text = objectiveText.toLowerCase();
-  
-  return {
-    specific: text.includes('increase') || text.includes('reduce') || text.includes('improve') || text.includes('develop') || text.includes('create'),
-    measurable: /\d+|percent|%|by|to/.test(text),
-    achievable: text.length > 20, // Basic check for detail/thoughtfulness
-    relevant: true, // Assume relevant since it's in context
-    timebound: /week|month|quarter|year|by|within|daily|weekly|monthly/.test(text)
-  };
-}

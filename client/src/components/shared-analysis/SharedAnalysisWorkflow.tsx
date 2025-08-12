@@ -323,12 +323,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 4:
-        // Build context for AI chat from previous steps
+        // Build context for AI chat from previous steps  
         const workflowContext = {
-          personalProfile: workflowData?.step1Data || workflowData?.personalProfile,
-          businessCore: workflowData?.step2Data || workflowData?.businessCore,
-          operationalInsights: workflowData?.step3Data || workflowData?.operationalInsights,
-          transcript: workflowData?.transcript || workflowData?.meetingTranscript
+          personalProfile: workflowData?.step1,
+          businessCore: workflowData?.step2,
+          operationalInsights: workflowData?.step3,
+          transcript: workflowData?.meetingId ? 'Available from meeting' : undefined
         };
         
         return (

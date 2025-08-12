@@ -30,6 +30,26 @@ interface Message {
   timestamp: Date;
   suggestions?: ObjectiveSuggestion[];
   quotes?: TranscriptQuote[];
+  transcriptQuotes?: TranscriptQuote[];
+  smartValidation?: SMARTValidation;
+  quickActions?: QuickAction[];
+}
+
+interface SMARTValidation {
+  specific: boolean;
+  measurable: boolean;
+  achievable: boolean;
+  relevant: boolean;
+  timebound: boolean;
+  score: number;
+  suggestions: string[];
+}
+
+interface QuickAction {
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion';
+  label: string;
+  payload: any;
+  confidence?: number;
 }
 
 interface ObjectiveSuggestion {
@@ -51,7 +71,9 @@ interface TranscriptQuote {
   text: string;
   speaker: string;
   timestamp: string;
-  relevance: string;
+  relevance: 'high' | 'medium' | 'low';
+  context?: string;
+  confidence?: number;
 }
 
 interface ObjectivesChatSidebarProps {
@@ -135,13 +157,23 @@ What would you like to work on first? I can help you:
         content: data.message,
         timestamp: new Date(),
         suggestions: data.suggestions,
-        quotes: data.quotes
+        quotes: data.quotes,
+        transcriptQuotes: data.transcriptQuotes || data.quotes,
+        smartValidation: data.smartValidation,
+        quickActions: data.quickActions
       };
       setMessages(prev => [...prev, assistantMessage]);
       setIsLoading(false);
     },
     onError: (error) => {
       console.error('Chat error:', error);
+      const errorMessage: Message = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: 'Sorry, I had trouble processing that. Could you try asking again?',
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, errorMessage]);
       setIsLoading(false);
     }
   });
@@ -190,6 +222,110 @@ What would you like to work on first? I can help you:
       timestamp: new Date()
     };
     setMessages(prev => [...prev, confirmationMessage]);
+  };
+
+  // Phase 3: Handle quick actions
+  const handleQuickAction = (action: QuickAction) => {
+    switch (action.type) {
+      case 'add_objective':
+        const newObjective = {
+          id: `quick-${Date.now()}`,
+          text: action.payload,
+          priority: 'medium' as const,
+          smartAnalysis: {
+            specific: true,
+            measurable: false,
+            achievable: true,
+            relevant: true,
+            timebound: false
+          },
+          aiGenerated: true,
+          timestamp: new Date()
+        };
+        const updatedObjectives = [...currentObjectives, newObjective];
+        onObjectiveUpdate(updatedObjectives);
+        
+        // Add confirmation message
+        const confirmationMessage: Message = {
+          id: Date.now().toString(),
+          role: 'assistant',
+          content: `Perfect! I've added "${action.payload}" to your objectives. This was generated based on our conversation context.`,
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, confirmationMessage]);
+        break;
+        
+      case 'validate_smart':
+        // Trigger SMART validation for current objectives
+        const validationMessage: Message = {
+          id: Date.now().toString(),
+          role: 'assistant',  
+          content: 'Let me analyze your current objectives against SMART criteria...',
+          timestamp: new Date()
+        };
+        setMessages(prev => [...prev, validationMessage]);
+        
+        // Simulate SMART analysis result
+        setTimeout(() => {
+          const smartAnalysis = validateCurrentObjectives();
+          const smartMessage: Message = {
+            id: Date.now().toString(),
+            role: 'assistant',
+            content: 'Here\'s your SMART analysis:',
+            timestamp: new Date(),
+            smartValidation: smartAnalysis
+          };
+          setMessages(prev => [...prev, smartMessage]);
+        }, 1000);
+        break;
+        
+      default:
+        console.log('Quick action not implemented:', action.type);
+    }
+  };
+
+  const validateCurrentObjectives = () => {
+    const objectives = currentObjectives.map(obj => 
+      typeof obj === 'string' ? obj : obj.text || obj.objective || ''
+    );
+    
+    const validations = objectives.map(obj => {
+      const text = obj.toLowerCase();
+      return {
+        specific: /\b(reduce|increase|improve|implement|create|develop)\b/.test(text) && text.length > 15,
+        measurable: /\d+|%|percent|by\s+\d|metric|measure/.test(text),
+        achievable: !/impossible|unrealistic|never/.test(text) && text.length < 200,
+        relevant: true,
+        timebound: /\b(by|within|daily|weekly|monthly|quarterly|annual)\b/.test(text)
+      };
+    });
+    
+    const avgScore = validations.reduce((sum, v) => {
+      const score = Object.values(v).filter(Boolean).length / 5;
+      return sum + score;
+    }, 0) / Math.max(validations.length, 1);
+    
+    const allCriteria = validations.reduce((acc, v) => {
+      Object.keys(v).forEach(key => {
+        acc[key] = acc[key] && v[key];
+      });
+      return acc;
+    }, { specific: true, measurable: true, achievable: true, relevant: true, timebound: true });
+    
+    const suggestions = [];
+    if (!allCriteria.specific) suggestions.push("Make objectives more specific with clear action words");
+    if (!allCriteria.measurable) suggestions.push("Add measurable metrics or percentages");  
+    if (!allCriteria.timebound) suggestions.push("Include timeframes like 'weekly' or 'by month end'");
+    
+    return {
+      specific: allCriteria.specific,
+      measurable: allCriteria.measurable,
+      achievable: allCriteria.achievable,
+      relevant: allCriteria.relevant,
+      timebound: allCriteria.timebound,
+      score: avgScore,
+      suggestions
+    };
   };
 
   const formatMessage = (content: string) => {
@@ -265,6 +401,73 @@ What would you like to work on first? I can help you:
                 <div className="space-y-2">
                   {formatMessage(message.content)}
                   
+                  {/* Phase 2: Transcript Quotes */}
+                  {message.transcriptQuotes && message.transcriptQuotes.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      <Separator />
+                      <div className="flex items-center gap-1 text-xs font-medium text-gray-600">
+                        <Quote className="w-3 h-3" />
+                        Meeting Insights:
+                      </div>
+                      {message.transcriptQuotes.map((quote) => (
+                        <div key={quote.id} className="bg-blue-50 rounded border-l-2 border-blue-200 p-2">
+                          <div className="text-sm text-gray-800 mb-1">
+                            "{quote.text}"
+                          </div>
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-gray-600">
+                              {quote.speaker} • {quote.timestamp}
+                            </span>
+                            <Badge variant={
+                              quote.relevance === 'high' ? 'default' : 
+                              quote.relevance === 'medium' ? 'secondary' : 'outline'
+                            } className="text-xs">
+                              {quote.relevance} relevance
+                            </Badge>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Phase 3: SMART Validation */}
+                  {message.smartValidation && (
+                    <div className="mt-3 space-y-2">
+                      <Separator />
+                      <div className="flex items-center gap-1 text-xs font-medium text-gray-600">
+                        <Target className="w-3 h-3" />
+                        SMART Analysis ({Math.round(message.smartValidation.score * 100)}% score):
+                      </div>
+                      <div className="bg-yellow-50 rounded border p-2">
+                        <div className="grid grid-cols-5 gap-1 mb-2">
+                          {Object.entries({
+                            S: message.smartValidation.specific,
+                            M: message.smartValidation.measurable,
+                            A: message.smartValidation.achievable,
+                            R: message.smartValidation.relevant,
+                            T: message.smartValidation.timebound
+                          }).map(([key, value]) => (
+                            <Badge
+                              key={key}
+                              variant={value ? "default" : "outline"}
+                              className="text-xs justify-center"
+                            >
+                              {key} {value && '✓'}
+                            </Badge>
+                          ))}
+                        </div>
+                        {message.smartValidation.suggestions.length > 0 && (
+                          <div className="text-xs text-gray-600">
+                            <div className="font-medium mb-1">Improvements:</div>
+                            {message.smartValidation.suggestions.map((suggestion, i) => (
+                              <div key={i} className="text-xs">• {suggestion}</div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
                   {/* Suggestions */}
                   {message.suggestions && message.suggestions.length > 0 && (
                     <div className="mt-3 space-y-2">
@@ -315,6 +518,38 @@ What would you like to work on first? I can help you:
                           </Button>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Phase 3: Quick Actions */}
+                  {message.quickActions && message.quickActions.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      <Separator />
+                      <div className="flex items-center gap-1 text-xs font-medium text-gray-600">
+                        <Lightbulb className="w-3 h-3" />
+                        Quick Actions:
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {message.quickActions.map((action, index) => (
+                          <Button
+                            key={index}
+                            size="sm"
+                            variant="outline" 
+                            className="text-xs h-7"
+                            onClick={() => handleQuickAction(action)}
+                          >
+                            {action.type === 'add_objective' && <Target className="w-2 h-2 mr-1" />}
+                            {action.type === 'refine_objective' && <CheckCircle className="w-2 h-2 mr-1" />}
+                            {action.type === 'validate_smart' && <Clock className="w-2 h-2 mr-1" />}
+                            {action.label}
+                            {action.confidence && (
+                              <Badge variant="secondary" className="ml-1 text-xs px-1">
+                                {Math.round(action.confidence * 100)}%
+                              </Badge>
+                            )}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
