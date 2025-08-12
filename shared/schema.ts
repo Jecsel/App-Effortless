@@ -302,111 +302,136 @@ export const salesAnalyses = pgTable("sales_analyses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Analysis version history - comprehensive version control system
-export const analysisVersions = pgTable("analysis_versions", {
+// Field-level version control - track every individual field change
+export const fieldVersions = pgTable("field_versions", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
   shareToken: text("share_token"), // For shared workflow analysis
-  versionNumber: integer("version_number").notNull(),
-  versionTag: text("version_tag"), // 'auto-save', 'ai-analysis', 'manual-save', 'rollback'
   
-  // Complete snapshot of analysis state
-  analysisData: json("analysis_data").$type<{
-    // Step 1: Personal Profile
-    personalProfile?: {
-      fullName?: string;
-      email?: string;
-      mobile?: string;
-      birthday?: string;
-      passions?: string;
-      personality?: string;
-      techComfortLevel?: string;
-      freeTimeActivities?: string;
-      currentReading?: string;
-      aiConfidenceScores?: Record<string, number>;
-    };
-    
-    // Step 2: Business Core
-    businessCore?: {
-      website?: string;
-      socialPages?: string[];
-      industryType?: string;
-      businessDescription?: string;
-      primaryClientTypes?: string[];
-      coreCompanyValues?: string[];
-      businessRunningLength?: string;
-      currentSoftwareTools?: string[];
-      aiConfidenceScores?: Record<string, number>;
-    };
-    
-    // Step 3: Operational Insights
-    operationalInsights?: {
-      currentChallenges?: string[];
-      busyImpactData?: any;
-      timeAllocationData?: any;
-      overwhelmStressData?: any;
-      goalsNext12Months?: string[];
-      aiConfidenceScores?: Record<string, number>;
-    };
-    
-    // Step 4: Role Objectives
-    roleObjectives?: {
-      coreObjectives?: Array<{
-        objective: string;
-        measurableMetric: string;
-        timeline: string;
-        dependencies: string[];
-      }>;
-      keyTasks?: string[];
-      talentWorkHours?: string;
-      talentWorkTimezone?: string;
-      aiConfidenceScores?: Record<string, number>;
-    };
-    
-    // AI Analysis metadata
-    analysisMetadata?: {
-      aiModel?: string;
-      promptVersions?: Record<string, string>;
-      processingDuration?: number;
-      overallConfidence?: number;
-      sourcesUsed?: string[];
-    };
-  }>().notNull(),
+  // Field identification
+  fieldPath: text("field_path").notNull(), // e.g., 'personalProfile.passions', 'businessCore.industryType'
+  stepNumber: integer("step_number").notNull(), // 1-4 for workflow steps
+  fieldName: text("field_name").notNull(), // Human-readable field name
   
-  // Version metadata
-  changeDescription: text("change_description"), // What changed in this version
-  changeSource: text("change_source").notNull(), // 'auto-save', 'ai-analysis', 'user-edit', 'rollback'
-  previousVersionId: integer("previous_version_id"), // Reference to parent version
-  isActive: boolean("is_active").default(true), // Current active version
+  // Version tracking
+  versionNumber: integer("version_number").notNull(), // Incremental per field
+  globalVersionNumber: integer("global_version_number").notNull(), // Global sequence across all fields
   
-  // AI analysis tracking
-  aiPromptVersions: json("ai_prompt_versions").$type<Record<string, string>>(), // Track prompt versions used
-  aiModelVersion: text("ai_model_version"), // Track which AI model was used
-  confidenceScores: json("confidence_scores").$type<Record<string, number>>(), // Field-level confidence scores
+  // Field data
+  fieldValue: json("field_value").$type<any>(), // The actual field content
+  previousValue: json("previous_value").$type<any>(), // Previous value for comparison
   
+  // Change metadata
+  changeType: text("change_type").notNull(), // 'initial', 'ai-generated', 'user-edited', 'rollback', 'auto-corrected'
+  changeSource: text("change_source").notNull(), // 'ai-analysis', 'user-input', 'auto-save', 'rollback', 'import'
+  changeDescription: text("change_description"), // Human-readable change description
+  
+  // AI analysis metadata (if applicable)
+  aiConfidence: real("ai_confidence"), // 0.0-1.0 confidence score
+  aiModel: text("ai_model"), // Which AI model generated this
+  aiPromptVersion: text("ai_prompt_version"), // Version of prompt used
+  aiSourceQuotes: json("ai_source_quotes").$type<Array<{
+    quote: string;
+    speaker: string;
+    timestamp?: string;
+    relevance: number;
+  }>>(), // Supporting evidence from transcript
+  aiProcessingTime: integer("ai_processing_time"), // Processing time in ms
+  
+  // Quality metrics
+  userFeedback: text("user_feedback"), // 'approved', 'rejected', 'modified', null
+  qualityScore: real("quality_score"), // 0.0-1.0 overall quality assessment
+  evidenceStrength: real("evidence_strength"), // 0.0-1.0 how well-supported by evidence
+  
+  // Workflow state
+  isActive: boolean("is_active").default(true), // Current active version of this field
+  isLocked: boolean("is_locked").default(false), // Prevent further changes
+  requiresReview: boolean("requires_review").default(false), // Flagged for human review
+  
+  // Timestamps and attribution
   createdAt: timestamp("created_at").defaultNow(),
-  createdBy: integer("created_by"), // User who created this version
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by"), // User who made the change
+  reviewedBy: integer("reviewed_by"), // User who reviewed/approved
+  reviewedAt: timestamp("reviewed_at"), // When it was reviewed
 });
 
-// Version comparison metadata - tracks what changed between versions
-export const versionComparisons = pgTable("version_comparisons", {
+// Field-level rollback operations - track which fields were rolled back together
+export const fieldRollbackSessions = pgTable("field_rollback_sessions", {
   id: serial("id").primaryKey(),
-  fromVersionId: integer("from_version_id").notNull(),
-  toVersionId: integer("to_version_id").notNull(),
+  meetingId: integer("meeting_id").notNull(),
+  shareToken: text("share_token"),
   
-  // Detailed change tracking
-  changedFields: json("changed_fields").$type<Array<{
-    fieldPath: string; // e.g., 'personalProfile.passions', 'businessCore.industryType'
-    oldValue: any;
-    newValue: any;
-    changeType: 'added' | 'modified' | 'removed';
-    confidenceChange?: number; // How confidence changed
+  // Rollback metadata
+  sessionId: text("session_id").notNull().unique(), // UUID for grouping related rollbacks
+  rollbackDescription: text("rollback_description"), // Why this rollback was performed
+  rollbackType: text("rollback_type").notNull(), // 'single-field', 'step-rollback', 'bulk-rollback', 'time-based'
+  
+  // Rollback scope
+  affectedFields: json("affected_fields").$type<Array<{
+    fieldPath: string;
+    fromVersionId: number;
+    toVersionId: number;
+    fieldName: string;
   }>>().notNull(),
   
-  // Summary statistics
-  totalChanges: integer("total_changes").notNull(),
-  significantChanges: integer("significant_changes"), // Changes above confidence threshold
-  overallImpactScore: real("overall_impact_score"), // 0-1 score of how significant the changes are
+  // Impact assessment
+  totalFieldsAffected: integer("total_fields_affected").notNull(),
+  confidenceImpact: real("confidence_impact"), // Overall confidence change (-1.0 to 1.0)
+  dataLossRisk: text("data_loss_risk"), // 'none', 'low', 'medium', 'high'
+  
+  // User confirmation
+  userConfirmed: boolean("user_confirmed").default(false),
+  confirmationMessage: text("confirmation_message"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  executedBy: integer("executed_by"),
+});
+
+// Field comparison views - for UI display of field-level changes
+export const fieldComparisons = pgTable("field_comparisons", {
+  id: serial("id").primaryKey(),
+  fromFieldVersionId: integer("from_field_version_id").notNull(),
+  toFieldVersionId: integer("to_field_version_id").notNull(),
+  
+  // Field context
+  fieldPath: text("field_path").notNull(),
+  fieldName: text("field_name").notNull(),
+  
+  // Comparison results
+  changeType: text("change_type").notNull(), // 'content', 'confidence', 'evidence', 'metadata'
+  changeIntensity: text("change_intensity").notNull(), // 'minor', 'moderate', 'major', 'critical'
+  
+  // Value differences
+  oldValue: json("old_value").$type<any>(),
+  newValue: json("new_value").$type<any>(),
+  valueDifference: text("value_difference"), // Human-readable description of the change
+  
+  // Confidence and quality changes
+  confidenceChange: real("confidence_change"), // -1.0 to 1.0
+  qualityChange: real("quality_change"), // -1.0 to 1.0
+  evidenceChange: integer("evidence_change"), // Change in number of supporting quotes
+  
+  // Impact assessment
+  impactScore: real("impact_score"), // 0.0-1.0 how impactful this change is
+  riskLevel: text("risk_level"), // 'none', 'low', 'medium', 'high' for rollback risk
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Field dependencies - track which fields depend on or influence others
+export const fieldDependencies = pgTable("field_dependencies", {
+  id: serial("id").primaryKey(),
+  sourceFieldPath: text("source_field_path").notNull(), // Field that influences another
+  dependentFieldPath: text("dependent_field_path").notNull(), // Field that is influenced
+  
+  // Dependency metadata
+  dependencyType: text("dependency_type").notNull(), // 'validation', 'auto-fill', 'consistency-check', 'workflow-gate'
+  dependencyStrength: real("dependency_strength").notNull(), // 0.0-1.0 how strong the dependency is
+  
+  // Validation rules
+  validationRule: text("validation_rule"), // Rule expression or description
+  autoUpdateEnabled: boolean("auto_update_enabled").default(false), // Should changes auto-propagate
   
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -434,14 +459,25 @@ export const analyses = pgTable("analyses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Analysis version control schemas
-export const insertAnalysisVersionSchema = createInsertSchema(analysisVersions).omit({
+// Field version control schemas
+export const insertFieldVersionSchema = createInsertSchema(fieldVersions).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
   isActive: true,
 });
 
-export const insertVersionComparisonSchema = createInsertSchema(versionComparisons).omit({
+export const insertFieldRollbackSessionSchema = createInsertSchema(fieldRollbackSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFieldComparisonSchema = createInsertSchema(fieldComparisons).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFieldDependencySchema = createInsertSchema(fieldDependencies).omit({
   id: true,
   createdAt: true,
 });

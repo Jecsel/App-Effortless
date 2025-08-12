@@ -23,6 +23,7 @@ import industryDetectionRoutes from "./routes/industryDetectionRoutes";
 import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
 import { registerEmailRoutes } from "./routes/emailRoutes";
+import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { db } from './db';
@@ -1014,6 +1015,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // New 6-step shared analysis workflow routes
   const sharedAnalysisWorkflowRoutes = await import('./routes/sharedAnalysisWorkflowRoutes');
   app.use('/api/shared-workflow', sharedAnalysisWorkflowRoutes.default);
+
+  // Field-level version control routes
+  app.use('/api/field-version', fieldVersionControlRoutes);
   
   // Smart field extraction routes
   const smartFieldRoutes = await import('./routes/smartFieldRoutes');
