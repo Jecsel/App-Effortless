@@ -1038,21 +1038,68 @@ router.post('/:token/complete', async (req, res) => {
   }
 });
 
-// DEBUG: Test GHL prefill service
+// DEBUG: Test GHL prefill service with detailed auto-matching info
 router.get('/debug/ghl-prefill-test/:meetingId', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
+    
+    // Get meeting details
+    const meeting = await db
+      .select({ title: meetings.title })
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (meeting.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'Meeting not found'
+      });
+    }
+
+    const meetingTitle = meeting[0].title;
+    
+    // Test name extraction
+    const extractedNames = GHLContactPrefillingService.extractNamesFromMeetingTitle(meetingTitle);
+    
+    // Test contact matching
+    let matchingContacts = [];
+    if (extractedNames.length > 0) {
+      matchingContacts = await GHLContactPrefillingService.findMatchingContacts(extractedNames);
+    }
+    
+    // Calculate confidence for best match
+    let confidence = 0;
+    if (matchingContacts.length > 0) {
+      confidence = GHLContactPrefillingService.calculateNameMatchConfidence(extractedNames, matchingContacts[0]);
+    }
+    
+    // Get final contact data
     const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
     
     return res.json({
       success: true,
       meetingId,
+      debug: {
+        meetingTitle,
+        extractedNames,
+        matchingContactsCount: matchingContacts.length,
+        matchingContacts: matchingContacts.map(c => ({
+          id: c.id,
+          firstName: c.firstName,
+          lastName: c.lastName,
+          email: c.email,
+          phone: c.phone
+        })),
+        bestMatchConfidence: confidence
+      },
       contactData
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
     });
   }
 });

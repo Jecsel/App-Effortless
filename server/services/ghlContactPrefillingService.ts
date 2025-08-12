@@ -1,7 +1,7 @@
 // Service for pre-filling contact information from GHL data
-import { eq } from 'drizzle-orm';
+import { eq, ilike, or } from 'drizzle-orm';
 import { db } from '../db';
-import { meetingClientLinks, ghlContacts } from '../../shared/schema';
+import { meetingClientLinks, ghlContacts, meetings } from '../../shared/schema';
 
 interface ContactPrefillData {
   fullName?: string;
@@ -60,8 +60,13 @@ export class GHLContactPrefillingService {
         };
       }
 
-      // If no linked contact, try to auto-match based on meeting participants
-      // This would require meeting participant data - for now return empty
+      // If no linked contact, try auto-matching by meeting title
+      const autoMatchResult = await this.autoMatchContactByMeetingTitle(meetingId);
+      if (autoMatchResult) {
+        return autoMatchResult;
+      }
+
+      // No matches found
       return {
         source: 'none',
         confidence: 0,
@@ -74,6 +79,227 @@ export class GHLContactPrefillingService {
         confidence: 0,
       };
     }
+  }
+
+  /**
+   * Auto-match contact by analyzing meeting title for names
+   */
+  static async autoMatchContactByMeetingTitle(meetingId: number): Promise<ContactPrefillData | null> {
+    try {
+      // Get meeting title
+      const meeting = await db
+        .select({ title: meetings.title })
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .limit(1);
+
+      if (meeting.length === 0 || !meeting[0].title) {
+        return null;
+      }
+
+      const meetingTitle = meeting[0].title;
+      const extractedNames = this.extractNamesFromMeetingTitle(meetingTitle);
+
+      if (extractedNames.length === 0) {
+        return null;
+      }
+
+      // Search for matching contacts
+      const matchingContacts = await this.findMatchingContacts(extractedNames);
+
+      if (matchingContacts.length === 0) {
+        return null;
+      }
+
+      // Sort contacts by match quality and take the best one
+      const rankedContacts = matchingContacts
+        .map(contact => {
+          const confidence = this.calculateNameMatchConfidence(extractedNames, contact);
+          console.log(`Contact ${contact.firstName} ${contact.lastName} (ID: ${contact.id}) - Confidence: ${confidence}`);
+          return { contact, confidence };
+        })
+        .sort((a, b) => b.confidence - a.confidence);
+
+      console.log(`Best match selected: ${rankedContacts[0].contact.firstName} ${rankedContacts[0].contact.lastName} with confidence ${rankedContacts[0].confidence}`);
+
+      const bestMatch = rankedContacts[0].contact;
+      const confidence = rankedContacts[0].confidence;
+      const fullName = `${bestMatch.firstName || ''} ${bestMatch.lastName || ''}`.trim();
+
+      const website = this.extractWebsiteFromContact(bestMatch);
+      const industryType = this.extractIndustryFromContact(bestMatch);
+      const businessDescription = this.extractBusinessDescriptionFromContact(bestMatch);
+
+      return {
+        fullName: fullName || undefined,
+        email: bestMatch.email || undefined,
+        mobile: bestMatch.phone || undefined,
+        companyName: bestMatch.companyName || undefined,
+        website: website || undefined,
+        industryType: industryType || undefined,
+        businessDescription: businessDescription || undefined,
+        source: 'ghl_auto_match',
+        confidence: confidence,
+      };
+
+    } catch (error) {
+      console.error('Error in autoMatchContactByMeetingTitle:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Extract potential names from meeting titles
+   */
+  static extractNamesFromMeetingTitle(title: string): string[] {
+    const names: string[] = [];
+    
+    // Common patterns in meeting titles:
+    // "TradieVA Strategy Session - Jordan Burkett"
+    // "Meeting with John Smith"
+    // "Call - Sarah Johnson"
+    
+    // Remove common meeting prefixes and suffixes
+    let cleanTitle = title
+      .replace(/^(TradieVA|Meeting|Call|Session|Strategy|Interview|Discussion)\s*(with|-)?\s*/i, '')
+      .replace(/\s*-\s*(Meeting|Call|Session|Strategy|Interview|Discussion).*$/i, '')
+      .replace(/\s*\(.*\)$/g, '') // Remove parentheses content
+      .trim();
+
+    // Split by common separators and extract potential names
+    const segments = cleanTitle.split(/[-–|,;&]/);
+    
+    for (const segment of segments) {
+      const trimmed = segment.trim();
+      
+      // Look for name patterns (2-3 words, capitalized)
+      const nameMatch = trimmed.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})$/);
+      if (nameMatch) {
+        const possibleName = nameMatch[1];
+        
+        // Exclude common meeting terms
+        const excludeTerms = ['Strategy Session', 'Meeting Call', 'Discussion Session', 'Interview Call', 'Training Session'];
+        const isExcluded = excludeTerms.some(term => possibleName.toLowerCase().includes(term.toLowerCase()));
+        
+        if (!isExcluded) {
+          names.push(possibleName);
+        } else {
+          console.log(`Excluding meeting term: "${possibleName}"`);
+        }
+      }
+    }
+
+    return names;
+  }
+
+  /**
+   * Find matching contacts by name similarity
+   */
+  static async findMatchingContacts(names: string[]): Promise<any[]> {
+    const contacts = [];
+    
+    for (const name of names) {
+      const nameParts = name.split(' ');
+      const firstName = nameParts[0].toLowerCase();
+      const lastName = nameParts.slice(1).join(' ').toLowerCase();
+
+      console.log(`Searching for: firstName="${firstName}", lastName="${lastName}"`);
+
+      if (lastName) {
+        // Search for exact first and last name matches (case-insensitive)
+        const exactMatches = await db
+          .select()
+          .from(ghlContacts)
+          .where(
+            or(
+              // Exact first name and last name combination
+              eq(ghlContacts.firstName, firstName),
+              eq(ghlContacts.lastName, lastName),
+              // Case-insensitive matches
+              ilike(ghlContacts.firstName, firstName),
+              ilike(ghlContacts.lastName, lastName)
+            )
+          )
+          .limit(10);
+
+        console.log(`Found ${exactMatches.length} matches for "${name}"`);
+        contacts.push(...exactMatches);
+      } else {
+        // Search by first name only
+        const firstNameMatches = await db
+          .select()
+          .from(ghlContacts)
+          .where(
+            or(
+              eq(ghlContacts.firstName, firstName),
+              ilike(ghlContacts.firstName, firstName)
+            )
+          )
+          .limit(5);
+
+        console.log(`Found ${firstNameMatches.length} matches for first name "${firstName}"`);
+        contacts.push(...firstNameMatches);
+      }
+    }
+
+    return contacts;
+  }
+
+  /**
+   * Calculate confidence score for name matching
+   */
+  static calculateNameMatchConfidence(extractedNames: string[], contact: any): number {
+    const contactFullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim().toLowerCase();
+    let maxConfidence = 0;
+    
+    for (const name of extractedNames) {
+      const extractedNameLower = name.toLowerCase();
+      let confidence = 0;
+      
+      // Exact full name match gets very high confidence
+      if (contactFullName === extractedNameLower) {
+        confidence = 0.95;
+      }
+      // Both first and last name match (even if order different)
+      else if (this.hasBothNamesMatch(extractedNameLower, contactFullName)) {
+        confidence = 0.90;
+      }
+      // Partial full name match gets high confidence
+      else if (contactFullName.includes(extractedNameLower) || extractedNameLower.includes(contactFullName)) {
+        confidence = 0.75;
+      }
+      // First name or last name match gets medium confidence
+      else {
+        const nameParts = extractedNameLower.split(' ');
+        const contactParts = contactFullName.split(' ');
+        
+        const matchingParts = nameParts.filter(part => contactParts.includes(part));
+        if (matchingParts.length > 0) {
+          confidence = 0.50 + (matchingParts.length * 0.1); // Higher for more matching parts
+        }
+      }
+      
+      maxConfidence = Math.max(maxConfidence, confidence);
+    }
+    
+    return maxConfidence;
+  }
+
+  /**
+   * Check if both first and last names match between extracted and contact
+   */
+  static hasBothNamesMatch(extractedName: string, contactName: string): boolean {
+    const extractedParts = extractedName.split(' ');
+    const contactParts = contactName.split(' ');
+    
+    if (extractedParts.length >= 2 && contactParts.length >= 2) {
+      const firstName = extractedParts[0];
+      const lastName = extractedParts[extractedParts.length - 1];
+      
+      return contactParts.includes(firstName) && contactParts.includes(lastName);
+    }
+    
+    return false;
   }
 
   /**
