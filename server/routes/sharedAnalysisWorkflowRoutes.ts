@@ -1622,15 +1622,23 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       fullName: analysisResults.phase1.fullName,
       email: analysisResults.phase1.email,
       mobile: analysisResults.phase1.mobile,
-      passions: analysisResults.phase1.passions?.join(', '),
+      passions: Array.isArray(analysisResults.phase1.passions) 
+        ? analysisResults.phase1.passions.join(', ') 
+        : analysisResults.phase1.passions,
       personality: analysisResults.phase1.personality,
       techComfortLevel: analysisResults.phase1.techComfortLevel,
-      freeTimeActivities: analysisResults.phase1.freeTimeActivities?.join(', '),
-      currentReading: analysisResults.phase1.currentReading?.join(', '),
+      freeTimeActivities: Array.isArray(analysisResults.phase1.freeTimeActivities) 
+        ? analysisResults.phase1.freeTimeActivities.join(', ') 
+        : analysisResults.phase1.freeTimeActivities,
+      currentReading: Array.isArray(analysisResults.phase1.currentReading) 
+        ? analysisResults.phase1.currentReading.join(', ') 
+        : analysisResults.phase1.currentReading,
       
       // Business Core (Step 2) - Phase 1 fields
       website: analysisResults.phase1.website,
-      socialPages: analysisResults.phase1.socialPages?.join(', '),
+      socialPages: Array.isArray(analysisResults.phase1.socialPages) 
+        ? analysisResults.phase1.socialPages.join(', ') 
+        : analysisResults.phase1.socialPages,
       industryType: analysisResults.phase1.industryType,
       businessRunningLength: analysisResults.phase1.businessRunningLength,
       currentSoftwareTools: analysisResults.phase1.currentSoftwareTools,
