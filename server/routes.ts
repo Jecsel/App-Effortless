@@ -1020,6 +1020,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const fieldVersionControlRoutes = await import('./routes/fieldVersionControlRoutes');
   app.use('/api/field-version', fieldVersionControlRoutes.default);
   
+  // Field version test routes
+  const fieldVersionTestRoutes = await import('./routes/fieldVersionTestRoutes');
+  app.use('/api/field-version-test', fieldVersionTestRoutes.default);
+  
   // Smart field extraction routes
   const smartFieldRoutes = await import('./routes/smartFieldRoutes');
   app.use('/api/smart-fields', smartFieldRoutes.default);
