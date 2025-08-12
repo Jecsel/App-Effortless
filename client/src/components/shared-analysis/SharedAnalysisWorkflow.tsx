@@ -323,6 +323,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 4:
+        // Build context for AI chat from previous steps
+        const workflowContext = {
+          personalProfile: workflowData?.step1Data || workflowData?.personalProfile,
+          businessCore: workflowData?.step2Data || workflowData?.businessCore,
+          operationalInsights: workflowData?.step3Data || workflowData?.operationalInsights,
+          transcript: workflowData?.transcript || workflowData?.meetingTranscript
+        };
+        
         return (
           <div>
             <StepRoleObjectives
@@ -331,6 +339,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(4, data)}
               onAiAnalyze={() => handleAiAnalyze(4)}
+              workflowContext={workflowContext}
             />
             <AnalysisStatusIndicator 
               nextStepNumber={5} 

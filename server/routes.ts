@@ -1040,6 +1040,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Industry adaptation routes (Phase 3)
   const industryAdaptationRoutes = await import('./routes/industryAdaptationRoutes');
   app.use('/api/industry-adaptation', industryAdaptationRoutes.default);
+
+  // Context-aware AI chat routes
+  const { chatRoutes } = await import('./routes/chatRoutes.js');
+  app.use('/api/chat', chatRoutes);
   
   // Business overview routes
   const businessOverviewRoutes = await import('./routes/businessOverviewRoutes');

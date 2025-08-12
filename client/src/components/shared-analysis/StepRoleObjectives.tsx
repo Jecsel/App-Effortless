@@ -13,6 +13,7 @@ import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock, Globe } from 'l
 import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { ObjectivesChatSidebar, ObjectivesChatToggle } from '@/components/chat/ObjectivesChatSidebar';
 
 interface StepRoleObjectivesProps {
   shareToken: string;
@@ -24,6 +25,13 @@ interface StepRoleObjectivesProps {
   onAiAnalyze?: () => void;
   isLoading?: boolean;
   aiSuggestions?: Partial<RoleObjectives>;
+  // Context from previous workflow steps for AI chat
+  workflowContext?: {
+    personalProfile?: any;
+    businessCore?: any; 
+    operationalInsights?: any;
+    transcript?: string;
+  };
 }
 
 export function StepRoleObjectives({
@@ -35,7 +43,8 @@ export function StepRoleObjectives({
   onBack,
   onAiAnalyze,
   isLoading = false,
-  aiSuggestions
+  aiSuggestions,
+  workflowContext
 }: StepRoleObjectivesProps) {
   const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
   const [keyTasks, setKeyTasks] = useState<Array<{
@@ -48,6 +57,10 @@ export function StepRoleObjectives({
   const [talentWorkTimezone, setTalentWorkTimezone] = useState<string>(
     initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
   );
+  
+  // AI Chat Sidebar state
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const hasContext = !!(workflowContext?.personalProfile || workflowContext?.businessCore || workflowContext?.operationalInsights);
 
   const form = useForm<RoleObjectives>({
     resolver: zodResolver(roleObjectivesSchema),
@@ -233,6 +246,11 @@ export function StepRoleObjectives({
     const newTasks = [...keyTasks];
     newTasks[index] = { ...newTasks[index], ...updatedTask };
     setKeyTasks(newTasks);
+  };
+
+  // Handle objective updates from AI chat
+  const handleChatObjectiveUpdate = (updatedObjectives: any[]) => {
+    setCoreObjectives(updatedObjectives);
   };
 
   const handleAiAnalyze = () => {
@@ -786,6 +804,27 @@ export function StepRoleObjectives({
           Continue to Summary
         </Button>
       </div>
+
+      {/* AI Chat Toggle Button (when sidebar is closed) */}
+      {!isChatOpen && hasContext && (
+        <ObjectivesChatToggle 
+          onToggle={() => setIsChatOpen(true)} 
+          hasContext={hasContext}
+        />
+      )}
+
+      {/* AI Chat Sidebar */}
+      <ObjectivesChatSidebar
+        shareToken={shareToken}
+        currentObjectives={coreObjectives}
+        workflowContext={{
+          ...workflowContext,
+          transcript: workflowContext?.transcript
+        }}
+        isOpen={isChatOpen}
+        onToggle={() => setIsChatOpen(!isChatOpen)}
+        onObjectiveUpdate={handleChatObjectiveUpdate}
+      />
     </div>
   );
 }
