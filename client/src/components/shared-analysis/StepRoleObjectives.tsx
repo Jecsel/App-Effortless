@@ -60,7 +60,8 @@ export function StepRoleObjectives({
   
   // AI Chat Sidebar state
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const hasContext = !!(workflowContext?.personalProfile || workflowContext?.businessCore || workflowContext?.operationalInsights);
+  // Always show chat - context will be built from database if not passed
+  const hasContext = true; // Always available since we can fetch context from submission data
 
   const form = useForm<RoleObjectives>({
     resolver: zodResolver(roleObjectivesSchema),

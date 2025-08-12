@@ -35,9 +35,9 @@ router.post('/objectives', async (req, res) => {
       currentStep: submissionData.currentStep,
       submissionData: {
         // Step 1: Personal Profile
-        talentName: submissionData.talentName,
-        talentEmail: submissionData.talentEmail,
-        talentPhone: submissionData.talentPhone,
+        talentName: submissionData.fullName,
+        talentEmail: submissionData.email,
+        talentPhone: submissionData.mobile,
         passions: submissionData.passions,
         personality: submissionData.personality,
         techComfortLevel: submissionData.techComfortLevel,
