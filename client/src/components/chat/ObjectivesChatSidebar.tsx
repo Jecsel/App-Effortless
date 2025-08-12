@@ -307,7 +307,8 @@ What would you like to work on first? I can help you:
     
     const allCriteria = validations.reduce((acc, v) => {
       Object.keys(v).forEach(key => {
-        acc[key] = acc[key] && v[key];
+        const typedKey = key as keyof typeof v;
+        acc[typedKey] = acc[typedKey] && v[typedKey];
       });
       return acc;
     }, { specific: true, measurable: true, achievable: true, relevant: true, timebound: true });
@@ -345,7 +346,7 @@ What would you like to work on first? I can help you:
   return (
     <div className={cn(
       "fixed top-0 right-0 h-full bg-white border-l shadow-lg transition-all duration-300 z-50",
-      isOpen ? "w-96" : "w-0 overflow-hidden"
+      isOpen ? "w-80 lg:w-96" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b bg-blue-50">
@@ -385,7 +386,7 @@ What would you like to work on first? I can help you:
       </div>
 
       {/* Messages */}
-      <ScrollArea className="flex-1 h-[calc(100vh-200px)]">
+      <ScrollArea className="flex-1 h-[calc(100vh-240px)]">
         <div className="p-4 space-y-4">
           {messages.map((message) => (
             <div key={message.id} className={cn(
@@ -393,7 +394,7 @@ What would you like to work on first? I can help you:
               message.role === 'user' ? "justify-end" : "justify-start"
             )}>
               <div className={cn(
-                "max-w-[85%] rounded-lg p-3 text-sm",
+                "max-w-[90%] rounded-lg p-2 lg:p-3 text-xs lg:text-sm",
                 message.role === 'user'
                   ? "bg-blue-600 text-white"
                   : "bg-gray-100 text-gray-900"
@@ -636,7 +637,7 @@ export function ObjectivesChatToggle({ onToggle, hasContext }: { onToggle: () =>
   return (
     <Button
       onClick={onToggle}
-      className="fixed top-20 right-4 z-40 shadow-lg"
+      className="fixed top-20 right-4 z-40 shadow-lg text-xs lg:text-sm px-2 lg:px-3"
       size="sm"
     >
       <MessageSquare className="w-4 h-4 mr-2" />

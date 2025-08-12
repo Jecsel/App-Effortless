@@ -14,6 +14,7 @@ import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/fo
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { ObjectivesChatSidebar, ObjectivesChatToggle } from '@/components/chat/ObjectivesChatSidebar';
+import { cn } from '@/lib/utils';
 
 interface StepRoleObjectivesProps {
   shareToken: string;
@@ -396,7 +397,10 @@ export function StepRoleObjectives({
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className={cn(
+      "max-w-4xl mx-auto space-y-6 transition-all duration-300",
+      isChatOpen ? "pr-4 lg:pr-24 xl:pr-32" : "pr-4"
+    )}>
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Role Objectives & Tasks</h2>
         <p className="text-gray-600">
