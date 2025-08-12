@@ -167,6 +167,16 @@ app.use((req, res, next) => {
     console.error(error);
   }
 
+  // Initialize sync scheduler
+  try {
+    const { globalSyncScheduler } = await import('./services/syncScheduler');
+    console.log('⏰ Sync scheduler initialized successfully');
+    console.log('📅 Scheduled sync intervals are now active');
+  } catch (error) {
+    console.error('❌ Failed to initialize sync scheduler:', error);
+    console.error(error);
+  }
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
