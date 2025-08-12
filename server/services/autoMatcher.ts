@@ -3,6 +3,7 @@ import { meetings, ghlContacts, meetingClientLinks } from '../../shared/schema';
 import { eq, and, notExists, sql } from 'drizzle-orm';
 import { ghlService } from './ghlService';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { GHLContactPrefillingService } from './ghlContactPrefillingService';
 
 interface MatchingResult {
   totalProcessed: number;
@@ -489,6 +490,47 @@ export class AutoMatcher {
     }
     
     return matrix[str2.length][str1.length];
+  }
+
+  /**
+   * Find contact by direct title matching using the GHL Contact Prefilling Service
+   */
+  private async findContactByDirectTitleMatch(title: string) {
+    try {
+      // Extract names from meeting title
+      const extractedNames = GHLContactPrefillingService.extractNamesFromMeetingTitle(title);
+      
+      if (extractedNames.length === 0) {
+        return null;
+      }
+
+      // Find matching contacts
+      const matchingContacts = await GHLContactPrefillingService.findMatchingContacts(extractedNames);
+      
+      if (matchingContacts.length === 0) {
+        return null;
+      }
+
+      // Get the best match with confidence scoring
+      const rankedContacts = matchingContacts
+        .map(contact => ({
+          contact,
+          confidence: GHLContactPrefillingService.calculateNameMatchConfidence(extractedNames, contact)
+        }))
+        .sort((a, b) => b.confidence - a.confidence);
+
+      const bestMatch = rankedContacts[0];
+      
+      // Only return high-confidence matches (85% or higher for direct title matching)
+      if (bestMatch.confidence >= 0.85) {
+        return bestMatch.contact;
+      }
+
+      return null;
+    } catch (error) {
+      SharedAnalysisLogger.error('Error in findContactByDirectTitleMatch:', error);
+      return null;
+    }
   }
 
   /**
