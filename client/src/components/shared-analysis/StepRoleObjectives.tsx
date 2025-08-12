@@ -60,7 +60,7 @@ export function StepRoleObjectives({
   );
   
   // AI Chat Sidebar state
-  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(true);
   // Always show chat - context will be built from database if not passed
   const hasContext = true; // Always available since we can fetch context from submission data
 

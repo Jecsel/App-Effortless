@@ -386,7 +386,7 @@ What would you like to work on first? I can help you:
       </div>
 
       {/* Messages */}
-      <ScrollArea className="flex-1 h-[calc(100vh-240px)]">
+      <ScrollArea className="flex-1 h-[calc(100vh-180px)]">
         <div className="p-4 space-y-4">
           {messages.map((message) => (
             <div key={message.id} className={cn(
