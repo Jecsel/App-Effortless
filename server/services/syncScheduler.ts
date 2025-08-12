@@ -27,14 +27,12 @@ export class SyncScheduler {
     // Initialize schedules with a delay to ensure database is ready
     setTimeout(() => {
       this.initializeSchedules().catch(error => {
-        
+        console.error('Failed to initialize sync schedules:', error);
       });
     }, 2000);
   }
 
   private async initializeSchedules(): Promise<void> {
-    
-    
     // Set up default schedules if they don't exist
     await this.ensureDefaultSchedules();
     

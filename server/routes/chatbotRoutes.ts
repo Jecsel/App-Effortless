@@ -152,10 +152,11 @@ Respond in a conversational, helpful tone. Be specific and actionable.`;
     });
 
   } catch (error) {
-    console.error('Chat analysis error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({
       success: false,
-      message: 'Failed to process chat request'
+      message: 'Failed to process chat request',
+      error: errorMessage
     });
   }
 });
@@ -258,7 +259,7 @@ router.post('/re-analyze/:meetingId', async (req, res) => {
     // Import sales analysis service and trigger re-analysis
     const { salesAnalysisService } = await import('../services/salesAnalysisService.js');
     
-    const updatedAnalysis = await salesAnalysisService.analyzeTradieVAMeetingById(meetingId);
+    const updatedAnalysis = await salesAnalysisService.analyzeTradieVAMeeting(meetingId);
 
     res.json({
       success: true,
@@ -267,10 +268,11 @@ router.post('/re-analyze/:meetingId', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Re-analysis error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({
       success: false,
-      message: 'Failed to re-analyze meeting'
+      message: 'Failed to re-analyze meeting',
+      error: errorMessage
     });
   }
 });

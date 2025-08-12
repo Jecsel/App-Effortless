@@ -29,7 +29,6 @@ export function registerGHLOAuthRoutes(app: Express) {
 
       if (!tokenResponse.ok) {
         const error = await tokenResponse.text();
-        console.error("GHL OAuth token exchange failed:", error);
         return res.status(400).json({ 
           error: "Failed to exchange authorization code for token",
           details: error

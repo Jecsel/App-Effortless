@@ -161,10 +161,9 @@ app.use((req, res, next) => {
   try {
     const { registerWebSocketHandlers } = await import('./services/websocketService');
     registerWebSocketHandlers(server);
-    console.log('🔌 WebSocket service initialized successfully');
+    logger.info('WebSocket service initialized successfully');
   } catch (error) {
-    console.error('❌ Failed to initialize WebSocket service:', error);
-    console.error(error);
+    logger.error('Failed to initialize WebSocket service', error instanceof Error ? error : new Error(String(error)));
   }
 
   // Initialize sync scheduler
