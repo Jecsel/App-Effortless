@@ -124,7 +124,9 @@ function App() {
         <AuthProvider>
           <Switch>
             {/* Public route for shared analysis */}
-            <Route path="/share/:token" component={SharedAnalysisPage} />
+            <Route path="/share/:token">
+              {(params) => <SharedAnalysisPage token={params.token} />}
+            </Route>
             {/* All other routes require authentication */}
             <Route component={AppContent} />
           </Switch>

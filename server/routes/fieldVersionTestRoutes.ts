@@ -27,7 +27,6 @@ router.post('/create-test-data', requireAuth, async (req, res) => {
     if (existingSubmission.length === 0) {
       // Create test submission
       await db.insert(sharedAnalysisWorkflowSubmissions).values({
-        shareToken: testShareToken,
         meetingId: testMeetingId,
         fullName: 'John Smith',
         email: 'john@example.com',
@@ -43,7 +42,9 @@ router.post('/create-test-data', requireAuth, async (req, res) => {
       {
         fieldPath: 'personalProfile.passions',
         fieldName: 'Passions & Interests',
-        fieldValue: 'Technology',
+        stepNumber: 1,
+        oldValue: null,
+        newValue: 'Technology',
         changeDescription: 'Initial form entry',
         changeReason: 'User filled out form manually'
       }
@@ -55,16 +56,17 @@ router.post('/create-test-data', requireAuth, async (req, res) => {
       meetingId: testMeetingId,
       stepNumber: 1,
       changes: testChanges,
-      changeSource: 'user-input',
-      userId: req.user?.id
+      changeSource: 'user-input'
     });
 
-    // Create an AI-enhanced version
+    // Create an AI-enhanced version  
     const aiEnhancedChanges = [
       {
         fieldPath: 'personalProfile.passions',
         fieldName: 'Passions & Interests',
-        fieldValue: 'Technology, entrepreneurship, helping small businesses grow through innovative solutions',
+        stepNumber: 1,
+        oldValue: 'Technology',
+        newValue: 'Technology, entrepreneurship, helping small businesses grow through innovative solutions',
         changeDescription: 'AI enhanced passions analysis from transcript',
         changeReason: 'AI detected additional passion themes in meeting transcript',
         aiConfidence: 0.85,
