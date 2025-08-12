@@ -1,4 +1,4 @@
-// Step progress indicator for 5-step shared analysis workflow
+// Step progress indicator for 6-step shared analysis workflow
 import { CheckCircle, Circle, Clock } from 'lucide-react';
 import { WorkflowState, StepProgress } from '../../../../shared/types/sharedAnalysisWorkflow';
 
@@ -11,8 +11,9 @@ const STEP_LABELS = [
   'Personal Profile',
   'Business Overview', 
   'Operational Insights',
-  'Role Objectives',
-  'Summary Review'
+  'Core Objectives',
+  'Key Tasks',
+  'Final Review'
 ];
 
 export function StepProgressIndicator({ workflowState, onStepClick }: StepProgressIndicatorProps) {

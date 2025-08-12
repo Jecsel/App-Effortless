@@ -1,4 +1,4 @@
-// Step management service for 5-step shared analysis workflow
+// Step management service for 6-step shared analysis workflow
 import { eq, and } from 'drizzle-orm';
 import { db } from '../db';
 import { sharedAnalysisWorkflowSubmissions, analysisShareLinks } from '../../shared/schema';
@@ -13,7 +13,8 @@ import {
   personalProfileSchema,
   businessCoreSchema,
   operationalInsightsSchema,
-  roleObjectivesSchema
+  coreObjectivesSchema,
+  keyTasksSchema
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 export class WorkflowStepManager {
@@ -21,7 +22,8 @@ export class WorkflowStepManager {
     1: personalProfileSchema,
     2: businessCoreSchema,
     3: operationalInsightsSchema,
-    4: roleObjectivesSchema,
+    4: coreObjectivesSchema,
+    5: keyTasksSchema,
   };
 
   private static readonly REQUIRED_FIELDS_PER_STEP = {
@@ -29,6 +31,7 @@ export class WorkflowStepManager {
     2: ['industryType'],
     3: ['currentChallenges'],
     4: ['coreObjectives'],
+    5: ['keyTasks'],
   };
 
   static async initializeWorkflow(shareToken: string, meetingId: number): Promise<WorkflowState> {
@@ -66,6 +69,7 @@ export class WorkflowStepManager {
           step3: false,
           step4: false,
           step5: false,
+          step6: false,
         },
         aiConfidenceScores: {},
         userEditCounts: {},
@@ -140,6 +144,11 @@ export class WorkflowStepManager {
           return !Array.isArray(value) || value.length === 0;
         }
         
+        // Special validation for Step 5 keyTasks - must have at least one task
+        if (stepNumber === 5 && field === 'keyTasks') {
+          return !Array.isArray(value) || value.length === 0;
+        }
+        
         return false;
       });
       
@@ -148,7 +157,8 @@ export class WorkflowStepManager {
           stepNumber, 
           missingFields,
           currentChallengesCount: stepNumber === 3 ? (Array.isArray(data.currentChallenges) ? data.currentChallenges.length : 0) : 'N/A',
-          coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A'
+          coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A',
+          keyTasksCount: stepNumber === 5 ? (Array.isArray(data.keyTasks) ? data.keyTasks.length : 0) : 'N/A'
         });
         return { isValid: false, errors: [`Missing required fields: ${missingFields.join(', ')}`] };
       }
@@ -158,7 +168,8 @@ export class WorkflowStepManager {
         fieldCount: Object.keys(data).length,
         requiredFields,
         currentChallengesCount: stepNumber === 3 ? (Array.isArray(data.currentChallenges) ? data.currentChallenges.length : 0) : 'N/A',
-        coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A'
+        coreObjectivesCount: stepNumber === 4 ? (Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0) : 'N/A',
+        keyTasksCount: stepNumber === 5 ? (Array.isArray(data.keyTasks) ? data.keyTasks.length : 0) : 'N/A'
       });
       return { isValid: true, errors: [] };
     } catch (error: any) {
@@ -313,7 +324,12 @@ export class WorkflowStepManager {
       } else if (stepNumber === 4) {
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
+        });
+      } else if (stepNumber === 5) {
+        Object.assign(updateData, {
           keyTasks: stepData.keyTasks,
+          talentWorkHours: stepData.talentWorkHours,
+          talentWorkTimezone: stepData.talentWorkTimezone,
         });
       }
 
@@ -373,7 +389,8 @@ export class WorkflowStepManager {
       step2: false, 
       step3: false,
       step4: false,
-      step5: false
+      step5: false,
+      step6: false
     };
     const updatedStatus = {
       ...currentStatus,
@@ -413,7 +430,7 @@ export class WorkflowStepManager {
   private static buildWorkflowState(submission: any): WorkflowState {
     const progress: StepProgress[] = [];
     
-    for (let step = 1; step <= 5; step++) {
+    for (let step = 1; step <= 6; step++) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
       const isComplete = submission.stepCompletionStatus?.[stepKey] || false;
       const requiredFields = this.REQUIRED_FIELDS_PER_STEP[step as keyof typeof this.REQUIRED_FIELDS_PER_STEP] || [];
@@ -430,8 +447,8 @@ export class WorkflowStepManager {
 
     return {
       currentStep: submission.currentStep,
-      totalSteps: 5,
-      canProceed: submission.currentStep < 5,
+      totalSteps: 6,
+      canProceed: submission.currentStep < 6,
       canGoBack: submission.currentStep > 1,
       progress,
       lastSavedAt: submission.lastModifiedAt,
@@ -452,7 +469,10 @@ export class WorkflowStepManager {
       const fields = ['currentChallenges', 'busyImpactData', 'timeAllocationData', 'teamStructureData', 'goals12Months'];
       count = fields.filter(field => submission[field]).length;
     } else if (stepNumber === 4) {
-      const fields = ['coreObjectives', 'keyTasks'];
+      const fields = ['coreObjectives'];
+      count = fields.filter(field => submission[field]).length;
+    } else if (stepNumber === 5) {
+      const fields = ['keyTasks', 'talentWorkHours', 'talentWorkTimezone'];
       count = fields.filter(field => submission[field]).length;
     }
     
@@ -467,9 +487,11 @@ export class WorkflowStepManager {
     } else if (stepNumber === 3) {
       return 5; // currentChallenges, busyImpactData, timeAllocationData, teamStructureData, goals12Months
     } else if (stepNumber === 4) {
-      return 2; // coreObjectives, keyTasks
+      return 1; // coreObjectives only
     } else if (stepNumber === 5) {
-      return 0; // Summary step has no fields
+      return 3; // keyTasks, talentWorkHours, talentWorkTimezone
+    } else if (stepNumber === 6) {
+      return 0; // Final review step has no fields
     }
     
     return 0;

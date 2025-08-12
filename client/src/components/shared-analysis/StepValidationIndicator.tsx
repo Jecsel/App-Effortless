@@ -20,13 +20,14 @@ export function StepValidationIndicator({
 }: StepValidationIndicatorProps) {
   
   // Don't show validation for the final review step
-  if (currentStep === 5) return null;
+  if (currentStep === 6) return null;
 
   const stepNames = {
     1: 'Personal Profile',
     2: 'Business Information',
     3: 'Operational Insights', 
-    4: 'Role Objectives'
+    4: 'Core Role Objectives',
+    5: 'Key Tasks & Responsibilities'
   };
 
   const stepName = stepNames[currentStep as keyof typeof stepNames];
@@ -57,6 +58,8 @@ export function StepValidationIndicator({
         return "Please add at least one current challenge you're facing.";
       case 4:
         return "Please add at least one core objective for your role.";
+      case 5:
+        return "Please add at least one key task for your role.";
       default:
         return "Please complete all required fields to continue.";
     }

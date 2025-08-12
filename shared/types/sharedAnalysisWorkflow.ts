@@ -131,10 +131,48 @@ export const operationalInsightsSchema = z.object({
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
 
-// Step 4: Role Objectives & Tasks
-export const roleObjectivesSchema = z.object({
+// Step 4: Core Role Objectives (Strategic Focus)
+export const coreObjectivesSchema = z.object({
   coreObjectives: z.array(z.union([
     z.string(), // Support legacy string format
+    z.object({
+      objective: z.string(),
+      metric: z.string(),
+      timebound: z.string(),
+      dependencies: z.array(z.string()).optional(),
+      priority: z.enum(['high', 'medium', 'low']).optional(),
+      category: z.enum(['operational', 'technical', 'communication', 'growth', 'efficiency']).optional(),
+      source: z.enum(['transcript', 'sales-analysis', 'industry-template', 'ai-generated', 'combined']).optional(),
+      confidence: z.number().optional(),
+      priorityStructure: z.object({
+        keyPriority: z.string(),
+        coreResponsibilities: z.array(z.string()),
+        successMetrics: z.array(z.string()),
+      }).optional(),
+    })
+  ])).optional(),
+});
+
+export type CoreObjectives = z.infer<typeof coreObjectivesSchema>;
+
+// Step 5: Key Tasks & Responsibilities (Operational Focus)
+export const keyTasksSchema = z.object({
+  keyTasks: z.array(z.object({
+    title: z.string(),
+    description: z.string(),
+    priority: z.enum(['high', 'medium', 'low']),
+    estimatedHours: z.number().optional(),
+  })).optional(),
+  talentWorkHours: z.string().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
+  talentWorkTimezone: z.string().optional(), // e.g., "America/New_York"
+});
+
+export type KeyTasks = z.infer<typeof keyTasksSchema>;
+
+// Legacy support - combined type for backward compatibility
+export const roleObjectivesSchema = z.object({
+  coreObjectives: z.array(z.union([
+    z.string(),
     z.object({
       objective: z.string(),
       metric: z.string(),
@@ -157,8 +195,8 @@ export const roleObjectivesSchema = z.object({
     priority: z.enum(['high', 'medium', 'low']),
     estimatedHours: z.number().optional(),
   })).optional(),
-  talentWorkHours: z.string().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
-  talentWorkTimezone: z.string().optional(), // e.g., "America/New_York"
+  talentWorkHours: z.string().optional(),
+  talentWorkTimezone: z.string().optional(),
 });
 
 export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
@@ -183,12 +221,13 @@ export interface EnhancedObjective {
   priorityStructure?: KeyPriorityStructure; // New structured format
 }
 
-// Complete workflow data
+// Complete workflow data - Updated for 6-step workflow
 export const sharedAnalysisWorkflowSchema = z.object({
   step1: personalProfileSchema,
   step2: businessCoreSchema,
   step3: operationalInsightsSchema,
-  step4: roleObjectivesSchema,
+  step4: coreObjectivesSchema,
+  step5: keyTasksSchema,
   metadata: z.object({
     startedAt: z.string(),
     lastModifiedAt: z.string(),
@@ -256,8 +295,9 @@ export class StepTransitionError extends Error {
       1: 'Personal Profile',
       2: 'Business Information', 
       3: 'Operational Insights',
-      4: 'Role Objectives',
-      5: 'Final Review'
+      4: 'Core Role Objectives',
+      5: 'Key Tasks & Responsibilities',
+      6: 'Final Review'
     };
 
     const fromStepName = stepNames[fromStep as keyof typeof stepNames] || `Step ${fromStep}`;
@@ -277,7 +317,11 @@ export class StepTransitionError extends Error {
     }
     
     if (reason.includes('Step 4 must be completed')) {
-      return `Please complete your Role Objectives first. Add at least one core objective before moving to ${toStepName}.`;
+      return `Please complete your Core Role Objectives first. Add at least one core objective before moving to ${toStepName}.`;
+    }
+    
+    if (reason.includes('Step 5 must be completed')) {
+      return `Please complete your Key Tasks & Responsibilities first. Add at least one key task before moving to ${toStepName}.`;
     }
 
     // Generic fallback with actionable guidance

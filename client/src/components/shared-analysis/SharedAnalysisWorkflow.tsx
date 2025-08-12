@@ -1,4 +1,4 @@
-// Main 5-step shared analysis workflow component
+// Main 6-step shared analysis workflow component
 import { useEffect, useState } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
 import { StepRoleObjectives } from './StepRoleObjectives';
+import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
 import { StepValidationIndicator } from './StepValidationIndicator';
@@ -25,7 +26,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, 'idle' | 'triggered' | 'analyzing' | 'complete'>>({
     2: 'idle',
     3: 'idle', 
-    4: 'idle'
+    4: 'idle',
+    5: 'idle'
   });
 
 
@@ -330,6 +332,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               onDataChange={(data) => handleStepDataChange(4, data)}
               onAiAnalyze={() => handleAiAnalyze(4)}
             />
+            <AnalysisStatusIndicator 
+              nextStepNumber={5} 
+              status={analysisStatuses[5]} 
+            />
             <StepValidationIndicator
               currentStep={4}
               isStepComplete={workflowState?.progress?.[3]?.isComplete || false}
@@ -340,8 +346,27 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 5:
+        return (
+          <div>
+            <StepKeyTasks
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(5, data)}
+              onAiAnalyze={() => handleAiAnalyze(5)}
+            />
+            <StepValidationIndicator
+              currentStep={5}
+              isStepComplete={workflowState?.progress?.[4]?.isComplete || false}
+              onComplete={() => nextStep()}
+              canProceed={workflowState?.canProceed}
+            />
+          </div>
+        );
+      
+      case 6:
         // Create a component that loads all data before rendering
-        const Step5Wrapper = () => {
+        const Step6Wrapper = () => {
           const [allData, setAllData] = useState<any>(null);
           const [loading, setLoading] = useState(true);
 
@@ -352,22 +377,25 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 step1: {},
                 step2: {},
                 step3: {},
-                step4: {}
+                step4: {},
+                step5: {}
               };
 
               // Load all steps data in parallel
               try {
-                const [data1, data2, data3, data4] = await Promise.all([
+                const [data1, data2, data3, data4, data5] = await Promise.all([
                   getStepData(1).catch(() => ({})),
                   getStepData(2).catch(() => ({})),
                   getStepData(3).catch(() => ({})),
-                  getStepData(4).catch(() => ({}))
+                  getStepData(4).catch(() => ({})),
+                  getStepData(5).catch(() => ({}))
                 ]);
 
                 stepData.step1 = data1 || {};
                 stepData.step2 = data2 || {};
                 stepData.step3 = data3 || {};
                 stepData.step4 = data4 || {};
+                stepData.step5 = data5 || {};
 
 
               } catch (error) {
@@ -396,7 +424,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             <StepFinalReview
               shareToken={shareToken || ''}
               workflowData={allData}
-              onDataChange={(data: any) => handleStepDataChange(5, data)}
+              onDataChange={(data: any) => handleStepDataChange(6, data)}
               onComplete={() => completeWorkflow()}
               onBack={previousStep}
               isCompleting={isCompleting}
@@ -404,7 +432,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           );
         };
 
-        return <Step5Wrapper />;
+        return <Step6Wrapper />;
       
       default:
         return (
