@@ -95,53 +95,51 @@ export class PassionAnalysisService {
       ? `Focus specifically on ${participantName}'s statements, but consider all speakers for context.`
       : 'Analyze all participants, but focus on the main client/customer being interviewed.';
 
-    return `You are an expert at analyzing business conversations to extract personal passions and interests. Analyze this TradieVA strategy session transcript to identify the customer's passions, interests, hobbies, and what drives them personally.
+    return `I want you to find out what this person is really passionate about - the stuff that lights them up outside of work. This is a TradieVA strategy session, so let's dig into what makes them tick as a person.
 
 ${participantContext}
 
-ANALYSIS REQUIREMENTS:
-1. Extract genuine passions and interests mentioned directly or implied
-2. Look for statements about:
-   - What they love doing outside of work
-   - Hobbies and personal interests
-   - What motivates them personally
-   - Family activities they enjoy
-   - Sports, creative pursuits, learning interests
-   - What they're passionate about in business (beyond just profit)
-   - Personal values and what matters to them
+Here's what I'm after:
+1. What do they actually love doing? Not just work stuff - the real personal interests
+2. Listen for:
+   - What they do for fun
+   - Hobbies and interests they mention
+   - What gets them excited
+   - Family stuff they enjoy
+   - Sports, creative things, learning
+   - What they're genuinely passionate about in business (not just making money)
+   - What really matters to them
 
-3. Identify specific quotes that support your analysis
-4. Provide confidence scores for each finding
-5. Focus on personal/human elements, not just business interests
+3. Give me the actual quotes where they talk about this stuff
+4. How sure are you about each one?
+5. Focus on the human side - we want to know who they are, not just what they do
 
 TRANSCRIPT:
 ${transcript}
 
-CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+Just give me clean JSON - no chatter:
 
-Respond ONLY with valid JSON in this exact format:
 {
-  "passions": "A concise summary of their main passions and interests",
+  "passions": "What they're really into (keep it simple and clear)",
   "confidence": 0.85,
   "sourceQuotes": [
     {
-      "quote": "exact quote from transcript",
-      "speaker": "speaker name",
-      "timestamp": "timestamp if available",
-      "reason": "why this indicates a passion/interest",
+      "quote": "exactly what they said",
+      "speaker": "who said it",
+      "timestamp": "when they said it",
+      "reason": "why this shows what they're passionate about",
       "confidence": 0.9
     }
   ],
-  "summary": "Brief explanation of what drives this person personally"
+  "summary": "What really drives them as a person"
 }
 
-FORMATTING REQUIREMENTS:
-- Return only valid JSON, no extra text or explanations
-- All string values must be properly escaped with double quotes
-- No trailing commas after the last element in arrays or objects
-- Ensure all brackets and braces are properly closed
+Keep it clean:
+- Just JSON, nothing else
+- Use their exact words
+- Make sure it's properly formatted
 
-If no clear passions are mentioned, respond with confidence below 0.3 and indicate what information is missing.`;
+If you can't find much about their passions, keep confidence low (under 0.3) and tell me what's missing.`;
   }
 
   private parseAnalysisResponse(content: any): PassionAnalysisResult {

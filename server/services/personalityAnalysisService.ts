@@ -90,49 +90,44 @@ export class PersonalityAnalysisService {
     const targetSpeaker = participantName || 'the client';
     
     return `
-You are an expert personality and communication style analyst. Analyze this sales call transcript to extract personality traits and communication patterns for ${targetSpeaker}.
+Hey there! I need you to dig into this conversation and figure out what ${targetSpeaker} is really like as a person. What makes them tick? How do they communicate?
 
-TRANSCRIPT:
+Here's what we're working with:
 ${transcript}
 
-ANALYSIS REQUIREMENTS:
-1. Identify personality characteristics and communication style for ${targetSpeaker}
-2. Focus on traits like: introvert/extrovert, detail-oriented/big picture, direct/diplomatic, technical/non-technical, formal/casual
-3. Look for communication preferences: email vs phone, quick decisions vs deliberation, likes structure vs flexibility
-4. Extract 2-3 specific supporting quotes that demonstrate these traits
-5. Provide confidence scores for each quote (0.1-1.0)
+What I'm looking for:
+1. What's ${targetSpeaker}'s personality like? Are they chatty or quiet? Detail person or big picture thinker? Straight shooter or more diplomatic?
+2. How do they like to communicate? Quick phone calls or detailed emails? Fast decisions or need time to think it through?
+3. Give me 2-3 real examples from the conversation that show these traits
+4. How confident are you about each example? (Rate it 0.1 to 1.0)
 
-CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
+Just give me the straight JSON - no fluff, no explanations:
 
-RESPONSE FORMAT (valid JSON only):
 {
-  "personality": "Brief description of personality traits and communication style (2-3 sentences)",
+  "personality": "Tell me what they're like in plain English (2-3 sentences)",
   "confidence": 0.75,
   "sourceQuotes": [
     {
-      "quote": "Exact quote from transcript",
-      "speaker": "Speaker name",
-      "timestamp": "Time if available",
-      "reason": "Why this quote demonstrates personality/communication style",
+      "quote": "Exactly what they said",
+      "speaker": "Who said it",
+      "timestamp": "When they said it",
+      "reason": "Why this shows their personality",
       "confidence": 0.8
     }
   ],
-  "summary": "One sentence summary of key personality insights"
+  "summary": "Bottom line: what's their style?"
 }
 
-ANALYSIS FOCUS:
-- Communication patterns (direct, indirect, technical, casual)
-- Decision-making style (quick, deliberative, collaborative)
-- Personality traits (analytical, relationship-focused, detail-oriented)
-- Work style preferences (structured, flexible, independent)
-- Interaction preferences (formal, casual, technical discussion)
+Focus on:
+- How do they talk? Direct or beat around the bush? Tech-heavy or keep it simple?
+- Quick decision maker or need to sleep on it?
+- People person or task-focused? Detail lover or big picture?
+- Like structure or go with the flow?
 
-FORMATTING REQUIREMENTS:
-- Return only valid JSON, no extra text or explanations
-- All string values must be properly escaped with double quotes
-- No trailing commas after the last element in arrays or objects
-- Ensure all brackets and braces are properly closed
-- Quotes must be verbatim from the transcript`;
+Keep it real:
+- Just JSON, nothing else
+- Use their exact words from the conversation
+- Make it clean and error-free`;
   }
 
   private parseAnalysisResponse(content: any): PersonalityAnalysisResult {

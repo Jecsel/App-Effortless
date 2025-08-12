@@ -290,25 +290,25 @@ export class ImprovedObjectivesService {
     challengeObjectives: EnhancedObjective[],
     salesAnalysisData: any
   ): string {
-    return `# Generate Core Role Objectives for Virtual Assistant
+    return `# Let's Create Some Solid Role Objectives for This Virtual Assistant
 
-## Context from Previous Steps
+## Here's What We Know About This Person and Their Business
 
-### Personal Profile (Step 1)
+### Who They Are (Step 1)
 - Tech Comfort Level: ${contextData.userContext.techLevel}
 - Name: ${contextData.userContext.fullName}
 
-### Business Core (Step 2)
+### Their Business (Step 2)
 - Industry: ${contextData.businessContext.industry}
-- Business Description: ${contextData.businessContext.description || 'Not specified'}
-- Team Size: ${contextData.operationalContext.teamSize} employees
-- Current Tools: ${contextData.businessContext.tools.join(', ') || 'None specified'}
-- Years in Business: ${contextData.businessContext.runningLength || 'Not specified'}
+- What They Do: ${contextData.businessContext.description || 'Not clear yet'}
+- Team Size: ${contextData.operationalContext.teamSize} people
+- Tools They Use: ${contextData.businessContext.tools.join(', ') || 'None mentioned'}
+- Been in Business: ${contextData.businessContext.runningLength || 'Not specified'}
 
-### Operational Insights (Step 3)
-- Key Challenges: ${contextData.operationalContext.challenges.map((c: any) => c.challenge).join('; ')}
-- Time Allocation: Admin ${contextData.operationalContext.timeAllocation.adminWork || 0}%, Client Work ${contextData.operationalContext.timeAllocation.clientWork || 0}%
-- 12-Month Goals: ${contextData.operationalContext.goals.join('; ') || 'None specified'}
+### The Real Challenges (Step 3)
+- Main Problems: ${contextData.operationalContext.challenges.map((c: any) => c.challenge).join('; ')}
+- Time Split: Admin work ${contextData.operationalContext.timeAllocation.adminWork || 0}%, Client work ${contextData.operationalContext.timeAllocation.clientWork || 0}%
+- Goals for Next 12 Months: ${contextData.operationalContext.goals.join('; ') || 'Nothing specific yet'}
 
 ### Already Identified Objectives
 ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
@@ -316,19 +316,19 @@ ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
 ## Transcript Key Points
 ${transcript.substring(0, 2000)}...
 
-## Task
-Generate 2-3 comprehensive Key Priorities with highly detailed responsibilities and precise success metrics. Each priority should contain 4-6 specific, actionable responsibilities and 3-4 measurable success criteria with concrete timelines.
+## What I Need You to Do
+Create 2-3 solid Key Priorities that actually matter. Each one should have 4-6 specific things the VA will do, and 3-4 ways we'll measure success with real deadlines.
 
-### Key Priorities Framework:
-1. **Communications & Customer Service**: Client inquiries, status updates, lead qualification, quote generation, relationship management
-2. **Operations & Project Administration**: Job scheduling, coordination, documentation, compliance, supplier relationships
-3. **Business Process Systematization**: SOP documentation, process optimization, system implementation, performance tracking
+### Three Main Areas to Focus On:
+1. **Talking to Customers & Service**: Handling client questions, keeping people updated, qualifying leads, generating quotes, building relationships
+2. **Running Operations & Projects**: Scheduling jobs, coordinating everything, keeping records, handling compliance, managing suppliers
+3. **Getting Systems in Place**: Writing procedures, making processes better, implementing systems, tracking performance
 
-### Detailed Responsibility Examples:
-- "Schedule jobs in advance including trades coordination and material delivery timing, organize all required documentation and work records for each project, manage supplier relationships and purchase order matching, maintain project timelines for current 2 renovations and 2-4 shed projects"
-- "Document and implement standard operating procedures for all recurring tasks, establish reporting systems for weekly/monthly business performance, create client aftercare follow-up processes, support business transition from operational bottleneck to strategic business development role"
+### Real Examples of What They'll Actually Do:
+- "Schedule jobs ahead of time including coordinating trades and material deliveries, organize all the paperwork and records for each project, manage supplier relationships and match purchase orders, keep track of timelines for the current 2 renovations and 2-4 shed projects"
+- "Write down step-by-step procedures for everything we do regularly, set up reporting systems for weekly and monthly business performance, create follow-up processes for clients after jobs are done, help the business owner move from being stuck doing everything to focusing on growing the business"
 
-### Success Measurement Examples:
+### How We'll Know It's Working:
 - "All jobs scheduled minimum 2 weeks in advance with confirmed trade availability, zero delays due to missing materials or documentation, 100% compliance record maintenance with all required permits and certifications readily accessible"
 - "All core business processes documented with step-by-step SOPs, consistent weekly reporting delivered without prompting, operational involvement reduced by 60% within 6 months allowing focus on new business development"
 

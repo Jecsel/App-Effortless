@@ -144,26 +144,26 @@ export class BusinessFieldsAnalysisService {
           temperature: 0.2,
           messages: [{
             role: 'user',
-            content: `Analyze this sales call transcript and extract the following business information:
+            content: `Let's figure out what this business is all about from their conversation:
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with these fields (leave empty string if not found):
+I need you to pull out these details (just leave blank if you can't find them):
 {
-  "industryType": "Specific industry (e.g., 'Plumbing Services', 'Electrical Services', 'Construction', 'Marketing Agency')",
-  "businessDescription": "Brief description of what the business does (2-3 sentences max)",
-  "businessRunningLength": "How long the business has been operating (e.g., '5 years', '10+ years', 'Started in 2019')",
+  "industryType": "What kind of business is this? Be specific - like 'Plumbing Services' or 'Marketing Agency'",
+  "businessDescription": "What do they actually do? Keep it short - 2-3 sentences tops",
+  "businessRunningLength": "How long have they been at this? Like '5 years' or 'Started in 2019'",
   "confidence": 0.8
 }
 
-Focus on explicit mentions in the conversation. For businessRunningLength, look for phrases like:
+Look for when they actually say things like:
 - "been in business for X years"
 - "started the company in"
 - "we've been doing this for"
 - "X years of experience"
 
-Be conservative with confidence scoring (0.0-1.0). Only use high confidence (>0.7) if explicitly mentioned.`
+Don't guess - only go high confidence (over 0.7) if they actually said it.`
           }]
         })
       });

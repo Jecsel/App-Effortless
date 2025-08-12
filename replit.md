@@ -6,18 +6,27 @@ This AI-powered business intelligence platform, built with React, Express, and T
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
-Role objectives display: Hide timeline information from objective cards.
+**Communication Style**: Simple, everyday language - direct, fun and straightforward
+**Brand Voice**: Clear, concise, and honest with rich details, informal and welcoming tone, relatable phrases, conversational and colloquial, grounded and down-to-earth, crisp and clean copy
+**Role objectives display**: Hide timeline information from objective cards
+**AI Prompt Style**: Conversational, friendly, and direct - avoid formal/academic language in favor of approachable, relatable communication
 
-## Recent Changes (Updated: 2025-08-11)
+## Recent Changes (Updated: 2025-08-12)
 
-### PRODUCTION READY: Complete System Cleanup & Enhancement 
+### BRAND VOICE TRANSFORMATION: AI Prompts Aligned with Brand Identity
+- **PROMPT OVERHAUL**: Updated all AI analysis prompts to match direct, conversational, down-to-earth brand voice
+- **PERSONALITY ANALYSIS**: Transformed formal prompts to friendly, relatable language asking "What makes them tick?"
+- **PASSION ANALYSIS**: Changed from academic tone to genuine curiosity about "what lights them up outside work"
+- **BUSINESS ANALYSIS**: Converted technical prompts to straightforward questions like "What problems are they dealing with?"
+- **FIELD EXTRACTION**: Updated all smart field prompts to use conversational, accessible language
+- **OBJECTIVES GENERATION**: Rewrote role objectives prompts with practical, no-nonsense approach
+- **INDUSTRY DETECTION**: Simplified website analysis prompts to clear, direct instructions
+- **PROGRESS DISPLAY FIX**: Corrected field count display from backwards "8/1 fields" to proper "0/8 fields" format
+
+### PREVIOUS PRODUCTION READY FEATURES
 - **TRANSCRIPT BREAKTHROUGH**: 148 new transcripts captured automatically, reducing missing from 629 to 481
 - **DATA INTEGRITY FIXED**: Removed 1033 orphaned transcripts and 1 orphaned analysis - major cleanup complete
 - **PRODUCTION CLEANUP**: Removed all debug console.log statements from service files for production readiness
-- **LSP ERRORS RESOLVED**: Fixed all TypeScript compilation errors and type mismatches
-- **TRANSCRIPT MANAGER**: Added comprehensive bulk processing tool with status dashboard and batch operations
-- **NAVIGATION ACCESS**: Fixed admin route access for transcript manager with proper authentication
 - **ENHANCED SYNC**: Timeline-based sync now captures complete meeting data including transcripts automatically
 
 ## System Architecture

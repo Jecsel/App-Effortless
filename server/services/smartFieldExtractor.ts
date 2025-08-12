@@ -29,42 +29,42 @@ export interface SmartExtractionResult {
 const EXTRACTABLE_FIELDS = {
   businessBrief: {
     label: 'Business Brief/Description',
-    prompt: 'Extract a 2-3 sentence description of what this business does, their main services, and target market.',
+    prompt: 'Tell me what this business actually does - their main services and who they work for. Keep it short (2-3 sentences).',
     examples: ['Residential electrical services specializing in solar installations and home automation', 'Commercial plumbing contractor focusing on new construction and emergency repairs']
   },
   clientTypes: {
     label: 'Primary Client Types',
-    prompt: 'Identify the main types of clients this business serves (residential, commercial, industrial, etc.)',
+    prompt: 'Who are their main customers? Residential? Commercial? Industrial? Give me the specifics.',
     examples: ['Real estate agents and property managers', 'Homeowners and small businesses', 'General contractors and builders']
   },
   businessChallenges: {
     label: 'Current Business Challenges',
-    prompt: 'Extract specific operational challenges, pain points, or problems mentioned in the conversation.',
+    prompt: 'What problems are they dealing with? What challenges keep coming up in their business?',
     examples: ['Difficulty responding to quotes quickly enough', 'Finding qualified subcontractors', 'Managing multiple projects simultaneously']
   },
   companyValues: {
     label: 'Company Values',
-    prompt: 'Identify core values, principles, or business philosophy mentioned or implied in the conversation.',
+    prompt: 'What do they really care about? What values and principles drive how they do business?',
     examples: ['Quality workmanship and customer satisfaction', 'Honest pricing and transparent communication', 'Safety-first approach and professional service']
   },
   timeManagement: {
     label: 'Time Management Issues',
-    prompt: 'Extract how the business owner spends their time and any time management challenges.',
+    prompt: 'How do they spend their time? What time management issues are they dealing with?',
     examples: ['Spending too much time on admin work instead of sales', 'Constant interruptions from job sites', 'Struggling to balance field work and office tasks']
   },
   teamDetails: {
     label: 'Team Structure',
-    prompt: 'Describe the current team size, roles, and any staffing challenges mentioned.',
+    prompt: 'Tell me about their team - how big is it, who does what, and any staffing headaches they have.',
     examples: ['Solo operator looking to hire first employee', '5-person team with 2 licensed electricians', 'Growing team but struggling with delegation']
   },
   busyImpactExperience: {
     label: 'Impact of Being Busy',
-    prompt: 'Extract how being busy affects their ability to respond to clients, complete projects, or grow the business.',
+    prompt: 'How does being swamped affect them? Can they respond to clients quickly? Complete projects on time? Grow the business?',
     examples: ['Takes 3-4 days to respond to quote requests', 'Having to turn away work due to capacity', 'Customer complaints about communication delays']
   },
   overwhelmStress: {
     label: 'Stress and Overwhelm Factors',
-    prompt: 'Identify sources of stress, overwhelm, or burnout mentioned in the conversation.',
+    prompt: 'What stresses them out? Where do they feel overwhelmed or burnt out?',
     examples: ['Working 7 days a week with no breaks', 'Feeling behind on all projects', 'Stress from managing multiple priorities simultaneously']
   }
 };

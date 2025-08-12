@@ -141,19 +141,21 @@ export class EnhancedBusinessAnalysisService {
    * Analyze primary client types with enhanced prompts
    */
   private static async analyzeClientTypes(transcriptText: string, industryTemplate: any) {
-    const prompt = `Analyze this sales call transcript to identify PRIMARY CLIENT TYPES and target market segments. Look for:
+    const prompt = `Let's figure out who this business actually works with - their main clients and customers.
 
-EXPLICIT MENTIONS:
-- Direct client names or types mentioned
-- "We work with...", "Our clients are...", "We serve..."
-- Market segments or customer categories
-- Project types that indicate client base
-- Geographic or industry-specific clientele
+Here's what I need you to listen for:
 
-INDUSTRY CONTEXT (${industryTemplate.industryType}):
-- Consider these potential client types: ${industryTemplate.suggestedClientTypes.join(', ')}
-- Look for mentions of government, commercial, residential, or industrial clients
-- Identify if they serve B2B or B2C markets
+WHAT THEY ACTUALLY SAY:
+- When they mention specific client types
+- "We work with..." or "Our clients are..." or "We serve..."
+- Different customer groups they talk about
+- Types of projects that show who they work for
+- Where their clients are located or what industries
+
+FOR ${industryTemplate.industryType} BUSINESSES:
+- They might work with: ${industryTemplate.suggestedClientTypes.join(', ')}
+- Could be government, commercial, residential, or industrial
+- Are they B2B (business to business) or B2C (direct to consumers)?
 
 TRANSCRIPT:
 ${transcriptText}
@@ -172,12 +174,12 @@ Return ONLY valid JSON:
   ]
 }
 
-REQUIREMENTS:
-- Extract 1-4 specific client types mentioned in conversation
-- Only include types with clear evidence from transcript
-- Use business-appropriate terminology
-- Confidence: 0.7+ for explicit mentions, 0.5+ for implied
-- Return empty array if no clear client types found`;
+Keep it real:
+- Only 1-4 client types that they actually talk about
+- Don't guess - only include what you can back up with evidence
+- Use proper business terms
+- High confidence (0.7+) if they say it outright, medium (0.5+) if it's implied
+- If you can't find clear client types, just return empty`;
 
     return await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
   }
@@ -186,16 +188,16 @@ REQUIREMENTS:
    * Analyze core company values with enhanced prompts matching AI Sales Analysis format
    */
   private static async analyzeCompanyValues(transcriptText: string, industryTemplate: any) {
-    const prompt = `You are an expert business analyst. Analyze this meeting transcript to extract company values, culture indicators, work style preferences, and business philosophy. 
+    const prompt = `I need you to figure out what this company is really about - their values, culture, and how they like to work.
 
-Focus on identifying:
-- Leadership style and management approach
-- Quality standards and work ethics  
-- Customer service philosophy
-- Business principles and core beliefs
-- Communication style and team dynamics
-- Problem-solving methodology
-- Relationship approach with customers/clients
+Listen for:
+- How they lead and manage their team
+- What quality means to them and their work ethic  
+- How they treat their customers
+- What principles and beliefs drive them
+- How they communicate and work together
+- How they solve problems
+- Their approach to building relationships
 
 INDUSTRY CONTEXT (${industryTemplate.industryType}):
 Consider industry-specific values like safety, compliance, quality, reliability, customer service standards.

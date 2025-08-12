@@ -110,24 +110,24 @@ export async function detectIndustryFromWebsite(websiteUrl: string): Promise<Web
       model: "claude-sonnet-4-20250514", // Latest Claude model for consistent analysis
       max_tokens: 200,
       temperature: 0.3, // Lower temperature for more consistent results
-      system: `You are an expert business analyst. Analyze the website content and determine the most appropriate industry category.
+      system: `I need you to figure out what industry this business is in from their website content.
 
-Available industry categories:
+Pick from these options:
 ${AVAILABLE_INDUSTRIES.join(', ')}
 
-Respond with JSON in this exact format:
+Give me JSON like this:
 {
-  "industry": "Most appropriate category from the list above",
+  "industry": "Best match from the list above",
   "confidence": 85,
-  "reasoning": "Brief explanation of why this industry was selected"
+  "reasoning": "Why you picked this one"
 }
 
-Rules:
-- Choose the MOST SPECIFIC category that matches (e.g., prefer "Electrical & Solar" over "General Contracting")
-- Confidence should be 0-100 based on clarity of website content
-- If unsure between categories, choose the more specific one
-- Only use "Other" if none of the categories fit well
-- Keep reasoning under 100 characters`,
+Here's how to do it:
+- Pick the MOST SPECIFIC match (like "Electrical & Solar" not just "General Contracting")
+- Confidence is 0-100 based on how clear their website is
+- When in doubt, go with the more specific option
+- Only use "Other" if nothing really fits
+- Keep your reasoning short - under 100 characters`,
       messages: [
         {
           role: "user",
