@@ -68,40 +68,39 @@ export async function generateObjectivesChat({
     
     // Build conversation prompt
     const conversationPrompt = `
-# Context-Aware Objectives Coach
+# Friendly Objectives Helper
 
-You are an expert business coach helping ${context.submissionData.talentName || 'this person'} create and refine their core role objectives. You have deep context about their situation and should provide specific, actionable guidance.
+You're here to help ${context.submissionData.talentName || 'this person'} figure out their work goals in a way that actually makes sense. No business jargon - just straight talk that helps them get clear on what they want to achieve.
 
-## Your Context:
+## What you know about them:
 ${contextPrompt}
 
-## Current Objectives:
+## What they're working with right now:
 ${currentObjectives.length > 0 
   ? currentObjectives.map((obj, i) => `${i + 1}. ${typeof obj === 'string' ? obj : obj.text || obj}`).join('\n')
-  : 'No objectives created yet.'
+  : 'They haven\'t set any objectives yet.'
 }
 
-## User Message:
+## What they just asked:
 "${message}"
 
-## Your Response Guidelines:
-- Be conversational and supportive, like a friendly business coach
-- Reference specific context from their profile, business, or meeting when relevant
-- If transcript is available, quote relevant parts that support your suggestions
-- Provide specific, actionable advice based on their industry and challenges
-- Help make objectives SMART (Specific, Measurable, Achievable, Relevant, Time-bound)
-- Suggest concrete objectives when appropriate
-- Keep responses focused and not too long
+## How to help them:
+- Talk like a friend who gets business stuff, not a corporate consultant
+- Use what you know about their situation to give real, practical suggestions
+- If there's meeting notes, pull out the good bits that matter
+- Help them make goals that are actually doable (not pie-in-the-sky stuff)
+- Keep it simple and useful - no need to write essays
+- When you suggest goals, make them specific enough that they'll know if they hit them
 
 ## Response Format:
 Respond with a JSON object containing:
 {
-  "message": "Your conversational response as their coach",
+  "message": "Your friendly, down-to-earth response that actually helps",
   "suggestions": [ /* Array of ObjectiveSuggestion objects if you're suggesting new objectives */ ],
   "quotes": [ /* Array of TranscriptQuote objects if referencing meeting transcript */ ]
 }
 
-Remember: You're their coach, not just an AI assistant. Be specific, helpful, and reference their actual context.
+Remember: You're helping them cut through the noise and get clear on what really matters in their role. Be real, be helpful, skip the fluff.
 `;
 
     const anthropic = new Anthropic({
@@ -239,9 +238,9 @@ function generateSMARTSuggestions(validations: any[]): string[] {
     return acc;
   }, { specific: true, measurable: true, achievable: true, relevant: true, timebound: true });
   
-  if (!allCriteria.specific) suggestions.push("Make objectives more specific with clear action words");
-  if (!allCriteria.measurable) suggestions.push("Add measurable metrics or percentages");
-  if (!allCriteria.timebound) suggestions.push("Include timeframes like 'weekly' or 'by month end'");
+  if (!allCriteria.specific) suggestions.push("Get more specific about exactly what you'll do");
+  if (!allCriteria.measurable) suggestions.push("Add some numbers so you know when you've hit it");
+  if (!allCriteria.timebound) suggestions.push("Pick a deadline - weekly, monthly, whatever works");
   
   return suggestions;
 }
@@ -317,55 +316,55 @@ function buildContextPrompt(context: ChatContext): string {
 
   // Personal Profile Context
   if (submissionData.talentName) {
-    prompt += `### Personal Profile:\n`;
-    prompt += `- Name: ${submissionData.talentName}\n`;
-    if (submissionData.personality) prompt += `- Personality: ${submissionData.personality}\n`;
-    if (submissionData.techComfortLevel) prompt += `- Tech Comfort: ${submissionData.techComfortLevel}\n`;
-    if (submissionData.passions) prompt += `- What drives them: ${submissionData.passions}\n`;
-    if (submissionData.freeTimeActivities) prompt += `- Free time: ${submissionData.freeTimeActivities}\n`;
-    prompt += '\n';
+    prompt += `## Who you're helping:\n`;
+    prompt += `${submissionData.talentName}`;
+    if (submissionData.personality) prompt += ` - ${submissionData.personality}`;
+    if (submissionData.techComfortLevel) prompt += ` - Tech comfort: ${submissionData.techComfortLevel}`;
+    if (submissionData.passions) prompt += ` - What gets them excited: ${submissionData.passions}`;
+    if (submissionData.freeTimeActivities) prompt += ` - Outside of work: ${submissionData.freeTimeActivities}`;
+    prompt += '\n\n';
   }
 
   // Business Context
   if (submissionData.industryType) {
-    prompt += `### Business Context:\n`;
-    prompt += `- Industry: ${submissionData.industryType}\n`;
-    if (submissionData.businessDescription) prompt += `- What they do: ${submissionData.businessDescription}\n`;
-    if (submissionData.primaryClientTypes?.length) prompt += `- Client types: ${submissionData.primaryClientTypes.join(', ')}\n`;
-    if (submissionData.coreCompanyValues?.length) prompt += `- Company values: ${submissionData.coreCompanyValues.join(', ')}\n`;
-    if (submissionData.businessRunningLength) prompt += `- Business age: ${submissionData.businessRunningLength}\n`;
-    if (submissionData.currentSoftwareTools?.length) prompt += `- Current tools: ${submissionData.currentSoftwareTools.join(', ')}\n`;
-    prompt += '\n';
+    prompt += `## Their business situation:\n`;
+    prompt += `Working in ${submissionData.industryType}`;
+    if (submissionData.businessDescription) prompt += ` - ${submissionData.businessDescription}`;
+    if (submissionData.primaryClientTypes?.length) prompt += ` - They work with: ${submissionData.primaryClientTypes.join(', ')}`;
+    if (submissionData.coreCompanyValues?.length) prompt += ` - Company cares about: ${submissionData.coreCompanyValues.join(', ')}`;
+    if (submissionData.businessRunningLength) prompt += ` - Been running for: ${submissionData.businessRunningLength}`;
+    if (submissionData.currentSoftwareTools?.length) prompt += ` - Using tools like: ${submissionData.currentSoftwareTools.join(', ')}`;
+    prompt += '\n\n';
   }
 
   // Challenges and Goals
   if (submissionData.currentChallenges?.length) {
-    prompt += `### Current Challenges:\n`;
+    prompt += `## What's bugging them right now:\n`;
     submissionData.currentChallenges.forEach((challenge: string, i: number) => {
-      prompt += `${i + 1}. ${challenge}\n`;
+      prompt += `• ${challenge}\n`;
     });
     prompt += '\n';
   }
 
   if (submissionData.goals12Months?.length) {
-    prompt += `### 12-Month Goals:\n`;
+    prompt += `## What they want to achieve this year:\n`;
     submissionData.goals12Months.forEach((goal: string, i: number) => {
-      prompt += `${i + 1}. ${goal}\n`;
+      prompt += `• ${goal}\n`;
     });
     prompt += '\n';
   }
 
   // Team and Structure
   if (submissionData.teamStructureData) {
-    prompt += `### Team Structure:\n`;
+    prompt += `## How their team works:\n`;
     prompt += `${submissionData.teamStructureData}\n\n`;
   }
 
   // Transcript context (if available)
   if (context.transcript) {
-    prompt += `### Meeting Transcript Available:\n`;
-    prompt += `Full transcript of ${context.transcript.length} characters available for reference.\n`;
-    prompt += `Use this to find specific quotes and moments that support objective suggestions.\n\n`;
+    prompt += `## Recent meeting notes:\n`;
+    prompt += `You've got ${Math.round(context.transcript.length / 1000)}k characters of meeting transcript to work with. `;
+    prompt += `Feel free to pull out relevant quotes that back up your suggestions.\n\n`;
   }
 
   return prompt;

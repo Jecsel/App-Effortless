@@ -120,17 +120,17 @@ export function ObjectivesChatSidebar({
     const welcomeMessage: Message = {
       id: 'welcome',
       role: 'assistant',
-      content: `Hey! I'm here to help you create solid role objectives that really fit your situation. 
+      content: `Hey there! I'm here to help you figure out your work goals in a way that actually makes sense.
 
-I've got context from your earlier responses about ${workflowContext.personalProfile?.name || 'you'}, your ${workflowContext.businessCore?.industryType || 'business'}, and the challenges you're facing.
+I've already looked at what you shared about yourself and your ${workflowContext.businessCore?.industryType || 'business'}, plus the challenges you're dealing with right now.
 
-${workflowContext.transcript ? "Plus I've analyzed your meeting transcript for extra insights." : ""}
+${workflowContext.transcript ? "I've also got your meeting notes to pull from if that helps." : ""}
 
-What would you like to work on first? I can help you:
-• Create new objectives based on your business needs
-• Refine existing objectives to be more SMART
-• Prioritize objectives based on your current challenges
-• Make sure objectives align with your industry and goals`,
+What do you want to tackle? I can help you:
+• Come up with new objectives that fit your situation
+• Make your current objectives clearer and more doable  
+• Figure out what to focus on first
+• Make sure everything lines up with what you're actually trying to achieve`,
       timestamp: new Date()
     };
     setMessages([welcomeMessage]);
