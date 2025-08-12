@@ -5,10 +5,14 @@ import { SharedAnalysisWorkflow } from '@/components/shared-analysis/SharedAnaly
 
 interface SharedAnalysisProps {
   meetingId?: number;
+  token?: string;
 }
 
-export default function SharedAnalysis({ meetingId }: SharedAnalysisProps) {
-  const { token } = useParams();
+export default function SharedAnalysis({ meetingId, token: propToken }: SharedAnalysisProps) {
+  const { token: paramToken } = useParams();
+  
+  // Use token from props first, then from URL params
+  const token = propToken || paramToken;
 
   // If meetingId is provided as prop, use it (for direct meeting access)
   if (meetingId) {

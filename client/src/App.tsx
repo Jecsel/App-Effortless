@@ -123,8 +123,11 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <Switch>
-            {/* Public route for shared analysis */}
+            {/* Public routes for shared analysis */}
             <Route path="/share/:token">
+              {(params) => <SharedAnalysisPage token={params.token} />}
+            </Route>
+            <Route path="/shared-analysis/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
             </Route>
             {/* All other routes require authentication */}
