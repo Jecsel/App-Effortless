@@ -12,7 +12,7 @@ import { Loader2, Sparkles, CheckCircle, Database, Shield } from 'lucide-react';
 import { personalProfileSchema, PersonalProfile } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
-import { apiRequest } from '@/lib/queryClient';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -413,6 +413,14 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
                             summary={prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            shareToken={shareToken}
+                            fieldPath="personalProfile.passions"
+                            fieldName="Passions & Interests"
+                            currentValue={form.watch('passions') || ''}
+                            onVersionRestored={() => {
+                              // Invalidate queries to refresh form data
+                              queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                            }}
                           />
                         </div>
                         <FormControl>
@@ -441,6 +449,13 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
                             summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            shareToken={shareToken}
+                            fieldPath="personalProfile.personality"
+                            fieldName="Personality & Communication Style"
+                            currentValue={form.watch('personality') || ''}
+                            onVersionRestored={() => {
+                              queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                            }}
                           />
                         </div>
                         <FormControl>

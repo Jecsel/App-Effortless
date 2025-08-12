@@ -24,6 +24,7 @@ import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
 import { registerEmailRoutes } from "./routes/emailRoutes";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
+import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { db } from './db';
@@ -1019,6 +1020,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Field-level version control routes
   const fieldVersionControlRoutes = await import('./routes/fieldVersionControlRoutes');
   app.use('/api/field-version', fieldVersionControlRoutes.default);
+  
+  // Simple field version routes (working implementation)
+  const simpleFieldVersionRoutes = await import('./routes/simpleFieldVersionRoutes');
+  app.use('/api/simple-field-version', simpleFieldVersionRoutes.default);
   
   // Field version test routes
   const fieldVersionTestRoutes = await import('./routes/fieldVersionTestRoutes');

@@ -482,6 +482,13 @@ export function StepBusinessCore({
                         <AIFieldIndicator 
                           {...getAIFieldData('industryType')}
                           analysisType="businessCore"
+                          shareToken={shareToken}
+                          fieldPath="businessCore.industryType"
+                          fieldName="Industry Type"
+                          currentValue={form.watch('industryType') || ''}
+                          onVersionRestored={() => {
+                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                          }}
                         />
                       </div>
                       <FormControl>
@@ -503,6 +510,13 @@ export function StepBusinessCore({
                       <AIFieldIndicator 
                         {...getAIFieldData('businessDescription')}
                         analysisType="businessCore"
+                        shareToken={shareToken}
+                        fieldPath="businessCore.businessDescription"
+                        fieldName="Business Description"
+                        currentValue={form.watch('businessDescription') || ''}
+                        onVersionRestored={() => {
+                          queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                        }}
                       />
                     </div>
                     <FormControl>
@@ -631,6 +645,13 @@ export function StepBusinessCore({
                         <AIFieldIndicator 
                           {...getAIFieldData('coreCompanyValues')}
                           analysisType="businessCore"
+                          shareToken={shareToken}
+                          fieldPath="businessCore.coreCompanyValues"
+                          fieldName="Company Values"
+                          currentValue={coreCompanyValues.join(', ') || ''}
+                          onVersionRestored={() => {
+                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                          }}
                         />
                       </div>
                     </div>

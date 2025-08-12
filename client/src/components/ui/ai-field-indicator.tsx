@@ -2,6 +2,7 @@ import { Brain, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getAIFieldConfig, formatConfidence, formatEvidence, AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
+import { FieldVersionButton } from '@/components/ui/field-version-button';
 
 interface AIFieldIndicatorProps {
   hasAnalysis: boolean;
@@ -10,6 +11,12 @@ interface AIFieldIndicatorProps {
   analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives';
   summary?: string;
   className?: string;
+  // Version control props
+  shareToken?: string;
+  fieldPath?: string;
+  fieldName?: string;
+  currentValue?: string;
+  onVersionRestored?: () => void;
 }
 
 export function AIFieldIndicator({ 
@@ -18,7 +25,12 @@ export function AIFieldIndicator({
   evidence, 
   analysisType = 'sales',
   summary,
-  className = '' 
+  className = '',
+  shareToken,
+  fieldPath,
+  fieldName,
+  currentValue,
+  onVersionRestored
 }: AIFieldIndicatorProps) {
   if (!hasAnalysis) return null;
 
@@ -117,6 +129,18 @@ export function AIFieldIndicator({
         </Tooltip>
       </TooltipProvider>
       
+      {/* Version Control Button - only show if we have the required props */}
+      {shareToken && fieldPath && fieldName && (
+        <FieldVersionButton
+          shareToken={shareToken}
+          fieldPath={fieldPath}
+          fieldName={fieldName}
+          currentValue={currentValue || ''}
+          onVersionRestored={onVersionRestored}
+          size="sm"
+          showVersionNumber={false}
+        />
+      )}
 
     </div>
   );
