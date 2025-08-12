@@ -13,6 +13,7 @@ import { StepOperationalInsights } from './StepOperationalInsights';
 import { StepRoleObjectives } from './StepRoleObjectives';
 import { StepFinalReview } from './StepFinalReview';
 import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
+import { StepValidationIndicator } from './StepValidationIndicator';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -214,18 +215,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     );
   }
 
-  if (error) {
-    return (
-      <div className="max-w-2xl mx-auto mt-8">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            {error.message || 'An error occurred while loading the workflow.'}
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  // Note: Errors are now handled via toast notifications only (no duplicate displays)
 
   if (!workflowState) {
     return (
@@ -275,6 +265,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               nextStepNumber={2} 
               status={analysisStatuses[2]} 
             />
+            <StepValidationIndicator
+              currentStep={1}
+              isStepComplete={workflowState?.progress?.[0]?.isComplete || false}
+              onComplete={() => nextStep()}
+              canProceed={workflowState?.canProceed}
+            />
           </div>
         );
       
@@ -291,6 +287,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             <AnalysisStatusIndicator 
               nextStepNumber={3} 
               status={analysisStatuses[3]} 
+            />
+            <StepValidationIndicator
+              currentStep={2}
+              isStepComplete={workflowState?.progress?.[1]?.isComplete || false}
+              onComplete={() => nextStep()}
+              canProceed={workflowState?.canProceed}
             />
           </div>
         );
@@ -309,18 +311,32 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               nextStepNumber={4} 
               status={analysisStatuses[4]} 
             />
+            <StepValidationIndicator
+              currentStep={3}
+              isStepComplete={workflowState?.progress?.[2]?.isComplete || false}
+              onComplete={() => nextStep()}
+              canProceed={workflowState?.canProceed}
+            />
           </div>
         );
       
       case 4:
         return (
-          <StepRoleObjectives
-            {...commonProps}
-            meetingId={workflowData?.meetingId}
-            initialData={currentStepData}
-            onDataChange={(data) => handleStepDataChange(4, data)}
-            onAiAnalyze={() => handleAiAnalyze(4)}
-          />
+          <div>
+            <StepRoleObjectives
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(4, data)}
+              onAiAnalyze={() => handleAiAnalyze(4)}
+            />
+            <StepValidationIndicator
+              currentStep={4}
+              isStepComplete={workflowState?.progress?.[3]?.isComplete || false}
+              onComplete={() => nextStep()}
+              canProceed={workflowState?.canProceed}
+            />
+          </div>
         );
       
       case 5:

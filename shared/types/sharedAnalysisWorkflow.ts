@@ -246,7 +246,46 @@ export class StepTransitionError extends Error {
     public toStep: number,
     public reason: string
   ) {
-    super(`Cannot transition from step ${fromStep} to ${toStep}: ${reason}`);
+    super(StepTransitionError.createUserFriendlyMessage(fromStep, toStep, reason));
     this.name = 'StepTransitionError';
+  }
+
+  private static createUserFriendlyMessage(fromStep: number, toStep: number, reason: string): string {
+    // Create user-friendly messages based on the step and reason
+    const stepNames = {
+      1: 'Personal Profile',
+      2: 'Business Information', 
+      3: 'Operational Insights',
+      4: 'Role Objectives',
+      5: 'Final Review'
+    };
+
+    const fromStepName = stepNames[fromStep as keyof typeof stepNames] || `Step ${fromStep}`;
+    const toStepName = stepNames[toStep as keyof typeof stepNames] || `Step ${toStep}`;
+
+    // Handle specific validation scenarios with actionable guidance
+    if (reason.includes('Step 1 must be completed')) {
+      return `Please complete your Personal Profile first. Make sure to fill in your name, email, and phone number before moving forward.`;
+    }
+    
+    if (reason.includes('Step 2 must be completed')) {
+      return `Please complete your Business Information first. Make sure to select your industry type before moving to ${toStepName}.`;
+    }
+    
+    if (reason.includes('Step 3 must be completed')) {
+      return `Please complete your Operational Insights first. Add at least one current challenge before moving to ${toStepName}.`;
+    }
+    
+    if (reason.includes('Step 4 must be completed')) {
+      return `Please complete your Role Objectives first. Add at least one core objective before moving to ${toStepName}.`;
+    }
+
+    // Generic fallback with actionable guidance
+    if (reason.includes('must be completed')) {
+      return `Please complete the ${fromStepName} section first by filling in all required fields, then you can continue to ${toStepName}.`;
+    }
+
+    // Default fallback
+    return `Unable to navigate to ${toStepName}. Please ensure all required fields are completed in the previous sections.`;
   }
 }

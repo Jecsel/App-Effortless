@@ -92,10 +92,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       refetchState();
     },
     onError: (error: any) => {
+      // Show user-friendly error message without redundant technical details
+      const userMessage = error.message || "Unable to navigate to this step";
+      
       toast({
-        title: "Navigation Failed",
-        description: error.message || "Failed to navigate to step",
-        variant: "destructive"
+        title: "Complete Previous Step",
+        description: userMessage,
+        variant: "destructive",
+        duration: 6000, // Longer duration for helpful messages
       });
     }
   });
