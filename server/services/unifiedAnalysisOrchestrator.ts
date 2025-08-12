@@ -21,8 +21,8 @@ interface Phase1Results {
   passions?: string[];
   personality?: string;
   techComfortLevel?: string;
-  freeTimeActivities?: string[];
-  currentReading?: string[];
+  freeTimeActivities?: string;
+  currentReading?: string;
   
   // Business Core
   website?: string;
@@ -244,8 +244,8 @@ export class UnifiedAnalysisOrchestrator {
       phase1Promises.push(
         (async () => {
           try {
-            const service = new TeamStructureAnalysisService();
-            const result = await service.analyzeTeamAndBusyImpact(transcriptText);
+            const service = new TeamStructureAnalysisService(meetingId, transcriptText);
+            const result = await service.analyzeTeamStructureAndImpact();
             if (result) {
               phase1Results.teamStructure = result.teamStructure;
               phase1Results.busyImpact = result.busyImpact;
