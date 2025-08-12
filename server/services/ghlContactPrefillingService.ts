@@ -113,14 +113,11 @@ export class GHLContactPrefillingService {
 
       // Sort contacts by match quality and take the best one
       const rankedContacts = matchingContacts
-        .map(contact => {
-          const confidence = this.calculateNameMatchConfidence(extractedNames, contact);
-          console.log(`Contact ${contact.firstName} ${contact.lastName} (ID: ${contact.id}) - Confidence: ${confidence}`);
-          return { contact, confidence };
-        })
+        .map(contact => ({
+          contact,
+          confidence: this.calculateNameMatchConfidence(extractedNames, contact)
+        }))
         .sort((a, b) => b.confidence - a.confidence);
-
-      console.log(`Best match selected: ${rankedContacts[0].contact.firstName} ${rankedContacts[0].contact.lastName} with confidence ${rankedContacts[0].confidence}`);
 
       const bestMatch = rankedContacts[0].contact;
       const confidence = rankedContacts[0].confidence;
@@ -183,8 +180,6 @@ export class GHLContactPrefillingService {
         
         if (!isExcluded) {
           names.push(possibleName);
-        } else {
-          console.log(`Excluding meeting term: "${possibleName}"`);
         }
       }
     }
@@ -203,8 +198,6 @@ export class GHLContactPrefillingService {
       const firstName = nameParts[0].toLowerCase();
       const lastName = nameParts.slice(1).join(' ').toLowerCase();
 
-      console.log(`Searching for: firstName="${firstName}", lastName="${lastName}"`);
-
       if (lastName) {
         // Search for exact first and last name matches (case-insensitive)
         const exactMatches = await db
@@ -222,7 +215,6 @@ export class GHLContactPrefillingService {
           )
           .limit(10);
 
-        console.log(`Found ${exactMatches.length} matches for "${name}"`);
         contacts.push(...exactMatches);
       } else {
         // Search by first name only
@@ -237,7 +229,6 @@ export class GHLContactPrefillingService {
           )
           .limit(5);
 
-        console.log(`Found ${firstNameMatches.length} matches for first name "${firstName}"`);
         contacts.push(...firstNameMatches);
       }
     }

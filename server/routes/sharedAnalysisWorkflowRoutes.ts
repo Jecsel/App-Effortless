@@ -1068,7 +1068,7 @@ router.get('/debug/ghl-prefill-test/:meetingId', async (req, res) => {
       matchingContacts = await GHLContactPrefillingService.findMatchingContacts(extractedNames);
     }
     
-    // Calculate confidence for best match
+    // Calculate confidence for best match (debug only)
     let confidence = 0;
     if (matchingContacts.length > 0) {
       confidence = GHLContactPrefillingService.calculateNameMatchConfidence(extractedNames, matchingContacts[0]);
