@@ -9,7 +9,9 @@ import {
   meetings, 
   transcripts,
   salesAnalyses,
-  fieldVersions 
+  fieldVersions,
+  meetingClientLinks,
+  ghlContacts 
 } from '../../shared/schema';
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
@@ -1220,15 +1222,41 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       
     const tempToken = submission.length > 0 ? submission[0].shareToken : `meeting_${meetingId}_temp`;
 
-    // If no submission exists, create one with AI analysis
+    // If no submission exists, create one with AI analysis and prefilled contact data
     if (submission.length === 0) {
-      // Create submission entry
+      // Check for auto-matched contact data
+      const linkedContact = await db
+        .select()
+        .from(meetingClientLinks)
+        .leftJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+        .where(eq(meetingClientLinks.meetingId, meetingId))
+        .orderBy(desc(meetingClientLinks.confidenceScore))
+        .limit(1);
+
+      let contactData = {};
+      if (linkedContact.length > 0 && linkedContact[0].ghl_contacts) {
+        const contact = linkedContact[0].ghl_contacts;
+        SharedAnalysisLogger.info(`Auto-filling contact data for meeting ${meetingId}`, {
+          contactId: contact.id,
+          confidence: linkedContact[0].meeting_client_links.confidenceScore,
+          method: linkedContact[0].meeting_client_links.matchMethod
+        });
+        
+        contactData = {
+          fullName: `${contact.firstName} ${contact.lastName}`.trim(),
+          email: contact.email,
+          mobile: contact.phone
+        };
+      }
+
+      // Create submission entry with prefilled contact data
       await db.insert(sharedAnalysisWorkflowSubmissions).values({
         shareToken: tempToken,
         meetingId: meetingId,
         currentStep: 1,
         lastModifiedAt: new Date(),
-        isCompleted: false
+        isCompleted: false,
+        ...contactData
       });
 
       // Fetch the newly created submission
@@ -1298,6 +1326,18 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             enhancedMetadata = aiResult.metadata;
           } catch (error) {
             SharedAnalysisLogger.error(`AI analysis failed for step ${step}`, error);
+            // When AI analysis fails, ensure contact data is still returned
+            stepData = {
+              fullName: data.fullName,
+              email: data.email,
+              mobile: data.mobile,
+              birthday: data.birthday,
+              passions: data.passions,
+              personality: data.personality,
+              techComfortLevel: data.techComfortLevel,
+              freeTimeActivities: data.freeTimeActivities,
+              currentReading: data.currentReading
+            };
           }
         }
       } else {
@@ -1315,6 +1355,11 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         };
         enhancedMetadata = {};
       }
+      
+      // Always ensure contact information is included, even when AI analysis fails
+      if (!stepData.fullName && data.fullName) stepData.fullName = data.fullName;
+      if (!stepData.email && data.email) stepData.email = data.email;
+      if (!stepData.mobile && data.mobile) stepData.mobile = data.mobile;
     } else if (step === 2) {
       stepData = {
         website: data.website,
