@@ -482,6 +482,29 @@ export const insertFieldDependencySchema = createInsertSchema(fieldDependencies)
   createdAt: true,
 });
 
+// Foreign key relationships for data integrity
+export const fieldVersionsRelations = relations(fieldVersions, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [fieldVersions.meetingId],
+    references: [meetings.id],
+  }),
+  shareLink: one(analysisShareLinks, {
+    fields: [fieldVersions.shareToken],
+    references: [analysisShareLinks.shareToken],
+  }),
+}));
+
+export const fieldRollbackSessionsRelations = relations(fieldRollbackSessions, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [fieldRollbackSessions.meetingId],
+    references: [meetings.id],
+  }),
+  shareLink: one(analysisShareLinks, {
+    fields: [fieldRollbackSessions.shareToken],
+    references: [analysisShareLinks.shareToken],
+  }),
+}));
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,

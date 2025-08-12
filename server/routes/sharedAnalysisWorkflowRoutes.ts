@@ -17,6 +17,7 @@ import { improvedObjectivesService } from '../services/improvedObjectivesService
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
+import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {

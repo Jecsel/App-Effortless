@@ -1,12 +1,7 @@
-import { drizzle } from 'drizzle-orm/neon-serverless';
-import { neon } from '@neondatabase/serverless';
-import { fieldVersions, fieldRollbackSessions, fieldComparisons, sharedAnalysisWorkflowSubmissions } from '../../shared/schema';
 import { eq, desc, and, inArray } from 'drizzle-orm';
+import { db } from '../db';
+import { fieldVersions, fieldRollbackSessions, fieldComparisons, sharedAnalysisWorkflowSubmissions } from '../../shared/schema';
 import { v4 as uuidv4 } from 'uuid';
-
-// Initialize database connection
-const sql = neon(process.env.DATABASE_URL!);
-const db = drizzle(sql);
 
 export interface FieldVersionData {
   fieldPath: string;
@@ -211,7 +206,7 @@ export class FieldVersionControlService {
       // Create new version with rollback data
       await this.createFieldVersion(
         meetingId,
-        shareToken,
+        shareToken || null,
         {
           fieldPath,
           stepNumber: targetVersion[0].stepNumber,

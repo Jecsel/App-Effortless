@@ -1017,7 +1017,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/shared-workflow', sharedAnalysisWorkflowRoutes.default);
 
   // Field-level version control routes
-  app.use('/api/field-version', fieldVersionControlRoutes);
+  const fieldVersionControlRoutes = await import('./routes/fieldVersionControlRoutes');
+  app.use('/api/field-version', fieldVersionControlRoutes.default);
   
   // Smart field extraction routes
   const smartFieldRoutes = await import('./routes/smartFieldRoutes');
