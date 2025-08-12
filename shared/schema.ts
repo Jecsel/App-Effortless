@@ -302,6 +302,115 @@ export const salesAnalyses = pgTable("sales_analyses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Analysis version history - comprehensive version control system
+export const analysisVersions = pgTable("analysis_versions", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull(),
+  shareToken: text("share_token"), // For shared workflow analysis
+  versionNumber: integer("version_number").notNull(),
+  versionTag: text("version_tag"), // 'auto-save', 'ai-analysis', 'manual-save', 'rollback'
+  
+  // Complete snapshot of analysis state
+  analysisData: json("analysis_data").$type<{
+    // Step 1: Personal Profile
+    personalProfile?: {
+      fullName?: string;
+      email?: string;
+      mobile?: string;
+      birthday?: string;
+      passions?: string;
+      personality?: string;
+      techComfortLevel?: string;
+      freeTimeActivities?: string;
+      currentReading?: string;
+      aiConfidenceScores?: Record<string, number>;
+    };
+    
+    // Step 2: Business Core
+    businessCore?: {
+      website?: string;
+      socialPages?: string[];
+      industryType?: string;
+      businessDescription?: string;
+      primaryClientTypes?: string[];
+      coreCompanyValues?: string[];
+      businessRunningLength?: string;
+      currentSoftwareTools?: string[];
+      aiConfidenceScores?: Record<string, number>;
+    };
+    
+    // Step 3: Operational Insights
+    operationalInsights?: {
+      currentChallenges?: string[];
+      busyImpactData?: any;
+      timeAllocationData?: any;
+      overwhelmStressData?: any;
+      goalsNext12Months?: string[];
+      aiConfidenceScores?: Record<string, number>;
+    };
+    
+    // Step 4: Role Objectives
+    roleObjectives?: {
+      coreObjectives?: Array<{
+        objective: string;
+        measurableMetric: string;
+        timeline: string;
+        dependencies: string[];
+      }>;
+      keyTasks?: string[];
+      talentWorkHours?: string;
+      talentWorkTimezone?: string;
+      aiConfidenceScores?: Record<string, number>;
+    };
+    
+    // AI Analysis metadata
+    analysisMetadata?: {
+      aiModel?: string;
+      promptVersions?: Record<string, string>;
+      processingDuration?: number;
+      overallConfidence?: number;
+      sourcesUsed?: string[];
+    };
+  }>().notNull(),
+  
+  // Version metadata
+  changeDescription: text("change_description"), // What changed in this version
+  changeSource: text("change_source").notNull(), // 'auto-save', 'ai-analysis', 'user-edit', 'rollback'
+  previousVersionId: integer("previous_version_id"), // Reference to parent version
+  isActive: boolean("is_active").default(true), // Current active version
+  
+  // AI analysis tracking
+  aiPromptVersions: json("ai_prompt_versions").$type<Record<string, string>>(), // Track prompt versions used
+  aiModelVersion: text("ai_model_version"), // Track which AI model was used
+  confidenceScores: json("confidence_scores").$type<Record<string, number>>(), // Field-level confidence scores
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by"), // User who created this version
+});
+
+// Version comparison metadata - tracks what changed between versions
+export const versionComparisons = pgTable("version_comparisons", {
+  id: serial("id").primaryKey(),
+  fromVersionId: integer("from_version_id").notNull(),
+  toVersionId: integer("to_version_id").notNull(),
+  
+  // Detailed change tracking
+  changedFields: json("changed_fields").$type<Array<{
+    fieldPath: string; // e.g., 'personalProfile.passions', 'businessCore.industryType'
+    oldValue: any;
+    newValue: any;
+    changeType: 'added' | 'modified' | 'removed';
+    confidenceChange?: number; // How confidence changed
+  }>>().notNull(),
+  
+  // Summary statistics
+  totalChanges: integer("total_changes").notNull(),
+  significantChanges: integer("significant_changes"), // Changes above confidence threshold
+  overallImpactScore: real("overall_impact_score"), // 0-1 score of how significant the changes are
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const analyses = pgTable("analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -323,6 +432,18 @@ export const analyses = pgTable("analyses", {
     context: string;
   }>>().notNull(),
   createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Analysis version control schemas
+export const insertAnalysisVersionSchema = createInsertSchema(analysisVersions).omit({
+  id: true,
+  createdAt: true,
+  isActive: true,
+});
+
+export const insertVersionComparisonSchema = createInsertSchema(versionComparisons).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
