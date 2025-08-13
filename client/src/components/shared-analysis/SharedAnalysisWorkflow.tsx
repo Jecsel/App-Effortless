@@ -202,8 +202,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle AI analysis
   const handleAiAnalyze = (stepNumber: number) => {
-    // Use comprehensive analysis for all steps to populate all fields at once
-    analyzeComprehensive();
+    // Call the specific step analysis
+    analyzeStep(stepNumber);
   };
 
   if (!shareToken) {
