@@ -1993,22 +1993,13 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
 
 // Get objectives chat conversation status for auto-advancement
 router.get('/:token/objectives-status', async (req, res) => {
-  // TEMPORARILY DISABLED to prevent resource exhaustion
-  // This endpoint was causing heavy polling every 5 seconds which led to ERR_INSUFFICIENT_RESOURCES
-  // TODO: Re-enable with proper caching and reduced polling frequency
+  // COMPLETELY DISABLED - Return error to stop all polling
+  console.log('[BLOCKED] Objectives status endpoint completely disabled to prevent resource exhaustion');
   
-  console.log('[DISABLED] Objectives status endpoint temporarily disabled for performance');
-  
-  // Return a basic response to prevent frontend errors
-  res.json({
-    success: true,
-    conversationState: {
-      currentObjectiveIndex: 0,
-      phase: 'welcome',
-      objectiveStatus: { 0: 'not_started', 1: 'not_started', 2: 'not_started' },
-      refinementHistory: { 0: [], 1: [], 2: [] }
-    },
-    hasObjectives: false
+  res.status(503).json({
+    success: false,
+    error: 'Service temporarily unavailable for maintenance',
+    message: 'Endpoint disabled to prevent resource exhaustion'
   });
 });
 
