@@ -1324,9 +1324,44 @@ Transcript: ${transcript}`
       });
 
       const responseText = response.content[0].type === 'text' ? response.content[0].text : '';
-      const cleanedText = responseText.replace(/```json\s*/, '').replace(/```\s*$/, '').trim();
       
-      const parsed = JSON.parse(cleanedText);
+      // Log the raw response for debugging
+      SharedAnalysisLogger.debug('AI response received', {
+        responseLength: responseText.length,
+        responsePreview: responseText.substring(0, 500),
+        hasJSON: responseText.includes('{')
+      });
+      
+      // More robust JSON extraction - handle various formats
+      let cleanedText = responseText;
+      
+      // Remove markdown code blocks
+      cleanedText = cleanedText.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+      
+      // Extract JSON if it's embedded in text
+      const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        cleanedText = jsonMatch[0];
+      }
+      
+      // Parse the JSON
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanedText);
+      } catch (parseError) {
+        SharedAnalysisLogger.error('JSON parsing failed, attempting to fix common issues', {
+          error: parseError instanceof Error ? parseError.message : String(parseError),
+          responsePreview: cleanedText.substring(0, 200)
+        });
+        
+        // Try to fix common JSON issues
+        cleanedText = cleanedText
+          .replace(/,\s*}/g, '}') // Remove trailing commas
+          .replace(/,\s*]/g, ']') // Remove trailing commas in arrays
+          .replace(/'/g, '"'); // Replace single quotes with double quotes
+        
+        parsed = JSON.parse(cleanedText);
+      }
       
       // Validate and clean the response
       const keyTasks = (parsed.keyTasks || []).map((task: any) => ({
@@ -1345,7 +1380,9 @@ Transcript: ${transcript}`
       };
     } catch (error) {
       SharedAnalysisLogger.error('Failed to extract key tasks from transcript', {
-        error: error instanceof Error ? error.message : String(error)
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        hasApiKey: !!process.env.ANTHROPIC_API_KEY
       });
       
       // Return fallback with empty tasks
