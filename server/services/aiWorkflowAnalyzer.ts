@@ -1,4 +1,5 @@
 // AI-powered analysis service for 6-step shared analysis workflow
+import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { PassionAnalysisService } from './passionAnalysisService';
