@@ -2012,21 +2012,20 @@ router.get('/:token/objectives-status', async (req, res) => {
 
     const data = submission[0];
     
-    // Check if objectives exist and are complete
+    // Check if objectives exist
     const hasObjectives = data.coreObjectives && data.coreObjectives.length > 0;
     
-    // Determine conversation phase based on objectives completion
-    let phase = 'welcome';
-    let objectiveStatus = { 0: 'not_started', 1: 'not_started', 2: 'not_started' };
+    // Always default to 'welcome' phase to allow proper chat workflow
+    // The chat interface will manage state transitions based on user interactions
+    // Only mark as 'completed' if there's explicit evidence of chat completion
+    const phase = 'welcome';
+    const objectiveStatus = { 0: 'not_started', 1: 'not_started', 2: 'not_started' };
     
-    if (hasObjectives) {
-      // If objectives exist, assume the conversation is completed
-      phase = 'completed';
-      objectiveStatus = { 0: 'completed', 1: 'completed', 2: 'completed' };
-    }
+    // Note: In the future, we could add a 'objectivesChatCompleted' field to track
+    // when the user has explicitly completed the chat workflow vs just having objectives data
 
     const conversationState = {
-      currentObjectiveIndex: hasObjectives ? 2 : 0,
+      currentObjectiveIndex: 0, // Always start from beginning for proper review
       phase,
       objectiveStatus,
       refinementHistory: { 0: [], 1: [], 2: [] }
