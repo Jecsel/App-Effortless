@@ -278,16 +278,26 @@ export class AIWorkflowAnalyzer {
           category: obj.category || 'operational'
         }));
 
-        // Also create key tasks from objectives
+        // Also create key tasks from objectives with impact/effort ratings
         const keyTasks = improvedResult.objectives
           .filter(obj => obj.category === 'operational' || obj.category === 'technical')
           .slice(0, 3)
-          .map((obj, index) => ({
-            title: `Implement: ${obj.objective.substring(0, 50)}...`,
-            description: `${obj.metric}. Target: ${obj.timebound}`,
-            priority: obj.priority || 'medium',
-            estimatedHours: 20
-          }));
+          .map((obj, index) => {
+            // Convert priority to impact/effort ratings for delegation scoring
+            const priority = obj.priority || 'medium';
+            const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+            const effortRating = 3; // Default low effort for delegation readiness
+            
+            return {
+              title: `Implement: ${obj.objective.substring(0, 50)}...`,
+              description: `${obj.metric}. Target: ${obj.timebound}`,
+              impactRating,
+              effortRating,
+              estimatedHours: 20,
+              // Keep legacy priority for backward compatibility
+              priority: priority
+            };
+          });
 
         // Analyze work hours from transcript
         let workHoursData: Partial<RoleObjectives> = {};

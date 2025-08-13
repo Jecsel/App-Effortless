@@ -580,13 +580,25 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
           // Extract simplified objectives from enhanced objectives
           const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => obj.objective) || [];
+          
+          // Convert enhanced objectives to tasks with impact/effort ratings
           const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
-            obj.dependencies?.map((dep: string) => ({
-              title: dep,
-              description: `Supporting task for: ${obj.objective}`,
-              priority: 'medium' as const,
-              estimatedHours: 10
-            })) || []
+            obj.dependencies?.map((dep: string) => {
+              // Convert priority to impact/effort ratings
+              const priority = obj.priority || 'medium';
+              const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+              const effortRating = 4; // Default low effort for delegation readiness
+              
+              return {
+                title: dep,
+                description: `Supporting task for: ${obj.objective}`,
+                impactRating,
+                effortRating,
+                estimatedHours: 10,
+                // Keep legacy priority for backward compatibility
+                priority: priority
+              };
+            }) || []
           ).slice(0, 5) || [];
           
           // Save enhanced objectives data to database
@@ -1385,14 +1397,24 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         // Convert enhanced objectives to simple core objectives format
         const simplifiedObjectives = aiScores.enhancedObjectives.map((obj: any) => obj.objective);
         
-        // Generate key tasks from dependencies
+        // Generate key tasks from dependencies with impact/effort ratings
         const enhancedTasks = aiScores.enhancedObjectives.flatMap((obj: any) => 
-          obj.dependencies?.map((dep: string) => ({
-            title: dep,
-            description: `Supporting task for: ${obj.objective}`,
-            priority: obj.priority || 'medium',
-            estimatedHours: 10
-          })) || []
+          obj.dependencies?.map((dep: string) => {
+            // Convert priority to impact/effort ratings
+            const priority = obj.priority || 'medium';
+            const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+            const effortRating = 4; // Default low effort for delegation readiness
+            
+            return {
+              title: dep,
+              description: `Supporting task for: ${obj.objective}`,
+              impactRating,
+              effortRating,
+              estimatedHours: 10,
+              // Keep legacy priority for backward compatibility
+              priority: priority as const
+            };
+          }) || []
         ).slice(0, 5);
         
         stepData = {

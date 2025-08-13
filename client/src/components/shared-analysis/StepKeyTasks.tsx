@@ -70,12 +70,38 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     });
   }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
+  // Convert legacy task format to new format
+  const convertLegacyTask = useCallback((task: any): KeyTask => {
+    // If task already has impactRating/effortRating, return as is
+    if (task.impactRating !== undefined && task.effortRating !== undefined) {
+      return task as KeyTask;
+    }
+    
+    // Convert priority-based format to impact/effort ratings
+    const priority = task.priority || 'medium';
+    const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+    const effortRating = 4; // Default low effort for good delegation candidates
+    
+    return {
+      title: task.title || '',
+      description: task.description || '',
+      impactRating,
+      effortRating,
+      estimatedHours: task.estimatedHours || 10,
+      priority: task.priority // Keep for backward compatibility
+    };
+  }, []);
+
   // Update data when initialData changes
   useEffect(() => {
-    if (initialData.keyTasks) setKeyTasks(initialData.keyTasks);
+    if (initialData.keyTasks) {
+      // Convert any legacy tasks to new format
+      const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
+      setKeyTasks(convertedTasks);
+    }
     if (initialData.talentWorkHours) setTalentWorkHours(initialData.talentWorkHours);
     if (initialData.talentWorkTimezone) setTalentWorkTimezone(initialData.talentWorkTimezone);
-  }, [initialData]);
+  }, [initialData, convertLegacyTask]);
 
   // Memoized functions for better performance
   const addTask = useCallback(() => {
