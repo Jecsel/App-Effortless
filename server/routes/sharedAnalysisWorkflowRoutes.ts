@@ -1993,57 +1993,23 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
 
 // Get objectives chat conversation status for auto-advancement
 router.get('/:token/objectives-status', async (req, res) => {
-  try {
-    const { token } = req.params;
-    
-    // Get the workflow submission to check objectives completion
-    const submission = await db
-      .select()
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
-      .limit(1);
-
-    if (submission.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Workflow not found'
-      });
-    }
-
-    const data = submission[0];
-    
-    // Check if objectives exist
-    const hasObjectives = data.coreObjectives && data.coreObjectives.length > 0;
-    
-    // Always default to 'welcome' phase to allow proper chat workflow
-    // The chat interface will manage state transitions based on user interactions
-    // Only mark as 'completed' if there's explicit evidence of chat completion
-    const phase = 'welcome';
-    const objectiveStatus = { 0: 'not_started', 1: 'not_started', 2: 'not_started' };
-    
-    // Note: In the future, we could add a 'objectivesChatCompleted' field to track
-    // when the user has explicitly completed the chat workflow vs just having objectives data
-
-    const conversationState = {
-      currentObjectiveIndex: 0, // Always start from beginning for proper review
-      phase,
-      objectiveStatus,
+  // TEMPORARILY DISABLED to prevent resource exhaustion
+  // This endpoint was causing heavy polling every 5 seconds which led to ERR_INSUFFICIENT_RESOURCES
+  // TODO: Re-enable with proper caching and reduced polling frequency
+  
+  console.log('[DISABLED] Objectives status endpoint temporarily disabled for performance');
+  
+  // Return a basic response to prevent frontend errors
+  res.json({
+    success: true,
+    conversationState: {
+      currentObjectiveIndex: 0,
+      phase: 'welcome',
+      objectiveStatus: { 0: 'not_started', 1: 'not_started', 2: 'not_started' },
       refinementHistory: { 0: [], 1: [], 2: [] }
-    };
-
-    res.json({
-      success: true,
-      conversationState,
-      hasObjectives
-    });
-
-  } catch (error) {
-    SharedAnalysisLogger.error('Failed to get objectives status', error, { token: req.params.token });
-    res.status(500).json({
-      success: false,
-      message: 'Failed to check objectives status'
-    });
-  }
+    },
+    hasObjectives: false
+  });
 });
 
 export default router;
