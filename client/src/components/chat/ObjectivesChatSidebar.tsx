@@ -306,7 +306,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && e.ctrlKey) {
       e.preventDefault();
       handleSendMessage();
     }
@@ -455,14 +455,18 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
   };
 
   const formatMessage = (content: string) => {
-    // Simple formatting for better readability
+    // Enhanced formatting for better readability with 4+ line support
     return content
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/•/g, '•')
       .split('\n')
       .map((line, i) => (
-        <div key={i} className={line.startsWith('•') ? 'ml-4' : ''}>
+        <div key={i} className={cn(
+          "leading-6 min-h-[1.5rem]", 
+          line.startsWith('•') ? 'ml-4' : '',
+          line.startsWith('1️⃣') || line.startsWith('2️⃣') || line.startsWith('3️⃣') ? 'font-medium text-blue-800' : ''
+        )}>
           <span dangerouslySetInnerHTML={{ __html: line || '<br>' }} />
         </div>
       ));
@@ -575,8 +579,8 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
         </div>
       </div>
 
-      {/* Messages */}
-      <ScrollArea className="flex-1 h-[calc(100vh-240px)]">
+      {/* Messages - Enhanced Conversation Box */}
+      <ScrollArea className="flex-1 h-[calc(100vh-220px)] bg-gradient-to-b from-gray-50/30 to-blue-50/30">
         <div className="p-4 space-y-6">
           {messages.map((message) => (
             <div key={message.id} className={cn(
@@ -584,13 +588,15 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
               message.role === 'user' ? "justify-end" : "justify-start"
             )}>
               <div className={cn(
-                "max-w-[85%] rounded-xl p-4 text-sm shadow-sm",
+                "max-w-[90%] rounded-xl p-4 text-sm shadow-md border-2",
                 message.role === 'user'
-                  ? "bg-blue-600 text-white rounded-br-md"
-                  : "bg-white text-gray-900 border border-gray-200 rounded-bl-md"
+                  ? "bg-blue-600 text-white rounded-br-md border-blue-700"
+                  : "bg-white text-gray-900 border-blue-200 rounded-bl-md shadow-lg"
               )}>
-                <div className="space-y-3">
-                  {formatMessage(message.content)}
+                <div className="space-y-3 leading-relaxed">
+                  <div className="whitespace-pre-wrap break-words max-h-none">
+                    {formatMessage(message.content)}
+                  </div>
                   
                   {/* Phase 2: Transcript Quotes */}
                   {message.transcriptQuotes && message.transcriptQuotes.length > 0 && (
@@ -809,16 +815,17 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       </ScrollArea>
 
       {/* Input */}
-      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50">
+      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50 border-t-2 border-blue-200">
         <div className="space-y-3">
           <div className="flex gap-3 items-end">
-            <Input
+            <textarea
               placeholder="Ask about your objectives or request refinements..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyPress}
               disabled={isLoading}
-              className="flex-1 border-2 border-blue-100 focus:border-blue-300 rounded-lg py-2 px-3"
+              rows={4}
+              className="flex-1 border-2 border-blue-100 focus:border-blue-300 rounded-lg py-2 px-3 resize-none leading-5 text-sm"
             />
             <Button 
               onClick={handleSendMessage} 
@@ -836,7 +843,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
           
           <div className="flex items-center justify-between text-xs text-gray-600">
             <span>💡 I'll help you refine each objective step-by-step</span>
-            <span className="text-blue-600">Enter to send</span>
+            <span className="text-blue-600">Ctrl+Enter to send</span>
           </div>
         </div>
       </div>
