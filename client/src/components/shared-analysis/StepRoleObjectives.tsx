@@ -13,7 +13,7 @@ import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock, Globe } from 'l
 import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
-import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
+import { ObjectivesChatSidebar, ObjectivesChatToggle } from '@/components/chat/ObjectivesChatSidebar';
 import { cn } from '@/lib/utils';
 
 interface StepRoleObjectivesProps {
@@ -47,7 +47,6 @@ export function StepRoleObjectives({
   aiSuggestions,
   workflowContext
 }: StepRoleObjectivesProps) {
-  
   const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
   const [keyTasks, setKeyTasks] = useState<Array<{
     title: string;
@@ -60,11 +59,10 @@ export function StepRoleObjectives({
     initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
   );
   
-  // Chat functionality - no state needed for FAB approach
-  const hasContext = !!(workflowContext?.personalProfile || 
-                       workflowContext?.businessCore || 
-                       workflowContext?.operationalInsights || 
-                       workflowContext?.transcript);
+  // AI Chat Sidebar state
+  const [isChatOpen, setIsChatOpen] = useState(true);
+  // Always show chat - context will be built from database if not passed
+  const hasContext = true; // Always available since we can fetch context from submission data
 
   const form = useForm<RoleObjectives>({
     resolver: zodResolver(roleObjectivesSchema),
@@ -101,16 +99,6 @@ export function StepRoleObjectives({
     }
   }, [aiSuggestions]);
 
-  // Update when initialData changes (from parent component)
-  useEffect(() => {
-    if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
-      setCoreObjectives(initialData.coreObjectives);
-    }
-    if (initialData?.keyTasks && initialData.keyTasks.length > 0) {
-      setKeyTasks(initialData.keyTasks);
-    }
-  }, [initialData]);
-
   // Handle enhanced metadata from new service
   const [enhancedObjectives, setEnhancedObjectives] = useState<any[]>([]);
   const [analysisMetadata, setAnalysisMetadata] = useState<any>(null);
@@ -126,10 +114,6 @@ export function StepRoleObjectives({
           if (stepData.metadata?.enhancedObjectives || stepData.metadata?.rawObjectives) {
             setEnhancedObjectives(stepData.metadata.enhancedObjectives || stepData.metadata.rawObjectives);
             setAnalysisMetadata(stepData.metadata);
-          }
-          // Also check for basic step data
-          if (stepData.coreObjectives && stepData.coreObjectives.length > 0) {
-            setCoreObjectives(stepData.coreObjectives);
           }
         }
       } catch (error) {
@@ -413,7 +397,10 @@ export function StepRoleObjectives({
   );
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 transition-all duration-300 px-4 pb-8">
+    <div className={cn(
+      "max-w-4xl mx-auto space-y-6 transition-all duration-300",
+      isChatOpen ? "pr-4 lg:pr-24 xl:pr-32" : "pr-4"
+    )}>
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Role Objectives & Tasks</h2>
         <p className="text-gray-600">
@@ -554,20 +541,6 @@ export function StepRoleObjectives({
               <div className="text-center py-8 text-gray-500">
                 <Badge variant="destructive" className="mb-2">Required</Badge>
                 <p className="text-sm">Add at least one core objective</p>
-                
-                {/* Quick Start Button */}
-                <Button 
-                  onClick={() => setCoreObjectives([
-                    "Streamline operational processes and reduce administrative overhead",
-                    "Improve client communication and response times",
-                    "Develop team capabilities and workflow efficiency"
-                  ])}
-                  variant="outline" 
-                  size="sm" 
-                  className="mt-4"
-                >
-                  Add Sample Objectives (Quick Start)
-                </Button>
               </div>
             )}
           </div>
@@ -837,14 +810,24 @@ export function StepRoleObjectives({
         </Button>
       </div>
 
-      {/* Floating AI Chat Button */}
-      <FloatingChatButton
+      {/* AI Chat Toggle Button (when sidebar is closed) */}
+      {!isChatOpen && hasContext && (
+        <ObjectivesChatToggle 
+          onToggle={() => setIsChatOpen(true)} 
+          hasContext={hasContext}
+        />
+      )}
+
+      {/* AI Chat Sidebar */}
+      <ObjectivesChatSidebar
         shareToken={shareToken}
         currentObjectives={coreObjectives}
         workflowContext={{
           ...workflowContext,
           transcript: workflowContext?.transcript
         }}
+        isOpen={isChatOpen}
+        onToggle={() => setIsChatOpen(!isChatOpen)}
         onObjectiveUpdate={handleChatObjectiveUpdate}
       />
     </div>
