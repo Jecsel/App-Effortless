@@ -920,6 +920,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         coreObjectives: data.coreObjectives,
         keyTasks: data.keyTasks,
       };
+    } else if (step === 5) {
+      stepData = {
+        keyTasks: data.keyTasks,
+        talentWorkHours: data.talentWorkHours,
+        talentWorkTimezone: data.talentWorkTimezone,
+      };
     }
 
     // Add metadata for pre-filled data and AI analysis
