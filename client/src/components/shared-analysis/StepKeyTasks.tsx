@@ -242,10 +242,15 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                 Tasks ordered by delegation readiness (best candidates first)
               </div>
               {sortedTasks.map((task, sortedIndex) => {
-                const originalIndex = keyTasks.findIndex(t => t === task);
+                const originalIndex = keyTasks.findIndex(t => 
+                  t.title === task.title && 
+                  t.description === task.description && 
+                  t.impactRating === task.impactRating &&
+                  t.effortRating === task.effortRating
+                );
                 const delegationScore = getDelegationScore(task);
                 return (
-                  <div key={originalIndex} className="border rounded-lg p-4 space-y-3">
+                  <div key={`task-${sortedIndex}-${task.title}`} className="border rounded-lg p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <Input
                         placeholder="Task title (e.g., 'Upload Payroll into Xero')"
