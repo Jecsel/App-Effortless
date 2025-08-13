@@ -131,13 +131,31 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
       });
       
+      // Also invalidate the specific step data to ensure it refreshes
+      queryClient.invalidateQueries({ 
+        queryKey: [`/api/shared-workflow/${shareToken}/step/${stepNumber}`] 
+      });
+      
+      // Force refetch the specific step data
+      queryClient.refetchQueries({ 
+        queryKey: [`/api/shared-workflow/${shareToken}/step/${stepNumber}`] 
+      });
+      
       toast({
         title: "AI Analysis Complete",
         description: `Step ${stepNumber} analysis completed with suggestions`
       });
       
       // Refresh workflow state to detect step completion for auto-triggers (reduced delay)
-      setTimeout(() => refetchState(), 200);
+      setTimeout(() => {
+        refetchState();
+        // Also trigger a refetch of step data
+        if (stepNumber === 5) {
+          queryClient.refetchQueries({ 
+            queryKey: [`/api/shared-workflow/${shareToken}/step/5`] 
+          });
+        }
+      }, 200);
     },
     onError: (error: any) => {
       toast({
