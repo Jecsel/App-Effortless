@@ -335,16 +335,17 @@ export function StepBusinessCore({
                      !form.getValues('businessRunningLength');
       
       if (isEmpty) {
-        log.info('Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
-        setHasAutoTriggered(true);
-        // Extended delay to avoid rate limiting issues
-        setTimeout(() => {
-          try {
-            onAiAnalyze();
-          } catch (error) {
-            log.warn('Business Overview auto-trigger failed', { error: String(error) });
-          }
-        }, 10000); // 10 second delay to avoid rate limits
+        // TEMPORARILY DISABLED - Auto-triggering Business Overview AI analysis
+        // log.info('Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
+        // setHasAutoTriggered(true);
+        // // Extended delay to avoid rate limiting issues
+        // setTimeout(() => {
+        //   try {
+        //     onAiAnalyze();
+        //   } catch (error) {
+        //     log.warn('Business Overview auto-trigger failed', { error: String(error) });
+        //   }
+        // }, 10000); // 10 second delay to avoid rate limits
       }
     }
   }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form]);

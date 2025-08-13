@@ -75,7 +75,7 @@ function MeetingDebugPage() {
     health: HealthStatus;
   }>({
     queryKey: ['/api/meeting-test/health'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 30000
   });
 
   // Test single meeting

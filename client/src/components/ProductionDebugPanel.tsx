@@ -121,9 +121,9 @@ export function ProductionDebugPanel() {
   useEffect(() => {
     refreshAll();
     
-    // Auto-refresh every 30 seconds
-    const interval = setInterval(refreshAll, 30000);
-    return () => clearInterval(interval);
+    // TEMPORARILY DISABLED - Auto-refresh every 30 seconds
+    // const interval = setInterval(refreshAll, 30000);
+    // return () => clearInterval(interval);
   }, [selectedLevel]);
 
   const getLevelColor = (level: string) => {

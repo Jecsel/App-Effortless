@@ -28,7 +28,7 @@ interface ZoomAccountsData {
 export default function ZoomAccountsTable() {
   const { data: accountsData, isLoading, error } = useQuery<ZoomAccountsData>({
     queryKey: ['/api/zoom/accounts-status'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 30000
   });
 
   if (isLoading) {

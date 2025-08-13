@@ -36,19 +36,19 @@ export function AnalysisProgressModal({ isOpen, onClose, progress, currentStep }
   const [currentQuote, setCurrentQuote] = useState(businessQuotes[0]);
   const [quoteIndex, setQuoteIndex] = useState(0);
 
-  // Rotate quotes every 4 seconds
+  // TEMPORARILY DISABLED - Rotate quotes every 4 seconds
   useEffect(() => {
     if (!isOpen) return;
 
-    const interval = setInterval(() => {
-      setQuoteIndex((prevIndex) => {
-        const newIndex = (prevIndex + 1) % businessQuotes.length;
-        setCurrentQuote(businessQuotes[newIndex]);
-        return newIndex;
-      });
-    }, 4000);
+    // const interval = setInterval(() => {
+    //   setQuoteIndex((prevIndex) => {
+    //     const newIndex = (prevIndex + 1) % businessQuotes.length;
+    //     setCurrentQuote(businessQuotes[newIndex]);
+    //     return newIndex;
+    //   });
+    // }, 4000);
 
-    return () => clearInterval(interval);
+    // return () => clearInterval(interval);
   }, [isOpen]);
 
   // Reset quote when modal opens

@@ -98,7 +98,7 @@ interface MappingDetails {
 function CalendarHealthCard() {
   const { data: calendarHealth, isLoading } = useQuery<CalendarHealth>({
     queryKey: ['/api/opportunity-mapping/calendar-health'],
-    refetchInterval: 30000 // Refresh every 30 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 30000
   });
 
   if (isLoading) {
@@ -170,7 +170,7 @@ function ManualOverrideInterface() {
   // Get mappings needing review
   const { data: reviewQueue, refetch: refetchReviewQueue } = useQuery<ReviewQueue>({
     queryKey: ['/api/opportunity-mapping/review-queue'],
-    refetchInterval: 60000 // Refresh every minute
+    refetchInterval: false, // TEMPORARILY DISABLED - was 60000
   });
 
   // Get override statistics

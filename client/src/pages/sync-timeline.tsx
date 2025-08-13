@@ -110,7 +110,7 @@ export default function SyncTimeline() {
   // Fetch timeline data for selected date
   const { data: timelineData, isLoading: timelineLoading, error: timelineError } = useQuery<TimelineData>({
     queryKey: ['/api/timeline/today'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 30000
   });
 
   // Fetch statistics

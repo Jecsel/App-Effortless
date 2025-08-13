@@ -108,7 +108,7 @@ export default function SyncManagement() {
   // Fetch sync status using production-safe endpoint
   const { data: syncStatus, isLoading: statusLoading } = useQuery<any>({
     queryKey: ['/api/sync/status-admin'],
-    refetchInterval: 5000, // Refresh every 5 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 5000
   });
 
   // Fetch sync schedules from status endpoint (included in status-admin response)
@@ -131,7 +131,7 @@ export default function SyncManagement() {
   // Fetch sync statistics
   const { data: stats, isLoading: statsLoading } = useQuery<SyncStats>({
     queryKey: ['/api/sync/stats'],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: false, // TEMPORARILY DISABLED - was 30000
   });
 
   // Mutation to trigger manual sync using production-safe endpoint

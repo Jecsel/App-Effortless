@@ -92,18 +92,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[2] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep2Analysis) {
-
-      setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
-      // Trigger Step 2 analysis in background so it's ready when user navigates
-      setTimeout(async () => {
-        setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
-        try {
-          await analyzeStep(2);
-          setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
-        } catch (error) {
-          setAnalysisStatuses(prev => ({ ...prev, 2: 'idle' }));
-        }
-      }, 1000); // Small delay to ensure Step 1 completion is fully processed
+      // TEMPORARILY DISABLED - Step 2 analysis auto-trigger
+      // setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
+      // // Trigger Step 2 analysis in background so it's ready when user navigates
+      // setTimeout(async () => {
+      //   setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
+      //   try {
+      //     await analyzeStep(2);
+      //     setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
+      //   } catch (error) {
+      //     setAnalysisStatuses(prev => ({ ...prev, 2: 'idle' }));
+      //   }
+      // }, 1000); // Small delay to ensure Step 1 completion is fully processed
     }
   }, [workflowState?.progress?.[0]?.isComplete, workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
@@ -126,17 +126,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[3] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep3Analysis) {
-      setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
-      // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
-      setTimeout(async () => {
-        setAnalysisStatuses(prev => ({ ...prev, 3: 'analyzing' }));
-        try {
-          await analyzeStep(3);
-          setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
-        } catch (error) {
-          setAnalysisStatuses(prev => ({ ...prev, 3: 'idle' }));
-        }
-      }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
+      // TEMPORARILY DISABLED - Step 3 analysis auto-trigger
+      // setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
+      // // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
+      // setTimeout(async () => {
+      //   setAnalysisStatuses(prev => ({ ...prev, 3: 'analyzing' }));
+      //   try {
+      //     await analyzeStep(3);
+      //     setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
+      //   } catch (error) {
+      //     setAnalysisStatuses(prev => ({ ...prev, 3: 'idle' }));
+      //   }
+      // }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
     }
   }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
@@ -159,18 +160,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[4] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep4Analysis) {
-
-      setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
-      // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
-      setTimeout(async () => {
-        setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
-        try {
-          await analyzeStep(4);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
-        } catch (error) {
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-        }
-      }, 1500);
+      // TEMPORARILY DISABLED - Step 4 analysis auto-trigger
+      // setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+      // // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
+      // setTimeout(async () => {
+      //   setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+      //   try {
+      //     await analyzeStep(4);
+      //     setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+      //   } catch (error) {
+      //     setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+      //   }
+      // }, 1500);
     }
   }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 

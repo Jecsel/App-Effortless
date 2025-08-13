@@ -49,14 +49,14 @@ function CacheManagement() {
 
   const { data: cacheStats, isLoading, error } = useQuery<CacheStatsResponse>({
     queryKey: ['/api/share-analysis/cache/stats'],
-    refetchInterval: refreshInterval,
-    refetchIntervalInBackground: true,
+    refetchInterval: false, // TEMPORARILY DISABLED - was refreshInterval
+    refetchIntervalInBackground: false,
   });
 
   const { data: cacheMeetings, isLoading: meetingsLoading } = useQuery<CacheMeetingsResponse>({
     queryKey: ['/api/share-analysis/cache/meetings'],
-    refetchInterval: refreshInterval,
-    refetchIntervalInBackground: true,
+    refetchInterval: false, // TEMPORARILY DISABLED - was refreshInterval
+    refetchIntervalInBackground: false,
   });
 
   const stats = cacheStats?.stats;
