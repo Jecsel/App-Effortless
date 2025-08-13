@@ -4,7 +4,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { 
   CheckCircle,
   Loader2,
-  Heart
+  Heart,
+  Brain
 } from 'lucide-react';
 
 interface StepFinalReviewProps {
@@ -25,6 +26,20 @@ export function StepFinalReview({
   isCompleting = false
 }: StepFinalReviewProps) {
   const step1Data = workflowData.step1 || {};
+
+  // Generate a Meeting ID from shareToken for display
+  const generateMeetingId = (token: string) => {
+    if (!token) return '0000';
+    // Take the last 8 characters of the token and convert to a number-like ID
+    const lastChars = token.slice(-8);
+    let id = 0;
+    for (let i = 0; i < lastChars.length; i++) {
+      id += lastChars.charCodeAt(i);
+    }
+    return (id % 9000 + 1000).toString(); // Generate a 4-digit number between 1000-9999
+  };
+  
+  const meetingId = generateMeetingId(shareToken);
 
   const handleCompleteAnalysis = () => {
     onDataChange({ reviewed: true, reviewedAt: new Date() });
@@ -58,6 +73,12 @@ export function StepFinalReview({
               <p className="text-sm text-gray-500">
                 Thank you, {step1Data.fullName || 'valued client'}.
               </p>
+            </div>
+            
+            {/* Meeting ID with Brain Icon */}
+            <div className="pt-6 flex items-center justify-center gap-2 text-sm text-gray-400">
+              <span>Meeting {meetingId}</span>
+              <Brain className="w-4 h-4 text-blue-500" />
             </div>
           </div>
 
