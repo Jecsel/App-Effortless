@@ -154,10 +154,21 @@ export function StepRoleObjectives({
 
   // Handle objective selection
   const handleSelectObjective = (id: number) => {
+    console.log('🔄 Selecting objective ID:', id);
+    
+    // First, cancel any editing mode on the current objective
+    setObjectives(prev => 
+      prev.map(obj => ({ ...obj, isEditing: false }))
+    );
+    
+    // Then set the new selected objective
     setSelectedObjectiveId(id);
     const objective = objectives.find(obj => obj.id === id);
     if (objective) {
+      console.log('✅ Found objective:', objective.text);
       setEditingText(objective.text);
+    } else {
+      console.log('❌ Objective not found for ID:', id);
     }
   };
 
@@ -381,6 +392,12 @@ export function StepRoleObjectives({
             <CardContent>
               {selectedObjective ? (
                 <div className="space-y-6">
+                  {console.log('🖥️ Rendering objective:', { 
+                    id: selectedObjective.id, 
+                    text: selectedObjective.text?.substring(0, 50) + '...', 
+                    isEditing: selectedObjective.isEditing,
+                    editingText: editingText?.substring(0, 50) + '...'
+                  })}
                   {/* Objective Text */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
