@@ -465,23 +465,24 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
   return (
     <div className={cn(
-      "fixed top-0 right-0 h-full bg-white border-l shadow-xl transition-all duration-300 z-50",
-      isOpen ? "w-96 lg:w-[420px]" : "w-0 overflow-hidden"
+      "fixed top-0 right-0 h-full bg-white border-l-4 border-blue-300 shadow-2xl transition-all duration-300 z-50",
+      "ring-2 ring-blue-100 ring-opacity-50",
+      isOpen ? "w-[480px] xl:w-[520px] animate-pulse-once" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
-      <div className="p-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50 space-y-3">
+      <div className="p-5 border-b bg-gradient-to-r from-blue-60 to-indigo-60 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-1 bg-blue-100 rounded-lg">
-              <MessageSquare className="w-4 h-4 text-blue-700" />
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-500 rounded-xl shadow-sm">
+              <MessageSquare className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h3 className="font-semibold text-blue-900">Objectives Coach</h3>
-              <p className="text-xs text-blue-600">AI-Powered Guidance</p>
+              <h3 className="text-lg font-bold text-blue-900">Objectives Coach</h3>
+              <p className="text-sm text-blue-700 font-medium">AI-Powered Step-by-Step Guidance</p>
             </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onToggle} className="hover:bg-blue-100">
-            <ChevronRight className="w-4 h-4" />
+          <Button variant="ghost" size="sm" onClick={onToggle} className="hover:bg-blue-100 p-2">
+            <ChevronRight className="w-5 h-5" />
           </Button>
         </div>
         

@@ -59,7 +59,7 @@ export function StepRoleObjectives({
     initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
   );
   
-  // AI Chat Sidebar state
+  // AI Chat Sidebar state - make it more prominent
   const [isChatOpen, setIsChatOpen] = useState(true);
   // Always show chat - context will be built from database if not passed
   const hasContext = true; // Always available since we can fetch context from submission data
@@ -399,7 +399,7 @@ export function StepRoleObjectives({
   return (
     <div className={cn(
       "max-w-4xl mx-auto space-y-6 transition-all duration-300",
-      isChatOpen ? "pr-4 lg:pr-24 xl:pr-32" : "pr-4"
+      isChatOpen ? "pr-[500px] xl:pr-[540px]" : "pr-4"
     )}>
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Role Objectives & Tasks</h2>
