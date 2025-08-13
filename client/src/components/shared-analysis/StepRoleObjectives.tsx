@@ -47,8 +47,6 @@ export function StepRoleObjectives({
   aiSuggestions,
   workflowContext
 }: StepRoleObjectivesProps) {
-  console.log('StepRoleObjectives initialData:', initialData);
-  console.log('StepRoleObjectives initialData?.coreObjectives:', initialData?.coreObjectives);
   
   const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
   const [keyTasks, setKeyTasks] = useState<Array<{
@@ -93,10 +91,8 @@ export function StepRoleObjectives({
 
   // Apply AI suggestions when available
   useEffect(() => {
-    console.log('AI suggestions received:', aiSuggestions);
     if (aiSuggestions) {
       if (aiSuggestions.coreObjectives) {
-        console.log('Setting core objectives from AI suggestions:', aiSuggestions.coreObjectives);
         setCoreObjectives(aiSuggestions.coreObjectives);
       }
       if (aiSuggestions.keyTasks) {
@@ -107,9 +103,7 @@ export function StepRoleObjectives({
 
   // Update when initialData changes (from parent component)
   useEffect(() => {
-    console.log('initialData changed:', initialData);
     if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
-      console.log('Setting core objectives from initialData:', initialData.coreObjectives);
       setCoreObjectives(initialData.coreObjectives);
     }
     if (initialData?.keyTasks && initialData.keyTasks.length > 0) {
@@ -126,19 +120,15 @@ export function StepRoleObjectives({
     // First check if metadata is passed through step data
     const checkStepDataForEnhanced = async () => {
       try {
-        console.log('Fetching step data for shareToken:', shareToken);
         const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
-        console.log('Step data response status:', response.status);
         if (response.ok) {
           const stepData = await response.json();
-          console.log('Step data received:', stepData);
           if (stepData.metadata?.enhancedObjectives || stepData.metadata?.rawObjectives) {
             setEnhancedObjectives(stepData.metadata.enhancedObjectives || stepData.metadata.rawObjectives);
             setAnalysisMetadata(stepData.metadata);
           }
           // Also check for basic step data
           if (stepData.coreObjectives && stepData.coreObjectives.length > 0) {
-            console.log('Setting core objectives from step data:', stepData.coreObjectives);
             setCoreObjectives(stepData.coreObjectives);
           }
         }
@@ -565,16 +555,6 @@ export function StepRoleObjectives({
                 <Badge variant="destructive" className="mb-2">Required</Badge>
                 <p className="text-sm">Add at least one core objective</p>
                 
-                {/* Debug Info */}
-                <div className="mt-4 p-3 bg-gray-100 rounded text-xs text-left">
-                  <div><strong>Debug Info:</strong></div>
-                  <div>ShareToken: {shareToken?.substring(0, 20)}...</div>
-                  <div>MeetingId: {meetingId || 'None'}</div>
-                  <div>InitialData: {JSON.stringify(initialData || {}).substring(0, 100)}...</div>
-                  <div>Enhanced Objectives: {enhancedObjectives.length}</div>
-                  <div>Role Analysis: {roleAnalysis ? 'Available' : 'None'}</div>
-                </div>
-
                 {/* Quick Start Button */}
                 <Button 
                   onClick={() => setCoreObjectives([
