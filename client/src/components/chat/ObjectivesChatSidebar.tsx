@@ -783,7 +783,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
             className="flex-1"
           />
           <Button 
-            onClick={handleSend} 
+            onClick={handleSendMessage} 
             disabled={isLoading || !inputValue.trim()}
             size="sm"
           >
