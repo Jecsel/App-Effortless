@@ -1,124 +1,19 @@
 import express from 'express';
 import { requireAuth } from '../auth';
 import { db } from '../db';
-import { fieldVersions, analysisShareLinks } from '../../shared/schema';
+import { fieldVersions } from '../../shared/schema';
 import { eq, desc, and } from 'drizzle-orm';
-import { logger } from '../services/productionLogger';
 
 const router = express.Router();
 
-// Custom middleware to handle shared workflow authentication
-const requireAuthOrShareToken = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  const { shareToken } = req.params;
-  
-  logger.debug(`[FIELD VERSION DEBUG] Authentication check`, {
-    shareToken,
-    hasUser: !!(req as any).user,
-    authHeader: req.headers.authorization ? 'present' : 'missing',
-    sessionId: req.sessionID,
-    userAgent: req.get('User-Agent')
-  });
-
-  // If user is authenticated, proceed normally
-  if ((req as any).user) {
-    logger.debug(`[FIELD VERSION DEBUG] User authenticated, proceeding`, {
-      userId: (req as any).user.id,
-      shareToken
-    });
-    return next();
-  }
-
-  // If no authenticated user, check if shareToken is valid
-  if (shareToken) {
-    try {
-      logger.debug(`[FIELD VERSION DEBUG] No authenticated user, checking shareToken validity`, {
-        shareToken
-      });
-
-      const shareLink = await db
-        .select()
-        .from(analysisShareLinks)
-        .where(eq(analysisShareLinks.shareToken, shareToken))
-        .limit(1);
-
-      if (shareLink.length > 0) {
-        const link = shareLink[0];
-        
-        // Check if link has expired
-        if (link.expiresAt && new Date() > link.expiresAt) {
-          logger.warn(`[FIELD VERSION DEBUG] Share link has expired`, {
-            shareToken,
-            expiresAt: link.expiresAt
-          });
-          return res.status(401).json({
-            success: false,
-            message: 'Share link has expired',
-            code: 'SHARE_LINK_EXPIRED'
-          });
-        }
-
-        logger.debug(`[FIELD VERSION DEBUG] Valid shareToken found, allowing access`, {
-          shareToken,
-          meetingId: link.meetingId,
-          expiresAt: link.expiresAt
-        });
-        
-        // Add share link info to request for later use
-        (req as any).shareLink = link;
-        return next();
-      } else {
-        logger.warn(`[FIELD VERSION DEBUG] Invalid shareToken provided`, {
-          shareToken
-        });
-        return res.status(401).json({
-          success: false,
-          message: 'Invalid or missing share token',
-          code: 'INVALID_SHARE_TOKEN'
-        });
-      }
-    } catch (error) {
-      logger.error(`[FIELD VERSION DEBUG] Error validating shareToken`, error, {
-        shareToken
-      });
-      return res.status(500).json({
-        success: false,
-        message: 'Error validating access',
-        code: 'VALIDATION_ERROR'
-      });
-    }
-  }
-
-  // No authentication and no valid share token
-  logger.warn(`[FIELD VERSION DEBUG] Access denied - no authentication or valid share token`, {
-    shareToken
-  });
-  return res.status(401).json({
-    success: false,
-    message: 'Authentication required',
-    code: 'AUTH_REQUIRED'
-  });
-};
-
 // Get field version history for a specific field 
-router.get('/:shareToken/:fieldPath/history', requireAuthOrShareToken, async (req, res) => {
-  const { shareToken, fieldPath } = req.params;
-  
-  logger.info(`[FIELD VERSION DEBUG] Fetching field history`, {
-    shareToken,
-    fieldPath,
-    hasUser: !!(req as any).user,
-    hasShareLink: !!(req as any).shareLink
-  });
-
+router.get('/:shareToken/:fieldPath/history', requireAuth, async (req, res) => {
   try {
+    const { shareToken, fieldPath } = req.params;
+    console.log(`🔍 Fetching field history for ${fieldPath} in ${shareToken}`);
+    
     // Decode field path to handle special characters
     const decodedFieldPath = decodeURIComponent(fieldPath);
-    
-    logger.debug(`[FIELD VERSION DEBUG] Decoded field path`, {
-      originalPath: fieldPath,
-      decodedPath: decodedFieldPath,
-      shareToken
-    });
     
     // Query field versions directly using the database connection
     const history = await db
@@ -132,16 +27,7 @@ router.get('/:shareToken/:fieldPath/history', requireAuthOrShareToken, async (re
       )
       .orderBy(desc(fieldVersions.versionNumber));
     
-    logger.info(`[FIELD VERSION DEBUG] Field history query completed`, {
-      shareToken,
-      fieldPath: decodedFieldPath,
-      historyCount: history.length,
-      versions: history.map(h => ({
-        versionNumber: h.versionNumber,
-        changeSource: h.changeSource,
-        isActive: h.isActive
-      }))
-    });
+    console.log(`📋 Found ${history.length} versions for ${decodedFieldPath}`);
     
     res.json({
       success: true,
@@ -162,25 +48,17 @@ router.get('/:shareToken/:fieldPath/history', requireAuthOrShareToken, async (re
     });
     
   } catch (error) {
-    logger.error(`[FIELD VERSION DEBUG] Failed to get field history`, error, {
-      shareToken,
-      fieldPath,
-      decodedFieldPath: decodeURIComponent(fieldPath),
-      errorMessage: error instanceof Error ? error.message : 'Unknown error'
-    });
-    
+    console.error('❌ Failed to get field history:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to get field history',
-      details: error instanceof Error ? error.message : 'Unknown error',
-      fieldPath,
-      shareToken
+      details: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
 
 // Rollback to a specific version
-router.post('/:shareToken/:fieldPath/rollback/:versionNumber', requireAuthOrShareToken, async (req, res) => {
+router.post('/:shareToken/:fieldPath/rollback/:versionNumber', requireAuth, async (req, res) => {
   try {
     const { shareToken, fieldPath, versionNumber } = req.params;
     const decodedFieldPath = decodeURIComponent(fieldPath);

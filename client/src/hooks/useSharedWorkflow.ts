@@ -297,32 +297,6 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     };
   }, [autosaveTimeouts]);
 
-  // Reset workflow analysis data
-  const resetWorkflow = async (confirmationCode: string) => {
-    if (!shareToken) {
-      throw new Error('Share token required for workflow reset');
-    }
-
-    const response = await apiRequest(`/api/workflow-reset/${shareToken}/reset`, {
-      method: 'POST',
-      body: JSON.stringify({ confirmationCode }),
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
-
-    // Invalidate all related queries after reset
-    queryClient.invalidateQueries({ 
-      queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`] 
-    });
-    
-    // Reset local state
-    setWorkflowData({});
-    setIsInitialized(false);
-
-    return response;
-  };
-
   return {
     // State
     workflowState: workflowState as WorkflowState,
@@ -354,9 +328,6 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     markStepComplete: markCompleteMutation.mutate,
     completeWorkflow: completeWorkflowMutation.mutate,
     isCompleting: completeWorkflowMutation.isPending,
-    
-    // Reset functionality
-    resetWorkflow,
     
     // Error states
     error: initializeMutation.error || transitionMutation.error || aiAnalysisMutation.error,

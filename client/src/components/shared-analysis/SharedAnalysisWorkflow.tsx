@@ -1,5 +1,5 @@
 // Main 6-step shared analysis workflow component
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,8 +15,6 @@ import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
 import { StepValidationIndicator } from './StepValidationIndicator';
-import { WorkflowResetDialog } from '@/components/ui/workflow-reset-dialog';
-import { useToast } from '@/hooks/use-toast';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -32,9 +30,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     5: 'idle'
   });
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
-  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
-  
-  const { toast } = useToast();
 
 
   
@@ -56,7 +51,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     aiAnalysisResult,
     completeWorkflow,
     isCompleting,
-    resetWorkflow,
     error
   } = useSharedWorkflow({ shareToken: shareToken || undefined, meetingId });
 
@@ -180,56 +174,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
-  // Use refs to prevent unnecessary re-renders and multiple intervals
-  const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const isPollingRef = useRef(false);
-
-  // Stable function for checking objectives completion
-  const checkObjectivesCompletion = useCallback(async () => {
-    if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout && !isPollingRef.current) {
-      isPollingRef.current = true;
-      try {
-        // Check if objectives chat conversation is in completed state
-        const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
-        if (response.ok) {
-          const data = await response.json();
-          if (data.conversationState?.phase === 'completed') {
-            console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
-            // Clear existing interval since we're done
-            if (intervalRef.current) {
-              clearInterval(intervalRef.current);
-              intervalRef.current = null;
-            }
-            const timeoutId = setTimeout(() => {
-              console.log('[Workflow] Auto-advancing to next step after objectives completion');
-              nextStep();
-              setObjectivesCompletionTimeout(null);
-            }, 2000);
-            setObjectivesCompletionTimeout(timeoutId);
-          }
-        }
-      } catch (error) {
-        console.log('[Workflow] Could not check objectives status:', error);
-      } finally {
-        isPollingRef.current = false;
-      }
-    } else {
-      isPollingRef.current = false;
-    }
-  }, [workflowState?.currentStep, shareToken, objectivesCompletionTimeout, nextStep]);
-
-  // Handle workflow reset completion
-  const handleResetComplete = useCallback(() => {
-    toast({
-      title: "Analysis Reset Complete",
-      description: "Your workflow has been reset to the beginning. You can start fresh!",
-    });
-    
-    // Force re-initialization after reset
-    window.location.reload();
-  }, [toast]);
-
-  // Auto-advance workflow after objectives completion with proper cleanup
+  // Auto-advance workflow after objectives completion
   useEffect(() => {
     // Clear any existing timeout when component unmounts or step changes
     return () => {
@@ -237,40 +182,45 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         clearTimeout(objectivesCompletionTimeout);
         setObjectivesCompletionTimeout(null);
       }
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      isPollingRef.current = false;
     };
   }, [objectivesCompletionTimeout, workflowState?.currentStep]);
 
-  // Listen for objectives completion with proper interval management
+  // Listen for objectives completion and auto-advance after delay
   useEffect(() => {
-    // Clear existing interval first to prevent multiple intervals
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    isPollingRef.current = false;
+    const checkObjectivesCompletion = async () => {
+      if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout) {
+        try {
+          // Check if objectives chat conversation is in completed state
+          const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data.conversationState?.phase === 'completed') {
+              console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
+              const timeoutId = setTimeout(() => {
+                console.log('[Workflow] Auto-advancing to next step after objectives completion');
+                nextStep();
+                setObjectivesCompletionTimeout(null);
+              }, 2000);
+              setObjectivesCompletionTimeout(timeoutId);
+            }
+          }
+        } catch (error) {
+          console.log('[Workflow] Could not check objectives status:', error);
+        }
+      }
+    };
 
-    // Only start polling if on step 4 and no completion timeout exists
-    if (workflowState?.currentStep === 4 && !objectivesCompletionTimeout) {
-      console.log('[Workflow] Starting objectives completion polling for step 4');
-      // Initial check
+    // Check completion status every 5 seconds when on step 4 (reduced from 1 second for better performance)
+    let interval: NodeJS.Timeout | null = null;
+    if (workflowState?.currentStep === 4) {
       checkObjectivesCompletion();
-      // Set up polling with longer interval to reduce server load
-      intervalRef.current = setInterval(checkObjectivesCompletion, 10000); // Increased to 10 seconds
+      interval = setInterval(checkObjectivesCompletion, 5000);
     }
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      isPollingRef.current = false;
+      if (interval) clearInterval(interval);
     };
-  }, [workflowState?.currentStep, objectivesCompletionTimeout, checkObjectivesCompletion]);
+  }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
@@ -599,20 +549,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       <div className="bg-white border-t mt-12">
         <div className="max-w-6xl mx-auto py-6 px-4">
           <div className="flex items-center justify-between text-sm text-gray-500">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-green-600" />
-                <span>Progress automatically saved</span>
-              </div>
-              
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsResetDialogOpen(true)}
-                className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
-              >
-                Reset Analysis
-              </Button>
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-green-600" />
+              <span>Progress automatically saved</span>
             </div>
             
             <div className="flex items-center gap-4">
@@ -631,15 +570,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           </div>
         </div>
       </div>
-
-      {/* Reset Dialog */}
-      <WorkflowResetDialog
-        isOpen={isResetDialogOpen}
-        onClose={() => setIsResetDialogOpen(false)}
-        onResetComplete={handleResetComplete}
-        shareToken={shareToken || ''}
-        workflowData={workflowData}
-      />
     </div>
   );
 }

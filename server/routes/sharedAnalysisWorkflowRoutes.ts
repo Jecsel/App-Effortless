@@ -159,44 +159,19 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
 
 // Autosave step data
 router.patch('/:token/step/:stepNumber', async (req, res) => {
-  const { token, stepNumber } = req.params;
-  const step = parseInt(stepNumber);
-  const stepData = req.body;
-  
-  // Enhanced debug logging for steps 4 and 5
-  if (step === 4 || step === 5) {
-    SharedAnalysisLogger.info(`[STEP ${step} DEBUG] Autosave request received`, {
-      token: token,
-      step: step,
-      bodyKeys: Object.keys(stepData),
-      bodySize: JSON.stringify(stepData).length,
-      stepDataPreview: step === 4 ? 
-        { 
-          coreObjectives: Array.isArray(stepData?.coreObjectives) ? stepData.coreObjectives.length : 'not_array',
-          coreObjectivesType: typeof stepData?.coreObjectives
-        } :
-        {
-          keyTasks: Array.isArray(stepData?.keyTasks) ? stepData.keyTasks.length : 'not_array',
-          talentWorkHours: stepData?.talentWorkHours,
-          talentWorkTimezone: stepData?.talentWorkTimezone
-        }
-    });
-  }
-
   try {
-    if (isNaN(step) || step < 1 || step > 6) {
-      SharedAnalysisLogger.warn(`[STEP ${step} DEBUG] Invalid step number provided`, {
-        token, 
-        stepNumber, 
-        parsedStep: step 
-      });
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    const stepData = req.body;
+
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
       });
     }
 
-    // Enhanced validation logging for steps 4 and 5
+    // Validate step data based on step number
     let validationSchema;
     switch (step) {
       case 1:
@@ -210,90 +185,26 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         break;
       case 4:
         validationSchema = roleObjectivesSchema.partial();
-        SharedAnalysisLogger.info(`[STEP 4 DEBUG] Using roleObjectivesSchema validation`, {
-          token,
-          stepDataKeys: Object.keys(stepData),
-          coreObjectivesPresent: 'coreObjectives' in stepData,
-          coreObjectivesValue: stepData?.coreObjectives
-        });
-        break;
-      case 5:
-        // Create a custom schema for step 5 since it's not in the original schema
-        validationSchema = z.object({
-          keyTasks: z.array(z.object({
-            title: z.string(),
-            description: z.string(),
-            impactRating: z.number().min(1).max(10),
-            effortRating: z.number().min(1).max(10),
-            estimatedHours: z.number().optional(),
-            priority: z.enum(['high', 'medium', 'low']).optional()
-          })).optional(),
-          talentWorkHours: z.string().optional(),
-          talentWorkTimezone: z.string().optional()
-        }).partial();
-        SharedAnalysisLogger.info(`[STEP 5 DEBUG] Using custom keyTasks schema validation`, {
-          token,
-          stepDataKeys: Object.keys(stepData),
-          keyTasksPresent: 'keyTasks' in stepData,
-          keyTasksCount: Array.isArray(stepData?.keyTasks) ? stepData.keyTasks.length : 'not_array',
-          workHours: stepData?.talentWorkHours,
-          timezone: stepData?.talentWorkTimezone
-        });
         break;
       default:
-        SharedAnalysisLogger.warn(`[STEP ${step} DEBUG] Step validation not implemented`, {
-          token,
-          step
-        });
         return res.status(400).json({
           success: false,
           message: 'Step validation not implemented'
         });
     }
 
-    // Validate the data with detailed error logging
+    // Validate the data
     const validationResult = validationSchema.safeParse(stepData);
     if (!validationResult.success) {
-      SharedAnalysisLogger.error(`[STEP ${step} DEBUG] Validation failed`, null, {
-        token,
-        step,
-        errors: validationResult.error.errors,
-        receivedData: stepData,
-        errorDetails: validationResult.error.errors.map(err => ({
-          path: err.path,
-          message: err.message,
-          code: err.code,
-          received: err.received
-        }))
-      });
-      
       return res.status(400).json({
         success: false,
         message: 'Validation failed',
-        errors: validationResult.error.errors,
-        step: step,
-        receivedKeys: Object.keys(stepData)
-      });
-    }
-
-    if (step === 4 || step === 5) {
-      SharedAnalysisLogger.info(`[STEP ${step} DEBUG] Validation passed, proceeding to autosave`, {
-        token,
-        step,
-        validatedDataKeys: Object.keys(validationResult.data)
+        errors: validationResult.error.errors
       });
     }
 
     // Autosave the data
     await WorkflowStepManager.autosaveStepData(token, step, stepData);
-
-    if (step === 4 || step === 5) {
-      SharedAnalysisLogger.info(`[STEP ${step} DEBUG] Autosave completed successfully`, {
-        token,
-        step,
-        savedFieldCount: Object.keys(stepData).length
-      });
-    }
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
 
@@ -303,19 +214,14 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     });
 
   } catch (error) {
-    SharedAnalysisLogger.error(`[STEP ${step} DEBUG] Failed to autosave step data`, error, { 
+    SharedAnalysisLogger.error('Failed to autosave step data', error, { 
       token: req.params.token,
-      step: parseInt(req.params.stepNumber),
-      stepData: stepData,
-      errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      errorStack: error instanceof Error ? error.stack : undefined
+      step: parseInt(req.params.stepNumber) 
     });
     
     res.status(500).json({
       success: false,
-      message: 'Failed to save step data',
-      step: step,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      message: 'Failed to save step data'
     });
   }
 });

@@ -1,9 +1,5 @@
 // Context-aware AI chat service for objectives refinement
 import Anthropic from '@anthropic-ai/sdk';
-import { eq } from 'drizzle-orm';
-import { db } from '../db.js';
-import { sharedAnalysisWorkflowSubmissions, transcripts, analysisShareLinks } from '../../shared/schema.js';
-import { AIWorkflowAnalyzer } from './aiWorkflowAnalyzer.js';
 
 interface ChatContext {
   transcript?: string;
@@ -635,39 +631,17 @@ What's not quite right about it?`;
         break;
 
       case 'start_review':
-        // Generate objectives if they don't exist, then initialize the structured review process
-        let generatedObjectives = safeCurrentObjectives;
-        
-        if (safeCurrentObjectives.length === 0) {
-          console.log('🎯 No objectives found, generating new ones...');
-          try {
-            // Generate objectives using AI analysis
-            generatedObjectives = await generateObjectivesForUser(context, shareToken);
-            console.log(`🎯 Generated ${generatedObjectives.length} objectives successfully`);
-            
-            // Set updatedObjectives to save them to the database immediately
-            updatedObjectives = generatedObjectives;
-            
-            // Update safeCurrentObjectives for the rest of the flow
-            safeCurrentObjectives = generatedObjectives;
-          } catch (error) {
-            console.error('❌ Failed to generate objectives:', error);
-            message = `I had trouble generating your objectives. Let me try a different approach - can you tell me what your main work responsibilities should be?`;
-            break;
-          }
-        }
-        
-        // Initialize the structured review process with generated/existing objectives
+        // Initialize the structured review process
         newConversationState.currentObjectiveIndex = 0;
         newConversationState.phase = 'reviewing';
         newConversationState.objectiveStatus = { 0: 'in_progress', 1: 'not_started', 2: 'not_started' };
         newConversationState.refinementHistory = { 0: [], 1: [], 2: [] };
         
-        const firstObjective = generatedObjectives[0];
+        const firstObjective = safeCurrentObjectives[0];
         const firstObjectiveText = typeof firstObjective === 'string' ? firstObjective : 
                                  firstObjective?.objective || firstObjective?.text || '';
         
-        message = `Perfect! I've prepared 3 objectives for your role. Let's review your first objective: "${firstObjectiveText}"
+        message = `Perfect! Let's now review your first objective: "${firstObjectiveText}"
 
 Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?`;
 
@@ -747,113 +721,5 @@ function getObjectiveText(objective: any): string {
   if (objective.objective) return objective.objective;
   if (objective.text) return objective.text;
   return '';
-}
-
-// Helper function to generate objectives for a user using AI analysis
-async function generateObjectivesForUser(context: ChatContext, shareToken: string): Promise<any[]> {
-  console.log('🎯 Starting objective generation for user...');
-  
-  try {
-    // Get meeting and transcript data for AI analysis
-    const shareLink = await db
-      .select()
-      .from(analysisShareLinks)
-      .where(eq(analysisShareLinks.shareToken, shareToken))
-      .limit(1);
-
-    if (shareLink.length === 0) {
-      throw new Error('Share link not found');
-    }
-
-    const transcript = await db
-      .select()
-      .from(transcripts)
-      .where(eq(transcripts.meetingId, shareLink[0].meetingId))
-      .limit(1);
-
-    if (transcript.length === 0) {
-      throw new Error('Transcript not found');
-    }
-
-    // Build AI analysis context
-    const aiContext = {
-      meetingId: shareLink[0].meetingId,
-      meetingTranscript: transcript[0].rawText || '',
-      participantEmails: context.submissionData.talentEmail ? [context.submissionData.talentEmail] : [],
-      meetingDuration: 60, // Default duration
-      confidenceThreshold: 0.7
-    };
-
-    // Prepare all previous data for comprehensive analysis
-    const allPreviousData = {
-      personalProfile: {
-        fullName: context.submissionData.talentName,
-        email: context.submissionData.talentEmail,
-        mobile: context.submissionData.talentPhone,
-        passions: context.submissionData.passions,
-        personality: context.submissionData.personality,
-        techComfortLevel: context.submissionData.techComfortLevel,
-        freeTimeActivities: context.submissionData.freeTimeActivities,
-        currentReading: context.submissionData.currentReading
-      },
-      businessCore: {
-        website: context.submissionData.website,
-        industryType: context.submissionData.industryType,
-        businessDescription: context.submissionData.businessDescription,
-        primaryClientTypes: context.submissionData.primaryClientTypes,
-        coreCompanyValues: context.submissionData.coreCompanyValues,
-        businessRunningLength: context.submissionData.businessRunningLength,
-        currentSoftwareTools: context.submissionData.currentSoftwareTools
-      },
-      operationalInsights: {
-        currentChallenges: context.submissionData.currentChallenges,
-        goals12Months: context.submissionData.goals12Months
-      }
-    };
-
-    console.log('🎯 Calling AI analysis service...');
-
-    // Generate objectives using AI
-    const analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(aiContext, allPreviousData);
-
-    if (!analysisResult?.data?.coreObjectives || analysisResult.data.coreObjectives.length === 0) {
-      throw new Error('AI analysis did not generate objectives');
-    }
-
-    console.log(`🎯 AI generated ${analysisResult.data.coreObjectives.length} objectives with confidence ${analysisResult.overallConfidence}`);
-
-    return analysisResult.data.coreObjectives;
-
-  } catch (error) {
-    console.error('❌ Failed to generate objectives:', error);
-    
-    // Fallback: Generate basic objectives based on available context
-    const fallbackObjectives = [
-      {
-        objective: `Support ${context.submissionData.talentName || 'the team'} with their primary responsibilities and day-to-day tasks`,
-        metric: 'Complete assigned tasks efficiently and maintain clear communication',
-        timebound: 'Ongoing daily execution',
-        priority: 'high',
-        category: 'operational'
-      },
-      {
-        objective: `Help address current business challenges${context.submissionData.industryType ? ` in the ${context.submissionData.industryType} industry` : ''}`,
-        metric: 'Contribute to problem-solving and process improvements',
-        timebound: 'Monthly review and adjustment',
-        priority: 'medium', 
-        category: 'strategic'
-      },
-      {
-        objective: 'Develop skills and capabilities to grow in the role',
-        metric: 'Complete learning objectives and seek feedback regularly',
-        timebound: 'Quarterly skill development goals',
-        priority: 'medium',
-        category: 'development'
-      }
-    ];
-
-    console.log('🎯 Using fallback objectives due to AI generation failure');
-    return fallbackObjectives;
-  }
 }
 

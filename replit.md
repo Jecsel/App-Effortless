@@ -11,14 +11,7 @@ This AI-powered business intelligence platform, built with React, Express, and T
 **Role objectives display**: Hide timeline information from objective cards
 **AI Prompt Style**: Conversational, friendly, and direct - avoid formal/academic language in favor of approachable, relatable communication
 
-## Recent Changes
-
-## 2025-08-13: Comprehensive Workflow Reset System
-- **NEW FEATURE: Workflow Reset** - Added complete analysis reset capability that returns workflow to original state
-- **Security**: Reset requires confirmation code and provides data export option before clearing
-- **Scope**: Clears all 6 steps of analysis data, field versions, and AI suggestions while preserving meeting/transcript data
-- **UI Integration**: Added reset button in workflow footer with confirmation dialog and backup functionality
-- **API Enhancement**: New `/api/workflow-reset` endpoints for safe data clearing and reset preview (Updated: 2025-08-13)
+## Recent Changes (Updated: 2025-08-13)
 
 ### ✅ KEY TASKS DELEGATION READINESS SYSTEM: Impact/Effort Rating Implementation
 - **DELEGATION SCORE CALCULATION**: Replaced priority system with impact (1-10) and effort (1-10) ratings with auto-calculated delegation score (impact - effort)

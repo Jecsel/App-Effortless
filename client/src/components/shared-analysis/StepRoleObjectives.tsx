@@ -15,7 +15,6 @@ import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { ObjectivesChatSidebar, ObjectivesChatToggle } from '@/components/chat/ObjectivesChatSidebar';
 import { cn } from '@/lib/utils';
-import { Step4Logger } from '@/utils/debugLogger';
 
 interface StepRoleObjectivesProps {
   shareToken: string;
@@ -48,23 +47,7 @@ export function StepRoleObjectives({
   aiSuggestions,
   workflowContext
 }: StepRoleObjectivesProps) {
-  Step4Logger.log('COMPONENT_INIT', {
-    shareToken,
-    meetingId,
-    hasInitialData: !!initialData,
-    initialObjectivesCount: initialData?.coreObjectives?.length || 0,
-    hasWorkflowContext: !!workflowContext,
-    isLoading
-  });
-
-  const [coreObjectives, setCoreObjectives] = useState<any[]>(() => {
-    const objectives = initialData?.coreObjectives || [];
-    Step4Logger.log('INITIAL_STATE_SET', {
-      objectivesCount: objectives.length,
-      objectives: objectives.slice(0, 3) // Log first 3 for debugging
-    });
-    return objectives;
-  });
+  const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
   
   // AI Chat Sidebar state
   const [isChatOpen, setIsChatOpen] = useState(true);
@@ -84,48 +67,21 @@ export function StepRoleObjectives({
       coreObjectives,
     };
     
-    Step4Logger.log('AUTO_SAVE_TRIGGERED', {
-      objectivesCount: coreObjectives.length,
-      formData,
-      trigger: 'coreObjectives_change'
-    });
-    
     const validData = roleObjectivesSchema.partial().safeParse(formData);
-    Step4Logger.logValidation(formData, validData);
-    
     if (validData.success) {
-      Step4Logger.log('AUTO_SAVE_SUCCESS', {
-        validatedData: validData.data
-      });
       onDataChange(validData.data);
-    } else {
-      Step4Logger.log('AUTO_SAVE_VALIDATION_FAILED', {
-        formData,
-        errors: validData.error?.errors
-      }, validData.error);
     }
   }, [coreObjectives, onDataChange]);
 
   // Apply AI suggestions when available
   useEffect(() => {
     if (aiSuggestions) {
-      Step4Logger.log('AI_SUGGESTIONS_RECEIVED', {
-        hasCoreObjectives: !!aiSuggestions.coreObjectives,
-        objectivesCount: aiSuggestions.coreObjectives?.length || 0,
-        suggestionsKeys: Object.keys(aiSuggestions)
-      });
-
       if (aiSuggestions.coreObjectives) {
-        const previousObjectives = coreObjectives;
         setCoreObjectives(aiSuggestions.coreObjectives);
-        Step4Logger.logStateChange(
-          { coreObjectives: previousObjectives },
-          { coreObjectives: aiSuggestions.coreObjectives },
-          'AI_SUGGESTIONS_APPLIED'
-        );
       }
+
     }
-  }, [aiSuggestions, coreObjectives]);
+  }, [aiSuggestions]);
 
   // Handle enhanced metadata from new service
   const [enhancedObjectives, setEnhancedObjectives] = useState<any[]>([]);
@@ -136,43 +92,16 @@ export function StepRoleObjectives({
     // First check if metadata is passed through step data
     const checkStepDataForEnhanced = async () => {
       try {
-        Step4Logger.logApiCall('GET', `/api/shared-workflow/${shareToken}/step/4/data`, null);
-        
         const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
-        
-        Step4Logger.logApiCall('GET', `/api/shared-workflow/${shareToken}/step/4/data`, null, {
-          status: response.status,
-          statusText: response.statusText,
-          ok: response.ok
-        });
-
         if (response.ok) {
           const stepData = await response.json();
-          Step4Logger.log('ENHANCED_STEP_DATA_FETCHED', {
-            hasMetadata: !!stepData.metadata,
-            hasEnhancedObjectives: !!stepData.metadata?.enhancedObjectives,
-            hasRawObjectives: !!stepData.metadata?.rawObjectives,
-            metadataKeys: stepData.metadata ? Object.keys(stepData.metadata) : []
-          });
-
           if (stepData.metadata?.enhancedObjectives || stepData.metadata?.rawObjectives) {
-            const objectives = stepData.metadata.enhancedObjectives || stepData.metadata.rawObjectives;
-            setEnhancedObjectives(objectives);
+            setEnhancedObjectives(stepData.metadata.enhancedObjectives || stepData.metadata.rawObjectives);
             setAnalysisMetadata(stepData.metadata);
-            
-            Step4Logger.log('ENHANCED_OBJECTIVES_SET', {
-              objectivesCount: objectives.length,
-              metadataKeys: Object.keys(stepData.metadata)
-            });
           }
-        } else {
-          Step4Logger.log('ENHANCED_STEP_DATA_FETCH_FAILED', {
-            status: response.status,
-            statusText: response.statusText
-          });
         }
       } catch (error) {
-        Step4Logger.log('ENHANCED_STEP_DATA_ERROR', null, error);
+        console.log('Could not fetch enhanced step data:', error);
       }
     };
 
