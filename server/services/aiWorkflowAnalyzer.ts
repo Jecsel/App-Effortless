@@ -1325,11 +1325,11 @@ Transcript: ${transcript}`
 
       const responseText = response.content[0].type === 'text' ? response.content[0].text : '';
       
-      // Log the raw response for debugging
-      SharedAnalysisLogger.debug('AI response received', {
-        responseLength: responseText.length,
-        responsePreview: responseText.substring(0, 500),
-        hasJSON: responseText.includes('{')
+      // Use console.error to ensure it shows up in logs
+      console.error('[AI TASK EXTRACTION] Raw AI Response:', {
+        length: responseText.length,
+        first1000: responseText.substring(0, 1000),
+        last500: responseText.substring(Math.max(0, responseText.length - 500))
       });
       
       // More robust JSON extraction - handle various formats
@@ -1349,9 +1349,17 @@ Transcript: ${transcript}`
       try {
         parsed = JSON.parse(cleanedText);
       } catch (parseError) {
-        SharedAnalysisLogger.error('JSON parsing failed, attempting to fix common issues', {
+        // Log the full response for debugging
+        SharedAnalysisLogger.error('JSON parsing failed, full response:', {
           error: parseError instanceof Error ? parseError.message : String(parseError),
-          responsePreview: cleanedText.substring(0, 200)
+          responseLength: cleanedText.length,
+          first500Chars: cleanedText.substring(0, 500),
+          last500Chars: cleanedText.substring(Math.max(0, cleanedText.length - 500)),
+          hasOpenBrace: cleanedText.includes('{'),
+          hasCloseBrace: cleanedText.includes('}'),
+          positionOfError: 1602,
+          charAtError: cleanedText.charAt(1602),
+          contextAroundError: cleanedText.substring(1590, 1620)
         });
         
         // Try to fix common JSON issues
@@ -1359,8 +1367,26 @@ Transcript: ${transcript}`
           .replace(/,\s*}/g, '}') // Remove trailing commas
           .replace(/,\s*]/g, ']') // Remove trailing commas in arrays
           .replace(/'/g, '"'); // Replace single quotes with double quotes
-        
-        parsed = JSON.parse(cleanedText);
+          
+        // Try again after fixes
+        try {
+          parsed = JSON.parse(cleanedText);
+        } catch (secondError) {
+          // If still failing, try to extract just the JSON object
+          const jsonStartIndex = cleanedText.indexOf('{');
+          const jsonEndIndex = cleanedText.lastIndexOf('}');
+          
+          if (jsonStartIndex !== -1 && jsonEndIndex !== -1 && jsonEndIndex > jsonStartIndex) {
+            const jsonOnly = cleanedText.substring(jsonStartIndex, jsonEndIndex + 1);
+            SharedAnalysisLogger.error('Attempting to extract JSON portion only', {
+              extractedLength: jsonOnly.length,
+              extractedPreview: jsonOnly.substring(0, 200)
+            });
+            parsed = JSON.parse(jsonOnly);
+          } else {
+            throw secondError;
+          }
+        }
       }
       
       // Validate and clean the response
