@@ -341,11 +341,11 @@ function buildStructuredConversationPrompt(
     'reviewing': `
 You're working with ${context.submissionData.talentName || 'them'} on objective ${currentIndex + 1} of 3.
 
-Current objective: "**${objectiveText}**"
+Current objective: "${objectiveText}"
 
 Your job: Present this objective clearly and ask specifically about the responsibilities. Be friendly and probe for improvements.
 
-Talk like: "Let's review objective ${currentIndex + 1}: **${objectiveText}**
+Talk like: "Let's review objective ${currentIndex + 1}: '${objectiveText}'
 
 Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?"
 
@@ -354,7 +354,7 @@ Based on their context, suggest specific improvements to make it more relevant, 
 Always provide quick action buttons to either approve this objective or refine it further.
     `,
     'refining': `
-You're helping refine objective ${currentIndex + 1}: "**${objectiveText}**"
+You're helping refine objective ${currentIndex + 1}: "${objectiveText}"
 
 They want to improve it. Probe deeper and provide specific improvement suggestions based on their context.
 
@@ -374,7 +374,7 @@ You've been working on objective ${currentIndex + 1} and need final confirmation
 
 Show them the current version clearly and get their approval to proceed.
 
-Talk like: "Here's your updated objective ${currentIndex + 1}: **${objectiveText}**
+Talk like: "Here's your updated objective ${currentIndex + 1}: '${objectiveText}'
 
 This captures what you want to achieve? I want to make sure you're completely happy with it before we move to the next one."
 
@@ -402,7 +402,7 @@ If this is the initial "Ready to start?" response, respond with:
 "Ready to start?"
 
 If they confirm they're ready (they say yes/ready/etc), respond with:
-"Perfect! Let's now review your first objective: **${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[No objective found]'}**
+"Perfect! Let's now review your first objective: '${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[No objective found]'}'
 
 Are you happy with the responsibilities listed?"
 
@@ -548,12 +548,9 @@ export async function handleQuickAction({
   submission: any;
 }) {
   try {
-    // Safety check: ensure currentObjectives is always an array
-    const safeCurrentObjectives = Array.isArray(currentObjectives) ? currentObjectives : [];
-    
     const { type, payload } = action;
     let newConversationState = { ...conversationState };
-    let updatedObjectives = [...safeCurrentObjectives];
+    let updatedObjectives = [...currentObjectives];
     let message = '';
     let quickActions: QuickAction[] = [];
 
@@ -569,7 +566,7 @@ export async function handleQuickAction({
           newConversationState.phase = 'reviewing';
           newConversationState.objectiveStatus[currentIndex + 1] = 'in_progress';
           
-          const nextObjective = safeCurrentObjectives[currentIndex + 1];
+          const nextObjective = currentObjectives[currentIndex + 1];
           const nextObjectiveText = typeof nextObjective === 'string' ? nextObjective : 
                                    nextObjective?.objective || nextObjective?.text || '';
           
@@ -588,16 +585,16 @@ How does this one sound? Does it capture what you want to achieve in this area?`
           newConversationState.phase = 'completed';
           message = `Excellent! You've successfully reviewed and approved all 3 objectives:
 
-1. ${getObjectiveText(safeCurrentObjectives[0])}
-2. ${getObjectiveText(safeCurrentObjectives[1])}
-3. ${getObjectiveText(safeCurrentObjectives[2])}
+1. ${getObjectiveText(currentObjectives[0])}
+2. ${getObjectiveText(currentObjectives[1])}
+3. ${getObjectiveText(currentObjectives[2])}
 
 Your objectives have been updated with all the improvements we discussed. You're ready to continue!
 
 Click 'Continue to Summary' to move forward.`;
 
           // Set updatedObjectives to save the approved objectives
-          updatedObjectives = [...safeCurrentObjectives];
+          updatedObjectives = [...currentObjectives];
           
           quickActions = [
             { type: 'complete_flow', label: 'Continue to Summary →', payload: {} }
@@ -611,7 +608,7 @@ Click 'Continue to Summary' to move forward.`;
         const refiningIndex = conversationState.currentObjectiveIndex;
         newConversationState.objectiveStatus[refiningIndex] = 'in_progress';
         
-        const currentObj = safeCurrentObjectives[refiningIndex];
+        const currentObj = currentObjectives[refiningIndex];
         const objText = typeof currentObj === 'string' ? currentObj : 
                        currentObj?.objective || currentObj?.text || '';
         
@@ -637,7 +634,7 @@ What's not quite right about it?`;
         newConversationState.objectiveStatus = { 0: 'in_progress', 1: 'not_started', 2: 'not_started' };
         newConversationState.refinementHistory = { 0: [], 1: [], 2: [] };
         
-        const firstObjective = safeCurrentObjectives[0];
+        const firstObjective = currentObjectives[0];
         const firstObjectiveText = typeof firstObjective === 'string' ? firstObjective : 
                                  firstObjective?.objective || firstObjective?.text || '';
         
@@ -660,7 +657,7 @@ Are you happy with the responsibilities listed? Does this capture what you need 
           newConversationState.currentObjectiveIndex = completedIndex + 1;
           newConversationState.phase = 'reviewing';
           
-          const nextObj = safeCurrentObjectives[completedIndex + 1];
+          const nextObj = currentObjectives[completedIndex + 1];
           const nextText = typeof nextObj === 'string' ? nextObj : 
                           nextObj?.objective || nextObj?.text || '';
           
@@ -683,15 +680,15 @@ Ready to review this one?`;
         // User is ready to continue to summary - save the approved objectives
         message = `Excellent! Your 3 approved objectives have been saved:
 
-1. ${getObjectiveText(safeCurrentObjectives[0])}
-2. ${getObjectiveText(safeCurrentObjectives[1])}
-3. ${getObjectiveText(safeCurrentObjectives[2])}
+1. ${getObjectiveText(currentObjectives[0])}
+2. ${getObjectiveText(currentObjectives[1])}
+3. ${getObjectiveText(currentObjectives[2])}
 
 Continue to the summary page to complete your analysis.`;
         
         newConversationState.phase = 'completed';
         // Set updatedObjectives to trigger database save
-        updatedObjectives = [...safeCurrentObjectives];
+        updatedObjectives = [...currentObjectives];
         break;
 
       default:

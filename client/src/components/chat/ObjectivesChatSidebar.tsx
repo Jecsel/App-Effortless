@@ -474,7 +474,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
   return (
     <div className={cn(
-      "fixed top-5 right-0 h-[calc(100vh-40px)] bg-white border-l shadow-xl transition-all duration-300 z-50 flex flex-col",
+      "fixed top-2.5 right-0 h-[calc(100vh-10px)] bg-white border-l shadow-xl transition-all duration-300 z-50 flex flex-col",
       isOpen ? "w-96 lg:w-[420px]" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
@@ -817,7 +817,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       </div>
 
       {/* Input */}
-      <div className="p-4 pb-6 border-t bg-gradient-to-r from-gray-50 to-blue-50 border-t-2 border-blue-200 flex-shrink-0">
+      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50 border-t-2 border-blue-200 flex-shrink-0">
         <div className="space-y-3">
           <div className="flex gap-3 items-end">
             <textarea

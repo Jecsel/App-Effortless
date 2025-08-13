@@ -48,6 +48,16 @@ export function StepRoleObjectives({
   workflowContext
 }: StepRoleObjectivesProps) {
   const [coreObjectives, setCoreObjectives] = useState<any[]>(initialData?.coreObjectives || []);
+  const [keyTasks, setKeyTasks] = useState<Array<{
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    estimatedHours?: number;
+  }>>(initialData?.keyTasks || []);
+  const [talentWorkHours, setTalentWorkHours] = useState<string>(initialData?.talentWorkHours || '');
+  const [talentWorkTimezone, setTalentWorkTimezone] = useState<string>(
+    initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+  );
   
   // AI Chat Sidebar state
   const [isChatOpen, setIsChatOpen] = useState(true);
@@ -58,6 +68,7 @@ export function StepRoleObjectives({
     resolver: zodResolver(roleObjectivesSchema),
     defaultValues: {
       coreObjectives: initialData?.coreObjectives || [],
+      keyTasks: initialData?.keyTasks || [],
     },
   });
 
@@ -65,13 +76,16 @@ export function StepRoleObjectives({
   useEffect(() => {
     const formData = {
       coreObjectives,
+      keyTasks,
+      talentWorkHours,
+      talentWorkTimezone,
     };
     
     const validData = roleObjectivesSchema.partial().safeParse(formData);
     if (validData.success) {
       onDataChange(validData.data);
     }
-  }, [coreObjectives, onDataChange]);
+  }, [coreObjectives, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Apply AI suggestions when available
   useEffect(() => {
@@ -79,7 +93,9 @@ export function StepRoleObjectives({
       if (aiSuggestions.coreObjectives) {
         setCoreObjectives(aiSuggestions.coreObjectives);
       }
-
+      if (aiSuggestions.keyTasks) {
+        setKeyTasks(aiSuggestions.keyTasks);
+      }
     }
   }, [aiSuggestions]);
 
@@ -168,6 +184,9 @@ export function StepRoleObjectives({
         if (analysis.coreObjectives?.length) {
           setCoreObjectives(analysis.coreObjectives);
         }
+        if (analysis.keyTasks?.length) {
+          setKeyTasks(analysis.keyTasks);
+        }
       } else if (stepDataResponse.success && stepDataResponse.stepData?.coreObjectives?.length > 0) {
         // Use regular objectives if no enhanced ones available
         const analysis = {
@@ -181,6 +200,9 @@ export function StepRoleObjectives({
         
         if (analysis.coreObjectives?.length) {
           setCoreObjectives(analysis.coreObjectives);
+        }
+        if (analysis.keyTasks?.length) {
+          setKeyTasks(analysis.keyTasks);
         }
       } else {
         // No objectives found - this will trigger AI analysis on the backend
@@ -207,7 +229,26 @@ export function StepRoleObjectives({
     setCoreObjectives(coreObjectives.filter((_, i) => i !== index));
   };
 
+  const addTask = (task: {
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    estimatedHours?: number;
+  }) => {
+    if (task.title.trim() && task.description.trim()) {
+      setKeyTasks([...keyTasks, task]);
+    }
+  };
 
+  const removeTask = (index: number) => {
+    setKeyTasks(keyTasks.filter((_, i) => i !== index));
+  };
+
+  const updateTask = (index: number, updatedTask: any) => {
+    const newTasks = [...keyTasks];
+    newTasks[index] = { ...newTasks[index], ...updatedTask };
+    setKeyTasks(newTasks);
+  };
 
   // Handle objective updates from AI chat
   const handleChatObjectiveUpdate = (updatedObjectives: any[]) => {
@@ -223,6 +264,9 @@ export function StepRoleObjectives({
   const onSubmit = () => {
     const completeData = {
       coreObjectives,
+      keyTasks,
+      talentWorkHours,
+      talentWorkTimezone,
     };
     onDataChange(completeData);
     onNext();
@@ -230,7 +274,14 @@ export function StepRoleObjectives({
 
   const isFormValid = coreObjectives.length > 0;
 
-
+  const getPriorityColor = (priority: string) => {
+    switch (priority) {
+      case 'high': return 'bg-red-100 text-red-800 border-red-200';
+      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'low': return 'bg-green-100 text-green-800 border-green-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
 
   // Key Priority display component (new structured format)
   const KeyPriorityCard = ({ objective, index }: { objective: any; index: number }) => {
@@ -496,6 +547,253 @@ export function StepRoleObjectives({
         </CardContent>
       </Card>
 
+      {/* Key Tasks */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <CheckSquare className="w-5 h-5" />
+              Key Tasks & Responsibilities
+            </CardTitle>
+            <AIFieldIndicator 
+              hasAnalysis={keyTasks.length > 0}
+              confidence={85}
+              summary='AI-generated from role analysis'
+              analysisType="roleObjectives"
+            />
+          </div>
+          <CardDescription>
+            Break down your objectives into specific, actionable tasks
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            {/* Add New Task Form */}
+            <div className="border rounded-lg p-4 bg-gray-50">
+              <h4 className="font-medium mb-3">Add New Task</h4>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <Input 
+                    id={`task-title-${Date.now()}`}
+                    placeholder="Task title (e.g., Implement CRM system)"
+                  />
+                  <div className="flex gap-2">
+                    <Select defaultValue="medium">
+                      <SelectTrigger className="w-32">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="high">High Priority</SelectItem>
+                        <SelectItem value="medium">Medium Priority</SelectItem>
+                        <SelectItem value="low">Low Priority</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Input 
+                      id={`task-hours-${Date.now()}`}
+                      type="number"
+                      placeholder="Hours"
+                      className="w-20"
+                      min="1"
+                    />
+                  </div>
+                </div>
+                <Textarea 
+                  id={`task-description-${Date.now()}`}
+                  placeholder="Describe the task in detail..."
+                  className="min-h-[80px]"
+                />
+                <Button 
+                  type="button"
+                  size="sm"
+                  onClick={(e) => {
+                    const form = e.currentTarget.closest('.border');
+                    const titleInput = form?.querySelector('input[placeholder*="Task title"]') as HTMLInputElement;
+                    const descriptionInput = form?.querySelector('textarea') as HTMLTextAreaElement;
+                    const hoursInput = form?.querySelector('input[type="number"]') as HTMLInputElement;
+                    
+                    const title = titleInput?.value;
+                    const description = descriptionInput?.value;
+                    const hours = parseInt(hoursInput?.value || '0');
+                    
+                    if (title && description) {
+                      addTask({
+                        title,
+                        description,
+                        priority: 'medium' as const,
+                        estimatedHours: hours || undefined
+                      });
+                      
+                      // Clear form
+                      if (titleInput) titleInput.value = '';
+                      if (descriptionInput) descriptionInput.value = '';
+                      if (hoursInput) hoursInput.value = '';
+                    }
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Task
+                </Button>
+              </div>
+            </div>
+
+            {/* Task List */}
+            <div className="space-y-4">
+              {keyTasks.map((task, index) => (
+                <div key={index} className="border rounded-lg p-4 bg-white">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h4 className="font-medium">{task.title}</h4>
+                        <Badge className={getPriorityColor(task.priority)}>
+                          {task.priority} priority
+                        </Badge>
+                        {task.estimatedHours && (
+                          <Badge variant="outline" className="flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {task.estimatedHours}h
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-gray-600">{task.description}</p>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-gray-600 ml-2" 
+                      onClick={() => removeTask(index)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {keyTasks.length === 0 && (
+              <div className="text-center py-8 text-gray-500">
+                <CheckSquare className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                <p className="text-sm">No tasks added yet. Add tasks to break down your objectives.</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Talent's Work Hours */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                Talent's Work Hours
+              </CardTitle>
+              <CardDescription>
+                Specify the required work hours and timezone for this role
+              </CardDescription>
+            </div>
+            <AIFieldIndicator 
+              hasAnalysis={!!talentWorkHours}
+              confidence={talentWorkHours ? 80 : 0}
+              summary={talentWorkHours ? 'AI-extracted from conversation' : undefined}
+              analysisType="operational"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Work Hours Input */}
+            <div className="space-y-2">
+              <label htmlFor="work-hours" className="text-sm font-medium text-gray-700">
+                Work Hours
+              </label>
+              <Input
+                id="work-hours"
+                placeholder="e.g., 9 AM - 5 PM or 40 hours/week"
+                value={talentWorkHours}
+                onChange={(e) => setTalentWorkHours(e.target.value)}
+                className={talentWorkHours && talentWorkHours.includes('AI') ? 'italic text-gray-500' : ''}
+              />
+              <p className="text-xs text-gray-500">
+                Enter the expected work schedule or total hours
+              </p>
+            </div>
+
+            {/* Timezone Selector */}
+            <div className="space-y-2">
+              <label htmlFor="timezone" className="text-sm font-medium text-gray-700 flex items-center gap-2">
+                <Globe className="w-4 h-4" />
+                Timezone
+              </label>
+              <Select value={talentWorkTimezone} onValueChange={setTalentWorkTimezone}>
+                <SelectTrigger id="timezone">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="America/New_York">Eastern Time (ET)</SelectItem>
+                  <SelectItem value="America/Chicago">Central Time (CT)</SelectItem>
+                  <SelectItem value="America/Denver">Mountain Time (MT)</SelectItem>
+                  <SelectItem value="America/Los_Angeles">Pacific Time (PT)</SelectItem>
+                  <SelectItem value="America/Phoenix">Arizona Time</SelectItem>
+                  <SelectItem value="Europe/London">London (GMT/BST)</SelectItem>
+                  <SelectItem value="Europe/Paris">Paris (CET/CEST)</SelectItem>
+                  <SelectItem value="Europe/Berlin">Berlin (CET/CEST)</SelectItem>
+                  <SelectItem value="Asia/Dubai">Dubai (GST)</SelectItem>
+                  <SelectItem value="Asia/Kolkata">India (IST)</SelectItem>
+                  <SelectItem value="Asia/Shanghai">China (CST)</SelectItem>
+                  <SelectItem value="Asia/Tokyo">Japan (JST)</SelectItem>
+                  <SelectItem value="Australia/Sydney">Sydney (AEDT/AEST)</SelectItem>
+                  <SelectItem value="Australia/Melbourne">Melbourne (AEDT/AEST)</SelectItem>
+                  <SelectItem value="Australia/Perth">Perth (AWST)</SelectItem>
+                  <SelectItem value="Pacific/Auckland">New Zealand (NZDT/NZST)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">
+                Timezone for the work hours specified
+              </p>
+            </div>
+          </div>
+
+          {/* AI Pre-fill Notice */}
+          {talentWorkHours && talentWorkHours.includes('AI') && (
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-2 text-sm">
+                <Sparkles className="w-4 h-4 text-blue-600" />
+                <span className="font-medium text-blue-800">
+                  AI Pre-filled
+                </span>
+              </div>
+              <p className="text-xs text-blue-700 mt-1">
+                These work hours were extracted from the conversation. Please verify and adjust if needed.
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Summary */}
+      {(coreObjectives.length > 0 || keyTasks.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Role Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+              <div className="p-4 bg-blue-50 rounded-lg">
+                <div className="text-2xl font-bold text-blue-600">{coreObjectives.length}</div>
+                <div className="text-sm text-gray-600">Core Objectives</div>
+              </div>
+              <div className="p-4 bg-green-50 rounded-lg">
+                <div className="text-2xl font-bold text-green-600">{keyTasks.length}</div>
+                <div className="text-sm text-gray-600">Key Tasks</div>
+              </div>
+              <div className="p-4 bg-purple-50 rounded-lg">
+                <div className="text-2xl font-bold text-purple-600">
+                  {keyTasks.reduce((sum, task) => sum + (task.estimatedHours || 0), 0)}h
+                </div>
+                <div className="text-sm text-gray-600">Total Estimated Hours</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Navigation */}
       <div className="flex justify-between pt-6 border-t">
