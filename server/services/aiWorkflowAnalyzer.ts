@@ -15,7 +15,8 @@ import {
   PersonalProfile,
   BusinessCore,
   OperationalInsights,
-  RoleObjectives 
+  RoleObjectives,
+  KeyTasks
 } from '../../shared/types/sharedAnalysisWorkflow';
 import { EnhancedRoleObjectivesService } from './enhancedRoleObjectivesService';
 import { ImprovedObjectivesService } from './improvedObjectivesService';
