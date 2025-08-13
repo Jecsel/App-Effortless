@@ -474,7 +474,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
   return (
     <div className={cn(
-      "fixed top-0 right-0 h-full bg-white border-l shadow-xl transition-all duration-300 z-50",
+      "fixed top-0 right-0 h-full bg-white border-l shadow-xl transition-all duration-300 z-50 flex flex-col",
       isOpen ? "w-96 lg:w-[420px]" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
@@ -540,7 +540,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       </div>
 
       {/* Context Summary */}
-      <div className="p-4 bg-gradient-to-r from-gray-50 to-blue-50 border-b">
+      <div className="p-4 bg-gradient-to-r from-gray-50 to-blue-50 border-b flex-shrink-0">
         <div className="flex items-center gap-2 mb-3">
           <div className="p-1 bg-blue-100 rounded">
             <Sparkles className="w-3 h-3 text-blue-600" />
@@ -580,8 +580,9 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       </div>
 
       {/* Messages - Enhanced Conversation Box */}
-      <ScrollArea className="flex-1 h-[calc(100vh-220px)] bg-gradient-to-b from-gray-50/30 to-blue-50/30">
-        <div className="p-4 space-y-6">
+      <div className="flex-1 min-h-0 bg-gradient-to-b from-gray-50/30 to-blue-50/30">
+        <ScrollArea className="h-full">
+          <div className="p-4 space-y-6">
           {messages.map((message) => (
             <div key={message.id} className={cn(
               "flex gap-3",
@@ -811,11 +812,12 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
           )}
           
           <div ref={messagesEndRef} />
-        </div>
-      </ScrollArea>
+          </div>
+        </ScrollArea>
+      </div>
 
       {/* Input */}
-      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50 border-t-2 border-blue-200">
+      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50 border-t-2 border-blue-200 flex-shrink-0">
         <div className="space-y-3">
           <div className="flex gap-3 items-end">
             <textarea
