@@ -26,19 +26,7 @@ export function StepFinalReview({
 }: StepFinalReviewProps) {
   const step1Data = workflowData.step1 || {};
 
-  // Generate a Meeting ID from shareToken for display
-  const generateMeetingId = (token: string) => {
-    if (!token) return '0000';
-    // Take the last 8 characters of the token and convert to a number-like ID
-    const lastChars = token.slice(-8);
-    let id = 0;
-    for (let i = 0; i < lastChars.length; i++) {
-      id += lastChars.charCodeAt(i);
-    }
-    return (id % 9000 + 1000).toString(); // Generate a 4-digit number between 1000-9999
-  };
-  
-  const meetingId = generateMeetingId(shareToken);
+
 
   const handleCompleteAnalysis = () => {
     onDataChange({ reviewed: true, reviewedAt: new Date() });
@@ -72,18 +60,6 @@ export function StepFinalReview({
               <p className="text-sm text-gray-500">
                 Thank you, {step1Data.fullName || 'valued client'}.
               </p>
-            </div>
-            
-            {/* Meeting ID with Brain Icon */}
-            <div className="pt-6 flex items-center justify-center text-sm text-gray-400">
-              <span>Meeting {meetingId}</span>
-              <svg 
-                className="w-4 h-4 text-blue-500 ml-1" 
-                fill="currentColor" 
-                viewBox="0 0 24 24"
-              >
-                <path d="M12 2C8.13 2 5 5.13 5 9c0 1.74.5 3.37 1.41 4.84.91 1.47 2.27 2.59 3.89 3.04v3.07c0 .58.42 1.05 1 1.05s1-.47 1-1.05v-3.07c1.62-.45 2.98-1.57 3.89-3.04C16.5 12.37 17 10.74 17 9c0-3.87-3.13-7-7-7zm-2 8.5c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm4 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
-              </svg>
             </div>
           </div>
 
