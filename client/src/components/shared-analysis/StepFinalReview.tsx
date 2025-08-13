@@ -76,9 +76,9 @@ export function StepFinalReview({
             </div>
             
             {/* Meeting ID with Brain Icon */}
-            <div className="pt-6 flex items-center justify-center gap-2 text-sm text-gray-400">
+            <div className="pt-6 flex items-center justify-center text-sm text-gray-400">
               <span>Meeting {meetingId}</span>
-              <Brain className="w-4 h-4 text-blue-500" />
+              <Brain className="w-4 h-4 text-blue-500 ml-1" />
             </div>
           </div>
 
