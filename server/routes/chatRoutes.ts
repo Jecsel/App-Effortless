@@ -101,7 +101,6 @@ router.get('/objectives/:shareToken/history', async (req, res) => {
   }
 });
 
-export { router as chatRoutes };
 // Quick actions endpoint for structured conversation flow
 router.post('/objectives/action', async (req, res) => {
   try {
@@ -193,4 +192,4 @@ router.post('/objectives/action', async (req, res) => {
   }
 });
 
-export default router;
+export { router as chatRoutes };
