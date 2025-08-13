@@ -13,7 +13,7 @@ import { Loader2, Sparkles, Plus, X, Target, CheckSquare, Clock, Globe } from 'l
 import { FormFieldWithAI, RoleObjectivesAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
-import { ObjectivesChatSidebar, ObjectivesChatToggle } from '@/components/chat/ObjectivesChatSidebar';
+import { FloatingChatButton } from '@/components/chat/FloatingChatButton';
 import { cn } from '@/lib/utils';
 
 interface StepRoleObjectivesProps {
@@ -59,10 +59,11 @@ export function StepRoleObjectives({
     initialData?.talentWorkTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
   );
   
-  // AI Chat Sidebar state - make it more prominent
-  const [isChatOpen, setIsChatOpen] = useState(true);
-  // Always show chat - context will be built from database if not passed
-  const hasContext = true; // Always available since we can fetch context from submission data
+  // Chat functionality - no state needed for FAB approach
+  const hasContext = !!(workflowContext?.personalProfile || 
+                       workflowContext?.businessCore || 
+                       workflowContext?.operationalInsights || 
+                       workflowContext?.transcript);
 
   const form = useForm<RoleObjectives>({
     resolver: zodResolver(roleObjectivesSchema),
@@ -810,24 +811,14 @@ export function StepRoleObjectives({
         </Button>
       </div>
 
-      {/* AI Chat Toggle Button (when sidebar is closed) */}
-      {!isChatOpen && hasContext && (
-        <ObjectivesChatToggle 
-          onToggle={() => setIsChatOpen(true)} 
-          hasContext={hasContext}
-        />
-      )}
-
-      {/* AI Chat Sidebar */}
-      <ObjectivesChatSidebar
+      {/* Floating AI Chat Button */}
+      <FloatingChatButton
         shareToken={shareToken}
         currentObjectives={coreObjectives}
         workflowContext={{
           ...workflowContext,
           transcript: workflowContext?.transcript
         }}
-        isOpen={isChatOpen}
-        onToggle={() => setIsChatOpen(!isChatOpen)}
         onObjectiveUpdate={handleChatObjectiveUpdate}
       />
     </div>

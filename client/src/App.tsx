@@ -109,7 +109,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-surface">
       {user && <Header />}
-      <main className={`max-w-[1800px] mx-auto px-2 sm:px-4 lg:px-6 ${user ? 'py-8' : ''} ${isMobile && user ? 'pb-20' : ''}`}>
+      <main className={`max-w-[1800px] mx-auto px-2 sm:px-4 lg:px-6 ${user ? 'py-8' : ''}`}>
         <ProtectedRouter />
       </main>
       {user && isMobile && <MobileNav />}
