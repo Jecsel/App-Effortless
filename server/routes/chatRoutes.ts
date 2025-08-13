@@ -4,15 +4,20 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db.js';
 import { sharedAnalysisWorkflowSubmissions } from '../../shared/schema.js';
 import { generateObjectivesChat, handleQuickAction } from '../services/objectivesChatService.js';
+import { serverChatDebugService } from '../services/chatDebugService.js';
 
 const router = express.Router();
 
 // Context-aware chat for objectives refinement
 router.post('/objectives', async (req, res) => {
+  const requestId = Date.now().toString(36);
+  const startTime = serverChatDebugService.logRequestStart(requestId, '/objectives', req.body);
+  
   try {
     const { shareToken, message, currentObjectives, workflowContext } = req.body;
 
     if (!shareToken || !message) {
+      serverChatDebugService.logRequestComplete(requestId, startTime, false, { error: 'Missing required fields' });
       return res.status(400).json({ error: 'Share token and message are required' });
     }
 
@@ -66,7 +71,11 @@ router.post('/objectives', async (req, res) => {
       }
     };
 
+    // Debug: Log context building
+    serverChatDebugService.logContextBuilding(requestId, shareToken, submissionData);
+    
     // Generate AI response with context
+    serverChatDebugService.logAIProcessing(requestId, { message, contextKeys: Object.keys(fullContext) });
     const chatResponse = await generateObjectivesChat({
       message,
       currentObjectives,
@@ -75,9 +84,13 @@ router.post('/objectives', async (req, res) => {
       conversationState: req.body.conversationState
     });
 
+    // Debug: Log successful completion
+    serverChatDebugService.logRequestComplete(requestId, startTime, true, chatResponse);
     res.json(chatResponse);
 
   } catch (error) {
+    // Debug: Log error
+    serverChatDebugService.logRequestComplete(requestId, startTime, false, { error: error.message });
     console.error('Objectives chat error:', error);
     res.status(500).json({ 
       error: 'Failed to generate chat response',
@@ -103,10 +116,14 @@ router.get('/objectives/:shareToken/history', async (req, res) => {
 
 // Quick actions endpoint for structured conversation flow
 router.post('/objectives/action', async (req, res) => {
+  const requestId = Date.now().toString(36);
+  const startTime = serverChatDebugService.logRequestStart(requestId, '/objectives/action', req.body);
+  
   try {
     const { shareToken, action, currentObjectives, conversationState, workflowContext } = req.body;
 
     if (!shareToken || !action) {
+      serverChatDebugService.logRequestComplete(requestId, startTime, false, { error: 'Missing required fields' });
       return res.status(400).json({ error: 'Share token and action are required' });
     }
 

@@ -23,6 +23,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
+import { chatDebugLogger } from '@/lib/chatDebugLogger';
 
 interface ConversationState {
   currentObjectiveIndex: number; // 0, 1, 2 for the three objectives
@@ -147,6 +148,14 @@ export function ObjectivesChatSidebar({
   }, [isOpen]);
 
   const initializeConversation = () => {
+    // Debug: Log sidebar initialization
+    chatDebugLogger.logSidebarInit({
+      shareToken,
+      isOpen,
+      currentObjectives,
+      workflowContext
+    });
+    
     const hasObjectives = currentObjectives.length > 0;
     const welcomeContent = hasObjectives 
       ? `Hey! I can see you've got ${currentObjectives.length} objectives already set up. Let's work through each one to make sure they're exactly what you need.
@@ -192,17 +201,38 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
-      const response = await apiRequest('/api/chat/objectives', {
-        method: 'POST',
-        data: {
-          shareToken,
-          message,
-          currentObjectives,
-          workflowContext,
-          conversationState
-        }
-      });
-      return response;
+      // Debug: Log message sending
+      const startTime = chatDebugLogger.logMessageSent(message, conversationState);
+      
+      const requestData = {
+        shareToken,
+        message,
+        currentObjectives,
+        workflowContext,
+        conversationState
+      };
+      
+      // Debug: Log API request
+      const apiStartTime = chatDebugLogger.logApiRequest('/api/chat/objectives', 'POST', requestData);
+      
+      try {
+        const response = await apiRequest('/api/chat/objectives', {
+          method: 'POST',
+          data: requestData
+        });
+        
+        // Debug: Log successful API response
+        chatDebugLogger.logApiResponse(apiStartTime, '/api/chat/objectives', true, response);
+        chatDebugLogger.logMessageResponse(startTime, true, response);
+        
+        return response;
+      } catch (error) {
+        // Debug: Log API error
+        chatDebugLogger.logApiResponse(apiStartTime, '/api/chat/objectives', false, error);
+        chatDebugLogger.logMessageResponse(startTime, false);
+        chatDebugLogger.logError('MessageHandler', 'SEND_MESSAGE', error, { message, conversationState });
+        throw error;
+      }
     },
     onSuccess: (data) => {
       const assistantMessage: Message = {
@@ -221,6 +251,8 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       
       // Update local conversation state if provided
       if (data.conversationState) {
+        // Debug: Log state transition
+        chatDebugLogger.logStateTransition(conversationState, data.conversationState);
         setConversationState(data.conversationState);
       }
       
@@ -230,6 +262,8 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       }
     },
     onError: (error) => {
+      // Debug: Log message mutation error
+      chatDebugLogger.logError('MessageMutation', 'MUTATION_ERROR', error, { conversationState });
       console.error('Failed to send message:', error);
       setIsLoading(false);
     }
@@ -238,17 +272,38 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
   // Quick action mutation
   const quickActionMutation = useMutation({
     mutationFn: async (action: QuickAction) => {
-      const response = await apiRequest('/api/chat/objectives/action', {
-        method: 'POST',
-        data: {
-          shareToken,
-          action,
-          currentObjectives,
-          conversationState,
-          workflowContext
-        }
-      });
-      return response;
+      // Debug: Log quick action start
+      const startTime = chatDebugLogger.logQuickAction(action, conversationState);
+      
+      const requestData = {
+        shareToken,
+        action,
+        currentObjectives,
+        conversationState,
+        workflowContext
+      };
+      
+      // Debug: Log API request
+      const apiStartTime = chatDebugLogger.logApiRequest('/api/chat/objectives/action', 'POST', requestData);
+      
+      try {
+        const response = await apiRequest('/api/chat/objectives/action', {
+          method: 'POST',
+          data: requestData
+        });
+        
+        // Debug: Log successful response
+        chatDebugLogger.logApiResponse(apiStartTime, '/api/chat/objectives/action', true, response);
+        chatDebugLogger.logQuickActionComplete(startTime, true, response);
+        
+        return response;
+      } catch (error) {
+        // Debug: Log error
+        chatDebugLogger.logApiResponse(apiStartTime, '/api/chat/objectives/action', false, error);
+        chatDebugLogger.logQuickActionComplete(startTime, false);
+        chatDebugLogger.logError('QuickActionHandler', 'PROCESS_ACTION', error, { action, conversationState });
+        throw error;
+      }
     },
     onSuccess: (data, action) => {
       const assistantMessage: Message = {
@@ -264,6 +319,8 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       
       // Update local conversation state
       if (data.conversationState) {
+        // Debug: Log state transition from quick action
+        chatDebugLogger.logStateTransition(conversationState, data.conversationState);
         setConversationState(data.conversationState);
       }
       
@@ -273,6 +330,8 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       }
     },
     onError: (error) => {
+      // Debug: Log quick action mutation error
+      chatDebugLogger.logError('QuickActionMutation', 'MUTATION_ERROR', error, { conversationState });
       console.error('Failed to process quick action:', error);
       setIsLoading(false);
     },
