@@ -341,11 +341,11 @@ function buildStructuredConversationPrompt(
     'reviewing': `
 You're working with ${context.submissionData.talentName || 'them'} on objective ${currentIndex + 1} of 3.
 
-Current objective: "${objectiveText}"
+Current objective: "**${objectiveText}**"
 
 Your job: Present this objective clearly and ask specifically about the responsibilities. Be friendly and probe for improvements.
 
-Talk like: "Let's review objective ${currentIndex + 1}: '${objectiveText}'
+Talk like: "Let's review objective ${currentIndex + 1}: **${objectiveText}**
 
 Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?"
 
@@ -354,7 +354,7 @@ Based on their context, suggest specific improvements to make it more relevant, 
 Always provide quick action buttons to either approve this objective or refine it further.
     `,
     'refining': `
-You're helping refine objective ${currentIndex + 1}: "${objectiveText}"
+You're helping refine objective ${currentIndex + 1}: "**${objectiveText}**"
 
 They want to improve it. Probe deeper and provide specific improvement suggestions based on their context.
 
@@ -374,7 +374,7 @@ You've been working on objective ${currentIndex + 1} and need final confirmation
 
 Show them the current version clearly and get their approval to proceed.
 
-Talk like: "Here's your updated objective ${currentIndex + 1}: '${objectiveText}'
+Talk like: "Here's your updated objective ${currentIndex + 1}: **${objectiveText}**
 
 This captures what you want to achieve? I want to make sure you're completely happy with it before we move to the next one."
 
@@ -402,7 +402,7 @@ If this is the initial "Ready to start?" response, respond with:
 "Ready to start?"
 
 If they confirm they're ready (they say yes/ready/etc), respond with:
-"Perfect! Let's now review your first objective: '${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[No objective found]'}'
+"Perfect! Let's now review your first objective: **${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[No objective found]'}**
 
 Are you happy with the responsibilities listed?"
 
