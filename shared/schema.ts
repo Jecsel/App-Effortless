@@ -178,8 +178,11 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
     description: string;
-    priority: 'high' | 'medium' | 'low';
+    impactRating: number; // 1-10: How important for business success
+    effortRating: number; // 1-10: How difficult to train someone
     estimatedHours?: number;
+    // Legacy support - will be removed in future versions
+    priority?: 'high' | 'medium' | 'low';
   }>>(),
   talentWorkHours: text("talent_work_hours"), // e.g., "9 AM - 5 PM" or "40 hours/week"
   talentWorkTimezone: text("talent_work_timezone"), // e.g., "America/New_York"
