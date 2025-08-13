@@ -56,11 +56,7 @@ export function StepFinalReview({
               Your responses help us understand how to best support your business goals.
             </p>
             
-            <div className="pt-4">
-              <p className="text-sm text-gray-500">
-                Thank you, {step1Data.fullName || 'valued client'}.
-              </p>
-            </div>
+
           </div>
 
           {/* Completion Button */}
