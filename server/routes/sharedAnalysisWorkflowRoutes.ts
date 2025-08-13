@@ -653,6 +653,55 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         SharedAnalysisLogger.error('Failed to save Step 4 enhanced metadata', saveError, { token });
         // Continue with response even if save fails
       }
+    } else if (step === 5 && analysisResult?.data) {
+      // Save Step 5 (Key Tasks) analysis results
+      try {
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (currentSubmission.length > 0) {
+          const stepData = analysisResult.data as any;
+          
+          // Save Step 5 AI analysis metadata to aiConfidenceScores
+          const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          const updatedAiScores = {
+            ...currentAiScores,
+            autoAnalyzedStep5: true,
+            analysisTimestampStep5: new Date().toISOString(),
+            confidenceStep5: analysisResult.overallConfidence,
+            keyTasksAnalysis: analysisResult.metadata
+          };
+          
+          // Save the key tasks from Step 5 analysis
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set({
+              keyTasks: stepData.keyTasks || [],
+              talentWorkHours: stepData.talentWorkHours || undefined,
+              talentWorkTimezone: stepData.talentWorkTimezone || undefined,
+              aiConfidenceScores: updatedAiScores,
+              lastModifiedAt: new Date(),
+            })
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+          SharedAnalysisLogger.info('Step 5 Key Tasks analysis saved to database', {
+            token,
+            confidence: analysisResult.overallConfidence,
+            tasksCount: stepData.keyTasks?.length || 0,
+            workHours: stepData.talentWorkHours,
+            workTimezone: stepData.talentWorkTimezone
+          });
+
+          // Mark Step 5 as complete after successful AI analysis and data save
+          await WorkflowStepManager.markStepComplete(token, 5);
+        }
+      } catch (saveError) {
+        SharedAnalysisLogger.error('Failed to save Step 5 analysis results', saveError, { token });
+        // Continue with response even if save fails
+      }
     }
 
     res.json({
