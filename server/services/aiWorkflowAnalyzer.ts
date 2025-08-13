@@ -560,25 +560,36 @@ export class AIWorkflowAnalyzer {
       ${context.meetingTranscript}
 
       Extract specific tasks mentioned or implied in the conversation. Focus on:
-      - Administrative tasks (scheduling, data entry, invoicing)
-      - Communication tasks (follow-ups, client updates)
-      - Research tasks (market research, competitor analysis)
-      - Content tasks (social media, documentation)
-      - Process tasks (workflow setup, system management)
+      - Administrative tasks (scheduling, data entry, invoicing, documentation)
+      - Communication tasks (follow-ups, client updates, email management)
+      - Research tasks (market research, competitor analysis, vendor research)
+      - Content tasks (social media, documentation, report writing)
+      - Process tasks (workflow setup, system management, data processing)
 
-      For each task, provide:
-      - title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
-      - description: Detailed explanation of what needs to be done
-      - impactRating: 1-10 scale (how important is this task for business success)
-      - effortRating: 1-10 scale (how difficult is this to train someone to do)
-      - estimatedHours: Weekly hours needed for this task
+      For each task, provide COMPREHENSIVE details:
+      
+      1. title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
+      
+      2. description: A DETAILED 3-4 sentence description that includes:
+         - The primary purpose and business impact of this task
+         - Specific responsibilities and activities involved
+         - Key deliverables or outcomes expected
+         - Tools, systems, or processes that will be used
+         - How this task connects to other business operations
+         - Any specific requirements, deadlines, or quality standards
+         
+         Example: "Manage and process all incoming customer quotes through the Simpro system, ensuring accurate data entry and timely follow-up. This involves reviewing quote requests, inputting detailed specifications, calculating pricing based on current rates, and tracking quote status through to approval or rejection. The role requires coordinating with the sales team for clarifications, maintaining the quote pipeline dashboard, and generating weekly reports on quote conversion rates. Success metrics include maintaining 24-hour turnaround times and achieving 98% data accuracy."
+      
+      3. impactRating: 1-10 scale (how important is this task for business success)
+      4. effortRating: 1-10 scale (how difficult is this to train someone to do)
+      5. estimatedHours: Weekly hours needed for this task
 
       Return JSON with this structure:
       {
         "keyTasks": [
           {
-            "title": "Task title",
-            "description": "Detailed task description",
+            "title": "Process Quotes in Simpro",
+            "description": "Comprehensive multi-sentence description with specific responsibilities, tools, processes, and success metrics as shown in the example above",
             "impactRating": 8,
             "effortRating": 3,
             "estimatedHours": 5
@@ -588,6 +599,8 @@ export class AIWorkflowAnalyzer {
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
       }
+      
+      IMPORTANT: Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes. Do not provide single-line descriptions.
     `;
   }
 
@@ -1410,7 +1423,7 @@ Transcript: ${transcript}`
       // Validate and clean the response
       const keyTasks = (parsed.keyTasks || []).map((task: any) => ({
         title: task.title || 'Untitled Task',
-        description: task.description || 'Task description not provided',
+        description: task.description || 'Task description not provided. This task involves managing and coordinating various business activities to ensure smooth operations. Specific responsibilities and deliverables will be defined based on business requirements.',
         impactRating: Math.min(Math.max(task.impactRating || 5, 1), 10),
         effortRating: Math.min(Math.max(task.effortRating || 5, 1), 10),
         estimatedHours: Math.max(task.estimatedHours || 5, 1)
