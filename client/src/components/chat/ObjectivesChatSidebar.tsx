@@ -17,7 +17,8 @@ import {
   Target,
   Lightbulb,
   CheckCircle,
-  Clock
+  Clock,
+  Loader2
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -267,6 +268,43 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       // Update objectives if modified
       if (data.updatedObjectives) {
         onObjectiveUpdate(data.updatedObjectives);
+      }
+
+      // Special handling for 'start_review' action - 3 second delay
+      if (action.type === 'start_review') {
+        setTimeout(() => {
+          const firstObjectiveText = currentObjectives[0] ? 
+            (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : 
+             currentObjectives[0].objective || currentObjectives[0].text || currentObjectives[0]) 
+            : 'No objective found';
+
+          const reviewMessage: Message = {
+            id: (Date.now() + 1).toString(),
+            role: 'assistant',
+            content: `Let's now review your first objective: "${firstObjectiveText}"
+
+Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?`,
+            timestamp: new Date(),
+            quickActions: [
+              { type: 'approve_objective', label: '✓ Approve this objective', payload: { objectiveIndex: 0 } },
+              { type: 'refine_objective', label: '→ I\'d like to refine this', payload: { objectiveIndex: 0 } }
+            ],
+            conversationState: {
+              currentObjectiveIndex: 0,
+              phase: 'reviewing',
+              objectiveStatus: { 0: 'in_progress', 1: 'not_started', 2: 'not_started' },
+              refinementHistory: { 0: [], 1: [], 2: [] }
+            }
+          };
+          
+          setMessages(prev => [...prev, reviewMessage]);
+          setConversationState({
+            currentObjectiveIndex: 0,
+            phase: 'reviewing',
+            objectiveStatus: { 0: 'in_progress', 1: 'not_started', 2: 'not_started' },
+            refinementHistory: { 0: [], 1: [], 2: [] }
+          });
+        }, 3000); // 3 second delay
       }
     },
     onError: (error) => {
