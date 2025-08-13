@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, X, Clock, MapPin, Briefcase, Loader2 } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { FieldVersionButton } from '@/components/ui/field-version-button';
+import { Step5Logger } from '@/utils/debugLogger';
 
 interface KeyTask {
   title: string;
@@ -50,9 +51,37 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   isLoading = false,
   aiSuggestions
 }: StepKeyTasksProps) {
-  const [keyTasks, setKeyTasks] = useState<KeyTask[]>(initialData.keyTasks || []);
-  const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
-  const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
+  Step5Logger.log('COMPONENT_INIT', {
+    shareToken,
+    meetingId,
+    hasInitialData: !!Object.keys(initialData).length,
+    initialTasksCount: initialData.keyTasks?.length || 0,
+    initialWorkHours: initialData.talentWorkHours || 'none',
+    initialTimezone: initialData.talentWorkTimezone || 'none',
+    isLoading
+  });
+
+  const [keyTasks, setKeyTasks] = useState<KeyTask[]>(() => {
+    const tasks = initialData.keyTasks || [];
+    Step5Logger.log('INITIAL_TASKS_SET', {
+      tasksCount: tasks.length,
+      tasks: tasks.slice(0, 3).map(t => ({ title: t.title, impactRating: t.impactRating, effortRating: t.effortRating }))
+    });
+    return tasks;
+  });
+  
+  const [talentWorkHours, setTalentWorkHours] = useState(() => {
+    const hours = initialData.talentWorkHours || '';
+    Step5Logger.log('INITIAL_WORK_HOURS_SET', { workHours: hours });
+    return hours;
+  });
+  
+  const [talentWorkTimezone, setTalentWorkTimezone] = useState(() => {
+    const timezone = initialData.talentWorkTimezone || '';
+    Step5Logger.log('INITIAL_TIMEZONE_SET', { timezone });
+    return timezone;
+  });
+  
   const [newTask, setNewTask] = useState<Partial<KeyTask>>({
     title: '',
     description: '',
@@ -63,11 +92,30 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Update parent component when data changes
   useEffect(() => {
-    onDataChange({
+    const formData = {
       keyTasks,
       talentWorkHours,
       talentWorkTimezone
+    };
+
+    Step5Logger.log('AUTO_SAVE_TRIGGERED', {
+      tasksCount: keyTasks.length,
+      workHours: talentWorkHours,
+      timezone: talentWorkTimezone,
+      trigger: 'data_change',
+      formData
     });
+
+    try {
+      onDataChange(formData);
+      Step5Logger.log('AUTO_SAVE_SUCCESS', {
+        tasksCount: keyTasks.length,
+        hasWorkHours: !!talentWorkHours,
+        hasTimezone: !!talentWorkTimezone
+      });
+    } catch (error) {
+      Step5Logger.log('AUTO_SAVE_ERROR', formData, error as Error);
+    }
   }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Convert legacy task format to new format
@@ -94,17 +142,50 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Update data when initialData changes
   useEffect(() => {
+    Step5Logger.log('INITIAL_DATA_CHANGED', {
+      hasNewTasks: !!initialData.keyTasks,
+      newTasksCount: initialData.keyTasks?.length || 0,
+      hasNewWorkHours: !!initialData.talentWorkHours,
+      hasNewTimezone: !!initialData.talentWorkTimezone,
+      initialData
+    });
+
     if (initialData.keyTasks) {
       // Convert any legacy tasks to new format
       const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
+      const previousTasks = keyTasks;
       setKeyTasks(convertedTasks);
+      
+      Step5Logger.logStateChange(
+        { keyTasks: previousTasks },
+        { keyTasks: convertedTasks },
+        'INITIAL_DATA_TASKS_UPDATE'
+      );
     }
-    if (initialData.talentWorkHours) setTalentWorkHours(initialData.talentWorkHours);
-    if (initialData.talentWorkTimezone) setTalentWorkTimezone(initialData.talentWorkTimezone);
-  }, [initialData, convertLegacyTask]);
+    if (initialData.talentWorkHours) {
+      const previousHours = talentWorkHours;
+      setTalentWorkHours(initialData.talentWorkHours);
+      Step5Logger.logStateChange(
+        { talentWorkHours: previousHours },
+        { talentWorkHours: initialData.talentWorkHours },
+        'INITIAL_DATA_HOURS_UPDATE'
+      );
+    }
+    if (initialData.talentWorkTimezone) {
+      const previousTimezone = talentWorkTimezone;
+      setTalentWorkTimezone(initialData.talentWorkTimezone);
+      Step5Logger.logStateChange(
+        { talentWorkTimezone: previousTimezone },
+        { talentWorkTimezone: initialData.talentWorkTimezone },
+        'INITIAL_DATA_TIMEZONE_UPDATE'
+      );
+    }
+  }, [initialData, convertLegacyTask, keyTasks, talentWorkHours, talentWorkTimezone]);
 
   // Memoized functions for better performance
   const addTask = useCallback(() => {
+    Step5Logger.logUserAction('ADD_TASK_ATTEMPTED', 'add_task_button', newTask);
+
     if (newTask.title && newTask.description && newTask.impactRating && newTask.effortRating) {
       const task: KeyTask = {
         title: newTask.title,
@@ -114,14 +195,50 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         estimatedHours: newTask.estimatedHours
       };
       
-      setKeyTasks(prev => [...prev, task]);
+      setKeyTasks(prev => {
+        const newTasks = [...prev, task];
+        Step5Logger.logStateChange(
+          { keyTasks: prev },
+          { keyTasks: newTasks },
+          'TASK_ADDED'
+        );
+        return newTasks;
+      });
+      
       setNewTask({ title: '', description: '', impactRating: 5, effortRating: 5 });
+      Step5Logger.log('TASK_ADDED_SUCCESS', { 
+        taskAdded: task,
+        newTasksCount: keyTasks.length + 1
+      });
+    } else {
+      Step5Logger.log('TASK_ADD_VALIDATION_FAILED', {
+        newTask,
+        missingFields: {
+          title: !newTask.title,
+          description: !newTask.description,
+          impactRating: !newTask.impactRating,
+          effortRating: !newTask.effortRating
+        }
+      });
     }
-  }, [newTask]);
+  }, [newTask, keyTasks.length]);
 
   const removeTask = useCallback((index: number) => {
-    setKeyTasks(prev => prev.filter((_, i) => i !== index));
-  }, []);
+    Step5Logger.logUserAction('REMOVE_TASK', 'remove_task_button', { 
+      index,
+      taskToRemove: keyTasks[index]
+    });
+
+    setKeyTasks(prev => {
+      const newTasks = prev.filter((_, i) => i !== index);
+      Step5Logger.logStateChange(
+        { keyTasks: prev },
+        { keyTasks: newTasks },
+        'TASK_REMOVED'
+      );
+      return newTasks;
+    });
+  }, [keyTasks]);
 
   const updateTask = useCallback((index: number, updatedTask: KeyTask) => {
     setKeyTasks(prev => {

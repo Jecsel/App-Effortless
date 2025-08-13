@@ -1024,6 +1024,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Simple field version routes (working implementation)
   const simpleFieldVersionRoutes = await import('./routes/simpleFieldVersionRoutes');
   app.use('/api/simple-field-version', simpleFieldVersionRoutes.default);
+
+  // Client-side debug logging endpoint
+  app.post('/api/client-debug-log', (req, res) => {
+    const logEntry = req.body;
+    if (process.env.NODE_ENV === 'development') {
+      logger.debug(`[CLIENT DEBUG] ${logEntry.action}`, logEntry);
+    }
+    res.json({ success: true });
+  });
   
   // Field version test routes
   const fieldVersionTestRoutes = await import('./routes/fieldVersionTestRoutes');
