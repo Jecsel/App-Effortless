@@ -559,12 +559,19 @@ export class AIWorkflowAnalyzer {
       TRANSCRIPT TO ANALYZE:
       ${context.meetingTranscript}
 
-      Extract specific tasks mentioned or implied in the conversation. Focus on:
+      Extract EXACTLY 10 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
       - Administrative tasks (scheduling, data entry, invoicing, documentation)
       - Communication tasks (follow-ups, client updates, email management)
       - Research tasks (market research, competitor analysis, vendor research)
       - Content tasks (social media, documentation, report writing)
       - Process tasks (workflow setup, system management, data processing)
+      - Operations tasks (quality control, reporting, monitoring)
+      - Customer service tasks (support, onboarding, feedback management)
+      - Financial tasks (expense tracking, payment processing, reconciliation)
+      - Marketing tasks (campaign management, lead generation, analytics)
+      - Technical tasks (system maintenance, backup management, integrations)
+      
+      CRITICAL: You must provide exactly 10 tasks. If the transcript doesn't mention enough tasks explicitly, infer logical tasks based on the business context and industry requirements.
 
       For each task, provide COMPREHENSIVE details:
       
@@ -584,7 +591,7 @@ export class AIWorkflowAnalyzer {
       4. effortRating: 1-10 scale (how difficult is this to train someone to do)
       5. estimatedHours: Weekly hours needed for this task
 
-      Return JSON with this structure:
+      Return JSON with this structure containing EXACTLY 10 tasks:
       {
         "keyTasks": [
           {
@@ -593,14 +600,27 @@ export class AIWorkflowAnalyzer {
             "impactRating": 8,
             "effortRating": 3,
             "estimatedHours": 5
+          },
+          {
+            "title": "Manage Email Communications",
+            "description": "Handle all customer email communications including inquiries, follow-ups, and support requests. Maintain professional tone and response times under 2 hours during business hours.",
+            "impactRating": 7,
+            "effortRating": 4,
+            "estimatedHours": 6
           }
+          // ... continue for exactly 10 total tasks
         ],
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
       }
       
-      IMPORTANT: Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes. Do not provide single-line descriptions.
+      CRITICAL REQUIREMENTS:
+      1. Generate EXACTLY 10 tasks - no more, no less
+      2. Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes
+      3. Ensure diversity across task categories (administrative, communication, research, content, process, operations, customer service, financial, marketing, technical)
+      4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 10 tasks
+      5. Do not provide single-line descriptions
     `;
   }
 
