@@ -17,6 +17,7 @@ interface ReviewableObjective {
   isApproved: boolean;
   isEditing: boolean;
   hasChanges: boolean;
+  fullObjective?: any; // Full objective data including responsibilities, metrics, etc.
 }
 
 interface StepRoleObjectivesProps {
@@ -122,6 +123,8 @@ export function StepRoleObjectives({
               isApproved: false,
               isEditing: false,
               hasChanges: false,
+              // Preserve the full objective data for detailed display
+              fullObjective: typeof obj === 'object' ? obj : null,
             };
           });
           setObjectives(reviewableObjectives);
@@ -402,6 +405,82 @@ export function StepRoleObjectives({
                       <p className="text-sm text-orange-700 mt-1 italic">
                         "{selectedObjective.originalText}"
                       </p>
+                    </div>
+                  )}
+
+                  {/* Enhanced Objective Details */}
+                  {selectedObjective.fullObjective && (
+                    <div className="space-y-4 border-t pt-4">
+                      <h3 className="text-sm font-medium text-gray-900 mb-3">Objective Details</h3>
+                      
+                      {/* Responsibilities */}
+                      {selectedObjective.fullObjective.priorityStructure?.coreResponsibilities && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Core Responsibilities
+                          </label>
+                          <div className="bg-blue-50 rounded-lg p-4">
+                            <ul className="space-y-2">
+                              {selectedObjective.fullObjective.priorityStructure.coreResponsibilities.map((responsibility: string, i: number) => (
+                                <li key={i} className="text-sm text-gray-700 flex items-start gap-3">
+                                  <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
+                                  <span className="flex-1">{responsibility}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Success Metrics */}
+                      {selectedObjective.fullObjective.priorityStructure?.successMetrics && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Success Metrics
+                          </label>
+                          <div className="bg-green-50 rounded-lg p-4">
+                            <ul className="space-y-2">
+                              {selectedObjective.fullObjective.priorityStructure.successMetrics.map((metric: string, i: number) => (
+                                <li key={i} className="text-sm text-gray-700 flex items-start gap-3">
+                                  <span className="text-green-600 font-bold mt-0.5 flex-shrink-0">•</span>
+                                  <span className="flex-1">{metric}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Legacy Enhanced Format */}
+                      {!selectedObjective.fullObjective.priorityStructure && selectedObjective.fullObjective.metric && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Success Metric
+                          </label>
+                          <div className="bg-gray-50 rounded-lg p-3">
+                            <p className="text-sm text-gray-700">{selectedObjective.fullObjective.metric}</p>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Dependencies */}
+                      {selectedObjective.fullObjective.dependencies && selectedObjective.fullObjective.dependencies.length > 0 && (
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Dependencies
+                          </label>
+                          <div className="bg-orange-50 rounded-lg p-3">
+                            <ul className="space-y-1">
+                              {selectedObjective.fullObjective.dependencies.map((dep: string, i: number) => (
+                                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
+                                  <span className="text-orange-600 mt-0.5 flex-shrink-0">•</span>
+                                  <span>{dep}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
