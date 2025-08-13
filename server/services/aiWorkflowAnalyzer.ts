@@ -370,6 +370,77 @@ export class AIWorkflowAnalyzer {
     });
   }
 
+  // Step 5: Key Tasks AI Analysis
+  static async analyzeKeyTasks(
+    context: AIAnalysisContext,
+    allPreviousData?: {
+      personalProfile?: Partial<PersonalProfile>;
+      businessCore?: Partial<BusinessCore>;
+      operationalInsights?: Partial<OperationalInsights>;
+      roleObjectives?: Partial<RoleObjectives>;
+    }
+  ): Promise<{
+    data: Partial<KeyTasks>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_key_tasks_analysis', async () => {
+      SharedAnalysisLogger.info('Starting AI key tasks analysis', { 
+        hasAllPreviousData: !!allPreviousData,
+        transcriptLength: context.meetingTranscript.length,
+        hasRoleObjectives: !!allPreviousData?.roleObjectives
+      });
+
+      try {
+        // Build context-aware prompt for task analysis
+        const prompt = this.buildKeyTasksPrompt(context, allPreviousData);
+        
+        // Analyze transcript to extract key tasks
+        const analysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, prompt);
+        
+        // Enhance tasks with delegation scoring based on impact/effort
+        const enhancedTasks = analysis.keyTasks.map((task: any) => ({
+          ...task,
+          // Calculate delegation score: high impact + low effort = best delegation candidates
+          delegationScore: task.impactRating - task.effortRating
+        }));
+
+        // Sort by delegation readiness (highest score first)
+        enhancedTasks.sort((a: any, b: any) => b.delegationScore - a.delegationScore);
+        
+        SharedAnalysisLogger.aiAnalysis(5, Date.now(), analysis.overallConfidence, {
+          tasksExtracted: enhancedTasks.length,
+          averageImpact: enhancedTasks.reduce((sum: number, t: any) => sum + t.impactRating, 0) / enhancedTasks.length,
+          averageEffort: enhancedTasks.reduce((sum: number, t: any) => sum + t.effortRating, 0) / enhancedTasks.length
+        });
+
+        return {
+          data: {
+            keyTasks: enhancedTasks,
+            talentWorkHours: analysis.workHours,
+            talentWorkTimezone: analysis.workTimezone
+          },
+          metadata: {
+            source: 'AI Task Analysis',
+            tasksFound: enhancedTasks.length,
+            delegationReadiness: enhancedTasks.filter((t: any) => t.delegationScore > 3).length,
+            contextSources: allPreviousData ? Object.keys(allPreviousData).length : 0
+          },
+          overallConfidence: analysis.overallConfidence
+        };
+      } catch (error) {
+        SharedAnalysisLogger.error('AI key tasks analysis failed', { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+        throw error;
+      }
+    });
+  }
+
   // Cache management
   static getCachedAnalysis(cacheKey: string): any | null {
     return this.analysisCache.get(cacheKey) || null;
@@ -441,6 +512,80 @@ export class AIWorkflowAnalyzer {
       ${context.meetingTranscript}
       
       Respond with JSON containing extracted fields and confidence scores.
+    `;
+  }
+
+  private static buildKeyTasksPrompt(
+    context: AIAnalysisContext,
+    previousData?: any
+  ): string {
+    const personalContext = previousData?.personalProfile ? `
+      PERSONAL PROFILE CONTEXT:
+      - Tech Comfort: ${previousData.personalProfile.techComfortLevel || 'Not specified'}
+      - Personality: ${previousData.personalProfile.personality || 'Not specified'}
+    ` : '';
+
+    const businessContext = previousData?.businessCore ? `
+      BUSINESS CONTEXT:
+      - Industry: ${previousData.businessCore.industryType || 'Not specified'}
+      - Business Description: ${previousData.businessCore.businessDescription || 'Not specified'}
+      - Current Tools: ${previousData.businessCore.currentSoftwareTools?.join(', ') || 'Not specified'}
+    ` : '';
+
+    const challengesContext = previousData?.operationalInsights?.currentChallenges ? `
+      IDENTIFIED CHALLENGES:
+      ${previousData.operationalInsights.currentChallenges.map((challenge: any, index: number) => 
+        `${index + 1}. ${typeof challenge === 'string' ? challenge : challenge.challenge}`
+      ).join('\n      ')}
+    ` : '';
+
+    const objectivesContext = previousData?.roleObjectives?.coreObjectives ? `
+      ROLE OBJECTIVES:
+      ${previousData.roleObjectives.coreObjectives.map((obj: any, index: number) => 
+        `${index + 1}. ${obj.objective}`
+      ).join('\n      ')}
+    ` : '';
+
+    return `
+      You are analyzing a business consultation transcript to extract specific, actionable tasks that can be delegated to a virtual assistant.
+
+      ${personalContext}
+      ${businessContext}
+      ${challengesContext}
+      ${objectivesContext}
+
+      TRANSCRIPT TO ANALYZE:
+      ${context.meetingTranscript}
+
+      Extract specific tasks mentioned or implied in the conversation. Focus on:
+      - Administrative tasks (scheduling, data entry, invoicing)
+      - Communication tasks (follow-ups, client updates)
+      - Research tasks (market research, competitor analysis)
+      - Content tasks (social media, documentation)
+      - Process tasks (workflow setup, system management)
+
+      For each task, provide:
+      - title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
+      - description: Detailed explanation of what needs to be done
+      - impactRating: 1-10 scale (how important is this task for business success)
+      - effortRating: 1-10 scale (how difficult is this to train someone to do)
+      - estimatedHours: Weekly hours needed for this task
+
+      Return JSON with this structure:
+      {
+        "keyTasks": [
+          {
+            "title": "Task title",
+            "description": "Detailed task description",
+            "impactRating": 8,
+            "effortRating": 3,
+            "estimatedHours": 5
+          }
+        ],
+        "workHours": "Preferred work hours if mentioned",
+        "workTimezone": "Timezone if mentioned",
+        "overallConfidence": 0.8
+      }
     `;
   }
 
@@ -1152,6 +1297,65 @@ Transcript: ${transcript}`
     }
   }
 
+  private static async extractKeyTasksFromTranscript(
+    transcript: string,
+    prompt: string
+  ): Promise<{
+    keyTasks: any[];
+    workHours: string;
+    workTimezone: string;
+    overallConfidence: number;
+  }> {
+    try {
+      const anthropic = new Anthropic({
+        apiKey: process.env.ANTHROPIC_API_KEY,
+      });
+
+      const response = await anthropic.messages.create({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 3000,
+        temperature: 0.1,
+        messages: [{
+          role: 'user',
+          content: prompt
+        }]
+      });
+
+      const responseText = response.content[0].type === 'text' ? response.content[0].text : '';
+      const cleanedText = responseText.replace(/```json\s*/, '').replace(/```\s*$/, '').trim();
+      
+      const parsed = JSON.parse(cleanedText);
+      
+      // Validate and clean the response
+      const keyTasks = (parsed.keyTasks || []).map((task: any) => ({
+        title: task.title || 'Untitled Task',
+        description: task.description || 'Task description not provided',
+        impactRating: Math.min(Math.max(task.impactRating || 5, 1), 10),
+        effortRating: Math.min(Math.max(task.effortRating || 5, 1), 10),
+        estimatedHours: Math.max(task.estimatedHours || 5, 1)
+      }));
+
+      return {
+        keyTasks,
+        workHours: parsed.workHours || '',
+        workTimezone: parsed.workTimezone || '',
+        overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
+      };
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to extract key tasks from transcript', {
+        error: error instanceof Error ? error.message : String(error)
+      });
+      
+      // Return fallback with empty tasks
+      return {
+        keyTasks: [],
+        workHours: '',
+        workTimezone: '',
+        overallConfidence: 0.3
+      };
+    }
+  }
+
   private static async extractRoleObjectivesFromTranscript(
     transcript: string,
     previousData?: any
@@ -1198,7 +1402,9 @@ Transcript: ${transcript}`
         });
       }
     } catch (error) {
-      SharedAnalysisLogger.warn('Fallback: Work hours extraction failed', error);
+      SharedAnalysisLogger.warn('Fallback: Work hours extraction failed', { 
+        error: error instanceof Error ? error.message : String(error) 
+      });
     }
 
     return {

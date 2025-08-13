@@ -232,10 +232,10 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 4) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
-        message: 'AI analysis only available for steps 1-4'
+        message: 'AI analysis only available for steps 1-5'
       });
     }
 
@@ -422,6 +422,37 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         salesAnalysis: salesAnalysisData // Include sales analysis data for enhanced objectives
       } : { salesAnalysis: salesAnalysisData };
       analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(context, allPreviousData);
+    } else if (step === 5) {
+      // Step 5: Key Tasks Analysis - gather all previous step data
+      const allPreviousData = submission.length > 0 ? {
+        personalProfile: {
+          fullName: submission[0].fullName || undefined,
+          passions: submission[0].passions || undefined,
+          personality: submission[0].personality || undefined,
+          techComfortLevel: (submission[0].techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert") || undefined,
+        },
+        businessCore: {
+          industryType: submission[0].industryType || undefined,
+          businessDescription: submission[0].businessDescription || undefined,
+          businessRunningLength: submission[0].businessRunningLength || undefined,
+          primaryClientTypes: submission[0].primaryClientTypes || undefined,
+          coreCompanyValues: submission[0].coreCompanyValues || undefined,
+          currentSoftwareTools: submission[0].currentSoftwareTools || undefined,
+        },
+        operationalInsights: {
+          currentChallenges: (submission[0].currentChallenges as any) || undefined,
+          goals12Months: submission[0].goals12Months || undefined,
+          timeAllocation: submission[0].timeAllocationData || undefined,
+          teamStructure: submission[0].teamStructureData || undefined,
+          busyImpact: (submission[0].busyImpactData as any) || undefined,
+        },
+        roleObjectives: {
+          coreObjectives: (submission[0].coreObjectivesData as any) || undefined,
+          talentWorkHours: submission[0].talentWorkHours || undefined,
+          talentWorkTimezone: submission[0].talentWorkTimezone || undefined,
+        }
+      } : undefined;
+      analysisResult = await AIWorkflowAnalyzer.analyzeKeyTasks(context, allPreviousData);
     }
 
     const confidence = analysisResult?.overallConfidence || 0.8;
