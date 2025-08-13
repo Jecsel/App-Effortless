@@ -1991,35 +1991,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
   }
 });
 
-// Get objectives chat conversation status for auto-advancement
-router.get('/:token/objectives-status', async (req, res) => {
-  try {
-    // Lightweight implementation - just return basic status without heavy processing
-    const { token } = req.params;
-    
-    // Quick validation
-    if (!token || token.length !== 64) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid token format'
-      });
-    }
-
-    // Return basic status to prevent polling errors
-    res.json({
-      success: true,
-      status: 'stable',
-      canAdvance: false, // Prevent auto-advancement until explicitly enabled
-      lastChecked: new Date().toISOString()
-    });
-
-  } catch (error) {
-    console.error('[ObjectivesStatus] Error:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to get objectives status'
-    });
-  }
-});
+// REMOVED: objectives-status endpoint completely eliminated to stop resource exhaustion
+// This endpoint was causing continuous polling from shared workflow pages
+// The polling source was identified as coming from multiple browser sessions accessing shared workflow URLs
+// Endpoint removed permanently as it was not essential for core workflow functionality
 
 export default router;
