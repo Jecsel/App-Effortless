@@ -60,19 +60,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     effortRating: 5
   });
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(false);
 
-  // Update parent component when data changes (but only after initialization)
-  useEffect(() => {
-    // Skip the first render to avoid saving empty data
-    if (!isInitialized) return;
-    
-    onDataChange({
-      keyTasks,
-      talentWorkHours,
-      talentWorkTimezone
-    });
-  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange, isInitialized]);
+  // Remove automatic onDataChange - we'll call it manually when user makes changes
 
   // Convert legacy task format to new format
   const convertLegacyTask = useCallback((task: any): KeyTask => {
@@ -96,29 +85,29 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     };
   }, []);
 
-  // Update data when initialData changes
+  // Update data when initialData changes (without triggering saves)
   useEffect(() => {
-    // Check if we have any actual data (not just empty object)
-    const hasData = initialData.keyTasks !== undefined || 
-                   initialData.talentWorkHours !== undefined || 
-                   initialData.talentWorkTimezone !== undefined;
-    
-    if (hasData) {
+    if (initialData.keyTasks) {
       // Convert any legacy tasks to new format
-      if (initialData.keyTasks) {
-        const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
-        setKeyTasks(convertedTasks);
-      } else {
-        setKeyTasks([]);
-      }
-      
-      setTalentWorkHours(initialData.talentWorkHours || '');
-      setTalentWorkTimezone(initialData.talentWorkTimezone || '');
-      
-      // Mark as initialized after setting initial data
-      setIsInitialized(true);
+      const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
+      setKeyTasks(convertedTasks);
+    }
+    if (initialData.talentWorkHours !== undefined) {
+      setTalentWorkHours(initialData.talentWorkHours);
+    }
+    if (initialData.talentWorkTimezone !== undefined) {
+      setTalentWorkTimezone(initialData.talentWorkTimezone);
     }
   }, [initialData, convertLegacyTask]);
+
+  // Helper to notify parent of changes (only when user makes changes)
+  const notifyDataChange = useCallback(() => {
+    onDataChange({
+      keyTasks,
+      talentWorkHours,
+      talentWorkTimezone
+    });
+  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Memoized functions for better performance
   const addTask = useCallback(() => {
@@ -131,22 +120,43 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         estimatedHours: newTask.estimatedHours
       };
       
-      setKeyTasks(prev => [...prev, task]);
+      const newTasks = [...keyTasks, task];
+      setKeyTasks(newTasks);
       setNewTask({ title: '', description: '', impactRating: 5, effortRating: 5 });
+      
+      // Notify parent of the change
+      onDataChange({
+        keyTasks: newTasks,
+        talentWorkHours,
+        talentWorkTimezone
+      });
     }
-  }, [newTask]);
+  }, [newTask, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   const removeTask = useCallback((index: number) => {
-    setKeyTasks(prev => prev.filter((_, i) => i !== index));
-  }, []);
+    const newTasks = keyTasks.filter((_, i) => i !== index);
+    setKeyTasks(newTasks);
+    
+    // Notify parent of the change
+    onDataChange({
+      keyTasks: newTasks,
+      talentWorkHours,
+      talentWorkTimezone
+    });
+  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   const updateTask = useCallback((index: number, updatedTask: KeyTask) => {
-    setKeyTasks(prev => {
-      const updated = [...prev];
-      updated[index] = updatedTask;
-      return updated;
+    const newTasks = [...keyTasks];
+    newTasks[index] = updatedTask;
+    setKeyTasks(newTasks);
+    
+    // Notify parent of the change
+    onDataChange({
+      keyTasks: newTasks,
+      talentWorkHours,
+      talentWorkTimezone
     });
-  }, []);
+  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Memoized calculation functions for better performance
   const getDelegationScore = useCallback((task: KeyTask) => task.impactRating - task.effortRating, []);
