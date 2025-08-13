@@ -1,18 +1,10 @@
-// Final Step: Combined Summary Review & Thank You component for 5-step shared analysis workflow
+// End Step: Simple thank you message for shared analysis workflow completion
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import { Card, CardContent } from '@/components/ui/card';
 import { 
-  Building, 
-  Target, 
-  CheckSquare, 
-  Clock,
-  Users,
-  TrendingUp,
-  AlertCircle,
   CheckCircle,
-  Loader2
+  Loader2,
+  Heart
 } from 'lucide-react';
 
 interface StepFinalReviewProps {
@@ -32,34 +24,7 @@ export function StepFinalReview({
   onBack,
   isCompleting = false
 }: StepFinalReviewProps) {
-  // Debug logging to identify the issue
-  console.log('🔍 StepFinalReview props:', {
-    shareToken,
-    shareTokenType: typeof shareToken,
-    shareTokenValue: shareToken,
-    workflowData,
-    onDataChange,
-    onComplete,
-    onBack,
-    isCompleting
-  });
-
   const step1Data = workflowData.step1 || {};
-  const step2Data = workflowData.step2 || {};
-  const step3Data = workflowData.step3 || {};
-  const step4Data = workflowData.step4 || {};
-
-  const completionPercentage = Math.round(
-    (Object.keys({ ...step1Data, ...step2Data, ...step3Data, ...step4Data }).length / 25) * 100
-  );
-
-  const analysisStats = {
-    challenges: step3Data.currentChallenges?.length || 0,
-    goals: step3Data.goals12Months?.length || 0,
-    objectives: step4Data.coreObjectives?.length || 0,
-    tasks: step4Data.keyTasks?.length || 0,
-    estimatedHours: step4Data.keyTasks?.reduce((sum: number, task: any) => sum + (task.estimatedHours || 0), 0) || 0
-  };
 
   const handleCompleteAnalysis = () => {
     onDataChange({ reviewed: true, reviewedAt: new Date() });
@@ -69,267 +34,50 @@ export function StepFinalReview({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold text-gray-900">Summary Review</h2>
-        <p className="text-gray-600">
-          Review your role objectives and business analysis summary below.
-        </p>
-      </div>
-
-
-
-      {/* Business Overview Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Building className="w-5 h-5" />
-            Business Overview
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h4 className="text-sm font-medium text-gray-500 mb-2">Business Profile</h4>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{step2Data.industryType || 'Not specified'}</Badge>
-                  {step2Data.businessRunningLength && (
-                    <span className="text-sm text-gray-600">• {step2Data.businessRunningLength}</span>
-                  )}
-                </div>
-                {step2Data.businessDescription && (
-                  <p className="text-sm text-gray-700 line-clamp-2">
-                    {step2Data.businessDescription}
-                  </p>
-                )}
+    <div className="max-w-2xl mx-auto">
+      {/* Simple Thank You Message */}
+      <Card className="border-0 shadow-lg">
+        <CardContent className="p-12 text-center space-y-8">
+          <div className="space-y-4">
+            <div className="flex justify-center">
+              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                <Heart className="w-8 h-8 text-green-600" />
               </div>
-            </div>
-            <div>
-              <h4 className="text-sm font-medium text-gray-500 mb-2">Team & Clients</h4>
-              <div className="space-y-2">
-                {step3Data.teamStructure && (
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
-                    <Users className="w-4 h-4 text-gray-400" />
-                    <span>{step3Data.teamStructure.totalEmployees || 1} employees</span>
-                    {step3Data.teamStructure.contractors > 0 && (
-                      <span>• {step3Data.teamStructure.contractors} contractors</span>
-                    )}
-                  </div>
-                )}
-                {step2Data.primaryClientTypes?.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {step2Data.primaryClientTypes.slice(0, 3).map((client: string, index: number) => (
-                      <Badge key={index} variant="outline" className="text-xs">{client}</Badge>
-                    ))}
-                    {step2Data.primaryClientTypes.length > 3 && (
-                      <Badge variant="outline" className="text-xs">+{step2Data.primaryClientTypes.length - 3}</Badge>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          
-          {/* Company Values */}
-          {step2Data.coreCompanyValues?.length > 0 && (
-            <div className="mt-6 col-span-2">
-              <h4 className="text-sm font-medium text-gray-500 mb-3">Company Values</h4>
-              <div className="bg-gray-50 rounded-lg p-4 space-y-2">
-                {step2Data.coreCompanyValues.map((value: string, index: number) => (
-                  <div key={index} className="flex items-start gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
-                    <p className="text-sm text-gray-700">{value}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Operational Insights Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <TrendingUp className="w-5 h-5" />
-            Operational Insights
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <h4 className="text-sm font-medium text-gray-500 mb-2 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-orange-500" />
-                Key Challenges
-              </h4>
-              {step3Data.currentChallenges?.length > 0 ? (
-                <ul className="space-y-1">
-                  {step3Data.currentChallenges.slice(0, 2).map((challenge: any, index: number) => (
-                    <li key={index} className="text-sm text-gray-700 line-clamp-1">
-                      • {typeof challenge === 'string' ? challenge : challenge.challenge || challenge}
-                    </li>
-                  ))}
-                  {step3Data.currentChallenges.length > 2 && (
-                    <li className="text-sm text-gray-500 italic">
-                      +{step3Data.currentChallenges.length - 2} more challenges
-                    </li>
-                  )}
-                </ul>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No challenges identified</p>
-              )}
             </div>
             
-            <div>
-              <h4 className="text-sm font-medium text-gray-500 mb-2 flex items-center gap-2">
-                <Target className="w-4 h-4 text-green-500" />
-                12-Month Goals
-              </h4>
-              {step3Data.goals12Months?.length > 0 ? (
-                <ul className="space-y-1">
-                  {step3Data.goals12Months.slice(0, 2).map((goal: any, index: number) => (
-                    <li key={index} className="text-sm text-gray-700 line-clamp-1">
-                      • {typeof goal === 'string' ? goal : goal.goal || goal}
-                    </li>
-                  ))}
-                  {step3Data.goals12Months.length > 2 && (
-                    <li className="text-sm text-gray-500 italic">
-                      +{step3Data.goals12Months.length - 2} more goals
-                    </li>
-                  )}
-                </ul>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No goals defined</p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-
-
-      {/* Analysis Summary */}
-      <Card className="bg-gray-50/50">
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <CheckCircle className="w-5 h-5" />
-            Analysis Summary
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Contact Person</span>
-              <span className="text-sm font-medium">{step1Data.fullName || 'Not provided'}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Role</span>
-              <span className="text-sm font-medium">{step1Data.role || 'Not specified'}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Industry</span>
-              <Badge variant="secondary">{step2Data.industryType || 'Not specified'}</Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-600">Analysis Date</span>
-              <span className="text-sm font-medium">{new Date().toLocaleDateString()}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Separator />
-
-      {/* Thank You Section */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="text-center space-y-4">
-            <h3 className="text-xl font-semibold text-gray-900">
-              Thank You, {step1Data.fullName || 'Valued Client'}!
-            </h3>
-            <p className="text-gray-600 max-w-2xl mx-auto">
-              We appreciate the time you've invested in this comprehensive analysis. Your detailed responses 
-              will help us create a tailored strategy that addresses your specific challenges and goals.
+            <h2 className="text-3xl font-bold text-gray-900">
+              Thank You!
+            </h2>
+            
+            <p className="text-lg text-gray-600 max-w-md mx-auto leading-relaxed">
+              We really appreciate you taking the time to complete this analysis. 
+              Your responses help us understand how to best support your business goals.
             </p>
             
-            <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
-              <Users className="w-4 h-4" />
-              <span>Industry: {step2Data.industryType || 'Business'}</span>
-              <span>•</span>
-              <Target className="w-4 h-4" />
-              <span>{analysisStats.objectives} objectives defined</span>
+            <div className="pt-4">
+              <p className="text-sm text-gray-500">
+                Thank you, {step1Data.fullName || 'valued client'}.
+              </p>
             </div>
+          </div>
+
+          {/* Completion Button */}
+          <div className="pt-6">
+            <Button 
+              onClick={handleCompleteAnalysis}
+              disabled={isCompleting}
+              className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
+            >
+              {isCompleting ? (
+                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              ) : (
+                <CheckCircle className="w-5 h-5 mr-2" />
+              )}
+              Complete
+            </Button>
           </div>
         </CardContent>
       </Card>
-
-      {/* Next Steps */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">What Happens Next?</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-start gap-4 p-4 bg-blue-50 rounded-lg">
-              <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                <span className="text-blue-600 font-semibold">1</span>
-              </div>
-              <div>
-                <h4 className="font-medium text-blue-900">Analysis Review</h4>
-                <p className="text-sm text-blue-700">
-                  Our team will review your analysis and prepare personalized recommendations.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-4 bg-green-50 rounded-lg">
-              <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                <span className="text-green-600 font-semibold">2</span>
-              </div>
-              <div>
-                <h4 className="font-medium text-green-900">Strategy Session</h4>
-                <p className="text-sm text-green-700">
-                  We'll schedule a follow-up meeting to discuss your implementation strategy.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-4 p-4 bg-purple-50 rounded-lg">
-              <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                <span className="text-purple-600 font-semibold">3</span>
-              </div>
-              <div>
-                <h4 className="font-medium text-purple-900">Implementation Support</h4>
-                <p className="text-sm text-purple-700">
-                  Get ongoing support as you implement the recommended solutions.
-                </p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Final Action */}
-      <div className="flex justify-between pt-6 border-t">
-        <Button variant="outline" onClick={onBack}>
-          Back to Objectives
-        </Button>
-        
-        <Button 
-          onClick={handleCompleteAnalysis}
-          disabled={isCompleting}
-          className="px-8 bg-green-600 hover:bg-green-700"
-        >
-          {isCompleting ? (
-            <Loader2 className="w-4 h-4 animate-spin mr-2" />
-          ) : (
-            <CheckCircle className="w-4 h-4 mr-2" />
-          )}
-          Close
-        </Button>
-      </div>
     </div>
   );
 }

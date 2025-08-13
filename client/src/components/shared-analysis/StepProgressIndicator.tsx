@@ -13,7 +13,7 @@ const STEP_LABELS = [
   'Operational Insights',
   'Core Objectives',
   'Key Tasks',
-  'Final Review'
+  'End'
 ];
 
 export function StepProgressIndicator({ workflowState, onStepClick }: StepProgressIndicatorProps) {
