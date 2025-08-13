@@ -109,8 +109,11 @@ export function StepRoleObjectives({
         const data = await response.json();
         console.log('📥 API response for step 4:', data);
         
-        if (data.stepData?.coreObjectives?.length > 0) {
-          const reviewableObjectives = data.stepData.coreObjectives.map((obj: any, index: number) => {
+        // Check for enhanced objectives first, then fall back to regular objectives
+        const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
+        
+        if (objectivesSource?.length > 0) {
+          const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
             const text = typeof obj === 'string' ? obj : obj.objective || obj;
             return {
               id: index,
@@ -127,8 +130,13 @@ export function StepRoleObjectives({
             setSelectedObjectiveId(reviewableObjectives[0].id);
           }
           console.log('✅ Loaded objectives from API:', reviewableObjectives);
+          console.log('📍 Source:', data.metadata?.enhancedObjectives ? 'enhancedObjectives' : 'stepData.coreObjectives');
         } else {
           console.log('❌ No objectives found in API response');
+          console.log('📊 Available data:', { 
+            stepData: data.stepData, 
+            enhancedObjectives: data.metadata?.enhancedObjectives?.length || 0 
+          });
         }
       }
     } catch (error) {
