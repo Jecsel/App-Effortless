@@ -182,7 +182,9 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       conversationState: initialState,
       quickActions: hasObjectives ? [
         { type: 'start_review', label: 'Yes, let\'s start!', payload: {} }
-      ] : []
+      ] : [
+        { type: 'start_review', label: 'Ready to start?', payload: {} }
+      ]
     };
     setMessages([welcomeMessage]);
   };
