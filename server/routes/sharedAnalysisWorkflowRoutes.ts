@@ -121,7 +121,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 5) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -730,7 +730,7 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 5) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -765,7 +765,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 5) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
@@ -925,6 +925,52 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         keyTasks: data.keyTasks,
         talentWorkHours: data.talentWorkHours,
         talentWorkTimezone: data.talentWorkTimezone,
+      };
+    } else if (step === 6) {
+      // Step 6: Review - Return aggregated data from all previous steps
+      stepData = {
+        // Step 1 data
+        personalProfile: {
+          fullName: data.fullName,
+          email: data.email,
+          mobile: data.mobile,
+          birthday: data.birthday,
+          passions: data.passions,
+          personality: data.personality,
+          techComfortLevel: data.techComfortLevel,
+          freeTimeActivities: data.freeTimeActivities,
+          currentReading: data.currentReading,
+        },
+        // Step 2 data
+        businessCore: {
+          website: data.website,
+          socialPages: data.socialPages,
+          industryType: data.industryType,
+          businessDescription: data.businessDescription,
+          primaryClientTypes: data.primaryClientTypes,
+          coreCompanyValues: data.coreCompanyValues,
+          businessRunningLength: data.businessRunningLength,
+          currentSoftwareTools: data.currentSoftwareTools,
+        },
+        // Step 3 data
+        operationalInsights: {
+          currentChallenges: data.currentChallenges || [],
+          busyImpact: data.busyImpactData,
+          timeAllocation: data.timeAllocationData,
+          teamStructure: data.teamStructureData,
+          goals12Months: data.goals12Months,
+          removedChallenges: data.removedChallenges || [],
+        },
+        // Step 4 data
+        roleObjectives: {
+          coreObjectives: data.coreObjectives,
+        },
+        // Step 5 data
+        keyTasks: {
+          keyTasks: data.keyTasks,
+          talentWorkHours: data.talentWorkHours,
+          talentWorkTimezone: data.talentWorkTimezone,
+        }
       };
     }
 
@@ -1303,7 +1349,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
     const meetingId = parseInt(req.params.meetingId);
     const step = parseInt(req.params.stepNumber);
 
-    if (isNaN(meetingId) || isNaN(step) || step < 1 || step > 5) {
+    if (isNaN(meetingId) || isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
         message: 'Invalid meeting ID or step number'
