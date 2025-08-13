@@ -164,6 +164,24 @@ router.post('/objectives/action', async (req, res) => {
       submission: submissionData
     });
 
+    // If the action resulted in updated objectives, save them to the database
+    if (actionResponse.updatedObjectives) {
+      try {
+        await db
+          .update(sharedAnalysisWorkflowSubmissions)
+          .set({ 
+            coreObjectives: actionResponse.updatedObjectives,
+            lastModifiedAt: new Date()
+          })
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+        
+        console.log(`[ObjectivesChat] Successfully saved ${actionResponse.updatedObjectives.length} approved objectives for token: ${shareToken.substring(0, 8)}...`);
+      } catch (dbError) {
+        console.error('[ObjectivesChat] Failed to save updated objectives:', dbError);
+        // Don't fail the request, but log the error
+      }
+    }
+
     res.json(actionResponse);
 
   } catch (error) {

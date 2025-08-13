@@ -62,7 +62,7 @@ interface SMARTValidation {
 }
 
 interface QuickAction {
-  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow';
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow' | 'start_review';
   label: string;
   payload: any;
   confidence?: number;
@@ -94,9 +94,21 @@ Respond with a JSON object containing:
   "quotes": [],
   "smartValidation": null,
   "quickActions": [],
-  "conversationState": null,
+  "conversationState": {
+    "currentObjectiveIndex": 0,
+    "phase": "welcome|reviewing|refining|confirming|completed",
+    "objectiveStatus": { "0": "not_started|in_progress|completed", "1": "...", "2": "..." },
+    "refinementHistory": { "0": [], "1": [], "2": [] }
+  },
   "updatedObjectives": null
 }
+
+## Quick Actions to include based on phase:
+- welcome: [{ "type": "start_review", "label": "Yes, let's start!" }]
+- reviewing: [{ "type": "approve_objective", "label": "✓ Approve this objective" }, { "type": "refine_objective", "label": "→ I'd like to refine this" }]
+- refining: [{ "type": "approve_objective", "label": "✓ This works now" }, { "type": "refine_objective", "label": "→ More refinement needed" }]
+- confirming: [{ "type": "next_objective", "label": "✓ Move to next objective" }, { "type": "refine_objective", "label": "← Make more changes" }]
+- completed: [{ "type": "complete_flow", "label": "Continue to Summary →" }]
 
 Remember: Talk like a friend who gets business stuff, not a corporate consultant. Keep it real and useful.`;
 
@@ -331,31 +343,70 @@ You're working with ${context.submissionData.talentName || 'them'} on objective 
 
 Current objective: "${objectiveText}"
 
-Your job: Ask if they're happy with this objective. If not, help them improve it. Be friendly and direct.
+Your job: Present this objective clearly and ask specifically about the responsibilities. Be friendly and probe for improvements.
 
-Talk like: "Here's objective ${currentIndex + 1}: '${objectiveText}' - how does this sound to you? Does it capture what you want to achieve?"
+Talk like: "Let's review objective ${currentIndex + 1}: '${objectiveText}'
+
+Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?"
+
+Based on their context, suggest specific improvements to make it more relevant, measurable, or achievable. Use their business situation, challenges, and goals to recommend enhancements.
+
+Always provide quick action buttons to either approve this objective or refine it further.
     `,
     'refining': `
 You're helping refine objective ${currentIndex + 1}: "${objectiveText}"
 
-They want to improve it. Help them make it better by asking what specifically needs changing and suggesting improvements based on their context.
+They want to improve it. Probe deeper and provide specific improvement suggestions based on their context.
 
-Talk like: "What would make this objective work better for you? I can help make it more specific, add some numbers, or adjust the focus."
+Talk like: "What specifically would make this objective work better for you? 
+
+Based on what I know about your situation, here are some ideas:
+- [Specific suggestion based on their context]
+- [Another relevant suggestion]
+- [Third contextual improvement]
+
+What resonates with you? Or is there something else you'd like to focus on?"
+
+Use their business challenges, industry, and goals to make relevant suggestions. Be proactive in recommending improvements, don't just ask generic questions.
     `,
     'confirming': `
-You've been refining objective ${currentIndex + 1} and need final confirmation before moving on.
+You've been working on objective ${currentIndex + 1} and need final confirmation before moving on.
 
-Show them the improved version and confirm they're satisfied before moving to the next objective.
+Show them the current version clearly and get their approval to proceed.
 
-Talk like: "Here's the updated objective: '${objectiveText}' - this feel right to you? Ready to move on to the next one?"
+Talk like: "Here's your updated objective ${currentIndex + 1}: '${objectiveText}'
+
+This captures what you want to achieve? I want to make sure you're completely happy with it before we move to the next one."
+
+If they approve, provide quick action to move to the next objective. If they want more changes, go back to refining.
     `,
     'completed': `
-All 3 objectives are complete! Congratulate them and tell them to continue to the summary.
+All 3 objectives have been reviewed and approved! Now finalize the process.
 
-Talk like: "Perfect! You've got your 3 objectives all set. Head over to 'Continue to Summary' to wrap this up."
+Talk like: "Excellent! You've successfully reviewed and approved all 3 objectives:
+
+1. ${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[Objective 1]'}
+2. ${currentObjectives[1] ? (typeof currentObjectives[1] === 'string' ? currentObjectives[1] : currentObjectives[1].objective || currentObjectives[1].text || '') : '[Objective 2]'}
+3. ${currentObjectives[2] ? (typeof currentObjectives[2] === 'string' ? currentObjectives[2] : currentObjectives[2].objective || currentObjectives[2].text || '') : '[Objective 3]'}
+
+Your objectives have been updated with all the improvements we discussed. You're all set to continue!
+
+Click 'Continue to Summary' to move forward."
+
+Important: Set updatedObjectives in the response to save the final approved objectives to the database.
     `,
     'welcome': `
-Starting the structured objective review process. Guide them through working on each objective one by one.
+You're starting the structured objective review process. 
+
+If this is the initial "Ready to start?" response, respond with:
+"Ready to start?"
+
+If they confirm they're ready (they say yes/ready/etc), respond with:
+"Perfect! Let's now review your first objective: '${currentObjectives[0] ? (typeof currentObjectives[0] === 'string' ? currentObjectives[0] : currentObjectives[0].objective || currentObjectives[0].text || '') : '[No objective found]'}'
+
+Are you happy with the responsibilities listed?"
+
+Include quick action buttons to approve or refine this objective.
     `
   };
 
@@ -530,18 +581,23 @@ How does this one sound? Does it capture what you want to achieve in this area?`
             { type: 'refine_objective', label: 'Let\'s improve it', payload: { objectiveIndex: currentIndex + 1 } }
           ];
         } else {
-          // All objectives completed
+          // All objectives completed - prepare to save them
           newConversationState.phase = 'completed';
-          message = `Awesome! You've got all 3 objectives locked in:
+          message = `Excellent! You've successfully reviewed and approved all 3 objectives:
 
-1️⃣ ${getObjectiveText(currentObjectives[0])}
-2️⃣ ${getObjectiveText(currentObjectives[1])}
-3️⃣ ${getObjectiveText(currentObjectives[2])}
+1. ${getObjectiveText(currentObjectives[0])}
+2. ${getObjectiveText(currentObjectives[1])}
+3. ${getObjectiveText(currentObjectives[2])}
 
-You're all set! Head over to "Continue to Summary" to wrap this up.`;
+Your objectives have been updated with all the improvements we discussed. You're ready to continue!
 
+Click 'Continue to Summary' to move forward.`;
+
+          // Set updatedObjectives to save the approved objectives
+          updatedObjectives = [...currentObjectives];
+          
           quickActions = [
-            { type: 'complete_flow', label: 'Continue to Summary', payload: {} }
+            { type: 'complete_flow', label: 'Continue to Summary →', payload: {} }
           ];
         }
         break;
@@ -569,6 +625,27 @@ What would you like to change? I can help make it:
 What's not quite right about it?`;
         
         // Don't provide quick actions here - wait for their input
+        break;
+
+      case 'start_review':
+        // Initialize the structured review process
+        newConversationState.currentObjectiveIndex = 0;
+        newConversationState.phase = 'reviewing';
+        newConversationState.objectiveStatus = { 0: 'in_progress', 1: 'not_started', 2: 'not_started' };
+        newConversationState.refinementHistory = { 0: [], 1: [], 2: [] };
+        
+        const firstObjective = currentObjectives[0];
+        const firstObjectiveText = typeof firstObjective === 'string' ? firstObjective : 
+                                 firstObjective?.objective || firstObjective?.text || '';
+        
+        message = `Perfect! Let's now review your first objective: "${firstObjectiveText}"
+
+Are you happy with the responsibilities listed? Does this capture what you need to achieve in this role?`;
+
+        quickActions = [
+          { type: 'approve_objective', label: '✓ Approve this objective', payload: { objectiveIndex: 0 } },
+          { type: 'refine_objective', label: '→ I\'d like to refine this', payload: { objectiveIndex: 0 } }
+        ];
         break;
 
       case 'next_objective':
@@ -600,9 +677,18 @@ Ready to review this one?`;
         break;
 
       case 'complete_flow':
-        // User is ready to continue to summary
-        message = `You're all set! Your 3 objectives are ready. Continue to the summary page to complete your analysis.`;
+        // User is ready to continue to summary - save the approved objectives
+        message = `Excellent! Your 3 approved objectives have been saved:
+
+1. ${getObjectiveText(currentObjectives[0])}
+2. ${getObjectiveText(currentObjectives[1])}
+3. ${getObjectiveText(currentObjectives[2])}
+
+Continue to the summary page to complete your analysis.`;
+        
         newConversationState.phase = 'completed';
+        // Set updatedObjectives to trigger database save
+        updatedObjectives = [...currentObjectives];
         break;
 
       default:

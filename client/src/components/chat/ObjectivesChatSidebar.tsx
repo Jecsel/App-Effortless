@@ -58,7 +58,7 @@ interface SMARTValidation {
 }
 
 interface QuickAction {
-  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow';
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow' | 'start_review';
   label: string;
   payload: any;
   confidence?: number;
@@ -180,8 +180,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       timestamp: new Date(),
       conversationState: initialState,
       quickActions: hasObjectives ? [
-        { type: 'approve_objective', label: 'This looks good', payload: { objectiveIndex: 0 } },
-        { type: 'refine_objective', label: 'Let\'s improve it', payload: { objectiveIndex: 0 } }
+        { type: 'start_review', label: 'Yes, let\'s start!', payload: {} }
       ] : []
     };
     setMessages([welcomeMessage]);
