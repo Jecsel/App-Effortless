@@ -160,8 +160,11 @@ export const keyTasksSchema = z.object({
   keyTasks: z.array(z.object({
     title: z.string(),
     description: z.string(),
-    priority: z.enum(['high', 'medium', 'low']),
+    impactRating: z.number().min(1).max(10), // How important for achieving objectives (1-10)
+    effortRating: z.number().min(1).max(10), // How difficult to train someone (1-10)
     estimatedHours: z.number().optional(),
+    // Legacy support - will be removed in future versions
+    priority: z.enum(['high', 'medium', 'low']).optional(),
   })).optional(),
   talentWorkHours: z.string().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
   talentWorkTimezone: z.string().optional(), // e.g., "America/New_York"
@@ -192,8 +195,11 @@ export const roleObjectivesSchema = z.object({
   keyTasks: z.array(z.object({
     title: z.string(),
     description: z.string(),
-    priority: z.enum(['high', 'medium', 'low']),
+    impactRating: z.number().min(1).max(10), // How important for achieving objectives (1-10)
+    effortRating: z.number().min(1).max(10), // How difficult to train someone (1-10)
     estimatedHours: z.number().optional(),
+    // Legacy support - will be removed in future versions
+    priority: z.enum(['high', 'medium', 'low']).optional(),
   })).optional(),
   talentWorkHours: z.string().optional(),
   talentWorkTimezone: z.string().optional(),

@@ -14,8 +14,11 @@ import { FieldVersionButton } from '@/components/ui/field-version-button';
 interface KeyTask {
   title: string;
   description: string;
-  priority: 'high' | 'medium' | 'low';
+  impactRating: number; // 1-10: How important for achieving objectives
+  effortRating: number; // 1-10: How difficult to train someone
   estimatedHours?: number;
+  // Legacy support - will be removed in future versions
+  priority?: 'high' | 'medium' | 'low';
 }
 
 interface KeyTasksData {
@@ -53,7 +56,8 @@ export function StepKeyTasks({
   const [newTask, setNewTask] = useState<Partial<KeyTask>>({
     title: '',
     description: '',
-    priority: 'medium'
+    impactRating: 5,
+    effortRating: 5
   });
 
   // Update parent component when data changes
@@ -73,16 +77,17 @@ export function StepKeyTasks({
   }, [initialData]);
 
   const addTask = () => {
-    if (newTask.title && newTask.description) {
+    if (newTask.title && newTask.description && newTask.impactRating && newTask.effortRating) {
       const task: KeyTask = {
         title: newTask.title,
         description: newTask.description,
-        priority: newTask.priority as 'high' | 'medium' | 'low',
+        impactRating: newTask.impactRating,
+        effortRating: newTask.effortRating,
         estimatedHours: newTask.estimatedHours
       };
       
       setKeyTasks([...keyTasks, task]);
-      setNewTask({ title: '', description: '', priority: 'medium' });
+      setNewTask({ title: '', description: '', impactRating: 5, effortRating: 5 });
     }
   };
 
@@ -96,14 +101,25 @@ export function StepKeyTasks({
     setKeyTasks(updated);
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'high': return 'bg-red-100 text-red-800 border-red-200';
-      case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'low': return 'bg-green-100 text-green-800 border-green-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+  // Calculate delegation score (high impact + low effort = best for delegation)
+  const getDelegationScore = (task: KeyTask) => task.impactRating - task.effortRating;
+  
+  // Color coding based on delegation readiness
+  const getDelegationColor = (score: number) => {
+    if (score >= 3) return 'bg-green-100 text-green-800 border-green-200'; // High impact, low effort
+    if (score >= 0) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Balanced
+    return 'bg-red-100 text-red-800 border-red-200'; // Low impact, high effort
   };
+
+  // Auto-sort tasks by delegation score (best delegation candidates first)
+  const sortedTasks = [...keyTasks].sort((a, b) => {
+    const scoreA = getDelegationScore(a);
+    const scoreB = getDelegationScore(b);
+    // Primary sort: delegation score (highest first)
+    if (scoreB !== scoreA) return scoreB - scoreA;
+    // Secondary sort: impact rating (highest first)
+    return b.impactRating - a.impactRating;
+  });
 
   const canProceed = keyTasks.length > 0;
 
@@ -145,7 +161,7 @@ export function StepKeyTasks({
             fieldPath="keyTasks"
             fieldName="Key Tasks"
             shareToken={shareToken}
-            currentValue={keyTasks}
+            currentValue={JSON.stringify(keyTasks)}
             onVersionRestored={() => {
               // The component will handle the actual restoration via the modal
               // We can trigger a refresh here if needed
@@ -153,69 +169,90 @@ export function StepKeyTasks({
           />
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Existing Tasks */}
+          {/* Existing Tasks - Auto-sorted by delegation score */}
           {keyTasks.length > 0 && (
             <div className="space-y-3">
-              {keyTasks.map((task, index) => (
-                <div key={index} className="border rounded-lg p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Input
-                      placeholder="Task title"
-                      value={task.title}
-                      onChange={(e) => updateTask(index, { ...task, title: e.target.value })}
-                      className="font-medium"
-                    />
-                    <div className="flex items-center gap-2 ml-4">
-                      <Badge className={getPriorityColor(task.priority)}>
-                        {task.priority}
-                      </Badge>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeTask(index)}
-                        className="text-red-600 hover:text-red-800"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                  
-                  <Textarea
-                    placeholder="Task description and responsibilities"
-                    value={task.description}
-                    onChange={(e) => updateTask(index, { ...task, description: e.target.value })}
-                    rows={2}
-                  />
-                  
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center gap-2">
-                      <Label>Priority:</Label>
-                      <Select
-                        value={task.priority}
-                        onValueChange={(value) => updateTask(index, { ...task, priority: value as 'high' | 'medium' | 'low' })}
-                      >
-                        <SelectTrigger className="w-32">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="high">High</SelectItem>
-                          <SelectItem value="medium">Medium</SelectItem>
-                          <SelectItem value="low">Low</SelectItem>
-                        </SelectContent>
-                      </Select>
+              <div className="text-sm text-gray-600 mb-2">
+                Tasks ordered by delegation readiness (best candidates first)
+              </div>
+              {sortedTasks.map((task, sortedIndex) => {
+                const originalIndex = keyTasks.findIndex(t => t === task);
+                const delegationScore = getDelegationScore(task);
+                return (
+                  <div key={originalIndex} className="border rounded-lg p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Input
+                        placeholder="Task title (e.g., 'Upload Payroll into Xero')"
+                        value={task.title}
+                        onChange={(e) => updateTask(originalIndex, { ...task, title: e.target.value })}
+                        className="font-medium"
+                      />
+                      <div className="flex items-center gap-2 ml-4">
+                        <div className="flex items-center gap-1 text-xs">
+                          <span className="font-medium">Impact:</span>
+                          <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded">{task.impactRating}</span>
+                          <span className="font-medium">Effort:</span>
+                          <span className="bg-orange-100 text-orange-800 px-2 py-1 rounded">{task.effortRating}</span>
+                        </div>
+                        <Badge className={getDelegationColor(delegationScore)}>
+                          Score: {delegationScore > 0 ? '+' : ''}{delegationScore}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeTask(originalIndex)}
+                          className="text-red-600 hover:text-red-800"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                     
-                    <div className="flex items-center gap-2">
-                      <Label>Hours/week:</Label>
-                      <Input
-                        type="number"
-                        placeholder="10"
-                        value={task.estimatedHours || ''}
-                        onChange={(e) => updateTask(index, { ...task, estimatedHours: e.target.value ? parseInt(e.target.value) : undefined })}
-                        className="w-24"
-                      />
+                    <Textarea
+                      placeholder="Task description and responsibilities"
+                      value={task.description}
+                      onChange={(e) => updateTask(originalIndex, { ...task, description: e.target.value })}
+                      rows={2}
+                    />
+                    
+                    <div className="flex items-center gap-4 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Label>Impact (1-10):</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="10"
+                          placeholder="8"
+                          value={task.impactRating || ''}
+                          onChange={(e) => updateTask(originalIndex, { ...task, impactRating: e.target.value ? parseInt(e.target.value) : 5 })}
+                          className="w-16"
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <Label>Effort (1-10):</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="10"
+                          placeholder="3"
+                          value={task.effortRating || ''}
+                          onChange={(e) => updateTask(originalIndex, { ...task, effortRating: e.target.value ? parseInt(e.target.value) : 5 })}
+                          className="w-16"
+                        />
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <Label>Hours/week:</Label>
+                        <Input
+                          type="number"
+                          placeholder="10"
+                          value={task.estimatedHours || ''}
+                          onChange={(e) => updateTask(originalIndex, { ...task, estimatedHours: e.target.value ? parseInt(e.target.value) : undefined })}
+                          className="w-24"
+                        />
+                      </div>
                     </div>
-                  </div>
                 </div>
               ))}
             </div>
@@ -226,7 +263,7 @@ export function StepKeyTasks({
             <h4 className="font-medium text-gray-700">Add New Task</h4>
             
             <Input
-              placeholder="Task title (e.g., 'Weekly team meetings')"
+              placeholder="Task title: Use 'Verb + Noun + Tool' format (e.g., 'Upload Payroll into Xero')"
               value={newTask.title}
               onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
             />
@@ -238,22 +275,33 @@ export function StepKeyTasks({
               rows={2}
             />
             
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
-                <Label>Priority:</Label>
-                <Select
-                  value={newTask.priority}
-                  onValueChange={(value) => setNewTask({ ...newTask, priority: value as 'high' | 'medium' | 'low' })}
-                >
-                  <SelectTrigger className="w-32">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Impact (1-10):</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="10"
+                  placeholder="8"
+                  value={newTask.impactRating || ''}
+                  onChange={(e) => setNewTask({ ...newTask, impactRating: e.target.value ? parseInt(e.target.value) : 5 })}
+                  className="w-16"
+                />
+                <span className="text-xs text-gray-500">Importance</span>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                <Label>Effort (1-10):</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="10"
+                  placeholder="3"
+                  value={newTask.effortRating || ''}
+                  onChange={(e) => setNewTask({ ...newTask, effortRating: e.target.value ? parseInt(e.target.value) : 5 })}
+                  className="w-16"
+                />
+                <span className="text-xs text-gray-500">Training difficulty</span>
               </div>
               
               <div className="flex items-center gap-2">
@@ -267,7 +315,7 @@ export function StepKeyTasks({
                 />
               </div>
               
-              <Button onClick={addTask} disabled={!newTask.title || !newTask.description}>
+              <Button onClick={addTask} disabled={!newTask.title || !newTask.description || !newTask.impactRating || !newTask.effortRating}>
                 <Plus className="w-4 h-4 mr-2" />
                 Add Task
               </Button>

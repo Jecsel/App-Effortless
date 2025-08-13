@@ -13,6 +13,15 @@ This AI-powered business intelligence platform, built with React, Express, and T
 
 ## Recent Changes (Updated: 2025-08-13)
 
+### ✅ KEY TASKS DELEGATION READINESS SYSTEM: Impact/Effort Rating Implementation
+- **DELEGATION SCORE CALCULATION**: Replaced priority system with impact (1-10) and effort (1-10) ratings with auto-calculated delegation score (impact - effort)
+- **AUTOMATIC SORTING**: Tasks now auto-sort by delegation readiness - best delegation candidates (high impact, low effort) appear first
+- **COLOR-CODED VISUALIZATION**: Added delegation score badges with color coding - green for high delegation readiness, red for low delegation readiness
+- **VERB + NOUN + TOOL FORMAT**: Added placeholder guidance and format requirements to encourage standardized task naming
+- **ENHANCED UI**: Added separate input controls for impact and effort ratings with visual indicators and delegation score display
+- **DATABASE SCHEMA UPDATE**: Updated sharedAnalysisWorkflow types to use impactRating and effortRating fields instead of priority
+- **DELEGATION INSIGHTS**: System now identifies optimal tasks for delegation by prioritizing tasks with high business impact but low implementation effort
+
 ### ✅ WEBSITE URL VALIDATION FIX: Optional Field Correctly Configured
 - **VALIDATION SCHEMA FIXED**: Updated businessCoreSchema to properly handle empty website URLs as optional
 - **EMPTY STRING HANDLING**: Website field now accepts both empty strings (`""`) and valid URLs without validation errors
