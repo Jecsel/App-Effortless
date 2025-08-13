@@ -237,7 +237,24 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     );
   }
 
-  // Note: Errors are now handled via toast notifications only (no duplicate displays)
+  // Enhanced error handling to prevent blank pages
+  if (error) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            {error.includes('not found') ? 
+              'This shared analysis link was not found. Please check the URL or request a new link.' :
+              error.includes('expired') ?
+                'This shared analysis link has expired. Please request a new link.' :
+                `Error loading analysis: ${error}`
+            }
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
 
   if (!workflowState) {
     return (
@@ -343,14 +360,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 4:
-        // Build context for AI chat from previous steps  
-        const workflowContext = {
-          personalProfile: workflowData?.step1,
-          businessCore: workflowData?.step2,
-          operationalInsights: workflowData?.step3,
-          transcript: workflowData?.meetingId ? 'Available from meeting' : undefined
-        };
-        
         return (
           <div>
             <StepRoleObjectives
@@ -359,7 +368,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(4, data)}
               onAiAnalyze={() => handleAiAnalyze(4)}
-              workflowContext={workflowContext}
             />
             <AnalysisStatusIndicator 
               nextStepNumber={5} 
