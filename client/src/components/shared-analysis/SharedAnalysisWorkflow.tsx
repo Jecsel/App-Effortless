@@ -1,5 +1,5 @@
 // Main 6-step shared analysis workflow component
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -174,7 +174,45 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
-  // Auto-advance workflow after objectives completion
+  // Use refs to prevent unnecessary re-renders and multiple intervals
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const isPollingRef = useRef(false);
+
+  // Stable function for checking objectives completion
+  const checkObjectivesCompletion = useCallback(async () => {
+    if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout && !isPollingRef.current) {
+      isPollingRef.current = true;
+      try {
+        // Check if objectives chat conversation is in completed state
+        const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data.conversationState?.phase === 'completed') {
+            console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
+            // Clear existing interval since we're done
+            if (intervalRef.current) {
+              clearInterval(intervalRef.current);
+              intervalRef.current = null;
+            }
+            const timeoutId = setTimeout(() => {
+              console.log('[Workflow] Auto-advancing to next step after objectives completion');
+              nextStep();
+              setObjectivesCompletionTimeout(null);
+            }, 2000);
+            setObjectivesCompletionTimeout(timeoutId);
+          }
+        }
+      } catch (error) {
+        console.log('[Workflow] Could not check objectives status:', error);
+      } finally {
+        isPollingRef.current = false;
+      }
+    } else {
+      isPollingRef.current = false;
+    }
+  }, [workflowState?.currentStep, shareToken, objectivesCompletionTimeout, nextStep]);
+
+  // Auto-advance workflow after objectives completion with proper cleanup
   useEffect(() => {
     // Clear any existing timeout when component unmounts or step changes
     return () => {
@@ -182,45 +220,40 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         clearTimeout(objectivesCompletionTimeout);
         setObjectivesCompletionTimeout(null);
       }
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      isPollingRef.current = false;
     };
   }, [objectivesCompletionTimeout, workflowState?.currentStep]);
 
-  // Listen for objectives completion and auto-advance after delay
+  // Listen for objectives completion with proper interval management
   useEffect(() => {
-    const checkObjectivesCompletion = async () => {
-      if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout) {
-        try {
-          // Check if objectives chat conversation is in completed state
-          const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
-          if (response.ok) {
-            const data = await response.json();
-            if (data.conversationState?.phase === 'completed') {
-              console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
-              const timeoutId = setTimeout(() => {
-                console.log('[Workflow] Auto-advancing to next step after objectives completion');
-                nextStep();
-                setObjectivesCompletionTimeout(null);
-              }, 2000);
-              setObjectivesCompletionTimeout(timeoutId);
-            }
-          }
-        } catch (error) {
-          console.log('[Workflow] Could not check objectives status:', error);
-        }
-      }
-    };
+    // Clear existing interval first to prevent multiple intervals
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    isPollingRef.current = false;
 
-    // Check completion status every 5 seconds when on step 4 (reduced from 1 second for better performance)
-    let interval: NodeJS.Timeout | null = null;
-    if (workflowState?.currentStep === 4) {
+    // Only start polling if on step 4 and no completion timeout exists
+    if (workflowState?.currentStep === 4 && !objectivesCompletionTimeout) {
+      console.log('[Workflow] Starting objectives completion polling for step 4');
+      // Initial check
       checkObjectivesCompletion();
-      interval = setInterval(checkObjectivesCompletion, 5000);
+      // Set up polling with longer interval to reduce server load
+      intervalRef.current = setInterval(checkObjectivesCompletion, 10000); // Increased to 10 seconds
     }
 
     return () => {
-      if (interval) clearInterval(interval);
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      isPollingRef.current = false;
     };
-  }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
+  }, [workflowState?.currentStep, objectivesCompletionTimeout, checkObjectivesCompletion]);
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
