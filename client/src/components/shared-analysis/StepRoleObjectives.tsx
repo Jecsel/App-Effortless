@@ -51,9 +51,14 @@ export function StepRoleObjectives({
   // Initialize objectives from initial data
   useEffect(() => {
     console.log('🔍 StepRoleObjectives initialData:', initialData);
+    console.log('🔑 shareToken available:', !!shareToken, shareToken?.slice(0, 10) + '...');
     
-    if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
-      console.log('✅ Found coreObjectives:', initialData.coreObjectives);
+    // Always try to fetch enhanced data from API first, regardless of initialData
+    if (shareToken) {
+      console.log('🔄 Fetching enhanced objectives from API...');
+      fetchObjectivesFromAPI();
+    } else if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
+      console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
         const text = typeof obj === 'string' ? obj : obj.objective;
         return {
@@ -63,6 +68,7 @@ export function StepRoleObjectives({
           isApproved: false,
           isEditing: false,
           hasChanges: false,
+          fullObjective: typeof obj === 'object' ? obj : null,
         };
       });
       setObjectives(reviewableObjectives);
@@ -71,11 +77,7 @@ export function StepRoleObjectives({
         setSelectedObjectiveId(reviewableObjectives[0].id);
       }
     } else {
-      console.log('❌ No coreObjectives found in initialData');
-      // Try to fetch objectives from the API if not in initialData
-      if (shareToken) {
-        fetchObjectivesFromAPI();
-      }
+      console.log('❌ No objectives found anywhere');
     }
   }, [initialData, shareToken]);
 
@@ -114,8 +116,11 @@ export function StepRoleObjectives({
         const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
         
         if (objectivesSource?.length > 0) {
+          console.log('📋 Processing objectives source:', objectivesSource);
           const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
             const text = typeof obj === 'string' ? obj : obj.objective || obj;
+            const fullObj = typeof obj === 'object' ? obj : null;
+            console.log(`📝 Objective ${index + 1}:`, { text, fullObj });
             return {
               id: index,
               text,
@@ -124,7 +129,7 @@ export function StepRoleObjectives({
               isEditing: false,
               hasChanges: false,
               // Preserve the full objective data for detailed display
-              fullObjective: typeof obj === 'object' ? obj : null,
+              fullObjective: fullObj,
             };
           });
           setObjectives(reviewableObjectives);
