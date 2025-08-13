@@ -1969,4 +1969,60 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
   }
 });
 
+// Get objectives chat conversation status for auto-advancement
+router.get('/:token/objectives-status', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    // Get the workflow submission to check objectives completion
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow not found'
+      });
+    }
+
+    const data = submission[0];
+    
+    // Check if objectives exist and are complete
+    const hasObjectives = data.coreObjectives && data.coreObjectives.length > 0;
+    
+    // Determine conversation phase based on objectives completion
+    let phase = 'welcome';
+    let objectiveStatus = { 0: 'not_started', 1: 'not_started', 2: 'not_started' };
+    
+    if (hasObjectives) {
+      // If objectives exist, assume the conversation is completed
+      phase = 'completed';
+      objectiveStatus = { 0: 'completed', 1: 'completed', 2: 'completed' };
+    }
+
+    const conversationState = {
+      currentObjectiveIndex: hasObjectives ? 2 : 0,
+      phase,
+      objectiveStatus,
+      refinementHistory: { 0: [], 1: [], 2: [] }
+    };
+
+    res.json({
+      success: true,
+      conversationState,
+      hasObjectives
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get objectives status', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check objectives status'
+    });
+  }
+});
+
 export default router;

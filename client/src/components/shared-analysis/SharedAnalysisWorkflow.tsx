@@ -29,6 +29,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     4: 'idle',
     5: 'idle'
   });
+  const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
 
 
   
@@ -172,6 +173,54 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       }, 1500);
     }
   }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+
+  // Auto-advance workflow after objectives completion
+  useEffect(() => {
+    // Clear any existing timeout when component unmounts or step changes
+    return () => {
+      if (objectivesCompletionTimeout) {
+        clearTimeout(objectivesCompletionTimeout);
+        setObjectivesCompletionTimeout(null);
+      }
+    };
+  }, [objectivesCompletionTimeout, workflowState?.currentStep]);
+
+  // Listen for objectives completion and auto-advance after delay
+  useEffect(() => {
+    const checkObjectivesCompletion = async () => {
+      if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout) {
+        try {
+          // Check if objectives chat conversation is in completed state
+          const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data.conversationState?.phase === 'completed') {
+              console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
+              const timeoutId = setTimeout(() => {
+                console.log('[Workflow] Auto-advancing to next step after objectives completion');
+                nextStep();
+                setObjectivesCompletionTimeout(null);
+              }, 2000);
+              setObjectivesCompletionTimeout(timeoutId);
+            }
+          }
+        } catch (error) {
+          console.log('[Workflow] Could not check objectives status:', error);
+        }
+      }
+    };
+
+    // Check completion status every second when on step 4
+    let interval: NodeJS.Timeout | null = null;
+    if (workflowState?.currentStep === 4) {
+      checkObjectivesCompletion();
+      interval = setInterval(checkObjectivesCompletion, 1000);
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
 
   // Handle step data changes
   const handleStepDataChange = (stepNumber: number, data: any) => {
