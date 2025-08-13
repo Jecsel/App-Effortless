@@ -667,7 +667,7 @@ export function StepRoleObjectives({
                         value={editingText}
                         onChange={(e) => setEditingText(e.target.value)}
                         placeholder="Enter objective text..."
-                        className="min-h-24"
+                        className="min-h-32 resize-y"
                         autoFocus
                       />
                     ) : (
@@ -708,7 +708,7 @@ export function StepRoleObjectives({
                                     value={responsibility}
                                     onChange={(e) => updateResponsibility(i, e.target.value)}
                                     placeholder="Enter core responsibility..."
-                                    className="flex-1 min-h-16 resize-none"
+                                    className="flex-1 min-h-32 resize-y"
                                   />
                                   <Button
                                     type="button"
@@ -761,7 +761,7 @@ export function StepRoleObjectives({
                                     value={metric}
                                     onChange={(e) => updateMetric(i, e.target.value)}
                                     placeholder="Enter success metric..."
-                                    className="flex-1 min-h-16 resize-none"
+                                    className="flex-1 min-h-32 resize-y"
                                   />
                                   <Button
                                     type="button"
