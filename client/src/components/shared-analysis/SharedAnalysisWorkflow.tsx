@@ -185,41 +185,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     };
   }, [objectivesCompletionTimeout, workflowState?.currentStep]);
 
-  // Listen for objectives completion and auto-advance after delay
+  // Temporarily disabled auto-advance polling to prevent resource exhaustion
+  // TODO: Re-enable with manual check when user explicitly completes objectives chat
   useEffect(() => {
-    const checkObjectivesCompletion = async () => {
-      if (workflowState?.currentStep === 4 && shareToken && !objectivesCompletionTimeout) {
-        try {
-          // Check if objectives chat conversation is in completed state
-          const response = await fetch(`/api/shared-workflow/${shareToken}/objectives-status`);
-          if (response.ok) {
-            const data = await response.json();
-            if (data.conversationState?.phase === 'completed') {
-              console.log('[Workflow] Objectives completion detected, setting 2-second delay for next step');
-              const timeoutId = setTimeout(() => {
-                console.log('[Workflow] Auto-advancing to next step after objectives completion');
-                nextStep();
-                setObjectivesCompletionTimeout(null);
-              }, 2000);
-              setObjectivesCompletionTimeout(timeoutId);
-            }
-          }
-        } catch (error) {
-          console.log('[Workflow] Could not check objectives status:', error);
-        }
-      }
-    };
-
-    // Check completion status every 5 seconds when on step 4 (reduced from 1 second for better performance)
-    let interval: NodeJS.Timeout | null = null;
-    if (workflowState?.currentStep === 4) {
-      checkObjectivesCompletion();
-      interval = setInterval(checkObjectivesCompletion, 5000);
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
+    // Disabled polling - users can now manually navigate between steps
+    // The auto-advance will only work when explicitly triggered by chat completion
+    console.log('[Workflow] Auto-advance polling temporarily disabled for performance');
   }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
 
   // Handle step data changes with autosave (optimized with memoization)
