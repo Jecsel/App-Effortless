@@ -15,6 +15,8 @@ import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
 import { StepValidationIndicator } from './StepValidationIndicator';
+import { WorkflowResetDialog } from '@/components/ui/workflow-reset-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -30,6 +32,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     5: 'idle'
   });
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  
+  const { toast } = useToast();
 
 
   
@@ -51,6 +56,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     aiAnalysisResult,
     completeWorkflow,
     isCompleting,
+    resetWorkflow,
     error
   } = useSharedWorkflow({ shareToken: shareToken || undefined, meetingId });
 
@@ -211,6 +217,17 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       isPollingRef.current = false;
     }
   }, [workflowState?.currentStep, shareToken, objectivesCompletionTimeout, nextStep]);
+
+  // Handle workflow reset completion
+  const handleResetComplete = useCallback(() => {
+    toast({
+      title: "Analysis Reset Complete",
+      description: "Your workflow has been reset to the beginning. You can start fresh!",
+    });
+    
+    // Force re-initialization after reset
+    window.location.reload();
+  }, [toast]);
 
   // Auto-advance workflow after objectives completion with proper cleanup
   useEffect(() => {
@@ -582,9 +599,20 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       <div className="bg-white border-t mt-12">
         <div className="max-w-6xl mx-auto py-6 px-4">
           <div className="flex items-center justify-between text-sm text-gray-500">
-            <div className="flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 text-green-600" />
-              <span>Progress automatically saved</span>
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-green-600" />
+                <span>Progress automatically saved</span>
+              </div>
+              
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsResetDialogOpen(true)}
+                className="text-destructive border-destructive hover:bg-destructive hover:text-destructive-foreground"
+              >
+                Reset Analysis
+              </Button>
             </div>
             
             <div className="flex items-center gap-4">
@@ -603,6 +631,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           </div>
         </div>
       </div>
+
+      {/* Reset Dialog */}
+      <WorkflowResetDialog
+        isOpen={isResetDialogOpen}
+        onClose={() => setIsResetDialogOpen(false)}
+        onResetComplete={handleResetComplete}
+        shareToken={shareToken || ''}
+        workflowData={workflowData}
+      />
     </div>
   );
 }

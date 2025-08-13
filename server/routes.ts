@@ -1033,6 +1033,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     res.json({ success: true });
   });
+
+  // Workflow reset routes
+  const workflowResetRoutes = await import('./routes/workflowResetRoutes');
+  app.use('/api/workflow-reset', workflowResetRoutes.default);
   
   // Field version test routes
   const fieldVersionTestRoutes = await import('./routes/fieldVersionTestRoutes');
