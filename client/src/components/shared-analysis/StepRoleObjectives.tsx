@@ -1,11 +1,12 @@
 // Step 4: Role Objectives Review Dashboard - Side-by-Side Interface
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 
@@ -47,16 +48,212 @@ export function StepRoleObjectives({
   const [objectives, setObjectives] = useState<ReviewableObjective[]>([]);
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState<string>('');
+  
+  // Error and loading states
+  const [isLoadingObjectives, setIsLoadingObjectives] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  
+  // Refs for debouncing and cleanup
+  const fetchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isMountedRef = useRef(true);
+  const hasAttemptedFetchRef = useRef(false);
+  const lastFetchTimeRef = useRef<number>(0);
+  
+  // Global coordination key for cross-tab coordination
+  const coordinationKey = `step4-fetch-${shareToken}`;
+  const RATE_LIMIT_MS = 5000; // Minimum 5 seconds between API calls
 
-  // Initialize objectives from initial data
+  // Cleanup effect
   useEffect(() => {
-    console.log('🔍 StepRoleObjectives initialData:', initialData);
-    console.log('🔑 shareToken available:', !!shareToken, shareToken?.slice(0, 10) + '...');
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Cross-tab coordination helper functions
+  const getLastFetchTime = () => {
+    try {
+      const stored = localStorage.getItem(coordinationKey);
+      return stored ? parseInt(stored, 10) : 0;
+    } catch {
+      return 0;
+    }
+  };
+
+  const setLastFetchTime = (time: number) => {
+    try {
+      localStorage.setItem(coordinationKey, time.toString());
+    } catch {
+      // Ignore localStorage errors
+    }
+  };
+
+  // Debounced fetch function with cross-tab coordination and rate limiting
+  const debouncedFetchObjectives = useCallback(async (delay = 0) => {
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+    }
+
+    fetchTimeoutRef.current = setTimeout(async () => {
+      if (!isMountedRef.current || !shareToken) return;
+      
+      // Cross-tab rate limiting - check if another tab recently made a request
+      const now = Date.now();
+      const lastFetchTime = getLastFetchTime();
+      const timeSinceLastFetch = now - lastFetchTime;
+      
+      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTime > lastFetchTimeRef.current) {
+        console.log(`⏱️ Rate limited: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining, skipping fetch`);
+        return;
+      }
+      
+      // Check if we've personally fetched too recently
+      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTimeRef.current === lastFetchTime) {
+        console.log(`⏱️ Personal rate limit: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining`);
+        return;
+      }
+      
+      // Update coordination timestamp before making request
+      setLastFetchTime(now);
+      lastFetchTimeRef.current = now;
+      
+      setIsLoadingObjectives(true);
+      setError(null);
+      
+      try {
+        console.log('🔄 Fetching objectives from API (rate limited)...');
+        const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
+        
+        if (!isMountedRef.current) return;
+        
+        if (response.ok) {
+          const data = await response.json();
+          console.log('📥 API response for step 4:', data);
+          
+          const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
+          
+          if (objectivesSource?.length > 0) {
+            const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
+              const text = typeof obj === 'string' ? obj : obj.objective || obj;
+              return {
+                id: index,
+                text,
+                originalText: text,
+                isApproved: false,
+                isEditing: false,
+                hasChanges: false,
+                fullObjective: typeof obj === 'object' ? obj : null,
+              };
+            });
+            
+            setObjectives(reviewableObjectives);
+            if (reviewableObjectives.length > 0 && selectedObjectiveId === null) {
+              setSelectedObjectiveId(reviewableObjectives[0].id);
+            }
+            
+            // Cache successful results for other tabs
+            try {
+              const cacheData = {
+                objectives: reviewableObjectives,
+                timestamp: Date.now(),
+                shareToken
+              };
+              localStorage.setItem(`step4-cache-${shareToken}`, JSON.stringify(cacheData));
+            } catch (e) {
+              // Ignore cache errors
+            }
+            
+            setRetryCount(0);
+            console.log('✅ Loaded objectives from API and cached:', reviewableObjectives.length);
+          } else {
+            console.log('❌ No objectives found in API response');
+            if (retryCount < 2) {
+              setRetryCount(prev => prev + 1);
+              setTimeout(() => debouncedFetchObjectives(Math.pow(2, retryCount) * 2000), 1000);
+            } else {
+              setError('No objectives found in the analysis data');
+            }
+          }
+        } else {
+          throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+        }
+      } catch (err) {
+        if (!isMountedRef.current) return;
+        
+        const errorMessage = err instanceof Error ? err.message : 'Failed to fetch objectives';
+        console.error('❌ Failed to fetch objectives from API:', errorMessage);
+        
+        if (retryCount < 2) { // Reduced retry attempts
+          setRetryCount(prev => prev + 1);
+          const backoffDelay = Math.pow(2, retryCount) * 2000; // Increased backoff delay
+          console.log(`🔄 Retrying in ${backoffDelay}ms (attempt ${retryCount + 1}/2)`);
+          setTimeout(() => debouncedFetchObjectives(backoffDelay), 1000);
+        } else {
+          setError(errorMessage);
+        }
+      } finally {
+        if (isMountedRef.current) {
+          setIsLoadingObjectives(false);
+        }
+      }
+    }, delay);
+  }, [shareToken, retryCount, coordinationKey]);
+
+  // Global session coordination for complete prevention of duplicate initialization
+  const sessionKey = `step4-init-${shareToken}`;
+  const componentInstanceId = useRef(Math.random().toString(36).substr(2, 9));
+
+  // Initialize objectives from initial data or API (with session-wide coordination)
+  useEffect(() => {
+    // Check if this workflow has already been initialized in this browser session
+    const sessionInitialized = sessionStorage.getItem(sessionKey);
+    if (sessionInitialized && hasAttemptedFetchRef.current) {
+      console.log('🚫 Step 4 already initialized in this session, skipping');
+      return;
+    }
+
+    if (hasAttemptedFetchRef.current) return;
+    hasAttemptedFetchRef.current = true;
+
+    // Mark this session as initialized
+    sessionStorage.setItem(sessionKey, componentInstanceId.current);
+
+    console.log(`🔍 StepRoleObjectives initializing [${componentInstanceId.current}]...`);
     
-    // Always try to fetch enhanced data from API first, regardless of initialData
     if (shareToken) {
-      console.log('🔄 Fetching enhanced objectives from API...');
-      fetchObjectivesFromAPI();
+      // Additional check - only fetch if we haven't fetched recently across all tabs
+      const lastFetch = getLastFetchTime();
+      const timeSinceLastFetch = Date.now() - lastFetch;
+      
+      if (timeSinceLastFetch < RATE_LIMIT_MS) {
+        console.log(`⏭️ Skipping fetch, too recent: ${timeSinceLastFetch}ms ago`);
+        // Try to load from localStorage cache if available
+        const cachedData = localStorage.getItem(`step4-cache-${shareToken}`);
+        if (cachedData) {
+          try {
+            const parsed = JSON.parse(cachedData);
+            if (parsed.objectives && parsed.timestamp > Date.now() - 30000) { // 30 second cache
+              console.log('📦 Using cached objectives data');
+              setObjectives(parsed.objectives);
+              if (parsed.objectives.length > 0) {
+                setSelectedObjectiveId(parsed.objectives[0].id);
+              }
+              return;
+            }
+          } catch (e) {
+            // Ignore cache errors
+          }
+        }
+        return;
+      }
+      
+      console.log(`🔑 shareToken available, fetching from API [${componentInstanceId.current}]...`);
+      debouncedFetchObjectives();
     } else if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
       console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
@@ -72,14 +269,14 @@ export function StepRoleObjectives({
         };
       });
       setObjectives(reviewableObjectives);
-      // Select first objective by default
       if (reviewableObjectives.length > 0) {
         setSelectedObjectiveId(reviewableObjectives[0].id);
       }
     } else {
-      console.log('❌ No objectives found anywhere');
+      console.log('❌ No objectives source available');
+      setError('No objectives found. Please ensure the previous analysis steps are completed.');
     }
-  }, [initialData, shareToken]);
+  }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {
@@ -103,54 +300,13 @@ export function StepRoleObjectives({
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
   const allObjectivesApproved = objectives.length > 0 && objectives.every(obj => obj.isApproved);
 
-  // Fetch objectives from API if not in initialData
-  const fetchObjectivesFromAPI = async () => {
-    try {
-      console.log('🔄 Fetching objectives from API...');
-      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
-      if (response.ok) {
-        const data = await response.json();
-        console.log('📥 API response for step 4:', data);
-        
-        // Check for enhanced objectives first, then fall back to regular objectives
-        const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
-        
-        if (objectivesSource?.length > 0) {
-          console.log('📋 Processing objectives source:', objectivesSource);
-          const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
-            const text = typeof obj === 'string' ? obj : obj.objective || obj;
-            const fullObj = typeof obj === 'object' ? obj : null;
-            console.log(`📝 Objective ${index + 1}:`, { text, fullObj });
-            return {
-              id: index,
-              text,
-              originalText: text,
-              isApproved: false,
-              isEditing: false,
-              hasChanges: false,
-              // Preserve the full objective data for detailed display
-              fullObjective: fullObj,
-            };
-          });
-          setObjectives(reviewableObjectives);
-          // Select first objective by default
-          if (reviewableObjectives.length > 0) {
-            setSelectedObjectiveId(reviewableObjectives[0].id);
-          }
-          console.log('✅ Loaded objectives from API:', reviewableObjectives);
-          console.log('📍 Source:', data.metadata?.enhancedObjectives ? 'enhancedObjectives' : 'stepData.coreObjectives');
-        } else {
-          console.log('❌ No objectives found in API response');
-          console.log('📊 Available data:', { 
-            stepData: data.stepData, 
-            enhancedObjectives: data.metadata?.enhancedObjectives?.length || 0 
-          });
-        }
-      }
-    } catch (error) {
-      console.error('❌ Failed to fetch objectives from API:', error);
-    }
-  };
+  // Manual retry function
+  const handleRetry = useCallback(() => {
+    setError(null);
+    setRetryCount(0);
+    hasAttemptedFetchRef.current = false;
+    debouncedFetchObjectives();
+  }, [debouncedFetchObjectives]);
 
   // Handle objective selection
   const handleSelectObjective = (id: number) => {
@@ -241,17 +397,79 @@ export function StepRoleObjectives({
     onNext();
   };
 
-  if (objectives.length === 0) {
+  // Loading state
+  if (isLoadingObjectives && objectives.length === 0) {
     return (
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="text-center space-y-2">
+        <div className="text-center space-y-4">
           <h2 className="text-2xl font-bold text-gray-900">Review Core Objectives</h2>
-          <p className="text-gray-600">No objectives found. Please check the previous steps.</p>
+          <div className="flex items-center justify-center space-x-2">
+            <Loader2 className="h-6 w-6 animate-spin" />
+            <p className="text-gray-600">Loading objectives...</p>
+          </div>
         </div>
         <div className="flex justify-between">
           <Button variant="outline" onClick={onBack}>
             Back
           </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="text-center space-y-2">
+          <h2 className="text-2xl font-bold text-gray-900">Review Core Objectives</h2>
+        </div>
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>{error}</span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleRetry}
+              disabled={isLoadingObjectives}
+            >
+              {isLoadingObjectives ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+              Retry
+            </Button>
+          </AlertDescription>
+        </Alert>
+        <div className="flex justify-between">
+          <Button variant="outline" onClick={onBack}>
+            Back
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // No objectives found state
+  if (objectives.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="text-center space-y-2">
+          <h2 className="text-2xl font-bold text-gray-900">Review Core Objectives</h2>
+          <p className="text-gray-600">No objectives found. Please ensure the previous analysis steps are completed.</p>
+        </div>
+        <div className="flex justify-between">
+          <Button variant="outline" onClick={onBack}>
+            Back
+          </Button>
+          {shareToken && (
+            <Button variant="outline" onClick={handleRetry}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Retry Loading
+            </Button>
+          )}
         </div>
       </div>
     );
