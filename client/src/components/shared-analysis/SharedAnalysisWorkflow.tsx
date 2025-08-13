@@ -540,8 +540,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 <span>
                   Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}
                   {(workflowData?.meetingId || meetingId) && (
-                    <span className="text-gray-400 ml-2">
+                    <span className="text-gray-400 ml-2 flex items-center gap-1">
                       • Meeting {workflowData?.meetingId || meetingId}
+                      <svg 
+                        className="w-3 h-3 text-blue-500" 
+                        fill="currentColor" 
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M12 2C8.13 2 5 5.13 5 9c0 1.74.5 3.37 1.41 4.84.91 1.47 2.27 2.59 3.89 3.04v3.07c0 .58.42 1.05 1 1.05s1-.47 1-1.05v-3.07c1.62-.45 2.98-1.57 3.89-3.04C16.5 12.37 17 10.74 17 9c0-3.87-3.13-7-7-7zm-2 8.5c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm4 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
+                      </svg>
                     </span>
                   )}
                 </span>
