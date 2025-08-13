@@ -60,15 +60,19 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     effortRating: 5
   });
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
-  // Update parent component when data changes
+  // Update parent component when data changes (but only after initialization)
   useEffect(() => {
+    // Skip the first render to avoid saving empty data
+    if (!isInitialized) return;
+    
     onDataChange({
       keyTasks,
       talentWorkHours,
       talentWorkTimezone
     });
-  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+  }, [keyTasks, talentWorkHours, talentWorkTimezone, onDataChange, isInitialized]);
 
   // Convert legacy task format to new format
   const convertLegacyTask = useCallback((task: any): KeyTask => {
@@ -94,13 +98,26 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Update data when initialData changes
   useEffect(() => {
-    if (initialData.keyTasks) {
+    // Check if we have any actual data (not just empty object)
+    const hasData = initialData.keyTasks !== undefined || 
+                   initialData.talentWorkHours !== undefined || 
+                   initialData.talentWorkTimezone !== undefined;
+    
+    if (hasData) {
       // Convert any legacy tasks to new format
-      const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
-      setKeyTasks(convertedTasks);
+      if (initialData.keyTasks) {
+        const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
+        setKeyTasks(convertedTasks);
+      } else {
+        setKeyTasks([]);
+      }
+      
+      setTalentWorkHours(initialData.talentWorkHours || '');
+      setTalentWorkTimezone(initialData.talentWorkTimezone || '');
+      
+      // Mark as initialized after setting initial data
+      setIsInitialized(true);
     }
-    if (initialData.talentWorkHours) setTalentWorkHours(initialData.talentWorkHours);
-    if (initialData.talentWorkTimezone) setTalentWorkTimezone(initialData.talentWorkTimezone);
   }, [initialData, convertLegacyTask]);
 
   // Memoized functions for better performance
