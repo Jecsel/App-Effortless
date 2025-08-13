@@ -279,6 +279,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                       value={task.description}
                       onChange={(e) => updateTask(originalIndex, { ...task, description: e.target.value })}
                       rows={2}
+                      style={{ minHeight: '73px' }}
                     />
                     
                     <div className="flex items-center gap-4 flex-wrap">
@@ -340,6 +341,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               value={newTask.description}
               onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
               rows={2}
+              style={{ minHeight: '73px' }}
             />
             
             <div className="flex items-center gap-4 flex-wrap">
