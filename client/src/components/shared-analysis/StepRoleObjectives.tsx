@@ -398,8 +398,8 @@ export function StepRoleObjectives({
 
   return (
     <div className={cn(
-      "max-w-4xl mx-auto space-y-6 transition-all duration-300",
-      isChatOpen ? "pr-[500px] xl:pr-[540px]" : "pr-4"
+      "max-w-4xl mx-auto space-y-6 transition-all duration-300 px-4",
+      isChatOpen ? "pb-[70vh] md:pb-[60vh]" : "pb-20 md:pb-24"
     )}>
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Role Objectives & Tasks</h2>

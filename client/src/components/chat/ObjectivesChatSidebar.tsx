@@ -12,12 +12,15 @@ import {
   X, 
   ChevronRight, 
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Sparkles,
   Quote,
   Target,
   Lightbulb,
   CheckCircle,
-  Clock
+  Clock,
+  Loader2
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
@@ -465,12 +468,17 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
   return (
     <div className={cn(
-      "fixed top-0 right-0 h-full bg-white border-l-4 border-blue-300 shadow-2xl transition-all duration-300 z-50",
-      "ring-2 ring-blue-100 ring-opacity-50",
-      isOpen ? "w-[480px] xl:w-[520px] animate-pulse-once" : "w-0 overflow-hidden"
+      "fixed bottom-0 left-0 right-0 bg-white border-t-4 border-blue-300 shadow-2xl transition-all duration-300 z-50",
+      "ring-2 ring-blue-100 ring-opacity-50 rounded-t-2xl",
+      isOpen ? "h-[70vh] md:h-[60vh]" : "h-16 md:h-20"
     )}>
+      {/* Drag Handle */}
+      <div className="flex justify-center pt-2 pb-2 cursor-pointer" onClick={onToggle}>
+        <div className="w-12 h-1 bg-gray-300 rounded-full hover:bg-gray-400 transition-colors"></div>
+      </div>
+
       {/* Header */}
-      <div className="p-5 border-b bg-gradient-to-r from-blue-60 to-indigo-60 space-y-4 shadow-sm">
+      <div className="px-4 pb-3 bg-gradient-to-r from-blue-50 to-indigo-50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-500 rounded-xl shadow-sm">
@@ -482,7 +490,7 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
             </div>
           </div>
           <Button variant="ghost" size="sm" onClick={onToggle} className="hover:bg-blue-100 p-2">
-            <ChevronRight className="w-5 h-5" />
+            {isOpen ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
           </Button>
         </div>
         
@@ -531,15 +539,29 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
         )}
       </div>
 
-      {/* Context Summary */}
-      <div className="p-4 bg-gradient-to-r from-gray-50 to-blue-50 border-b">
-        <div className="flex items-center gap-2 mb-3">
-          <div className="p-1 bg-blue-100 rounded">
-            <Sparkles className="w-3 h-3 text-blue-600" />
+      {/* Collapsed State Banner */}
+      {!isOpen && (
+        <div className="px-4 py-2 bg-gradient-to-r from-blue-500 to-indigo-500 text-white cursor-pointer" onClick={onToggle}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4" />
+              <span className="font-medium text-sm">AI Coach Ready • Tap to get help with objectives</span>
+            </div>
+            <ChevronUp className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-sm text-gray-800">Context Available</span>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-xs">
+      )}
+
+      {/* Context Summary - Only show when open */}
+      {isOpen && (
+        <div className="px-4 py-3 bg-gradient-to-r from-gray-50 to-blue-50 border-b">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="p-1 bg-blue-100 rounded">
+              <Sparkles className="w-3 h-3 text-blue-600" />
+            </div>
+            <span className="font-semibold text-sm text-gray-800">Context Available</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
           {workflowContext.personalProfile && (
             <div className="flex items-center gap-1 text-green-700">
               <CheckCircle className="w-3 h-3" />
@@ -569,11 +591,13 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
             <span>{currentObjectives.length} Current Objectives</span>
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
-      {/* Messages */}
-      <ScrollArea className="flex-1 h-[calc(100vh-240px)]">
-        <div className="p-4 space-y-6">
+      {/* Messages - Only show when open */}
+      {isOpen && (
+        <ScrollArea className="flex-1 h-[calc(70vh-200px)] md:h-[calc(60vh-180px)]">
+          <div className="p-4 space-y-4">
           {messages.map((message) => (
             <div key={message.id} className={cn(
               "flex gap-3",
@@ -801,41 +825,44 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
           )}
           
           <div ref={messagesEndRef} />
-        </div>
-      </ScrollArea>
+          </div>
+        </ScrollArea>
+      )}
 
-      {/* Input */}
-      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50">
-        <div className="space-y-3">
-          <div className="flex gap-3 items-end">
-            <Input
-              placeholder="Ask about your objectives or request refinements..."
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyPress}
-              disabled={isLoading}
-              className="flex-1 border-2 border-blue-100 focus:border-blue-300 rounded-lg py-2 px-3"
-            />
-            <Button 
-              onClick={handleSendMessage} 
-              disabled={isLoading || !inputValue.trim()}
-              size="sm"
-              className="bg-blue-600 hover:bg-blue-700 px-3 py-2"
-            >
-              {isLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </Button>
-          </div>
-          
-          <div className="flex items-center justify-between text-xs text-gray-600">
-            <span>💡 I'll help you refine each objective step-by-step</span>
-            <span className="text-blue-600">Enter to send</span>
+      {/* Input - Only show when open */}
+      {isOpen && (
+        <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50">
+          <div className="space-y-3">
+            <div className="flex gap-3 items-end">
+              <Input
+                placeholder="Ask about your objectives or request refinements..."
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyPress}
+                disabled={isLoading}
+                className="flex-1 border-2 border-blue-100 focus:border-blue-300 rounded-lg py-2 px-3"
+              />
+              <Button 
+                onClick={handleSendMessage} 
+                disabled={isLoading || !inputValue.trim()}
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700 px-3 py-2"
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+              </Button>
+            </div>
+            
+            <div className="flex items-center justify-between text-xs text-gray-600">
+              <span>💡 I'll help you refine each objective step-by-step</span>
+              <span className="text-blue-600">Enter to send</span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
