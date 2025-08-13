@@ -3,7 +3,7 @@ import express from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../db.js';
 import { sharedAnalysisWorkflowSubmissions } from '../../shared/schema.js';
-import { generateObjectivesChat } from '../services/objectivesChatService.js';
+import { generateObjectivesChat, handleQuickAction } from '../services/objectivesChatService.js';
 
 const router = express.Router();
 
@@ -71,7 +71,8 @@ router.post('/objectives', async (req, res) => {
       message,
       currentObjectives,
       context: fullContext,
-      shareToken
+      shareToken,
+      conversationState: req.body.conversationState
     });
 
     res.json(chatResponse);
@@ -101,4 +102,77 @@ router.get('/objectives/:shareToken/history', async (req, res) => {
 });
 
 export { router as chatRoutes };
+// Quick actions endpoint for structured conversation flow
+router.post('/objectives/action', async (req, res) => {
+  try {
+    const { shareToken, action, currentObjectives, conversationState, workflowContext } = req.body;
+
+    if (!shareToken || !action) {
+      return res.status(400).json({ error: 'Share token and action are required' });
+    }
+
+    // Fetch submission data for context
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({ error: 'Analysis submission not found' });
+    }
+
+    const submissionData = submission[0];
+
+    // Build context (similar to main chat endpoint)
+    const fullContext = {
+      ...workflowContext,
+      currentStep: submissionData.currentStep,
+      submissionData: {
+        talentName: submissionData.fullName,
+        talentEmail: submissionData.email,
+        talentPhone: submissionData.mobile,
+        passions: submissionData.passions,
+        personality: submissionData.personality,
+        techComfortLevel: submissionData.techComfortLevel,
+        freeTimeActivities: submissionData.freeTimeActivities,
+        currentReading: submissionData.currentReading,
+        website: submissionData.website,
+        socialPages: submissionData.socialPages,
+        industryType: submissionData.industryType,
+        businessDescription: submissionData.businessDescription,
+        primaryClientTypes: submissionData.primaryClientTypes,
+        coreCompanyValues: submissionData.coreCompanyValues,
+        businessRunningLength: submissionData.businessRunningLength,
+        currentSoftwareTools: submissionData.currentSoftwareTools,
+        currentChallenges: submissionData.currentChallenges,
+        busyImpactData: submissionData.busyImpactData,
+        timeAllocationData: submissionData.timeAllocationData,
+        teamStructureData: submissionData.teamStructureData,
+        goals12Months: submissionData.goals12Months,
+        coreObjectives: submissionData.coreObjectives || []
+      }
+    };
+
+    // Handle the quick action
+    const actionResponse = await handleQuickAction({
+      action,
+      currentObjectives,
+      conversationState,
+      context: fullContext,
+      shareToken,
+      submission: submissionData
+    });
+
+    res.json(actionResponse);
+
+  } catch (error) {
+    console.error('Quick action processing error:', error);
+    res.status(500).json({ 
+      error: 'Failed to process quick action',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;

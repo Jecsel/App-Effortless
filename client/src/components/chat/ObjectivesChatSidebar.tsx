@@ -23,6 +23,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 
+interface ConversationState {
+  currentObjectiveIndex: number; // 0, 1, 2 for the three objectives
+  phase: 'welcome' | 'reviewing' | 'refining' | 'confirming' | 'completed';
+  objectiveStatus: {
+    [key: number]: 'not_started' | 'in_progress' | 'completed';
+  };
+  refinementHistory: {
+    [key: number]: string[]; // Track refinement attempts per objective
+  };
+}
+
 interface Message {
   id: string;
   role: 'user' | 'assistant';
@@ -33,6 +44,7 @@ interface Message {
   transcriptQuotes?: TranscriptQuote[];
   smartValidation?: SMARTValidation;
   quickActions?: QuickAction[];
+  conversationState?: ConversationState;
 }
 
 interface SMARTValidation {
@@ -46,7 +58,7 @@ interface SMARTValidation {
 }
 
 interface QuickAction {
-  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion';
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow';
   label: string;
   payload: any;
   confidence?: number;
@@ -103,6 +115,23 @@ export function ObjectivesChatSidebar({
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  
+  // Conversation state management
+  const [conversationState, setConversationState] = useState<ConversationState>({
+    currentObjectiveIndex: 0,
+    phase: 'welcome',
+    objectiveStatus: { 0: 'not_started', 1: 'not_started', 2: 'not_started' },
+    refinementHistory: { 0: [], 1: [], 2: [] }
+  });
+
+  // Helper function to extract objective text
+  const getObjectiveText = (objective: any): string => {
+    if (!objective) return '';
+    if (typeof objective === 'string') return objective;
+    if (objective.objective) return objective.objective;
+    if (objective.text) return objective.text;
+    return '';
+  };
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -117,21 +146,43 @@ export function ObjectivesChatSidebar({
   }, [isOpen]);
 
   const initializeConversation = () => {
+    const hasObjectives = currentObjectives.length > 0;
+    const welcomeContent = hasObjectives 
+      ? `Hey! I can see you've got ${currentObjectives.length} objectives already set up. Let's work through each one to make sure they're exactly what you need.
+
+Here's what we'll do:
+1️⃣ Review objective 1: "${getObjectiveText(currentObjectives[0])}"
+2️⃣ Then move to objective 2: "${getObjectiveText(currentObjectives[1]) || 'To be refined'}"
+3️⃣ Finally tackle objective 3: "${getObjectiveText(currentObjectives[2]) || 'To be refined'}"
+
+I'll help you refine each one until you're totally happy with it. Ready to start with the first one?`
+      : `Hey there! I'm here to help you create 3 solid work objectives that actually make sense for your situation.
+
+I've looked at what you shared about your ${workflowContext.businessCore?.industryType || 'business'} and the challenges you're dealing with.
+
+${workflowContext.transcript ? "Plus I've got your meeting notes to pull insights from." : ""}
+
+Let's create your objectives one by one, making sure each one is clear, doable, and actually helpful. Ready to start?`;
+
+    const initialState: ConversationState = {
+      currentObjectiveIndex: 0,
+      phase: hasObjectives ? 'reviewing' : 'welcome',
+      objectiveStatus: { 0: 'not_started', 1: 'not_started', 2: 'not_started' },
+      refinementHistory: { 0: [], 1: [], 2: [] }
+    };
+
+    setConversationState(initialState);
+
     const welcomeMessage: Message = {
       id: 'welcome',
       role: 'assistant',
-      content: `Hey there! I'm here to help you figure out your work goals in a way that actually makes sense.
-
-I've already looked at what you shared about yourself and your ${workflowContext.businessCore?.industryType || 'business'}, plus the challenges you're dealing with right now.
-
-${workflowContext.transcript ? "I've also got your meeting notes to pull from if that helps." : ""}
-
-What do you want to tackle? I can help you:
-• Come up with new objectives that fit your situation
-• Make your current objectives clearer and more doable  
-• Figure out what to focus on first
-• Make sure everything lines up with what you're actually trying to achieve`,
-      timestamp: new Date()
+      content: welcomeContent,
+      timestamp: new Date(),
+      conversationState: initialState,
+      quickActions: hasObjectives ? [
+        { type: 'approve_objective', label: 'This looks good', payload: { objectiveIndex: 0 } },
+        { type: 'refine_objective', label: 'Let\'s improve it', payload: { objectiveIndex: 0 } }
+      ] : []
     };
     setMessages([welcomeMessage]);
   };
@@ -145,7 +196,8 @@ What do you want to tackle? I can help you:
           shareToken,
           message,
           currentObjectives,
-          workflowContext
+          workflowContext,
+          conversationState
         }
       });
       return response;
@@ -160,44 +212,98 @@ What do you want to tackle? I can help you:
         quotes: data.quotes,
         transcriptQuotes: data.transcriptQuotes || data.quotes,
         smartValidation: data.smartValidation,
-        quickActions: data.quickActions
+        quickActions: data.quickActions,
+        conversationState: data.conversationState
       };
       setMessages(prev => [...prev, assistantMessage]);
-      setIsLoading(false);
+      
+      // Update local conversation state if provided
+      if (data.conversationState) {
+        setConversationState(data.conversationState);
+      }
+      
+      // Update objectives if they were refined
+      if (data.updatedObjectives) {
+        onObjectiveUpdate(data.updatedObjectives);
+      }
     },
     onError: (error) => {
-      console.error('Chat error:', error);
-      const errorMessage: Message = {
-        id: Date.now().toString(),
-        role: 'assistant',
-        content: 'Sorry, I had trouble processing that. Could you try asking again?',
-        timestamp: new Date()
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      console.error('Failed to send message:', error);
       setIsLoading(false);
     }
   });
 
-  const handleSend = () => {
-    if (!inputValue.trim() || isLoading) return;
+  // Quick action mutation
+  const quickActionMutation = useMutation({
+    mutationFn: async (action: QuickAction) => {
+      const response = await apiRequest('/api/chat/objectives/action', {
+        method: 'POST',
+        data: {
+          shareToken,
+          action,
+          currentObjectives,
+          conversationState,
+          workflowContext
+        }
+      });
+      return response;
+    },
+    onSuccess: (data, action) => {
+      const assistantMessage: Message = {
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: data.message,
+        timestamp: new Date(),
+        quickActions: data.quickActions,
+        conversationState: data.conversationState
+      };
+      
+      setMessages(prev => [...prev, assistantMessage]);
+      
+      // Update local conversation state
+      if (data.conversationState) {
+        setConversationState(data.conversationState);
+      }
+      
+      // Update objectives if modified
+      if (data.updatedObjectives) {
+        onObjectiveUpdate(data.updatedObjectives);
+      }
+    },
+    onError: (error) => {
+      console.error('Failed to process quick action:', error);
+      setIsLoading(false);
+    }
+  });
 
+  // Handle quick action clicks
+  const handleQuickAction = (action: QuickAction) => {
+    setIsLoading(true);
+    quickActionMutation.mutate(action);
+  };
+
+  // Handle regular message sending
+  const handleSendMessage = () => {
+    if (!inputValue.trim() || isLoading) return;
+    
     const userMessage: Message = {
       id: Date.now().toString(),
       role: 'user',
-      content: inputValue,
+      content: inputValue.trim(),
       timestamp: new Date()
     };
-
+    
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
-    sendMessageMutation.mutate(inputValue);
+    
+    sendMessageMutation.mutate(inputValue.trim());
     setInputValue('');
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      handleSendMessage();
     }
   };
 
@@ -224,22 +330,31 @@ What do you want to tackle? I can help you:
     setMessages(prev => [...prev, confirmationMessage]);
   };
 
-  // Phase 3: Handle quick actions
-  const handleQuickAction = (action: QuickAction) => {
-    switch (action.type) {
-      case 'add_objective':
-        const newObjective = {
-          id: `quick-${Date.now()}`,
-          text: action.payload,
-          priority: 'medium' as const,
-          smartAnalysis: {
-            specific: true,
-            measurable: false,
-            achievable: true,
-            relevant: true,
-            timebound: false
-          },
-          aiGenerated: true,
+  // Additional helper to format timestamps
+  const formatTimestamp = (date: Date) => {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  // Legacy quick action handler (for fallback)
+  const handleLegacyQuickAction = (action: QuickAction) => {
+    setIsLoading(true);
+    
+    try {
+      // Handle specific action types
+      switch (action.type) {
+        case 'add_objective':
+          const newObjective = {
+            id: `quick-${Date.now()}`,
+            text: action.payload,
+            priority: 'medium' as const,
+            smartAnalysis: {
+              specific: true,
+              measurable: false,
+              achievable: true,
+              relevant: true,
+              timebound: false
+            },
+            aiGenerated: true,
           timestamp: new Date()
         };
         const updatedObjectives = [...currentObjectives, newObjective];
@@ -279,8 +394,13 @@ What do you want to tackle? I can help you:
         }, 1000);
         break;
         
-      default:
-        console.log('Quick action not implemented:', action.type);
+        default:
+          console.log('Quick action not implemented:', action.type);
+      }
+    } catch (error) {
+      console.error('Legacy quick action failed:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -349,17 +469,60 @@ What do you want to tackle? I can help you:
       isOpen ? "w-80 lg:w-96" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b bg-blue-50">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="w-5 h-5 text-blue-600" />
-          <h3 className="font-medium text-blue-900">Objectives Coach</h3>
-          <Badge variant="secondary" className="text-xs">
-            Context-Aware
-          </Badge>
+      <div className="p-4 border-b bg-blue-50 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="w-5 h-5 text-blue-600" />
+            <h3 className="font-medium text-blue-900">Objectives Coach</h3>
+            <Badge variant="secondary" className="text-xs">
+              Context-Aware
+            </Badge>
+          </div>
+          <Button variant="ghost" size="sm" onClick={onToggle}>
+            <ChevronRight className="w-4 h-4" />
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" onClick={onToggle}>
-          <ChevronRight className="w-4 h-4" />
-        </Button>
+        
+        {/* Progress Indicator */}
+        {conversationState.phase !== 'welcome' && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-xs text-gray-700">
+              <div className="flex-1 flex items-center gap-1">
+                Progress: Objective {conversationState.currentObjectiveIndex + 1} of 3
+                {conversationState.phase === 'completed' && <CheckCircle className="w-3 h-3 text-green-600" />}
+              </div>
+            </div>
+            
+            {/* Objective Status Indicators */}
+            <div className="flex gap-1">
+              {[0, 1, 2].map(index => (
+                <div
+                  key={index}
+                  className={cn(
+                    "flex-1 h-1.5 rounded-full",
+                    conversationState.objectiveStatus[index] === 'completed' 
+                      ? "bg-green-500" 
+                      : conversationState.objectiveStatus[index] === 'in_progress'
+                      ? "bg-blue-500"
+                      : "bg-gray-300"
+                  )}
+                />
+              ))}
+            </div>
+            
+            <div className="flex justify-between text-xs text-gray-600">
+              <span className={conversationState.currentObjectiveIndex >= 0 ? "font-medium text-blue-700" : ""}>
+                Obj 1
+              </span>
+              <span className={conversationState.currentObjectiveIndex >= 1 ? "font-medium text-blue-700" : ""}>
+                Obj 2
+              </span>
+              <span className={conversationState.currentObjectiveIndex >= 2 ? "font-medium text-blue-700" : ""}>
+                Obj 3
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Context Summary */}
@@ -538,10 +701,13 @@ What do you want to tackle? I can help you:
                             variant="outline" 
                             className="text-xs h-7"
                             onClick={() => handleQuickAction(action)}
+                            disabled={isLoading}
                           >
                             {action.type === 'add_objective' && <Target className="w-2 h-2 mr-1" />}
                             {action.type === 'refine_objective' && <CheckCircle className="w-2 h-2 mr-1" />}
                             {action.type === 'validate_smart' && <Clock className="w-2 h-2 mr-1" />}
+                            {action.type === 'approve_objective' && <CheckCircle className="w-2 h-2 mr-1" />}
+                            {action.type === 'complete_flow' && <ChevronRight className="w-2 h-2 mr-1" />}
                             {action.label}
                             {action.confidence && (
                               <Badge variant="secondary" className="ml-1 text-xs px-1">

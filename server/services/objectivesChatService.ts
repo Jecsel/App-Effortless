@@ -8,11 +8,23 @@ interface ChatContext {
   currentObjectives?: any[];
 }
 
+interface ConversationState {
+  currentObjectiveIndex: number; // 0, 1, 2 for the three objectives
+  phase: 'welcome' | 'reviewing' | 'refining' | 'confirming' | 'completed';
+  objectiveStatus: {
+    [key: number]: 'not_started' | 'in_progress' | 'completed';
+  };
+  refinementHistory: {
+    [key: number]: string[]; // Track refinement attempts per objective
+  };
+}
+
 interface ChatRequest {
   message: string;
   currentObjectives: any[];
   context: ChatContext;
   shareToken: string;
+  conversationState?: ConversationState;
 }
 
 interface ObjectiveSuggestion {
@@ -50,7 +62,7 @@ interface SMARTValidation {
 }
 
 interface QuickAction {
-  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion';
+  type: 'add_objective' | 'refine_objective' | 'validate_smart' | 'apply_suggestion' | 'approve_objective' | 'next_objective' | 'complete_flow';
   label: string;
   payload: any;
   confidence?: number;
@@ -60,48 +72,33 @@ export async function generateObjectivesChat({
   message,
   currentObjectives,
   context,
-  shareToken
+  shareToken,
+  conversationState
 }: ChatRequest) {
   try {
     // Build comprehensive context prompt
     const contextPrompt = buildContextPrompt(context);
     
-    // Build conversation prompt
-    const conversationPrompt = `
-# Friendly Objectives Helper
+    // Build structured conversation prompt based on state
+    const conversationPrompt = conversationState 
+      ? buildStructuredConversationPrompt(context, currentObjectives, message, conversationState)
+      : buildGeneralConversationPrompt(context, currentObjectives, message);
+    
+    // Add response format instructions
+    const fullPrompt = `${conversationPrompt}
 
-You're here to help ${context.submissionData.talentName || 'this person'} figure out their work goals in a way that actually makes sense. No business jargon - just straight talk that helps them get clear on what they want to achieve.
-
-## What you know about them:
-${contextPrompt}
-
-## What they're working with right now:
-${currentObjectives.length > 0 
-  ? currentObjectives.map((obj, i) => `${i + 1}. ${typeof obj === 'string' ? obj : obj.text || obj}`).join('\n')
-  : 'They haven\'t set any objectives yet.'
-}
-
-## What they just asked:
-"${message}"
-
-## How to help them:
-- Talk like a friend who gets business stuff, not a corporate consultant
-- Use what you know about their situation to give real, practical suggestions
-- If there's meeting notes, pull out the good bits that matter
-- Help them make goals that are actually doable (not pie-in-the-sky stuff)
-- Keep it simple and useful - no need to write essays
-- When you suggest goals, make them specific enough that they'll know if they hit them
-
-## Response Format:
 Respond with a JSON object containing:
 {
   "message": "Your friendly, down-to-earth response that actually helps",
-  "suggestions": [ /* Array of ObjectiveSuggestion objects if you're suggesting new objectives */ ],
-  "quotes": [ /* Array of TranscriptQuote objects if referencing meeting transcript */ ]
+  "suggestions": [],
+  "quotes": [],
+  "smartValidation": null,
+  "quickActions": [],
+  "conversationState": null,
+  "updatedObjectives": null
 }
 
-Remember: You're helping them cut through the noise and get clear on what really matters in their role. Be real, be helpful, skip the fluff.
-`;
+Remember: Talk like a friend who gets business stuff, not a corporate consultant. Keep it real and useful.`;
 
     const anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY,
@@ -113,7 +110,7 @@ Remember: You're helping them cut through the noise and get clear on what really
       messages: [
         {
           role: 'user',
-          content: conversationPrompt
+          content: fullPrompt
         }
       ],
       temperature: 0.7
@@ -154,7 +151,11 @@ Remember: You're helping them cut through the noise and get clear on what really
       return {
         message: responseText,
         suggestions: [],
-        quotes: []
+        quotes: [],
+        smartValidation: null,
+        quickActions: [],
+        conversationState,
+        updatedObjectives: null
       };
     }
 
@@ -309,6 +310,115 @@ async function enhanceResponse(jsonResponse: any, context: ChatContext) {
   return jsonResponse;
 }
 
+// Build structured conversation prompt based on current state
+function buildStructuredConversationPrompt(
+  context: ChatContext, 
+  currentObjectives: any[], 
+  message: string, 
+  conversationState: ConversationState
+): string {
+  const currentIndex = conversationState.currentObjectiveIndex;
+  const currentObjective = currentObjectives[currentIndex];
+  const objectiveText = typeof currentObjective === 'string' ? currentObjective : 
+                       currentObjective?.objective || currentObjective?.text || '';
+
+  const phase = conversationState.phase;
+  const contextPrompt = buildContextPrompt(context);
+
+  const phaseInstructions = {
+    'reviewing': `
+You're working with ${context.submissionData.talentName || 'them'} on objective ${currentIndex + 1} of 3.
+
+Current objective: "${objectiveText}"
+
+Your job: Ask if they're happy with this objective. If not, help them improve it. Be friendly and direct.
+
+Talk like: "Here's objective ${currentIndex + 1}: '${objectiveText}' - how does this sound to you? Does it capture what you want to achieve?"
+    `,
+    'refining': `
+You're helping refine objective ${currentIndex + 1}: "${objectiveText}"
+
+They want to improve it. Help them make it better by asking what specifically needs changing and suggesting improvements based on their context.
+
+Talk like: "What would make this objective work better for you? I can help make it more specific, add some numbers, or adjust the focus."
+    `,
+    'confirming': `
+You've been refining objective ${currentIndex + 1} and need final confirmation before moving on.
+
+Show them the improved version and confirm they're satisfied before moving to the next objective.
+
+Talk like: "Here's the updated objective: '${objectiveText}' - this feel right to you? Ready to move on to the next one?"
+    `,
+    'completed': `
+All 3 objectives are complete! Congratulate them and tell them to continue to the summary.
+
+Talk like: "Perfect! You've got your 3 objectives all set. Head over to 'Continue to Summary' to wrap this up."
+    `,
+    'welcome': `
+Starting the structured objective review process. Guide them through working on each objective one by one.
+    `
+  };
+
+  return `
+# Structured Objectives Coach - ${phase} Phase
+
+${phaseInstructions[phase]}
+
+## Context about ${context.submissionData.talentName || 'them'}:
+${contextPrompt}
+
+## Current Progress:
+- Working on objective ${currentIndex + 1} of 3
+- Phase: ${phase}
+- Objective ${currentIndex + 1}: ${conversationState.objectiveStatus[currentIndex]}
+
+## Their message:
+"${message}"
+
+## How to respond:
+- Stay focused on the current objective
+- Be friendly and conversational (no corporate speak)
+- Use their context to make suggestions relevant
+- Help them feel confident about their decisions
+- Keep responses concise and actionable
+
+Respond as their helpful objectives coach working through this step by step.
+  `;
+}
+
+// Build general conversation prompt for non-structured conversations
+function buildGeneralConversationPrompt(context: ChatContext, currentObjectives: any[], message: string): string {
+  const contextPrompt = buildContextPrompt(context);
+  
+  return `
+# Friendly Objectives Helper
+
+You're here to help ${context.submissionData.talentName || 'this person'} figure out their work goals in a way that actually makes sense. No business jargon - just straight talk that helps them get clear on what they want to achieve.
+
+## What you know about them:
+${contextPrompt}
+
+## What they're working with right now:
+${currentObjectives.length > 0 
+  ? currentObjectives.map((obj, i) => `${i + 1}. ${typeof obj === 'string' ? obj : obj.text || obj}`).join('\n')
+  : 'They haven\'t set any objectives yet.'
+}
+
+## What they just asked:
+"${message}"
+
+## How to help them:
+- Talk like a friend who gets business stuff, not a corporate consultant
+- Use what you know about their situation to give real, practical suggestions
+- If there's meeting notes, pull out the good bits that matter
+- Help them make goals that are actually doable (not pie-in-the-sky stuff)
+- Keep it simple and useful - no need to write essays
+- When you suggest goals, make them specific enough that they'll know if they hit them
+
+## Response Format:
+  `;
+}
+
 function buildContextPrompt(context: ChatContext): string {
   const { submissionData } = context;
   
@@ -368,5 +478,159 @@ function buildContextPrompt(context: ChatContext): string {
   }
 
   return prompt;
+}
+
+// Handle structured quick actions for conversation flow
+export async function handleQuickAction({
+  action,
+  currentObjectives,
+  conversationState,
+  context,
+  shareToken,
+  submission
+}: {
+  action: any;
+  currentObjectives: any[];
+  conversationState: ConversationState;
+  context: ChatContext;
+  shareToken: string;
+  submission: any;
+}) {
+  try {
+    const { type, payload } = action;
+    let newConversationState = { ...conversationState };
+    let updatedObjectives = [...currentObjectives];
+    let message = '';
+    let quickActions: QuickAction[] = [];
+
+    switch (type) {
+      case 'approve_objective':
+        // Mark current objective as completed and move to next
+        const currentIndex = conversationState.currentObjectiveIndex;
+        newConversationState.objectiveStatus[currentIndex] = 'completed';
+        
+        if (currentIndex < 2) {
+          // Move to next objective
+          newConversationState.currentObjectiveIndex = currentIndex + 1;
+          newConversationState.phase = 'reviewing';
+          newConversationState.objectiveStatus[currentIndex + 1] = 'in_progress';
+          
+          const nextObjective = currentObjectives[currentIndex + 1];
+          const nextObjectiveText = typeof nextObjective === 'string' ? nextObjective : 
+                                   nextObjective?.objective || nextObjective?.text || '';
+          
+          message = `Perfect! Objective ${currentIndex + 1} is locked in.
+
+Now let's look at objective ${currentIndex + 2}: "${nextObjectiveText}"
+
+How does this one sound? Does it capture what you want to achieve in this area?`;
+
+          quickActions = [
+            { type: 'approve_objective', label: 'This looks good', payload: { objectiveIndex: currentIndex + 1 } },
+            { type: 'refine_objective', label: 'Let\'s improve it', payload: { objectiveIndex: currentIndex + 1 } }
+          ];
+        } else {
+          // All objectives completed
+          newConversationState.phase = 'completed';
+          message = `Awesome! You've got all 3 objectives locked in:
+
+1️⃣ ${getObjectiveText(currentObjectives[0])}
+2️⃣ ${getObjectiveText(currentObjectives[1])}
+3️⃣ ${getObjectiveText(currentObjectives[2])}
+
+You're all set! Head over to "Continue to Summary" to wrap this up.`;
+
+          quickActions = [
+            { type: 'complete_flow', label: 'Continue to Summary', payload: {} }
+          ];
+        }
+        break;
+
+      case 'refine_objective':
+        // Switch to refining mode
+        newConversationState.phase = 'refining';
+        const refiningIndex = conversationState.currentObjectiveIndex;
+        newConversationState.objectiveStatus[refiningIndex] = 'in_progress';
+        
+        const currentObj = currentObjectives[refiningIndex];
+        const objText = typeof currentObj === 'string' ? currentObj : 
+                       currentObj?.objective || currentObj?.text || '';
+        
+        message = `Let's make objective ${refiningIndex + 1} work better for you.
+
+Current version: "${objText}"
+
+What would you like to change? I can help make it:
+• More specific (clearer action steps)
+• More measurable (add numbers or targets)
+• Better aligned with your challenges
+• More realistic for your timeline
+
+What's not quite right about it?`;
+        
+        // Don't provide quick actions here - wait for their input
+        break;
+
+      case 'next_objective':
+        // Move to next objective after refinement
+        const completedIndex = conversationState.currentObjectiveIndex;
+        newConversationState.objectiveStatus[completedIndex] = 'completed';
+        
+        if (completedIndex < 2) {
+          newConversationState.currentObjectiveIndex = completedIndex + 1;
+          newConversationState.phase = 'reviewing';
+          
+          const nextObj = currentObjectives[completedIndex + 1];
+          const nextText = typeof nextObj === 'string' ? nextObj : 
+                          nextObj?.objective || nextObj?.text || '';
+          
+          message = `Great! Now let's tackle objective ${completedIndex + 2}: "${nextText}"
+
+Ready to review this one?`;
+
+          quickActions = [
+            { type: 'approve_objective', label: 'Looks good', payload: { objectiveIndex: completedIndex + 1 } },
+            { type: 'refine_objective', label: 'Let\'s improve it', payload: { objectiveIndex: completedIndex + 1 } }
+          ];
+        } else {
+          newConversationState.phase = 'completed';
+          message = `Perfect! All objectives are now complete. Time to move to the summary!`;
+          quickActions = [{ type: 'complete_flow', label: 'Continue to Summary', payload: {} }];
+        }
+        break;
+
+      case 'complete_flow':
+        // User is ready to continue to summary
+        message = `You're all set! Your 3 objectives are ready. Continue to the summary page to complete your analysis.`;
+        newConversationState.phase = 'completed';
+        break;
+
+      default:
+        message = `I'm not sure how to handle that action yet. Let me know what you'd like to work on!`;
+    }
+
+    return {
+      message,
+      quickActions,
+      conversationState: newConversationState,
+      updatedObjectives: updatedObjectives.length > 0 ? updatedObjectives : null,
+      suggestions: [],
+      quotes: [],
+      smartValidation: null
+    };
+
+  } catch (error) {
+    console.error('Quick action handling error:', error);
+    throw new Error(`Failed to handle quick action: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
+}
+
+// Helper function to extract objective text
+function getObjectiveText(objective: any): string {
+  if (!objective) return '';
+  if (typeof objective === 'string') return objective;
+  if (objective.objective) return objective.objective;
+  if (objective.text) return objective.text;
+  return '';
 }
 
