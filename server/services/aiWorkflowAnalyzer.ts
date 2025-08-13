@@ -1338,10 +1338,28 @@ Transcript: ${transcript}`
       // Remove markdown code blocks
       cleanedText = cleanedText.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
       
-      // Extract JSON if it's embedded in text
-      const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        cleanedText = jsonMatch[0];
+      // Extract JSON if it's embedded in text - find first { to last }
+      const firstBraceIndex = cleanedText.indexOf('{');
+      if (firstBraceIndex !== -1) {
+        // Find the matching closing brace by counting braces
+        let braceCount = 0;
+        let lastBraceIndex = -1;
+        
+        for (let i = firstBraceIndex; i < cleanedText.length; i++) {
+          if (cleanedText[i] === '{') braceCount++;
+          if (cleanedText[i] === '}') {
+            braceCount--;
+            if (braceCount === 0) {
+              lastBraceIndex = i;
+              break;
+            }
+          }
+        }
+        
+        if (lastBraceIndex !== -1) {
+          cleanedText = cleanedText.substring(firstBraceIndex, lastBraceIndex + 1);
+          console.log('[AI TASK EXTRACTION] Extracted JSON from mixed content, length:', cleanedText.length);
+        }
       }
       
       // Parse the JSON
