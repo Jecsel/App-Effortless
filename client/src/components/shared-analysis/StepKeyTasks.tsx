@@ -253,8 +253,9 @@ export function StepKeyTasks({
                         />
                       </div>
                     </div>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           )}
 
