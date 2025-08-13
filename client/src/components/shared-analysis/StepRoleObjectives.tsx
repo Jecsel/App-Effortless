@@ -5,7 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare } from 'lucide-react';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2 } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 
@@ -49,7 +49,10 @@ export function StepRoleObjectives({
 
   // Initialize objectives from initial data
   useEffect(() => {
-    if (initialData?.coreObjectives) {
+    console.log('🔍 StepRoleObjectives initialData:', initialData);
+    
+    if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
+      console.log('✅ Found coreObjectives:', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
         const text = typeof obj === 'string' ? obj : obj.objective;
         return {
@@ -66,8 +69,14 @@ export function StepRoleObjectives({
       if (reviewableObjectives.length > 0) {
         setSelectedObjectiveId(reviewableObjectives[0].id);
       }
+    } else {
+      console.log('❌ No coreObjectives found in initialData');
+      // Try to fetch objectives from the API if not in initialData
+      if (shareToken) {
+        fetchObjectivesFromAPI();
+      }
     }
-  }, [initialData]);
+  }, [initialData, shareToken]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {
@@ -90,6 +99,42 @@ export function StepRoleObjectives({
   // State management functions
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
   const allObjectivesApproved = objectives.length > 0 && objectives.every(obj => obj.isApproved);
+
+  // Fetch objectives from API if not in initialData
+  const fetchObjectivesFromAPI = async () => {
+    try {
+      console.log('🔄 Fetching objectives from API...');
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
+      if (response.ok) {
+        const data = await response.json();
+        console.log('📥 API response for step 4:', data);
+        
+        if (data.stepData?.coreObjectives?.length > 0) {
+          const reviewableObjectives = data.stepData.coreObjectives.map((obj: any, index: number) => {
+            const text = typeof obj === 'string' ? obj : obj.objective || obj;
+            return {
+              id: index,
+              text,
+              originalText: text,
+              isApproved: false,
+              isEditing: false,
+              hasChanges: false,
+            };
+          });
+          setObjectives(reviewableObjectives);
+          // Select first objective by default
+          if (reviewableObjectives.length > 0) {
+            setSelectedObjectiveId(reviewableObjectives[0].id);
+          }
+          console.log('✅ Loaded objectives from API:', reviewableObjectives);
+        } else {
+          console.log('❌ No objectives found in API response');
+        }
+      }
+    } catch (error) {
+      console.error('❌ Failed to fetch objectives from API:', error);
+    }
+  };
 
   // Handle objective selection
   const handleSelectObjective = (id: number) => {
