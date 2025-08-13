@@ -548,9 +548,12 @@ export async function handleQuickAction({
   submission: any;
 }) {
   try {
+    // Safety check: ensure currentObjectives is always an array
+    const safeCurrentObjectives = Array.isArray(currentObjectives) ? currentObjectives : [];
+    
     const { type, payload } = action;
     let newConversationState = { ...conversationState };
-    let updatedObjectives = [...currentObjectives];
+    let updatedObjectives = [...safeCurrentObjectives];
     let message = '';
     let quickActions: QuickAction[] = [];
 
@@ -566,7 +569,7 @@ export async function handleQuickAction({
           newConversationState.phase = 'reviewing';
           newConversationState.objectiveStatus[currentIndex + 1] = 'in_progress';
           
-          const nextObjective = currentObjectives[currentIndex + 1];
+          const nextObjective = safeCurrentObjectives[currentIndex + 1];
           const nextObjectiveText = typeof nextObjective === 'string' ? nextObjective : 
                                    nextObjective?.objective || nextObjective?.text || '';
           
@@ -585,16 +588,16 @@ How does this one sound? Does it capture what you want to achieve in this area?`
           newConversationState.phase = 'completed';
           message = `Excellent! You've successfully reviewed and approved all 3 objectives:
 
-1. ${getObjectiveText(currentObjectives[0])}
-2. ${getObjectiveText(currentObjectives[1])}
-3. ${getObjectiveText(currentObjectives[2])}
+1. ${getObjectiveText(safeCurrentObjectives[0])}
+2. ${getObjectiveText(safeCurrentObjectives[1])}
+3. ${getObjectiveText(safeCurrentObjectives[2])}
 
 Your objectives have been updated with all the improvements we discussed. You're ready to continue!
 
 Click 'Continue to Summary' to move forward.`;
 
           // Set updatedObjectives to save the approved objectives
-          updatedObjectives = [...currentObjectives];
+          updatedObjectives = [...safeCurrentObjectives];
           
           quickActions = [
             { type: 'complete_flow', label: 'Continue to Summary →', payload: {} }
@@ -608,7 +611,7 @@ Click 'Continue to Summary' to move forward.`;
         const refiningIndex = conversationState.currentObjectiveIndex;
         newConversationState.objectiveStatus[refiningIndex] = 'in_progress';
         
-        const currentObj = currentObjectives[refiningIndex];
+        const currentObj = safeCurrentObjectives[refiningIndex];
         const objText = typeof currentObj === 'string' ? currentObj : 
                        currentObj?.objective || currentObj?.text || '';
         
@@ -634,7 +637,7 @@ What's not quite right about it?`;
         newConversationState.objectiveStatus = { 0: 'in_progress', 1: 'not_started', 2: 'not_started' };
         newConversationState.refinementHistory = { 0: [], 1: [], 2: [] };
         
-        const firstObjective = currentObjectives[0];
+        const firstObjective = safeCurrentObjectives[0];
         const firstObjectiveText = typeof firstObjective === 'string' ? firstObjective : 
                                  firstObjective?.objective || firstObjective?.text || '';
         
@@ -657,7 +660,7 @@ Are you happy with the responsibilities listed? Does this capture what you need 
           newConversationState.currentObjectiveIndex = completedIndex + 1;
           newConversationState.phase = 'reviewing';
           
-          const nextObj = currentObjectives[completedIndex + 1];
+          const nextObj = safeCurrentObjectives[completedIndex + 1];
           const nextText = typeof nextObj === 'string' ? nextObj : 
                           nextObj?.objective || nextObj?.text || '';
           
@@ -680,15 +683,15 @@ Ready to review this one?`;
         // User is ready to continue to summary - save the approved objectives
         message = `Excellent! Your 3 approved objectives have been saved:
 
-1. ${getObjectiveText(currentObjectives[0])}
-2. ${getObjectiveText(currentObjectives[1])}
-3. ${getObjectiveText(currentObjectives[2])}
+1. ${getObjectiveText(safeCurrentObjectives[0])}
+2. ${getObjectiveText(safeCurrentObjectives[1])}
+3. ${getObjectiveText(safeCurrentObjectives[2])}
 
 Continue to the summary page to complete your analysis.`;
         
         newConversationState.phase = 'completed';
         // Set updatedObjectives to trigger database save
-        updatedObjectives = [...currentObjectives];
+        updatedObjectives = [...safeCurrentObjectives];
         break;
 
       default:
