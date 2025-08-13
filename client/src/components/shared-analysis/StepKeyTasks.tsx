@@ -1,5 +1,5 @@
 // Step 5: Key Tasks & Responsibilities Component
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Plus, X, Clock, MapPin, Briefcase } from 'lucide-react';
+import { Plus, X, Clock, MapPin, Briefcase, Loader2 } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { FieldVersionButton } from '@/components/ui/field-version-button';
 
@@ -39,7 +39,7 @@ interface StepKeyTasksProps {
   aiSuggestions?: any;
 }
 
-export function StepKeyTasks({
+export const StepKeyTasks = memo(function StepKeyTasks({
   shareToken,
   meetingId,
   initialData = {},
@@ -59,6 +59,7 @@ export function StepKeyTasks({
     impactRating: 5,
     effortRating: 5
   });
+  const [isTransitioning, setIsTransitioning] = useState(false);
 
   // Update parent component when data changes
   useEffect(() => {
@@ -76,7 +77,8 @@ export function StepKeyTasks({
     if (initialData.talentWorkTimezone) setTalentWorkTimezone(initialData.talentWorkTimezone);
   }, [initialData]);
 
-  const addTask = () => {
+  // Memoized functions for better performance
+  const addTask = useCallback(() => {
     if (newTask.title && newTask.description && newTask.impactRating && newTask.effortRating) {
       const task: KeyTask = {
         title: newTask.title,
@@ -86,42 +88,53 @@ export function StepKeyTasks({
         estimatedHours: newTask.estimatedHours
       };
       
-      setKeyTasks([...keyTasks, task]);
+      setKeyTasks(prev => [...prev, task]);
       setNewTask({ title: '', description: '', impactRating: 5, effortRating: 5 });
     }
-  };
+  }, [newTask]);
 
-  const removeTask = (index: number) => {
-    setKeyTasks(keyTasks.filter((_, i) => i !== index));
-  };
+  const removeTask = useCallback((index: number) => {
+    setKeyTasks(prev => prev.filter((_, i) => i !== index));
+  }, []);
 
-  const updateTask = (index: number, updatedTask: KeyTask) => {
-    const updated = [...keyTasks];
-    updated[index] = updatedTask;
-    setKeyTasks(updated);
-  };
+  const updateTask = useCallback((index: number, updatedTask: KeyTask) => {
+    setKeyTasks(prev => {
+      const updated = [...prev];
+      updated[index] = updatedTask;
+      return updated;
+    });
+  }, []);
 
-  // Calculate delegation score (high impact + low effort = best for delegation)
-  const getDelegationScore = (task: KeyTask) => task.impactRating - task.effortRating;
+  // Memoized calculation functions for better performance
+  const getDelegationScore = useCallback((task: KeyTask) => task.impactRating - task.effortRating, []);
   
-  // Color coding based on delegation readiness
-  const getDelegationColor = (score: number) => {
+  const getDelegationColor = useCallback((score: number) => {
     if (score >= 3) return 'bg-green-100 text-green-800 border-green-200'; // High impact, low effort
     if (score >= 0) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Balanced
     return 'bg-red-100 text-red-800 border-red-200'; // Low impact, high effort
-  };
+  }, []);
 
-  // Auto-sort tasks by delegation score (best delegation candidates first)
-  const sortedTasks = [...keyTasks].sort((a, b) => {
-    const scoreA = getDelegationScore(a);
-    const scoreB = getDelegationScore(b);
-    // Primary sort: delegation score (highest first)
-    if (scoreB !== scoreA) return scoreB - scoreA;
-    // Secondary sort: impact rating (highest first)
-    return b.impactRating - a.impactRating;
-  });
+  // Memoized sorting to prevent recalculation on every render
+  const sortedTasks = useMemo(() => {
+    return [...keyTasks].sort((a, b) => {
+      const scoreA = getDelegationScore(a);
+      const scoreB = getDelegationScore(b);
+      // Primary sort: delegation score (highest first)
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      // Secondary sort: impact rating (highest first)
+      return b.impactRating - a.impactRating;
+    });
+  }, [keyTasks, getDelegationScore]);
 
-  const canProceed = keyTasks.length > 0;
+  const canProceed = useMemo(() => keyTasks.length > 0, [keyTasks]);
+
+  // Optimistic navigation with loading state
+  const handleNext = useCallback(() => {
+    setIsTransitioning(true);
+    onNext();
+    // Reset after transition (will be cleared when component unmounts)
+    setTimeout(() => setIsTransitioning(false), 2000);
+  }, [onNext]);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -377,11 +390,18 @@ export function StepKeyTasks({
           Back to Objectives
         </Button>
         <Button 
-          onClick={onNext} 
-          disabled={!canProceed}
-          className={!canProceed ? 'opacity-50 cursor-not-allowed' : ''}
+          onClick={handleNext} 
+          disabled={!canProceed || isTransitioning}
+          className={(!canProceed || isTransitioning) ? 'opacity-50 cursor-not-allowed' : ''}
         >
-          Continue to Review
+          {isTransitioning ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Loading...
+            </>
+          ) : (
+            'Continue to Review'
+          )}
         </Button>
       </div>
 
@@ -393,4 +413,4 @@ export function StepKeyTasks({
       )}
     </div>
   );
-}
+});

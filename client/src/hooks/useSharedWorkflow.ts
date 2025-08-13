@@ -76,9 +76,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       return response.workflowState || response;
     },
     enabled: isInitialized,
-    staleTime: 0, // Force fresh data every time - was causing caching issues
-    gcTime: 0, // Don't cache at all for shared workflow state (cacheTime renamed to gcTime in v5)
+    staleTime: 30000, // Cache for 30 seconds for better performance
+    gcTime: 300000, // Keep in cache for 5 minutes
     retry: 3,
+    refetchOnWindowFocus: false, // Prevent unnecessary refetches on window focus
   });
 
   // Transition to step
@@ -135,8 +136,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         description: `Step ${stepNumber} analysis completed with suggestions`
       });
       
-      // Refresh workflow state to detect step completion for auto-triggers
-      setTimeout(() => refetchState(), 500);
+      // Refresh workflow state to detect step completion for auto-triggers (reduced delay)
+      setTimeout(() => refetchState(), 200);
     },
     onError: (error: any) => {
       toast({
@@ -165,8 +166,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         description: "All form fields have been analyzed and populated with AI insights"
       });
       
-      // Refresh workflow state after delay to ensure all fields are updated
-      setTimeout(() => refetchState(), 1000);
+      // Refresh workflow state after delay to ensure all fields are updated (reduced delay)
+      setTimeout(() => refetchState(), 300);
     },
     onError: (error: any) => {
       toast({

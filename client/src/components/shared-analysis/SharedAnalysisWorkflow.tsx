@@ -1,5 +1,5 @@
 // Main 6-step shared analysis workflow component
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -210,11 +210,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       }
     };
 
-    // Check completion status every second when on step 4
+    // Check completion status every 5 seconds when on step 4 (reduced from 1 second for better performance)
     let interval: NodeJS.Timeout | null = null;
     if (workflowState?.currentStep === 4) {
       checkObjectivesCompletion();
-      interval = setInterval(checkObjectivesCompletion, 1000);
+      interval = setInterval(checkObjectivesCompletion, 5000);
     }
 
     return () => {
@@ -222,11 +222,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     };
   }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
 
-  // Handle step data changes
-  const handleStepDataChange = (stepNumber: number, data: any) => {
+  // Handle step data changes with autosave (optimized with memoization)
+  const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
     setCurrentStepData(data);
     updateStepData(stepNumber, data);
-  };
+  }, [updateStepData]);
 
   // Handle AI analysis
   const handleAiAnalyze = (stepNumber: number) => {
