@@ -465,104 +465,126 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
   return (
     <div className={cn(
-      "fixed top-0 right-0 h-full bg-white border-l shadow-lg transition-all duration-300 z-50",
-      isOpen ? "w-80 lg:w-96" : "w-0 overflow-hidden"
+      "fixed top-0 right-0 h-full bg-white border-l shadow-xl transition-all duration-300 z-50",
+      isOpen ? "w-96 lg:w-[420px]" : "w-0 overflow-hidden"
     )}>
       {/* Header */}
-      <div className="p-4 border-b bg-blue-50 space-y-3">
+      <div className="p-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-blue-600" />
-            <h3 className="font-medium text-blue-900">Objectives Coach</h3>
-            <Badge variant="secondary" className="text-xs">
-              Context-Aware
-            </Badge>
+            <div className="p-1 bg-blue-100 rounded-lg">
+              <MessageSquare className="w-4 h-4 text-blue-700" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-blue-900">Objectives Coach</h3>
+              <p className="text-xs text-blue-600">AI-Powered Guidance</p>
+            </div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onToggle}>
+          <Button variant="ghost" size="sm" onClick={onToggle} className="hover:bg-blue-100">
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
         
         {/* Progress Indicator */}
         {conversationState.phase !== 'welcome' && (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs text-gray-700">
-              <div className="flex-1 flex items-center gap-1">
-                Progress: Objective {conversationState.currentObjectiveIndex + 1} of 3
-                {conversationState.phase === 'completed' && <CheckCircle className="w-3 h-3 text-green-600" />}
-              </div>
+          <div className="bg-white/70 rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between text-sm font-medium text-gray-800">
+              <span>Progress: Objective {conversationState.currentObjectiveIndex + 1} of 3</span>
+              {conversationState.phase === 'completed' && (
+                <div className="flex items-center gap-1 text-green-600">
+                  <CheckCircle className="w-4 h-4" />
+                  <span className="text-xs">Complete</span>
+                </div>
+              )}
             </div>
             
             {/* Objective Status Indicators */}
-            <div className="flex gap-1">
+            <div className="flex gap-2">
               {[0, 1, 2].map(index => (
-                <div
-                  key={index}
-                  className={cn(
-                    "flex-1 h-1.5 rounded-full",
-                    conversationState.objectiveStatus[index] === 'completed' 
-                      ? "bg-green-500" 
-                      : conversationState.objectiveStatus[index] === 'in_progress'
-                      ? "bg-blue-500"
-                      : "bg-gray-300"
-                  )}
-                />
+                <div key={index} className="flex-1 space-y-1">
+                  <div
+                    className={cn(
+                      "h-2 rounded-full transition-colors",
+                      conversationState.objectiveStatus[index] === 'completed' 
+                        ? "bg-green-500" 
+                        : conversationState.objectiveStatus[index] === 'in_progress'
+                        ? "bg-blue-500"
+                        : "bg-gray-200"
+                    )}
+                  />
+                  <div className="text-xs text-center font-medium">
+                    <span className={
+                      conversationState.currentObjectiveIndex === index 
+                        ? "text-blue-700" 
+                        : conversationState.objectiveStatus[index] === 'completed'
+                        ? "text-green-600"
+                        : "text-gray-500"
+                    }>
+                      #{index + 1}
+                    </span>
+                  </div>
+                </div>
               ))}
-            </div>
-            
-            <div className="flex justify-between text-xs text-gray-600">
-              <span className={conversationState.currentObjectiveIndex >= 0 ? "font-medium text-blue-700" : ""}>
-                Obj 1
-              </span>
-              <span className={conversationState.currentObjectiveIndex >= 1 ? "font-medium text-blue-700" : ""}>
-                Obj 2
-              </span>
-              <span className={conversationState.currentObjectiveIndex >= 2 ? "font-medium text-blue-700" : ""}>
-                Obj 3
-              </span>
             </div>
           </div>
         )}
       </div>
 
       {/* Context Summary */}
-      <div className="p-3 bg-gray-50 text-xs text-gray-600 border-b">
-        <div className="flex items-center gap-1 mb-1">
-          <Sparkles className="w-3 h-3" />
-          <span className="font-medium">Context Available:</span>
+      <div className="p-4 bg-gradient-to-r from-gray-50 to-blue-50 border-b">
+        <div className="flex items-center gap-2 mb-3">
+          <div className="p-1 bg-blue-100 rounded">
+            <Sparkles className="w-3 h-3 text-blue-600" />
+          </div>
+          <span className="font-semibold text-sm text-gray-800">Context Available</span>
         </div>
-        <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-2 text-xs">
           {workflowContext.personalProfile && (
-            <div>• Personal profile & preferences</div>
+            <div className="flex items-center gap-1 text-green-700">
+              <CheckCircle className="w-3 h-3" />
+              <span>Personal Profile</span>
+            </div>
           )}
           {workflowContext.businessCore && (
-            <div>• Business overview & industry context</div>
+            <div className="flex items-center gap-1 text-green-700">
+              <CheckCircle className="w-3 h-3" />
+              <span>Business Overview</span>
+            </div>
           )}
           {workflowContext.operationalInsights && (
-            <div>• Current challenges & goals</div>
+            <div className="flex items-center gap-1 text-green-700">
+              <CheckCircle className="w-3 h-3" />
+              <span>Challenges & Goals</span>
+            </div>
           )}
           {workflowContext.transcript && (
-            <div>• Meeting transcript analysis</div>
+            <div className="flex items-center gap-1 text-green-700">
+              <CheckCircle className="w-3 h-3" />
+              <span>Meeting Transcript</span>
+            </div>
           )}
-          <div>• {currentObjectives.length} current objectives</div>
+          <div className="flex items-center gap-1 text-blue-700 col-span-2">
+            <Target className="w-3 h-3" />
+            <span>{currentObjectives.length} Current Objectives</span>
+          </div>
         </div>
       </div>
 
       {/* Messages */}
-      <ScrollArea className="flex-1 h-[calc(100vh-180px)]">
-        <div className="p-4 space-y-4">
+      <ScrollArea className="flex-1 h-[calc(100vh-240px)]">
+        <div className="p-4 space-y-6">
           {messages.map((message) => (
             <div key={message.id} className={cn(
-              "flex gap-2",
+              "flex gap-3",
               message.role === 'user' ? "justify-end" : "justify-start"
             )}>
               <div className={cn(
-                "max-w-[90%] rounded-lg p-2 lg:p-3 text-xs lg:text-sm",
+                "max-w-[85%] rounded-xl p-4 text-sm shadow-sm",
                 message.role === 'user'
-                  ? "bg-blue-600 text-white"
-                  : "bg-gray-100 text-gray-900"
+                  ? "bg-blue-600 text-white rounded-br-md"
+                  : "bg-white text-gray-900 border border-gray-200 rounded-bl-md"
               )}>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {formatMessage(message.content)}
                   
                   {/* Phase 2: Transcript Quotes */}
@@ -687,30 +709,40 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
 
                   {/* Phase 3: Quick Actions */}
                   {message.quickActions && message.quickActions.length > 0 && (
-                    <div className="mt-3 space-y-2">
-                      <Separator />
-                      <div className="flex items-center gap-1 text-xs font-medium text-gray-600">
-                        <Lightbulb className="w-3 h-3" />
+                    <div className="mt-4 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-blue-800 mb-3">
+                        <div className="p-1 bg-blue-100 rounded">
+                          <Lightbulb className="w-3 h-3 text-blue-600" />
+                        </div>
                         Quick Actions:
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-2">
                         {message.quickActions.map((action, index) => (
                           <Button
                             key={index}
                             size="sm"
                             variant="outline" 
-                            className="text-xs h-7"
+                            className={cn(
+                              "text-xs h-8 px-3 font-medium transition-all hover:scale-105",
+                              action.type === 'approve_objective' 
+                                ? "border-green-300 hover:bg-green-50 text-green-700 hover:border-green-400"
+                                : action.type === 'refine_objective'
+                                ? "border-blue-300 hover:bg-blue-50 text-blue-700 hover:border-blue-400"
+                                : action.type === 'complete_flow'
+                                ? "border-purple-300 hover:bg-purple-50 text-purple-700 hover:border-purple-400"
+                                : "border-gray-300 hover:bg-gray-50 hover:border-gray-400"
+                            )}
                             onClick={() => handleQuickAction(action)}
                             disabled={isLoading}
                           >
-                            {action.type === 'add_objective' && <Target className="w-2 h-2 mr-1" />}
-                            {action.type === 'refine_objective' && <CheckCircle className="w-2 h-2 mr-1" />}
-                            {action.type === 'validate_smart' && <Clock className="w-2 h-2 mr-1" />}
-                            {action.type === 'approve_objective' && <CheckCircle className="w-2 h-2 mr-1" />}
-                            {action.type === 'complete_flow' && <ChevronRight className="w-2 h-2 mr-1" />}
+                            {action.type === 'add_objective' && <Target className="w-3 h-3 mr-1" />}
+                            {action.type === 'refine_objective' && <ChevronLeft className="w-3 h-3 mr-1" />}
+                            {action.type === 'validate_smart' && <Clock className="w-3 h-3 mr-1" />}
+                            {action.type === 'approve_objective' && <CheckCircle className="w-3 h-3 mr-1" />}
+                            {action.type === 'complete_flow' && <ChevronRight className="w-3 h-3 mr-1" />}
                             {action.label}
                             {action.confidence && (
-                              <Badge variant="secondary" className="ml-1 text-xs px-1">
+                              <Badge variant="secondary" className="ml-1 text-xs px-1.5 bg-white">
                                 {Math.round(action.confidence * 100)}%
                               </Badge>
                             )}
@@ -772,26 +804,35 @@ Let's create your objectives one by one, making sure each one is clear, doable, 
       </ScrollArea>
 
       {/* Input */}
-      <div className="p-4 border-t bg-white">
-        <div className="flex gap-2">
-          <Input
-            placeholder="Ask about your objectives..."
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyPress={handleKeyPress}
-            disabled={isLoading}
-            className="flex-1"
-          />
-          <Button 
-            onClick={handleSendMessage} 
-            disabled={isLoading || !inputValue.trim()}
-            size="sm"
-          >
-            <Send className="w-4 h-4" />
-          </Button>
-        </div>
-        <div className="text-xs text-gray-500 mt-2">
-          Press Enter to send • Shift+Enter for new line
+      <div className="p-4 border-t bg-gradient-to-r from-gray-50 to-blue-50">
+        <div className="space-y-3">
+          <div className="flex gap-3 items-end">
+            <Input
+              placeholder="Ask about your objectives or request refinements..."
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={handleKeyPress}
+              disabled={isLoading}
+              className="flex-1 border-2 border-blue-100 focus:border-blue-300 rounded-lg py-2 px-3"
+            />
+            <Button 
+              onClick={handleSendMessage} 
+              disabled={isLoading || !inputValue.trim()}
+              size="sm"
+              className="bg-blue-600 hover:bg-blue-700 px-3 py-2"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+            </Button>
+          </div>
+          
+          <div className="flex items-center justify-between text-xs text-gray-600">
+            <span>💡 I'll help you refine each objective step-by-step</span>
+            <span className="text-blue-600">Enter to send</span>
+          </div>
         </div>
       </div>
     </div>
