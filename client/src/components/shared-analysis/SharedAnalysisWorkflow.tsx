@@ -413,6 +413,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
           useEffect(() => {
             const loadAllData = async () => {
+              console.log('🔄 Step 6: Starting to load all workflow data');
 
               const stepData: any = {
                 step1: {},
@@ -424,13 +425,23 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
               // Load all steps data in parallel
               try {
+                console.log('📡 Step 6: Fetching all steps data in parallel...');
                 const [data1, data2, data3, data4, data5] = await Promise.all([
-                  getStepData(1).catch(() => ({})),
-                  getStepData(2).catch(() => ({})),
-                  getStepData(3).catch(() => ({})),
-                  getStepData(4).catch(() => ({})),
-                  getStepData(5).catch(() => ({}))
+                  getStepData(1).catch((err) => { console.log('❌ Step 1 failed:', err); return {}; }),
+                  getStepData(2).catch((err) => { console.log('❌ Step 2 failed:', err); return {}; }),
+                  getStepData(3).catch((err) => { console.log('❌ Step 3 failed:', err); return {}; }),
+                  getStepData(4).catch((err) => { console.log('❌ Step 4 failed:', err); return {}; }),
+                  getStepData(5).catch((err) => { console.log('❌ Step 5 failed:', err); return {}; })
                 ]);
+
+                console.log('✅ Step 6: All API calls completed');
+                console.log('📊 Step 6: Data received:', {
+                  step1Keys: Object.keys(data1 || {}),
+                  step2Keys: Object.keys(data2 || {}),
+                  step3Keys: Object.keys(data3 || {}),
+                  step4Keys: Object.keys(data4 || {}),
+                  step5Keys: Object.keys(data5 || {}),
+                });
 
                 stepData.step1 = data1 || {};
                 stepData.step2 = data2 || {};
@@ -438,14 +449,20 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 stepData.step4 = data4 || {};
                 stepData.step5 = data5 || {};
 
+                console.log('🎯 Step 6: Final stepData prepared:', {
+                  totalKeys: Object.keys(stepData).length,
+                  hasAllSteps: !!(stepData.step1 && stepData.step2 && stepData.step3 && stepData.step4 && stepData.step5)
+                });
 
               } catch (error) {
-                console.error('Failed to load steps data:', error);
+                console.error('❌ Step 6: Failed to load steps data:', error);
               }
 
+              console.log('💾 Step 6: Setting data and completing loading...');
               setAllData(stepData);
               setAllWorkflowData(stepData); // Set workflow data for modal
               setLoading(false);
+              console.log('✅ Step 6: Loading completed successfully');
             };
 
             loadAllData();
