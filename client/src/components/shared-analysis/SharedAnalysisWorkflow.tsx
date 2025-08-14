@@ -408,14 +408,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       case 6:
         // Create a component that loads all data before rendering
         const Step6Wrapper = () => {
-          console.log('🎯 Step6Wrapper component mounting');
           const [allData, setAllData] = useState<any>(null);
           const [loading, setLoading] = useState(true);
 
           useEffect(() => {
-            console.log('🔥 Step6Wrapper useEffect triggered');
             const loadAllData = async () => {
-              console.log('🔄 Step 6: Starting to load all workflow data');
 
               const stepData: any = {
                 step1: {},
@@ -425,42 +422,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 step5: {}
               };
 
-              // Load steps data sequentially with direct API calls
+              // Load all steps data in parallel
               try {
-                console.log('📡 Step 6: Fetching steps data sequentially with direct API calls...');
-                
-                const fetchStepData = async (stepNumber: number) => {
-                  try {
-                    console.log(`📡 Loading Step ${stepNumber}...`);
-                    const response = await fetch(`/api/shared-workflow/${shareToken}/step/${stepNumber}/data`);
-                    if (response.ok) {
-                      const data = await response.json();
-                      console.log(`✅ Step ${stepNumber} loaded successfully`);
-                      return data;
-                    } else {
-                      console.log(`❌ Step ${stepNumber} failed with status:`, response.status);
-                      return {};
-                    }
-                  } catch (err) {
-                    console.log(`❌ Step ${stepNumber} failed with error:`, err);
-                    return {};
-                  }
-                };
-                
-                const data1 = await fetchStepData(1);
-                const data2 = await fetchStepData(2);
-                const data3 = await fetchStepData(3);
-                const data4 = await fetchStepData(4);
-                const data5 = await fetchStepData(5);
-
-                console.log('✅ Step 6: All API calls completed sequentially');
-                console.log('📊 Step 6: Data received:', {
-                  step1Keys: Object.keys(data1 || {}),
-                  step2Keys: Object.keys(data2 || {}),
-                  step3Keys: Object.keys(data3 || {}),
-                  step4Keys: Object.keys(data4 || {}),
-                  step5Keys: Object.keys(data5 || {}),
-                });
+                const [data1, data2, data3, data4, data5] = await Promise.all([
+                  getStepData(1).catch(() => ({})),
+                  getStepData(2).catch(() => ({})),
+                  getStepData(3).catch(() => ({})),
+                  getStepData(4).catch(() => ({})),
+                  getStepData(5).catch(() => ({}))
+                ]);
 
                 stepData.step1 = data1 || {};
                 stepData.step2 = data2 || {};
@@ -468,20 +438,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 stepData.step4 = data4 || {};
                 stepData.step5 = data5 || {};
 
-                console.log('🎯 Step 6: Final stepData prepared:', {
-                  totalKeys: Object.keys(stepData).length,
-                  hasAllSteps: !!(stepData.step1 && stepData.step2 && stepData.step3 && stepData.step4 && stepData.step5)
-                });
 
               } catch (error) {
-                console.error('❌ Step 6: Failed to load steps data:', error);
+                console.error('Failed to load steps data:', error);
               }
 
-              console.log('💾 Step 6: Setting data and completing loading...');
               setAllData(stepData);
               setAllWorkflowData(stepData); // Set workflow data for modal
               setLoading(false);
-              console.log('✅ Step 6: Loading completed successfully');
             };
 
             loadAllData();

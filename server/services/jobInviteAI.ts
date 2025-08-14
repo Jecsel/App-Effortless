@@ -70,20 +70,8 @@ export async function generateJobInviteWithAI(
   meetingId: number
 ): Promise<JobInviteAnalysisResult> {
   try {
-    console.log('🤖 Starting job invite AI generation');
-    console.log('📊 Input workflow data:', {
-      step1Keys: Object.keys(workflowData.step1 || {}),
-      step2Keys: Object.keys(workflowData.step2 || {}),
-      step3Keys: Object.keys(workflowData.step3 || {}),
-      step4Keys: Object.keys(workflowData.step4 || {}),
-      step5Keys: Object.keys(workflowData.step5 || {}),
-      meetingId
-    });
-    
     const prompt = createJobInvitePrompt(workflowData);
-    console.log('📝 Generated prompt length:', prompt.length);
     
-    console.log('🔗 Making OpenAI API call...');
     const response = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       messages: [
@@ -125,17 +113,7 @@ Guidelines:
       temperature: 0.7,
     });
 
-    console.log('📨 OpenAI response received');
-    const responseContent = response.choices[0].message.content || '{}';
-    console.log('📄 Raw response content:', responseContent.substring(0, 500) + '...');
-    
-    const result = JSON.parse(responseContent);
-    console.log('✅ Parsed JSON result:', {
-      hasCompanySummary: !!result.companySummary,
-      hasJobTitle: !!result.jobTitle,
-      responsibilitiesCount: Array.isArray(result.responsibilities) ? result.responsibilities.length : 0,
-      requirementsCount: Array.isArray(result.requirements) ? result.requirements.length : 0
-    });
+    const result = JSON.parse(response.choices[0].message.content || '{}');
     
     // Validate the response structure
     const analysisResult: JobInviteAnalysisResult = {
@@ -154,20 +132,9 @@ Guidelines:
       aiConfidenceScore: typeof result.aiConfidenceScore === 'number' ? result.aiConfidenceScore : 0.7,
     };
 
-    console.log('🎯 Final analysis result prepared:', {
-      jobTitle: analysisResult.jobTitle,
-      companySummary: analysisResult.companySummary.substring(0, 100) + '...',
-      confidenceScore: analysisResult.aiConfidenceScore
-    });
-    
     return analysisResult;
   } catch (error) {
-    console.error('❌ Failed to generate job invite with AI:', error);
-    console.error('❌ Error details:', {
-      message: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : 'No stack trace',
-      name: error instanceof Error ? error.name : 'Unknown error type'
-    });
+    console.error('Failed to generate job invite with AI:', error);
     throw new Error('Failed to analyze workflow data for job invite generation: ' + (error instanceof Error ? error.message : 'Unknown error'));
   }
 }
