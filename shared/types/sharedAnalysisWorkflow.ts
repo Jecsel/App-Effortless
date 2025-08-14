@@ -137,6 +137,7 @@ export const coreObjectivesSchema = z.object({
     z.string(), // Support legacy string format
     z.object({
       objective: z.string(),
+      isApproved: z.boolean().optional(),
       metric: z.string(),
       timebound: z.string(),
       dependencies: z.array(z.string()).optional(),
@@ -178,6 +179,7 @@ export const roleObjectivesSchema = z.object({
     z.string(),
     z.object({
       objective: z.string(),
+      isApproved: z.boolean().optional(),
       metric: z.string(),
       timebound: z.string(),
       dependencies: z.array(z.string()).optional(),

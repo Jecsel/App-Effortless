@@ -166,11 +166,12 @@ export function StepRoleObjectives({
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               const text = typeof obj === 'string' ? obj : obj.objective || obj;
+              const isApproved = typeof obj === 'object' ? (obj.isApproved || false) : false;
               return {
                 id: index,
                 text,
                 originalText: text,
-                isApproved: false,
+                isApproved,
                 isEditing: false,
                 hasChanges: false,
                 fullObjective: typeof obj === 'object' ? obj : null,
@@ -284,11 +285,12 @@ export function StepRoleObjectives({
       console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
         const text = typeof obj === 'string' ? obj : obj.objective;
+        const isApproved = typeof obj === 'object' ? (obj.isApproved || false) : false;
         return {
           id: index,
           text,
           originalText: text,
-          isApproved: false,
+          isApproved,
           isEditing: false,
           hasChanges: false,
           fullObjective: typeof obj === 'object' ? obj : null,
@@ -308,7 +310,16 @@ export function StepRoleObjectives({
   useEffect(() => {
     if (objectives.length === 0) return; // Don't save empty objectives on initial load
     
-    const coreObjectivesData = objectives.map(obj => obj.text);
+    const coreObjectivesData = objectives.map(obj => ({
+      objective: obj.text,
+      isApproved: obj.isApproved || false,
+      metric: obj.fullObjective?.metric || '',
+      timebound: obj.fullObjective?.timebound || '',
+      dependencies: obj.fullObjective?.dependencies || [],
+      priority: obj.fullObjective?.priority || 'medium',
+      category: obj.fullObjective?.category || 'operational'
+    }));
+    
     const formData = {
       coreObjectives: coreObjectivesData,
       keyTasks: initialData?.keyTasks || [], // Keep existing key tasks unchanged
