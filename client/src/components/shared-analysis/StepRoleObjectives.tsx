@@ -137,7 +137,8 @@ export function StepRoleObjectives({
           const data = await response.json();
           console.log('📥 API response for step 4:', data);
           
-          const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
+          // Only use enhanced objectives with detailed format (Core Responsibilities & Success Metrics)
+          const objectivesSource = data.metadata?.enhancedObjectives || [];
           
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
