@@ -655,27 +655,29 @@ export function StepRoleObjectives({
             </CardHeader>
             <CardContent>
               {selectedObjective ? (
-                <div className="space-y-6">
+                <ScrollArea className="h-[calc(100vh-250px)]">
+                  <div className="space-y-6 pr-4">
 
-                  {/* Objective Text */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Objective Text
-                    </label>
-                    {selectedObjective.isEditing ? (
-                      <Textarea
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        placeholder="Enter objective text..."
-                        className="min-h-32 resize-y"
-                        autoFocus
-                      />
-                    ) : (
-                      <div className="p-3 bg-gray-50 rounded-lg border">
-                        <p className="text-gray-900">{selectedObjective.text}</p>
-                      </div>
-                    )}
-                  </div>
+                    {/* Objective Text - Enhanced Display */}
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <span className="text-purple-600">🎯</span>
+                        Objective Text
+                      </label>
+                      {selectedObjective.isEditing ? (
+                        <Textarea
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                          placeholder="Enter objective text..."
+                          className="min-h-32 resize-y"
+                          autoFocus
+                        />
+                      ) : (
+                        <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                          <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective.text}</p>
+                        </div>
+                      )}
+                    </div>
 
                   {/* Changes indicator */}
                   {selectedObjective.hasChanges && (
@@ -689,149 +691,150 @@ export function StepRoleObjectives({
                     </div>
                   )}
 
-                  {/* Enhanced Objective Details */}
-                  {selectedObjective.fullObjective && (
-                    <div className="space-y-4 border-t pt-4">
-                      <h3 className="text-sm font-medium text-gray-900 mb-3">Objective Details</h3>
-                      
-                      {/* Responsibilities */}
-                      {(selectedObjective.fullObjective.priorityStructure?.coreResponsibilities || selectedObjective.isEditing) && (
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Core Responsibilities
-                          </label>
-                          {selectedObjective.isEditing ? (
-                            <div className="space-y-2">
-                              {editingResponsibilities.map((responsibility, i) => (
-                                <div key={i} className="flex items-center gap-2">
-                                  <Textarea
-                                    value={responsibility}
-                                    onChange={(e) => updateResponsibility(i, e.target.value)}
-                                    placeholder="Enter core responsibility..."
-                                    className="flex-1 min-h-32 resize-y"
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => removeResponsibility(i)}
-                                    className="text-red-600 hover:text-red-700"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              ))}
+                  {/* Enhanced Objective Details - Always show these sections */}
+                  <div className="space-y-4 border-t pt-4">
+                    <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                      <Target className="w-4 h-4 text-gray-600" />
+                      Objective Information
+                    </h3>
+                    
+                    {/* Core Responsibilities Section - Always visible */}
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <span className="text-blue-600">📋</span>
+                        Core Responsibilities
+                      </label>
+                      {selectedObjective.isEditing ? (
+                        <div className="space-y-2">
+                          {editingResponsibilities.map((responsibility, i) => (
+                            <div key={i} className="flex items-center gap-2">
+                              <Textarea
+                                value={responsibility}
+                                onChange={(e) => updateResponsibility(i, e.target.value)}
+                                placeholder="Enter core responsibility..."
+                                className="flex-1 min-h-32 resize-y"
+                              />
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={addResponsibility}
-                                className="w-full"
+                                onClick={() => removeResponsibility(i)}
+                                className="text-red-600 hover:text-red-700"
                               >
-                                <Plus className="w-4 h-4 mr-2" />
-                                Add Responsibility
+                                <X className="w-4 h-4" />
                               </Button>
                             </div>
-                          ) : (
-                            <div className="bg-blue-50 rounded-lg p-4">
-                              <ul className="space-y-2">
-                                {selectedObjective.fullObjective.priorityStructure.coreResponsibilities.map((responsibility: string, i: number) => (
-                                  <li key={i} className="text-sm text-gray-700 flex items-start gap-3">
-                                    <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
-                                    <span className="flex-1">{responsibility}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
+                          ))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addResponsibility}
+                            className="w-full"
+                          >
+                            <Plus className="w-4 h-4 mr-2" />
+                            Add Responsibility
+                          </Button>
                         </div>
-                      )}
-                      
-                      {/* Success Metrics */}
-                      {(selectedObjective.fullObjective.priorityStructure?.successMetrics || selectedObjective.isEditing) && (
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Success Metrics
-                          </label>
-                          {selectedObjective.isEditing ? (
-                            <div className="space-y-2">
-                              {editingMetrics.map((metric, i) => (
-                                <div key={i} className="flex items-center gap-2">
-                                  <Textarea
-                                    value={metric}
-                                    onChange={(e) => updateMetric(i, e.target.value)}
-                                    placeholder="Enter success metric..."
-                                    className="flex-1 min-h-32 resize-y"
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => removeMetric(i)}
-                                    className="text-red-600 hover:text-red-700"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </Button>
-                                </div>
-                              ))}
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={addMetric}
-                                className="w-full"
-                              >
-                                <Plus className="w-4 h-4 mr-2" />
-                                Add Success Metric
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="bg-green-50 rounded-lg p-4">
-                              <ul className="space-y-2">
-                                {selectedObjective.fullObjective.priorityStructure.successMetrics.map((metric: string, i: number) => (
-                                  <li key={i} className="text-sm text-gray-700 flex items-start gap-3">
-                                    <span className="text-green-600 font-bold mt-0.5 flex-shrink-0">•</span>
-                                    <span className="flex-1">{metric}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      
-                      {/* Legacy Enhanced Format */}
-                      {!selectedObjective.fullObjective.priorityStructure && selectedObjective.fullObjective.metric && (
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Success Metric
-                          </label>
-                          <div className="bg-gray-50 rounded-lg p-3">
-                            <p className="text-sm text-gray-700">{selectedObjective.fullObjective.metric}</p>
-                          </div>
-                        </div>
-                      )}
-                      
-                      {/* Dependencies */}
-                      {selectedObjective.fullObjective.dependencies && selectedObjective.fullObjective.dependencies.length > 0 && (
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Dependencies
-                          </label>
-                          <div className="bg-orange-50 rounded-lg p-3">
-                            <ul className="space-y-1">
-                              {selectedObjective.fullObjective.dependencies.map((dep: string, i: number) => (
-                                <li key={i} className="text-sm text-gray-700 flex items-start gap-2">
-                                  <span className="text-orange-600 mt-0.5 flex-shrink-0">•</span>
-                                  <span>{dep}</span>
+                      ) : (
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          {selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities && 
+                           selectedObjective.fullObjective.priorityStructure.coreResponsibilities.length > 0 ? (
+                            <ul className="space-y-3">
+                              {selectedObjective.fullObjective.priorityStructure.coreResponsibilities.map((responsibility: string, i: number) => (
+                                <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
+                                  <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
+                                  <span className="flex-1 leading-relaxed">{responsibility}</span>
                                 </li>
                               ))}
                             </ul>
-                          </div>
+                          ) : (
+                            <p className="text-sm text-gray-500 italic">No core responsibilities defined yet</p>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
+                    
+                    {/* Success Metrics Section - Always visible */}
+                    <div>
+                      <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                        <span className="text-green-600">📊</span>
+                        Success Metrics
+                      </label>
+                      {selectedObjective.isEditing ? (
+                        <div className="space-y-2">
+                          {editingMetrics.map((metric, i) => (
+                            <div key={i} className="flex items-center gap-2">
+                              <Textarea
+                                value={metric}
+                                onChange={(e) => updateMetric(i, e.target.value)}
+                                placeholder="Enter success metric..."
+                                className="flex-1 min-h-32 resize-y"
+                              />
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => removeMetric(i)}
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          ))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={addMetric}
+                            className="w-full"
+                          >
+                            <Plus className="w-4 h-4 mr-2" />
+                            Add Success Metric
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                          {selectedObjective.fullObjective?.priorityStructure?.successMetrics && 
+                           selectedObjective.fullObjective.priorityStructure.successMetrics.length > 0 ? (
+                            <ul className="space-y-3">
+                              {selectedObjective.fullObjective.priorityStructure.successMetrics.map((metric: string, i: number) => (
+                                <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
+                                  <span className="text-green-600 font-bold mt-0.5 flex-shrink-0">•</span>
+                                  <span className="flex-1 leading-relaxed">{metric}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : selectedObjective.fullObjective?.metric ? (
+                            // Fallback to legacy metric format
+                            <p className="text-sm text-gray-800">{selectedObjective.fullObjective.metric}</p>
+                          ) : (
+                            <p className="text-sm text-gray-500 italic">No success metrics defined yet</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Dependencies - Only show if they exist */}
+                    {selectedObjective.fullObjective?.dependencies && selectedObjective.fullObjective.dependencies.length > 0 && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                          <span className="text-orange-600">🔗</span>
+                          Dependencies
+                        </label>
+                        <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                          <ul className="space-y-2">
+                            {selectedObjective.fullObjective.dependencies.map((dep: string, i: number) => (
+                              <li key={i} className="text-sm text-gray-800 flex items-start gap-2">
+                                <span className="text-orange-600 mt-0.5 flex-shrink-0">•</span>
+                                <span className="leading-relaxed">{dep}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   {/* Approval Section */}
                   <div className="border-t pt-4">
@@ -868,7 +871,8 @@ export function StepRoleObjectives({
                       </Button>
                     </div>
                   </div>
-                </div>
+                  </div>
+                </ScrollArea>
               ) : (
                 <div className="text-center py-8 text-gray-500">
                   <Target className="w-8 h-8 mx-auto mb-2 opacity-50" />
