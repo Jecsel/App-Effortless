@@ -107,7 +107,7 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
       setIsGenerating(true);
       const response = await apiRequest(`/api/job-invites/${shareToken}/generate`, {
         method: 'POST',
-        body: JSON.stringify({ workflowData }),
+        data: { workflowData },
       });
       
       setJobInviteData(response.jobInvite);
@@ -133,7 +133,7 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
       setIsSaving(true);
       await apiRequest(`/api/job-invites/${shareToken}`, {
         method: 'PUT',
-        body: JSON.stringify(jobInviteData),
+        data: jobInviteData,
       });
       
       toast({
