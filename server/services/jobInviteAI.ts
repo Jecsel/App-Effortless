@@ -135,7 +135,7 @@ Guidelines:
     return analysisResult;
   } catch (error) {
     console.error('Failed to generate job invite with AI:', error);
-    throw new Error('Failed to analyze workflow data for job invite generation: ' + error.message);
+    throw new Error('Failed to analyze workflow data for job invite generation: ' + (error instanceof Error ? error.message : 'Unknown error'));
   }
 }
 
