@@ -64,7 +64,7 @@ export function StepRoleObjectives({
   
   // Global coordination key for cross-tab coordination
   const coordinationKey = `step4-fetch-${shareToken}`;
-  const RATE_LIMIT_MS = 5000; // Minimum 5 seconds between API calls
+  const RATE_LIMIT_MS = 2000; // Reduced to 2 seconds for better navigation experience
 
   // Cleanup effect
   useEffect(() => {
@@ -76,6 +76,27 @@ export function StepRoleObjectives({
       }
     };
   }, []);
+
+  // Load cached data immediately on mount for better navigation experience
+  useEffect(() => {
+    if (!shareToken) return;
+    
+    try {
+      const cached = localStorage.getItem(`step4-cache-${shareToken}`);
+      if (cached) {
+        const cacheData = JSON.parse(cached);
+        if (cacheData.objectives && cacheData.objectives.length > 0 && cacheData.shareToken === shareToken) {
+          console.log('📋 Loading cached objectives for navigation');
+          setObjectives(cacheData.objectives);
+          if (cacheData.objectives.length > 0 && selectedObjectiveId === null) {
+            setSelectedObjectiveId(cacheData.objectives[0].id);
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Failed to load cached objectives:', error);
+    }
+  }, [shareToken, selectedObjectiveId]);
 
   // Cross-tab coordination helper functions
   const getLastFetchTime = () => {
@@ -109,13 +130,15 @@ export function StepRoleObjectives({
       const lastFetchTime = getLastFetchTime();
       const timeSinceLastFetch = now - lastFetchTime;
       
-      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTime > lastFetchTimeRef.current) {
+      // Allow immediate fetch if no objectives are currently loaded (navigation case)
+      const hasObjectives = objectives.length > 0;
+      
+      if (!hasObjectives) {
+        console.log('🔄 No objectives loaded - bypassing rate limit for navigation');
+      } else if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTime > lastFetchTimeRef.current) {
         console.log(`⏱️ Rate limited: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining, skipping fetch`);
         return;
-      }
-      
-      // Check if we've personally fetched too recently
-      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTimeRef.current === lastFetchTime) {
+      } else if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTimeRef.current === lastFetchTime) {
         console.log(`⏱️ Personal rate limit: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining`);
         return;
       }
