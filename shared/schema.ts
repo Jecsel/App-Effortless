@@ -174,7 +174,22 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges
   
   // Step 4: Role Objectives & Tasks
-  coreObjectives: json("core_objectives").$type<string[]>(),
+  coreObjectives: json("core_objectives").$type<(string | {
+    objective: string;
+    isApproved?: boolean;
+    metric?: string;
+    timebound?: string;
+    dependencies?: string[];
+    priority?: 'high' | 'medium' | 'low';
+    category?: 'operational' | 'technical' | 'communication' | 'growth' | 'efficiency';
+    source?: 'transcript' | 'sales-analysis' | 'industry-template' | 'ai-generated' | 'combined';
+    confidence?: number;
+    priorityStructure?: {
+      keyPriority: string;
+      coreResponsibilities: string[];
+      successMetrics: string[];
+    };
+  })[]>(),
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
     description: string;

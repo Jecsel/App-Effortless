@@ -315,15 +315,22 @@ export function StepRoleObjectives({
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
-  // Track if this is the first render to prevent autosave on mount
-  const isFirstRender = useRef(true);
+  // Track if autosave should be enabled (after initial load)
+  const [autosaveEnabled, setAutosaveEnabled] = useState(false);
+  
+  // Enable autosave after initial objectives are loaded
+  useEffect(() => {
+    if (objectives.length > 0 && !autosaveEnabled) {
+      console.log('✅ Enabling autosave - objectives loaded');
+      setAutosaveEnabled(true);
+    }
+  }, [objectives.length, autosaveEnabled]);
   
   // Auto-save changes
   useEffect(() => {
-    // Skip autosave only on the very first render
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      console.log('⏭️ Skipping autosave on mount');
+    // Skip autosave if not enabled yet
+    if (!autosaveEnabled) {
+      console.log('⏭️ Skipping autosave - not enabled yet');
       return;
     }
     
@@ -358,7 +365,7 @@ export function StepRoleObjectives({
     } else {
       console.error('❌ Validation failed:', validData.error);
     }
-  }, [objectives, onDataChange]);
+  }, [objectives, onDataChange, autosaveEnabled]);
 
   // State management functions
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);

@@ -885,8 +885,23 @@ router.post('/:token/step/:stepNumber/ai-analyze', async (req, res) => {
               source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
             };
 
-            // Extract simplified objectives from enhanced objectives
-            const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => obj.objective) || [];
+            // Preserve the full objective structure with approval status
+            const structuredObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => ({
+              objective: obj.objective,
+              isApproved: false, // Default to pending review
+              metric: obj.metric || '',
+              timebound: obj.timebound || '',
+              dependencies: obj.dependencies || [],
+              priority: obj.priority || 'medium',
+              category: obj.category || 'operational',
+              source: obj.source || 'ai-generated',
+              confidence: obj.confidence || 0.8,
+              priorityStructure: obj.priorityStructure || {
+                keyPriority: obj.objective,
+                coreResponsibilities: [],
+                successMetrics: []
+              }
+            })) || [];
             
             // Convert enhanced objectives to tasks with impact/effort ratings
             const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
@@ -906,11 +921,11 @@ router.post('/:token/step/:stepNumber/ai-analyze', async (req, res) => {
               }) || []
             ).slice(0, 5) || [];
             
-            // Save enhanced objectives data to database
+            // Save enhanced objectives data to database with full structure
             await db
               .update(sharedAnalysisWorkflowSubmissions)
               .set({
-                coreObjectives: simplifiedObjectives,
+                coreObjectives: structuredObjectives,
                 keyTasks: simplifiedTasks,
                 aiConfidenceScores: updatedAiScores,
                 lastModifiedAt: new Date(),
