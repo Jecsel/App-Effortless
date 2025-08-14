@@ -423,18 +423,41 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 step5: {}
               };
 
-              // Load all steps data in parallel
+              // Load steps data sequentially to avoid resource exhaustion
               try {
-                console.log('📡 Step 6: Fetching all steps data in parallel...');
-                const [data1, data2, data3, data4, data5] = await Promise.all([
-                  getStepData(1).catch((err) => { console.log('❌ Step 1 failed:', err); return {}; }),
-                  getStepData(2).catch((err) => { console.log('❌ Step 2 failed:', err); return {}; }),
-                  getStepData(3).catch((err) => { console.log('❌ Step 3 failed:', err); return {}; }),
-                  getStepData(4).catch((err) => { console.log('❌ Step 4 failed:', err); return {}; }),
-                  getStepData(5).catch((err) => { console.log('❌ Step 5 failed:', err); return {}; })
-                ]);
+                console.log('📡 Step 6: Fetching steps data sequentially...');
+                
+                console.log('📡 Loading Step 1...');
+                const data1 = await getStepData(1).catch((err) => { 
+                  console.log('❌ Step 1 failed:', err); 
+                  return {}; 
+                });
+                
+                console.log('📡 Loading Step 2...');
+                const data2 = await getStepData(2).catch((err) => { 
+                  console.log('❌ Step 2 failed:', err); 
+                  return {}; 
+                });
+                
+                console.log('📡 Loading Step 3...');
+                const data3 = await getStepData(3).catch((err) => { 
+                  console.log('❌ Step 3 failed:', err); 
+                  return {}; 
+                });
+                
+                console.log('📡 Loading Step 4...');
+                const data4 = await getStepData(4).catch((err) => { 
+                  console.log('❌ Step 4 failed:', err); 
+                  return {}; 
+                });
+                
+                console.log('📡 Loading Step 5...');
+                const data5 = await getStepData(5).catch((err) => { 
+                  console.log('❌ Step 5 failed:', err); 
+                  return {}; 
+                });
 
-                console.log('✅ Step 6: All API calls completed');
+                console.log('✅ Step 6: All API calls completed sequentially');
                 console.log('📊 Step 6: Data received:', {
                   step1Keys: Object.keys(data1 || {}),
                   step2Keys: Object.keys(data2 || {}),
