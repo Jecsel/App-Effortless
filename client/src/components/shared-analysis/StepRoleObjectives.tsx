@@ -315,9 +315,15 @@ export function StepRoleObjectives({
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
-  // Auto-save changes (excluding initialData to prevent infinite loop)
+  // Auto-save changes
   useEffect(() => {
     if (objectives.length === 0) return; // Don't save empty objectives on initial load
+    
+    // Skip autosave on initial load to prevent overwriting existing data
+    if (!hasAttemptedFetchRef.current) {
+      console.log('⏭️ Skipping autosave on initial load');
+      return;
+    }
     
     const coreObjectivesData = objectives.map(obj => ({
       objective: obj.text,
@@ -345,7 +351,7 @@ export function StepRoleObjectives({
     } else {
       console.error('❌ Validation failed:', validData.error);
     }
-  }, [objectives, onDataChange]);
+  }, [objectives, onDataChange, initialData]);
 
   // State management functions
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
