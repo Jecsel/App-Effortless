@@ -1400,7 +1400,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...transcriptFields,
         ghlContactId: contactId,
         uploadedBy: req.user.id,
-        meetingDate: meetingDate ? new Date(meetingDate) : undefined
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
+        meetingParticipants: participantsArray
       });
 
       // Normalize the file path from upload URL
@@ -1426,7 +1427,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: displayTitle,
         startTime: meetingDate ? new Date(meetingDate) : new Date(),
         duration: 3600, // Default 1 hour, can be updated later
-        participants: participantsArray.map(name => ({ name })),
+        participants: participantsArray.map(name => ({ name, email: undefined })),
         status: 'completed',
         source: 'manual',
         transcriptId: transcript.id
@@ -1496,7 +1497,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         uploadedBy: req.user.id,
         filePath: uploadURL,
         fileSize: new TextEncoder().encode(transcriptContent).length,
-        meetingDate: meetingDate ? new Date(meetingDate) : undefined
+        meetingDate: meetingDate ? new Date(meetingDate) : undefined,
+        meetingParticipants: participantsArray
       });
 
       // Normalize the file path from upload URL
@@ -1517,7 +1519,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: displayTitle,
         startTime: meetingDate ? new Date(meetingDate) : new Date(),
         duration: 3600, // Default 1 hour, can be updated later
-        participants: participantsArray.map(name => ({ name })),
+        participants: participantsArray.map(name => ({ name, email: undefined })),
         status: 'completed',
         source: 'manual',
         transcriptId: transcript.id
@@ -1865,7 +1867,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .set({
           ...updateData,
           updatedAt: new Date(),
-        })
+        } as any)
         .where(eq(jobInvites.shareToken, shareToken))
         .returning();
       

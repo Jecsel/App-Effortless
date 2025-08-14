@@ -33,6 +33,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
   const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
+  const [step6Loading, setStep6Loading] = useState(true);
+  const [step6HasLoadedOnce, setStep6HasLoadedOnce] = useState(false);
 
 
   
@@ -73,6 +75,71 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       loadStepData();
     }
   }, [workflowState?.currentStep, isInitialized, getStepData]);
+
+  // Load Step 6 data when reaching step 6
+  useEffect(() => {
+    if (workflowState?.currentStep === 6 && isInitialized && !step6HasLoadedOnce) {
+      let isCancelled = false;
+      
+      const loadStep6Data = async () => {
+        console.log('Step 6: Starting to load all steps data...');
+        
+        const stepData: any = {
+          step1: {},
+          step2: {},
+          step3: {},
+          step4: {},
+          step5: {}
+        };
+
+        try {
+          const [data1, data2, data3, data4, data5] = await Promise.all([
+            getStepData(1).catch((e) => { console.warn('Step 1 load failed:', e); return {}; }),
+            getStepData(2).catch((e) => { console.warn('Step 2 load failed:', e); return {}; }),
+            getStepData(3).catch((e) => { console.warn('Step 3 load failed:', e); return {}; }),
+            getStepData(4).catch((e) => { console.warn('Step 4 load failed:', e); return {}; }),
+            getStepData(5).catch((e) => { console.warn('Step 5 load failed:', e); return {}; })
+          ]);
+
+          if (!isCancelled) {
+            stepData.step1 = data1 || {};
+            stepData.step2 = data2 || {};
+            stepData.step3 = data3 || {};
+            stepData.step4 = data4 || {};
+            stepData.step5 = data5 || {};
+
+            console.log('Step 6: Successfully loaded all steps data');
+            setAllWorkflowData(stepData);
+            setStep6Loading(false);
+            setStep6HasLoadedOnce(true);
+          }
+        } catch (error) {
+          console.error('Failed to load steps data:', error);
+          if (!isCancelled) {
+            setAllWorkflowData(stepData);
+            setStep6Loading(false);
+            setStep6HasLoadedOnce(true);
+          }
+        }
+      };
+
+      // Add timeout protection
+      const timeout = setTimeout(() => {
+        console.warn('Step 6 data loading timed out after 30 seconds');
+        if (!isCancelled) {
+          setStep6Loading(false);
+          setStep6HasLoadedOnce(true);
+        }
+      }, 30000);
+
+      loadStep6Data();
+
+      return () => {
+        isCancelled = true;
+        clearTimeout(timeout);
+      };
+    }
+  }, [workflowState?.currentStep, isInitialized, step6HasLoadedOnce]);
 
 
 
@@ -406,75 +473,27 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 6:
-        // Create a component that loads all data before rendering
-        const Step6Wrapper = () => {
-          const [allData, setAllData] = useState<any>(null);
-          const [loading, setLoading] = useState(true);
-
-          useEffect(() => {
-            const loadAllData = async () => {
-
-              const stepData: any = {
-                step1: {},
-                step2: {},
-                step3: {},
-                step4: {},
-                step5: {}
-              };
-
-              // Load all steps data in parallel
-              try {
-                const [data1, data2, data3, data4, data5] = await Promise.all([
-                  getStepData(1).catch(() => ({})),
-                  getStepData(2).catch(() => ({})),
-                  getStepData(3).catch(() => ({})),
-                  getStepData(4).catch(() => ({})),
-                  getStepData(5).catch(() => ({}))
-                ]);
-
-                stepData.step1 = data1 || {};
-                stepData.step2 = data2 || {};
-                stepData.step3 = data3 || {};
-                stepData.step4 = data4 || {};
-                stepData.step5 = data5 || {};
-
-
-              } catch (error) {
-                console.error('Failed to load steps data:', error);
-              }
-
-              setAllData(stepData);
-              setAllWorkflowData(stepData); // Set workflow data for modal
-              setLoading(false);
-            };
-
-            loadAllData();
-          }, []);
-
-          if (loading) {
-            return (
-              <div className="flex items-center justify-center py-12">
-                <div className="text-center space-y-4">
-                  <Loader2 className="w-8 h-8 animate-spin mx-auto" />
-                  <p className="text-gray-600">Loading summary data...</p>
-                </div>
-              </div>
-            );
-          }
-
+        if (step6Loading) {
           return (
-            <StepFinalReview
-              shareToken={shareToken || ''}
-              workflowData={allData}
-              onDataChange={(data: any) => handleStepDataChange(6, data)}
-              onComplete={() => completeWorkflow()}
-              onBack={previousStep}
-              isCompleting={isCompleting}
-            />
+            <div className="flex items-center justify-center py-12">
+              <div className="text-center space-y-4">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+                <p className="text-gray-600">Loading summary data...</p>
+              </div>
+            </div>
           );
-        };
-
-        return <Step6Wrapper />;
+        }
+        
+        return (
+          <StepFinalReview
+            shareToken={shareToken || ''}
+            workflowData={allWorkflowData}
+            onDataChange={(data: any) => handleStepDataChange(6, data)}
+            onComplete={() => completeWorkflow()}
+            onBack={previousStep}
+            isCompleting={isCompleting}
+          />
+        );
       
       default:
         return (
