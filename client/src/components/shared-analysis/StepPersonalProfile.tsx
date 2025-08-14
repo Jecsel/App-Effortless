@@ -280,7 +280,7 @@ export function StepPersonalProfile({
         <div className="flex items-center justify-center gap-2">
           <h2 className="text-2xl font-bold text-gray-900">Personal Profile</h2>
           <svg 
-            className="w-6 h-6 text-blue-500" 
+            className="w-5 h-5 text-blue-500" 
             fill="currentColor" 
             viewBox="0 0 24 24"
           >
