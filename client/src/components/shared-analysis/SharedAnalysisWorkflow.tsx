@@ -537,23 +537,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             <div className="flex items-center gap-4">
               <span>Step {currentStep} of {workflowState.totalSteps}</span>
               {workflowState.lastSavedAt && (
-                <span>
-                  Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}
+                <div className="flex items-center">
+                  <span>Last saved: {new Date(workflowState.lastSavedAt).toLocaleTimeString()}</span>
                   {(workflowData?.meetingId || meetingId) && (
-                    <>
-                      <span className="text-gray-400 ml-2">
-                        • Meeting {workflowData?.meetingId || meetingId}
-                      </span>
+                    <div className="flex items-center text-gray-400 ml-2">
+                      <span>• Meeting {workflowData?.meetingId || meetingId}</span>
                       <svg 
-                        className="w-3 h-3 text-blue-500 ml-1" 
+                        className="w-3 h-3 text-blue-500 ml-1 inline-block" 
                         fill="currentColor" 
                         viewBox="0 0 24 24"
                       >
                         <path d="M12 2C8.13 2 5 5.13 5 9c0 1.74.5 3.37 1.41 4.84.91 1.47 2.27 2.59 3.89 3.04v3.07c0 .58.42 1.05 1 1.05s1-.47 1-1.05v-3.07c1.62-.45 2.98-1.57 3.89-3.04C16.5 12.37 17 10.74 17 9c0-3.87-3.13-7-7-7zm-2 8.5c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm4 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
                       </svg>
-                    </>
+                    </div>
                   )}
-                </span>
+                </div>
               )}
             </div>
           </div>
