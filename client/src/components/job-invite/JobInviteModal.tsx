@@ -338,7 +338,7 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0 gap-0">
+      <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
         {/* Fixed Header */}
         <DialogHeader className="p-6 pb-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50 shrink-0">
           <DialogTitle className="flex items-center gap-3 text-xl font-semibold">
@@ -388,9 +388,9 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
         </DialogHeader>
 
         {/* Scrollable Content Area */}
-        <div className="flex-1 overflow-hidden">
-          <ScrollArea className="h-full px-6">
-            <div className="py-6 space-y-8">
+        <div className="flex-1 min-h-0 overflow-hidden">
+          <div className="h-full overflow-y-auto overflow-x-hidden px-6 py-6 scrollbar-thin scrollbar-track-gray-100 scrollbar-thumb-gray-300 hover:scrollbar-thumb-gray-400">
+            <div className="space-y-8 pb-4">
               {isLoading && (
                 <div className="flex flex-col items-center justify-center py-12 space-y-4">
                   <Loader2 className="w-12 h-12 animate-spin text-blue-600" />
@@ -676,7 +676,7 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
                 </Card>
               )}
             </div>
-          </ScrollArea>
+          </div>
         </div>
 
         {/* Fixed Footer */}
