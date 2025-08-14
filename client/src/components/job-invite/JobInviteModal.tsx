@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 import { 
@@ -28,7 +29,11 @@ import {
   Briefcase,
   Clock,
   MapPin,
-  Target
+  Target,
+  Users,
+  AlertTriangle,
+  CheckCircle2,
+  FileText
 } from 'lucide-react';
 import type { JobInvite } from '@shared/schema';
 
@@ -206,98 +211,124 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
     if (!Array.isArray(items)) return null;
 
     return (
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            {icon}
+      <Card className="border-l-4 border-l-blue-500 shadow-sm hover:shadow-md transition-shadow">
+        <CardHeader className="pb-4 bg-gradient-to-r from-blue-50/50 to-transparent">
+          <CardTitle className="flex items-center gap-3 text-lg font-semibold text-gray-800">
+            <div className="p-2 bg-blue-100 rounded-lg">
+              {icon}
+            </div>
             {title}
+            <Badge variant="secondary" className="ml-auto">
+              {items.length} item{items.length !== 1 ? 's' : ''}
+            </Badge>
           </CardTitle>
-          {description && <p className="text-sm text-gray-600">{description}</p>}
+          {description && (
+            <p className="text-sm text-gray-600 ml-11">{description}</p>
+          )}
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 pt-0">
           {items.map((item, index) => (
-            <div key={index} className="flex items-start gap-2 group">
+            <div key={index} className="group">
               {editingItem?.section === sectionKey && editingItem.index === index ? (
-                <div className="flex-1 flex items-center gap-2">
+                <div className="space-y-3 p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
                   <Textarea
                     value={editingItem.value}
                     onChange={(e) => setEditingItem({ ...editingItem, value: e.target.value })}
-                    className="min-h-[60px]"
+                    className="min-h-[80px] bg-white border-blue-200 focus:border-blue-400"
+                    placeholder="Enter your content..."
                   />
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      updateArrayItem(sectionKey, index, editingItem.value);
-                      setEditingItem(null);
-                    }}
-                  >
-                    <Save className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setEditingItem(null)}
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        updateArrayItem(sectionKey, index, editingItem.value);
+                        setEditingItem(null);
+                      }}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      <CheckCircle2 className="w-4 h-4 mr-1" />
+                      Save Changes
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setEditingItem(null)}
+                    >
+                      <X className="w-4 h-4 mr-1" />
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               ) : (
-                <>
-                  <div className="flex-1 p-3 bg-gray-50 rounded-lg">
-                    <p className="text-sm">{item}</p>
+                <div className="flex items-start gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200 hover:bg-gray-100 transition-colors">
+                  <div className="flex-1">
+                    <p className="text-sm leading-relaxed text-gray-700">{item}</p>
                   </div>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                  <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 shrink-0">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
+                      className="h-8 w-8 p-0 hover:bg-blue-100"
                       onClick={() => setEditingItem({ section: sectionKey, index, value: item })}
                     >
-                      <Edit className="w-4 h-4" />
+                      <Edit className="w-4 h-4 text-blue-600" />
                     </Button>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
+                      className="h-8 w-8 p-0 hover:bg-red-100"
                       onClick={() => deleteArrayItem(sectionKey, index)}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4 text-red-600" />
                     </Button>
                   </div>
-                </>
+                </div>
               )}
             </div>
           ))}
           
           {newItemSection === sectionKey ? (
-            <div className="flex items-center gap-2 mt-3">
-              <Input
-                placeholder={`Add new ${title.toLowerCase().slice(0, -1)}`}
+            <div className="p-4 bg-green-50 rounded-lg border-2 border-green-200 space-y-3">
+              <Textarea
+                placeholder={`Add new ${title.toLowerCase().slice(0, -1)}...`}
                 value={newItemValue}
                 onChange={(e) => setNewItemValue(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && addNewItem(sectionKey)}
+                className="min-h-[80px] bg-white border-green-200 focus:border-green-400"
+                onKeyPress={(e) => e.key === 'Enter' && e.ctrlKey && addNewItem(sectionKey)}
               />
-              <Button size="sm" onClick={() => addNewItem(sectionKey)}>
-                <Save className="w-4 h-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setNewItemSection(null);
-                  setNewItemValue('');
-                }}
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  size="sm" 
+                  onClick={() => addNewItem(sectionKey)}
+                  className="bg-green-600 hover:bg-green-700"
+                  disabled={!newItemValue.trim()}
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  Add Item
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setNewItemSection(null);
+                    setNewItemValue('');
+                  }}
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Cancel
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500">Press Ctrl+Enter to save quickly</p>
             </div>
           ) : (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setNewItemSection(sectionKey)}
-              className="w-full"
+              className="w-full border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50 text-gray-600 hover:text-blue-600"
             >
               <Plus className="w-4 h-4 mr-2" />
-              Add Item
+              Add New {title.slice(0, -1)}
             </Button>
           )}
         </CardContent>
@@ -307,107 +338,145 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Briefcase className="w-5 h-5" />
+      <DialogContent className="max-w-6xl h-[90vh] flex flex-col p-0 gap-0">
+        {/* Fixed Header */}
+        <DialogHeader className="p-6 pb-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50 shrink-0">
+          <DialogTitle className="flex items-center gap-3 text-xl font-semibold">
+            <div className="p-2 bg-blue-100 rounded-lg">
+              <Briefcase className="w-6 h-6 text-blue-600" />
+            </div>
             Create Job Invite
+            {jobInviteData && (
+              <Badge className="bg-green-100 text-green-800 ml-auto">
+                <CheckCircle2 className="w-3 h-3 mr-1" />
+                Generated
+              </Badge>
+            )}
           </DialogTitle>
+          
+          {/* Sticky Action Buttons */}
+          <div className="flex gap-3 mt-4">
+            <Button
+              onClick={generateJobInvite}
+              disabled={isGenerating}
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+            >
+              {isGenerating ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+              ) : (
+                <Bot className="w-4 h-4 mr-2" />
+              )}
+              {isGenerating ? 'Generating with AI...' : 'Generate with AI'}
+            </Button>
+            
+            {jobInviteData && (
+              <Button
+                onClick={saveJobInvite}
+                disabled={isSaving}
+                variant="outline"
+                className="border-green-200 text-green-700 hover:bg-green-50"
+              >
+                {isSaving ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : (
+                  <Save className="w-4 h-4 mr-2" />
+                )}
+                {isSaving ? 'Saving Draft...' : 'Save Draft'}
+              </Button>
+            )}
+          </div>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-4">
-          <div className="space-y-6">
-            {/* Action Buttons */}
-            <div className="flex gap-3">
-              <Button
-                onClick={generateJobInvite}
-                disabled={isGenerating}
-                className="flex items-center gap-2"
-              >
-                {isGenerating ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Bot className="w-4 h-4" />
-                )}
-                {isGenerating ? 'Generating...' : 'Generate with AI'}
-              </Button>
-              
-              {jobInviteData && (
-                <Button
-                  onClick={saveJobInvite}
-                  disabled={isSaving}
-                  variant="outline"
-                  className="flex items-center gap-2"
-                >
-                  {isSaving ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Save className="w-4 h-4" />
-                  )}
-                  {isSaving ? 'Saving...' : 'Save Draft'}
-                </Button>
+        {/* Scrollable Content Area */}
+        <div className="flex-1 overflow-hidden">
+          <ScrollArea className="h-full px-6">
+            <div className="py-6 space-y-8">
+              {isLoading && (
+                <div className="flex flex-col items-center justify-center py-12 space-y-4">
+                  <Loader2 className="w-12 h-12 animate-spin text-blue-600" />
+                  <p className="text-gray-600">Loading existing job invite...</p>
+                </div>
               )}
-            </div>
 
-            {isLoading && (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="w-8 h-8 animate-spin" />
-              </div>
-            )}
+              {jobInviteData && (
+                <Tabs defaultValue="company" className="w-full">
+                  <TabsList className="grid w-full grid-cols-2 mb-8 h-12">
+                    <TabsTrigger value="company" className="flex items-center gap-2 text-sm">
+                      <Building className="w-4 h-4" />
+                      Company Overview
+                    </TabsTrigger>
+                    <TabsTrigger value="job" className="flex items-center gap-2 text-sm">
+                      <Briefcase className="w-4 h-4" />
+                      Job Description
+                    </TabsTrigger>
+                  </TabsList>
 
-            {jobInviteData && (
-              <div className="space-y-6">
-                {/* Company Overview Section */}
-                <div>
-                  <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <Building className="w-5 h-5" />
-                    Company Overview
-                  </h3>
-                  
-                  <div className="space-y-4">
+                  <TabsContent value="company" className="space-y-6 mt-0">
                     {/* Company Summary */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">Company Summary</CardTitle>
+                    <Card className="border-l-4 border-l-blue-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-blue-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-blue-100 rounded-lg">
+                            <FileText className="w-4 h-4 text-blue-600" />
+                          </div>
+                          Company Summary
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">Brief overview of the company</p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Textarea
                           value={jobInviteData.companySummary}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, companySummary: e.target.value } : prev
                           )}
-                          className="min-h-[80px]"
+                          className="min-h-[100px] resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder="Enter a compelling company summary..."
                         />
                       </CardContent>
                     </Card>
 
                     {/* Company Description */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">What We Do</CardTitle>
+                    <Card className="border-l-4 border-l-green-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-green-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-green-100 rounded-lg">
+                            <Building className="w-4 h-4 text-green-600" />
+                          </div>
+                          What We Do
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">Detailed description of company activities</p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Textarea
                           value={jobInviteData.companyDescription}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, companyDescription: e.target.value } : prev
                           )}
-                          className="min-h-[80px]"
+                          className="min-h-[100px] resize-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                          placeholder="Describe what your company does..."
                         />
                       </CardContent>
                     </Card>
 
                     {/* Company Size */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">Company Size</CardTitle>
+                    <Card className="border-l-4 border-l-purple-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-purple-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-purple-100 rounded-lg">
+                            <Users className="w-4 h-4 text-purple-600" />
+                          </div>
+                          Company Size
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">Number of employees or company scale</p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Input
                           value={jobInviteData.companySize}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, companySize: e.target.value } : prev
                           )}
+                          className="focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          placeholder="e.g., 10-50 employees, Small business, Enterprise..."
                         />
                       </CardContent>
                     </Card>
@@ -416,120 +485,139 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
                     {renderArraySection(
                       'Company Challenges',
                       'companyChallenges',
-                      <Target className="w-4 h-4" />,
-                      'Key challenges the company is facing'
+                      <AlertTriangle className="w-4 h-4 text-orange-600" />,
+                      'Key challenges and pain points the company is facing'
                     )}
-                  </div>
-                </div>
+                  </TabsContent>
 
-                <Separator />
-
-                {/* Job Description Section */}
-                <div>
-                  <h3 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                    <Briefcase className="w-5 h-5" />
-                    Job Description
-                  </h3>
-                  
-                  <div className="space-y-4">
+                  <TabsContent value="job" className="space-y-6 mt-0">
                     {/* Job Title */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">Job Title</CardTitle>
+                    <Card className="border-l-4 border-l-indigo-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-indigo-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-indigo-100 rounded-lg">
+                            <Briefcase className="w-4 h-4 text-indigo-600" />
+                          </div>
+                          Job Title
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">Clear, specific position title</p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Input
                           value={jobInviteData.jobTitle}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, jobTitle: e.target.value } : prev
                           )}
+                          className="text-lg font-medium focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                          placeholder="e.g., Senior Marketing Manager, Operations Coordinator..."
                         />
                       </CardContent>
                     </Card>
 
                     {/* Candidate-Facing Description */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">Candidate-Facing Description</CardTitle>
-                        <p className="text-sm text-gray-600">
-                          4-5 sentences speaking directly to potential candidates
+                    <Card className="border-l-4 border-l-teal-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-teal-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-teal-100 rounded-lg">
+                            <Users className="w-4 h-4 text-teal-600" />
+                          </div>
+                          Candidate-Facing Description
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">
+                          4-5 compelling sentences that speak directly to potential candidates
                         </p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Textarea
                           value={jobInviteData.candidateFacingDescription}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, candidateFacingDescription: e.target.value } : prev
                           )}
-                          className="min-h-[120px]"
+                          className="min-h-[140px] resize-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
+                          placeholder="Write an engaging description that will attract the right candidates..."
                         />
                       </CardContent>
                     </Card>
 
                     {/* Role Scope */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-lg">Role Scope</CardTitle>
+                    <Card className="border-l-4 border-l-cyan-500 shadow-sm">
+                      <CardHeader className="bg-gradient-to-r from-cyan-50/50 to-transparent">
+                        <CardTitle className="flex items-center gap-3">
+                          <div className="p-2 bg-cyan-100 rounded-lg">
+                            <Target className="w-4 h-4 text-cyan-600" />
+                          </div>
+                          Role Scope
+                        </CardTitle>
+                        <p className="text-sm text-gray-600 ml-11">Overall scope and impact of the role</p>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         <Textarea
                           value={jobInviteData.roleScope}
                           onChange={(e) => setJobInviteData(prev => 
                             prev ? { ...prev, roleScope: e.target.value } : prev
                           )}
-                          className="min-h-[80px]"
+                          className="min-h-[100px] resize-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                          placeholder="Describe the scope and reach of this position..."
                         />
                       </CardContent>
                     </Card>
 
                     {/* Responsibilities */}
                     {renderArraySection(
-                      'Responsibilities',
+                      'Key Responsibilities',
                       'responsibilities',
-                      <Target className="w-4 h-4" />,
-                      'Core responsibilities aligned with objectives'
+                      <CheckCircle2 className="w-4 h-4 text-green-600" />,
+                      'Primary duties and responsibilities for this role'
                     )}
 
                     {/* Requirements */}
                     {renderArraySection(
                       'Requirements',
                       'requirements',
-                      <Target className="w-4 h-4" />,
-                      'Qualifications and skills needed'
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />,
+                      'Essential qualifications, skills, and experience needed'
                     )}
 
                     {/* Working Hours & Timezone */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <Card>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <Clock className="w-4 h-4" />
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <Card className="border-l-4 border-l-orange-500 shadow-sm">
+                        <CardHeader className="bg-gradient-to-r from-orange-50/50 to-transparent">
+                          <CardTitle className="flex items-center gap-3">
+                            <div className="p-2 bg-orange-100 rounded-lg">
+                              <Clock className="w-4 h-4 text-orange-600" />
+                            </div>
                             Working Hours
                           </CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="pt-4">
                           <Input
                             value={jobInviteData.workingHours}
                             onChange={(e) => setJobInviteData(prev => 
                               prev ? { ...prev, workingHours: e.target.value } : prev
                             )}
+                            className="focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                            placeholder="e.g., 9 AM - 5 PM, Flexible hours..."
                           />
                         </CardContent>
                       </Card>
 
-                      <Card>
-                        <CardHeader className="pb-3">
-                          <CardTitle className="text-lg flex items-center gap-2">
-                            <MapPin className="w-4 h-4" />
+                      <Card className="border-l-4 border-l-pink-500 shadow-sm">
+                        <CardHeader className="bg-gradient-to-r from-pink-50/50 to-transparent">
+                          <CardTitle className="flex items-center gap-3">
+                            <div className="p-2 bg-pink-100 rounded-lg">
+                              <MapPin className="w-4 h-4 text-pink-600" />
+                            </div>
                             Timezone
                           </CardTitle>
                         </CardHeader>
-                        <CardContent>
+                        <CardContent className="pt-4">
                           <Input
                             value={jobInviteData.timezone}
                             onChange={(e) => setJobInviteData(prev => 
                               prev ? { ...prev, timezone: e.target.value } : prev
                             )}
+                            className="focus:ring-2 focus:ring-pink-500 focus:border-transparent"
+                            placeholder="e.g., Australian Eastern Time, UTC+10..."
                           />
                         </CardContent>
                       </Card>
@@ -539,40 +627,80 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
                     {renderArraySection(
                       'Additional Expectations',
                       'additionalExpectations',
-                      <Target className="w-4 h-4" />,
-                      'Other expectations and requirements'
+                      <Target className="w-4 h-4 text-violet-600" />,
+                      'Additional requirements, expectations, or nice-to-haves'
                     )}
-                  </div>
-                </div>
-              </div>
-            )}
+                  </TabsContent>
+                </Tabs>
+              )}
 
-            {!jobInviteData && !isLoading && (
-              <Card>
-                <CardContent className="text-center py-8">
-                  <Briefcase className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-                  <h3 className="text-lg font-medium mb-2">No Job Invite Yet</h3>
-                  <p className="text-gray-600 mb-4">
-                    Generate an AI-powered job invite based on your workflow analysis data.
-                  </p>
-                  <Button onClick={generateJobInvite} disabled={isGenerating}>
-                    <Bot className="w-4 h-4 mr-2" />
-                    Generate Job Invite
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </ScrollArea>
+              {!jobInviteData && !isLoading && (
+                <Card className="border-2 border-dashed border-gray-300 bg-gradient-to-br from-gray-50 to-white">
+                  <CardContent className="text-center py-16">
+                    <div className="space-y-4">
+                      <div className="relative">
+                        <Bot className="w-20 h-20 mx-auto text-gray-400 mb-4" />
+                        <div className="absolute -top-2 -right-2 bg-blue-100 rounded-full p-2">
+                          <Briefcase className="w-6 h-6 text-blue-600" />
+                        </div>
+                      </div>
+                      <div>
+                        <h3 className="text-2xl font-semibold text-gray-800 mb-2">
+                          Ready to Create Your Job Invite?
+                        </h3>
+                        <p className="text-gray-600 max-w-md mx-auto mb-6">
+                          Our AI will analyze your workflow data and generate a comprehensive, 
+                          professional job invite tailored to your specific needs.
+                        </p>
+                      </div>
+                      <Button 
+                        onClick={generateJobInvite} 
+                        disabled={isGenerating}
+                        size="lg"
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-8 py-3"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                            Generating with AI...
+                          </>
+                        ) : (
+                          <>
+                            <Bot className="w-5 h-5 mr-2" />
+                            Generate Job Invite with AI
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
+        {/* Fixed Footer */}
+        <DialogFooter className="p-6 pt-4 border-t bg-gray-50 shrink-0">
+          <Button variant="outline" onClick={onClose} className="px-6">
+            Cancel
           </Button>
           {jobInviteData && (
-            <Button onClick={saveJobInvite} disabled={isSaving}>
-              {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Create Job Invite
+            <Button 
+              onClick={saveJobInvite} 
+              disabled={isSaving}
+              className="bg-green-600 hover:bg-green-700 px-6"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                  Create Job Invite
+                </>
+              )}
             </Button>
           )}
         </DialogFooter>
