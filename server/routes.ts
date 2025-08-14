@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
 import { zoomAccountService } from "./services/zoomAccountService";
-import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema, insertUploadedTranscriptSchema, uploadedTranscripts } from "@shared/schema";
+import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema, insertUploadedTranscriptSchema, uploadedTranscripts, jobInvites, insertJobInviteSchema } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import { registerGHLOAuthRoutes } from "./routes/ghlOAuth";
@@ -27,6 +27,7 @@ import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
+import { generateJobInviteWithAI } from "./services/jobInviteAI";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
@@ -1757,6 +1758,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error downloading transcript:", error);
       res.status(500).json({ error: "Failed to download transcript" });
+    }
+  });
+
+  // Job Invites API routes
+  app.get("/api/job-invites/:shareToken", async (req, res) => {
+    try {
+      const shareToken = req.params.shareToken;
+      
+      // Get existing job invite for this share token
+      const [jobInvite] = await db
+        .select()
+        .from(jobInvites)
+        .where(eq(jobInvites.shareToken, shareToken));
+      
+      if (!jobInvite) {
+        return res.status(404).json({ message: "Job invite not found" });
+      }
+      
+      res.json({ jobInvite });
+    } catch (error) {
+      console.error("Error fetching job invite:", error);
+      res.status(500).json({ error: "Failed to fetch job invite" });
+    }
+  });
+
+  app.post("/api/job-invites/:shareToken/generate", async (req, res) => {
+    try {
+      const shareToken = req.params.shareToken;
+      const { workflowData } = req.body;
+      
+      if (!workflowData) {
+        return res.status(400).json({ message: "Workflow data is required" });
+      }
+      
+      // Get meetingId from workflow data or find by shareToken
+      const meetingId = workflowData.meetingId || 1; // TODO: Get from share token lookup
+      
+      // Generate job invite with AI
+      const aiResult = await generateJobInviteWithAI(workflowData, meetingId);
+      
+      // Check if job invite already exists
+      const [existingJobInvite] = await db
+        .select()
+        .from(jobInvites)
+        .where(eq(jobInvites.shareToken, shareToken));
+      
+      let jobInvite;
+      if (existingJobInvite) {
+        // Update existing job invite
+        const [updated] = await db
+          .update(jobInvites)
+          .set({
+            ...aiResult,
+            updatedAt: new Date(),
+          })
+          .where(eq(jobInvites.shareToken, shareToken))
+          .returning();
+        jobInvite = updated;
+      } else {
+        // Create new job invite
+        const [created] = await db
+          .insert(jobInvites)
+          .values({
+            shareToken,
+            meetingId,
+            ...aiResult,
+          })
+          .returning();
+        jobInvite = created;
+      }
+      
+      res.json({ jobInvite });
+    } catch (error) {
+      console.error("Error generating job invite:", error);
+      res.status(500).json({ error: "Failed to generate job invite: " + (error instanceof Error ? error.message : "Unknown error") });
+    }
+  });
+
+  app.put("/api/job-invites/:shareToken", async (req, res) => {
+    try {
+      const shareToken = req.params.shareToken;
+      const validation = insertJobInviteSchema.partial().safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ message: "Invalid job invite data", errors: validation.error.issues });
+      }
+      
+      const updateData = validation.data;
+      
+      // Update job invite
+      const [jobInvite] = await db
+        .update(jobInvites)
+        .set({
+          ...updateData,
+          updatedAt: new Date(),
+        })
+        .where(eq(jobInvites.shareToken, shareToken))
+        .returning();
+      
+      if (!jobInvite) {
+        return res.status(404).json({ message: "Job invite not found" });
+      }
+      
+      res.json({ jobInvite });
+    } catch (error) {
+      console.error("Error updating job invite:", error);
+      res.status(500).json({ error: "Failed to update job invite" });
+    }
+  });
+
+  app.delete("/api/job-invites/:shareToken", async (req, res) => {
+    try {
+      const shareToken = req.params.shareToken;
+      
+      const [deletedJobInvite] = await db
+        .delete(jobInvites)
+        .where(eq(jobInvites.shareToken, shareToken))
+        .returning();
+      
+      if (!deletedJobInvite) {
+        return res.status(404).json({ message: "Job invite not found" });
+      }
+      
+      res.json({ message: "Job invite deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting job invite:", error);
+      res.status(500).json({ error: "Failed to delete job invite" });
     }
   });
 

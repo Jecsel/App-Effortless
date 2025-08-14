@@ -742,6 +742,75 @@ export type InsertUploadedTranscript = typeof uploadedTranscripts.$inferInsert;
 export type SelectUploadedTranscript = typeof uploadedTranscripts.$inferSelect;
 export type UploadedTranscript = SelectUploadedTranscript;
 
+// Job Invites Table
+export const jobInvites = pgTable("job_invites", {
+  id: serial("id").primaryKey(),
+  shareToken: text("share_token").notNull(), // Links to analysis workflow
+  meetingId: integer("meeting_id").notNull(),
+  
+  // Company Overview (AI-generated)
+  companySummary: text("company_summary"),
+  companyDescription: text("company_description"), 
+  companySize: text("company_size"),
+  companyChallenges: json("company_challenges").$type<string[]>(),
+  
+  // Job Description (AI-generated)
+  jobTitle: text("job_title"),
+  candidateFacingDescription: text("candidate_facing_description"),
+  responsibilities: json("responsibilities").$type<string[]>(),
+  requirements: json("requirements").$type<string[]>(),
+  roleScope: text("role_scope"),
+  workingHours: text("working_hours"),
+  timezone: text("timezone"),
+  additionalExpectations: json("additional_expectations").$type<string[]>(),
+  
+  // User customizations
+  customizations: json("customizations").$type<{
+    companyOverview?: {
+      addedItems?: string[];
+      updatedItems?: { originalIndex: number; newText: string }[];
+      deletedItems?: number[];
+    };
+    jobDescription?: {
+      addedItems?: string[];
+      updatedItems?: { originalIndex: number; newText: string }[];
+      deletedItems?: number[];
+    };
+  }>(),
+  
+  // AI Analysis metadata
+  aiConfidenceScore: real("ai_confidence_score"),
+  generatedAt: timestamp("generated_at").defaultNow(),
+  
+  status: text("status").default("draft"), // draft, published, archived
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertJobInviteSchema = createInsertSchema(jobInvites).pick({
+  shareToken: true,
+  meetingId: true,
+  companySummary: true,
+  companyDescription: true,
+  companySize: true,
+  companyChallenges: true,
+  jobTitle: true,
+  candidateFacingDescription: true,
+  responsibilities: true,
+  requirements: true,
+  roleScope: true,
+  workingHours: true,
+  timezone: true,
+  additionalExpectations: true,
+  customizations: true,
+  aiConfidenceScore: true,
+  status: true,
+});
+
+export type InsertJobInvite = typeof jobInvites.$inferInsert;
+export type SelectJobInvite = typeof jobInvites.$inferSelect;
+export type JobInvite = SelectJobInvite;
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   zoomCredentials: many(zoomCredentials),
@@ -798,6 +867,17 @@ export const uploadedTranscriptsRelations = relations(uploadedTranscripts, ({ on
   linkedSalesAnalysis: one(salesAnalyses, {
     fields: [uploadedTranscripts.linkedSalesAnalysisId],
     references: [salesAnalyses.id],
+  }),
+}));
+
+export const jobInvitesRelations = relations(jobInvites, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [jobInvites.meetingId],
+    references: [meetings.id],
+  }),
+  shareLink: one(analysisShareLinks, {
+    fields: [jobInvites.shareToken],
+    references: [analysisShareLinks.shareToken],
   }),
 }));
 
