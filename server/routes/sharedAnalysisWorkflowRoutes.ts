@@ -34,6 +34,174 @@ import {
 
 const router = Router();
 
+// Dedicated endpoints for Step 4 approval management
+router.post('/:token/step/4/approve/:index', async (req, res) => {
+  try {
+    const { token, index } = req.params;
+    const objectiveIndex = parseInt(index);
+    
+    SharedAnalysisLogger.info('Approving objective', { token, index: objectiveIndex });
+    
+    // Get current submission
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (!submission.length) {
+      return res.status(404).json({ success: false, message: 'Submission not found' });
+    }
+    
+    const currentApprovals = submission[0].objectiveApprovals || [];
+    const coreObjectives = submission[0].coreObjectives || [];
+    
+    // Ensure approvals array matches objectives length
+    while (currentApprovals.length < coreObjectives.length) {
+      currentApprovals.push(false);
+    }
+    
+    // Update the specific index
+    if (objectiveIndex >= 0 && objectiveIndex < coreObjectives.length) {
+      currentApprovals[objectiveIndex] = true;
+      
+      // Save to database
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          objectiveApprovals: currentApprovals,
+          lastModifiedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+      
+      SharedAnalysisLogger.info('Objective approved successfully', { 
+        token, 
+        index: objectiveIndex,
+        totalApproved: currentApprovals.filter(a => a).length 
+      });
+      
+      return res.json({ 
+        success: true, 
+        approvals: currentApprovals,
+        message: 'Objective approved' 
+      });
+    } else {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Invalid objective index' 
+      });
+    }
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to approve objective', error, req.params);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Failed to approve objective' 
+    });
+  }
+});
+
+router.post('/:token/step/4/unapprove/:index', async (req, res) => {
+  try {
+    const { token, index } = req.params;
+    const objectiveIndex = parseInt(index);
+    
+    SharedAnalysisLogger.info('Unapproving objective', { token, index: objectiveIndex });
+    
+    // Get current submission
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (!submission.length) {
+      return res.status(404).json({ success: false, message: 'Submission not found' });
+    }
+    
+    const currentApprovals = submission[0].objectiveApprovals || [];
+    const coreObjectives = submission[0].coreObjectives || [];
+    
+    // Ensure approvals array matches objectives length
+    while (currentApprovals.length < coreObjectives.length) {
+      currentApprovals.push(false);
+    }
+    
+    // Update the specific index
+    if (objectiveIndex >= 0 && objectiveIndex < coreObjectives.length) {
+      currentApprovals[objectiveIndex] = false;
+      
+      // Save to database
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          objectiveApprovals: currentApprovals,
+          lastModifiedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+      
+      SharedAnalysisLogger.info('Objective unapproved successfully', { 
+        token, 
+        index: objectiveIndex,
+        totalApproved: currentApprovals.filter(a => a).length 
+      });
+      
+      return res.json({ 
+        success: true, 
+        approvals: currentApprovals,
+        message: 'Objective set to pending' 
+      });
+    } else {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Invalid objective index' 
+      });
+    }
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to unapprove objective', error, req.params);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Failed to unapprove objective' 
+    });
+  }
+});
+
+router.get('/:token/step/4/approval-status', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (!submission.length) {
+      return res.status(404).json({ success: false, message: 'Submission not found' });
+    }
+    
+    const approvals = submission[0].objectiveApprovals || [];
+    const objectives = submission[0].coreObjectives || [];
+    
+    // Ensure approvals array matches objectives length
+    while (approvals.length < objectives.length) {
+      approvals.push(false);
+    }
+    
+    return res.json({ 
+      success: true, 
+      approvals,
+      totalObjectives: objectives.length,
+      totalApproved: approvals.filter(a => a).length
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get approval status', error, req.params);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Failed to get approval status' 
+    });
+  }
+});
+
 // Initialize workflow for a shared analysis token
 router.post('/:token/initialize', async (req, res) => {
   try {

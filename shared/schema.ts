@@ -190,6 +190,8 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       successMetrics: string[];
     };
   })[]>(),
+  // Separate approval tracking for objectives - keeps approval status independent from text
+  objectiveApprovals: json("objective_approvals").$type<boolean[]>().default([]),
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
     description: string;

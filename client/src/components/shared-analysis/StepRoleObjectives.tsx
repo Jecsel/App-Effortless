@@ -172,9 +172,22 @@ export function StepRoleObjectives({
           });
           
           if (objectivesSource?.length > 0) {
+            // Fetch approval status separately
+            let approvals: boolean[] = [];
+            try {
+              const approvalResponse = await fetch(`/api/shared-workflow/${shareToken}/step/4/approval-status`);
+              if (approvalResponse.ok) {
+                const approvalData = await approvalResponse.json();
+                approvals = approvalData.approvals || [];
+                console.log('✅ Fetched approval status:', approvals);
+              }
+            } catch (err) {
+              console.warn('Failed to fetch approval status:', err);
+            }
+            
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               const text = typeof obj === 'string' ? obj : obj.objective || obj;
-              const isApproved = typeof obj === 'object' ? (obj.isApproved || false) : false;
+              const isApproved = approvals[index] || false;
               console.log(`📝 Loading objective ${index}:`, { text: text.substring(0, 50), isApproved });
               return {
                 id: index,
@@ -339,17 +352,10 @@ export function StepRoleObjectives({
       return;
     }
     
-    const coreObjectivesData = objectives.map(obj => ({
-      objective: obj.text,
-      isApproved: obj.isApproved || false,
-      metric: obj.fullObjective?.metric || '',
-      timebound: obj.fullObjective?.timebound || '',
-      dependencies: obj.fullObjective?.dependencies || [],
-      priority: obj.fullObjective?.priority || 'medium',
-      category: obj.fullObjective?.category || 'operational'
-    }));
+    // Only save objective text/content, not approval status (tracked separately)
+    const coreObjectivesData = objectives.map(obj => obj.text);
     
-    console.log('💾 Auto-saving objectives with approval status:', coreObjectivesData.map(o => ({ objective: o.objective.substring(0, 50), isApproved: o.isApproved })));
+    console.log('💾 Auto-saving objective text (approval status tracked separately):', coreObjectivesData.map(o => o.substring(0, 50)));
     
     const formData = {
       coreObjectives: coreObjectivesData,
@@ -489,19 +495,52 @@ export function StepRoleObjectives({
     setEditingMetrics(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Handle approval toggle
-  const handleApprovalToggle = (id: number) => {
+  // Handle approval toggle using dedicated endpoints
+  const handleApprovalToggle = async (id: number) => {
     console.log(`🔄 Toggling approval for objective ${id}`);
-    setObjectives(prev => {
-      const updated = prev.map(obj => 
+    
+    const objective = objectives.find(obj => obj.id === id);
+    if (!objective) return;
+    
+    const isCurrentlyApproved = objective.isApproved;
+    const endpoint = isCurrentlyApproved ? 'unapprove' : 'approve';
+    
+    // Optimistically update UI
+    setObjectives(prev => prev.map(obj => 
+      obj.id === id
+        ? { ...obj, isApproved: !obj.isApproved }
+        : obj
+    ));
+    
+    try {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/${endpoint}/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Failed to ${endpoint} objective`);
+      }
+      
+      const result = await response.json();
+      console.log(`✅ Successfully ${isCurrentlyApproved ? 'unapproved' : 'approved'} objective ${id}`);
+      
+      // Update with server response to ensure consistency
+      if (result.approvals) {
+        setObjectives(prev => prev.map((obj, idx) => ({
+          ...obj,
+          isApproved: result.approvals[idx] || false
+        })));
+      }
+    } catch (error) {
+      console.error(`❌ Failed to ${endpoint} objective:`, error);
+      // Revert optimistic update on error
+      setObjectives(prev => prev.map(obj => 
         obj.id === id
-          ? { ...obj, isApproved: !obj.isApproved }
+          ? { ...obj, isApproved: isCurrentlyApproved }
           : obj
-      );
-      console.log('📝 Updated objectives with approval status:', updated.map(o => ({ id: o.id, isApproved: o.isApproved })));
-      console.log('🔥 This should trigger autosave useEffect...');
-      return updated;
-    });
+      ));
+    }
   };
 
   // Handle proceed to next step

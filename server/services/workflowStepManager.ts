@@ -322,37 +322,15 @@ export class WorkflowStepManager {
           mergedChallengesCount: mergedChallenges.length
         });
       } else if (stepNumber === 4) {
-        // Debug what's being saved for step 4
-        SharedAnalysisLogger.info('Step 4 autosave debug - saving to database', {
+        // Step 4: Keep objectives as simple strings/objects
+        // Approval status is tracked separately in objectiveApprovals column
+        SharedAnalysisLogger.info('Step 4 autosave - saving objectives', {
           token: shareToken,
-          coreObjectivesCount: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 0,
-          coreObjectivesData: Array.isArray(stepData.coreObjectives) ? 
-            stepData.coreObjectives.map((obj: any, i: number) => ({
-              index: i,
-              type: typeof obj,
-              hasApprovalStatus: typeof obj === 'object' && 'isApproved' in obj,
-              isApproved: typeof obj === 'object' ? obj.isApproved : undefined,
-              objectiveText: typeof obj === 'object' ? obj.objective?.substring(0, 50) + '...' : obj?.substring(0, 50) + '...'
-            })) : 'not array'
+          coreObjectivesCount: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 0
         });
 
-        // Ensure we preserve the full object structure with approval status
-        const objectivesWithStatus = Array.isArray(stepData.coreObjectives) 
-          ? stepData.coreObjectives.map((obj: any) => {
-              // If it's already an object with approval status, keep it
-              if (typeof obj === 'object' && obj.objective) {
-                return obj;
-              }
-              // If it's a string, convert to object format
-              return {
-                objective: typeof obj === 'string' ? obj : obj,
-                isApproved: false
-              };
-            })
-          : [];
-
         Object.assign(updateData, {
-          coreObjectives: objectivesWithStatus,
+          coreObjectives: stepData.coreObjectives,
         });
       } else if (stepNumber === 5) {
         Object.assign(updateData, {
