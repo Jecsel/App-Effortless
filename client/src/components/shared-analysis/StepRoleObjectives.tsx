@@ -315,13 +315,20 @@ export function StepRoleObjectives({
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
+  // Track if this is the first render to prevent autosave on mount
+  const isFirstRender = useRef(true);
+  
   // Auto-save changes
   useEffect(() => {
-    if (objectives.length === 0) return; // Don't save empty objectives on initial load
+    // Skip autosave only on the very first render
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      console.log('⏭️ Skipping autosave on mount');
+      return;
+    }
     
-    // Skip autosave on initial load to prevent overwriting existing data
-    if (!hasAttemptedFetchRef.current) {
-      console.log('⏭️ Skipping autosave on initial load');
+    if (objectives.length === 0) {
+      console.log('⏭️ Skipping autosave - no objectives');
       return;
     }
     
@@ -351,7 +358,7 @@ export function StepRoleObjectives({
     } else {
       console.error('❌ Validation failed:', validData.error);
     }
-  }, [objectives, onDataChange, initialData]);
+  }, [objectives, onDataChange]);
 
   // State management functions
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
