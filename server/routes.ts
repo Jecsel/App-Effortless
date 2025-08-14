@@ -161,6 +161,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ message: "Force logout successful, all sessions cleared" });
   });
 
+  // Auth status endpoint
+  app.get("/api/auth/status", (req: any, res) => {
+    if (req.isAuthenticated()) {
+      res.json({ 
+        authenticated: true,
+        user: { id: req.user.id, username: req.user.username, role: req.user.role } 
+      });
+    } else {
+      res.json({ authenticated: false, user: null });
+    }
+  });
+
   app.get("/api/auth/me", (req: any, res) => {
     if (req.isAuthenticated()) {
       res.json({ user: { id: req.user.id, username: req.user.username, role: req.user.role } });
