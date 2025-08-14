@@ -860,6 +860,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Split dashboard endpoints for better performance
+  
+  // Dashboard stats endpoint (loads first)
+  app.get("/api/dashboard/:userId/stats", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      
+      const user = await storage.getUser(userId);
+      const meetings = await storage.getMeetings(userId, user?.role);
+      const analyses = await storage.getAnalysesByUserId(userId);
+      
+      // Quick stats calculation
+      const stats = {
+        totalCalls: meetings.length,
+        avgTalkRatio: analyses.length > 0 
+          ? Math.round(analyses.reduce((sum, a) => sum + a.talkTimeRatio, 0) / analyses.length)
+          : 0,
+        avgSentiment: analyses.length > 0
+          ? Math.round(analyses.reduce((sum, a) => sum + a.sentimentScore, 0) / analyses.length * 10) / 10
+          : 5.0,
+        avgDuration: meetings.length > 0
+          ? Math.round(meetings.reduce((sum, m) => sum + m.duration, 0) / meetings.length / 60)
+          : 0,
+      };
+
+      res.json(stats);
+    } catch (error) {
+      console.error('Dashboard stats error:', error);
+      res.status(500).json({ message: "Failed to get dashboard stats" });
+    }
+  });
+
+  // Recent meetings endpoint 
+  app.get("/api/dashboard/:userId/meetings", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 10;
+      
+      const user = await storage.getUser(userId);
+      const meetings = await storage.getMeetings(userId, user?.role);
+      
+      res.json(meetings.slice(0, limit));
+    } catch (error) {
+      console.error('Dashboard meetings error:', error);
+      res.status(500).json({ message: "Failed to get recent meetings" });
+    }
+  });
+
+  // Analytics endpoint
+  app.get("/api/dashboard/:userId/analytics", async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const limit = parseInt(req.query.limit as string) || 5;
+      
+      const analyses = await storage.getAnalysesByUserId(userId);
+      
+      res.json(analyses.slice(0, limit));
+    } catch (error) {
+      console.error('Dashboard analytics error:', error);
+      res.status(500).json({ message: "Failed to get analytics data" });
+    }
+  });
+
+  // Legacy dashboard endpoint (kept for backwards compatibility)
   app.get("/api/dashboard/:userId", async (req, res) => {
     try {
       const userId = parseInt(req.params.userId);

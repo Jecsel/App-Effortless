@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Never refetch this query automatically
     refetchInterval: false,
     refetchIntervalInBackground: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
   });
 
   // Keep local state in sync with query data

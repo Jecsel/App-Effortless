@@ -1,34 +1,10 @@
 import { Switch, Route } from "wouter";
+import { lazy, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import NotFound from "@/pages/not-found";
-import Dashboard from "@/pages/dashboard";
-import Meetings from "@/pages/meetings";
-import Analytics from "@/pages/analytics";
-import Setup from "@/pages/setup";
-import { AccountPage } from "@/pages/account";
-import LoginPage from "@/pages/login";
-import UnauthorizedPage from "@/pages/unauthorized";
-import Customers from "@/pages/customers";
-import AutoMatchPage from "@/pages/auto-match";
-import OpportunityMapping from "@/pages/opportunity-mapping";
-import SharedAnalysisPage from "@/pages/shared-analysis";
-import SyncManagement from "@/pages/sync-management";
-import SyncTimeline from "@/pages/sync-timeline";
-import SmartFormDemo from "@/pages/smart-form-demo";
-import PhaseTwoDemoPage from "@/pages/phase-two-demo";
-import PhaseThreeDemoPage from "@/pages/phase-three-demo";
-import { TradieVATestHub } from "@/pages/tradieva-test-hub";
-import FieldVersionDemo from "@/pages/FieldVersionDemo";
-import OAuthTest from "@/pages/oauth-test";
-import { DebugPage } from "@/pages/DebugPage";
-import CacheManagement from "@/pages/cache-management";
-import MeetingDebugPage from "@/pages/meeting-debug";
-import EmailManagement from "@/pages/email-management";
-import TranscriptManager from "@/pages/transcript-manager";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -36,6 +12,33 @@ import LoadingOverlay from "@/components/loading-overlay";
 import { SessionErrorHandler } from "@/components/session-error-handler";
 import { canAccessRoute } from "@/config/navigation";
 import { useLocation } from "wouter";
+
+// Lazy load all pages for better performance
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Meetings = lazy(() => import("@/pages/meetings"));
+const Analytics = lazy(() => import("@/pages/analytics"));
+const Setup = lazy(() => import("@/pages/setup"));
+const AccountPage = lazy(() => import("@/pages/account").then(module => ({ default: module.AccountPage })));
+const LoginPage = lazy(() => import("@/pages/login"));
+const UnauthorizedPage = lazy(() => import("@/pages/unauthorized"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+const Customers = lazy(() => import("@/pages/customers"));
+const AutoMatchPage = lazy(() => import("@/pages/auto-match"));
+const OpportunityMapping = lazy(() => import("@/pages/opportunity-mapping"));
+const SharedAnalysisPage = lazy(() => import("@/pages/shared-analysis"));
+const SyncManagement = lazy(() => import("@/pages/sync-management"));
+const SyncTimeline = lazy(() => import("@/pages/sync-timeline"));
+const SmartFormDemo = lazy(() => import("@/pages/smart-form-demo"));
+const PhaseTwoDemoPage = lazy(() => import("@/pages/phase-two-demo"));
+const PhaseThreeDemoPage = lazy(() => import("@/pages/phase-three-demo"));
+const TradieVATestHub = lazy(() => import("@/pages/tradieva-test-hub").then(module => ({ default: module.TradieVATestHub })));
+const FieldVersionDemo = lazy(() => import("@/pages/FieldVersionDemo"));
+const OAuthTest = lazy(() => import("@/pages/oauth-test"));
+const DebugPage = lazy(() => import("@/pages/DebugPage").then(module => ({ default: module.DebugPage })));
+const CacheManagement = lazy(() => import("@/pages/cache-management"));
+const MeetingDebugPage = lazy(() => import("@/pages/meeting-debug"));
+const EmailManagement = lazy(() => import("@/pages/email-management"));
+const TranscriptManager = lazy(() => import("@/pages/transcript-manager"));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -110,7 +113,9 @@ function AppContent() {
     <div className="min-h-screen bg-surface">
       {user && <Header />}
       <main className={`max-w-[1800px] mx-auto px-2 sm:px-4 lg:px-6 ${user ? 'py-8' : ''} ${isMobile && user ? 'pb-20' : ''}`}>
-        <ProtectedRouter />
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          <ProtectedRouter />
+        </Suspense>
       </main>
       {user && isMobile && <MobileNav />}
     </div>
