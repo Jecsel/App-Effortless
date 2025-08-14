@@ -1785,18 +1785,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/job-invites/:shareToken/generate", async (req, res) => {
     try {
+      console.log('🎯 Job invite generation endpoint hit');
       const shareToken = req.params.shareToken;
       const { workflowData } = req.body;
       
+      console.log('📋 Received data:', {
+        shareToken,
+        hasWorkflowData: !!workflowData,
+        workflowDataKeys: Object.keys(workflowData || {}),
+        userId: req.user?.id
+      });
+      
       if (!workflowData) {
+        console.log('❌ No workflow data provided');
         return res.status(400).json({ message: "Workflow data is required" });
       }
       
       // Get meetingId from workflow data or find by shareToken
       const meetingId = workflowData.meetingId || 1; // TODO: Get from share token lookup
+      console.log('🔍 Using meetingId:', meetingId);
       
       // Generate job invite with AI
+      console.log('🤖 Starting AI generation...');
       const aiResult = await generateJobInviteWithAI(workflowData, meetingId);
+      console.log('✅ AI generation completed:', {
+        hasResult: !!aiResult,
+        confidenceScore: aiResult.aiConfidenceScore,
+        jobTitle: aiResult.jobTitle
+      });
       
       // Check if job invite already exists
       const [existingJobInvite] = await db
@@ -1806,6 +1822,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let jobInvite;
       if (existingJobInvite) {
+        console.log('📝 Updating existing job invite');
         // Update existing job invite
         const [updated] = await db
           .update(jobInvites)
@@ -1817,6 +1834,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .returning();
         jobInvite = updated;
       } else {
+        console.log('🆕 Creating new job invite');
         // Create new job invite
         const [created] = await db
           .insert(jobInvites)
@@ -1829,9 +1847,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         jobInvite = created;
       }
       
+      console.log('🎉 Job invite generation successful');
       res.json({ jobInvite });
     } catch (error) {
-      console.error("Error generating job invite:", error);
+      console.error("❌ Error generating job invite:", error);
+      console.error("❌ Error stack:", error instanceof Error ? error.stack : 'No stack trace');
       res.status(500).json({ error: "Failed to generate job invite: " + (error instanceof Error ? error.message : "Unknown error") });
     }
   });

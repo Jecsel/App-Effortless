@@ -105,20 +105,33 @@ export function JobInviteModal({ isOpen, onClose, shareToken, workflowData }: Jo
   const generateJobInvite = async () => {
     try {
       setIsGenerating(true);
+      console.log('🚀 Starting job invite generation');
+      console.log('📋 shareToken:', shareToken);
+      console.log('📋 workflowData keys:', Object.keys(workflowData || {}));
+      console.log('📋 workflowData:', workflowData);
+      
       const response = await apiRequest(`/api/job-invites/${shareToken}/generate`, {
         method: 'POST',
         data: { workflowData },
       });
       
+      console.log('✅ Job invite generation successful:', response);
       setJobInviteData(response.jobInvite);
       toast({
         title: 'Job Invite Generated',
         description: 'AI has successfully created your job invite based on the workflow analysis.',
       });
     } catch (error) {
+      console.error('❌ Job invite generation failed:', error);
+      console.error('❌ Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        response: (error as any)?.response?.data || 'No response data'
+      });
+      
       toast({
         title: 'Generation Failed',
-        description: 'Failed to generate job invite. Please try again.',
+        description: `Failed to generate job invite: ${error instanceof Error ? error.message : 'Unknown error'}`,
         variant: 'destructive',
       });
     } finally {
