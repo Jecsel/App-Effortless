@@ -322,13 +322,6 @@ export class WorkflowStepManager {
           mergedChallengesCount: mergedChallenges.length
         });
       } else if (stepNumber === 4) {
-        // Step 4: Keep objectives as simple strings/objects
-        // Approval status is tracked separately in objectiveApprovals column
-        SharedAnalysisLogger.info('Step 4 autosave - saving objectives', {
-          token: shareToken,
-          coreObjectivesCount: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 0
-        });
-
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
         });

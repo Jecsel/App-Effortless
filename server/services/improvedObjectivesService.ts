@@ -317,14 +317,12 @@ ${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
 ${transcript.substring(0, 2000)}...
 
 ## What I Need You to Do
-Create 5 solid Key Priorities that actually matter. Each one should have 4-6 specific things the VA will do, and 3-4 ways we'll measure success with real deadlines.
+Create 2-3 solid Key Priorities that actually matter. Each one should have 4-6 specific things the VA will do, and 3-4 ways we'll measure success with real deadlines.
 
-### Five Main Areas to Focus On:
-1. **Communications & Customer Service**: Handling client questions, keeping people updated, qualifying leads, generating quotes, building relationships
-2. **Operations & Project Administration**: Scheduling jobs, coordinating everything, keeping records, handling compliance, managing suppliers
-3. **Administrative Task Automation**: Streamlining repetitive tasks, data entry, system integration, process automation
-4. **Documentation & Process Systematization**: Writing procedures, creating SOPs, documenting workflows, knowledge management
-5. **Quality Assurance & Performance Monitoring**: Tracking KPIs, ensuring standards, continuous improvement, accountability systems
+### Three Main Areas to Focus On:
+1. **Talking to Customers & Service**: Handling client questions, keeping people updated, qualifying leads, generating quotes, building relationships
+2. **Running Operations & Projects**: Scheduling jobs, coordinating everything, keeping records, handling compliance, managing suppliers
+3. **Getting Systems in Place**: Writing procedures, making processes better, implementing systems, tracking performance
 
 ### Real Examples of What They'll Actually Do:
 - "Schedule jobs ahead of time including coordinating trades and material deliveries, organize all the paperwork and records for each project, manage supplier relationships and match purchase orders, keep track of timelines for the current 2 renovations and 2-4 shed projects"
@@ -445,11 +443,10 @@ Focus on practical, high-impact priorities that directly address the business ne
       priorityStructure: obj.priorityStructure // Preserve priorityStructure if it exists
     }));
 
-    // Only use AI objectives and sales objectives with detailed format
-    // Skip basic challenge objectives to ensure consistent formatting
+    // Combine all objectives
     const allObjectives = [
       ...enhancedSalesObjectives,
-      // ...challengeObjectives,  // Temporarily removed to ensure consistent detailed format
+      ...challengeObjectives,
       ...aiObjectives
     ];
 

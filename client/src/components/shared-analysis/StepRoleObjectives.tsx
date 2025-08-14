@@ -64,7 +64,7 @@ export function StepRoleObjectives({
   
   // Global coordination key for cross-tab coordination
   const coordinationKey = `step4-fetch-${shareToken}`;
-  const RATE_LIMIT_MS = 2000; // Reduced to 2 seconds for better navigation experience
+  const RATE_LIMIT_MS = 5000; // Minimum 5 seconds between API calls
 
   // Cleanup effect
   useEffect(() => {
@@ -76,27 +76,6 @@ export function StepRoleObjectives({
       }
     };
   }, []);
-
-  // Load cached data immediately on mount for better navigation experience
-  useEffect(() => {
-    if (!shareToken) return;
-    
-    try {
-      const cached = localStorage.getItem(`step4-cache-${shareToken}`);
-      if (cached) {
-        const cacheData = JSON.parse(cached);
-        if (cacheData.objectives && cacheData.objectives.length > 0 && cacheData.shareToken === shareToken) {
-          console.log('📋 Loading cached objectives for navigation');
-          setObjectives(cacheData.objectives);
-          if (cacheData.objectives.length > 0 && selectedObjectiveId === null) {
-            setSelectedObjectiveId(cacheData.objectives[0].id);
-          }
-        }
-      }
-    } catch (error) {
-      console.warn('Failed to load cached objectives:', error);
-    }
-  }, [shareToken, selectedObjectiveId]);
 
   // Cross-tab coordination helper functions
   const getLastFetchTime = () => {
@@ -130,15 +109,13 @@ export function StepRoleObjectives({
       const lastFetchTime = getLastFetchTime();
       const timeSinceLastFetch = now - lastFetchTime;
       
-      // Allow immediate fetch if no objectives are currently loaded (navigation case)
-      const hasObjectives = objectives.length > 0;
-      
-      if (!hasObjectives) {
-        console.log('🔄 No objectives loaded - bypassing rate limit for navigation');
-      } else if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTime > lastFetchTimeRef.current) {
+      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTime > lastFetchTimeRef.current) {
         console.log(`⏱️ Rate limited: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining, skipping fetch`);
         return;
-      } else if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTimeRef.current === lastFetchTime) {
+      }
+      
+      // Check if we've personally fetched too recently
+      if (timeSinceLastFetch < RATE_LIMIT_MS && lastFetchTimeRef.current === lastFetchTime) {
         console.log(`⏱️ Personal rate limit: ${RATE_LIMIT_MS - timeSinceLastFetch}ms remaining`);
         return;
       }
@@ -160,40 +137,16 @@ export function StepRoleObjectives({
           const data = await response.json();
           console.log('📥 API response for step 4:', data);
           
-          // Check for saved objectives first (includes approval status), then fall back to enhanced objectives
-          const savedObjectives = data.coreObjectives || [];
-          const enhancedObjectives = data.metadata?.enhancedObjectives || [];
-          const objectivesSource = savedObjectives.length > 0 ? savedObjectives : enhancedObjectives;
-          
-          console.log('📊 Objectives sources:', { 
-            savedObjectivesCount: savedObjectives.length, 
-            enhancedObjectivesCount: enhancedObjectives.length,
-            usingSource: savedObjectives.length > 0 ? 'saved' : 'enhanced'
-          });
+          const objectivesSource = data.metadata?.enhancedObjectives || data.stepData?.coreObjectives;
           
           if (objectivesSource?.length > 0) {
-            // Fetch approval status separately
-            let approvals: boolean[] = [];
-            try {
-              const approvalResponse = await fetch(`/api/shared-workflow/${shareToken}/step/4/approval-status`);
-              if (approvalResponse.ok) {
-                const approvalData = await approvalResponse.json();
-                approvals = approvalData.approvals || [];
-                console.log('✅ Fetched approval status:', approvals);
-              }
-            } catch (err) {
-              console.warn('Failed to fetch approval status:', err);
-            }
-            
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               const text = typeof obj === 'string' ? obj : obj.objective || obj;
-              const isApproved = approvals[index] || false;
-              console.log(`📝 Loading objective ${index}:`, { text: text.substring(0, 50), isApproved });
               return {
                 id: index,
                 text,
                 originalText: text,
-                isApproved,
+                isApproved: false,
                 isEditing: false,
                 hasChanges: false,
                 fullObjective: typeof obj === 'object' ? obj : null,
@@ -307,12 +260,11 @@ export function StepRoleObjectives({
       console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
         const text = typeof obj === 'string' ? obj : obj.objective;
-        const isApproved = typeof obj === 'object' ? (obj.isApproved || false) : false;
         return {
           id: index,
           text,
           originalText: text,
-          isApproved,
+          isApproved: false,
           isEditing: false,
           hasChanges: false,
           fullObjective: typeof obj === 'object' ? obj : null,
@@ -328,35 +280,11 @@ export function StepRoleObjectives({
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
-  // Track if autosave should be enabled (after initial load)
-  const [autosaveEnabled, setAutosaveEnabled] = useState(false);
-  
-  // Enable autosave after initial objectives are loaded
+  // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {
-    if (objectives.length > 0 && !autosaveEnabled) {
-      console.log('✅ Enabling autosave - objectives loaded');
-      setAutosaveEnabled(true);
-    }
-  }, [objectives.length, autosaveEnabled]);
-  
-  // Auto-save changes
-  useEffect(() => {
-    // Skip autosave if not enabled yet
-    if (!autosaveEnabled) {
-      console.log('⏭️ Skipping autosave - not enabled yet');
-      return;
-    }
+    if (objectives.length === 0) return; // Don't save empty objectives on initial load
     
-    if (objectives.length === 0) {
-      console.log('⏭️ Skipping autosave - no objectives');
-      return;
-    }
-    
-    // Only save objective text/content, not approval status (tracked separately)
     const coreObjectivesData = objectives.map(obj => obj.text);
-    
-    console.log('💾 Auto-saving objective text (approval status tracked separately):', coreObjectivesData.map(o => o.substring(0, 50)));
-    
     const formData = {
       coreObjectives: coreObjectivesData,
       keyTasks: initialData?.keyTasks || [], // Keep existing key tasks unchanged
@@ -366,12 +294,9 @@ export function StepRoleObjectives({
     
     const validData = roleObjectivesSchema.partial().safeParse(formData);
     if (validData.success) {
-      console.log('✅ Validation passed, calling onDataChange with:', JSON.stringify(validData.data, null, 2));
       onDataChange(validData.data);
-    } else {
-      console.error('❌ Validation failed:', validData.error);
     }
-  }, [objectives, onDataChange, autosaveEnabled]);
+  }, [objectives, onDataChange]);
 
   // State management functions
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
@@ -495,52 +420,15 @@ export function StepRoleObjectives({
     setEditingMetrics(prev => prev.filter((_, i) => i !== index));
   };
 
-  // Handle approval toggle using dedicated endpoints
-  const handleApprovalToggle = async (id: number) => {
-    console.log(`🔄 Toggling approval for objective ${id}`);
-    
-    const objective = objectives.find(obj => obj.id === id);
-    if (!objective) return;
-    
-    const isCurrentlyApproved = objective.isApproved;
-    const endpoint = isCurrentlyApproved ? 'unapprove' : 'approve';
-    
-    // Optimistically update UI
-    setObjectives(prev => prev.map(obj => 
-      obj.id === id
-        ? { ...obj, isApproved: !obj.isApproved }
-        : obj
-    ));
-    
-    try {
-      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/${endpoint}/${id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to ${endpoint} objective`);
-      }
-      
-      const result = await response.json();
-      console.log(`✅ Successfully ${isCurrentlyApproved ? 'unapproved' : 'approved'} objective ${id}`);
-      
-      // Update with server response to ensure consistency
-      if (result.approvals) {
-        setObjectives(prev => prev.map((obj, idx) => ({
-          ...obj,
-          isApproved: result.approvals[idx] || false
-        })));
-      }
-    } catch (error) {
-      console.error(`❌ Failed to ${endpoint} objective:`, error);
-      // Revert optimistic update on error
-      setObjectives(prev => prev.map(obj => 
+  // Handle approval toggle
+  const handleApprovalToggle = (id: number) => {
+    setObjectives(prev => 
+      prev.map(obj => 
         obj.id === id
-          ? { ...obj, isApproved: isCurrentlyApproved }
+          ? { ...obj, isApproved: !obj.isApproved }
           : obj
-      ));
-    }
+      )
+    );
   };
 
   // Handle proceed to next step

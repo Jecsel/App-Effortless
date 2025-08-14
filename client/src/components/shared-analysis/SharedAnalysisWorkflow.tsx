@@ -230,17 +230,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[4] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep4Analysis) {
-      setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
-      // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
-      setTimeout(async () => {
-        setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
-        try {
-          await analyzeStep(4);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
-        } catch (error) {
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-        }
-      }, 1500);
+      // TEMPORARILY DISABLED - Step 4 analysis auto-trigger
+      // setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+      // // Auto-trigger Step 4 analysis when user lands on the step after Step 3 completion
+      // setTimeout(async () => {
+      //   setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+      //   try {
+      //     await analyzeStep(4);
+      //     setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+      //   } catch (error) {
+      //     setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+      //   }
+      // }, 1500);
     }
   }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
@@ -265,12 +266,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
-    console.log(`🔥 handleStepDataChange called for step ${stepNumber}:`, {
-      hasCoreObjectives: !!data.coreObjectives,
-      coreObjectivesCount: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0,
-      coreObjectivesWithApproval: Array.isArray(data.coreObjectives) ? 
-        data.coreObjectives.filter((obj: any) => typeof obj === 'object' && obj.isApproved === true).length : 0
-    });
     setCurrentStepData(data);
     updateStepData(stepNumber, data);
   }, [updateStepData]);

@@ -108,18 +108,6 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Autosave step data
   const autosaveMutation = useMutation({
     mutationFn: async ({ stepNumber, data }: { stepNumber: number; data: any }) => {
-      console.log(`🚀 autosaveMutation sending to server for step ${stepNumber}:`, {
-        dataKeys: Object.keys(data),
-        hasCoreObjectives: !!data.coreObjectives,
-        coreObjectivesCount: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0,
-        coreObjectivesData: Array.isArray(data.coreObjectives) ? 
-          data.coreObjectives.map((obj: any, i: number) => ({
-            index: i,
-            type: typeof obj,
-            hasApprovalStatus: typeof obj === 'object' && 'isApproved' in obj,
-            isApproved: typeof obj === 'object' ? obj.isApproved : undefined
-          })) : 'not array'
-      });
       return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}`, {
         method: 'PATCH',
         data: data
