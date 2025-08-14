@@ -444,6 +444,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               }
 
               setAllData(stepData);
+              setAllWorkflowData(stepData); // Set workflow data for modal
               setLoading(false);
             };
 
@@ -460,13 +461,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               </div>
             );
           }
-
-          // Set the workflow data for the modal when Step 6 loads
-          useEffect(() => {
-            if (allData) {
-              setAllWorkflowData(allData);
-            }
-          }, [allData]);
 
           return (
             <StepFinalReview
