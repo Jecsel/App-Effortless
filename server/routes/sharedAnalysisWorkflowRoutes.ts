@@ -447,7 +447,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           busyImpact: (submission[0].busyImpactData as any) || undefined,
         },
         roleObjectives: {
-          coreObjectives: (submission[0].coreObjectivesData as any) || undefined,
+          coreObjectives: (submission[0].coreObjectives as any) || undefined,
           talentWorkHours: submission[0].talentWorkHours || undefined,
           talentWorkTimezone: submission[0].talentWorkTimezone || undefined,
         }
@@ -720,6 +720,223 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'AI analysis failed'
+    });
+  }
+});
+
+// AI Analysis endpoint for generating enhanced objectives
+router.post('/:token/step/:stepNumber/ai-analyze', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    SharedAnalysisLogger.info(`Starting AI analysis for step ${step}`, { token });
+
+    // Verify the share link exists
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meeting = await db
+      .select()
+      .from(meetings)
+      .where(eq(meetings.id, shareLink[0].meetingId))
+      .limit(1);
+
+    if (meeting.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    // Get existing submission data
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    // Context from meeting transcript
+    const transcriptRecords = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meeting[0].id))
+      .limit(1);
+
+    const context = {
+      meetingId: meeting[0].id,
+      meetingTitle: meeting[0].title || 'Meeting Analysis',
+      meetingTranscript: transcriptRecords.length > 0 ? String(transcriptRecords[0].content || '') : '',
+      participantEmails: (meeting[0].participants || []).map(p => p.email).filter(Boolean),
+      meetingDuration: meeting[0].duration || 60,
+      confidenceThreshold: 0.7
+    };
+
+    SharedAnalysisLogger.info('AI Analysis Context Debug', {
+      hasTranscript: !!context.meetingTranscript,
+      transcriptLength: context.meetingTranscript.length,
+      participantEmailsCount: context.participantEmails.length,
+      meetingId: context.meetingId
+    });
+
+    let analysisResult;
+
+    if (step === 4) {
+      // Fetch Sales Analysis data for step 4
+      let salesAnalysisData;
+      try {
+        const salesAnalysisRecords = await db
+          .select()
+          .from(salesAnalyses)
+          .where(eq(salesAnalyses.meetingId, meeting[0].id))
+          .limit(1);
+        
+        if (salesAnalysisRecords.length > 0) {
+          const record = salesAnalysisRecords[0];
+          salesAnalysisData = {
+            currentChallenges: record.currentChallenges?.challenges || [],
+            companyValues: record.companyValues?.values || [],
+            roleSpecifications: record.roleSpecifications || {},
+            jobDescription: record.jobDescription || {},
+            talentProfile: record.talentProfile || {}
+          };
+        }
+      } catch (error) {
+        console.warn('Could not fetch Sales Analysis data for step 4:', error);
+      }
+
+      const allPreviousData = submission.length > 0 ? {
+        personalProfile: {
+          fullName: submission[0].fullName || undefined,
+          passions: submission[0].passions || undefined,
+          personality: submission[0].personality || undefined,
+          techComfortLevel: (submission[0].techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert") || undefined,
+        },
+        businessCore: {
+          industryType: submission[0].industryType || undefined,
+          businessDescription: submission[0].businessDescription || undefined,
+          businessRunningLength: submission[0].businessRunningLength || undefined,
+          primaryClientTypes: submission[0].primaryClientTypes || undefined,
+          coreCompanyValues: submission[0].coreCompanyValues || undefined,
+          currentSoftwareTools: submission[0].currentSoftwareTools || undefined,
+        },
+        operationalInsights: {
+          currentChallenges: (submission[0].currentChallenges as any) || undefined,
+          goals12Months: submission[0].goals12Months || undefined,
+          timeAllocation: submission[0].timeAllocationData || undefined,
+          teamStructure: submission[0].teamStructureData || undefined,
+          busyImpact: (submission[0].busyImpactData as any) || undefined,
+        },
+        salesAnalysis: salesAnalysisData
+      } : { salesAnalysis: salesAnalysisData };
+
+      analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(context, allPreviousData);
+
+      // Save enhanced objectives analysis results to database
+      if (analysisResult?.metadata) {
+        try {
+          const currentSubmission = await db
+            .select()
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+            .limit(1);
+
+          if (currentSubmission.length > 0) {
+            const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+            const updatedAiScores = {
+              ...currentAiScores,
+              autoAnalyzed: true,
+              analysisTimestamp: new Date().toISOString(),
+              confidence: analysisResult.overallConfidence,
+              enhancedObjectives: analysisResult.metadata.enhancedObjectives,
+              rawObjectives: analysisResult.metadata.rawObjectives,
+              analysisMetadata: analysisResult.metadata.analysisMetadata,
+              source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
+            };
+
+            // Extract simplified objectives from enhanced objectives
+            const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => obj.objective) || [];
+            
+            // Convert enhanced objectives to tasks with impact/effort ratings
+            const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
+              obj.dependencies?.map((dep: string) => {
+                const priority = obj.priority || 'medium';
+                const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+                const effortRating = 4;
+                
+                return {
+                  title: dep,
+                  description: `Supporting task for: ${obj.objective}`,
+                  impactRating,
+                  effortRating,
+                  estimatedHours: 10,
+                  priority: priority
+                };
+              }) || []
+            ).slice(0, 5) || [];
+            
+            // Save enhanced objectives data to database
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                coreObjectives: simplifiedObjectives,
+                keyTasks: simplifiedTasks,
+                aiConfidenceScores: updatedAiScores,
+                lastModifiedAt: new Date(),
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+            SharedAnalysisLogger.info('Enhanced objectives analysis saved to database', {
+              token,
+              confidence: analysisResult.overallConfidence,
+              objectivesCount: analysisResult.metadata.enhancedObjectives?.length || 0
+            });
+          }
+        } catch (saveError) {
+          SharedAnalysisLogger.error('Failed to save Step 4 enhanced metadata', saveError, { token });
+        }
+      }
+    } else {
+      return res.status(400).json({
+        success: false,
+        message: 'AI analysis only available for step 4 (Role Objectives)'
+      });
+    }
+
+    res.json({
+      success: true,
+      analysisResult: analysisResult?.data || {},
+      metadata: analysisResult?.metadata,
+      step
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('AI analysis failed', error, { 
+      token: req.params.token,
+      step: parseInt(req.params.stepNumber) 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'AI analysis failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
