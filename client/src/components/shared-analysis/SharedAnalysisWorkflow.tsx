@@ -265,6 +265,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
+    console.log(`🔥 handleStepDataChange called for step ${stepNumber}:`, {
+      hasCoreObjectives: !!data.coreObjectives,
+      coreObjectivesCount: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 0,
+      coreObjectivesWithApproval: Array.isArray(data.coreObjectives) ? 
+        data.coreObjectives.filter((obj: any) => typeof obj === 'object' && obj.isApproved === true).length : 0
+    });
     setCurrentStepData(data);
     updateStepData(stepNumber, data);
   }, [updateStepData]);
