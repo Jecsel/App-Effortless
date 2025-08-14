@@ -277,7 +277,16 @@ export function StepPersonalProfile({
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold text-gray-900">Personal Profile</h2>
+        <div className="flex items-center justify-center gap-2">
+          <h2 className="text-2xl font-bold text-gray-900">Personal Profile</h2>
+          <svg 
+            className="w-6 h-6 text-blue-500" 
+            fill="currentColor" 
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 1.74.5 3.37 1.41 4.84.91 1.47 2.27 2.59 3.89 3.04v3.07c0 .58.42 1.05 1 1.05s1-.47 1-1.05v-3.07c1.62-.45 2.98-1.57 3.89-3.04C16.5 12.37 17 10.74 17 9c0-3.87-3.13-7-7-7zm-2 8.5c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm4 0c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/>
+          </svg>
+        </div>
         <p className="text-gray-600">
           Let's start by confirming your personal information. We'll use AI to extract additional insights from your meeting.
         </p>
