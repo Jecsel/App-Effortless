@@ -203,6 +203,20 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
+    // Debug log for step 4 approval status
+    if (step === 4) {
+      SharedAnalysisLogger.info('Step 4 autosave data', { 
+        token,
+        coreObjectivesCount: stepData.coreObjectives?.length || 0,
+        hasApprovalStatus: stepData.coreObjectives?.some((obj: any) => typeof obj === 'object' && 'isApproved' in obj),
+        approvalStatuses: stepData.coreObjectives?.map((obj: any, i: number) => ({
+          index: i,
+          type: typeof obj,
+          isApproved: typeof obj === 'object' ? obj.isApproved : undefined
+        })) || []
+      });
+    }
+
     // Autosave the data
     await WorkflowStepManager.autosaveStepData(token, step, stepData);
 

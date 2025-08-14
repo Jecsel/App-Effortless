@@ -320,6 +320,8 @@ export function StepRoleObjectives({
       category: obj.fullObjective?.category || 'operational'
     }));
     
+    console.log('💾 Auto-saving objectives with approval status:', coreObjectivesData.map(o => ({ objective: o.objective.substring(0, 50), isApproved: o.isApproved })));
+    
     const formData = {
       coreObjectives: coreObjectivesData,
       keyTasks: initialData?.keyTasks || [], // Keep existing key tasks unchanged
@@ -457,13 +459,16 @@ export function StepRoleObjectives({
 
   // Handle approval toggle
   const handleApprovalToggle = (id: number) => {
-    setObjectives(prev => 
-      prev.map(obj => 
+    console.log(`🔄 Toggling approval for objective ${id}`);
+    setObjectives(prev => {
+      const updated = prev.map(obj => 
         obj.id === id
           ? { ...obj, isApproved: !obj.isApproved }
           : obj
-      )
-    );
+      );
+      console.log('📝 Updated objectives with approval status:', updated.map(o => ({ id: o.id, isApproved: o.isApproved })));
+      return updated;
+    });
   };
 
   // Handle proceed to next step
