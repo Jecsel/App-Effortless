@@ -322,6 +322,20 @@ export class WorkflowStepManager {
           mergedChallengesCount: mergedChallenges.length
         });
       } else if (stepNumber === 4) {
+        // Debug what's being saved for step 4
+        SharedAnalysisLogger.info('Step 4 autosave debug - saving to database', {
+          token: shareToken,
+          coreObjectivesCount: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 0,
+          coreObjectivesData: Array.isArray(stepData.coreObjectives) ? 
+            stepData.coreObjectives.map((obj: any, i: number) => ({
+              index: i,
+              type: typeof obj,
+              hasApprovalStatus: typeof obj === 'object' && 'isApproved' in obj,
+              isApproved: typeof obj === 'object' ? obj.isApproved : undefined,
+              objectiveText: typeof obj === 'object' ? obj.objective?.substring(0, 50) + '...' : obj?.substring(0, 50) + '...'
+            })) : 'not array'
+        });
+
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
         });

@@ -1147,6 +1147,21 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         removedChallenges: data.removedChallenges || [], // Include removed challenges
       };
     } else if (step === 4) {
+      // Debug what's in the database for step 4
+      SharedAnalysisLogger.info('Step 4 data retrieval debug', {
+        token,
+        hasCoreObjectives: !!data.coreObjectives,
+        coreObjectivesType: typeof data.coreObjectives,
+        coreObjectivesLength: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 'not array',
+        coreObjectivesPreview: Array.isArray(data.coreObjectives) ? 
+          data.coreObjectives.map((obj: any, i: number) => ({
+            index: i,
+            type: typeof obj,
+            hasApprovalStatus: typeof obj === 'object' && 'isApproved' in obj,
+            isApproved: typeof obj === 'object' ? obj.isApproved : undefined
+          })) : 'N/A'
+      });
+
       stepData = {
         coreObjectives: data.coreObjectives,
         keyTasks: data.keyTasks,
