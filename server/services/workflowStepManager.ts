@@ -336,8 +336,23 @@ export class WorkflowStepManager {
             })) : 'not array'
         });
 
+        // Ensure we preserve the full object structure with approval status
+        const objectivesWithStatus = Array.isArray(stepData.coreObjectives) 
+          ? stepData.coreObjectives.map((obj: any) => {
+              // If it's already an object with approval status, keep it
+              if (typeof obj === 'object' && obj.objective) {
+                return obj;
+              }
+              // If it's a string, convert to object format
+              return {
+                objective: typeof obj === 'string' ? obj : obj,
+                isApproved: false
+              };
+            })
+          : [];
+
         Object.assign(updateData, {
-          coreObjectives: stepData.coreObjectives,
+          coreObjectives: objectivesWithStatus,
         });
       } else if (stepNumber === 5) {
         Object.assign(updateData, {
