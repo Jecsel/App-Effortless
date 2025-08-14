@@ -15,6 +15,7 @@ import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
 import { StepValidationIndicator } from './StepValidationIndicator';
+import { JobInviteModal } from '../job-invite/JobInviteModal';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -30,6 +31,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     5: 'idle'
   });
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
+  const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
+  const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
 
 
   
@@ -458,6 +461,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             );
           }
 
+          // Set the workflow data for the modal when Step 6 loads
+          useEffect(() => {
+            if (allData) {
+              setAllWorkflowData(allData);
+            }
+          }, [allData]);
+
           return (
             <StepFinalReview
               shareToken={shareToken || ''}
@@ -542,7 +552,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                   {(workflowData?.meetingId || meetingId) && (
                     <div className="flex items-center text-gray-400 ml-2">
                       <span>• Meeting {workflowData?.meetingId || meetingId}</span>
-                      <div className="w-3 h-3 bg-blue-500 rounded-full ml-1 inline-block"></div>
+                      {currentStep === 6 ? (
+                        <button
+                          onClick={() => setIsJobInviteModalOpen(true)}
+                          className="w-3 h-3 bg-blue-500 hover:bg-blue-600 rounded-full ml-1 inline-block cursor-pointer transition-colors duration-200"
+                          title="Create Job Invite"
+                        />
+                      ) : (
+                        <div className="w-3 h-3 bg-blue-500 rounded-full ml-1 inline-block"></div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -551,6 +569,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           </div>
         </div>
       </div>
+
+      {/* Job Invite Modal */}
+      <JobInviteModal
+        isOpen={isJobInviteModalOpen}
+        onClose={() => setIsJobInviteModalOpen(false)}
+        shareToken={shareToken || ''}
+        workflowData={allWorkflowData}
+      />
     </div>
   );
 }
