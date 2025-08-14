@@ -160,13 +160,22 @@ export function StepRoleObjectives({
           const data = await response.json();
           console.log('📥 API response for step 4:', data);
           
-          // Only use enhanced objectives with detailed format (Core Responsibilities & Success Metrics)
-          const objectivesSource = data.metadata?.enhancedObjectives || [];
+          // Check for saved objectives first (includes approval status), then fall back to enhanced objectives
+          const savedObjectives = data.coreObjectives || [];
+          const enhancedObjectives = data.metadata?.enhancedObjectives || [];
+          const objectivesSource = savedObjectives.length > 0 ? savedObjectives : enhancedObjectives;
+          
+          console.log('📊 Objectives sources:', { 
+            savedObjectivesCount: savedObjectives.length, 
+            enhancedObjectivesCount: enhancedObjectives.length,
+            usingSource: savedObjectives.length > 0 ? 'saved' : 'enhanced'
+          });
           
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               const text = typeof obj === 'string' ? obj : obj.objective || obj;
               const isApproved = typeof obj === 'object' ? (obj.isApproved || false) : false;
+              console.log(`📝 Loading objective ${index}:`, { text: text.substring(0, 50), isApproved });
               return {
                 id: index,
                 text,
