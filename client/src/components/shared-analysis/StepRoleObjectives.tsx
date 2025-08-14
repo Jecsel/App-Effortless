@@ -340,7 +340,10 @@ export function StepRoleObjectives({
     
     const validData = roleObjectivesSchema.partial().safeParse(formData);
     if (validData.success) {
+      console.log('✅ Validation passed, calling onDataChange with:', JSON.stringify(validData.data, null, 2));
       onDataChange(validData.data);
+    } else {
+      console.error('❌ Validation failed:', validData.error);
     }
   }, [objectives, onDataChange]);
 
@@ -476,6 +479,7 @@ export function StepRoleObjectives({
           : obj
       );
       console.log('📝 Updated objectives with approval status:', updated.map(o => ({ id: o.id, isApproved: o.isApproved })));
+      console.log('🔥 This should trigger autosave useEffect...');
       return updated;
     });
   };
