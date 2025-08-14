@@ -408,10 +408,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       case 6:
         // Create a component that loads all data before rendering
         const Step6Wrapper = () => {
+          console.log('🎯 Step6Wrapper component mounting');
           const [allData, setAllData] = useState<any>(null);
           const [loading, setLoading] = useState(true);
 
           useEffect(() => {
+            console.log('🔥 Step6Wrapper useEffect triggered');
             const loadAllData = async () => {
               console.log('🔄 Step 6: Starting to load all workflow data');
 
