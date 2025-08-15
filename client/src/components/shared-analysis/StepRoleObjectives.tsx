@@ -144,6 +144,21 @@ export function StepRoleObjectives({
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               const text = typeof obj === 'string' ? obj : obj.objective || obj;
+              // Handle the structure properly - priorityStructure might be at the root level
+              const fullObj = typeof obj === 'object' ? obj : null;
+              
+              // Debug logging to understand data structure
+              if (fullObj && index === 0) {
+                console.log('🔍 First objective structure:', {
+                  hasResponsibilities: !!fullObj.coreResponsibilities,
+                  hasMetrics: !!fullObj.successMetrics,
+                  hasPriorityStructure: !!fullObj.priorityStructure,
+                  hasPriorityResponsibilities: !!fullObj.priorityStructure?.coreResponsibilities,
+                  hasPriorityMetrics: !!fullObj.priorityStructure?.successMetrics,
+                  fullStructure: fullObj
+                });
+              }
+              
               return {
                 id: index,
                 text,
@@ -151,7 +166,7 @@ export function StepRoleObjectives({
                 isApproved: false,
                 isEditing: false,
                 hasChanges: false,
-                fullObjective: typeof obj === 'object' ? obj : null,
+                fullObjective: fullObj,
               };
             });
             
@@ -357,8 +372,11 @@ export function StepRoleObjectives({
       setEditingText(selectedObjective.text);
       
       // Initialize editing arrays for responsibilities and metrics
-      const responsibilities = selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || [];
-      const metrics = selectedObjective.fullObjective?.priorityStructure?.successMetrics || [];
+      // Check both nested and direct structure for compatibility
+      const responsibilities = selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || 
+                              selectedObjective.fullObjective?.coreResponsibilities || [];
+      const metrics = selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
+                     selectedObjective.fullObjective?.successMetrics || [];
       
       setEditingResponsibilities([...responsibilities]);
       setEditingMetrics([...metrics]);
@@ -752,10 +770,11 @@ export function StepRoleObjectives({
                         </div>
                       ) : (
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                          {selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities && 
-                           selectedObjective.fullObjective.priorityStructure.coreResponsibilities.length > 0 ? (
+                          {(selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 || 
+                            selectedObjective.fullObjective?.coreResponsibilities?.length > 0) ? (
                             <ul className="space-y-3">
-                              {selectedObjective.fullObjective.priorityStructure.coreResponsibilities.map((responsibility: string, i: number) => (
+                              {(selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || 
+                                selectedObjective.fullObjective?.coreResponsibilities || []).map((responsibility: string, i: number) => (
                                 <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
                                   <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
                                   <span className="flex-1 leading-relaxed">{responsibility}</span>
@@ -809,10 +828,11 @@ export function StepRoleObjectives({
                         </div>
                       ) : (
                         <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                          {selectedObjective.fullObjective?.priorityStructure?.successMetrics && 
-                           selectedObjective.fullObjective.priorityStructure.successMetrics.length > 0 ? (
+                          {(selectedObjective.fullObjective?.priorityStructure?.successMetrics?.length > 0 || 
+                            selectedObjective.fullObjective?.successMetrics?.length > 0) ? (
                             <ul className="space-y-3">
-                              {selectedObjective.fullObjective.priorityStructure.successMetrics.map((metric: string, i: number) => (
+                              {(selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
+                                selectedObjective.fullObjective?.successMetrics || []).map((metric: string, i: number) => (
                                 <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
                                   <span className="text-green-600 font-bold mt-0.5 flex-shrink-0">•</span>
                                   <span className="flex-1 leading-relaxed">{metric}</span>
