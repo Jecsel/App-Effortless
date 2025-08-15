@@ -912,13 +912,38 @@ export function StepOperationalInsights({
           data={{
             quoteResponseTime: busyImpact.quoteResponseTimes,
             jobUpdateFrequency: busyImpact.jobUpdateFrequency,
-            customerCommunicationQuality: busyImpact.customerCommunication
+            customerCommunicationQuality: busyImpact.customerCommunication,
+            // Include all new fields if they exist in busyImpact
+            ...(busyImpact as any)
           }}
           onChange={(data) => setBusyImpact(prev => ({
             ...prev,
             quoteResponseTimes: data.quoteResponseTime || '',
             jobUpdateFrequency: data.jobUpdateFrequency || '',
-            customerCommunication: data.customerCommunicationQuality || ''
+            customerCommunication: data.customerCommunicationQuality || '',
+            // Store all the new fields
+            quoteResponseScore: data.quoteResponseScore,
+            jobUpdateScore: data.jobUpdateScore,
+            communicationScore: data.communicationScore,
+            projectCompletionScore: data.projectCompletionScore,
+            resourceUtilizationScore: data.resourceUtilizationScore,
+            customerSatisfactionScore: data.customerSatisfactionScore,
+            revenueImpactScore: data.revenueImpactScore,
+            teamStressScore: data.teamStressScore,
+            quoteResponseNotes: data.quoteResponseNotes,
+            jobUpdateNotes: data.jobUpdateNotes,
+            communicationNotes: data.communicationNotes,
+            projectCompletionNotes: data.projectCompletionNotes,
+            resourceUtilizationNotes: data.resourceUtilizationNotes,
+            customerSatisfactionNotes: data.customerSatisfactionNotes,
+            revenueImpactNotes: data.revenueImpactNotes,
+            teamStressNotes: data.teamStressNotes,
+            quoteResponseFactors: data.quoteResponseFactors,
+            jobUpdateFactors: data.jobUpdateFactors,
+            communicationFactors: data.communicationFactors,
+            customQuoteResponseOptions: data.customQuoteResponseOptions,
+            customJobUpdateOptions: data.customJobUpdateOptions,
+            customCommunicationOptions: data.customCommunicationOptions
           }))}
           isLoading={isLoading}
           aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {

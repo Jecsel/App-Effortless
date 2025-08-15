@@ -152,14 +152,48 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   // Step 3: Operational Insights
   currentChallenges: json("current_challenges").$type<string[]>(),
   busyImpactData: json("busy_impact_data").$type<{
+    // Original fields for backward compatibility
     quoteResponseTime?: string; // 'Same day', '1-2 days', '3-5 days', '1+ weeks', or custom text
     jobUpdateFrequency?: string; // 'Daily updates', 'Weekly updates', 'At milestones', 'When complete', or custom text
     customerCommunicationQuality?: string; // 'Excellent', 'Good', 'Fair', 'Needs improvement', or custom text
-    confidence?: number; // AI confidence score 0-1
-    evidence?: string[]; // Supporting quotes from transcript
     customQuoteResponseTime?: string; // Custom response time description
     customJobUpdateFrequency?: string; // Custom update frequency description
     customCommunicationQuality?: string; // Custom communication approach
+    
+    // New rating scale fields (1-10)
+    quoteResponseScore?: number; // 1-10 rating
+    jobUpdateScore?: number; // 1-10 rating
+    communicationScore?: number; // 1-10 rating
+    
+    // Additional impact metrics (1-10 scale)
+    projectCompletionScore?: number;
+    resourceUtilizationScore?: number;
+    customerSatisfactionScore?: number;
+    revenueImpactScore?: number;
+    teamStressScore?: number;
+    
+    // Custom notes for each area
+    quoteResponseNotes?: string;
+    jobUpdateNotes?: string;
+    communicationNotes?: string;
+    projectCompletionNotes?: string;
+    resourceUtilizationNotes?: string;
+    customerSatisfactionNotes?: string;
+    revenueImpactNotes?: string;
+    teamStressNotes?: string;
+    
+    // Multi-select options for each category
+    quoteResponseFactors?: string[];
+    jobUpdateFactors?: string[];
+    communicationFactors?: string[];
+    
+    // User-added custom options for future use
+    customQuoteResponseOptions?: string[];
+    customJobUpdateOptions?: string[];
+    customCommunicationOptions?: string[];
+    
+    confidence?: number; // AI confidence score 0-1
+    evidence?: string[]; // Supporting quotes from transcript
   }>(),
   timeAllocationData: json("time_allocation_data").$type<{
     adminWork?: number;
