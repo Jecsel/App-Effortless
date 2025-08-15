@@ -14,7 +14,7 @@ export type TeamStructure = z.infer<typeof teamStructureSchema>;
 
 // Busy Impact Analysis schema and types
 export const busyImpactAnalysisSchema = z.object({
-  // Original fields for backward compatibility
+  // Legacy fields for backward compatibility
   quoteResponseTime: z.string().optional(),
   jobUpdateFrequency: z.string().optional(),
   customerCommunicationQuality: z.string().optional(),
@@ -22,19 +22,17 @@ export const busyImpactAnalysisSchema = z.object({
   customJobUpdateFrequency: z.string().optional(),
   customCommunicationQuality: z.string().optional(),
   
-  // New rating scale fields (1-10)
+  // Rating scale fields (1-10)
   quoteResponseScore: z.number().min(1).max(10).optional(),
   jobUpdateScore: z.number().min(1).max(10).optional(),
   communicationScore: z.number().min(1).max(10).optional(),
-  
-  // Additional impact metrics (1-10 scale)
   projectCompletionScore: z.number().min(1).max(10).optional(),
   resourceUtilizationScore: z.number().min(1).max(10).optional(),
   customerSatisfactionScore: z.number().min(1).max(10).optional(),
   revenueImpactScore: z.number().min(1).max(10).optional(),
   teamStressScore: z.number().min(1).max(10).optional(),
   
-  // Custom notes for each area
+  // Notes for each area
   quoteResponseNotes: z.string().optional(),
   jobUpdateNotes: z.string().optional(),
   communicationNotes: z.string().optional(),
@@ -44,16 +42,7 @@ export const busyImpactAnalysisSchema = z.object({
   revenueImpactNotes: z.string().optional(),
   teamStressNotes: z.string().optional(),
   
-  // Multi-select options for each category
-  quoteResponseFactors: z.array(z.string()).optional(),
-  jobUpdateFactors: z.array(z.string()).optional(),
-  communicationFactors: z.array(z.string()).optional(),
-  
-  // User-added custom options for future use
-  customQuoteResponseOptions: z.array(z.string()).optional(),
-  customJobUpdateOptions: z.array(z.string()).optional(),
-  customCommunicationOptions: z.array(z.string()).optional(),
-  
+  // AI analysis fields
   confidence: z.number().min(0).max(1).optional(),
   evidence: z.array(z.string()).optional(),
 });
@@ -90,39 +79,7 @@ export const COMMUNICATION_QUALITY_OPTIONS = [
   'Needs improvement'
 ] as const;
 
-// Additional factor options for multi-select
-export const QUOTE_RESPONSE_FACTORS = [
-  'High workload',
-  'Resource availability',
-  'Project complexity',
-  'Supply chain delays',
-  'Approval processes',
-  'Weather conditions',
-  'Client responsiveness',
-  'Technical requirements'
-] as const;
-
-export const JOB_UPDATE_FACTORS = [
-  'Project management system',
-  'Client preferences',
-  'Team availability',
-  'Communication tools',
-  'Reporting requirements',
-  'Budget constraints',
-  'Time zone differences',
-  'Documentation needs'
-] as const;
-
-export const COMMUNICATION_FACTORS = [
-  'Clear expectations',
-  'Regular check-ins',
-  'Written documentation',
-  'Visual updates',
-  'Proactive communication',
-  'Issue escalation',
-  'Feedback loops',
-  'Language barriers'
-] as const;
+// Legacy options kept for backward compatibility
 
 // Score level descriptions
 export const SCORE_LEVELS = {
@@ -145,6 +102,3 @@ export function getScoreLevel(score: number) {
 export type QuoteResponseOption = typeof QUOTE_RESPONSE_OPTIONS[number];
 export type JobUpdateOption = typeof JOB_UPDATE_OPTIONS[number]; 
 export type CommunicationQualityOption = typeof COMMUNICATION_QUALITY_OPTIONS[number];
-export type QuoteResponseFactor = typeof QUOTE_RESPONSE_FACTORS[number];
-export type JobUpdateFactor = typeof JOB_UPDATE_FACTORS[number];
-export type CommunicationFactor = typeof COMMUNICATION_FACTORS[number];

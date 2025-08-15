@@ -921,7 +921,7 @@ export function StepOperationalInsights({
             quoteResponseTimes: data.quoteResponseTime || '',
             jobUpdateFrequency: data.jobUpdateFrequency || '',
             customerCommunication: data.customerCommunicationQuality || '',
-            // Store all the new fields
+            // Store the simplified fields
             quoteResponseScore: data.quoteResponseScore,
             jobUpdateScore: data.jobUpdateScore,
             communicationScore: data.communicationScore,
@@ -937,13 +937,7 @@ export function StepOperationalInsights({
             resourceUtilizationNotes: data.resourceUtilizationNotes,
             customerSatisfactionNotes: data.customerSatisfactionNotes,
             revenueImpactNotes: data.revenueImpactNotes,
-            teamStressNotes: data.teamStressNotes,
-            quoteResponseFactors: data.quoteResponseFactors,
-            jobUpdateFactors: data.jobUpdateFactors,
-            communicationFactors: data.communicationFactors,
-            customQuoteResponseOptions: data.customQuoteResponseOptions,
-            customJobUpdateOptions: data.customJobUpdateOptions,
-            customCommunicationOptions: data.customCommunicationOptions
+            teamStressNotes: data.teamStressNotes
           }))}
           isLoading={isLoading}
           aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
