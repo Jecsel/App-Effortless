@@ -72,28 +72,36 @@ export function TaskEditModal({
   const delegationScore = editedTask.impactRating - editedTask.effortRating;
   
   const getDelegationRecommendation = () => {
-    if (delegationScore >= 3) {
+    if (delegationScore >= 4) {
       return {
         text: 'Excellent for delegation',
         description: 'High impact with low training effort. Perfect candidate for delegation.',
         color: 'text-green-600',
-        bgColor: 'bg-green-50',
+        bgColor: 'bg-green-50 border-green-200',
         icon: TrendingUp,
       };
-    } else if (delegationScore >= 0) {
+    } else if (delegationScore >= 1) {
       return {
-        text: 'Consider for delegation',
-        description: 'Balanced impact and effort. Could be delegated with proper training.',
+        text: 'Good for delegation',
+        description: 'Positive delegation score. Can be effectively delegated with some training.',
+        color: 'text-emerald-600',
+        bgColor: 'bg-emerald-50 border-emerald-200',
+        icon: Target,
+      };
+    } else if (delegationScore === 0) {
+      return {
+        text: 'Consider carefully',
+        description: 'Balanced impact and effort. Evaluate based on team capacity and skills.',
         color: 'text-yellow-600',
-        bgColor: 'bg-yellow-50',
+        bgColor: 'bg-yellow-50 border-yellow-200',
         icon: Target,
       };
     } else {
       return {
         text: 'Keep on your plate',
-        description: 'High effort relative to impact. May be better handled personally.',
+        description: 'High effort relative to impact. Better handled personally for now.',
         color: 'text-red-600',
-        bgColor: 'bg-red-50',
+        bgColor: 'bg-red-50 border-red-200',
         icon: TrendingDown,
       };
     }
@@ -230,22 +238,40 @@ export function TaskEditModal({
           </div>
 
           {/* Delegation Score and Recommendation */}
-          <Alert className={recommendation.bgColor}>
-            <RecommendationIcon className={`h-4 w-4 ${recommendation.color}`} />
-            <AlertDescription className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`font-semibold ${recommendation.color}`}>
-                  {recommendation.text}
-                </span>
-                <Badge variant="outline" className="ml-2">
-                  Delegation Score: {delegationScore > 0 ? '+' : ''}{delegationScore}
-                </Badge>
+          <div className={`border rounded-lg p-4 ${recommendation.bgColor}`}>
+            <div className="flex items-start gap-3">
+              <div className={`mt-0.5 p-2 rounded-full ${recommendation.bgColor.replace('border-', 'bg-').replace('-50', '-100')}`}>
+                <RecommendationIcon className={`h-5 w-5 ${recommendation.color}`} />
               </div>
-              <p className="text-sm text-gray-600">
-                {recommendation.description}
-              </p>
-            </AlertDescription>
-          </Alert>
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className={`font-semibold text-lg ${recommendation.color}`}>
+                    {recommendation.text}
+                  </h4>
+                  <Badge 
+                    variant="outline" 
+                    className={`ml-2 font-mono ${
+                      delegationScore >= 1 ? 'border-green-300 bg-green-50 text-green-700' :
+                      delegationScore === 0 ? 'border-yellow-300 bg-yellow-50 text-yellow-700' :
+                      'border-red-300 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    Score: {delegationScore > 0 ? '+' : ''}{delegationScore}
+                  </Badge>
+                </div>
+                <p className="text-sm text-gray-600">
+                  {recommendation.description}
+                </p>
+                <div className="flex gap-4 pt-2 text-xs text-gray-500">
+                  <span>Impact: {editedTask.impactRating}/10</span>
+                  <span>•</span>
+                  <span>Effort: {editedTask.effortRating}/10</span>
+                  <span>•</span>
+                  <span>Formula: Impact - Effort</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <DialogFooter className="flex-col sm:flex-row gap-2">

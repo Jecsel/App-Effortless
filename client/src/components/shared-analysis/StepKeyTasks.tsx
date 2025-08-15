@@ -186,8 +186,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     if (filterType !== 'all') {
       filtered = filtered.filter(task => {
         const score = getDelegationScore(task);
-        if (filterType === 'delegate') return score >= 0;
-        return score < 0;
+        if (filterType === 'delegate') return score >= 1;
+        return score < 1;
       });
     }
     
@@ -388,7 +388,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               </div>
               <div className="flex items-center gap-4">
                 <span>
-                  Ready to delegate: {keyTasks.filter(t => getDelegationScore(t) >= 0).length}
+                  Ready to delegate: {keyTasks.filter(t => getDelegationScore(t) >= 1).length}
                 </span>
                 <span>
                   Total hours: {keyTasks.reduce((sum, t) => sum + (t.estimatedHours || 0), 0)} hrs/week
