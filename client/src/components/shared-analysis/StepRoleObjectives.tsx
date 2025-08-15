@@ -52,6 +52,7 @@ export function StepRoleObjectives({
   const [editingText, setEditingText] = useState<string>('');
   const [editingResponsibilities, setEditingResponsibilities] = useState<string[]>([]);
   const [editingMetrics, setEditingMetrics] = useState<string[]>([]);
+  const [needsEnhancedAnalysis, setNeedsEnhancedAnalysis] = useState(false);
   
   // Error and loading states
   const [isLoadingObjectives, setIsLoadingObjectives] = useState(false);
@@ -175,6 +176,17 @@ export function StepRoleObjectives({
               setSelectedObjectiveId(reviewableObjectives[0].id);
             }
             
+            // Check if objectives lack enhanced structure
+            const hasEnhancedStructure = reviewableObjectives.some(obj => 
+              obj.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 ||
+              obj.fullObjective?.coreResponsibilities?.length > 0
+            );
+            setNeedsEnhancedAnalysis(!hasEnhancedStructure && reviewableObjectives.length > 0);
+            
+            if (!hasEnhancedStructure && reviewableObjectives.length > 0) {
+              console.log('⚠️ Objectives lack enhanced structure (core responsibilities & success metrics)');
+            }
+            
             // Cache successful results for other tabs
             try {
               const cacheData = {
@@ -291,6 +303,13 @@ export function StepRoleObjectives({
       if (reviewableObjectives.length > 0) {
         setSelectedObjectiveId(reviewableObjectives[0].id);
       }
+      
+      // Check if objectives lack enhanced structure
+      const hasEnhancedStructure = reviewableObjectives.some(obj => 
+        obj.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 ||
+        obj.fullObjective?.coreResponsibilities?.length > 0
+      );
+      setNeedsEnhancedAnalysis(!hasEnhancedStructure && reviewableObjectives.length > 0);
     } else {
       console.log('❌ No objectives source available');
       setError('No objectives found. Please ensure the previous analysis steps are completed.');
@@ -338,6 +357,15 @@ export function StepRoleObjectives({
     hasAttemptedFetchRef.current = false;
     debouncedFetchObjectives();
   }, [debouncedFetchObjectives]);
+  
+  // Trigger enhanced AI analysis
+  const handleEnhancedAnalysis = useCallback(() => {
+    console.log('🚀 Triggering enhanced Step 4 analysis with core responsibilities & success metrics...');
+    if (onAiAnalyze) {
+      setNeedsEnhancedAnalysis(false);
+      onAiAnalyze();
+    }
+  }, [onAiAnalyze]);
 
   // Handle objective selection
   const handleSelectObjective = (id: number) => {
@@ -562,6 +590,30 @@ export function StepRoleObjectives({
           Review each objective, make edits if needed, and approve them to proceed.
         </p>
       </div>
+      
+      {/* Enhanced Analysis Alert */}
+      {needsEnhancedAnalysis && onAiAnalyze && (
+        <Alert className="bg-amber-50 border-amber-200 text-amber-800">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>Objectives are missing detailed responsibilities and metrics. Run enhanced analysis to generate them.</span>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={handleEnhancedAnalysis}
+              disabled={isLoading}
+              className="ml-4 border-amber-600 text-amber-700 hover:bg-amber-100"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Target className="h-4 w-4 mr-2" />
+              )}
+              Generate Details
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Progress indicator */}
       <div className="bg-gray-50 rounded-lg p-4">
