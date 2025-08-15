@@ -153,15 +153,23 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const getDelegationScore = useCallback((task: KeyTask) => task.impactRating - task.effortRating, []);
   
   const getDelegationColor = useCallback((score: number) => {
-    if (score >= 3) return 'bg-green-100 text-green-800 border-green-200'; // High impact, low effort
-    if (score >= 0) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Balanced
-    return 'bg-red-100 text-red-800 border-red-200'; // Low impact, high effort
+    if (score >= 4) return 'bg-emerald-100 text-emerald-800 border-emerald-300'; // Excellent delegation candidate
+    if (score >= 1) return 'bg-green-100 text-green-800 border-green-200'; // Good delegation candidate
+    if (score === 0) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Consider for delegation
+    return 'bg-gray-100 text-gray-700 border-gray-200'; // Keep on your plate
+  }, []);
+  
+  const getDelegationRecommendation = useCallback((score: number) => {
+    if (score >= 4) return 'Excellent to delegate';
+    if (score >= 1) return 'Good to delegate';
+    if (score === 0) return 'Consider delegating';
+    return 'Keep on plate';
   }, []);
   
   const getPriorityColor = useCallback((impact: number) => {
-    if (impact >= 8) return 'bg-green-100 text-green-700';
-    if (impact >= 5) return 'bg-yellow-100 text-yellow-700';
-    return 'bg-blue-100 text-blue-700';
+    if (impact >= 8) return 'bg-green-100 text-green-700 border-green-200';
+    if (impact >= 5) return 'bg-yellow-100 text-yellow-700 border-yellow-200';
+    return 'bg-blue-100 text-blue-700 border-blue-200';
   }, []);
   
   const getPriorityLabel = useCallback((impact: number) => {
@@ -169,6 +177,123 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     if (impact >= 5) return 'Medium';
     return 'Low';
   }, []);
+
+  // Render task card function
+  const renderTaskCard = useCallback((task: KeyTask, index: number) => {
+    const originalIndex = keyTasks.findIndex(t => 
+      t.title === task.title && 
+      t.description === task.description && 
+      t.impactRating === task.impactRating &&
+      t.effortRating === task.effortRating
+    );
+    const delegationScore = getDelegationScore(task);
+    
+    return (
+      <div
+        key={`task-${index}-${task.title}`}
+        className={`group relative border-2 rounded-lg p-4 hover:shadow-md cursor-pointer transition-all ${
+          delegationScore >= 4 ? 'border-emerald-200 bg-emerald-50/30' :
+          delegationScore >= 1 ? 'border-green-200 bg-green-50/30' :
+          delegationScore === 0 ? 'border-yellow-200 bg-yellow-50/30' :
+          'border-gray-200 bg-white'
+        }`}
+        onClick={() => openEditModal(task, originalIndex)}
+      >
+        {/* Delegation Indicator Strip */}
+        {delegationScore >= 1 && (
+          <div className={`absolute -left-0.5 top-4 bottom-4 w-1 rounded-r ${
+            delegationScore >= 4 ? 'bg-emerald-500' :
+            'bg-green-500'
+          }`} />
+        )}
+        
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h4 className="font-semibold text-gray-900 truncate">
+                {task.title}
+              </h4>
+            </div>
+            <p className="text-sm text-gray-600 line-clamp-2">
+              {task.description}
+            </p>
+            
+            {/* Task Meta Info */}
+            <div className="flex items-center gap-4 mt-3">
+              {task.estimatedHours && (
+                <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <Clock className="w-3 h-3" />
+                  <span>{task.estimatedHours} hrs/week</span>
+                </div>
+              )}
+              
+              {/* Delegation Recommendation Text */}
+              <div className="flex items-center gap-1 text-xs font-medium">
+                <Target className={`w-3 h-3 ${
+                  delegationScore >= 4 ? 'text-emerald-600' :
+                  delegationScore >= 1 ? 'text-green-600' :
+                  delegationScore === 0 ? 'text-yellow-600' :
+                  'text-gray-500'
+                }`} />
+                <span className={
+                  delegationScore >= 4 ? 'text-emerald-700' :
+                  delegationScore >= 1 ? 'text-green-700' :
+                  delegationScore === 0 ? 'text-yellow-700' :
+                  'text-gray-600'
+                }>
+                  {getDelegationRecommendation(delegationScore)}
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex flex-col items-end gap-2">
+            {/* Priority and Score Badges */}
+            <div className="flex items-center gap-2">
+              <Badge className={`${getPriorityColor(task.impactRating)} border`}>
+                {getPriorityLabel(task.impactRating)}
+              </Badge>
+              
+              <Badge className={`${getDelegationColor(delegationScore)} border font-semibold`}>
+                {delegationScore > 0 ? '+' : ''}{delegationScore}
+              </Badge>
+            </div>
+            
+            {/* Impact/Effort Meters */}
+            <div className="flex flex-col gap-1 text-xs mt-1">
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 w-10">Impact</span>
+                <div className="flex items-center gap-1">
+                  <div className="w-20 h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-blue-500 transition-all"
+                      style={{ width: `${(task.impactRating / 10) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-gray-700 font-medium w-4">{task.impactRating}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 w-10">Effort</span>
+                <div className="flex items-center gap-1">
+                  <div className="w-20 h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-orange-500 transition-all"
+                      style={{ width: `${(task.effortRating / 10) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-gray-700 font-medium w-4">{task.effortRating}</span>
+                </div>
+              </div>
+            </div>
+            
+            {/* Edit indicator */}
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 transition-colors mt-auto" />
+          </div>
+        </div>
+      </div>
+    );
+  }, [keyTasks, getDelegationScore, getDelegationRecommendation, getPriorityColor, getPriorityLabel, getDelegationColor, openEditModal]);
 
   // Memoized filtering and sorting
   const filteredAndSortedTasks = useMemo(() => {
@@ -292,76 +417,83 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         <CardContent>
           {/* Task List */}
           {filteredAndSortedTasks.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {filterType === 'all' && searchQuery === '' && (
-                <p className="text-sm text-gray-600 mb-3">
-                  Tasks ordered by delegation readiness (best candidates first)
-                </p>
+                <div className="space-y-4">
+                  {/* Group tasks by delegation readiness */}
+                  {(() => {
+                    const excellentTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) >= 4);
+                    const goodTasks = filteredAndSortedTasks.filter(t => {
+                      const score = getDelegationScore(t);
+                      return score >= 1 && score < 4;
+                    });
+                    const considerTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) === 0);
+                    const keepTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) < 0);
+                    
+                    return (
+                      <>
+                        {excellentTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+                              <div className="w-8 h-0.5 bg-emerald-400" />
+                              <span>Excellent Delegation Candidates</span>
+                              <div className="flex-1 h-0.5 bg-emerald-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {excellentTasks.map((task, idx) => renderTaskCard(task, idx))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {goodTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                              <div className="w-8 h-0.5 bg-green-400" />
+                              <span>Good Delegation Candidates</span>
+                              <div className="flex-1 h-0.5 bg-green-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {goodTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {considerTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-yellow-700">
+                              <div className="w-8 h-0.5 bg-yellow-400" />
+                              <span>Consider for Delegation</span>
+                              <div className="flex-1 h-0.5 bg-yellow-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {considerTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length + goodTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {keepTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
+                              <div className="w-8 h-0.5 bg-gray-400" />
+                              <span>Keep on Your Plate</span>
+                              <div className="flex-1 h-0.5 bg-gray-200" />
+                            </div>
+                            <div className="space-y-2">
+                              {keepTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length + goodTasks.length + considerTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
               )}
               
-              {filteredAndSortedTasks.map((task, index) => {
-                const originalIndex = keyTasks.findIndex(t => 
-                  t.title === task.title && 
-                  t.description === task.description && 
-                  t.impactRating === task.impactRating &&
-                  t.effortRating === task.effortRating
-                );
-                const delegationScore = getDelegationScore(task);
-                
-                return (
-                  <div
-                    key={`task-${index}-${task.title}`}
-                    className="group border rounded-lg p-4 hover:bg-gray-50 cursor-pointer transition-colors"
-                    onClick={() => openEditModal(task, originalIndex)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-gray-900 truncate">
-                          {task.title}
-                        </h4>
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-1">
-                          {task.description}
-                        </p>
-                      </div>
-                      
-                      <div className="flex items-center gap-2 ml-4">
-                        {/* Priority Badge */}
-                        <Badge className={getPriorityColor(task.impactRating)}>
-                          {getPriorityLabel(task.impactRating)}
-                        </Badge>
-                        
-                        {/* Delegation Score */}
-                        <Badge className={getDelegationColor(delegationScore)}>
-                          <Target className="w-3 h-3 mr-1" />
-                          {delegationScore > 0 ? '+' : ''}{delegationScore}
-                        </Badge>
-                        
-                        {/* Impact/Effort Quick View */}
-                        <div className="hidden md:flex items-center gap-3 text-xs">
-                          <div className="flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3 text-blue-600" />
-                            <span className="text-gray-600">{task.impactRating}</span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Zap className="w-3 h-3 text-orange-600" />
-                            <span className="text-gray-600">{task.effortRating}</span>
-                          </div>
-                        </div>
-                        
-                        {/* Edit indicator on hover */}
-                        <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 transition-colors" />
-                      </div>
-                    </div>
-                    
-                    {task.estimatedHours && (
-                      <div className="flex items-center gap-1 mt-2 text-xs text-gray-500">
-                        <Clock className="w-3 h-3" />
-                        <span>{task.estimatedHours} hrs/week</span>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {(filterType !== 'all' || searchQuery !== '') && (
+                <div className="space-y-2">
+                  {filteredAndSortedTasks.map((task, index) => renderTaskCard(task, index))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-center py-12 text-gray-500">
