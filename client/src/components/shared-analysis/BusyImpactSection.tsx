@@ -143,10 +143,8 @@ export function BusyImpactSection({
       localData.jobUpdateScore,
       localData.communicationScore,
       localData.projectCompletionScore,
-      localData.resourceUtilizationScore,
       localData.customerSatisfactionScore,
-      localData.revenueImpactScore,
-      localData.teamStressScore
+      localData.revenueImpactScore
     ].filter(Boolean) as number[];
     
     if (scores.length === 0) return null;
@@ -206,15 +204,6 @@ export function BusyImpactSection({
         )}
         
         {renderScoreSlider(
-          'resourceUtilizationScore',
-          'resourceUtilizationNotes',
-          'Resource Utilization',
-          <Users className="h-4 w-4" />,
-          'How efficiently are you using your team and resources?',
-          'text-cyan-600'
-        )}
-        
-        {renderScoreSlider(
           'customerSatisfactionScore',
           'customerSatisfactionNotes',
           'Customer Satisfaction Impact',
@@ -231,15 +220,6 @@ export function BusyImpactSection({
           'How does your current workload affect revenue potential?',
           'text-green-600'
         )}
-        
-        {renderScoreSlider(
-          'teamStressScore',
-          'teamStressNotes',
-          'Team Stress Level',
-          <AlertTriangle className="h-4 w-4" />,
-          'What is the stress level of your team? (1 = extremely stressed, 10 = very relaxed)',
-          'text-red-600'
-        )}
       </div>
 
       {/* Overall Summary */}
@@ -250,15 +230,13 @@ export function BusyImpactSection({
             <CardDescription>Overall assessment of business impact areas</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
               <ScoreDisplay score={localData.quoteResponseScore} label="Quote Response" />
               <ScoreDisplay score={localData.jobUpdateScore} label="Job Updates" />
               <ScoreDisplay score={localData.communicationScore} label="Communication" />
               <ScoreDisplay score={localData.projectCompletionScore} label="Completion" />
-              <ScoreDisplay score={localData.resourceUtilizationScore} label="Resources" />
               <ScoreDisplay score={localData.customerSatisfactionScore} label="Satisfaction" />
               <ScoreDisplay score={localData.revenueImpactScore} label="Revenue" />
-              <ScoreDisplay score={localData.teamStressScore} label="Team Stress" />
             </div>
             
             {(() => {
@@ -284,31 +262,6 @@ export function BusyImpactSection({
         </Card>
       )}
 
-      {/* AI Analysis Evidence */}
-      {aiSuggestions?.evidence && aiSuggestions.evidence.length > 0 && (
-        <Card className="border-blue-200 dark:border-blue-800">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Info className="h-4 w-4 text-blue-600" />
-              AI Analysis Evidence
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {aiSuggestions.evidence.map((quote: string, index: number) => (
-                <div key={index} className="p-2 bg-blue-50 dark:bg-blue-950/20 rounded text-sm italic">
-                  "{quote}"
-                </div>
-              ))}
-            </div>
-            {aiSuggestions.confidence && (
-              <Badge variant="outline" className="mt-3">
-                Confidence: {Math.round(aiSuggestions.confidence * 100)}%
-              </Badge>
-            )}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
