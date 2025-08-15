@@ -662,8 +662,8 @@ export function StepOperationalInsights({
           </CardContent>
         </Card>
 
-        {/* Business Impact Analysis - Moved here */}
-        <div className="col-span-full">
+        {/* Business Impact Analysis - Beside Current Challenges */}
+        <div>
           <BusyImpactSection
             data={{
               quoteResponseTime: busyImpact.quoteResponseTimes,
