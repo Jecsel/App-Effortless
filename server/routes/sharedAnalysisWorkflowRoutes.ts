@@ -916,9 +916,35 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         removedChallenges: data.removedChallenges || [], // Include removed challenges
       };
     } else if (step === 4) {
+      // Check if we have enhanced objectives in AI confidence scores
+      const aiScores = data.aiConfidenceScores as any;
+      
+      // Try to get objectives from enhanced objectives first, then fall back to raw coreObjectives
+      let objectives = data.coreObjectives || [];
+      let tasks = data.keyTasks || [];
+      
+      if (aiScores?.enhancedObjectives && Array.isArray(aiScores.enhancedObjectives)) {
+        // Convert enhanced objectives to simplified format
+        objectives = aiScores.enhancedObjectives.map((obj: any) => 
+          typeof obj === 'string' ? obj : obj.objective || obj
+        );
+        
+        // Generate tasks from dependencies if available
+        if (aiScores.enhancedObjectives.some((obj: any) => obj.dependencies)) {
+          tasks = aiScores.enhancedObjectives.flatMap((obj: any) => 
+            (obj.dependencies || []).map((dep: string) => ({
+              title: dep,
+              description: `Supporting task for: ${obj.objective}`,
+              priority: obj.priority || 'medium',
+              estimatedHours: 10
+            }))
+          ).slice(0, 5);
+        }
+      }
+      
       stepData = {
-        coreObjectives: data.coreObjectives,
-        keyTasks: data.keyTasks,
+        coreObjectives: objectives,
+        keyTasks: tasks,
       };
     } else if (step === 5) {
       stepData = {
