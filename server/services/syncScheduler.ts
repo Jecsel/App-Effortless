@@ -3,6 +3,7 @@ import { syncHistory, syncSchedule, type InsertSyncHistory, type InsertSyncSched
 import { eq, and, lt } from 'drizzle-orm';
 import { ZoomService } from './zoomService';
 import { GHLService } from './ghlService';
+import { meetingCleanupService } from './meetingCleanupService';
 import { dbHealthChecker } from '../utils/dbHealthCheck';
 import { globalSyncProgressTracker } from './syncProgressTracker';
 import { storage } from '../storage';
@@ -42,6 +43,15 @@ export class SyncScheduler {
     for (const schedule of schedules) {
       this.startSchedule(schedule);
     }
+    
+    // Run initial cleanup
+    await meetingCleanupService.runCleanup();
+    
+    // Schedule periodic cleanup every 6 hours
+    setInterval(async () => {
+      console.log('🧹 Running scheduled meeting cleanup...');
+      await meetingCleanupService.runCleanup();
+    }, 6 * 60 * 60 * 1000);
     
     
   }

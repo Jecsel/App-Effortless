@@ -70,6 +70,8 @@ interface ZoomUsersResponse {
   users: ZoomUser[];
 }
 
+import { meetingCleanupService } from './meetingCleanupService';
+
 export class ZoomService {
   private baseUrl = 'https://api.zoom.us/v2';
 
@@ -150,11 +152,22 @@ export class ZoomService {
 
     const meetings = allMeetings;
 
+    // Check current processing recommendations
+    const { smartMeetingProcessor } = await import('./smartMeetingProcessor');
+    const recommendations = await smartMeetingProcessor.getProcessingRecommendations();
+    
+    if (!recommendations.shouldProceed) {
+      console.warn(`⚠️ Skipping participant enhancement: ${recommendations.reason}`);
+      return meetings;
+    }
+
     // Rate-limited enhancement of meetings with participant information
-    // Process meetings in batches to avoid rate limiting
-    const batchSize = 5; // Process 5 meetings at a time
-    const delayBetweenBatches = 2000; // 2 second delay between batches
+    // Use dynamic batch size based on current system state
+    const batchSize = recommendations.recommendedBatchSize;
+    const delayBetweenBatches = recommendations.delayBetweenBatches;
     const enhancedMeetings = [];
+    
+    console.log(`📊 Processing with batch size: ${batchSize}, delay: ${delayBetweenBatches}ms`);
     
     for (let i = 0; i < meetings.length; i += batchSize) {
       const batch = meetings.slice(i, i + batchSize);
@@ -180,9 +193,13 @@ export class ZoomService {
           } catch (error: any) {
             // Check if it's a rate limit error
             if (error.message?.includes('429') || error.message?.includes('Too Many Requests')) {
-              console.warn(`⚠️ Rate limited for meeting ${meeting.id}, will retry with basic info`);
-            } else if (error.message?.includes('404') || error.message?.includes('does not exist')) {
-              console.info(`Meeting ${meeting.id} no longer exists, skipping participants`);
+              console.warn(`⚠️ Rate limited for meeting ${meeting.id}, marking for retry`);
+              // Mark as rate limited for later retry
+              await meetingCleanupService.markMeetingAsRateLimited(meeting.id.toString());
+            } else if (error.message?.includes('404') || error.message?.includes('does not exist') || error.message?.includes('Meeting Not Found')) {
+              console.info(`Meeting ${meeting.id} no longer exists, marking as expired`);
+              // Mark as expired to avoid future processing
+              await meetingCleanupService.markMeetingAsExpired(meeting.id.toString());
             } else {
               console.warn(`Failed to get participants for meeting ${meeting.id}:`, error.message);
             }

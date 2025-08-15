@@ -31,7 +31,7 @@ import { generateJobInviteWithAI } from "./services/jobInviteAI";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
-import { eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { eq, inArray, isNotNull, isNull, not, and, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 import { config } from './config/environment';
 
@@ -1243,6 +1243,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: 'Failed to fetch Zoom users',
         details: error instanceof Error ? error.message : 'Unknown error'
       });
+    }
+  });
+
+  // Get meeting validation status
+  app.get('/api/meetings/validation-status', requireAuth, async (req: any, res: any) => {
+    try {
+      const { meetingCleanupService } = await import('./services/meetingCleanupService');
+      const stats = await meetingCleanupService.getValidationStats();
+      
+      // Get recent errors
+      const recentErrors = await db.select({
+        zoomMeetingId: meetings.zoomMeetingId,
+        title: meetings.title,
+        validationStatus: meetings.validationStatus,
+        errorCount: meetings.validationErrorCount,
+        lastAttempt: meetings.lastValidationAttempt
+      })
+      .from(meetings)
+      .where(and(
+        not(eq(meetings.validationStatus, 'active')),
+        not(isNull(meetings.lastValidationAttempt))
+      ))
+      .orderBy(meetings.lastValidationAttempt)
+      .limit(10);
+      
+      res.json({
+        stats,
+        recentErrors,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error fetching validation status:', error);
+      res.status(500).json({ error: 'Failed to fetch validation status' });
+    }
+  });
+  
+  // Manual cleanup trigger
+  app.post('/api/meetings/cleanup', requireAuth, async (req: any, res: any) => {
+    try {
+      const { meetingCleanupService } = await import('./services/meetingCleanupService');
+      await meetingCleanupService.runCleanup();
+      
+      const stats = await meetingCleanupService.getValidationStats();
+      
+      res.json({
+        message: 'Cleanup completed successfully',
+        stats,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error running cleanup:', error);
+      res.status(500).json({ error: 'Failed to run cleanup' });
     }
   });
 
