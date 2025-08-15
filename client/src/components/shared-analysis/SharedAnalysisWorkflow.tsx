@@ -8,7 +8,7 @@ import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useStepDataCache } from '@/hooks/useStepDataCache';
 import { StepProgressIndicator } from './StepProgressIndicator';
-import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
+import { AnalysisStatusIndicator, type AnalysisStatus } from './AnalysisStatusIndicator';
 import { StepValidationIndicator } from './StepValidationIndicator';
 import { JobInviteModal } from '../job-invite/JobInviteModal';
 
@@ -27,7 +27,7 @@ interface SharedAnalysisWorkflowProps {
 
 export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
-  const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready'>>({
+  const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, AnalysisStatus>>({
     2: 'idle',
     3: 'idle', 
     4: 'idle',
@@ -544,6 +544,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(4, data)}
               onAiAnalyze={() => handleAiAnalyze(4)}
+              analysisStatus={analysisStatuses[4]}
             />
             <AnalysisStatusIndicator 
               nextStepNumber={5} 

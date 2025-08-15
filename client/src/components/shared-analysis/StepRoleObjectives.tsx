@@ -31,6 +31,7 @@ interface StepRoleObjectivesProps {
   onAiAnalyze?: () => void;
   isLoading?: boolean;
   aiSuggestions?: Partial<RoleObjectives>;
+  analysisStatus?: 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready';
 }
 
 export function StepRoleObjectives({
@@ -43,6 +44,7 @@ export function StepRoleObjectives({
   onAiAnalyze,
   isLoading = false,
   aiSuggestions,
+  analysisStatus = 'idle',
 }: StepRoleObjectivesProps) {
   // State for reviewable objectives with approval status
   const [objectives, setObjectives] = useState<ReviewableObjective[]>([]);
@@ -279,6 +281,18 @@ export function StepRoleObjectives({
       setError('No objectives found. Please ensure the previous analysis steps are completed.');
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
+
+  // Re-fetch objectives when analysis completes
+  useEffect(() => {
+    if (analysisStatus === 'complete' || analysisStatus === 'ready') {
+      console.log('[StepRoleObjectives] Analysis completed, re-fetching objectives...');
+      // Reset the fetch guard to allow re-fetching
+      hasAttemptedFetchRef.current = false;
+      setRetryCount(0);
+      // Force a re-fetch of objectives
+      debouncedFetchObjectives(100); // Quick fetch after analysis completes
+    }
+  }, [analysisStatus, debouncedFetchObjectives]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {

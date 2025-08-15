@@ -1,7 +1,7 @@
 import { CheckCircle, Clock, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
-type AnalysisStatus = 'idle' | 'triggered' | 'analyzing' | 'complete';
+export type AnalysisStatus = 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready';
 
 interface AnalysisStatusIndicatorProps {
   nextStepNumber: number;
