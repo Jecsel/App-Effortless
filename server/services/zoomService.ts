@@ -150,34 +150,63 @@ export class ZoomService {
 
     const meetings = allMeetings;
 
-    // Enhance meetings with detailed participant information including emails
-    const enhancedMeetings = await Promise.all(
-      meetings.map(async (meeting: any) => {
-        try {
-          const participants = await this.getMeetingParticipants(accessToken, meeting.uuid);
-          return {
-            ...meeting,
-            participants: participants.map(p => ({
-              name: p.name,
-              email: p.user_email,
-              duration: p.duration,
-              joinTime: p.join_time,
-              leaveTime: p.leave_time
-            }))
-          };
-        } catch (error) {
-          console.warn(`Failed to get participants for meeting ${meeting.id}:`, error);
-          // Return meeting with basic participant info if detailed fetch fails
-          return {
-            ...meeting,
-            participants: meeting.participants?.map((p: any) => ({
-              name: p.name,
-              email: p.user_email || null
-            })) || []
-          };
-        }
-      })
-    );
+    // Rate-limited enhancement of meetings with participant information
+    // Process meetings in batches to avoid rate limiting
+    const batchSize = 5; // Process 5 meetings at a time
+    const delayBetweenBatches = 2000; // 2 second delay between batches
+    const enhancedMeetings = [];
+    
+    for (let i = 0; i < meetings.length; i += batchSize) {
+      const batch = meetings.slice(i, i + batchSize);
+      
+      // Process current batch
+      const batchResults = await Promise.all(
+        batch.map(async (meeting: any) => {
+          try {
+            // Add a small delay between individual requests in the batch
+            await new Promise(resolve => setTimeout(resolve, 200 * (i % batchSize)));
+            
+            const participants = await this.getMeetingParticipants(accessToken, meeting.uuid);
+            return {
+              ...meeting,
+              participants: participants.map(p => ({
+                name: p.name,
+                email: p.user_email,
+                duration: p.duration,
+                joinTime: p.join_time,
+                leaveTime: p.leave_time
+              }))
+            };
+          } catch (error: any) {
+            // Check if it's a rate limit error
+            if (error.message?.includes('429') || error.message?.includes('Too Many Requests')) {
+              console.warn(`⚠️ Rate limited for meeting ${meeting.id}, will retry with basic info`);
+            } else if (error.message?.includes('404') || error.message?.includes('does not exist')) {
+              console.info(`Meeting ${meeting.id} no longer exists, skipping participants`);
+            } else {
+              console.warn(`Failed to get participants for meeting ${meeting.id}:`, error.message);
+            }
+            
+            // Return meeting with basic participant info if detailed fetch fails
+            return {
+              ...meeting,
+              participants: meeting.participants?.map((p: any) => ({
+                name: p.name,
+                email: p.user_email || null
+              })) || []
+            };
+          }
+        })
+      );
+      
+      enhancedMeetings.push(...batchResults);
+      
+      // Wait between batches to avoid rate limiting
+      if (i + batchSize < meetings.length) {
+        console.log(`Processing Zoom meetings: ${enhancedMeetings.length}/${meetings.length} completed`);
+        await new Promise(resolve => setTimeout(resolve, delayBetweenBatches));
+      }
+    }
 
     return enhancedMeetings;
   }
