@@ -1,21 +1,24 @@
 // Main 6-step shared analysis workflow component
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
+import { useStepDataCache } from '@/hooks/useStepDataCache';
 import { StepProgressIndicator } from './StepProgressIndicator';
+import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
+import { StepValidationIndicator } from './StepValidationIndicator';
+import { JobInviteModal } from '../job-invite/JobInviteModal';
+
+// Import step components normally for now (can be optimized with lazy loading later)
 import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
 import { StepRoleObjectives } from './StepRoleObjectives';
 import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
-import { AnalysisStatusIndicator } from './AnalysisStatusIndicator';
-import { StepValidationIndicator } from './StepValidationIndicator';
-import { JobInviteModal } from '../job-invite/JobInviteModal';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -35,6 +38,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
   const [step6Loading, setStep6Loading] = useState(true);
   const [step6HasLoadedOnce, setStep6HasLoadedOnce] = useState(false);
+  
+  // Use caching for step data
+  const { getCachedData, setCachedData, invalidateKey } = useStepDataCache();
 
 
   
@@ -61,28 +67,38 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
 
 
-  // Load step data when step changes
+  // Load step data when step changes - with caching
   useEffect(() => {
     if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
+        const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
+        
+        // Check cache first
+        const cachedData = getCachedData(cacheKey);
+        if (cachedData) {
+          setCurrentStepData(cachedData);
+          return;
+        }
+        
+        // If not cached, fetch from API
         const data = await getStepData(workflowState.currentStep);
         if (data) {
           setCurrentStepData(data);
+          // Cache for 2 minutes
+          setCachedData(cacheKey, data, 120000);
         }
-        
-
       };
       loadStepData();
     }
-  }, [workflowState?.currentStep, isInitialized, getStepData]);
+  }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData]);
 
-  // Load Step 6 data when reaching step 6
+  // Load Step 6 data when reaching step 6 - Progressive loading with prioritization
   useEffect(() => {
     if (workflowState?.currentStep === 6 && isInitialized && !step6HasLoadedOnce) {
       let isCancelled = false;
       
       const loadStep6Data = async () => {
-        console.log('Step 6: Starting to load all steps data...');
+        console.log('Step 6: Starting progressive data loading...');
         
         const stepData: any = {
           step1: {},
@@ -93,24 +109,62 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         };
 
         try {
-          const [data1, data2, data3, data4, data5] = await Promise.all([
-            getStepData(1).catch((e) => { console.warn('Step 1 load failed:', e); return {}; }),
-            getStepData(2).catch((e) => { console.warn('Step 2 load failed:', e); return {}; }),
-            getStepData(3).catch((e) => { console.warn('Step 3 load failed:', e); return {}; }),
-            getStepData(4).catch((e) => { console.warn('Step 4 load failed:', e); return {}; }),
-            getStepData(5).catch((e) => { console.warn('Step 5 load failed:', e); return {}; })
+          // Helper function to get step data with caching
+          const getStepDataWithCache = async (step: number) => {
+            const cacheKey = `step-${shareToken}-${step}`;
+            const cachedData = getCachedData(cacheKey);
+            
+            if (cachedData) {
+              console.log(`Step ${step}: Using cached data`);
+              return cachedData;
+            }
+            
+            const data = await getStepData(step).catch((e) => { 
+              console.warn(`Step ${step} load failed:`, e); 
+              return {}; 
+            });
+            
+            if (data && Object.keys(data).length > 0) {
+              setCachedData(cacheKey, data, 120000); // Cache for 2 minutes
+            }
+            return data;
+          };
+
+          // Load critical data first (Steps 1, 2, 3)
+          const criticalDataPromise = Promise.all([
+            getStepDataWithCache(1),
+            getStepDataWithCache(2),
+            getStepDataWithCache(3)
           ]);
 
+          // Then load secondary data (Steps 4, 5) 
+          const secondaryDataPromise = Promise.all([
+            getStepDataWithCache(4),
+            getStepDataWithCache(5)
+          ]);
+
+          // Load critical data first
+          const [data1, data2, data3] = await criticalDataPromise;
+          
           if (!isCancelled) {
             stepData.step1 = data1 || {};
             stepData.step2 = data2 || {};
             stepData.step3 = data3 || {};
+            
+            // Update with partial data for faster initial render
+            setAllWorkflowData({ ...stepData });
+            setStep6Loading(false);
+          }
+
+          // Then load secondary data
+          const [data4, data5] = await secondaryDataPromise;
+          
+          if (!isCancelled) {
             stepData.step4 = data4 || {};
             stepData.step5 = data5 || {};
 
             console.log('Step 6: Successfully loaded all steps data');
             setAllWorkflowData(stepData);
-            setStep6Loading(false);
             setStep6HasLoadedOnce(true);
           }
         } catch (error) {
@@ -139,7 +193,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         clearTimeout(timeout);
       };
     }
-  }, [workflowState?.currentStep, isInitialized, step6HasLoadedOnce]);
+  }, [workflowState?.currentStep, isInitialized, step6HasLoadedOnce, getStepData, shareToken, getCachedData, setCachedData]);
 
 
 

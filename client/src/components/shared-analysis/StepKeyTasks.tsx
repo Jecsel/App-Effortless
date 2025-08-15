@@ -11,6 +11,7 @@ import { Plus, X, Clock, MapPin, Briefcase, Loader2, Edit, TrendingUp, ChevronRi
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { FieldVersionButton } from '@/components/ui/field-version-button';
 import { TaskEditModal } from './TaskEditModal';
+import { useDebounce } from '@/hooks/useDebounce';
 
 interface KeyTask {
   title: string;
@@ -60,6 +61,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [selectedTaskIndex, setSelectedTaskIndex] = useState<number | null>(null);
   const [filterType, setFilterType] = useState<'all' | 'delegate' | 'keep'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Convert legacy task format to new format
   const convertLegacyTask = useCallback((task: any): KeyTask => {
@@ -299,11 +301,11 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const filteredAndSortedTasks = useMemo(() => {
     let filtered = [...keyTasks];
     
-    // Apply search filter
-    if (searchQuery) {
+    // Apply search filter with debounced query
+    if (debouncedSearchQuery) {
       filtered = filtered.filter(task => 
-        task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        task.description.toLowerCase().includes(searchQuery.toLowerCase())
+        task.title.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
+        task.description.toLowerCase().includes(debouncedSearchQuery.toLowerCase())
       );
     }
     
@@ -325,7 +327,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       // Secondary sort: impact rating (highest first)
       return b.impactRating - a.impactRating;
     });
-  }, [keyTasks, searchQuery, filterType, getDelegationScore]);
+  }, [keyTasks, debouncedSearchQuery, filterType, getDelegationScore]);
 
   const canProceed = useMemo(() => keyTasks.length > 0, [keyTasks]);
 
@@ -418,7 +420,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           {/* Task List */}
           {filteredAndSortedTasks.length > 0 ? (
             <div className="space-y-3">
-              {filterType === 'all' && searchQuery === '' && (
+              {filterType === 'all' && debouncedSearchQuery === '' && (
                 <div className="space-y-4">
                   {/* Group tasks by delegation readiness */}
                   {(() => {
@@ -489,7 +491,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                 </div>
               )}
               
-              {(filterType !== 'all' || searchQuery !== '') && (
+              {(filterType !== 'all' || debouncedSearchQuery !== '') && (
                 <div className="space-y-2">
                   {filteredAndSortedTasks.map((task, index) => renderTaskCard(task, index))}
                 </div>
@@ -503,7 +505,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                   <p className="font-medium">No tasks added yet</p>
                   <p className="text-sm mt-1">Click "Add Task" to get started or use AI analysis</p>
                 </>
-              ) : searchQuery || filterType !== 'all' ? (
+              ) : debouncedSearchQuery || filterType !== 'all' ? (
                 <>
                   <p className="font-medium">No tasks match your criteria</p>
                   <p className="text-sm mt-1">Try adjusting your search or filters</p>
