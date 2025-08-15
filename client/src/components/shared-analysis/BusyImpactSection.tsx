@@ -1,7 +1,6 @@
 // Simplified Busy Impact Analysis component with 1-10 rating scale only
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
@@ -122,14 +121,6 @@ export function BusyImpactSection({
                 <span className="text-xs text-muted-foreground">10 (Excellent)</span>
               </div>
             </div>
-            
-            <Textarea
-              value={(localData[notesField] as string) || ''}
-              onChange={(e) => handleFieldChange(notesField, e.target.value)}
-              placeholder="Additional notes..."
-              className="min-h-[60px]"
-              disabled={isLoading}
-            />
           </div>
         </CardContent>
       </Card>
