@@ -662,7 +662,175 @@ export function StepOperationalInsights({
           </CardContent>
         </Card>
 
-        {/* 12-Month Goals */}
+        {/* Business Impact Analysis - Moved here */}
+        <div className="col-span-full">
+          <BusyImpactSection
+            data={{
+              quoteResponseTime: busyImpact.quoteResponseTimes,
+              jobUpdateFrequency: busyImpact.jobUpdateFrequency,
+              customerCommunicationQuality: busyImpact.customerCommunication,
+              // Include all new fields if they exist in busyImpact
+              ...(busyImpact as any)
+            }}
+            onChange={(data) => setBusyImpact(prev => ({
+              ...prev,
+              quoteResponseTimes: data.quoteResponseTime || '',
+              jobUpdateFrequency: data.jobUpdateFrequency || '',
+              customerCommunication: data.customerCommunicationQuality || '',
+              // Store the simplified fields
+              quoteResponseScore: data.quoteResponseScore,
+              jobUpdateScore: data.jobUpdateScore,
+              communicationScore: data.communicationScore,
+              projectCompletionScore: data.projectCompletionScore,
+              resourceUtilizationScore: data.resourceUtilizationScore,
+              customerSatisfactionScore: data.customerSatisfactionScore,
+              revenueImpactScore: data.revenueImpactScore,
+              teamStressScore: data.teamStressScore,
+              quoteResponseNotes: data.quoteResponseNotes,
+              jobUpdateNotes: data.jobUpdateNotes,
+              communicationNotes: data.communicationNotes,
+              projectCompletionNotes: data.projectCompletionNotes,
+              resourceUtilizationNotes: data.resourceUtilizationNotes,
+              customerSatisfactionNotes: data.customerSatisfactionNotes,
+              revenueImpactNotes: data.revenueImpactNotes,
+              teamStressNotes: data.teamStressNotes
+            }))}
+            isLoading={isLoading}
+            aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
+              quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
+                ? (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes)
+                : ((localAiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || (aiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || ''),
+              jobUpdateFrequency: typeof (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency) === 'string'
+                ? (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency)
+                : ((localAiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || (aiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || ''),
+              customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
+                ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
+                : ((localAiSuggestions?.busyImpact?.customerCommunication as any)?.current || (aiSuggestions?.busyImpact?.customerCommunication as any)?.current || ''),
+              confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
+              evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
+            } : undefined}
+          />
+        </div>
+      </div>
+
+      {/* Time Allocation */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Clock className="w-5 h-5" />
+              Time Allocation Breakdown
+            </CardTitle>
+            <AIFieldIndicator 
+              hasAnalysis={timeAllocation.adminWork > 0 || timeAllocation.clientWork > 0 || timeAllocation.businessDevelopment > 0}
+              confidence={70}
+              summary='AI-estimated from role discussion'
+              analysisType="operational"
+            />
+          </div>
+          <CardDescription>
+            How do you currently spend your working time? (Percentages should total 100%)
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Admin Work ({timeAllocation.adminWork}%)
+                </label>
+                <Slider
+                  value={[timeAllocation.adminWork]}
+                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, adminWork: value }))}
+                  max={100}
+                  step={5}
+                  className="w-full"
+                />
+                <p className="text-xs text-gray-500 mt-1">Paperwork, invoicing, scheduling</p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Client Work ({timeAllocation.clientWork}%)
+                </label>
+                <Slider
+                  value={[timeAllocation.clientWork]}
+                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, clientWork: value }))}
+                  max={100}
+                  step={5}
+                  className="w-full"
+                />
+                <p className="text-xs text-gray-500 mt-1">Direct client service delivery</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Business Development ({timeAllocation.businessDevelopment}%)
+                </label>
+                <Slider
+                  value={[timeAllocation.businessDevelopment]}
+                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, businessDevelopment: value }))}
+                  max={100}
+                  step={5}
+                  className="w-full"
+                />
+                <p className="text-xs text-gray-500 mt-1">Sales, marketing, networking</p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  Other ({timeAllocation.other}%)
+                </label>
+                <Slider
+                  value={[timeAllocation.other]}
+                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, other: value }))}
+                  max={100}
+                  step={5}
+                  className="w-full"
+                />
+                <p className="text-xs text-gray-500 mt-1">Training, maintenance, misc</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+            <p className="text-sm text-gray-600">
+              Total: {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other}%
+              {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other !== 100 && (
+                <span className="text-orange-600 ml-2">(Should total 100%)</span>
+              )}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Team Structure & 12-Month Goals */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <TeamStructureSection
+          data={{
+            totalEmployees: teamStructure.totalEmployees,
+            numberOfContractors: teamStructure.contractors,
+            otherTeamDetails: teamStructure.others
+          }}
+          onChange={(data) => setTeamStructure(prev => ({
+            ...prev,
+            totalEmployees: data.totalEmployees || 1,
+            contractors: data.numberOfContractors || 0,
+            others: data.otherTeamDetails || ''
+          }))}
+          isLoading={isLoading}
+          aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
+            totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
+            numberOfContractors: (localAiSuggestions?.teamStructure?.contractors || aiSuggestions?.teamStructure?.contractors),
+            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others),
+            confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
+            evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
+          } : undefined}
+        />
+        
+        {/* 12-Month Goals - Moved here */}
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -789,171 +957,6 @@ export function StepOperationalInsights({
             </div>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Time Allocation */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Clock className="w-5 h-5" />
-              Time Allocation Breakdown
-            </CardTitle>
-            <AIFieldIndicator 
-              hasAnalysis={timeAllocation.adminWork > 0 || timeAllocation.clientWork > 0 || timeAllocation.businessDevelopment > 0}
-              confidence={70}
-              summary='AI-estimated from role discussion'
-              analysisType="operational"
-            />
-          </div>
-          <CardDescription>
-            How do you currently spend your working time? (Percentages should total 100%)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Admin Work ({timeAllocation.adminWork}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.adminWork]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, adminWork: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Paperwork, invoicing, scheduling</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Client Work ({timeAllocation.clientWork}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.clientWork]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, clientWork: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Direct client service delivery</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Business Development ({timeAllocation.businessDevelopment}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.businessDevelopment]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, businessDevelopment: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Sales, marketing, networking</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Other ({timeAllocation.other}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.other]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, other: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Training, maintenance, misc</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-            <p className="text-sm text-gray-600">
-              Total: {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other}%
-              {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other !== 100 && (
-                <span className="text-orange-600 ml-2">(Should total 100%)</span>
-              )}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Team Structure & Busy Impact Analysis */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TeamStructureSection
-          data={{
-            totalEmployees: teamStructure.totalEmployees,
-            numberOfContractors: teamStructure.contractors,
-            otherTeamDetails: teamStructure.others
-          }}
-          onChange={(data) => setTeamStructure(prev => ({
-            ...prev,
-            totalEmployees: data.totalEmployees || 1,
-            contractors: data.numberOfContractors || 0,
-            others: data.otherTeamDetails || ''
-          }))}
-          isLoading={isLoading}
-          aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
-            totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
-            numberOfContractors: (localAiSuggestions?.teamStructure?.contractors || aiSuggestions?.teamStructure?.contractors),
-            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others),
-            confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
-            evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
-          } : undefined}
-        />
-        
-        <BusyImpactSection
-          data={{
-            quoteResponseTime: busyImpact.quoteResponseTimes,
-            jobUpdateFrequency: busyImpact.jobUpdateFrequency,
-            customerCommunicationQuality: busyImpact.customerCommunication,
-            // Include all new fields if they exist in busyImpact
-            ...(busyImpact as any)
-          }}
-          onChange={(data) => setBusyImpact(prev => ({
-            ...prev,
-            quoteResponseTimes: data.quoteResponseTime || '',
-            jobUpdateFrequency: data.jobUpdateFrequency || '',
-            customerCommunication: data.customerCommunicationQuality || '',
-            // Store the simplified fields
-            quoteResponseScore: data.quoteResponseScore,
-            jobUpdateScore: data.jobUpdateScore,
-            communicationScore: data.communicationScore,
-            projectCompletionScore: data.projectCompletionScore,
-            resourceUtilizationScore: data.resourceUtilizationScore,
-            customerSatisfactionScore: data.customerSatisfactionScore,
-            revenueImpactScore: data.revenueImpactScore,
-            teamStressScore: data.teamStressScore,
-            quoteResponseNotes: data.quoteResponseNotes,
-            jobUpdateNotes: data.jobUpdateNotes,
-            communicationNotes: data.communicationNotes,
-            projectCompletionNotes: data.projectCompletionNotes,
-            resourceUtilizationNotes: data.resourceUtilizationNotes,
-            customerSatisfactionNotes: data.customerSatisfactionNotes,
-            revenueImpactNotes: data.revenueImpactNotes,
-            teamStressNotes: data.teamStressNotes
-          }))}
-          isLoading={isLoading}
-          aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
-            quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
-              ? (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes)
-              : ((localAiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || (aiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || ''),
-            jobUpdateFrequency: typeof (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency) === 'string'
-              ? (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency)
-              : ((localAiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || (aiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || ''),
-            customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
-              ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
-              : ((localAiSuggestions?.busyImpact?.customerCommunication as any)?.current || (aiSuggestions?.busyImpact?.customerCommunication as any)?.current || ''),
-            confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
-            evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
-          } : undefined}
-        />
       </div>
 
 
