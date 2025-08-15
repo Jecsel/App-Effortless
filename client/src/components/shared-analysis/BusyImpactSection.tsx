@@ -40,14 +40,18 @@ export function BusyImpactSection({
     setLocalData(data);
     
     // Show custom fields if data contains non-standard options
+    // Add safety checks to prevent includes errors
     setShowCustomQuoteResponse(!!(data.customQuoteResponseTime || 
-      (data.quoteResponseTime && !QUOTE_RESPONSE_OPTIONS.includes(data.quoteResponseTime as QuoteResponseOption))));
+      (data.quoteResponseTime && Array.isArray(QUOTE_RESPONSE_OPTIONS) && 
+       !QUOTE_RESPONSE_OPTIONS.includes(data.quoteResponseTime as QuoteResponseOption))));
     
     setShowCustomJobUpdate(!!(data.customJobUpdateFrequency || 
-      (data.jobUpdateFrequency && !JOB_UPDATE_OPTIONS.includes(data.jobUpdateFrequency as JobUpdateOption))));
+      (data.jobUpdateFrequency && Array.isArray(JOB_UPDATE_OPTIONS) && 
+       !JOB_UPDATE_OPTIONS.includes(data.jobUpdateFrequency as JobUpdateOption))));
     
     setShowCustomCommunication(!!(data.customCommunicationQuality || 
-      (data.customerCommunicationQuality && !COMMUNICATION_QUALITY_OPTIONS.includes(data.customerCommunicationQuality as CommunicationQualityOption))));
+      (data.customerCommunicationQuality && Array.isArray(COMMUNICATION_QUALITY_OPTIONS) && 
+       !COMMUNICATION_QUALITY_OPTIONS.includes(data.customerCommunicationQuality as CommunicationQualityOption))));
   }, [data]);
 
   const handleFieldChange = (field: keyof BusyImpactAnalysis, value: any) => {

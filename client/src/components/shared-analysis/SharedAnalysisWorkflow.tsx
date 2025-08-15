@@ -310,16 +310,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Enhanced error handling to prevent blank pages
   if (error) {
+    // Ensure error is converted to string for safe comparison
+    const errorMessage = typeof error === 'string' ? error : 
+                        error instanceof Error ? error.message : 
+                        JSON.stringify(error);
+    
     return (
       <div className="max-w-2xl mx-auto mt-8">
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {error.includes('not found') ? 
+            {errorMessage.includes('not found') ? 
               'This shared analysis link was not found. Please check the URL or request a new link.' :
-              error.includes('expired') ?
+              errorMessage.includes('expired') ?
                 'This shared analysis link has expired. Please request a new link.' :
-                `Error loading analysis: ${error}`
+                `Error loading analysis: ${errorMessage}`
             }
           </AlertDescription>
         </Alert>

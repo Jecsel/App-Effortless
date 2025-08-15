@@ -468,7 +468,8 @@ export function StepOperationalInsights({
   };
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
-    if (item.trim() && !list.includes(item.trim())) {
+    // Add safety checks to prevent includes error
+    if (item && typeof item === 'string' && item.trim() && Array.isArray(list) && !list.includes(item.trim())) {
       setList([...list, item.trim()]);
     }
   };
