@@ -126,7 +126,7 @@ export class SMSService {
     
     const body = `${greeting}
 
-Your AI Business Insights analysis is ready to view!
+Your TradieVA's EffortlessVA analysis is ready to view!
 
 Access your personalized analysis here:
 ${shareLink}

@@ -108,7 +108,7 @@ export class NotificationService {
       ${emailContent.body.replace(/\n/g, '<br>')}
     </div>
     <div class="footer">
-      © 2025 AI Business Insights | Powered by TradieVA
+      © 2025 TradieVA's EffortlessVA Platform
     </div>
   </div>
 </body>

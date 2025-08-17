@@ -37,7 +37,7 @@ export function registerNotificationRoutes(app: Express) {
         service: "Email (Mailtrap)",
         configured: hasMailtrap,
         fromEmail: "hello@effortlessva.ai",
-        fromName: "AI Business Insights",
+        fromName: "EffortlessVA",
         requiredEnvVars: {
           MAILTRAP_API_TOKEN: hasMailtrap
         }
@@ -71,7 +71,7 @@ export function registerNotificationRoutes(app: Express) {
         });
       }
 
-      const testMessage = message || "Test message from AI Business Insights. Your SMS notifications are working correctly!";
+      const testMessage = message || "Test message from TradieVA's EffortlessVA Platform. Your SMS notifications are working correctly!";
       
       const result = await smsService.sendNotification(phoneNumber, testMessage);
       
@@ -104,8 +104,8 @@ export function registerNotificationRoutes(app: Express) {
         });
       }
 
-      const testSubject = subject || "Test Email from EffortlessVA";
-      const testMessage = message || content || "Your email notifications are working correctly! This is a test message from the EffortlessVA platform.";
+      const testSubject = subject || "Test Email from TradieVA's EffortlessVA Platform";
+      const testMessage = message || content || "Your email notifications are working correctly! This is a test message from TradieVA's EffortlessVA Platform.";
       
       const sent = await emailService.sendEmail({
         to: email,
@@ -117,7 +117,7 @@ export function registerNotificationRoutes(app: Express) {
             <div>${testMessage.split('\n').map(line => `<p>${line}</p>`).join('')}</div>
             <hr />
             <p style="color: #666; font-size: 12px;">
-              This is an automated test email from EffortlessVA.
+              This is an automated test email from TradieVA's EffortlessVA Platform.
             </p>
           </div>
         `,
