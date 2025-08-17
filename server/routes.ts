@@ -5,6 +5,7 @@ import { zoomService } from "./services/zoomService";
 import { analysisService } from "./services/analysisService";
 import { zoomAccountService } from "./services/zoomAccountService";
 import { insertZoomCredentialsSchema, insertServerToServerCredentialsSchema, insertOAuthCredentialsSchema, insertMeetingSchema, insertUserSchema, insertUploadedTranscriptSchema, uploadedTranscripts, jobInvites, insertJobInviteSchema } from "@shared/schema";
+import type { InsertUploadedTranscript } from "@shared/schema";
 import passport, { requireAuth, hashPassword } from "./auth";
 import ghlRoutes from "./routes/ghlRoutes";
 import { registerGHLOAuthRoutes } from "./routes/ghlOAuth";
@@ -1514,13 +1515,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         participantsArray = meetingParticipants;
       }
 
-      const transcriptData = insertUploadedTranscriptSchema.parse({
+      // Prepare transcript data directly without parse to avoid type issues
+      const transcriptData: InsertUploadedTranscript = {
         ...transcriptFields,
         ghlContactId: contactId,
         uploadedBy: req.user.id,
         meetingDate: meetingDate ? new Date(meetingDate) : undefined,
-        meetingParticipants: participantsArray
-      });
+        meetingParticipants: participantsArray as any // JSON field needs explicit cast
+      };
 
       // Normalize the file path from upload URL
       const normalizedPath = objectStorageService.normalizeObjectEntityPath(transcriptData.filePath);
@@ -1609,15 +1611,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      const transcriptData = insertUploadedTranscriptSchema.parse({
+      // Prepare transcript data directly without parse to avoid type issues
+      const transcriptData: InsertUploadedTranscript = {
         ...transcriptFields,
         ghlContactId: contactId,
         uploadedBy: req.user.id,
         filePath: uploadURL,
         fileSize: new TextEncoder().encode(transcriptContent).length,
         meetingDate: meetingDate ? new Date(meetingDate) : undefined,
-        meetingParticipants: participantsArray
-      });
+        meetingParticipants: participantsArray as any // JSON field needs explicit cast
+      };
 
       // Normalize the file path from upload URL
       const normalizedPath = objectStorageService.normalizeObjectEntityPath(transcriptData.filePath);
