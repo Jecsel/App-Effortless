@@ -107,6 +107,12 @@ export function registerNotificationRoutes(app: Express) {
       const testSubject = subject || "Test Email from TradieVA's EffortlessVA Platform";
       const testMessage = message || content || "Your email notifications are working correctly! This is a test message from TradieVA's EffortlessVA Platform.";
       
+      // Helper function to convert URLs in text to clickable links
+      const makeUrlsClickable = (text: string) => {
+        const urlRegex = /(https?:\/\/[^\s]+)/g;
+        return text.replace(urlRegex, '<a href="$1" style="color: #667eea; text-decoration: underline;">$1</a>');
+      };
+      
       const sent = await emailService.sendEmail({
         to: email,
         subject: testSubject,
@@ -114,7 +120,7 @@ export function registerNotificationRoutes(app: Express) {
         html: `
           <div style="font-family: Arial, sans-serif; padding: 20px;">
             <h2>${testSubject}</h2>
-            <div>${testMessage.split('\n').map(line => `<p>${line}</p>`).join('')}</div>
+            <div>${testMessage.split('\n').map(line => `<p>${makeUrlsClickable(line)}</p>`).join('')}</div>
             <hr />
             <p style="color: #666; font-size: 12px;">
               This is an automated test email from TradieVA's EffortlessVA Platform.

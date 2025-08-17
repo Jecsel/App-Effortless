@@ -390,9 +390,15 @@ export class EmailService {
   }
 
   private textToHtml(text: string): string {
+    // Convert URLs to clickable links
+    const makeUrlsClickable = (text: string) => {
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      return text.replace(urlRegex, '<a href="$1" style="color: #667eea; text-decoration: underline;">$1</a>');
+    };
+    
     return text
       .split('\n')
-      .map(line => `<p>${line}</p>`)
+      .map(line => `<p>${makeUrlsClickable(line)}</p>`)
       .join('\n');
   }
 
