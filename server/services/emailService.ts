@@ -41,7 +41,7 @@ export class EmailService {
     
     // Email settings
     this.fromEmail = "hello@effortlessva.ai"; // Your verified sender domain
-    this.fromName = "AI Business Insights";
+    this.fromName = "EffortlessVA";
 
     // Initialize based on mode
     if (this.emailMode === 'testing') {
@@ -217,9 +217,9 @@ export class EmailService {
     const { firstName, loginUrl } = variables;
     
     return {
-      subject: 'Welcome to AI Business Insights Platform',
+      subject: 'Welcome to EffortlessVA Platform',
       html: this.generateEmailHtml({
-        title: 'Welcome to AI Business Insights!',
+        title: 'Welcome to EffortlessVA!',
         content: `
           <p>Hi ${firstName || 'there'},</p>
           <p>Welcome to our AI-powered business intelligence platform! We're excited to help you transform your professional communication through intelligent workflow management.</p>
@@ -228,10 +228,10 @@ export class EmailService {
             <a href="${loginUrl}" class="button">Get Started</a>
           </div>
           <p>If you have any questions, feel free to reach out to our support team.</p>
-          <p>Best regards,<br>The AI Business Insights Team</p>
+          <p>Best regards,<br>The EffortlessVA Team</p>
         `
       }),
-      text: `Welcome to AI Business Insights Platform!\n\nHi ${firstName || 'there'},\n\nWelcome to our AI-powered business intelligence platform! Your account has been successfully created.\n\nGet started: ${loginUrl}\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Welcome to EffortlessVA Platform!\n\nHi ${firstName || 'there'},\n\nWelcome to our AI-powered business intelligence platform! Your account has been successfully created.\n\nGet started: ${loginUrl}\n\nBest regards,\nThe EffortlessVA Team`
     };
   }
 
@@ -256,10 +256,10 @@ export class EmailService {
             <a href="${analysisUrl}" class="button">View Your Analysis</a>
           </div>
           <p>This link will be active for 30 days.</p>
-          <p>Best regards,<br>The AI Business Insights Team</p>
+          <p>Best regards,<br>The EffortlessVA Team</p>
         `
       }),
-      text: `Your Business Analysis is Complete\n\nHi ${customerName},\n\nGreat news! Your business analysis has been completed and is ready for review.\n\nView your analysis: ${analysisUrl}\n\nThis link will be active for 30 days.\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Your Business Analysis is Complete\n\nHi ${customerName},\n\nGreat news! Your business analysis has been completed and is ready for review.\n\nView your analysis: ${analysisUrl}\n\nThis link will be active for 30 days.\n\nBest regards,\nThe EffortlessVA Team`
     };
   }
 
@@ -277,10 +277,10 @@ export class EmailService {
           </div>
           <p>This code will expire in ${expiryMinutes} minutes.</p>
           <p>If you didn't request this code, please ignore this email.</p>
-          <p>Best regards,<br>The AI Business Insights Team</p>
+          <p>Best regards,<br>The EffortlessVA Team</p>
         `
       }),
-      text: `Your Two-Factor Authentication Code\n\nYour verification code is: ${code}\n\nThis code will expire in ${expiryMinutes} minutes.\n\nIf you didn't request this code, please ignore this email.\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Your Two-Factor Authentication Code\n\nYour verification code is: ${code}\n\nThis code will expire in ${expiryMinutes} minutes.\n\nIf you didn't request this code, please ignore this email.\n\nBest regards,\nThe EffortlessVA Team`
     };
   }
 
@@ -299,10 +299,10 @@ export class EmailService {
             <a href="${formUrl}" class="button">Complete the Form</a>
           </div>
           <p>The form should take approximately 15-20 minutes to complete.</p>
-          <p>Best regards,<br>The AI Business Insights Team</p>
+          <p>Best regards,<br>The EffortlessVA Team</p>
         `
       }),
-      text: `Invitation to Complete Strategy Analysis Form\n\nHi ${recipientName},\n\n${senderName} has invited you to complete a comprehensive strategy analysis form.\n\nComplete the form: ${formUrl}\n\nThe form should take approximately 15-20 minutes to complete.\n\nBest regards,\nThe AI Business Insights Team`
+      text: `Invitation to Complete Strategy Analysis Form\n\nHi ${recipientName},\n\n${senderName} has invited you to complete a comprehensive strategy analysis form.\n\nComplete the form: ${formUrl}\n\nThe form should take approximately 15-20 minutes to complete.\n\nBest regards,\nThe EffortlessVA Team`
     };
   }
 
@@ -376,7 +376,7 @@ export class EmailService {
               <h1>${params.title}</h1>
               ${params.content}
               <div class="footer">
-                <p>© 2025 AI Business Insights Platform. All rights reserved.</p>
+                <p>© 2025 EffortlessVA Platform. All rights reserved.</p>
               </div>
             </div>
           </div>
