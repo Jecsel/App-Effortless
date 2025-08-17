@@ -95,7 +95,7 @@ export function registerNotificationRoutes(app: Express) {
   // Send test email
   app.post("/api/notifications/email/test", requireAuth, async (req, res) => {
     try {
-      const { email, subject, message } = req.body;
+      const { email, subject, message, content } = req.body;
       
       if (!email) {
         return res.status(400).json({
@@ -104,8 +104,8 @@ export function registerNotificationRoutes(app: Express) {
         });
       }
 
-      const testSubject = subject || "Test Email from AI Business Insights";
-      const testMessage = message || "Your email notifications are working correctly! This is a test message from the AI Business Insights platform.";
+      const testSubject = subject || "Test Email from EffortlessVA";
+      const testMessage = message || content || "Your email notifications are working correctly! This is a test message from the EffortlessVA platform.";
       
       const sent = await emailService.sendEmail({
         to: email,
@@ -114,10 +114,10 @@ export function registerNotificationRoutes(app: Express) {
         html: `
           <div style="font-family: Arial, sans-serif; padding: 20px;">
             <h2>${testSubject}</h2>
-            <p>${testMessage}</p>
+            <div>${testMessage.split('\n').map(line => `<p>${line}</p>`).join('')}</div>
             <hr />
             <p style="color: #666; font-size: 12px;">
-              This is an automated test email from AI Business Insights.
+              This is an automated test email from EffortlessVA.
             </p>
           </div>
         `,
