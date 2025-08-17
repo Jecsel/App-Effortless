@@ -71,30 +71,50 @@ interface ZoomUsersResponse {
 }
 
 import { meetingCleanupService } from './meetingCleanupService';
+import { automationDebugLogger } from './automationDebugLogger';
 
 export class ZoomService {
   private baseUrl = 'https://api.zoom.us/v2';
 
   async getAccessToken(accountId: string, clientId: string, clientSecret: string): Promise<string> {
-    const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+    const endTimer = automationDebugLogger.startTimer('ZoomService', 'getAccessToken');
     
-    const response = await fetch('https://zoom.us/oauth/token', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Basic ${credentials}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: `grant_type=account_credentials&account_id=${accountId}`,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
+    try {
+      const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
       
-      throw new Error(`Failed to get access token: ${response.statusText} - ${errorText}`);
-    }
+      const response = await fetch('https://zoom.us/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${credentials}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `grant_type=account_credentials&account_id=${accountId}`,
+      });
 
-    const data: ZoomTokenResponse = await response.json();
-    return data.access_token;
+      if (!response.ok) {
+        const errorText = await response.text();
+        const error = new Error(`Failed to get access token: ${response.statusText} - ${errorText}`);
+        automationDebugLogger.logError('ZoomService', 'getAccessToken', error, {
+          accountId,
+          statusCode: response.status,
+          errorText
+        });
+        throw error;
+      }
+
+      const data: ZoomTokenResponse = await response.json();
+      endTimer();
+      automationDebugLogger.logZoomSync('access_token_obtained', { 
+        accountId,
+        scopes: data.scope,
+        expiresIn: data.expires_in 
+      }, true);
+      
+      return data.access_token;
+    } catch (error) {
+      endTimer();
+      throw error;
+    }
   }
 
   async getMeetings(accessToken: string, from?: string, to?: string): Promise<ZoomMeeting[]> {
@@ -102,27 +122,34 @@ export class ZoomService {
   }
 
   async getMeetingsForUser(accessToken: string, userId: string, from?: string, to?: string): Promise<ZoomMeeting[]> {
+    const endTimer = automationDebugLogger.startTimer('ZoomService', 'getMeetingsForUser');
+    
     // Enhanced pagination to handle high-volume users
     let allMeetings: any[] = [];
     let nextPageToken = '';
     let page = 1;
     const maxPages = 10; // Safety limit to prevent infinite loops
 
-    do {
-      const params = new URLSearchParams({
-        type: 'past',
-        page_size: '300', // Increased from 30 to 300 (max allowed)
-      });
+    try {
+      automationDebugLogger.logZoomSync('meetings_fetch_started', {
+        userId,
+        from,
+        to
+      }, true);
 
-      if (from) params.append('from', from);
-      if (to) params.append('to', to);
-      if (nextPageToken) params.append('next_page_token', nextPageToken);
+      do {
+        const params = new URLSearchParams({
+          type: 'past',
+          page_size: '300', // Increased from 30 to 300 (max allowed)
+        });
 
-      
+        if (from) params.append('from', from);
+        if (to) params.append('to', to);
+        if (nextPageToken) params.append('next_page_token', nextPageToken);
 
-      const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
+        const response = await fetch(`${this.baseUrl}/users/${userId}/meetings?${params}`, {
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
       });
@@ -225,7 +252,24 @@ export class ZoomService {
       }
     }
 
+    endTimer();
+    automationDebugLogger.logZoomSync('meetings_fetch_completed', {
+      userId,
+      totalMeetings: enhancedMeetings.length,
+      batchSize,
+      processingTime: Date.now()
+    }, true);
+
     return enhancedMeetings;
+    } catch (error) {
+      endTimer();
+      automationDebugLogger.logError('ZoomService', 'getMeetingsForUser', error as Error, {
+        userId,
+        from,
+        to
+      });
+      throw error;
+    }
   }
 
   async getMeetingParticipants(accessToken: string, meetingUuid: string): Promise<ZoomMeetingParticipant[]> {

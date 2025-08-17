@@ -20,6 +20,7 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 import { EnhancedRoleObjectivesService } from './enhancedRoleObjectivesService';
 import { ImprovedObjectivesService } from './improvedObjectivesService';
+import { automationDebugLogger } from './automationDebugLogger';
 
 interface TranscriptSegment {
   speaker: string;
@@ -37,8 +38,14 @@ export class AIWorkflowAnalyzer {
     metadata?: any;
     overallConfidence: number;
   }> {
+    const endTimer = automationDebugLogger.startTimer('AIWorkflowAnalyzer', 'analyzePersonalProfile');
+    
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
-      throw new Error('Rate limit exceeded for AI analysis');
+      const error = new Error('Rate limit exceeded for AI analysis');
+      automationDebugLogger.logError('AIWorkflowAnalyzer', 'analyzePersonalProfile', error, {
+        participant: context.participantEmails?.[0] || 'anonymous'
+      });
+      throw error;
     }
 
     return PerformanceMonitor.measure('ai_personal_profile_analysis', async () => {
@@ -48,6 +55,12 @@ export class AIWorkflowAnalyzer {
       });
 
       try {
+        automationDebugLogger.logAIAnalysis('personal_profile_started', {
+          meetingId: context.meetingId,
+          participantCount: context.participantEmails.length,
+          transcriptLength: context.meetingTranscript.length
+        });
+        
         // Use enhanced AI analysis that includes passion analysis with source quotes
         const analysis = await this.extractPersonalProfileFromTranscript(context.meetingTranscript);
         
@@ -57,13 +70,26 @@ export class AIWorkflowAnalyzer {
           passionQuotesFound: analysis.metadata?.passionAnalysis?.sourceQuotes?.length || 0
         });
 
+        endTimer();
+        automationDebugLogger.logAIAnalysis('personal_profile_completed', {
+          meetingId: context.meetingId,
+          fieldsExtracted: Object.keys(analysis.data).length,
+          confidence: analysis.overallConfidence,
+          hasPassionAnalysis: !!analysis.metadata?.passionAnalysis
+        });
+
         return {
           data: analysis.data,
           metadata: analysis.metadata,
           overallConfidence: analysis.overallConfidence
         };
       } catch (error) {
+        endTimer();
         SharedAnalysisLogger.error('Enhanced personal profile AI analysis failed', error);
+        automationDebugLogger.logError('AIWorkflowAnalyzer', 'analyzePersonalProfile', error as Error, {
+          meetingId: context.meetingId,
+          participantEmails: context.participantEmails
+        });
         throw error;
       }
     });
@@ -78,8 +104,14 @@ export class AIWorkflowAnalyzer {
     metadata?: any;
     overallConfidence: number;
   }> {
+    const endTimer = automationDebugLogger.startTimer('AIWorkflowAnalyzer', 'analyzeBusinessCore');
+    
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
-      throw new Error('Rate limit exceeded for AI analysis');
+      const error = new Error('Rate limit exceeded for AI analysis');
+      automationDebugLogger.logError('AIWorkflowAnalyzer', 'analyzeBusinessCore', error, {
+        participant: context.participantEmails?.[0] || 'anonymous'
+      });
+      throw error;
     }
 
     return PerformanceMonitor.measure('ai_business_core_analysis', async () => {
@@ -87,6 +119,12 @@ export class AIWorkflowAnalyzer {
         hasPersonalProfile: !!personalProfile,
         transcriptLength: context.meetingTranscript.length,
         meetingId: context.meetingId
+      });
+
+      automationDebugLogger.logAIAnalysis('business_core_started', {
+        meetingId: context.meetingId,
+        hasPersonalProfile: !!personalProfile,
+        transcriptLength: context.meetingTranscript.length
       });
 
       // Use the comprehensive Business Overview Orchestrator for multi-source analysis
@@ -116,6 +154,14 @@ export class AIWorkflowAnalyzer {
           socialConfidence: orchestratorResult.analysisMetadata.socialConfidence
         });
 
+        endTimer();
+        automationDebugLogger.logAIAnalysis('business_core_completed', {
+          meetingId: context.meetingId,
+          fieldsExtracted: Object.keys(data).filter(key => data[key as keyof BusinessCore]).length,
+          confidence: orchestratorResult.analysisMetadata.combinedConfidence,
+          sources: orchestratorResult.analysisMetadata.sources.length
+        });
+
         return {
           data,
           metadata: orchestratorResult.analysisMetadata,
@@ -123,6 +169,11 @@ export class AIWorkflowAnalyzer {
         };
         
       } catch (error) {
+        endTimer();
+        automationDebugLogger.logError('AIWorkflowAnalyzer', 'analyzeBusinessCore', error as Error, {
+          meetingId: context.meetingId,
+          hasPersonalProfile: !!personalProfile
+        });
         SharedAnalysisLogger.error('Comprehensive business analysis failed, falling back to transcript-only', error);
         
         // Fallback to transcript-only analysis if orchestrator fails
