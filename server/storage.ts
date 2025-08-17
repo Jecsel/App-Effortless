@@ -202,6 +202,18 @@ export class DatabaseStorage implements IStorage {
       .insert(transcripts)
       .values(insertTranscript)
       .returning();
+    
+    // Trigger automation for TradieVA Strategy Sessions
+    try {
+      const { onTranscriptDownloaded } = await import('./services/simpleAutomation');
+      await onTranscriptDownloaded(
+        transcript.meetingId,
+        transcript.content
+      );
+    } catch (error) {
+      console.error('Failed to trigger automation for transcript:', error);
+    }
+    
     return transcript;
   }
 

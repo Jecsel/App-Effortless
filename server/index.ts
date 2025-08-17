@@ -176,6 +176,21 @@ app.use((req, res, next) => {
     console.error(error);
   }
 
+  // Initialize simple automation for TradieVA Strategy Session processing
+  try {
+    const { default: SimpleAutomationService } = await import('./services/simpleAutomation');
+    const automation = SimpleAutomationService.getInstance();
+    console.log('🤖 Simple Automation Service initialized successfully');
+    console.log('📊 Automatic TradieVA session processing is now active');
+    
+    // Process any existing TradieVA sessions on startup
+    setTimeout(() => {
+      automation.processExistingTranscripts();
+    }, 5000); // Delay to allow system to fully initialize
+  } catch (error) {
+    console.error('❌ Failed to initialize automation:', error);
+  }
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes

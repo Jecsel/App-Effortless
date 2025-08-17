@@ -55,7 +55,7 @@ export class AIWorkflowAnalyzer {
       });
 
       try {
-        automationDebugLogger.logAIAnalysis('personal_profile_started', {
+        automationDebugLogger.logAIAnalysis('step1', 'personal_profile_started', {
           meetingId: context.meetingId,
           participantCount: context.participantEmails.length,
           transcriptLength: context.meetingTranscript.length
@@ -71,7 +71,7 @@ export class AIWorkflowAnalyzer {
         });
 
         endTimer();
-        automationDebugLogger.logAIAnalysis('personal_profile_completed', {
+        automationDebugLogger.logAIAnalysis('step1', 'personal_profile_completed', {
           meetingId: context.meetingId,
           fieldsExtracted: Object.keys(analysis.data).length,
           confidence: analysis.overallConfidence,
@@ -121,7 +121,7 @@ export class AIWorkflowAnalyzer {
         meetingId: context.meetingId
       });
 
-      automationDebugLogger.logAIAnalysis('business_core_started', {
+      automationDebugLogger.logAIAnalysis('step2', 'business_core_started', {
         meetingId: context.meetingId,
         hasPersonalProfile: !!personalProfile,
         transcriptLength: context.meetingTranscript.length
@@ -155,7 +155,7 @@ export class AIWorkflowAnalyzer {
         });
 
         endTimer();
-        automationDebugLogger.logAIAnalysis('business_core_completed', {
+        automationDebugLogger.logAIAnalysis('step2', 'business_core_completed', {
           meetingId: context.meetingId,
           fieldsExtracted: Object.keys(data).filter(key => data[key as keyof BusinessCore]).length,
           confidence: orchestratorResult.analysisMetadata.combinedConfidence,
