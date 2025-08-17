@@ -3,6 +3,9 @@
  * Supports multiple delivery methods: email, SMS, and webhook notifications
  */
 
+import { emailService } from "./emailService";
+import { smsService } from "./smsService";
+
 interface NotificationResult {
   success: boolean;
   message: string;
@@ -13,6 +16,7 @@ interface NotificationResult {
 interface ShareLinkNotification {
   recipientEmail: string;
   recipientName: string;
+  recipientPhone?: string;
   shareUrl: string;
   meetingTitle: string;
   opportunityId?: string;
@@ -75,49 +79,129 @@ export class NotificationService {
    * Send email notification with share link
    */
   private static async sendEmailNotification(notification: ShareLinkNotification): Promise<NotificationResult> {
-    // In a production environment, this would integrate with:
-    // - SendGrid, Mailgun, AWS SES, or similar email service
-    // - Template engine for styled emails
-    // - Delivery tracking and bounce handling
-
-    const emailContent = this.generateEmailContent(notification);
-    
-    
-    
-    
-    
-    
-    // TODO: Integrate with actual email service
-    // For now, we'll simulate successful email sending
-    return {
-      success: true,
-      message: `Email prepared for ${notification.recipientEmail} (Integration pending)`,
-      deliveryMethod: 'email',
-      timestamp: new Date()
-    };
+    try {
+      const emailContent = this.generateEmailContent(notification);
+      
+      // Use the actual email service to send
+      const sent = await emailService.sendEmail({
+        to: notification.recipientEmail,
+        toName: notification.recipientName,
+        subject: emailContent.subject,
+        html: `<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+    .content { padding: 30px; background: #f9f9f9; }
+    .button { display: inline-block; padding: 15px 30px; background: #667eea; color: white; text-decoration: none; border-radius: 5px; margin: 20px 0; }
+    .footer { padding: 20px; text-align: center; color: #666; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Your Analysis is Ready!</h1>
+    </div>
+    <div class="content">
+      ${emailContent.body.replace(/\n/g, '<br>')}
+    </div>
+    <div class="footer">
+      © 2025 AI Business Insights | Powered by TradieVA
+    </div>
+  </div>
+</body>
+</html>`,
+        text: emailContent.body,
+        category: 'shared_analysis'
+      });
+      
+      if (sent) {
+        console.log(`[NotificationService] Email sent successfully to ${notification.recipientEmail}`);
+        return {
+          success: true,
+          message: `Email sent to ${notification.recipientEmail}`,
+          deliveryMethod: 'email',
+          timestamp: new Date()
+        };
+      } else {
+        console.error(`[NotificationService] Failed to send email to ${notification.recipientEmail}`);
+        return {
+          success: false,
+          message: `Failed to send email to ${notification.recipientEmail}`,
+          deliveryMethod: 'email',
+          timestamp: new Date()
+        };
+      }
+    } catch (error) {
+      console.error('[NotificationService] Email error:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Email sending failed',
+        deliveryMethod: 'email',
+        timestamp: new Date()
+      };
+    }
   }
 
   /**
    * Send SMS notification with share link
    */
   private static async sendSMSNotification(notification: ShareLinkNotification): Promise<NotificationResult> {
-    // In a production environment, this would integrate with:
-    // - Twilio, AWS SNS, or similar SMS service
-    // - Phone number validation
-    // - SMS delivery tracking
+    if (!notification.recipientPhone) {
+      return {
+        success: false,
+        message: 'No phone number provided for SMS',
+        deliveryMethod: 'sms',
+        timestamp: new Date()
+      };
+    }
 
-    const smsContent = this.generateSMSContent(notification);
-    
-    
-    
-    
-    // TODO: Integrate with actual SMS service
-    return {
-      success: true,
-      message: `SMS prepared (Integration pending)`,
-      deliveryMethod: 'sms',
-      timestamp: new Date()
-    };
+    try {
+      // Validate phone number before sending
+      if (!smsService.isValidPhoneNumber(notification.recipientPhone)) {
+        return {
+          success: false,
+          message: `Invalid phone number format: ${notification.recipientPhone}`,
+          deliveryMethod: 'sms',
+          timestamp: new Date()
+        };
+      }
+
+      // Use the actual SMS service to send
+      const result = await smsService.sendSharedAnalysisLink(
+        notification.recipientPhone,
+        notification.shareUrl,
+        notification.recipientName
+      );
+      
+      if (result.success) {
+        console.log(`[NotificationService] SMS sent successfully to ${notification.recipientPhone}`);
+        return {
+          success: true,
+          message: `SMS sent to ${notification.recipientPhone} (Message ID: ${result.messageId})`,
+          deliveryMethod: 'sms',
+          timestamp: new Date()
+        };
+      } else {
+        console.error(`[NotificationService] Failed to send SMS: ${result.error}`);
+        return {
+          success: false,
+          message: result.error || `Failed to send SMS to ${notification.recipientPhone}`,
+          deliveryMethod: 'sms',
+          timestamp: new Date()
+        };
+      }
+    } catch (error) {
+      console.error('[NotificationService] SMS error:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'SMS sending failed',
+        deliveryMethod: 'sms',
+        timestamp: new Date()
+      };
+    }
   }
 
   /**

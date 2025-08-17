@@ -135,27 +135,42 @@ export class SimpleAutomationService {
       const personalProfileResult = await AIWorkflowAnalyzer.analyzePersonalProfile(analysisContext);
       const personalProfile = personalProfileResult.data;
       
-      // Save to workflow submission
-      await db.insert(sharedAnalysisWorkflowSubmissions).values({
-        shareToken,
-        meetingId,
-        currentStep: 1,
-        fullName: personalProfile.fullName || '',
-        email: personalProfile.email || '',
-        mobile: personalProfile.mobile || '',
-        passions: personalProfile.passions || '',
-        personality: personalProfile.personality || '',
-        techComfortLevel: personalProfile.techComfortLevel || '',
-        freeTimeActivities: personalProfile.freeTimeActivities || '',
-        currentReading: personalProfile.currentReading || ''
-      }).onConflictDoUpdate({
-        target: [sharedAnalysisWorkflowSubmissions.shareToken],
-        set: {
-          fullName: personalProfile.fullName || '',
-          passions: personalProfile.passions || '',
-          personality: personalProfile.personality || ''
-        }
+      // Check if submission already exists
+      const existingSubmission = await db.query.sharedAnalysisWorkflowSubmissions.findFirst({
+        where: (submissions, { eq }) => eq(submissions.shareToken, shareToken)
       });
+
+      if (existingSubmission) {
+        // Update existing submission
+        await db
+          .update(sharedAnalysisWorkflowSubmissions)
+          .set({
+            fullName: personalProfile.fullName || '',
+            email: personalProfile.email || '',
+            mobile: personalProfile.mobile || '',
+            passions: personalProfile.passions || '',
+            personality: personalProfile.personality || '',
+            techComfortLevel: personalProfile.techComfortLevel || '',
+            freeTimeActivities: personalProfile.freeTimeActivities || '',
+            currentReading: personalProfile.currentReading || ''
+          })
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+      } else {
+        // Insert new submission
+        await db.insert(sharedAnalysisWorkflowSubmissions).values({
+          shareToken,
+          meetingId,
+          currentStep: 1,
+          fullName: personalProfile.fullName || '',
+          email: personalProfile.email || '',
+          mobile: personalProfile.mobile || '',
+          passions: personalProfile.passions || '',
+          personality: personalProfile.personality || '',
+          techComfortLevel: personalProfile.techComfortLevel || '',
+          freeTimeActivities: personalProfile.freeTimeActivities || '',
+          currentReading: personalProfile.currentReading || ''
+        });
+      }
 
       // Analyze Intelligence Phase
       console.log('🏢 Analyzing Intelligence Phase...');
@@ -199,6 +214,27 @@ export class SimpleAutomationService {
         })
         .where(eq(analysisShareLinks.shareToken, shareToken));
 
+      // Send notification if email or phone is available
+      try {
+        const { NotificationService } = await import('./notificationService');
+        const appUrl = process.env.FRONTEND_URL || 'https://localhost:5000';
+        const shareUrl = `${appUrl}/share/${shareToken}`;
+        
+        const notificationResult = await NotificationService.sendShareLinkNotification({
+          recipientEmail: personalProfile.email || '',
+          recipientName: personalProfile.fullName || 'Valued Client',
+          recipientPhone: personalProfile.mobile,
+          shareUrl,
+          meetingTitle,
+          deliveryMethods: personalProfile.mobile ? ['email', 'sms'] : ['email']
+        });
+        
+        console.log('📧 Notification results:', notificationResult);
+      } catch (notifyError) {
+        console.error('Failed to send notification:', notifyError);
+        // Don't fail the entire process if notification fails
+      }
+      
       console.log(`✅ Automation completed for meeting ${meetingId}`);
       
       automationDebugLogger.logWorkflowStep(

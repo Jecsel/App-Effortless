@@ -23,6 +23,7 @@ import industryDetectionRoutes from "./routes/industryDetectionRoutes";
 import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
 import { registerEmailRoutes } from "./routes/emailRoutes";
+import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
@@ -1139,6 +1140,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Email routes
   registerEmailRoutes(app);
+  registerNotificationRoutes(app);
   
   // Debug and logging routes for production monitoring
   const debugRoutes = await import('./routes/debugRoutes');
