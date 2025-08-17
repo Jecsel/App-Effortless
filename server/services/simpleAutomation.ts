@@ -116,20 +116,24 @@ export class SimpleAutomationService {
         throw new Error(`Meeting ${meetingId} not found`);
       }
 
+      // Extract participant emails from participants array
+      const participantEmails = meeting.participants?.map(p => p.email).filter(Boolean) as string[] || [];
+
       // Perform AI analysis
       console.log(`🧠 Starting AI analysis for meeting ${meetingId}...`);
       
       const analysisContext = {
         meetingId,
         meetingTranscript: transcriptContent,
-        participantEmails: meeting.participantEmails || [],
+        participantEmails,
         meetingDuration: 60, // Default 60 minutes for TradieVA sessions
         confidenceThreshold: 0.7
       };
 
       // Analyze Foundation Phase
       console.log('📊 Analyzing Foundation Phase...');
-      const personalProfile = await this.aiAnalyzer.analyzePersonalProfile(analysisContext);
+      const personalProfileResult = await AIWorkflowAnalyzer.analyzePersonalProfile(analysisContext);
+      const personalProfile = personalProfileResult.data;
       
       // Save to workflow submission
       await db.insert(sharedAnalysisWorkflowSubmissions).values({
@@ -155,7 +159,8 @@ export class SimpleAutomationService {
 
       // Analyze Intelligence Phase
       console.log('🏢 Analyzing Intelligence Phase...');
-      const businessOverview = await this.aiAnalyzer.analyzeBusinessOverview(analysisContext);
+      const businessCoreResult = await AIWorkflowAnalyzer.analyzeBusinessCore(analysisContext);
+      const businessOverview = businessCoreResult.data;
       
       await db
         .update(sharedAnalysisWorkflowSubmissions)
@@ -225,16 +230,16 @@ export class SimpleAutomationService {
       console.log('🔍 Scanning for existing TradieVA sessions...');
       
       // Get meetings with transcripts that are TradieVA sessions
-      const meetings = await db
+      const meetingRecords = await db
         .select()
         .from(meetings)
         .limit(100);
 
       let processedCount = 0;
       
-      for (const meeting of meetings) {
-        if (this.isTradiVASession(meeting.topic)) {
-          console.log(`📋 Found TradieVA session: ${meeting.topic}`);
+      for (const meeting of meetingRecords) {
+        if (this.isTradiVASession(meeting.title)) {
+          console.log(`📋 Found TradieVA session: ${meeting.title}`);
           
           // Check if transcript exists
           const transcript = await db.query.transcripts.findFirst({
@@ -242,10 +247,15 @@ export class SimpleAutomationService {
           });
 
           if (transcript) {
+            // Convert transcript content to string if it's an array
+            const transcriptText = Array.isArray(transcript.content) 
+              ? transcript.content.map(t => `${t.speaker}: ${t.text}`).join('\n')
+              : transcript.content;
+              
             await this.processTranscript(
               meeting.id,
-              transcript.content,
-              meeting.topic
+              transcriptText,
+              meeting.title
             );
             processedCount++;
             
@@ -289,7 +299,7 @@ export async function onTranscriptDownloaded(
     await automation.processTranscript(
       meetingId,
       transcriptContent,
-      meeting.topic
+      meeting.title
     );
     
   } catch (error) {
