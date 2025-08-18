@@ -120,8 +120,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMeetings(userId: number, userRole?: string): Promise<Meeting[]> {
-    // If user is a manager, return all meetings across all users
-    if (userRole === 'manager') {
+    // If user is a manager or admin, return all meetings across all users
+    if (userRole === 'manager' || userRole === 'admin') {
       const allMeetings = await db
         .select()
         .from(meetings)
@@ -130,7 +130,7 @@ export class DatabaseStorage implements IStorage {
       return allMeetings;
     }
     
-    // Return meetings for specific user (user 3 has all the real TradieVA data)
+    // Return meetings for specific user
     const userMeetings = await db
       .select()
       .from(meetings)
