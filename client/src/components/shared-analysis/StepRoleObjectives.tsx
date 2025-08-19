@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus } from 'lucide-react';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 
@@ -564,15 +564,26 @@ export function StepRoleObjectives({
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-bold text-gray-900">Review Core Objectives</h2>
-          <p className="text-gray-600">No objectives found. Please ensure the previous analysis steps are completed.</p>
+          <p className="text-gray-600">No objectives found. Click the button below to generate objectives based on your analysis.</p>
         </div>
         <div className="flex justify-between">
           <Button variant="outline" onClick={onBack}>
             Back
           </Button>
-          {shareToken && (
-            <Button variant="outline" onClick={handleRetry}>
-              <RefreshCw className="h-4 w-4 mr-2" />
+          <div className="flex gap-2">
+            {onAiAnalyze && (
+              <Button 
+                onClick={onAiAnalyze}
+                variant="default"
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Brain className="h-4 w-4 mr-2" />
+                Analyze with AI
+              </Button>
+            )}
+            {shareToken && (
+              <Button variant="outline" onClick={handleRetry}>
+                <RefreshCw className="h-4 w-4 mr-2" />
               Retry Loading
             </Button>
           )}
