@@ -490,8 +490,43 @@ export function StepOperationalInsights({
   };
 
   const onSubmit = () => {
+    // Combine all challenges from different sources
+    const allChallenges: Array<{ challenge: string; source: 'sales-analysis' | 'ai' | 'user' | 'inferred' }> = [];
+    
+    // Add sales analysis challenges that haven't been removed
+    if (salesAnalysisData?.currentChallenges?.challenges) {
+      salesAnalysisData.currentChallenges.challenges
+        .filter((challenge: string) => !removedChallenges.has(challenge))
+        .forEach((challenge: string) => {
+          allChallenges.push({ challenge, source: 'sales-analysis' as const });
+        });
+    }
+    
+    // Add AI-generated challenges if no sales analysis challenges
+    if (allChallenges.length === 0) {
+      const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
+      aiChallenges
+        .filter((challenge: any) => {
+          const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+          return challengeText && !removedChallenges.has(challengeText);
+        })
+        .forEach((challenge: any) => {
+          const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+          if (challengeText) {
+            allChallenges.push({ challenge: challengeText, source: 'ai' as const });
+          }
+        });
+    }
+    
+    // Add user-added challenges
+    currentChallenges
+      .filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c))
+      .forEach((challenge: string) => {
+        allChallenges.push({ challenge, source: 'user' as const });
+      });
+    
     const completeData = {
-      currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
+      currentChallenges: allChallenges,
       busyImpact: {
         quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
         jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
@@ -506,7 +541,16 @@ export function StepOperationalInsights({
     onNext();
   };
 
-  const isFormValid = currentChallenges.length > 0;
+  // Check if form is valid - must have at least one challenge from any source
+  const salesChallenges = salesAnalysisData?.currentChallenges?.challenges?.filter((c: string) => !removedChallenges.has(c)) || [];
+  const aiChallenges = (!salesChallenges.length ? (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []) : [])
+    .filter((challenge: any) => {
+      const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+      return challengeText && !removedChallenges.has(challengeText);
+    });
+  const userChallenges = currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c));
+  
+  const isFormValid = salesChallenges.length > 0 || aiChallenges.length > 0 || userChallenges.length > 0;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
