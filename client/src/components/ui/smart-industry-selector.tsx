@@ -53,15 +53,14 @@ export function SmartIndustrySelector({
   
   const { toast } = useToast();
 
-  // Initialize state based on current value
+  // Initialize state based on current value - only show custom input for "Other"
   useEffect(() => {
-    if (value === 'Other' && !INDUSTRY_TYPES.includes(value as any)) {
+    if (value === 'Other') {
       setShowCustomInput(true);
-      setCustomInput(value);
-    } else if (value && !INDUSTRY_TYPES.includes(value as any)) {
-      // Value is custom but not "Other" - treat as custom input
-      setShowCustomInput(true);
-      setCustomInput(value);
+      setCustomInput('');
+    } else {
+      setShowCustomInput(false);
+      setCustomInput('');
     }
   }, [value]);
 
@@ -198,8 +197,8 @@ export function SmartIndustrySelector({
         </PopoverContent>
       </Popover>
 
-      {/* Custom Input Field */}
-      {showCustomInput && (
+      {/* Custom Input Field - Only show when "Other" is explicitly selected */}
+      {showCustomInput && value === 'Other' && (
         <div className="space-y-2">
           <Label htmlFor="custom-industry" className="text-sm font-medium">
             Describe your industry
@@ -292,15 +291,7 @@ export function SmartIndustrySelector({
         </Card>
       )}
 
-      {/* Selected Value Display */}
-      {isCustomValue && customInput && !showSuggestion && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" className="text-xs">
-            Custom Industry
-          </Badge>
-          <span>Using: "{customInput}"</span>
-        </div>
-      )}
+      {/* Hide the selected value display - not needed in the form */}
     </div>
   );
 }
