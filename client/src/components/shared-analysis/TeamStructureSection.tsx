@@ -57,11 +57,11 @@ export function TeamStructureSection({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Total Employees */}
+        {/* Total Fulltime Team */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Label htmlFor="totalEmployees" className="text-sm font-medium">
-              Total Employees (including yourself)
+              Total Fulltime Team (office and on-site)
             </Label>
             {hasAiSuggestion('totalEmployees') && (
               <AIFieldIndicator 
