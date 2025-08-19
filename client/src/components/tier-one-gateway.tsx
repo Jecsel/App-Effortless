@@ -153,6 +153,30 @@ export function TierOneGateway({
     return `(${phoneNumber.slice(0, 3)}) ${phoneNumber.slice(3, 6)}-${phoneNumber.slice(6, 10)}`;
   };
 
+  const formatName = (value: string) => {
+    // Format name to proper case with special case handling
+    return value
+      .toLowerCase()
+      .split(' ')
+      .map(word => word.trim())
+      .filter(word => word.length > 0)
+      .map(word => {
+        // Handle special cases like O'Connor, McDonald, etc.
+        if (word.includes("'")) {
+          return word.split("'").map(part => 
+            part.charAt(0).toUpperCase() + part.slice(1)
+          ).join("'");
+        }
+        if (word.includes('-')) {
+          return word.split('-').map(part => 
+            part.charAt(0).toUpperCase() + part.slice(1)
+          ).join('-');
+        }
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  };
+
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-lg">
       <CardHeader className="text-center bg-gradient-to-r from-blue-50 to-purple-50">
@@ -199,6 +223,11 @@ export function TierOneGateway({
                       placeholder="John Smith"
                       className="text-lg p-4 border-2 focus:border-blue-500 transition-colors"
                       autoComplete="name"
+                      onBlur={(e) => {
+                        // Format the name when user leaves the field
+                        const formatted = formatName(e.target.value);
+                        field.onChange(formatted);
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
