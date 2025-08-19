@@ -1,16 +1,30 @@
 import express from 'express';
 import { requireAuth } from '../auth';
 import { db } from '../db';
-import { fieldVersions } from '../../shared/schema';
+import { fieldVersions, analysisShareLinks } from '../../shared/schema';
 import { eq, desc, and } from 'drizzle-orm';
 
 const router = express.Router();
 
-// Get field version history for a specific field 
-router.get('/:shareToken/:fieldPath/history', requireAuth, async (req, res) => {
+// Get field version history for a specific field (public endpoint for shared pages)
+router.get('/:shareToken/:fieldPath/history', async (req, res) => {
   try {
     const { shareToken, fieldPath } = req.params;
     console.log(`🔍 Fetching field history for ${fieldPath} in ${shareToken}`);
+    
+    // Validate share token exists
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, shareToken))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invalid or expired share token'
+      });
+    }
     
     // Decode field path to handle special characters
     const decodedFieldPath = decodeURIComponent(fieldPath);
@@ -57,10 +71,25 @@ router.get('/:shareToken/:fieldPath/history', requireAuth, async (req, res) => {
   }
 });
 
-// Rollback to a specific version
-router.post('/:shareToken/:fieldPath/rollback/:versionNumber', requireAuth, async (req, res) => {
+// Rollback to a specific version (public endpoint for shared pages)
+router.post('/:shareToken/:fieldPath/rollback/:versionNumber', async (req, res) => {
   try {
     const { shareToken, fieldPath, versionNumber } = req.params;
+    
+    // Validate share token exists
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, shareToken))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'Invalid or expired share token'
+      });
+    }
+    
     const decodedFieldPath = decodeURIComponent(fieldPath);
     const targetVersion = parseInt(versionNumber);
     
@@ -126,16 +155,18 @@ router.post('/:shareToken/:fieldPath/rollback/:versionNumber', requireAuth, asyn
     const newVersion = await db
       .insert(fieldVersions)
       .values({
-        shareToken,
+        meetingId: targetRecord.meetingId,
+        shareToken: shareToken,
         fieldPath: decodedFieldPath,
         stepNumber: targetRecord.stepNumber,
         versionNumber: nextVersionNumber,
+        globalVersionNumber: targetRecord.globalVersionNumber,
         fieldName: targetRecord.fieldName,
         fieldValue: targetRecord.fieldValue,
         previousValue: currentVersions[0]?.fieldValue || null,
+        changeType: 'rollback',
         changeSource: 'rollback',
         changeDescription: `Restored to version ${targetVersion}`,
-        changeReason: `User rolled back to version ${targetVersion}`,
         aiConfidence: targetRecord.aiConfidence,
         aiSourceQuotes: targetRecord.aiSourceQuotes,
         createdAt: new Date(),
