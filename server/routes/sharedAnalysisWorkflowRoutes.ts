@@ -447,7 +447,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           busyImpact: (submission[0].busyImpactData as any) || undefined,
         },
         roleObjectives: {
-          coreObjectives: (submission[0].coreObjectivesData as any) || undefined,
+          coreObjectives: (submission[0].coreObjectives as any) || undefined,
           talentWorkHours: submission[0].talentWorkHours || undefined,
           talentWorkTimezone: submission[0].talentWorkTimezone || undefined,
         }
@@ -1473,7 +1473,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               confidenceThreshold: 0.5
             };
 
-            const aiResult = await aiWorkflowAnalyzer.analyzePersonalProfile(context);
+            const aiResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
             
             const perfTime = PerformanceMonitor.end('ai_personal_profile_analysis');
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
@@ -1617,7 +1617,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
+              const improvedAnalysis = await ImprovedObjectivesService.analyzeObjectives({
                 transcript: transcript[0].rawText,
                 personalProfile: {
                   personality: data.personality,
@@ -1642,7 +1642,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                 }
               });
               
-              const performanceResult = PerformanceMonitor.stop('ai_improved_objectives_analysis');
+              const performanceResult = PerformanceMonitor.end('ai_improved_objectives_analysis');
               
               // Save enhanced objectives
               if (improvedAnalysis.success && improvedAnalysis.objectives.length > 0) {
@@ -1664,9 +1664,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
                 
                 // Return the enhanced objectives
-                const simplifiedObjectives = improvedAnalysis.objectives.map(obj => obj.objective);
-                const enhancedTasks = improvedAnalysis.objectives.flatMap(obj => 
-                  obj.dependencies?.map(dep => ({
+                const simplifiedObjectives = improvedAnalysis.objectives.map((obj: any) => obj.objective);
+                const enhancedTasks = improvedAnalysis.objectives.flatMap((obj: any) => 
+                  obj.dependencies?.map((dep: any) => ({
                     title: dep,
                     description: `Supporting task for: ${obj.objective}`,
                     priority: obj.priority || 'medium',

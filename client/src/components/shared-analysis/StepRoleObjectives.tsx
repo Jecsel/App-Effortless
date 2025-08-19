@@ -177,7 +177,7 @@ export function StepRoleObjectives({
             }
             
             // Check if objectives lack enhanced structure
-            const hasEnhancedStructure = reviewableObjectives.some(obj => 
+            const hasEnhancedStructure = reviewableObjectives.some((obj: any) => 
               obj.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 ||
               obj.fullObjective?.coreResponsibilities?.length > 0
             );
@@ -305,7 +305,7 @@ export function StepRoleObjectives({
       }
       
       // Check if objectives lack enhanced structure
-      const hasEnhancedStructure = reviewableObjectives.some(obj => 
+      const hasEnhancedStructure = reviewableObjectives.some((obj: any) => 
         obj.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 ||
         obj.fullObjective?.coreResponsibilities?.length > 0
       );
