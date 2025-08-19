@@ -168,8 +168,9 @@ export const keyTasksSchema = z.object({
   keyTasks: z.array(z.object({
     title: z.string(),
     description: z.string(),
-    impactRating: z.number().min(1).max(10), // How important for achieving objectives (1-10)
-    effortRating: z.number().min(1).max(10), // How difficult to train someone (1-10)
+    // New delegation readiness fields - optional for backward compatibility
+    impactRating: z.number().min(1).max(10).optional(), // How important for achieving objectives (1-10)
+    effortRating: z.number().min(1).max(10).optional(), // How difficult to train someone (1-10)
     estimatedHours: z.number().optional(),
     // Legacy support - will be removed in future versions
     priority: z.enum(['high', 'medium', 'low']).optional(),
@@ -210,8 +211,9 @@ export const roleObjectivesSchema = z.object({
   keyTasks: z.array(z.object({
     title: z.string(),
     description: z.string(),
-    impactRating: z.number().min(1).max(10), // How important for achieving objectives (1-10)
-    effortRating: z.number().min(1).max(10), // How difficult to train someone (1-10)
+    // New delegation readiness fields - optional for backward compatibility
+    impactRating: z.number().min(1).max(10).optional(), // How important for achieving objectives (1-10)
+    effortRating: z.number().min(1).max(10).optional(), // How difficult to train someone (1-10)
     estimatedHours: z.number().optional(),
     // Legacy support - will be removed in future versions
     priority: z.enum(['high', 'medium', 'low']).optional(),
