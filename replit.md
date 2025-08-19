@@ -65,12 +65,14 @@ This AI-powered business intelligence platform transforms professional communica
 - **Enhanced Sentry.io Error Monitoring**: Advanced error tracking across frontend and backend with:
   - **User Feedback Widget**: Integrated feedback button allowing users to report issues directly from the app with system color scheme support
   - **PII Data Collection**: Enabled sendDefaultPii for better debugging with IP addresses and user context
+  - **Console Logging Integration**: All console.log, console.warn, and console.error calls are automatically captured and sent to Sentry as logs for comprehensive debugging context
   - **Smart Error Grouping**: Enhanced error categorization for database errors, API integration issues, and component failures
   - **Session Replay**: Full session replay on errors (100% capture rate) for comprehensive debugging
   - **Breadcrumb Tracking**: Detailed user action and performance breadcrumbs with 100-event buffer
   - **Error Utilities**: Custom error tracking library (`errorTracking.ts`) with specialized functions for API errors, component errors, and performance issues
   - **Automatic User Context**: User information automatically attached to errors from session data
   - **Sensitive Data Protection**: Intelligent redaction of auth tokens while preserving debugging context
+  - **Logs Enabled**: Full logging capability enabled with enableLogs option for capturing all application logs
   - **Status**: ✅ FULLY OPERATIONAL with enhanced capabilities (Updated: August 19, 2025)
 - **Performance Monitoring**: Comprehensive performance tracking with:
   - **Transaction Monitoring**: 100% capture rate for all API endpoints and frontend navigation

@@ -13,11 +13,18 @@ Sentry.init({
   // Enable default PII data collection for better debugging
   sendDefaultPii: true,
   
+  // Enable logs to be sent to Sentry
+  enableLogs: true,
+  
   integrations: [
     Sentry.httpIntegration({
       breadcrumbs: true
     }),
     Sentry.expressIntegration(),
+    // Console logging integration - captures console.log, console.warn, and console.error
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "warn", "error"]
+    }),
     // Capture unhandled promise rejections
     Sentry.onUncaughtExceptionIntegration({
       exitEvenIfOtherHandlersAreRegistered: false

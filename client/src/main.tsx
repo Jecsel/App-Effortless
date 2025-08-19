@@ -8,9 +8,16 @@ Sentry.init({
   // Enable default PII data collection (IP addresses, etc.)
   sendDefaultPii: true,
   
+  // Enable logs to be sent to Sentry
+  enableLogs: true,
+  
   integrations: [
     Sentry.browserTracingIntegration(),
     Sentry.replayIntegration(),
+    // Console logging integration - captures console.log, console.warn, and console.error
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "warn", "error"]
+    }),
     // User feedback widget integration
     Sentry.feedbackIntegration({
       colorScheme: "system", // Follows system/browser theme preference
