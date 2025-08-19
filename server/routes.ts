@@ -69,13 +69,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(404).json({ message: 'Not found' });
     }
     
+    console.log('🧪 Testing Sentry integration...');
+    console.log('SENTRY_DSN exists:', !!process.env.SENTRY_DSN);
+    console.log('SENTRY_DSN length:', process.env.SENTRY_DSN?.length || 0);
+    
+    // Set user context for this test
+    Sentry.setUser({ id: 'test-user', email: 'test@example.com' });
+    Sentry.setTag('endpoint', 'test-sentry-error');
+    Sentry.setContext('test', {
+      timestamp: new Date().toISOString(),
+      userAgent: req.get('User-Agent'),
+      ip: req.ip
+    });
+    
     // Intentionally throw an error to test Sentry integration
     const testError = new Error('Sentry integration test error - this is expected!');
+    console.log('📤 Capturing exception to Sentry...');
     Sentry.captureException(testError);
+    
+    // Also capture a message
+    console.log('📨 Capturing message to Sentry...');
+    Sentry.captureMessage('Test API endpoint called', 'info');
     
     res.status(500).json({ 
       message: 'Test error sent to Sentry successfully',
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
+      sentryDsnSet: !!process.env.SENTRY_DSN,
+      sentryDsnLength: process.env.SENTRY_DSN?.length || 0
     });
   });
 

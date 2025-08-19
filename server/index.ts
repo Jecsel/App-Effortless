@@ -1,9 +1,14 @@
+// Load environment variables FIRST
+import { config } from 'dotenv';
+config();
+
 // Initialize Sentry as early as possible
 import * as Sentry from '@sentry/node';
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
   environment: process.env.NODE_ENV || 'development',
+  release: 'business-intelligence-platform@1.0.0', // Eliminates session warnings
   integrations: [
     Sentry.httpIntegration(),
     Sentry.expressIntegration()
@@ -18,8 +23,15 @@ Sentry.init({
     // Add custom tags for better error grouping
     event.tags = {
       ...event.tags,
-      component: event.request?.url?.startsWith('/api/') ? 'api' : 'static'
+      component: event.request?.url?.startsWith('/api/') ? 'api' : 'static',
+      source: 'shared-analysis-platform'
     };
+    console.log('🔍 Sentry event being sent:', {
+      message: event.message || event.exception?.values?.[0]?.value,
+      level: event.level,
+      environment: event.environment,
+      tags: event.tags
+    });
     return event;
   }
 });
