@@ -51,7 +51,7 @@ export class FieldVersionControlService {
           and(
             shareToken ? eq(fieldVersions.shareToken, shareToken) : eq(fieldVersions.meetingId, meetingId),
             eq(fieldVersions.fieldPath, fieldData.fieldPath),
-            eq(fieldVersions.isActive, true)
+            fieldVersions.isActive
           )
         )
         .limit(1);
@@ -346,7 +346,7 @@ export class FieldVersionControlService {
         .where(
           and(
             shareToken ? eq(fieldVersions.shareToken, shareToken) : eq(fieldVersions.meetingId, meetingId),
-            eq(fieldVersions.isActive, true)
+            fieldVersions.isActive
           )
         )
         .orderBy(fieldVersions.stepNumber, fieldVersions.fieldPath);
@@ -399,7 +399,7 @@ export class FieldVersionControlService {
             and(
               shareToken ? eq(fieldVersions.shareToken, shareToken) : eq(fieldVersions.meetingId, meetingId),
               eq(fieldVersions.fieldPath, fieldData.fieldPath),
-              eq(fieldVersions.isActive, true)
+              fieldVersions.isActive
             )
           )
           .limit(1);

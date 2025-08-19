@@ -125,7 +125,7 @@ router.post('/:shareToken/:fieldPath/rollback/:versionNumber', async (req, res) 
         and(
           eq(fieldVersions.shareToken, shareToken),
           eq(fieldVersions.fieldPath, decodedFieldPath),
-          eq(fieldVersions.isActive, true)
+          fieldVersions.isActive
         )
       );
     

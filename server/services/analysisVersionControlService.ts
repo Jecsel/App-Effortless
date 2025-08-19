@@ -407,7 +407,7 @@ export class AnalysisVersionControlService {
             shareToken 
               ? eq(analysisVersions.shareToken, shareToken)
               : eq(analysisVersions.meetingId, meetingId),
-            eq(analysisVersions.isActive, true)
+            analysisVersions.isActive
           )
         )
         .limit(1);

@@ -1,0 +1,68 @@
+# Error: 500: {"success":false,"error":"Failed to get field history","details":"syntax error at or near \"=\""}
+
+**Issue ID:** 6820823973
+**Project:** javascript-react
+**Date:** 20/08/2025, 11:22:17
+
+## Tags
+
+- **apiError:** True
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **environment:** development
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Windows >=10
+- **os.name:** Windows
+- **replayId:** 6885864a05bf455d945e801ba0ab1b55
+- **transaction:** /share/a8657a083bc55edc30d99a129f300968d3678e232ce17a7da3c5abe9cc5ffe0f
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/a8657a083bc55edc30d99a129f300968d3678e232ce17a7da3c5abe9cc5ffe0f
+- **user:** ip:203.97.64.133
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** 500: {"success":false,"error":"Failed to get field history","details":"syntax error at or near \"=\""}
+
+#### Stacktrace
+
+```
+ throwIfResNotOk in queryClient.ts [Line 11] (In app)
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
+    const text = (await res.text()) || res.statusText;
+    const error = new Error(`${res.status}: ${text}`);  <-- SUSPECT LINE
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+ apiRequest in queryClient.ts [Line 48] (In app)
+    },
+    body: data ? JSON.stringify(data) : undefined,
+    credentials: "include",
+  });
+
+  await throwIfResNotOk(res);  <-- SUSPECT LINE
+  return await res.json();
+}
+
+type UnauthorizedBehavior = "returnNull" | "throw";
+export const getQueryFn: <T>(options: {
+ <object>.queryFn in field-version-button.tsx [Line 36] (In app)
+  // Fetch current version info
+  const { data: versionInfo } = useQuery({
+    queryKey: ['/api/simple-field-version', shareToken, fieldPath, 'current'],
+    queryFn: async () => {
+      try {
+        const response = await apiRequest(`/api/simple-field-version/${shareToken}/${encodeURIComponent(fieldPath)}/history`);  <-- SUSPECT LINE
+        const history = response.history;
+        if (history && history.length > 0) {
+          const currentVersion = history.find((v: any) => v.isActive) || history[0];
+          return {
+            versionNumber: currentVersion.versionNumber,
+```
