@@ -36,6 +36,7 @@ import { ObjectStorageService } from './objectStorage';
 import { eq, inArray, isNotNull, isNull, not, and, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 import { config } from './config/environment';
+import * as Sentry from '@sentry/node';
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -60,6 +61,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         version: '1.0.0'
       });
     }
+  });
+
+  // Sentry test endpoint (development only)
+  app.get("/api/test-sentry-error", async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(404).json({ message: 'Not found' });
+    }
+    
+    // Intentionally throw an error to test Sentry integration
+    const testError = new Error('Sentry integration test error - this is expected!');
+    Sentry.captureException(testError);
+    
+    res.status(500).json({ 
+      message: 'Test error sent to Sentry successfully',
+      timestamp: new Date().toISOString()
+    });
   });
 
   // Authentication endpoints

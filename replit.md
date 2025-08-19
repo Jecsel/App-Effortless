@@ -62,6 +62,7 @@ This AI-powered business intelligence platform transforms professional communica
 - **Email Service**: Configured with Mailtrap Email Sending API for real email delivery, professional templates, and domain verification.
 - **Production Error Handling**: Enhanced JavaScript error prevention with type-safe includes() checks, Zoom API rate limiting with batch processing (5 meetings/batch, 2s delays), and robust error message handling for shared analysis workflows.
 - **Smart Meeting Lifecycle Management**: Automatic detection and marking of expired Zoom meetings, intelligent batch processing with dynamic sizing based on rate limit status, periodic cleanup of old meetings (90+ days), and validation status tracking to prevent redundant API calls. Reduces unnecessary Zoom API calls by filtering out expired/archived meetings before processing.
+- **Comprehensive Error Monitoring**: Full Sentry.io integration across frontend (@sentry/react) and backend (@sentry/node) with React Error Boundaries, unhandled promise rejection capture, session replay for debugging, performance monitoring, API error tracking, and intelligent error filtering to exclude browser extension noise.
 
 ## External Dependencies
 
@@ -79,3 +80,4 @@ This AI-powered business intelligence platform transforms professional communica
 - **esbuild**: Fast bundling for production builds.
 - **react-window**: For virtualized list rendering.
 - **Mailtrap Email Sending API**: For email delivery.
+- **Sentry.io**: For comprehensive error monitoring, performance tracking, and session replay across frontend and backend.
