@@ -290,77 +290,118 @@ export class ImprovedObjectivesService {
     challengeObjectives: EnhancedObjective[],
     salesAnalysisData: any
   ): string {
-    return `# Let's Create Some Solid Role Objectives for This Virtual Assistant
+    return `# Define Key Priorities and Success Metrics for the Outsourced Role
 
-## Here's What We Know About This Person and Their Business
-
-### Who They Are (Step 1)
-- Tech Comfort Level: ${contextData.userContext.techLevel}
+## Business Context
+### About the Business Owner
 - Name: ${contextData.userContext.fullName}
+- Tech Comfort Level: ${contextData.userContext.techLevel}
 
-### Their Business (Step 2)
+### Business Overview
 - Industry: ${contextData.businessContext.industry}
-- What They Do: ${contextData.businessContext.description || 'Not clear yet'}
+- Business Description: ${contextData.businessContext.description || 'Service-based business'}
 - Team Size: ${contextData.operationalContext.teamSize} people
-- Tools They Use: ${contextData.businessContext.tools.join(', ') || 'None mentioned'}
-- Been in Business: ${contextData.businessContext.runningLength || 'Not specified'}
+- Current Tools: ${contextData.businessContext.tools.join(', ') || 'Standard business tools'}
+- Years in Operation: ${contextData.businessContext.runningLength || 'Established business'}
 
-### The Real Challenges (Step 3)
-- Main Problems: ${contextData.operationalContext.challenges.map((c: any) => c.challenge).join('; ')}
-- Time Split: Admin work ${contextData.operationalContext.timeAllocation.adminWork || 0}%, Client work ${contextData.operationalContext.timeAllocation.clientWork || 0}%
-- Goals for Next 12 Months: ${contextData.operationalContext.goals.join('; ') || 'Nothing specific yet'}
+### Current Challenges & Goals
+- Key Challenges: ${contextData.operationalContext.challenges.map((c: any) => c.challenge).join('; ')}
+- Time Allocation: Admin (${contextData.operationalContext.timeAllocation.adminWork || 0}%), Client Work (${contextData.operationalContext.timeAllocation.clientWork || 0}%)
+- 12-Month Goals: ${contextData.operationalContext.goals.join('; ') || 'Growth and efficiency improvements'}
 
-### Already Identified Objectives
-${challengeObjectives.map(obj => `- ${obj.objective}`).join('\n')}
+## Meeting Discussion Points
+${transcript.substring(0, 1500)}...
 
-## Transcript Key Points
-${transcript.substring(0, 2000)}...
+## Your Task
+Generate EXACTLY 4 Key Priorities/Outcomes for the outsourced role. One MUST be "Systems and Process Documentation".
 
-## What I Need You to Do
-Create 2-3 solid Key Priorities that actually matter. Each one should have 4-6 specific things the VA will do, and 3-4 ways we'll measure success with real deadlines.
+### Priority Categories (choose from these):
+1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes
+2. **Bookkeeping**: Matching invoices to jobs, generating invoices, ensuring timely payments, financial reporting
+3. **Operations/Compliance**: Organizing documents, scheduling jobs, maintaining compliance records, coordinating resources
+4. **Systems/Processes**: Documenting and updating SOPs for all tasks (MANDATORY - always include this)
 
-### Three Main Areas to Focus On:
-1. **Talking to Customers & Service**: Handling client questions, keeping people updated, qualifying leads, generating quotes, building relationships
-2. **Running Operations & Projects**: Scheduling jobs, coordinating everything, keeping records, handling compliance, managing suppliers
-3. **Getting Systems in Place**: Writing procedures, making processes better, implementing systems, tracking performance
+### Success Metrics Guidelines:
+For each priority, define how success will be measured using specific, observable outcomes such as:
+- Clients not asking for job status updates and no delays in responses
+- Accurate job costing and reporting with zero discrepancies
+- Passing random audits on job requirement checklists
+- All processes documented with clear SOPs that anyone can follow
+- Response times meeting defined SLAs
+- Invoice accuracy and payment collection rates
+- Compliance documentation completeness
 
-### Real Examples of What They'll Actually Do:
-- "Schedule jobs ahead of time including coordinating trades and material deliveries, organize all the paperwork and records for each project, manage supplier relationships and match purchase orders, keep track of timelines for the current 2 renovations and 2-4 shed projects"
-- "Write down step-by-step procedures for everything we do regularly, set up reporting systems for weekly and monthly business performance, create follow-up processes for clients after jobs are done, help the business owner move from being stuck doing everything to focusing on growing the business"
-
-### How We'll Know It's Working:
-- "All jobs scheduled minimum 2 weeks in advance with confirmed trade availability, zero delays due to missing materials or documentation, 100% compliance record maintenance with all required permits and certifications readily accessible"
-- "All core business processes documented with step-by-step SOPs, consistent weekly reporting delivered without prompting, operational involvement reduced by 60% within 6 months allowing focus on new business development"
-
-## Requirements:
-- Generate highly specific, actionable responsibilities (4-6 per priority)
-- Include concrete timelines and measurable outcomes (3-4 per priority)
-- Leverage industry context and business specifics
-- Address operational bottlenecks and efficiency gains
-- Focus on systematic process improvement
-- Consider tech comfort level for implementation
-
-## Required Format
-Return ONLY a JSON array with this structure:
+## Required Output Format
+Return ONLY a JSON array with EXACTLY 4 priorities structured as follows:
 [
   {
-    "keyPriority": "Communications & Customer Service|Operations & Project Administration|Business Process Systematization",
+    "keyPriority": "Communication",
     "coreResponsibilities": [
-      "Highly detailed responsibility with specific actions, timelines, and scope (e.g., 'Manage all client communications including initial inquiry response within 2 hours, provide weekly project status updates with photos and timeline confirmations, coordinate with trades for scheduling and material delivery, maintain client relationship database with interaction history and project preferences')",
-      "Another comprehensive responsibility covering multiple related tasks...",
-      "Third detailed responsibility with implementation specifics...",
-      "Fourth responsibility focusing on optimization and efficiency..."
+      "Respond to all client inquiries within 2 business hours during work days",
+      "Provide proactive weekly status updates to active clients with project progress",
+      "Qualify new leads using standardized criteria and routing to appropriate team member",
+      "Generate accurate quotes within 24 hours using approved pricing templates"
     ],
     "successMetrics": [
-      "Specific measurable outcome with timeline (e.g., 'Client satisfaction maintained at 95%+ with zero complaints about communication delays, all project timelines met within 5% variance')",
-      "Quantifiable business impact metric (e.g., 'Administrative overhead reduced by 40% within 90 days, freeing up 15+ hours weekly for business development')",
-      "Process efficiency measurement (e.g., '100% compliance audit pass rate with all documentation readily accessible within 24 hours of request')",
-      "Performance benchmark with clear criteria..."
+      "Clients receive updates before they need to ask for status (zero chase-ups)",
+      "All inquiries acknowledged within 2 hours, fully resolved within 24 hours",
+      "Lead qualification accuracy at 95% with proper routing to sales team",
+      "Quote-to-conversion rate improved by 20% through timely follow-up"
+    ]
+  },
+  {
+    "keyPriority": "Bookkeeping",
+    "coreResponsibilities": [
+      "Match all invoices to specific jobs/projects for accurate job costing",
+      "Generate and send invoices within 48 hours of job completion",
+      "Follow up on overdue payments with structured collection process",
+      "Maintain accurate financial records and reporting dashboards"
+    ],
+    "successMetrics": [
+      "100% invoice accuracy with jobs correctly matched and costed",
+      "Average days to payment reduced from 45 to 30 days",
+      "Monthly financial reports delivered by 5th of each month",
+      "Zero discrepancies in quarterly financial reconciliation"
+    ]
+  },
+  {
+    "keyPriority": "Operations/Compliance",
+    "coreResponsibilities": [
+      "Schedule all jobs with appropriate resource allocation and timeline management",
+      "Maintain organized digital filing system for all project documentation",
+      "Ensure all compliance requirements are met and documented",
+      "Coordinate with suppliers and subcontractors for materials and services"
+    ],
+    "successMetrics": [
+      "All jobs scheduled minimum 1 week in advance with confirmed resources",
+      "Pass 100% of random compliance audits with documentation readily available",
+      "Zero project delays due to missing materials or unconfirmed resources",
+      "All required permits and certifications filed and tracked systematically"
+    ]
+  },
+  {
+    "keyPriority": "Systems/Processes",
+    "coreResponsibilities": [
+      "Document step-by-step SOPs for all recurring business processes",
+      "Update and maintain process documentation as procedures evolve",
+      "Create training materials and checklists for consistent task execution",
+      "Implement quality control measures and continuous improvement systems"
+    ],
+    "successMetrics": [
+      "100% of core business processes documented with current SOPs",
+      "New team members fully operational within 2 weeks using documentation",
+      "Process efficiency improvements of 30% through systematic optimization",
+      "Monthly process review meetings with documented improvement actions"
     ]
   }
 ]
 
-Focus on practical, high-impact priorities that directly address the business needs with clear, measurable outcomes.`;
+IMPORTANT: 
+- Generate EXACTLY 4 priorities
+- One MUST be "Systems/Processes" 
+- Choose the other 3 based on the business's specific needs from the context
+- Each priority must have 3-4 specific responsibilities and 3-4 measurable success metrics
+- Focus on practical, implementable outcomes that directly address the identified challenges`;
   }
 
   private static parseAIResponse(content: string): EnhancedObjective[] {
@@ -382,10 +423,36 @@ Focus on practical, high-impact priorities that directly address the business ne
         structures: priorityStructures 
       });
       
+      // Ensure we have exactly 4 priorities and Systems/Processes is included
+      const hasSystemsPriority = priorityStructures.some((p: any) => 
+        p.keyPriority === 'Systems/Processes' || p.keyPriority === 'Systems and Process Documentation'
+      );
+      
+      if (!hasSystemsPriority) {
+        SharedAnalysisLogger.warn('Systems/Processes priority not found, adding default');
+        priorityStructures.push({
+          keyPriority: 'Systems/Processes',
+          coreResponsibilities: [
+            'Document all core business processes with step-by-step SOPs',
+            'Update documentation as procedures evolve',
+            'Create training materials for consistent task execution',
+            'Implement quality control checklists'
+          ],
+          successMetrics: [
+            '100% of processes documented within 60 days',
+            'All SOPs reviewed and updated monthly',
+            'New team members operational within 2 weeks using documentation'
+          ]
+        });
+      }
+      
       // Convert new priority-based structure to enhanced objectives for backward compatibility
       const objectives: EnhancedObjective[] = [];
       
-      for (const priority of priorityStructures) {
+      // Take only the first 4 priorities
+      const prioritiesToProcess = priorityStructures.slice(0, 4);
+      
+      for (const priority of prioritiesToProcess) {
         const { keyPriority, coreResponsibilities, successMetrics } = priority;
         
         SharedAnalysisLogger.info('Creating objective with priorityStructure', {
@@ -394,14 +461,25 @@ Focus on practical, high-impact priorities that directly address the business ne
           metricsCount: successMetrics?.length || 0
         });
         
+        // Map priority names to proper categories
+        const categoryMap: { [key: string]: string } = {
+          'Communication': 'communication',
+          'Bookkeeping': 'bookkeeping',
+          'Operations/Compliance': 'operations',
+          'Systems/Processes': 'systems',
+          'Systems and Process Documentation': 'systems'
+        };
+        
+        const category = categoryMap[keyPriority] || keyPriority.toLowerCase().replace(/[/\s]/g, '');
+        
         // Create a structured objective for each priority
         objectives.push({
-          objective: `${keyPriority} Excellence`,
-          metric: successMetrics.join('; '),
-          timebound: 'Within 60 days',
+          objective: keyPriority,
+          metric: successMetrics?.join('; ') || 'Success metrics to be defined',
+          timebound: 'Ongoing with monthly reviews',
           dependencies: [],
           priority: 'high' as const,
-          category: keyPriority.toLowerCase().replace(/[/\s]/g, '') as any,
+          category: category as any,
           source: 'ai-generated',
           confidence: 0.8,
           // Store the new structure as metadata
