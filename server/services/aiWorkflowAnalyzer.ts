@@ -736,7 +736,10 @@ export class AIWorkflowAnalyzer {
            "impact": "high",
            "urgency": "immediate", 
            "category": "[determine appropriate category]",
-           "source": "sales_analysis"
+           "source": "sales_analysis",
+           "specificExample": "[extract any specific example or anecdote if available]",
+           "businessImpact": "[describe impact on growth/profitability/personal life]",
+           "previousAttempts": "[any mentioned attempts to solve this]"
          }
          
          ⭐ SUPPLEMENT with additional challenges from transcript:
@@ -751,6 +754,18 @@ export class AIWorkflowAnalyzer {
          - Urgency: immediate/near-term/long-term
          - Category: operational/technology/customer/growth/financial
          - Source: transcript (with supporting quotes)
+         
+         ⭐ ENHANCED ANALYSIS REQUIREMENTS:
+         - TOP 3 PAIN POINTS: Identify and prioritize the top 3 most critical pain points mentioned
+         - SPECIFIC EXAMPLES: Extract specific examples, anecdotes, or stories that illustrate each challenge
+         - BUSINESS IMPACT: Analyze how each challenge affects:
+           • Business growth (lost opportunities, scaling limitations)
+           • Profitability (cost overruns, revenue losses, inefficiencies)
+           • Personal life (work-life balance, stress, family time)
+         - PREVIOUS ATTEMPTS: Document any mentioned attempts to address challenges:
+           • What solutions were tried
+           • Why they didn't work
+           • Lessons learned
 
       2. BUSY IMPACT ANALYSIS:
          - Quote response times (current vs desired)
@@ -796,8 +811,20 @@ export class AIWorkflowAnalyzer {
             "impact": "high|medium|low",
             "urgency": "immediate|near-term|long-term",
             "category": "operational|technology|customer|growth|financial",
-            "source": "sales_analysis|transcript|inferred"
+            "source": "sales_analysis|transcript|inferred",
+            "specificExample": "specific anecdote or example that illustrates this challenge",
+            "businessImpact": {
+              "growth": "how it affects business growth",
+              "profitability": "impact on revenue or costs",
+              "personalLife": "impact on work-life balance or personal wellbeing"
+            },
+            "previousAttempts": "description of any previous attempts to solve this and why they failed"
           }
+        ],
+        "top3PainPoints": [
+          "First most critical pain point",
+          "Second most critical pain point",
+          "Third most critical pain point"
         ],
         "busyImpact": {
           "quoteResponseTimes": {
@@ -1326,6 +1353,7 @@ Transcript: ${transcript}`
       return {
         data: {
           currentChallenges: analysisData.currentChallenges || [],
+          top3PainPoints: analysisData.top3PainPoints || [],
           busyImpact: Object.keys(busyImpactData).length > 0 ? busyImpactData : (analysisData.busyImpact || {}),
           goals12Months: analysisData.goals12Months || {},
           teamStructure: Object.keys(teamStructureData).length > 0 ? teamStructureData : (analysisData.teamStructure || {})
@@ -1351,8 +1379,19 @@ Transcript: ${transcript}`
           impact: 'medium' as const,
           urgency: 'near-term' as const,
           category: 'operational' as const,
-          source: 'transcript' as const
+          source: 'transcript' as const,
+          specificExample: '',
+          businessImpact: {
+            growth: '',
+            profitability: '',
+            personalLife: ''
+          },
+          previousAttempts: ''
         }));
+        
+        // Extract top 3 pain points from challenges
+        data.top3PainPoints = challengeTexts.slice(0, 3);
+        
         confidenceSum += 0.6;
         fieldCount++;
       }

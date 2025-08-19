@@ -83,7 +83,15 @@ export const operationalInsightsSchema = z.object({
     urgency: z.enum(['immediate', 'near-term', 'long-term']).optional(),
     category: z.enum(['operational', 'technology', 'customer', 'growth', 'financial']).optional(),
     source: z.enum(['transcript', 'sales-analysis', 'inferred']).optional(),
+    specificExample: z.string().optional(),
+    businessImpact: z.object({
+      growth: z.string().optional(),
+      profitability: z.string().optional(),
+      personalLife: z.string().optional(),
+    }).optional(),
+    previousAttempts: z.string().optional(),
   })).optional(),
+  top3PainPoints: z.array(z.string()).optional(),
   busyImpact: z.object({
     quoteResponseTimes: z.object({
       current: z.string().optional(),
