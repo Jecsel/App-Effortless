@@ -13,6 +13,7 @@ import { personalProfileSchema, PersonalProfile } from '../../../../shared/types
 import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -119,6 +120,9 @@ export function StepPersonalProfile({
 }: StepPersonalProfileProps) {
   const [hasAiAnalyzed, setHasAiAnalyzed] = useState(false);
   const [prefilledMetadata, setPrefilledMetadata] = useState<PrefilledMetadata>({});
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [hasPrefilledData, setHasPrefilledData] = useState(false);
+  const [prefilledFields, setPrefilledFields] = useState<Set<keyof PersonalProfile>>(new Set());
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
@@ -138,6 +142,7 @@ export function StepPersonalProfile({
   // Fetch step data and metadata on mount
   useEffect(() => {
     const fetchStepData = async () => {
+      setIsInitialLoading(true);
       try {
         const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
           method: 'GET'
@@ -148,40 +153,63 @@ export function StepPersonalProfile({
         if (response.stepData) {
           // Update form with ALL step data including contact information
           const stepData = response.stepData;
+          let hasData = false;
+          const fieldsSet = new Set<keyof PersonalProfile>();
           
           // Set contact information explicitly
           if (stepData.fullName) {
             form.setValue('fullName', stepData.fullName);
             console.log('✅ Set fullName:', stepData.fullName);
+            hasData = true;
+            fieldsSet.add('fullName');
           }
           if (stepData.email) {
             form.setValue('email', stepData.email);
             console.log('✅ Set email:', stepData.email);
+            hasData = true;
+            fieldsSet.add('email');
           }
           if (stepData.mobile) {
             form.setValue('mobile', stepData.mobile);
             console.log('✅ Set mobile:', stepData.mobile);
+            hasData = true;
+            fieldsSet.add('mobile');
           }
           if (stepData.birthday) {
             form.setValue('birthday', stepData.birthday);
+            hasData = true;
+            fieldsSet.add('birthday');
           }
           
           // Set AI-analyzed fields
           if (stepData.passions) {
             form.setValue('passions', stepData.passions);
+            hasData = true;
+            fieldsSet.add('passions');
           }
           if (stepData.personality) {
             form.setValue('personality', stepData.personality);
+            hasData = true;
+            fieldsSet.add('personality');
           }
           if (stepData.techComfortLevel) {
             form.setValue('techComfortLevel', stepData.techComfortLevel);
+            hasData = true;
+            fieldsSet.add('techComfortLevel');
           }
           if (stepData.freeTimeActivities) {
             form.setValue('freeTimeActivities', stepData.freeTimeActivities);
+            hasData = true;
+            fieldsSet.add('freeTimeActivities');
           }
           if (stepData.currentReading) {
             form.setValue('currentReading', stepData.currentReading);
+            hasData = true;
+            fieldsSet.add('currentReading');
           }
+          
+          setHasPrefilledData(hasData);
+          setPrefilledFields(fieldsSet);
         }
         
         if (response.metadata) {
@@ -189,6 +217,8 @@ export function StepPersonalProfile({
         }
       } catch (error) {
         console.log('No existing step data found:', error);
+      } finally {
+        setIsInitialLoading(false);
       }
     };
 
@@ -223,39 +253,55 @@ export function StepPersonalProfile({
   useEffect(() => {
     if (initialData && Object.keys(initialData).length > 0) {
       console.log('📋 Applying initialData:', initialData);
+      const fieldsSet = new Set<keyof PersonalProfile>();
       
       // Set contact information from initialData
       if (initialData.fullName) {
         form.setValue('fullName', initialData.fullName);
         console.log('✅ Set fullName from initialData:', initialData.fullName);
+        fieldsSet.add('fullName');
       }
       if (initialData.email) {
         form.setValue('email', initialData.email);
         console.log('✅ Set email from initialData:', initialData.email);
+        fieldsSet.add('email');
       }
       if (initialData.mobile) {
         form.setValue('mobile', initialData.mobile);
         console.log('✅ Set mobile from initialData:', initialData.mobile);
+        fieldsSet.add('mobile');
       }
       if (initialData.birthday) {
         form.setValue('birthday', initialData.birthday);
+        fieldsSet.add('birthday');
       }
       
       // Set other fields as well
       if (initialData.passions) {
         form.setValue('passions', initialData.passions);
+        fieldsSet.add('passions');
       }
       if (initialData.personality) {
         form.setValue('personality', initialData.personality);
+        fieldsSet.add('personality');
       }
       if (initialData.techComfortLevel) {
         form.setValue('techComfortLevel', initialData.techComfortLevel);
+        fieldsSet.add('techComfortLevel');
       }
       if (initialData.freeTimeActivities) {
         form.setValue('freeTimeActivities', initialData.freeTimeActivities);
+        fieldsSet.add('freeTimeActivities');
       }
       if (initialData.currentReading) {
         form.setValue('currentReading', initialData.currentReading);
+        fieldsSet.add('currentReading');
+      }
+      
+      // Update prefilled fields state
+      if (fieldsSet.size > 0) {
+        setPrefilledFields(prev => new Set([...prev, ...fieldsSet]));
+        setHasPrefilledData(true);
       }
     }
   }, [initialData, form]);
@@ -274,6 +320,71 @@ export function StepPersonalProfile({
   const isFormValid = form.formState.isValid;
   const requiredFieldsComplete = form.watch('fullName') && form.watch('email') && form.watch('mobile');
 
+  // Show loading skeleton while fetching initial data
+  if (isInitialLoading) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="text-center space-y-2">
+          <div className="flex items-center justify-center gap-2">
+            <h2 className="text-2xl font-bold text-gray-900">Personal Profile</h2>
+            <div className="w-5 h-5 bg-blue-500 rounded-full"></div>
+          </div>
+          <p className="text-gray-600">Loading your information...</p>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="space-y-2">
+                <Skeleton className="h-5 w-32" />
+                <Skeleton className="h-4 w-48" />
+              </div>
+              <Skeleton className="h-9 w-28" />
+            </div>
+          </CardHeader>
+          
+          <CardContent>
+            <div className="space-y-4">
+              {/* Name field skeleton */}
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+              
+              {/* Email and Phone field skeletons */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-10 w-full" />
+                </div>
+              </div>
+              
+              {/* AI-Enhanced fields skeleton */}
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+              
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-24 w-full" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <div className="flex items-center justify-center gap-2 text-gray-500">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span className="text-sm">Preparing your personalized form...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="text-center space-y-2">
@@ -282,11 +393,21 @@ export function StepPersonalProfile({
           <div className="w-5 h-5 bg-blue-500 rounded-full"></div>
         </div>
         <p className="text-gray-600">
-          Let's start by confirming your personal information. We'll use AI to extract additional insights from your meeting.
+          {hasPrefilledData 
+            ? "We've pre-filled information from your meeting. Please review and confirm the details below."
+            : "Let's start by confirming your personal information. We'll use AI to extract additional insights from your meeting."}
         </p>
       </div>
 
-
+      {hasPrefilledData && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-start gap-2">
+          <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5" />
+          <div className="text-sm text-blue-900">
+            <p className="font-medium">Information Pre-filled</p>
+            <p className="text-blue-700">Fields marked with a blue indicator were automatically extracted from your meeting. Please verify their accuracy.</p>
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -327,17 +448,26 @@ export function StepPersonalProfile({
                       <FormLabel className="flex items-center gap-2">
                         Full Name
                         <Badge variant="destructive" className="text-xs">Required</Badge>
+                        {prefilledFields.has('fullName') && (
+                          <span className="flex items-center gap-1 text-xs text-blue-600">
+                            <CheckCircle className="w-3 h-3" />
+                            Pre-filled
+                          </span>
+                        )}
                       </FormLabel>
                       <FormControl>
-                        <Input 
-                          placeholder="Enter your full name" 
-                          {...field}
-                          onBlur={(e) => {
-                            const capitalizedValue = capitalizeName(e.target.value);
-                            field.onChange(capitalizedValue);
-                            field.onBlur(); // Ensure original onBlur is called
-                          }}
-                        />
+                        <div className="relative">
+                          <Input 
+                            placeholder="Enter your full name" 
+                            {...field}
+                            className={prefilledFields.has('fullName') ? 'bg-blue-50 border-blue-200' : ''}
+                            onBlur={(e) => {
+                              const capitalizedValue = capitalizeName(e.target.value);
+                              field.onChange(capitalizedValue);
+                              field.onBlur(); // Ensure original onBlur is called
+                            }}
+                          />
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -353,9 +483,20 @@ export function StepPersonalProfile({
                         <FormLabel className="flex items-center gap-2">
                           Email Address
                           <Badge variant="destructive" className="text-xs">Required</Badge>
+                          {prefilledFields.has('email') && (
+                            <span className="flex items-center gap-1 text-xs text-blue-600">
+                              <CheckCircle className="w-3 h-3" />
+                              Pre-filled
+                            </span>
+                          )}
                         </FormLabel>
                         <FormControl>
-                          <Input type="email" placeholder="your@email.com" {...field} />
+                          <Input 
+                            type="email" 
+                            placeholder="your@email.com" 
+                            {...field} 
+                            className={prefilledFields.has('email') ? 'bg-blue-50 border-blue-200' : ''}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -370,9 +511,18 @@ export function StepPersonalProfile({
                         <FormLabel className="flex items-center gap-2">
                           Mobile Phone
                           <Badge variant="destructive" className="text-xs">Required</Badge>
+                          {prefilledFields.has('mobile') && (
+                            <span className="flex items-center gap-1 text-xs text-blue-600">
+                              <CheckCircle className="w-3 h-3" />
+                              Pre-filled
+                            </span>
+                          )}
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="+61 xxx xxx xxx" {...field} />
+                          <Input 
+                            placeholder="+61 xxx xxx xxx" 
+                            {...field}
+                            className={prefilledFields.has('mobile') ? 'bg-blue-50 border-blue-200' : ''}
                         </FormControl>
                         <FormMessage />
                       </FormItem>
