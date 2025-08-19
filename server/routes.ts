@@ -25,6 +25,7 @@ import contactPrefillingRoutes from "./routes/contactPrefillingRoutes";
 import meetingTestRoutes from "./routes/meetingTestRoutes";
 import { registerEmailRoutes } from "./routes/emailRoutes";
 import { registerNotificationRoutes } from "./routes/notificationRoutes";
+import industryRoutes from "./routes/industryRoutes.js";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
@@ -109,7 +110,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('⚡ Testing Sentry performance monitoring...');
     
     // Start a transaction for performance monitoring
-    const transaction = Sentry.startTransaction({
+    const transaction = Sentry.startSpan({
       op: 'test',
       name: 'Performance Test Operation'
     });
@@ -1228,6 +1229,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Contact prefilling routes
   const contactPrefillingRoutes = await import('./routes/contactPrefillingRoutes');
   app.use('/api/contact-prefill', contactPrefillingRoutes.default);
+  
+  // Industry matching routes  
+  app.use('/api/industry', industryRoutes);
   
   // Meeting testing and debugging routes
   app.use('/api/meeting-test', meetingTestRoutes);

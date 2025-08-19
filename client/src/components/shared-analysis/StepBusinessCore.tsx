@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
 import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
+import { SmartIndustrySelector } from '@/components/ui/smart-industry-selector';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
@@ -493,7 +494,12 @@ export function StepBusinessCore({
                         />
                       </div>
                       <FormControl>
-                        <Input placeholder="e.g., Construction, Plumbing, Marketing" {...field} />
+                        <SmartIndustrySelector
+                          value={field.value}
+                          onChange={field.onChange}
+                          meetingId={meetingId}
+                          placeholder="Select your industry..."
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
