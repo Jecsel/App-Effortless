@@ -9,7 +9,6 @@ import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useStepDataCache } from '@/hooks/useStepDataCache';
 import { StepProgressIndicator } from './StepProgressIndicator';
 import { AnalysisStatusIndicator, type AnalysisStatus } from './AnalysisStatusIndicator';
-import { StepValidationIndicator } from './StepValidationIndicator';
 import { JobInviteModal } from '../job-invite/JobInviteModal';
 
 // Import step components normally for now (can be optimized with lazy loading later)
@@ -397,12 +396,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               nextStepNumber={2} 
               status={analysisStatuses[2]} 
             />
-            <StepValidationIndicator
-              currentStep={1}
-              isStepComplete={workflowState?.progress?.[0]?.isComplete || false}
-              onComplete={() => nextStep()}
-              canProceed={workflowState?.canProceed}
-            />
           </div>
         );
       
@@ -420,12 +413,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               nextStepNumber={3} 
               status={analysisStatuses[3]} 
             />
-            <StepValidationIndicator
-              currentStep={2}
-              isStepComplete={workflowState?.progress?.[1]?.isComplete || false}
-              onComplete={() => nextStep()}
-              canProceed={workflowState?.canProceed}
-            />
           </div>
         );
       
@@ -442,12 +429,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             <AnalysisStatusIndicator 
               nextStepNumber={4} 
               status={analysisStatuses[4]} 
-            />
-            <StepValidationIndicator
-              currentStep={3}
-              isStepComplete={workflowState?.progress?.[2]?.isComplete || false}
-              onComplete={() => nextStep()}
-              canProceed={workflowState?.canProceed}
             />
           </div>
         );
@@ -467,12 +448,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               nextStepNumber={5} 
               status={analysisStatuses[5]} 
             />
-            <StepValidationIndicator
-              currentStep={4}
-              isStepComplete={workflowState?.progress?.[3]?.isComplete || false}
-              onComplete={() => nextStep()}
-              canProceed={workflowState?.canProceed}
-            />
           </div>
         );
       
@@ -485,12 +460,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               initialData={currentStepData}
               onDataChange={(data) => handleStepDataChange(5, data)}
               onAiAnalyze={() => handleAiAnalyze(5)}
-            />
-            <StepValidationIndicator
-              currentStep={5}
-              isStepComplete={workflowState?.progress?.[4]?.isComplete || false}
-              onComplete={() => nextStep()}
-              canProceed={workflowState?.canProceed}
             />
           </div>
         );
