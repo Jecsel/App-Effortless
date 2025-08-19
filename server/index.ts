@@ -6,33 +6,120 @@ dotenv.config();
 import * as Sentry from '@sentry/node';
 
 Sentry.init({
-  dsn: process.env.SENTRY_DSN,
+  dsn: process.env.SENTRY_DSN || "https://2ea1ced379a6a065f63d141e9e56a68d@o4509869951942656.ingest.us.sentry.io/4509869970554880",
   environment: process.env.NODE_ENV || 'development',
   release: 'business-intelligence-platform@1.0.0',
+  
+  // Enable default PII data collection for better debugging
+  sendDefaultPii: true,
+  
   integrations: [
-    Sentry.httpIntegration(),
-    Sentry.expressIntegration()
+    Sentry.httpIntegration({
+      breadcrumbs: true
+    }),
+    Sentry.expressIntegration(),
+    // Capture unhandled promise rejections
+    Sentry.onUncaughtExceptionIntegration({
+      exitEvenIfOtherHandlersAreRegistered: false
+    }),
+    // Capture unhandled promise rejections
+    Sentry.onUnhandledRejectionIntegration({
+      mode: 'warn'
+    })
   ],
+  
   // Performance Monitoring Configuration  
   tracesSampleRate: 1.0, // Capture 100% of transactions for performance monitoring
-  beforeSend(event) {
-    // Filter out sensitive data
-    if (event.request?.headers) {
-      delete event.request.headers['authorization'];
-      delete event.request.headers['cookie'];
+  
+  // Profile sample rate for performance profiling
+  profilesSampleRate: 1.0,
+  
+  // Add attachStacktrace to get more context
+  attachStacktrace: true,
+  
+  // Set max breadcrumbs for better debugging
+  maxBreadcrumbs: 100,
+  
+  // Capture console logs as breadcrumbs
+  beforeBreadcrumb(breadcrumb) {
+    // Filter out noisy breadcrumbs
+    if (breadcrumb.category === 'console' && breadcrumb.level === 'debug') {
+      return null;
     }
+    return breadcrumb;
+  },
+  
+  beforeSend(event, hint) {
+    // Filter out sensitive data but keep PII that we explicitly want
+    if (event.request?.headers) {
+      // Remove only auth tokens, keep other headers for debugging
+      delete event.request.headers['authorization'];
+      delete event.request.headers['x-api-key'];
+      // Keep cookie header but sanitize sensitive values
+      if (event.request.headers['cookie']) {
+        event.request.headers['cookie'] = event.request.headers['cookie']
+          .split(';')
+          .map(cookie => {
+            const [name] = cookie.trim().split('=');
+            return `${name}=[REDACTED]`;
+          })
+          .join('; ');
+      }
+    }
+    
     // Add custom tags for better error grouping
     event.tags = {
       ...event.tags,
       component: event.request?.url?.startsWith('/api/') ? 'api' : 'static',
-      source: 'shared-analysis-platform'
+      source: 'shared-analysis-platform',
+      nodeVersion: process.version
     };
+    
+    // Add user context from session if available
+    const originalException = hint.originalException as any;
+    const originalRequest = originalException?.request || (hint as any).request;
+    if (originalRequest?.session?.user) {
+      event.user = {
+        id: originalRequest.session.user.id?.toString(),
+        username: originalRequest.session.user.username,
+        email: originalRequest.session.user.username, // username is email format
+        role: originalRequest.session.user.role
+      };
+    }
+    
+    // Enhanced error context for database errors
+    const errorMessage = originalException?.message || '';
+    const errorCode = originalException?.code || '';
+    
+    if (errorMessage.includes('database') || 
+        errorMessage.includes('postgres') ||
+        errorCode.startsWith('PG')) {
+      event.tags.errorType = 'database';
+      event.fingerprint = ['database-error', errorCode || 'unknown'];
+    }
+    
+    // Enhanced error context for API integration errors
+    if (errorMessage.includes('API') || 
+        event.request?.url?.includes('/api/integrations')) {
+      event.tags.errorType = 'api-integration';
+      event.contexts = {
+        ...event.contexts,
+        integration: {
+          url: event.request?.url,
+          method: event.request?.method,
+          statusCode: originalException?.statusCode
+        }
+      };
+    }
+    
     console.log('🔍 Sentry event being sent:', {
       message: event.message || event.exception?.values?.[0]?.value,
       level: event.level,
       environment: event.environment,
-      tags: event.tags
+      tags: event.tags,
+      user: event.user?.username
     });
+    
     return event;
   }
 });

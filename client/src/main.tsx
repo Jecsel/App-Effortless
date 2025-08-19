@@ -2,16 +2,52 @@
 import * as Sentry from "@sentry/react";
 
 Sentry.init({
-  dsn: import.meta.env.VITE_SENTRY_DSN,
+  dsn: import.meta.env.VITE_SENTRY_DSN || "https://2ea1ced379a6a065f63d141e9e56a68d@o4509869951942656.ingest.us.sentry.io/4509869970554880",
   environment: import.meta.env.MODE || 'development',
+  
+  // Enable default PII data collection (IP addresses, etc.)
+  sendDefaultPii: true,
+  
   integrations: [
     Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration()
+    Sentry.replayIntegration(),
+    // User feedback widget integration
+    Sentry.feedbackIntegration({
+      colorScheme: "system", // Follows system/browser theme preference
+      buttonLabel: "Report Issue",
+      submitButtonLabel: "Send Feedback",
+      formTitle: "Report an Issue",
+      messagePlaceholder: "Describe what happened or what could be improved...",
+      emailPlaceholder: "your.email@example.com",
+      namePlaceholder: "Your Name",
+      successMessageText: "Thank you for your feedback! We'll review it shortly.",
+      isRequiredText: "(required)",
+      showBranding: false, // Hide Sentry branding
+      showEmail: true,
+      showName: true,
+      autoInject: true, // Automatically inject the feedback button
+      triggerLabel: "Report Issue", // Floating button label
+      triggerAriaLabel: "Open feedback form to report an issue",
+      themeLight: {
+        submitBackground: "rgb(37, 99, 235)", // Blue-600
+        submitBackgroundHover: "rgb(29, 78, 216)", // Blue-700
+        submitBorder: "rgb(37, 99, 235)",
+        submitOutlineFocus: "rgb(147, 197, 253)", // Blue-300
+      },
+      themeDark: {
+        submitBackground: "rgb(37, 99, 235)", // Blue-600
+        submitBackgroundHover: "rgb(29, 78, 216)", // Blue-700
+        submitBorder: "rgb(37, 99, 235)",
+        submitOutlineFocus: "rgb(30, 58, 138)", // Blue-900
+      }
+    })
   ],
+  
   // Performance Monitoring Configuration
   tracesSampleRate: 1.0, // Capture 100% of transactions for performance monitoring
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
+  
   // Control distributed tracing targets
   tracePropagationTargets: [
     "localhost",
@@ -19,6 +55,10 @@ Sentry.init({
     /^https?:\/\/.*\.replit\.dev/,
     /\/api\//
   ],
+  
+  // Additional options for better error context
+  attachStacktrace: true,
+  
   beforeSend(event) {
     // Filter out browser extension errors
     if (event.exception?.values?.[0]?.stacktrace?.frames?.some(frame => 
@@ -27,6 +67,23 @@ Sentry.init({
     )) {
       return null;
     }
+    
+    // Add user context if available
+    const userString = localStorage.getItem('user');
+    if (userString) {
+      try {
+        const user = JSON.parse(userString);
+        event.user = {
+          id: user.id?.toString(),
+          username: user.username,
+          email: user.username, // Using username as email since it's an email format
+          role: user.role
+        };
+      } catch (e) {
+        // Ignore parsing errors
+      }
+    }
+    
     return event;
   }
 });
