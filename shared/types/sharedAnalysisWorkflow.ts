@@ -184,6 +184,13 @@ export type KeyTasks = z.infer<typeof keyTasksSchema>;
 export const roleObjectivesSchema = z.object({
   coreObjectives: z.array(z.union([
     z.string(),
+    // Support the new structure with approval status
+    z.object({
+      text: z.string(),
+      isApproved: z.boolean(),
+      id: z.number().optional(),
+    }),
+    // Support the legacy complex structure
     z.object({
       objective: z.string(),
       metric: z.string(),

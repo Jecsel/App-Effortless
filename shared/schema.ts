@@ -201,7 +201,11 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges
   
   // Step 4: Role Objectives & Tasks
-  coreObjectives: json("core_objectives").$type<string[]>(),
+  coreObjectives: json("core_objectives").$type<Array<{
+    text: string;
+    isApproved: boolean;
+    id?: number;
+  }> | string[]>(), // Support both new structure and legacy string array
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
     description: string;

@@ -609,8 +609,31 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
           };
 
-          // Extract simplified objectives from enhanced objectives
-          const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any) => obj.objective) || [];
+          // Get existing objectives to preserve approval status
+          const existingObjectives = currentSubmission[0].coreObjectives || [];
+          
+          // Extract simplified objectives from enhanced objectives while preserving approval status
+          const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any, index: number) => {
+            // Check if there's an existing objective with approval status
+            const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
+            const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
+            
+            // Return object with approval status if it exists, otherwise just the text
+            if (hasApprovalStatus) {
+              return {
+                text: obj.objective,
+                isApproved: existingObj.isApproved,
+                id: existingObj.id || index
+              };
+            }
+            
+            // For new objectives, return the new format with default approval status
+            return {
+              text: obj.objective,
+              isApproved: false,
+              id: index
+            };
+          }) || [];
           
           // Convert enhanced objectives to tasks with impact/effort ratings
           const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 

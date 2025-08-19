@@ -144,7 +144,11 @@ export function StepRoleObjectives({
           
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
-              const text = typeof obj === 'string' ? obj : obj.objective || obj;
+              // Handle both old format (string) and new format (object with text, isApproved, id)
+              const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
+              const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;
+              const id = typeof obj === 'object' && obj.id !== undefined ? obj.id : index;
+              
               // Handle the structure properly - priorityStructure might be at the root level
               const fullObj = typeof obj === 'object' ? obj : null;
               
@@ -156,15 +160,16 @@ export function StepRoleObjectives({
                   hasPriorityStructure: !!fullObj.priorityStructure,
                   hasPriorityResponsibilities: !!fullObj.priorityStructure?.coreResponsibilities,
                   hasPriorityMetrics: !!fullObj.priorityStructure?.successMetrics,
+                  hasApprovalStatus: 'isApproved' in fullObj,
                   fullStructure: fullObj
                 });
               }
               
               return {
-                id: index,
+                id,
                 text,
                 originalText: text,
-                isApproved: false,
+                isApproved,
                 isEditing: false,
                 hasChanges: false,
                 fullObjective: fullObj,
@@ -288,12 +293,15 @@ export function StepRoleObjectives({
     } else if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
       console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
       const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
-        const text = typeof obj === 'string' ? obj : obj.objective;
+        // Handle both old format (string) and new format (object with text, isApproved, id)
+        const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
+        const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;
+        const id = typeof obj === 'object' && obj.id !== undefined ? obj.id : index;
         return {
-          id: index,
+          id,
           text,
           originalText: text,
-          isApproved: false,
+          isApproved,
           isEditing: false,
           hasChanges: false,
           fullObjective: typeof obj === 'object' ? obj : null,
@@ -339,7 +347,13 @@ export function StepRoleObjectives({
   useEffect(() => {
     if (objectives.length === 0) return; // Don't save empty objectives on initial load
     
-    const coreObjectivesData = objectives.map(obj => obj.text);
+    // Save objectives with their approval status
+    const coreObjectivesData = objectives.map(obj => ({
+      text: obj.text,
+      isApproved: obj.isApproved,
+      id: obj.id
+    }));
+    
     const formData = {
       coreObjectives: coreObjectivesData,
       keyTasks: initialData?.keyTasks || [], // Keep existing key tasks unchanged
@@ -489,13 +503,32 @@ export function StepRoleObjectives({
 
   // Handle approval toggle
   const handleApprovalToggle = (id: number) => {
-    setObjectives(prev => 
-      prev.map(obj => 
-        obj.id === id
-          ? { ...obj, isApproved: !obj.isApproved }
-          : obj
-      )
+    const updatedObjectives = objectives.map(obj => 
+      obj.id === id
+        ? { ...obj, isApproved: !obj.isApproved }
+        : obj
     );
+    
+    setObjectives(updatedObjectives);
+    
+    // Save the approval status to backend
+    const objectivesWithApproval = updatedObjectives.map(obj => ({
+      text: obj.text,
+      isApproved: obj.isApproved,
+      id: obj.id
+    }));
+    
+    const formData = {
+      coreObjectives: objectivesWithApproval,
+      keyTasks: initialData?.keyTasks || [],
+      talentWorkHours: initialData?.talentWorkHours || '',
+      talentWorkTimezone: initialData?.talentWorkTimezone || '',
+    };
+    
+    const validData = roleObjectivesSchema.partial().safeParse(formData);
+    if (validData.success) {
+      onDataChange(validData.data);
+    }
   };
 
   // Handle proceed to next step
