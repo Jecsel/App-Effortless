@@ -321,47 +321,54 @@ Generate EXACTLY 4 Key Priorities/Outcomes for the outsourced role. One MUST be 
 3. **Operations/Compliance**: Organizing documents, scheduling jobs, maintaining compliance records, coordinating resources
 4. **Systems/Processes**: Documenting and updating SOPs for all tasks (MANDATORY - always include this)
 
+### Task Format Requirements:
+Each responsibility MUST follow the structure: **VERB + NOUN + TOOL + FREQUENCY**
+
+Examples:
+- "reconcile transactions in Xero daily"
+- "send project updates via CRM weekly" 
+- "review invoices in QuickBooks monthly"
+- "update client records in database daily"
+- "process payments through Stripe weekly"
+
 ### Success Metrics Guidelines:
-For each priority, define how success will be measured using specific, observable outcomes such as:
-- Clients not asking for job status updates and no delays in responses
-- Accurate job costing and reporting with zero discrepancies
-- Passing random audits on job requirement checklists
-- All processes documented with clear SOPs that anyone can follow
-- Response times meeting defined SLAs
-- Invoice accuracy and payment collection rates
-- Compliance documentation completeness
+Focus on observable outcomes using the pattern "clients not asking for X" or "zero Y happening":
+- "clients not asking for status updates" 
+- "no invoice discrepancies or payment delays"
+- "zero compliance issues in random audits"
+- "new staff operational within 2 weeks using SOPs"
 
 ## Required Output Format
-Return ONLY a JSON array with EXACTLY 4 priorities structured as follows:
+Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use the VERB + NOUN + TOOL + FREQUENCY format:
 [
   {
     "keyPriority": "Communication",
     "coreResponsibilities": [
-      "Respond to all client inquiries within 2 business hours during work days",
-      "Provide proactive weekly status updates to active clients with project progress",
-      "Qualify new leads using standardized criteria and routing to appropriate team member",
-      "Generate accurate quotes within 24 hours using approved pricing templates"
+      "respond to client inquiries via CRM within 2 hours daily",
+      "send project updates through email weekly",
+      "qualify leads using contact forms daily",
+      "generate quotes in pricing tool within 24 hours"
     ],
     "successMetrics": [
-      "Clients receive updates before they need to ask for status (zero chase-ups)",
-      "All inquiries acknowledged within 2 hours, fully resolved within 24 hours",
-      "Lead qualification accuracy at 95% with proper routing to sales team",
-      "Quote-to-conversion rate improved by 20% through timely follow-up"
+      "clients not asking for project status updates",
+      "all inquiries acknowledged within 2 hours",
+      "lead qualification accuracy at 95%",
+      "quote conversion rate improved by 20%"
     ]
   },
   {
-    "keyPriority": "Bookkeeping",
+    "keyPriority": "Bookkeeping", 
     "coreResponsibilities": [
-      "Match all invoices to specific jobs/projects for accurate job costing",
-      "Generate and send invoices within 48 hours of job completion",
-      "Follow up on overdue payments with structured collection process",
-      "Maintain accurate financial records and reporting dashboards"
+      "match invoices to jobs in Xero daily",
+      "generate invoices via accounting system within 48 hours",
+      "follow up overdue payments through CRM weekly",
+      "reconcile financial records in Xero monthly"
     ],
     "successMetrics": [
-      "100% invoice accuracy with jobs correctly matched and costed",
-      "Average days to payment reduced from 45 to 30 days",
-      "Monthly financial reports delivered by 5th of each month",
-      "Zero discrepancies in quarterly financial reconciliation"
+      "zero invoice discrepancies in job costing",
+      "payment collection reduced from 45 to 30 days",
+      "financial reports delivered by 5th monthly",
+      "no discrepancies in quarterly reconciliation"
     ]
   },
   {
@@ -382,16 +389,16 @@ Return ONLY a JSON array with EXACTLY 4 priorities structured as follows:
   {
     "keyPriority": "Systems/Processes",
     "coreResponsibilities": [
-      "Document step-by-step SOPs for all recurring business processes",
-      "Update and maintain process documentation as procedures evolve",
-      "Create training materials and checklists for consistent task execution",
-      "Implement quality control measures and continuous improvement systems"
+      "document SOPs in knowledge base weekly",
+      "update process documentation in shared drive monthly", 
+      "create checklists using template system ongoing",
+      "review procedures in team meetings monthly"
     ],
     "successMetrics": [
-      "100% of core business processes documented with current SOPs",
-      "New team members fully operational within 2 weeks using documentation",
-      "Process efficiency improvements of 30% through systematic optimization",
-      "Monthly process review meetings with documented improvement actions"
+      "all core processes documented with current SOPs",
+      "new staff operational within 2 weeks using documentation",
+      "process efficiency improved by 30%", 
+      "zero errors from missing process documentation"
     ]
   }
 ]
