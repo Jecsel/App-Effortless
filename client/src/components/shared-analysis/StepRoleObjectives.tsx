@@ -319,8 +319,9 @@ export function StepRoleObjectives({
       );
       setNeedsEnhancedAnalysis(!hasEnhancedStructure && reviewableObjectives.length > 0);
     } else {
-      console.log('❌ No objectives source available');
-      setError('No objectives found. Please ensure the previous analysis steps are completed.');
+      console.log('❌ No objectives source available - will auto-generate from analysis');
+      // Don't set an error here since we'll auto-trigger AI analysis
+      // setError('No objectives found. Please ensure the previous analysis steps are completed.');
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
@@ -342,6 +343,35 @@ export function StepRoleObjectives({
       debouncedFetchObjectives(100); // Quick fetch after analysis completes
     }
   }, [analysisStatus, debouncedFetchObjectives, sessionKey]);
+
+  // Auto-trigger AI analysis when no objectives are found
+  const hasTriggeredAnalysisRef = useRef(false);
+  useEffect(() => {
+    // Only auto-trigger if:
+    // 1. No objectives exist
+    // 2. Not currently loading
+    // 3. No error state
+    // 4. AI analyze callback is available
+    // 5. Haven't already triggered in this session
+    // 6. Analysis isn't already running
+    if (
+      objectives.length === 0 && 
+      !isLoadingObjectives && 
+      !error && 
+      onAiAnalyze && 
+      !hasTriggeredAnalysisRef.current &&
+      analysisStatus !== 'analyzing'
+    ) {
+      // Add a small delay to ensure the component is fully mounted
+      const timeoutId = setTimeout(() => {
+        console.log('🤖 Auto-triggering AI analysis for core objectives...');
+        hasTriggeredAnalysisRef.current = true;
+        onAiAnalyze();
+      }, 2000); // 2 second delay to allow user to see the UI first
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [objectives.length, isLoadingObjectives, error, onAiAnalyze, analysisStatus]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {
@@ -604,14 +634,30 @@ export function StepRoleObjectives({
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-bold text-gray-900">Review Core Objectives</h2>
-          <p className="text-gray-600">No objectives found. Click the button below to generate objectives based on your analysis.</p>
+          <p className="text-gray-600">
+            {analysisStatus === 'analyzing' 
+              ? 'AI is generating your core objectives based on your analysis...' 
+              : 'Core objectives will be generated automatically in a moment...'}
+          </p>
         </div>
+        
+        {/* Show loading spinner if analyzing */}
+        {analysisStatus === 'analyzing' && (
+          <div className="flex justify-center">
+            <div className="flex items-center gap-2 text-blue-600">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span>Analyzing your data to create objectives...</span>
+            </div>
+          </div>
+        )}
+        
         <div className="flex justify-between">
           <Button variant="outline" onClick={onBack}>
             Back
           </Button>
           <div className="flex gap-2">
-            {onAiAnalyze && (
+            {/* Only show manual trigger if auto-trigger hasn't happened yet */}
+            {onAiAnalyze && analysisStatus !== 'analyzing' && (
               <Button 
                 onClick={onAiAnalyze}
                 variant="default"
