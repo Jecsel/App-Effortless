@@ -123,6 +123,11 @@ export function StepPersonalProfile({
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasPrefilledData, setHasPrefilledData] = useState(false);
   const [prefilledFields, setPrefilledFields] = useState<Set<keyof PersonalProfile>>(new Set());
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<{
+    analysisStatus?: 'idle' | 'analyzing' | 'completed' | 'failed';
+    analysisTimestamp?: string;
+    confidence?: number;
+  }>({});
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
