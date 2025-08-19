@@ -1056,11 +1056,19 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         currentReading: data.currentReading,
       };
 
-      // Automatically run AI analysis if any fields are empty or auto-analysis hasn't been performed
-      if (!data.passions || data.passions.trim().length === 0 || 
-          !data.freeTimeActivities || data.freeTimeActivities.trim().length === 0 ||
-          !data.currentReading || data.currentReading.trim().length === 0 ||
-          !data.aiConfidenceScores?.autoAnalyzed) {
+      // Check if we should run AI analysis
+      // Only run if explicitly requested OR if it's never been analyzed AND critical fields are empty
+      const hasBeenAnalyzed = data.aiConfidenceScores?.autoAnalyzed === true;
+      const analysisTimestamp = data.aiConfidenceScores?.analysisTimestamp;
+      const isRecentAnalysis = analysisTimestamp && 
+        (new Date().getTime() - new Date(analysisTimestamp).getTime()) < (24 * 60 * 60 * 1000); // 24 hours
+      
+      const criticalFieldsMissing = !data.passions?.trim() && !data.personality?.trim() && !data.techComfortLevel;
+      const shouldRunAnalysis = !hasBeenAnalyzed && !isRecentAnalysis && criticalFieldsMissing;
+      
+      // DISABLED: Auto-analysis on page load to improve performance
+      // Only run analysis when explicitly triggered by user clicking "AI Analyze" button
+      if (false && shouldRunAnalysis) {
         try {
           SharedAnalysisLogger.info('Auto-triggering passion analysis for step 1', { token });
 
