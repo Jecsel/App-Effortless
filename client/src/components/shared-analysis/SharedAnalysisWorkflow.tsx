@@ -36,9 +36,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [step4PreFetched, setStep4PreFetched] = useState(false);
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
-  const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
-  const [step6Loading, setStep6Loading] = useState(true);
-  const [step6HasLoadedOnce, setStep6HasLoadedOnce] = useState(false);
+  // Step 6 no longer needs these state variables - it just shows a thank you message
+  // const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
+  // const [step6Loading, setStep6Loading] = useState(false);
+  // const [step6HasLoadedOnce, setStep6HasLoadedOnce] = useState(false);
   
   // Use caching for step data
   const { getCachedData, setCachedData, invalidateKey } = useStepDataCache();
@@ -93,108 +94,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData]);
 
-  // Load Step 6 data when reaching step 6 - Progressive loading with prioritization
-  useEffect(() => {
-    if (workflowState?.currentStep === 6 && isInitialized && !step6HasLoadedOnce) {
-      let isCancelled = false;
-      
-      const loadStep6Data = async () => {
-        console.log('Step 6: Starting progressive data loading...');
-        
-        const stepData: any = {
-          step1: {},
-          step2: {},
-          step3: {},
-          step4: {},
-          step5: {}
-        };
-
-        try {
-          // Helper function to get step data with caching
-          const getStepDataWithCache = async (step: number) => {
-            const cacheKey = `step-${shareToken}-${step}`;
-            const cachedData = getCachedData(cacheKey);
-            
-            if (cachedData) {
-              console.log(`Step ${step}: Using cached data`);
-              return cachedData;
-            }
-            
-            const data = await getStepData(step).catch((e) => { 
-              console.warn(`Step ${step} load failed:`, e); 
-              return {}; 
-            });
-            
-            if (data && Object.keys(data).length > 0) {
-              setCachedData(cacheKey, data, 120000); // Cache for 2 minutes
-            }
-            return data;
-          };
-
-          // Load critical data first (Steps 1, 2, 3)
-          const criticalDataPromise = Promise.all([
-            getStepDataWithCache(1),
-            getStepDataWithCache(2),
-            getStepDataWithCache(3)
-          ]);
-
-          // Then load secondary data (Steps 4, 5) 
-          const secondaryDataPromise = Promise.all([
-            getStepDataWithCache(4),
-            getStepDataWithCache(5)
-          ]);
-
-          // Load critical data first
-          const [data1, data2, data3] = await criticalDataPromise;
-          
-          if (!isCancelled) {
-            stepData.step1 = data1 || {};
-            stepData.step2 = data2 || {};
-            stepData.step3 = data3 || {};
-            
-            // Update with partial data for faster initial render
-            setAllWorkflowData({ ...stepData });
-            setStep6Loading(false);
-          }
-
-          // Then load secondary data
-          const [data4, data5] = await secondaryDataPromise;
-          
-          if (!isCancelled) {
-            stepData.step4 = data4 || {};
-            stepData.step5 = data5 || {};
-
-            console.log('Step 6: Successfully loaded all steps data');
-            setAllWorkflowData(stepData);
-            setStep6HasLoadedOnce(true);
-          }
-        } catch (error) {
-          console.error('Failed to load steps data:', error);
-          if (!isCancelled) {
-            setAllWorkflowData(stepData);
-            setStep6Loading(false);
-            setStep6HasLoadedOnce(true);
-          }
-        }
-      };
-
-      // Add timeout protection
-      const timeout = setTimeout(() => {
-        console.warn('Step 6 data loading timed out after 30 seconds');
-        if (!isCancelled) {
-          setStep6Loading(false);
-          setStep6HasLoadedOnce(true);
-        }
-      }, 30000);
-
-      loadStep6Data();
-
-      return () => {
-        isCancelled = true;
-        clearTimeout(timeout);
-      };
-    }
-  }, [workflowState?.currentStep, isInitialized, step6HasLoadedOnce, getStepData, shareToken, getCachedData, setCachedData]);
+  // Step 6 no longer needs data loading - just shows thank you message
 
 
 
@@ -596,21 +496,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 6:
-        if (step6Loading) {
-          return (
-            <div className="flex items-center justify-center py-12">
-              <div className="text-center space-y-4">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto" />
-                <p className="text-gray-600">Loading summary data...</p>
-              </div>
-            </div>
-          );
-        }
-        
+        // Step 6 just shows a thank you message - no data loading needed
         return (
           <StepFinalReview
             shareToken={shareToken || ''}
-            workflowData={allWorkflowData || {}}
+            workflowData={{}} // No data needed - just pass empty object
             onDataChange={(data: any) => handleStepDataChange(6, data)}
             onComplete={() => completeWorkflow()}
             onBack={previousStep}
@@ -711,7 +601,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         isOpen={isJobInviteModalOpen}
         onClose={() => setIsJobInviteModalOpen(false)}
         shareToken={shareToken || ''}
-        workflowData={allWorkflowData}
+        workflowData={null} // Step 6 doesn't load data anymore
       />
     </div>
   );

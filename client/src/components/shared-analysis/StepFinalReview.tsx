@@ -24,9 +24,7 @@ export function StepFinalReview({
   onBack,
   isCompleting = false
 }: StepFinalReviewProps) {
-  // Ensure workflowData is never null
-  const safeWorkflowData = workflowData || {};
-  const step1Data = safeWorkflowData.step1 || {};
+  // Step 6 doesn't need any workflow data - just shows thank you message
 
 
 
