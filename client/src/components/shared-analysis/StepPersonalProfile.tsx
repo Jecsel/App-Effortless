@@ -1,5 +1,5 @@
 // Step 1: Personal Profile component for 6-step shared analysis workflow
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
@@ -225,14 +225,34 @@ export function StepPersonalProfile({
     fetchStepData();
   }, [shareToken, form]);
 
-  // Watch for form changes and auto-save
+  // Watch for form changes and auto-save with debouncing to prevent blinking
   const watchedData = form.watch();
+  const [debouncedData, setDebouncedData] = useState(watchedData);
+  
+  // Memoize watched field values to prevent excessive re-renders
+  const watchedFullName = useMemo(() => form.watch('fullName'), [watchedData.fullName]);
+  const watchedEmail = useMemo(() => form.watch('email'), [watchedData.email]);
+  const watchedMobile = useMemo(() => form.watch('mobile'), [watchedData.mobile]);
+  const watchedPassions = useMemo(() => form.watch('passions'), [watchedData.passions]);
+  const watchedPersonality = useMemo(() => form.watch('personality'), [watchedData.personality]);
+  const watchedTechLevel = useMemo(() => form.watch('techComfortLevel'), [watchedData.techComfortLevel]);
+  const watchedFreeTime = useMemo(() => form.watch('freeTimeActivities'), [watchedData.freeTimeActivities]);
+  const watchedReading = useMemo(() => form.watch('currentReading'), [watchedData.currentReading]);
+  
   useEffect(() => {
-    const validData = personalProfileSchema.partial().safeParse(watchedData);
+    const timer = setTimeout(() => {
+      setDebouncedData(watchedData);
+    }, 500); // Debounce for 500ms to prevent blinking
+    
+    return () => clearTimeout(timer);
+  }, [watchedData]);
+  
+  useEffect(() => {
+    const validData = personalProfileSchema.partial().safeParse(debouncedData);
     if (validData.success) {
       onDataChange(validData.data);
     }
-  }, [watchedData, onDataChange]);
+  }, [debouncedData, onDataChange]);
 
   // Apply AI suggestions when available (but not contact information)
   useEffect(() => {
@@ -562,7 +582,7 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Passions & Interests</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('passions')?.length || 0) > 5}
+                            hasAnalysis={(watchedPassions?.length || 0) > 5}
                             confidence={prefilledMetadata.confidence || 85}
                             evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
@@ -570,7 +590,7 @@ export function StepPersonalProfile({
                             shareToken={shareToken}
                             fieldPath="personalProfile.passions"
                             fieldName="Passions & Interests"
-                            currentValue={form.watch('passions') || ''}
+                            currentValue={watchedPassions || ''}
                             onVersionRestored={() => {
                               // Invalidate queries to refresh form data
                               queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
@@ -598,7 +618,7 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Personality & Communication Style</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('personality')?.length || 0) > 5}
+                            hasAnalysis={(watchedPersonality?.length || 0) > 5}
                             confidence={prefilledMetadata.confidence || 88}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
@@ -606,7 +626,7 @@ export function StepPersonalProfile({
                             shareToken={shareToken}
                             fieldPath="personalProfile.personality"
                             fieldName="Personality & Communication Style"
-                            currentValue={form.watch('personality') || ''}
+                            currentValue={watchedPersonality || ''}
                             onVersionRestored={() => {
                               queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
                             }}
@@ -633,7 +653,7 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Technology Comfort Level</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={!!form.watch('techComfortLevel')}
+                              hasAnalysis={!!watchedTechLevel}
                               confidence={prefilledMetadata.confidence || 82}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
@@ -666,7 +686,7 @@ export function StepPersonalProfile({
                           <div className="flex items-center justify-between mb-2">
                             <FormLabel>Current Reading/Learning</FormLabel>
                             <AIFieldIndicator
-                              hasAnalysis={(form.watch('currentReading')?.length || 0) > 3}
+                              hasAnalysis={(watchedReading?.length || 0) > 3}
                               confidence={prefilledMetadata.confidence || 80}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
@@ -690,7 +710,7 @@ export function StepPersonalProfile({
                         <div className="flex items-center justify-between mb-2">
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
-                            hasAnalysis={(form.watch('freeTimeActivities')?.length || 0) > 5}
+                            hasAnalysis={(watchedFreeTime?.length || 0) > 5}
                             confidence={45}
                             evidence={[]}
                             analysisType="freeTime"
@@ -723,7 +743,7 @@ export function StepPersonalProfile({
                       </span>
                     ) : (
                       <span className="text-gray-500">
-                        {[form.watch('fullName'), form.watch('email'), form.watch('mobile')].filter(Boolean).length}/3 required fields
+                        {[watchedFullName, watchedEmail, watchedMobile].filter(Boolean).length}/3 required fields
                       </span>
                     )}
                   </div>
