@@ -584,9 +584,10 @@ export function StepRoleObjectives({
             {shareToken && (
               <Button variant="outline" onClick={handleRetry}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-              Retry Loading
-            </Button>
-          )}
+                Retry Loading
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     );
