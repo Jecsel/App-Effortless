@@ -158,7 +158,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
         coreObjectivesLength: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 'not_array',
         coreObjectivesFirst: Array.isArray(data.coreObjectives) && data.coreObjectives.length > 0 ? typeof data.coreObjectives[0] : 'none',
         currentStep: data.currentStep || 1,
-        completedSteps: data.completedSteps || []
+        stepCompletionStatus: data.stepCompletionStatus || {}
       });
     } else {
       SharedAnalysisLogger.error('DEBUG: No submission found for token', { token, step });
@@ -268,9 +268,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         errorDetails: validationResult.error.errors.map(err => ({
           path: err.path,
           code: err.code,
-          message: err.message,
-          expected: err.expected || 'unknown',
-          received: err.received || 'unknown'
+          message: err.message
         }))
       });
       
@@ -1659,7 +1657,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               effortRating,
               estimatedHours: 10,
               // Keep legacy priority for backward compatibility
-              priority: priority as const
+              priority: priority
             };
           }) || []
         ).slice(0, 5);
@@ -1703,7 +1701,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await ImprovedObjectivesService.analyzeObjectives({
+              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
                 transcript: transcript[0].rawText,
                 personalProfile: {
                   personality: data.personality,
