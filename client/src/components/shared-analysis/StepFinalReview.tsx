@@ -24,7 +24,9 @@ export function StepFinalReview({
   onBack,
   isCompleting = false
 }: StepFinalReviewProps) {
-  const step1Data = workflowData.step1 || {};
+  // Ensure workflowData is never null
+  const safeWorkflowData = workflowData || {};
+  const step1Data = safeWorkflowData.step1 || {};
 
 
 
