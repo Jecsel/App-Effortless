@@ -316,17 +316,24 @@ export function StepRoleObjectives({
     }
   }, [shareToken, debouncedFetchObjectives, sessionKey]);
 
-  // Re-fetch objectives when analysis completes
+  // Re-fetch objectives when analysis completes or starts
   useEffect(() => {
-    if (analysisStatus === 'complete' || analysisStatus === 'ready') {
+    if (analysisStatus === 'analyzing') {
+      console.log('[StepRoleObjectives] Analysis started, clearing session locks...');
+      // Clear session storage to allow re-initialization after analysis
+      sessionStorage.removeItem(sessionKey);
+      hasAttemptedFetchRef.current = false;
+    } else if (analysisStatus === 'complete' || analysisStatus === 'ready') {
       console.log('[StepRoleObjectives] Analysis completed, re-fetching objectives...');
       // Reset the fetch guard to allow re-fetching
       hasAttemptedFetchRef.current = false;
       setRetryCount(0);
+      // Clear session storage again just to be sure
+      sessionStorage.removeItem(sessionKey);
       // Force a re-fetch of objectives
       debouncedFetchObjectives(100); // Quick fetch after analysis completes
     }
-  }, [analysisStatus, debouncedFetchObjectives]);
+  }, [analysisStatus, debouncedFetchObjectives, sessionKey]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {

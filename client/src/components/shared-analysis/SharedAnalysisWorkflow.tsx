@@ -372,8 +372,25 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle AI analysis
   const handleAiAnalyze = (stepNumber: number) => {
+    // Reset analysis status to idle before starting new analysis
+    setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'idle' }));
+    
+    // Clear session storage for step 4 to allow re-fetch after analysis
+    if (stepNumber === 4 && shareToken) {
+      const sessionKey = `step4-init-${shareToken}`;
+      sessionStorage.removeItem(sessionKey);
+    }
+    
     // Call the specific step analysis
-    analyzeStep(stepNumber);
+    setTimeout(() => {
+      setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'analyzing' }));
+      analyzeStep(stepNumber).then(() => {
+        setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'complete' }));
+      }).catch((error) => {
+        console.error(`Step ${stepNumber} analysis failed:`, error);
+        setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'idle' }));
+      });
+    }, 100);
   };
 
   if (!shareToken) {
