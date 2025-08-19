@@ -523,6 +523,7 @@ export function StepPersonalProfile({
                             placeholder="+61 xxx xxx xxx" 
                             {...field}
                             className={prefilledFields.has('mobile') ? 'bg-blue-50 border-blue-200' : ''}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

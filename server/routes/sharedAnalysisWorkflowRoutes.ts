@@ -791,6 +791,68 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
+      // Get meeting ID from share token to check for GHL contact data
+      const shareLink = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.shareToken, token))
+        .limit(1);
+
+      // Check for GHL contact data if contact fields are empty
+      if (shareLink.length > 0 && (!data.fullName || !data.email || !data.mobile)) {
+        console.log(`🔍 Checking for GHL contact data for meeting ${shareLink[0].meetingId}`);
+        
+        const linkedContact = await db
+          .select()
+          .from(meetingClientLinks)
+          .leftJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+          .where(eq(meetingClientLinks.meetingId, shareLink[0].meetingId))
+          .orderBy(desc(meetingClientLinks.confidenceScore))
+          .limit(1);
+
+        console.log(`📊 Found ${linkedContact.length} linked contact(s)`);
+        
+        if (linkedContact.length > 0 && linkedContact[0].ghl_contacts) {
+          const contact = linkedContact[0].ghl_contacts;
+          SharedAnalysisLogger.info(`Pre-filling GHL contact data for shared link`, {
+            token,
+            meetingId: shareLink[0].meetingId,
+            contactId: contact.id,
+            confidence: linkedContact[0].meeting_client_links.confidenceScore,
+            method: linkedContact[0].meeting_client_links.matchMethod
+          });
+          
+          // Update submission with GHL contact data if fields are empty
+          const ghlData: any = {};
+          if (!data.fullName && contact.firstName) {
+            ghlData.fullName = `${contact.firstName} ${contact.lastName || ''}`.trim();
+            console.log(`✅ Setting fullName from GHL: ${ghlData.fullName}`);
+          }
+          if (!data.email && contact.email) {
+            ghlData.email = contact.email;
+            console.log(`✅ Setting email from GHL: ${ghlData.email}`);
+          }
+          if (!data.mobile && contact.phone) {
+            ghlData.mobile = contact.phone;
+            console.log(`✅ Setting mobile from GHL: ${ghlData.mobile}`);
+          }
+
+          // Update the submission with GHL data
+          if (Object.keys(ghlData).length > 0) {
+            console.log(`💾 Updating submission with ${Object.keys(ghlData).length} GHL fields`);
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set(ghlData)
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+            // Update local data object to reflect changes
+            Object.assign(data, ghlData);
+          } else {
+            console.log(`⚠️ No GHL data to update - all fields already filled or GHL contact missing data`);
+          }
+        }
+      }
+
       stepData = {
         fullName: data.fullName,
         email: data.email,
@@ -810,13 +872,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           !data.aiConfidenceScores?.autoAnalyzed) {
         try {
           SharedAnalysisLogger.info('Auto-triggering passion analysis for step 1', { token });
-
-          // Get the meeting and transcript data
-          const shareLink = await db
-            .select()
-            .from(analysisShareLinks)
-            .where(eq(analysisShareLinks.shareToken, token))
-            .limit(1);
 
           if (shareLink.length > 0) {
             const transcript = await db
