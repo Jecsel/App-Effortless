@@ -1,6 +1,6 @@
 // Enhanced AI-powered personality and communication style analysis service
-import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { aiProvider, AIResponse } from './unifiedAIProvider';
 
 interface PersonalityAnalysisResult {
   personality: string;
@@ -13,6 +13,8 @@ interface PersonalityAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  aiModel?: string;
+  aiProvider?: string;
 }
 
 interface TranscriptEntry {
@@ -22,16 +24,9 @@ interface TranscriptEntry {
 }
 
 export class PersonalityAnalysisService {
-  private anthropic: Anthropic;
-
   constructor() {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      throw new Error('ANTHROPIC_API_KEY is required for personality analysis');
-    }
-    
-    this.anthropic = new Anthropic({
-      apiKey: process.env.ANTHROPIC_API_KEY,
-    });
+    // No longer need to check for ANTHROPIC_API_KEY specifically
+    // The unified AI provider will handle availability checks
   }
 
   async analyzePersonalityAndCommunication(
@@ -52,24 +47,28 @@ export class PersonalityAnalysisService {
       // Create AI analysis prompt
       const prompt = this.buildPersonalityAnalysisPrompt(transcriptText, participantName);
 
-      // Call Claude API
-      const response = await this.anthropic.messages.create({
-        model: 'claude-3-5-sonnet-20241022',
-        max_tokens: 2000,
+      // Call unified AI provider (will use Claude first, fallback to OpenAI if needed)
+      const response = await aiProvider.getCompletion({
+        prompt,
+        maxTokens: 2000,
         temperature: 0.1,
-        messages: [{
-          role: 'user',
-          content: prompt
-        }]
+        responseFormat: 'json'
       });
 
       // Parse the response
-      const result = this.parseAnalysisResponse(response.content[0]);
+      const result = this.parseAnalysisResponse(response.content);
+      
+      // Add AI model information to the result
+      result.aiModel = response.model;
+      result.aiProvider = response.provider;
       
       SharedAnalysisLogger.info('Personality analysis completed', {
         confidence: result.confidence,
         quotesFound: result.sourceQuotes.length,
-        personalityLength: result.personality.length
+        personalityLength: result.personality.length,
+        aiModel: response.model,
+        aiProvider: response.provider,
+        processingTime: response.processingTime
       });
 
       return result;

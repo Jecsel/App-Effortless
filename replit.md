@@ -38,7 +38,8 @@ This AI-powered business intelligence platform transforms professional communica
 ```
 
 ### Key Components
-- **Database Schema**: Includes tables for Users, Zoom Credentials, Meetings, Transcripts, Analyses, sync history, sync schedules, opportunity mappings, and analysis share links.
+- **Database Schema**: Includes tables for Users, Zoom Credentials, Meetings, Transcripts, Analyses, sync history, sync schedules, opportunity mappings, and analysis share links. Tables now include `ai_model` and `ai_provider` fields to track which AI service was used for each analysis.
+- **Unified AI Provider**: Intelligent fallback system that attempts Claude API first, automatically switching to OpenAI GPT-4o when Claude is unavailable (credit issues, rate limits, API errors). Provides consistent interface for all AI operations with automatic prompt translation between models.
 - **Zoom Integration**: Server-to-server authentication, automated meeting sync (recordings, transcripts, participant emails), VTT transcript processing, and secure credential management.
 - **GoHighLevel CRM Integration**: Server-to-server API access, contact and opportunity synchronization, intelligent email-based matching, confidence scoring, and real-time sync status.
 - **Analytics Engine**: Calculates talk time, performs sentiment analysis, extracts keywords and action items. Features advanced AI analysis for personality, passions, tech comfort, free time activities, current reading, and comprehensive business overviews (website, industry, description, client types, values, tools, social media). Also includes SMART core role objectives.
@@ -91,6 +92,7 @@ This AI-powered business intelligence platform transforms professional communica
 - **tailwindcss**: Utility-first CSS framework.
 - **Zoom API v2**: For meeting data, recordings, and server-to-server OAuth.
 - **Anthropic Claude (claude-sonnet-4-20250514)**: Primary AI model for sales analysis, business overview, industry detection, and chatbot functionalities.
+- **OpenAI (gpt-4o)**: Fallback AI model when Claude is unavailable (credit issues, rate limits, etc.)
 - **GoHighLevel API**: For CRM integration and calendar event linking.
 - **Wouter**: Client-side routing.
 - **Vite**: Frontend build tool.

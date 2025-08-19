@@ -95,6 +95,8 @@ export const analysisShareLinks = pgTable("analysis_share_links", {
   analysisStatus: text("analysis_status").default("pending"), // 'pending', 'processing', 'complete', 'failed'
   analysisStartedAt: timestamp("analysis_started_at"),
   analysisCompletedAt: timestamp("analysis_completed_at"),
+  aiModel: text("ai_model"), // Which AI model was used for analysis (e.g., 'gpt-4o', 'claude-3-5-sonnet')
+  aiProvider: text("ai_provider"), // Which provider was used (e.g., 'openai', 'claude')
   cachedAnalysisData: json("cached_analysis_data").$type<{
     passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
     personality?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
@@ -244,6 +246,8 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     step5: false,
     step6: false,
   }),
+  aiModel: text("ai_model"), // Which AI model was used (e.g., 'gpt-4o', 'claude-3-5-sonnet')
+  aiProvider: text("ai_provider"), // Which provider was used (e.g., 'openai', 'claude')
   aiConfidenceScores: json("ai_confidence_scores").$type<{
     prefilledFrom?: string;
     prefilledConfidence?: number;
