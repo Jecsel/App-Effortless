@@ -7,11 +7,21 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Plus, X, Clock, MapPin, Briefcase, Loader2, Edit, TrendingUp, ChevronRight, Target, Filter, Search, Zap } from 'lucide-react';
+import { Plus, X, Clock, MapPin, Briefcase, Loader2, Edit, TrendingUp, ChevronRight, Target, Filter, Search, Zap, Globe, Check } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { FieldVersionButton } from '@/components/ui/field-version-button';
 import { TaskEditModal } from './TaskEditModal';
 import { useDebounce } from '@/hooks/useDebounce';
+import { 
+  sortedTimezones, 
+  detectUserTimezone, 
+  getTimezoneOption, 
+  formatTimezoneDisplay,
+  getCurrentTimeInTimezone
+} from '@/data/timezones';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 
 interface KeyTask {
   title: string;
@@ -62,6 +72,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [filterType, setFilterType] = useState<'all' | 'delegate' | 'keep'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [timezoneOpen, setTimezoneOpen] = useState(false);
+  const [currentTimeInZone, setCurrentTimeInZone] = useState<string>('');
 
   // Convert legacy task format to new format
   const convertLegacyTask = useCallback((task: any): KeyTask => {
@@ -99,6 +111,36 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setTalentWorkTimezone(initialData.talentWorkTimezone);
     }
   }, [initialData, convertLegacyTask]);
+
+  // Auto-detect timezone on component mount if not set
+  useEffect(() => {
+    if (!talentWorkTimezone) {
+      const detectedTimezone = detectUserTimezone();
+      console.log('🌍 Auto-detected timezone:', detectedTimezone);
+      setTalentWorkTimezone(detectedTimezone);
+      // Notify parent component of the change
+      onDataChange({
+        keyTasks,
+        talentWorkHours,
+        talentWorkTimezone: detectedTimezone
+      });
+    }
+  }, []); // Only run once on mount
+
+  // Update current time display when timezone changes
+  useEffect(() => {
+    if (talentWorkTimezone) {
+      const updateTime = () => {
+        const time = getCurrentTimeInTimezone(talentWorkTimezone);
+        setCurrentTimeInZone(time);
+      };
+      
+      updateTime();
+      const interval = setInterval(updateTime, 60000); // Update every minute
+      
+      return () => clearInterval(interval);
+    }
+  }, [talentWorkTimezone]);
 
   // Auto-trigger AI analysis when no tasks are found
   const hasTriggeredAnalysisRef = useRef(false);
@@ -600,15 +642,80 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             </div>
             
             <div className="space-y-2">
-              <Label htmlFor="timezone">Timezone</Label>
-              <Input
-                id="timezone"
-                placeholder="e.g., America/New_York, EST, GMT+1"
-                value={talentWorkTimezone}
-                onChange={(e) => setTalentWorkTimezone(e.target.value)}
-              />
+              <Label htmlFor="timezone" className="flex items-center gap-2">
+                <Globe className="w-4 h-4" />
+                Timezone
+              </Label>
+              <Popover open={timezoneOpen} onOpenChange={setTimezoneOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={timezoneOpen}
+                    className="w-full justify-between text-left font-normal"
+                  >
+                    {talentWorkTimezone ? (
+                      <span className="flex items-center justify-between w-full">
+                        <span>
+                          {(() => {
+                            const option = getTimezoneOption(talentWorkTimezone);
+                            return option ? formatTimezoneDisplay(option) : talentWorkTimezone;
+                          })()}
+                        </span>
+                        {currentTimeInZone && (
+                          <span className="text-xs text-muted-foreground ml-2">
+                            {currentTimeInZone}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Select timezone...</span>
+                    )}
+                    <ChevronRight className="ml-2 h-4 w-4 shrink-0 opacity-50 rotate-90" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[400px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search timezone..." />
+                    <CommandEmpty>No timezone found.</CommandEmpty>
+                    <CommandGroup className="max-h-[300px] overflow-y-auto">
+                      {sortedTimezones.map((timezone) => (
+                        <CommandItem
+                          key={timezone.value}
+                          value={`${timezone.label} ${timezone.offset}`}
+                          onSelect={() => {
+                            setTalentWorkTimezone(timezone.value);
+                            onDataChange({
+                              keyTasks,
+                              talentWorkHours,
+                              talentWorkTimezone: timezone.value
+                            });
+                            setTimezoneOpen(false);
+                          }}
+                          className="flex items-center justify-between"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Check
+                              className={cn(
+                                "h-4 w-4",
+                                talentWorkTimezone === timezone.value
+                                  ? "opacity-100"
+                                  : "opacity-0"
+                              )}
+                            />
+                            <span>{timezone.label}</span>
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {timezone.offset}
+                          </span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </Command>
+                </PopoverContent>
+              </Popover>
               <p className="text-xs text-gray-500">
-                Preferred timezone for work coordination
+                Auto-detected based on your location. Adjust if needed for coordination.
               </p>
             </div>
           </div>
