@@ -304,7 +304,20 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Auto-initialize on mount
   useEffect(() => {
     if (shareToken && !isInitialized && !initializeMutation.isPending) {
+      console.log('🚀 Starting parallel initialization for faster loading');
       initializeMutation.mutate();
+      
+      // Prefetch state data in parallel (don't wait for initialization to complete)
+      // This reduces sequential loading time significantly
+      setTimeout(() => {
+        queryClient.prefetchQuery({
+          queryKey: [`/api/shared-workflow/${shareToken}/state`],
+          queryFn: async () => {
+            const response = await apiRequest(`/api/shared-workflow/${shareToken}/state`);
+            return response.workflowState || response;
+          }
+        });
+      }, 50); // Small delay to ensure initialization starts first
     }
   }, [shareToken, isInitialized, initializeMutation]);
 

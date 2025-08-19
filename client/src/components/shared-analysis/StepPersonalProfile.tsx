@@ -139,7 +139,7 @@ export function StepPersonalProfile({
     },
   });
 
-  // Fetch step data and metadata on mount
+  // Fetch step data and metadata on mount (returns immediately)
   useEffect(() => {
     const fetchStepData = async () => {
       setIsInitialLoading(true);
@@ -148,7 +148,7 @@ export function StepPersonalProfile({
           method: 'GET'
         });
         
-        console.log('📋 Step 1 data response:', response);
+        console.log('📋 Step 1 data response (instant):', response);
         
         if (response.stepData) {
           // Update form with ALL step data including contact information
@@ -326,6 +326,71 @@ export function StepPersonalProfile({
       }
     }
   }, [initialData, form]);
+
+  // Poll for AI analysis updates when analysis is in progress
+  useEffect(() => {
+    // Only poll if we have a share token and AI analysis is in progress
+    if (!shareToken || !aiAnalysisMetadata?.analysisStatus) return;
+    
+    if (aiAnalysisMetadata.analysisStatus === 'analyzing') {
+      console.log('🔄 Starting polling for AI analysis updates');
+      const pollInterval = setInterval(async () => {
+        try {
+          const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/analysis-status`, {
+            method: 'GET'
+          });
+          
+          if (response.status === 'completed') {
+            console.log('✅ AI analysis completed, updating fields');
+            
+            // Update form fields with new data
+            if (response.updatedFields?.passions && !form.getValues('passions')) {
+              form.setValue('passions', response.updatedFields.passions);
+              setPrefilledFields(prev => new Set([...prev, 'passions']));
+            }
+            if (response.updatedFields?.personality && !form.getValues('personality')) {
+              form.setValue('personality', response.updatedFields.personality);
+              setPrefilledFields(prev => new Set([...prev, 'personality']));
+            }
+            if (response.updatedFields?.techComfortLevel && !form.getValues('techComfortLevel')) {
+              form.setValue('techComfortLevel', response.updatedFields.techComfortLevel);
+              setPrefilledFields(prev => new Set([...prev, 'techComfortLevel']));
+            }
+            if (response.updatedFields?.freeTimeActivities && !form.getValues('freeTimeActivities')) {
+              form.setValue('freeTimeActivities', response.updatedFields.freeTimeActivities);
+              setPrefilledFields(prev => new Set([...prev, 'freeTimeActivities']));
+            }
+            if (response.updatedFields?.currentReading && !form.getValues('currentReading')) {
+              form.setValue('currentReading', response.updatedFields.currentReading);
+              setPrefilledFields(prev => new Set([...prev, 'currentReading']));
+            }
+            
+            // Update metadata to stop polling
+            setAiAnalysisMetadata({
+              ...aiAnalysisMetadata,
+              analysisStatus: 'completed',
+              analysisTimestamp: response.timestamp,
+              confidence: response.confidence
+            });
+            
+            clearInterval(pollInterval);
+          } else if (response.status === 'failed') {
+            console.log('❌ AI analysis failed');
+            setAiAnalysisMetadata({
+              ...aiAnalysisMetadata,
+              analysisStatus: 'failed'
+            });
+            clearInterval(pollInterval);
+          }
+        } catch (error) {
+          console.error('Failed to poll analysis status:', error);
+        }
+      }, 3000); // Poll every 3 seconds
+      
+      // Clean up interval on unmount
+      return () => clearInterval(pollInterval);
+    }
+  }, [shareToken, aiAnalysisMetadata?.analysisStatus, form, aiAnalysisMetadata]);
 
   const handleAiAnalyze = () => {
     if (onAiAnalyze) {
@@ -573,6 +638,19 @@ export function StepPersonalProfile({
                   <Sparkles className="w-4 h-4 text-blue-600" />
                   Personal Insights (AI-Enhanced)
                 </h4>
+                
+                {/* Show AI analysis status */}
+                {aiAnalysisMetadata?.analysisStatus === 'analyzing' && (
+                  <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div className="flex items-center gap-2 text-blue-700">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                      <span className="text-sm font-medium">AI is analyzing your transcript...</span>
+                    </div>
+                    <p className="text-xs text-blue-600 mt-1">
+                      Fields will be automatically filled as analysis completes
+                    </p>
+                  </div>
+                )}
                 
                 <div className="space-y-4">
                   <FormField

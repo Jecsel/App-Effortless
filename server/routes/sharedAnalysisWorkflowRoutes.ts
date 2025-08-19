@@ -1010,6 +1010,52 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
 });
 
 // Get submission data for a specific step with automatic AI analysis for step 1
+// Check AI analysis status for a step (for polling)
+router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const data = submission[0];
+    const aiScores = data.aiConfidenceScores as any || {};
+    
+    // Return analysis status and any newly analyzed fields
+    res.json({
+      success: true,
+      status: aiScores.analysisStatus || 'idle',
+      timestamp: aiScores.analysisTimestamp,
+      confidence: aiScores.confidence,
+      // Return newly analyzed fields if available
+      updatedFields: {
+        passions: data.passions,
+        personality: data.personality,
+        techComfortLevel: data.techComfortLevel,
+        freeTimeActivities: data.freeTimeActivities,
+        currentReading: data.currentReading
+      }
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get analysis status', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get analysis status'
+    });
+  }
+});
+
 router.get('/:token/step/:stepNumber/data', async (req, res) => {
   try {
     const { token, stepNumber } = req.params;
@@ -1056,105 +1102,118 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         currentReading: data.currentReading,
       };
 
-      // Check if we should run AI analysis
-      // Only run if explicitly requested OR if it's never been analyzed AND critical fields are empty
+      // Check if we should run AI analysis in background
       const hasBeenAnalyzed = data.aiConfidenceScores?.autoAnalyzed === true;
       const analysisTimestamp = data.aiConfidenceScores?.analysisTimestamp;
       const isRecentAnalysis = analysisTimestamp && 
-        (new Date().getTime() - new Date(analysisTimestamp).getTime()) < (24 * 60 * 60 * 1000); // 24 hours
+        (new Date().getTime() - new Date(analysisTimestamp).getTime()) < (60 * 60 * 1000); // 1 hour cache
+      
+      // Check if analysis is currently in progress
+      const analysisInProgress = data.aiConfidenceScores?.analysisStatus === 'analyzing';
       
       const criticalFieldsMissing = !data.passions?.trim() && !data.personality?.trim() && !data.techComfortLevel;
-      const shouldRunAnalysis = !hasBeenAnalyzed && !isRecentAnalysis && criticalFieldsMissing;
+      const shouldRunAnalysis = !hasBeenAnalyzed && !isRecentAnalysis && criticalFieldsMissing && !analysisInProgress;
       
-      // DISABLED: Auto-analysis on page load to improve performance
-      // Only run analysis when explicitly triggered by user clicking "AI Analyze" button
-      if (false && shouldRunAnalysis) {
-        try {
-          SharedAnalysisLogger.info('Auto-triggering passion analysis for step 1', { token });
+      // Trigger AI analysis in background (non-blocking)
+      if (shouldRunAnalysis) {
+        // Mark analysis as in progress to prevent duplicates
+        db.update(sharedAnalysisWorkflowSubmissions)
+          .set({
+            aiConfidenceScores: {
+              ...data.aiConfidenceScores,
+              analysisStatus: 'analyzing',
+              analysisStartedAt: new Date().toISOString()
+            }
+          })
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .catch(err => console.error('Failed to mark analysis in progress:', err));
+          
+        // Run analysis in background - DO NOT AWAIT
+        setTimeout(async () => {
+          try {
+            SharedAnalysisLogger.info('Background AI analysis starting for step 1', { token });
 
-          // Get the meeting ID from share token for AI analysis
-          const shareLink = await db
-            .select()
-            .from(analysisShareLinks)
-            .where(eq(analysisShareLinks.shareToken, token))
-            .limit(1);
-
-          if (shareLink.length > 0) {
-            const transcript = await db
+            // Get the meeting ID from share token for AI analysis
+            const shareLink = await db
               .select()
-              .from(transcripts)
-              .where(eq(transcripts.meetingId, shareLink[0].meetingId))
+              .from(analysisShareLinks)
+              .where(eq(analysisShareLinks.shareToken, token))
               .limit(1);
 
-            if (transcript.length > 0 && transcript[0].rawText) {
-              // Run AI passion analysis
-              const context = {
-                meetingId: shareLink[0].meetingId,
-                meetingTranscript: transcript[0].rawText,
-                participantEmails: data.email ? [data.email] : [],
-                meetingDuration: 60, // Default duration
-                confidenceThreshold: 0.7
-              };
+            if (shareLink.length > 0) {
+              const transcript = await db
+                .select()
+                .from(transcripts)
+                .where(eq(transcripts.meetingId, shareLink[0].meetingId))
+                .limit(1);
 
-              const analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
-
-              if (analysisResult?.data?.passions && analysisResult.data.passions.trim().length > 0) {
-                // Update the stepData with AI analysis
-                stepData.passions = analysisResult.data.passions;
-                
-                // Store the enhanced metadata
-                enhancedMetadata = {
-                  autoAnalyzed: true,
-                  analysisTimestamp: new Date().toISOString(),
-                  confidence: analysisResult.overallConfidence,
-                  passionAnalysis: analysisResult.metadata?.passionAnalysis,
-                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
-                  techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
-                  freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
-                  currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis
+              if (transcript.length > 0 && transcript[0].rawText) {
+                // Run AI passion analysis
+                const context = {
+                  meetingId: shareLink[0].meetingId,
+                  meetingTranscript: transcript[0].rawText,
+                  participantEmails: data.email ? [data.email] : [],
+                  meetingDuration: 60, // Default duration
+                  confidenceThreshold: 0.7
                 };
 
-                // Merge with existing AI confidence scores to preserve prefilled data
-                const currentAiScores = data.aiConfidenceScores || {};
-                const updatedAiScores = {
-                  ...currentAiScores,
-                  autoAnalyzed: true,
-                  analysisTimestamp: new Date().toISOString(),
-                  confidence: analysisResult.overallConfidence,
-                  passionAnalysis: analysisResult.metadata?.passionAnalysis,
-                  personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
-                  techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
-                  freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
-                  currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis
-                };
+                const analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
 
-                // Save the analysis to database
-                await db
-                  .update(sharedAnalysisWorkflowSubmissions)
-                  .set({
-                    passions: analysisResult.data.passions,
-                    personality: analysisResult.data.personality || data.personality,
-                    techComfortLevel: analysisResult.data.techComfortLevel || data.techComfortLevel,
-                    freeTimeActivities: analysisResult.data.freeTimeActivities || data.freeTimeActivities,
-                    currentReading: analysisResult.data.currentReading || data.currentReading,
-                    aiConfidenceScores: updatedAiScores,
-                    lastModifiedAt: new Date(),
-                  })
-                  .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+                if (analysisResult?.data) {
+                  // Save the analysis to database
+                  await db
+                    .update(sharedAnalysisWorkflowSubmissions)
+                    .set({
+                      passions: analysisResult.data.passions || data.passions,
+                      personality: analysisResult.data.personality || data.personality,
+                      techComfortLevel: analysisResult.data.techComfortLevel || data.techComfortLevel,
+                      freeTimeActivities: analysisResult.data.freeTimeActivities || data.freeTimeActivities,
+                      currentReading: analysisResult.data.currentReading || data.currentReading,
+                      aiConfidenceScores: {
+                        ...data.aiConfidenceScores,
+                        autoAnalyzed: true,
+                        analysisStatus: 'completed',
+                        analysisTimestamp: new Date().toISOString(),
+                        confidence: analysisResult.overallConfidence,
+                        passionAnalysis: analysisResult.metadata?.passionAnalysis,
+                        personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
+                        techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
+                        freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
+                        currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis
+                      },
+                      lastModifiedAt: new Date(),
+                    })
+                    .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
-                SharedAnalysisLogger.info('Auto-passion analysis completed and saved', {
-                  token,
-                  confidence: analysisResult.overallConfidence,
-                  passionLength: analysisResult.data.passions.length,
-                  quotesFound: analysisResult.metadata?.passionAnalysis?.sourceQuotes?.length || 0
-                });
+                  SharedAnalysisLogger.info('Background AI analysis completed and saved', {
+                    token,
+                    confidence: analysisResult.overallConfidence
+                  });
+                }
               }
             }
+          } catch (error) {
+            SharedAnalysisLogger.error('Background AI analysis failed', error, { token });
+            // Mark analysis as failed
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                aiConfidenceScores: {
+                  ...data.aiConfidenceScores,
+                  analysisStatus: 'failed',
+                  analysisError: error.message
+                }
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+              .catch(() => {});
           }
-        } catch (error) {
-          SharedAnalysisLogger.error('Auto-passion analysis failed', error, { token });
-          // Continue with existing data if AI analysis fails
-        }
+        }, 100); // Start after 100ms to not block response
+        
+        // Add analysis status to metadata for frontend
+        enhancedMetadata = {
+          ...data.aiConfidenceScores,
+          analysisStatus: shouldRunAnalysis ? 'analyzing' : data.aiConfidenceScores?.analysisStatus
+        };
       }
     } else if (step === 2) {
       stepData = {
