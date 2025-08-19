@@ -659,7 +659,17 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                         <span>
                           {(() => {
                             const option = getTimezoneOption(talentWorkTimezone);
-                            return option ? formatTimezoneDisplay(option) : talentWorkTimezone;
+                            if (option) {
+                              return formatTimezoneDisplay(option);
+                            }
+                            // If no match found, format the timezone ID nicely
+                            if (talentWorkTimezone.includes('/')) {
+                              const parts = talentWorkTimezone.split('/');
+                              const city = parts[parts.length - 1].replace(/_/g, ' ');
+                              const region = parts[0];
+                              return `${city} (${region})`;
+                            }
+                            return talentWorkTimezone;
                           })()}
                         </span>
                         {currentTimeInZone && (

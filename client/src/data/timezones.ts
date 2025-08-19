@@ -105,7 +105,22 @@ export function detectUserTimezone(): string {
 
 // Helper function to get timezone option by value
 export function getTimezoneOption(value: string): TimezoneOption | undefined {
-  return timezones.find(tz => tz.value === value);
+  // First try exact match
+  let option = timezones.find(tz => tz.value === value);
+  
+  // If no exact match and it's a timezone ID, try to find a close match
+  if (!option && value.includes('/')) {
+    // Try to match by city name
+    const city = value.split('/').pop()?.replace(/_/g, ' ');
+    if (city) {
+      option = timezones.find(tz => 
+        tz.label.toLowerCase().includes(city.toLowerCase()) ||
+        tz.value.toLowerCase().includes(city.toLowerCase())
+      );
+    }
+  }
+  
+  return option;
 }
 
 // Helper function to format timezone for display
