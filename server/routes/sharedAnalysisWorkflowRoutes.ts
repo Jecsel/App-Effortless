@@ -833,6 +833,147 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
   }
 });
 
+// Get AI suggestions for a specific step using shareToken
+router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    // Get submission to find meetingId
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const meetingId = submission[0].meetingId;
+    if (!meetingId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting ID not found for this submission'
+      });
+    }
+
+    // Handle Step 3 (Operational Insights) AI suggestions
+    if (step === 3) {
+      try {
+        SharedAnalysisLogger.info('Fetching AI suggestions for Step 3', { meetingId, token, step });
+        
+        const operationalInsightsService = await import('../services/operationalInsightsAnalysisService');
+        const result = await operationalInsightsService.OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
+        
+        if (result) {
+          SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
+            meetingId, 
+            hasGoals: !!result.goals12Months,
+            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
+            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
+            hasTeamStructure: !!result.teamStructure,
+            hasBusyImpact: !!result.busyImpact
+          });
+          
+          // Save the AI analysis results to the database
+          try {
+            const currentAiScores = submission[0].aiConfidenceScores || {};
+            const updatedAiScores = {
+              ...currentAiScores,
+              autoAnalyzedStep3: true,
+              analysisTimestampStep3: new Date().toISOString(),
+              confidenceStep3: result.confidence || 0.75,
+              currentChallengesAnalysis: result.metadata?.currentChallengesAnalysis,
+              goals12MonthsAnalysis: result.metadata?.goals12MonthsAnalysis,
+              teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
+              busyImpactAnalysis: result.metadata?.busyImpactAnalysis
+            };
+
+            // Save Step 3 data to database
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                goals12Months: result.goals12Months, // Save the 12-month goals
+                currentChallenges: result.currentChallenges || [],
+                busyImpactData: result.busyImpact,
+                timeAllocationData: result.timeAllocation,
+                teamStructureData: result.teamStructure,
+                aiConfidenceScores: updatedAiScores,
+                lastModifiedAt: new Date(),
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+            SharedAnalysisLogger.info('Step 3 operational insights saved to database', {
+              token,
+              confidence: result.confidence || 0.75,
+              goalsCount: result.goals12Months?.transcriptGoals?.length || 0
+            });
+          } catch (saveError) {
+            SharedAnalysisLogger.error('Failed to save Step 3 AI analysis results', saveError, { token });
+            // Continue with response even if save fails
+          }
+          
+          return res.json({
+            success: true,
+            data: {
+              goals12Months: result.goals12Months,
+              currentChallenges: result.currentChallenges,
+              teamStructure: result.teamStructure,
+              busyImpact: result.busyImpact,
+              timeAllocation: result.timeAllocation,
+              currentSoftwareTools: result.currentSoftwareTools,
+              confidence: result.confidence || 0.75
+            },
+            metadata: {
+              stepNumber: step,
+              meetingId,
+              source: 'AI transcript analysis',
+              timestamp: new Date().toISOString(),
+              teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
+              busyImpactAnalysis: result.metadata?.busyImpactAnalysis
+            }
+          });
+        } else {
+          SharedAnalysisLogger.info('No AI operational insights found for meeting', { meetingId });
+        }
+      } catch (error) {
+        SharedAnalysisLogger.error('Error fetching operational insights', error, { meetingId, token, step });
+      }
+    }
+
+    // For other steps or fallback, return empty data structure
+    res.json({
+      success: true,
+      data: {},
+      metadata: {
+        stepNumber: step,
+        meetingId,
+        timestamp: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Error fetching AI suggestions', error, { 
+      token: req.params.token,
+      stepNumber: parseInt(req.params.stepNumber)
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch AI suggestions'
+    });
+  }
+});
+
 // Mark step as complete
 router.post('/:token/step/:stepNumber/complete', async (req, res) => {
   try {

@@ -197,7 +197,17 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     confidence?: number; // AI confidence score 0-1
     evidence?: string[]; // Supporting quotes from transcript
   }>(),
-  goals12Months: json("goals_12_months").$type<string[]>(),
+  goals12Months: json("goals_12_months").$type<{
+    transcriptGoals?: string[];
+    industryBenchmarkGoals?: string[];
+    suggestedGoals?: Array<{
+      goal: string;
+      category: 'growth' | 'efficiency' | 'team' | 'revenue' | 'technology';
+      priority: 'high' | 'medium' | 'low';
+      timeframe: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'ongoing';
+      source?: 'transcript' | 'industry' | 'ai';
+    }>;
+  }>(),
   removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges
   
   // Step 4: Role Objectives & Tasks

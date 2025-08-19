@@ -1189,6 +1189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // New 6-step shared analysis workflow routes
   const sharedAnalysisWorkflowRoutes = await import('./routes/sharedAnalysisWorkflowRoutes');
   app.use('/api/shared-workflow', sharedAnalysisWorkflowRoutes.default);
+  app.use('/api/shared-analysis-workflow', sharedAnalysisWorkflowRoutes.default);
 
   // Field-level version control routes
   const fieldVersionControlRoutes = await import('./routes/fieldVersionControlRoutes');
