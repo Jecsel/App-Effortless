@@ -158,8 +158,9 @@ export function StepPersonalProfile({
           
           // Set contact information explicitly
           if (stepData.fullName) {
-            form.setValue('fullName', stepData.fullName);
-            console.log('✅ Set fullName:', stepData.fullName);
+            const formattedName = capitalizeName(stepData.fullName);
+            form.setValue('fullName', formattedName);
+            console.log('✅ Set fullName:', formattedName);
             hasData = true;
             fieldsSet.add('fullName');
           }

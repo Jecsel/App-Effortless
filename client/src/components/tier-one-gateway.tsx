@@ -79,10 +79,35 @@ export function TierOneGateway({
 }: TierOneGatewayProps) {
   const [autoSaveStatus, setAutoSaveStatus] = useState<'saved' | 'saving' | 'idle'>('idle');
 
+  // Define formatting functions first
+  const formatName = (value: string) => {
+    // Format name to proper case with special case handling
+    return value
+      .toLowerCase()
+      .split(' ')
+      .map(word => word.trim())
+      .filter(word => word.length > 0)
+      .map(word => {
+        // Handle special cases like O'Connor, McDonald, etc.
+        if (word.includes("'")) {
+          return word.split("'").map(part => 
+            part.charAt(0).toUpperCase() + part.slice(1)
+          ).join("'");
+        }
+        if (word.includes('-')) {
+          return word.split('-').map(part => 
+            part.charAt(0).toUpperCase() + part.slice(1)
+          ).join('-');
+        }
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      })
+      .join(' ');
+  };
+
   const form = useForm<TierOneData>({
     resolver: zodResolver(tierOneSchema),
     defaultValues: {
-      fullName: initialData.fullName || '',
+      fullName: initialData.fullName ? formatName(initialData.fullName) : '',
       email: initialData.email || '',
       mobile: initialData.mobile || '',
       website: initialData.website || '',
@@ -151,30 +176,6 @@ export function TierOneGateway({
     if (phoneNumber.length <= 3) return phoneNumber;
     if (phoneNumber.length <= 6) return `(${phoneNumber.slice(0, 3)}) ${phoneNumber.slice(3)}`;
     return `(${phoneNumber.slice(0, 3)}) ${phoneNumber.slice(3, 6)}-${phoneNumber.slice(6, 10)}`;
-  };
-
-  const formatName = (value: string) => {
-    // Format name to proper case with special case handling
-    return value
-      .toLowerCase()
-      .split(' ')
-      .map(word => word.trim())
-      .filter(word => word.length > 0)
-      .map(word => {
-        // Handle special cases like O'Connor, McDonald, etc.
-        if (word.includes("'")) {
-          return word.split("'").map(part => 
-            part.charAt(0).toUpperCase() + part.slice(1)
-          ).join("'");
-        }
-        if (word.includes('-')) {
-          return word.split('-').map(part => 
-            part.charAt(0).toUpperCase() + part.slice(1)
-          ).join('-');
-        }
-        return word.charAt(0).toUpperCase() + word.slice(1);
-      })
-      .join(' ');
   };
 
   return (
