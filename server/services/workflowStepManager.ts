@@ -47,7 +47,58 @@ export class WorkflowStepManager {
 
       if (existing.length > 0) {
         SharedAnalysisLogger.debug('Found existing workflow submission', { token: shareToken });
-        return this.buildWorkflowState(existing[0]);
+        
+        // Check if we need to update with GHL contact data
+        const submission = existing[0];
+        const needsGHLData = !submission.fullName?.trim() || !submission.email?.trim() || !submission.mobile?.trim();
+        
+        if (needsGHLData) {
+          console.log(`🔄 Existing submission missing contact data, checking for GHL data...`);
+          const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+          
+          if (contactData.source !== 'none') {
+            const updates: any = {};
+            
+            if (!submission.fullName?.trim() && contactData.fullName) {
+              updates.fullName = contactData.fullName;
+              console.log(`✅ Updating fullName from GHL: ${contactData.fullName}`);
+            }
+            if (!submission.email?.trim() && contactData.email) {
+              updates.email = contactData.email;
+              console.log(`✅ Updating email from GHL: ${contactData.email}`);
+            }
+            if (!submission.mobile?.trim() && contactData.mobile) {
+              updates.mobile = contactData.mobile;
+              console.log(`✅ Updating mobile from GHL: ${contactData.mobile}`);
+            }
+            
+            if (Object.keys(updates).length > 0) {
+              // Update the existing submission with GHL data
+              await db
+                .update(sharedAnalysisWorkflowSubmissions)
+                .set(updates)
+                .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+              
+              SharedAnalysisLogger.info('Updated existing submission with GHL contact data', {
+                token: shareToken,
+                source: contactData.source,
+                confidence: contactData.confidence,
+                fieldsUpdated: Object.keys(updates)
+              });
+              
+              // Fetch the updated submission
+              const updated = await db
+                .select()
+                .from(sharedAnalysisWorkflowSubmissions)
+                .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+                .limit(1);
+              
+              return this.buildWorkflowState(updated[0]);
+            }
+          }
+        }
+        
+        return this.buildWorkflowState(submission);
       }
 
       // Get GHL contact data for pre-filling
