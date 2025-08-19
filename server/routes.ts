@@ -99,6 +99,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Performance monitoring test endpoint
+  app.get('/api/test-sentry-performance', async (req, res) => {
+    // Only allow in development
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(404).json({ message: 'Not found' });
+    }
+    
+    console.log('⚡ Testing Sentry performance monitoring...');
+    
+    // Start a transaction for performance monitoring
+    const transaction = Sentry.startTransaction({
+      op: 'test',
+      name: 'Performance Test Operation'
+    });
+
+    try {
+      // Simulate some work with spans
+      const span1 = transaction.startChild({
+        op: 'db_query',
+        description: 'Simulated database query'
+      });
+      
+      // Simulate async work
+      await new Promise(resolve => setTimeout(resolve, 100));
+      span1.finish();
+
+      const span2 = transaction.startChild({
+        op: 'api_call',
+        description: 'Simulated external API call'
+      });
+      
+      // Simulate more async work
+      await new Promise(resolve => setTimeout(resolve, 50));
+      span2.finish();
+
+      // Set transaction data
+      transaction.setTag('test_type', 'performance');
+      transaction.setData('test_duration', '150ms');
+      
+      res.json({
+        message: 'Performance test completed',
+        transaction_id: transaction.traceId,
+        timestamp: new Date().toISOString(),
+        spans_created: 2,
+        total_duration: '150ms'
+      });
+
+    } catch (error) {
+      transaction.setStatus('internal_error');
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Performance test failed' });
+    } finally {
+      transaction.finish();
+    }
+  });
+
   // Authentication endpoints
   app.post("/api/auth/register", async (req, res) => {
     try {

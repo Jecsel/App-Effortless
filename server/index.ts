@@ -1,6 +1,6 @@
 // Load environment variables FIRST
-import { config } from 'dotenv';
-config();
+import dotenv from 'dotenv';
+dotenv.config();
 
 // Initialize Sentry as early as possible
 import * as Sentry from '@sentry/node';
@@ -8,12 +8,13 @@ import * as Sentry from '@sentry/node';
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
   environment: process.env.NODE_ENV || 'development',
-  release: 'business-intelligence-platform@1.0.0', // Eliminates session warnings
+  release: 'business-intelligence-platform@1.0.0',
   integrations: [
     Sentry.httpIntegration(),
     Sentry.expressIntegration()
   ],
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+  // Performance Monitoring Configuration  
+  tracesSampleRate: 1.0, // Capture 100% of transactions for performance monitoring
   beforeSend(event) {
     // Filter out sensitive data
     if (event.request?.headers) {

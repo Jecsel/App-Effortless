@@ -8,9 +8,17 @@ Sentry.init({
     Sentry.browserTracingIntegration(),
     Sentry.replayIntegration()
   ],
-  tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,
+  // Performance Monitoring Configuration
+  tracesSampleRate: 1.0, // Capture 100% of transactions for performance monitoring
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
+  // Control distributed tracing targets
+  tracePropagationTargets: [
+    "localhost",
+    /^https?:\/\/.*\.replit\.app/,
+    /^https?:\/\/.*\.replit\.dev/,
+    /\/api\//
+  ],
   beforeSend(event) {
     // Filter out browser extension errors
     if (event.exception?.values?.[0]?.stacktrace?.frames?.some(frame => 
@@ -52,10 +60,10 @@ const SentryApp = Sentry.withErrorBoundary(App, {
       </div>
     </div>
   ),
-  beforeCapture: (scope, error) => {
+  beforeCapture: (scope, error: unknown) => {
     scope.setTag("errorBoundary", true);
     scope.setContext("errorBoundary", {
-      componentStack: error.stack
+      componentStack: error instanceof Error ? error.stack : String(error)
     });
   }
 });
