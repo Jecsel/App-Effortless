@@ -1,5 +1,5 @@
 // Step 5: Key Tasks & Responsibilities Component
-import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,6 +99,31 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setTalentWorkTimezone(initialData.talentWorkTimezone);
     }
   }, [initialData, convertLegacyTask]);
+
+  // Auto-trigger AI analysis when no tasks are found
+  const hasTriggeredAnalysisRef = useRef(false);
+  useEffect(() => {
+    // Only auto-trigger if:
+    // 1. No tasks exist
+    // 2. Not currently loading
+    // 3. AI analyze callback is available
+    // 4. Haven't already triggered in this session
+    if (
+      keyTasks.length === 0 && 
+      !isLoading && 
+      onAiAnalyze && 
+      !hasTriggeredAnalysisRef.current
+    ) {
+      // Add a small delay to ensure the component is fully mounted
+      const timeoutId = setTimeout(() => {
+        console.log('🤖 Auto-triggering AI analysis for key tasks...');
+        hasTriggeredAnalysisRef.current = true;
+        onAiAnalyze();
+      }, 2000); // 2 second delay to allow user to see the UI first
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [keyTasks.length, isLoading, onAiAnalyze]);
 
   // Modal handlers
   const openEditModal = useCallback((task: KeyTask, index: number) => {
@@ -502,8 +527,16 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
               {keyTasks.length === 0 ? (
                 <>
-                  <p className="font-medium">No tasks added yet</p>
-                  <p className="text-sm mt-1">Click "Add Task" to get started or use AI analysis</p>
+                  <p className="font-medium">
+                    {isLoading 
+                      ? 'AI is analyzing your role to generate key tasks...' 
+                      : 'Key tasks will be generated automatically in a moment...'}
+                  </p>
+                  <p className="text-sm mt-1">
+                    {isLoading 
+                      ? 'This will help identify tasks to delegate' 
+                      : 'Click "Add Task" to manually add tasks or wait for AI analysis'}
+                  </p>
                 </>
               ) : debouncedSearchQuery || filterType !== 'all' ? (
                 <>
