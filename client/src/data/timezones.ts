@@ -74,12 +74,15 @@ export const timezones: TimezoneOption[] = [
   { value: 'Africa/Cape_Town', label: 'Cape Town', offset: 'GMT+02:00', offsetMinutes: 120 },
   
   // Oceania
-  { value: 'Australia/Sydney', label: 'Sydney', offset: 'GMT+10:00', offsetMinutes: 600 },
-  { value: 'Australia/Melbourne', label: 'Melbourne', offset: 'GMT+10:00', offsetMinutes: 600 },
+  { value: 'Australia/Sydney', label: 'Sydney', offset: 'GMT+11:00', offsetMinutes: 660 },
+  { value: 'Australia/Melbourne', label: 'Melbourne', offset: 'GMT+11:00', offsetMinutes: 660 },
   { value: 'Australia/Brisbane', label: 'Brisbane', offset: 'GMT+10:00', offsetMinutes: 600 },
   { value: 'Australia/Perth', label: 'Perth', offset: 'GMT+08:00', offsetMinutes: 480 },
-  { value: 'Australia/Adelaide', label: 'Adelaide', offset: 'GMT+09:30', offsetMinutes: 570 },
-  { value: 'Pacific/Auckland', label: 'Auckland', offset: 'GMT+12:00', offsetMinutes: 720 },
+  { value: 'Australia/Adelaide', label: 'Adelaide', offset: 'GMT+10:30', offsetMinutes: 630 },
+  { value: 'Australia/Hobart', label: 'Hobart', offset: 'GMT+11:00', offsetMinutes: 660 },
+  { value: 'Australia/Darwin', label: 'Darwin', offset: 'GMT+09:30', offsetMinutes: 570 },
+  { value: 'Pacific/Auckland', label: 'Auckland', offset: 'GMT+13:00', offsetMinutes: 780 },
+  { value: 'Pacific/Wellington', label: 'Wellington', offset: 'GMT+13:00', offsetMinutes: 780 },
   { value: 'Pacific/Fiji', label: 'Fiji', offset: 'GMT+12:00', offsetMinutes: 720 },
   { value: 'Pacific/Honolulu', label: 'Honolulu', offset: 'GMT-10:00', offsetMinutes: -600 },
 ];
@@ -96,6 +99,26 @@ export const sortedTimezones = [...timezones].sort((a, b) => {
 export function detectUserTimezone(): string {
   try {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    
+    // Handle browser-specific timezone names
+    const timezoneMap: Record<string, string> = {
+      'Australian Eastern Time (implied)': 'Australia/Sydney',
+      'Australian Eastern Time': 'Australia/Sydney',
+      'Australian Central Time': 'Australia/Adelaide',
+      'Australian Western Time': 'Australia/Perth',
+      'New Zealand Time': 'Pacific/Auckland',
+      'Eastern Time': 'America/New_York',
+      'Central Time': 'America/Chicago',
+      'Mountain Time': 'America/Denver',
+      'Pacific Time': 'America/Los_Angeles',
+    };
+    
+    // Check if we need to map the timezone
+    if (timezoneMap[timezone]) {
+      return timezoneMap[timezone];
+    }
+    
+    // Return the detected timezone if it's already a valid IANA identifier
     return timezone;
   } catch (error) {
     console.error('Failed to detect timezone:', error);

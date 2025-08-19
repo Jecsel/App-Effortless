@@ -108,11 +108,19 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setTalentWorkHours(initialData.talentWorkHours);
     }
     if (initialData.talentWorkTimezone !== undefined) {
-      setTalentWorkTimezone(initialData.talentWorkTimezone);
+      // Fix bad timezone values that might have been saved
+      let timezone = initialData.talentWorkTimezone;
+      if (timezone === 'Australian Eastern Time (implied)' || 
+          timezone === 'Australian Eastern Time') {
+        timezone = 'Australia/Sydney';
+      } else if (timezone === 'New Zealand Time') {
+        timezone = 'Pacific/Auckland';
+      }
+      setTalentWorkTimezone(timezone);
     }
   }, [initialData, convertLegacyTask]);
 
-  // Auto-detect timezone on component mount if not set
+  // Auto-detect timezone on component mount if not set or fix bad values
   useEffect(() => {
     if (!talentWorkTimezone) {
       const detectedTimezone = detectUserTimezone();
@@ -124,8 +132,22 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         talentWorkHours,
         talentWorkTimezone: detectedTimezone
       });
+    } else if (
+      talentWorkTimezone === 'Australian Eastern Time (implied)' || 
+      talentWorkTimezone === 'Australian Eastern Time'
+    ) {
+      // Fix bad timezone value that was previously saved
+      const correctedTimezone = 'Australia/Sydney';
+      console.log('🔧 Fixing bad timezone value:', talentWorkTimezone, '->', correctedTimezone);
+      setTalentWorkTimezone(correctedTimezone);
+      // Update the parent to save the corrected value
+      onDataChange({
+        keyTasks,
+        talentWorkHours,
+        talentWorkTimezone: correctedTimezone
+      });
     }
-  }, []); // Only run once on mount
+  }, [talentWorkTimezone]); // Watch for timezone changes
 
   // Update current time display when timezone changes
   useEffect(() => {
