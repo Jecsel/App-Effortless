@@ -296,7 +296,7 @@ export class WorkflowStepManager {
           if (hasObjectives && !isStepComplete) {
             SharedAnalysisLogger.info('DEBUG: Step 4 has objectives but not marked complete - marking now', {
               token: shareToken,
-              objectivesCount: submission.coreObjectives.length
+              objectivesCount: submission.coreObjectives?.length || 0
             });
             
             await this.markStepComplete(shareToken, 4);
