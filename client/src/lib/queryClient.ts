@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import * as Sentry from "@sentry/react";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -7,7 +8,18 @@ async function throwIfResNotOk(res: Response) {
       window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
     }
     const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    const error = new Error(`${res.status}: ${text}`);
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+      status: res.status,
+      statusText: res.statusText
+    });
+    Sentry.captureException(error);
+    
+    throw error;
   }
 }
 

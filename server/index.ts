@@ -1,3 +1,29 @@
+// Initialize Sentry as early as possible
+import * as Sentry from '@sentry/node';
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  environment: process.env.NODE_ENV || 'development',
+  integrations: [
+    Sentry.httpIntegration(),
+    Sentry.expressIntegration()
+  ],
+  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.2 : 1.0,
+  beforeSend(event) {
+    // Filter out sensitive data
+    if (event.request?.headers) {
+      delete event.request.headers['authorization'];
+      delete event.request.headers['cookie'];
+    }
+    // Add custom tags for better error grouping
+    event.tags = {
+      ...event.tags,
+      component: event.request?.url?.startsWith('/api/') ? 'api' : 'static'
+    };
+    return event;
+  }
+});
+
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import ConnectPgSimple from "connect-pg-simple";
@@ -200,11 +226,28 @@ app.use((req, res, next) => {
     serveStatic(app);
   }
 
+  // Add Sentry middleware for request tracking
+  app.use((req, res, next) => {
+    Sentry.setTag("route", req.path);
+    Sentry.setContext("request", {
+      method: req.method,
+      url: req.url,
+      userAgent: req.get('User-Agent')
+    });
+    next();
+  });
+  
   // Use enhanced error handling AFTER setting up frontend routes
   const { errorHandler, notFoundHandler } = await import('./middleware/errorHandler');
   
   // 404 handler for undefined routes (only for API routes)
   app.use('/api/*', notFoundHandler);
+  
+  // Add Sentry error capture middleware BEFORE our custom error handler
+  app.use((err: any, req: any, res: any, next: any) => {
+    Sentry.captureException(err);
+    next(err);
+  });
   
   // Global error handler
   app.use(errorHandler);
