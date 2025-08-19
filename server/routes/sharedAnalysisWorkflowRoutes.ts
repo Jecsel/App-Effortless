@@ -128,6 +128,42 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
+    // DEBUG: Add comprehensive logging before transition attempt
+    SharedAnalysisLogger.info('DEBUG: Step transition attempt', {
+      token,
+      fromStep: 'unknown',
+      toStep: step,
+      timestamp: new Date().toISOString()
+    });
+
+    // Get current workflow state for debugging
+    const currentSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (currentSubmission.length > 0) {
+      const data = currentSubmission[0];
+      SharedAnalysisLogger.info('DEBUG: Current submission data for transition', {
+        token,
+        step,
+        hasFullName: !!data.fullName,
+        hasEmail: !!data.email,
+        hasMobile: !!data.mobile,
+        hasIndustryType: !!data.industryType,
+        hasChallenges: Array.isArray(data.currentChallenges) ? data.currentChallenges.length > 0 : !!data.currentChallenges,
+        hasObjectives: Array.isArray(data.coreObjectives) ? data.coreObjectives.length > 0 : !!data.coreObjectives,
+        coreObjectivesType: Array.isArray(data.coreObjectives) ? 'array' : typeof data.coreObjectives,
+        coreObjectivesLength: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 'not_array',
+        coreObjectivesFirst: Array.isArray(data.coreObjectives) && data.coreObjectives.length > 0 ? typeof data.coreObjectives[0] : 'none',
+        currentStep: data.currentStep || 1,
+        completedSteps: data.completedSteps || []
+      });
+    } else {
+      SharedAnalysisLogger.error('DEBUG: No submission found for token', { token, step });
+    }
+
     const workflowState = await WorkflowStepManager.transitionToStep(token, step);
     
     SharedAnalysisLogger.stepTransition(workflowState.currentStep, step, { token });
@@ -139,6 +175,15 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
 
   } catch (error) {
     if (error instanceof StepTransitionError) {
+      SharedAnalysisLogger.error('DEBUG: StepTransitionError details', {
+        token: req.params.token,
+        targetStep: req.params.stepNumber,
+        errorMessage: error.message,
+        fromStep: (error as any).fromStep,
+        toStep: (error as any).toStep,
+        reason: (error as any).reason
+      });
+      
       return res.status(400).json({
         success: false,
         message: error.message
@@ -193,15 +238,54 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         });
     }
 
+    // DEBUG: Log step data before validation
+    SharedAnalysisLogger.info('DEBUG: PATCH step data before validation', {
+      token,
+      step,
+      dataKeys: Object.keys(stepData),
+      coreObjectives: stepData.coreObjectives,
+      coreObjectivesType: Array.isArray(stepData.coreObjectives) ? 'array' : typeof stepData.coreObjectives,
+      coreObjectivesLength: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 'not_array',
+      coreObjectivesFirst: Array.isArray(stepData.coreObjectives) && stepData.coreObjectives.length > 0 ? 
+        { 
+          type: typeof stepData.coreObjectives[0],
+          hasText: typeof stepData.coreObjectives[0] === 'object' ? !!stepData.coreObjectives[0].text : false,
+          hasApproval: typeof stepData.coreObjectives[0] === 'object' ? !!stepData.coreObjectives[0].isApproved : false,
+          value: stepData.coreObjectives[0]
+        } : 'none',
+      keyTasksLength: Array.isArray(stepData.keyTasks) ? stepData.keyTasks.length : 'not_array',
+      keyTasksFirst: Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0 ? stepData.keyTasks[0] : 'none'
+    });
+
     // Validate the data
     const validationResult = validationSchema.safeParse(stepData);
     if (!validationResult.success) {
+      // DEBUG: Log detailed validation errors
+      SharedAnalysisLogger.error('DEBUG: PATCH validation failed', {
+        token,
+        step,
+        errors: validationResult.error.errors,
+        errorDetails: validationResult.error.errors.map(err => ({
+          path: err.path,
+          code: err.code,
+          message: err.message,
+          expected: err.expected || 'unknown',
+          received: err.received || 'unknown'
+        }))
+      });
+      
       return res.status(400).json({
         success: false,
         message: 'Validation failed',
         errors: validationResult.error.errors
       });
     }
+
+    SharedAnalysisLogger.info('DEBUG: PATCH validation passed', {
+      token,
+      step,
+      validatedDataKeys: Object.keys(validationResult.data)
+    });
 
     // Autosave the data
     await WorkflowStepManager.autosaveStepData(token, step, stepData);

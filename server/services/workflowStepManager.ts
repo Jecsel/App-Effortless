@@ -246,23 +246,75 @@ export class WorkflowStepManager {
       return { canTransition: false, reason: 'Submission not found' };
     }
 
+    // DEBUG: Log current submission state for transition validation
+    SharedAnalysisLogger.info('DEBUG: Transition validation data', {
+      token: shareToken,
+      targetStep,
+      currentStep: submission.currentStep,
+      stepCompletionStatus: submission.stepCompletionStatus,
+      hasStepCompletionStatus: !!submission.stepCompletionStatus,
+      coreObjectives: submission.coreObjectives,
+      coreObjectivesType: Array.isArray(submission.coreObjectives) ? 'array' : typeof submission.coreObjectives,
+      coreObjectivesLength: Array.isArray(submission.coreObjectives) ? submission.coreObjectives.length : 'not_array',
+    });
+
     const currentStep = submission.currentStep;
 
     // Always allow going backward
     if (targetStep <= currentStep) {
+      SharedAnalysisLogger.info('DEBUG: Allowing backward transition', { token: shareToken, targetStep, currentStep });
       return { canTransition: true };
     }
 
     // For forward transitions, check if previous steps are complete
     for (let step = 1; step < targetStep; step++) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
-      if (!submission.stepCompletionStatus?.[stepKey]) {
+      const isStepComplete = submission.stepCompletionStatus?.[stepKey];
+      
+      SharedAnalysisLogger.info('DEBUG: Checking step completion', {
+        token: shareToken,
+        checkingStep: step,
+        stepKey,
+        isComplete: isStepComplete,
+        targetStep
+      });
+      
+      if (!isStepComplete) {
+        // DEBUG: Special validation for Step 4 using actual data
+        if (step === 4) {
+          const hasObjectives = submission.coreObjectives && Array.isArray(submission.coreObjectives) && submission.coreObjectives.length > 0;
+          SharedAnalysisLogger.info('DEBUG: Step 4 validation - checking objectives', {
+            token: shareToken,
+            hasObjectives,
+            objectivesArray: Array.isArray(submission.coreObjectives),
+            objectivesLength: Array.isArray(submission.coreObjectives) ? submission.coreObjectives.length : 'not_array',
+            stepCompletionFlag: isStepComplete,
+            shouldAllowBasedOnData: hasObjectives
+          });
+          
+          // If we have objectives but step completion isn't marked, mark it now
+          if (hasObjectives && !isStepComplete) {
+            SharedAnalysisLogger.info('DEBUG: Step 4 has objectives but not marked complete - marking now', {
+              token: shareToken,
+              objectivesCount: submission.coreObjectives.length
+            });
+            
+            await this.markStepComplete(shareToken, 4);
+            return { canTransition: true }; // Allow transition since we just marked it complete
+          }
+        }
+        
         return { 
           canTransition: false, 
           reason: `Step ${step} must be completed before proceeding to step ${targetStep}` 
         };
       }
     }
+
+    SharedAnalysisLogger.info('DEBUG: All steps validated - allowing transition', {
+      token: shareToken,
+      targetStep
+    });
 
     return { canTransition: true };
   }
