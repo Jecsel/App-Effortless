@@ -1,0 +1,216 @@
+# ReferenceError: aiAnalysisMetadata is not defined
+
+**Issue ID:** 6820854040
+**Project:** javascript-react
+**Date:** 20/08/2025, 11:21:53
+
+## Tags
+
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **device:** Mac
+- **device.family:** Mac
+- **environment:** development
+- **errorBoundary:** True
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Mac OS X >=10.15.7
+- **os.name:** Mac OS X
+- **replayId:** 0250fed6ce03433e9a734bc09f43eb50
+- **transaction:** /share/3e1b5c52ec389036203d18215c32bca13cc1c855a8c1450f4561ab9f311ee68f
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/3e1b5c52ec389036203d18215c32bca13cc1c855a8c1450f4561ab9f311ee68f
+- **user:** ip:203.97.64.133
+
+## Exceptions
+
+### Exception 1
+**Type:** React ErrorBoundary ReferenceError
+**Value:** aiAnalysisMetadata is not defined
+
+#### Stacktrace
+
+```
+ StepPersonalProfile in /src/components/shared-analysis/StepPersonalProfile.tsx [Line 49] (In app)
+------
+ Unknown function in div [Line null] (In app)
+------
+ Unknown function in div [Line null] (In app)
+------
+ Unknown function in div [Line null] (In app)
+------
+ SharedAnalysisWorkflow in /src/components/shared-analysis/SharedAnalysisWorkflow.tsx [Line 33] (In app)
+------
+ SharedAnalysis in /src/pages/shared-analysis.tsx [Line 20] (In app)
+------
+ Route in /@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js [Line 191] (Not in app)
+------
+ Switch in /@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js [Line 247] (Not in app)
+------
+ AuthProvider in /src/hooks/use-auth.tsx [Line 22] (In app)
+------
+ Provider in /@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js [Line 38] (Not in app)
+------
+ TooltipProvider in /@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js [Line 64] (Not in app)
+------
+ QueryClientProvider in /@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js [Line 2805] (Not in app)
+------
+ Unknown function in App [Line null] (In app)
+------
+ new ErrorBoundary in ../../@sentry/react/src/errorboundary.tsx [Line 101] (Not in app)
+
+  private _lastEventId?: string;
+  private _cleanupHook?: () => void;
+
+  public constructor(props: ErrorBoundaryProps) {
+    super(props);  <-- SUSPECT LINE
+
+    this.state = INITIAL_STATE;
+    this._openFallbackReportDialog = true;
+
+    const client = getClient();
+------
+ errorBoundary in App [Line null] (In app)
+------
+```
+### Exception 2
+**Type:** ReferenceError
+**Value:** aiAnalysisMetadata is not defined
+
+#### Stacktrace
+
+```
+ StepPersonalProfile in /src/components/shared-analysis/StepPersonalProfile.tsx [Line 288] (In app)
+ renderWithHooks in ../../react-dom/cjs/react-dom.development.js [Line 15486] (Not in app)
+    } else {
+      ReactCurrentDispatcher$1.current = HooksDispatcherOnMountInDEV;
+    }
+  }
+
+  var children = Component(props, secondArg); // Check if there was a render phase update  <-- SUSPECT LINE
+
+  if (didScheduleRenderPhaseUpdateDuringThisPass) {
+    // Keep rendering in a loop for as long as render phase updates continue to
+    // be scheduled. Use a counter to prevent infinite loops.
+    var numberOfReRenders = 0;
+ mountIndeterminateComponent in ../../react-dom/cjs/react-dom.development.js [Line 20103] (Not in app)
+      ReactStrictModeWarnings.recordLegacyContextWarning(workInProgress, null);
+    }
+
+    setIsRendering(true);
+    ReactCurrentOwner$1.current = workInProgress;
+    value = renderWithHooks(null, workInProgress, Component, props, context, renderLanes);  <-- SUSPECT LINE
+    hasId = checkDidRenderIdHook();
+    setIsRendering(false);
+  }
+
+  {
+ beginWork in ../../react-dom/cjs/react-dom.development.js [Line 21626] (Not in app)
+  workInProgress.lanes = NoLanes;
+
+  switch (workInProgress.tag) {
+    case IndeterminateComponent:
+      {
+        return mountIndeterminateComponent(current, workInProgress, workInProgress.type, renderLanes);  <-- SUSPECT LINE
+      }
+
+    case LazyComponent:
+      {
+        var elementType = workInProgress.elementType;
+ beginWork$1 in ../../react-dom/cjs/react-dom.development.js [Line 27465] (Not in app)
+    // Before entering the begin phase, copy the work-in-progress onto a dummy
+    // fiber. If beginWork throws, we'll use this to reset the state.
+    var originalWorkInProgressCopy = assignFiberPropertiesInDEV(dummyFiber, unitOfWork);
+
+    try {
+      return beginWork(current, unitOfWork, lanes);  <-- SUSPECT LINE
+    } catch (originalError) {
+      if (didSuspendOrErrorWhileHydratingDEV() || originalError !== null && typeof originalError === 'object' && typeof originalError.then = {snip}
+        // Don't replay promises.
+        // Don't replay errors if we are hydrating and have already suspended or handled an error
+        throw originalError;
+ performUnitOfWork in ../../react-dom/cjs/react-dom.development.js [Line 26596] (Not in app)
+  setCurrentFiber(unitOfWork);
+  var next;
+
+  if ( (unitOfWork.mode & ProfileMode) !== NoMode) {
+    startProfilerTimer(unitOfWork);
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);  <-- SUSPECT LINE
+    stopProfilerTimerIfRunningAndRecordDelta(unitOfWork, true);
+  } else {
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);
+  }
+
+ workLoopSync in ../../react-dom/cjs/react-dom.development.js [Line 26505] (Not in app)
+
+
+function workLoopSync() {
+  // Already timed out, so perform work without checking if we need to yield.
+  while (workInProgress !== null) {
+    performUnitOfWork(workInProgress);  <-- SUSPECT LINE
+  }
+}
+
+function renderRootConcurrent(root, lanes) {
+  var prevExecutionContext = executionContext;
+ renderRootSync in ../../react-dom/cjs/react-dom.development.js [Line 26473] (Not in app)
+    markRenderStarted(lanes);
+  }
+
+  do {
+    try {
+      workLoopSync();  <-- SUSPECT LINE
+      break;
+    } catch (thrownValue) {
+      handleError(root, thrownValue);
+    }
+  } while (true);
+ recoverFromConcurrentError in ../../react-dom/cjs/react-dom.development.js [Line 25889] (Not in app)
+    {
+      errorHydratingContainer(root.containerInfo);
+    }
+  }
+
+  var exitStatus = renderRootSync(root, errorRetryLanes);  <-- SUSPECT LINE
+
+  if (exitStatus !== RootErrored) {
+    // Successfully finished rendering on retry
+    // The errors from the failed first attempt have been recovered. Add
+    // them to the collection of recoverable errors. We'll log them in the
+ performSyncWorkOnRoot in ../../react-dom/cjs/react-dom.development.js [Line 26135] (Not in app)
+    // attempt, we'll give up and commit the resulting tree.
+    var errorRetryLanes = getLanesToRetrySynchronouslyOnError(root);
+
+    if (errorRetryLanes !== NoLanes) {
+      lanes = errorRetryLanes;
+      exitStatus = recoverFromConcurrentError(root, errorRetryLanes);  <-- SUSPECT LINE
+    }
+  }
+
+  if (exitStatus === RootFatalErrored) {
+    var fatalError = workInProgressRootFatalError;
+ flushSyncCallbacks in ../../react-dom/cjs/react-dom.development.js [Line 12042] (Not in app)
+
+      for (; i < queue.length; i++) {
+        var callback = queue[i];
+
+        do {
+          callback = callback(isSync);  <-- SUSPECT LINE
+        } while (callback !== null);
+      }
+
+      syncQueue = null;
+      includesLegacySyncCallbacks = false;
+ <anonymous> in ../../react-dom/cjs/react-dom.development.js [Line 25690] (Not in app)
+          // We don't support running callbacks in the middle of render
+          // or commit so we need to check against that.
+          if ((executionContext & (RenderContext | CommitContext)) === NoContext) {
+            // Note that this would still prematurely flush the callbacks
+            // if this happens outside render or commit phase (e.g. in an event).
+            flushSyncCallbacks();  <-- SUSPECT LINE
+          }
+        });
+      }
+    }
+
+```
