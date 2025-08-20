@@ -28,6 +28,7 @@ import {
   businessCoreSchema,
   operationalInsightsSchema,
   roleObjectivesSchema,
+  keyTasksSchema,
   WorkflowValidationError,
   StepTransitionError
 } from '../../shared/types/sharedAnalysisWorkflow';
@@ -230,6 +231,9 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         break;
       case 4:
         validationSchema = roleObjectivesSchema.partial();
+        break;
+      case 5:
+        validationSchema = keyTasksSchema.partial();
         break;
       default:
         return res.status(400).json({
