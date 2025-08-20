@@ -42,7 +42,7 @@ export class GHLContactPrefillingService {
 
       if (linkedContact.length > 0 && linkedContact[0].email) {
         const contact = linkedContact[0];
-        const fullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim();
+        const fullName = this.formatFullName(contact.firstName, contact.lastName);
         const website = this.extractWebsiteFromContact(contact);
         const industryType = this.extractIndustryFromContact(contact);
         const businessDescription = this.extractBusinessDescriptionFromContact(contact);
@@ -137,7 +137,7 @@ export class GHLContactPrefillingService {
 
       const bestMatch = rankedContacts[0].contact;
       const confidence = rankedContacts[0].confidence;
-      const fullName = `${bestMatch.firstName || ''} ${bestMatch.lastName || ''}`.trim();
+      const fullName = this.formatFullName(bestMatch.firstName, bestMatch.lastName);
 
       const website = this.extractWebsiteFromContact(bestMatch);
       const industryType = this.extractIndustryFromContact(bestMatch);
@@ -217,6 +217,52 @@ export class GHLContactPrefillingService {
     }
 
     return names;
+  }
+
+  /**
+   * Format full name by removing initials and properly capitalizing
+   */
+  static formatFullName(firstName?: string | null, lastName?: string | null): string {
+    // Helper to capitalize words properly
+    const capitalize = (str: string): string => {
+      return str.split(' ').map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      ).join(' ');
+    };
+
+    // Helper to check if string looks like initials
+    const isInitials = (str: string): boolean => {
+      return str.length <= 3 && /^[a-zA-Z]{1,3}$/.test(str);
+    };
+
+    let first = firstName?.trim() || '';
+    let last = lastName?.trim() || '';
+
+    // If first name looks like initials, try to extract real name from last name
+    if (first && isInitials(first)) {
+      // Check if last name contains multiple words (might have the real first name)
+      const lastWords = last.split(' ').filter(w => w.length > 0);
+      
+      if (lastWords.length >= 2) {
+        // Last name contains multiple words, first word might be the real first name
+        first = lastWords[0];
+        last = lastWords.slice(1).join(' ');
+      } else {
+        // Just remove the initials
+        first = '';
+      }
+    }
+
+    // Build the full name
+    const nameParts = [];
+    if (first && !isInitials(first)) {
+      nameParts.push(capitalize(first));
+    }
+    if (last) {
+      nameParts.push(capitalize(last));
+    }
+
+    return nameParts.join(' ').trim();
   }
 
   /**
@@ -603,7 +649,7 @@ export class GHLContactPrefillingService {
 
       // Use the first matching contact
       const bestMatch = matchingContacts[0];
-      const fullName = `${bestMatch.firstName || ''} ${bestMatch.lastName || ''}`.trim();
+      const fullName = this.formatFullName(bestMatch.firstName, bestMatch.lastName);
       const website = this.extractWebsiteFromContact(bestMatch);
       const industryType = this.extractIndustryFromContact(bestMatch);
       const businessDescription = this.extractBusinessDescriptionFromContact(bestMatch);
