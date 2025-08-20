@@ -153,18 +153,33 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[3] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep3Analysis) {
-      // TEMPORARILY DISABLED - Step 3 analysis auto-trigger
-      // setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
-      // // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
-      // setTimeout(async () => {
-      //   setAnalysisStatuses(prev => ({ ...prev, 3: 'analyzing' }));
-      //   try {
-      //     await analyzeStep(3);
-      //     setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
-      //   } catch (error) {
-      //     setAnalysisStatuses(prev => ({ ...prev, 3: 'idle' }));
-      //   }
-      // }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
+      // ENABLED - Step 3 analysis auto-trigger
+      console.log('[Workflow] Auto-triggering Step 3 Operational Insights analysis');
+      setAnalysisStatuses(prev => ({ ...prev, 3: 'triggered' }));
+      // Auto-trigger Step 3 analysis when user lands on the step after Step 2 completion
+      setTimeout(async () => {
+        setAnalysisStatuses(prev => ({ ...prev, 3: 'analyzing' }));
+        try {
+          console.log('[Workflow] Starting Step 3 AI analysis');
+          await analyzeStep(3);
+          setAnalysisStatuses(prev => ({ ...prev, 3: 'complete' }));
+          console.log('[Workflow] Step 3 analysis completed successfully');
+          
+          // After AI analysis completes, fetch the updated step data
+          try {
+            const updatedData = await getStepData(3);
+            if (updatedData) {
+              setCurrentStepData(updatedData);
+              console.log('[Workflow] Step 3 data refreshed after AI analysis:', updatedData);
+            }
+          } catch (error) {
+            console.error('Failed to refresh Step 3 data after AI analysis:', error);
+          }
+        } catch (error) {
+          console.error('[Workflow] Step 3 analysis failed:', error);
+          setAnalysisStatuses(prev => ({ ...prev, 3: 'idle' }));
+        }
+      }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
     }
   }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 
