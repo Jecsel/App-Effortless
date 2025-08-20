@@ -626,17 +626,21 @@ export function StepBusinessCore({
     }
   }, [contactData, form]);
 
-  // Auto-trigger AI analysis when component mounts (background processing with rate limit protection)
+  // Auto-trigger AI analysis when component mounts if Industry Type is empty
   useEffect(() => {
-    // Only trigger if we have a meeting ID and haven't triggered yet
-    if (meetingId && onAiAnalyze && !hasAutoTriggered && !isLoading) {
-      // Check if fields are empty (meaning no prior analysis)
-      const isEmpty = !form.getValues('website') && 
-                     !form.getValues('industryType') && 
-                     !form.getValues('businessDescription') && 
-                     !form.getValues('businessRunningLength');
-      
-      if (isEmpty) {
+    // Check if Industry Type field is empty (required field that needs AI analysis)
+    const industryTypeEmpty = !form.getValues('industryType') || form.getValues('industryType')?.length === 0;
+    
+    log.info('Auto-trigger check for Industry Type', {
+      industryTypeValue: form.getValues('industryType'),
+      isEmpty: industryTypeEmpty,
+      hasAutoTriggered,
+      isLoading,
+      meetingId
+    });
+    
+    // Only trigger if we have a meeting ID, industry type is empty, and not currently loading
+    if (meetingId && onAiAnalyze && industryTypeEmpty && !isLoading) {
         // ENABLED - Auto-triggering Business Profile AI analysis with smart timing
         log.info('Auto-triggering Business Profile AI analysis (smart delay for rate limit protection)');
         setHasAutoTriggered(true);
@@ -690,14 +694,11 @@ export function StepBusinessCore({
         }, delay); // Dynamic delay based on context
       } else {
         // Log to console why auto-trigger was skipped
-        console.log('[APP.EVA] Business Profile - Auto-trigger skipped (fields not empty)', {
-          hasWebsite: !!form.getValues('website'),
+        console.log('[APP.EVA] Business Profile - Auto-trigger skipped (Industry Type not empty)', {
           hasIndustryType: !!form.getValues('industryType'),
-          hasBusinessDescription: !!form.getValues('businessDescription'),
-          hasBusinessRunningLength: !!form.getValues('businessRunningLength')
+          industryTypeValue: form.getValues('industryType')
         });
       }
-    }
   }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form, aiAnalysisMetadata]);
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
