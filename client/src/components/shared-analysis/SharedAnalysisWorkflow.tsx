@@ -278,8 +278,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     // Call the specific step analysis
     setTimeout(() => {
       setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'analyzing' }));
-      analyzeStep(stepNumber).then(() => {
+      analyzeStep(stepNumber).then(async () => {
         setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'complete' }));
+        
+        // After AI analysis completes, fetch the updated step data
+        // This is critical for Step 3 to show the AI-generated challenges
+        try {
+          const updatedData = await getStepData(stepNumber);
+          if (updatedData) {
+            // Update the current step data to trigger re-render with new data
+            setCurrentStepData(updatedData);
+            console.log(`[Workflow] Step ${stepNumber} data refreshed after AI analysis:`, updatedData);
+          }
+        } catch (error) {
+          console.error(`Failed to refresh step ${stepNumber} data after AI analysis:`, error);
+        }
       }).catch((error) => {
         console.error(`Step ${stepNumber} analysis failed:`, error);
         setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'idle' }));

@@ -319,7 +319,7 @@ export function StepOperationalInsights({
     // Add a small delay to ensure the component is fully mounted
     const timer = setTimeout(loadSavedChallenges, 100);
     return () => clearTimeout(timer);
-  }, [shareToken, initialData?.currentChallenges]);
+  }, [shareToken, initialData]);
 
   // Apply AI suggestions when available - but only if we haven't loaded from database
   useEffect(() => {
