@@ -732,7 +732,6 @@ export function StepOperationalInsights({
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
-        analysisError={analysisError}
         stepName="Operational Insights"
       />
       

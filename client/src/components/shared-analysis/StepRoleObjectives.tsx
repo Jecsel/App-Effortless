@@ -10,6 +10,8 @@ import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, Alert
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import * as Sentry from '@sentry/react';
 
 // Objective with approval status
 interface ReviewableObjective {
@@ -47,6 +49,12 @@ export function StepRoleObjectives({
   aiSuggestions,
   analysisStatus = 'idle',
 }: StepRoleObjectivesProps) {
+  // Modal state management
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  
   // State for reviewable objectives with approval status
   const [objectives, setObjectives] = useState<ReviewableObjective[]>([]);
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<number | null>(null);
@@ -433,6 +441,23 @@ export function StepRoleObjectives({
     console.log('🚀 Triggering enhanced Step 4 analysis with core responsibilities & success metrics...');
     if (onAiAnalyze) {
       setNeedsEnhancedAnalysis(false);
+      
+      // Show progress modal
+      setIsAnalysisModalOpen(true);
+      setAnalysisStage('initializing');
+      setAnalysisProgress(0);
+      setAnalysisError(null);
+      
+      // Log to Sentry
+      Sentry.captureMessage('[APP.EVA] Role Objectives - Modal triggered (enhanced)', {
+        level: 'info',
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 'modal_triggered',
+          trigger_type: 'enhanced'
+        }
+      });
+      
       onAiAnalyze();
     }
   }, [onAiAnalyze]);
@@ -698,8 +723,60 @@ export function StepRoleObjectives({
     );
   }
 
+  // Handle progress updates based on isLoading prop
+  useEffect(() => {
+    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+      // Analysis complete
+      if (analysisProgress > 10) {
+        setAnalysisStage('complete');
+        setAnalysisProgress(100);
+        
+        // Close modal after a short delay
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisProgress(0);
+          setAnalysisStage('initializing');
+        }, 1500);
+      }
+    } else if (isLoading === true && isAnalysisModalOpen) {
+      // Update progress based on stage
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + Math.random() * 15;
+        });
+        
+        // Update stage based on progress
+        setAnalysisStage(prev => {
+          if (analysisProgress > 60 && prev !== 'finalizing') return 'finalizing';
+          if (analysisProgress > 30 && prev !== 'extracting') return 'extracting';
+          if (analysisProgress > 10 && prev !== 'analyzing') return 'analyzing';
+          return prev;
+        });
+      }, 1000);
+      
+      return () => clearInterval(progressInterval);
+    }
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <>
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisError(null);
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+        stepName="Role Objectives"
+      />
+      
+      <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Review & Approve Objectives</h2>
@@ -1125,5 +1202,6 @@ export function StepRoleObjectives({
         </div>
       </div>
     </div>
+    </>
   );
 }

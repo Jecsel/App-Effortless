@@ -22,6 +22,8 @@ import {
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import * as Sentry from '@sentry/react';
 
 interface KeyTask {
   title: string;
@@ -62,6 +64,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   isLoading = false,
   aiSuggestions
 }: StepKeyTasksProps) {
+  // Modal state management
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  
   const [keyTasks, setKeyTasks] = useState<KeyTask[]>(initialData.keyTasks || []);
   const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
   const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
@@ -182,6 +190,23 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       const timeoutId = setTimeout(() => {
         console.log('🤖 Auto-triggering AI analysis for key tasks...');
         hasTriggeredAnalysisRef.current = true;
+        
+        // Show progress modal
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+        
+        // Log to Sentry
+        Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (auto)', {
+          level: 'info',
+          tags: {
+            component: 'StepKeyTasks',
+            action: 'modal_triggered',
+            trigger_type: 'auto'
+          }
+        });
+        
         onAiAnalyze();
       }, 2000); // 2 second delay to allow user to see the UI first
 
@@ -386,6 +411,45 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     );
   }, [keyTasks, getDelegationScore, getDelegationRecommendation, getPriorityColor, getPriorityLabel, getDelegationColor, openEditModal]);
 
+  // Handle progress updates based on isLoading prop
+  useEffect(() => {
+    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+      // Analysis complete
+      if (analysisProgress > 10) {
+        setAnalysisStage('complete');
+        setAnalysisProgress(100);
+        
+        // Close modal after a short delay
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisProgress(0);
+          setAnalysisStage('initializing');
+        }, 1500);
+      }
+    } else if (isLoading === true && isAnalysisModalOpen) {
+      // Update progress based on stage
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + Math.random() * 15;
+        });
+        
+        // Update stage based on progress
+        setAnalysisStage(prev => {
+          if (analysisProgress > 60 && prev !== 'finalizing') return 'finalizing';
+          if (analysisProgress > 30 && prev !== 'extracting') return 'extracting';
+          if (analysisProgress > 10 && prev !== 'analyzing') return 'analyzing';
+          return prev;
+        });
+      }, 1000);
+      
+      return () => clearInterval(progressInterval);
+    }
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
+
   // Memoized filtering and sorting
   const filteredAndSortedTasks = useMemo(() => {
     let filtered = [...keyTasks];
@@ -429,7 +493,20 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   }, [onNext]);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <>
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisError(null);
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+        stepName="Key Tasks"
+      />
+      
+      <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Key Tasks & Responsibilities</h2>
@@ -448,7 +525,25 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                 Extract key tasks and work details from meeting discussions
               </p>
             </div>
-            <Button onClick={onAiAnalyze} disabled={isLoading} className="ml-4">
+            <Button onClick={() => {
+              // Show progress modal
+              setIsAnalysisModalOpen(true);
+              setAnalysisStage('initializing');
+              setAnalysisProgress(0);
+              setAnalysisError(null);
+              
+              // Log to Sentry
+              Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (manual)', {
+                level: 'info',
+                tags: {
+                  component: 'StepKeyTasks',
+                  action: 'modal_triggered',
+                  trigger_type: 'manual'
+                }
+              });
+              
+              onAiAnalyze();
+            }} disabled={isLoading} className="ml-4">
               {isLoading ? 'Analyzing...' : 'AI Analyze Tasks'}
             </Button>
           </div>
@@ -782,5 +877,6 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         </div>
       )}
     </div>
+    </>
   );
 });
