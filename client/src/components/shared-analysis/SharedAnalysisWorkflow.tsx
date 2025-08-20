@@ -176,39 +176,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.progress?.[3]?.isComplete]);
 
-  // Pre-fetch Step 4 analysis when Step 3 completes (background process)
+  // DISABLED: Pre-fetch Step 4 analysis when Step 3 completes
+  // This was causing errors because Step 4 requires Step 3 to have challenges filled in
+  // Now Step 4 analysis will only trigger when user navigates to Step 4
   useEffect(() => {
-    const shouldPreFetchStep4 = 
-      workflowState?.progress?.[2]?.isComplete &&  // Step 3 is complete
-      !workflowState?.progress?.[3]?.isComplete && // Step 4 not complete yet
-      !step4PreFetched &&                          // Haven't pre-fetched yet
-      meetingId && 
-      isInitialized &&
-      !isAnalyzing &&                              // Not currently analyzing
-      analysisStatuses[4] === 'idle';              // Step 4 hasn't been processed
+    // Pre-fetching disabled to prevent premature Step 4 analysis
+    // Step 4 requires Step 3 challenges to be filled first
+    console.log('[Workflow] Step 4 pre-fetching disabled - will analyze when user navigates to Step 4');
+  }, [workflowState?.progress?.[2]?.isComplete]);
 
-    if (shouldPreFetchStep4) {
-      console.log('[Workflow] Pre-fetching Step 4 analysis after Step 3 completion');
-      setStep4PreFetched(true);
-      setAnalysisStatuses(prev => ({ ...prev, 4: 'pre-fetching' }));
-      
-      // Pre-fetch in background without blocking UI
-      setTimeout(async () => {
-        try {
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
-          await analyzeStep(4);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'ready' }));
-          console.log('[Workflow] Step 4 pre-fetch completed successfully');
-        } catch (error) {
-          console.log('[Workflow] Step 4 pre-fetch failed, will retry when user navigates', error);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-          setStep4PreFetched(false); // Allow retry
-        }
-      }, 500); // Quick start after Step 3 completion
-    }
-  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, step4PreFetched, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
-
-  // Auto-trigger Step 4 analysis when user navigates to Step 4 (if not pre-fetched)
+  // Auto-trigger Step 4 analysis when user navigates to Step 4
   useEffect(() => {
     const shouldTriggerStep4Analysis = 
       workflowState?.currentStep === 4 && 
@@ -217,35 +194,50 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       meetingId && 
       isInitialized &&
       !isAnalyzing && // Don't trigger if already analyzing
-      analysisStatuses[4] !== 'ready' && // Don't re-trigger if pre-fetched
       analysisStatuses[4] !== 'complete' && // Don't re-trigger if complete
       analysisStatuses[4] !== 'analyzing' && // Don't re-trigger if analyzing
       analysisStatuses[4] !== 'triggered'; // Don't re-trigger if already triggered
 
     if (shouldTriggerStep4Analysis) {
-      console.log('[Workflow] Auto-triggering Step 4 analysis on navigation');
-      setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+      console.log('[Workflow] Checking Step 3 data before triggering Step 4 analysis');
       
-      // Auto-trigger Step 4 analysis when user lands on the step
-      setTimeout(async () => {
-        // Double-check if not already ready from pre-fetch
-        if (analysisStatuses[4] === 'ready' || analysisStatuses[4] === 'complete') {
-          console.log('[Workflow] Step 4 already ready, skipping duplicate analysis');
-          return;
-        }
-        
-        setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+      // First check if Step 3 has the required challenges filled in
+      const checkStep3Data = async () => {
         try {
-          await analyzeStep(4);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
-          console.log('[Workflow] Step 4 analysis completed successfully');
+          const step3Data = await getStepData(3);
+          const hasChallenges = step3Data?.currentChallenges && 
+                                step3Data.currentChallenges.length > 0;
+          
+          if (!hasChallenges) {
+            console.log('[Workflow] Step 3 missing challenges, skipping Step 4 analysis');
+            setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+            return;
+          }
+          
+          // Step 3 has challenges, proceed with Step 4 analysis
+          console.log('[Workflow] Step 3 has challenges, triggering Step 4 analysis');
+          setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+          
+          setTimeout(async () => {
+            setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+            try {
+              await analyzeStep(4);
+              setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+              console.log('[Workflow] Step 4 analysis completed successfully');
+            } catch (error) {
+              console.error('[Workflow] Step 4 analysis failed:', error);
+              setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+            }
+          }, 1500); // Delay to ensure Step 4 component is fully rendered
         } catch (error) {
-          console.error('[Workflow] Step 4 analysis failed:', error);
+          console.error('[Workflow] Failed to check Step 3 data:', error);
           setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
         }
-      }, 1500); // Delay to ensure Step 4 component is fully rendered
+      };
+      
+      checkStep3Data();
     }
-  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, getStepData]);
 
   // Auto-advance workflow after objectives completion
   useEffect(() => {

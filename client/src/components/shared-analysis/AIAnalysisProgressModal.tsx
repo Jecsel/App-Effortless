@@ -206,9 +206,9 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
     return () => clearInterval(interval);
   }, [isOpen, currentQuoteIndex]);
 
-  // Auto-close on completion
+  // Auto-close on completion (but not if there's an error)
   useEffect(() => {
-    if (analysisStage === 'complete' && onClose) {
+    if (analysisStage === 'complete' && !error && onClose) {
       const timer = setTimeout(() => {
         Sentry.captureMessage('[APP.EVA] AI Analysis Modal - Auto-closing after completion', {
           level: 'info',
@@ -221,7 +221,7 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
       }, 1500);
       return () => clearTimeout(timer);
     }
-  }, [analysisStage, onClose]);
+  }, [analysisStage, error, onClose]);
 
   const currentQuote = MOTIVATIONAL_QUOTES[currentQuoteIndex];
 
@@ -287,15 +287,20 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
             </div>
           )}
 
-          {/* Error Message */}
+          {/* Error Message with Better UX */}
           {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg">
-              <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <p className="text-sm text-amber-700 dark:text-amber-300 mb-2">
+                {error}
+              </p>
+              <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                Don't worry - your data has been saved and you can continue with the form.
+              </p>
               <button
                 onClick={onClose}
-                className="mt-2 text-sm text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 underline"
+                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors text-sm font-medium"
               >
-                Close and continue manually
+                Continue
               </button>
             </div>
           )}

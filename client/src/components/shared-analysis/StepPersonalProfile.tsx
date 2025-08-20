@@ -15,6 +15,7 @@ import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -129,6 +130,10 @@ export function StepPersonalProfile({
     analysisTimestamp?: string;
     confidence?: number;
   }>({});
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
@@ -150,9 +155,20 @@ export function StepPersonalProfile({
     let retryCount = 0;
     const maxRetries = 3;
     const retryDelay = 2000; // 2 seconds
+    let hasShownModal = false;
     
     const fetchStepData = async () => {
       setIsInitialLoading(true);
+      
+      // Show AI analysis modal immediately for better UX (only once)
+      if (!hasPrefilledData && !hasShownModal) {
+        hasShownModal = true;
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(10);
+        console.log('🎭 Showing AI analysis modal during Step 1 initialization');
+      }
+      
       try {
         const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
           method: 'GET'
@@ -239,15 +255,36 @@ export function StepPersonalProfile({
         }
         
         // Track field analysis for Sentry
-        trackStepLoad(1, shareToken, stepData || {}, response.metadata, {
+        trackStepLoad(1, shareToken, response.stepData || {}, response.metadata, {
           meetingId: response.meetingId,
           ghlContactId: response.ghlContactId,
           hasTranscript: response.hasTranscript || false,
           ghlData: response.ghlData,
           shareCreatedAt: response.shareCreatedAt
         });
+        
+        // Update modal progress for successful load
+        if (hasShownModal) {
+          setAnalysisStage('complete');
+          setAnalysisProgress(100);
+          setTimeout(() => {
+            setIsAnalysisModalOpen(false);
+          }, 1500);
+        }
       } catch (error) {
         console.log('No existing step data found:', error);
+        
+        // Show error in modal if it's open
+        if (hasShownModal) {
+          setAnalysisError('Unable to load pre-filled data. Please fill in the form manually.');
+          setAnalysisStage('complete');
+          
+          // Keep modal open briefly to show error
+          setTimeout(() => {
+            setIsAnalysisModalOpen(false);
+            setAnalysisError(null);
+          }, 3000);
+        }
         
         // Track even when no data is found to catch missing fields
         trackStepLoad(1, shareToken, {}, {}, {
@@ -356,7 +393,7 @@ export function StepPersonalProfile({
       
       // Update prefilled fields state
       if (fieldsSet.size > 0) {
-        setPrefilledFields(prev => new Set([...prev, ...fieldsSet]));
+        setPrefilledFields(prev => new Set([...Array.from(prev), ...Array.from(fieldsSet)]));
         setHasPrefilledData(true);
       }
     }
@@ -381,23 +418,23 @@ export function StepPersonalProfile({
             // Update form fields with new data
             if (response.updatedFields?.passions && !form.getValues('passions')) {
               form.setValue('passions', response.updatedFields.passions);
-              setPrefilledFields(prev => new Set([...prev, 'passions']));
+              setPrefilledFields(prev => new Set([...Array.from(prev), 'passions']));
             }
             if (response.updatedFields?.personality && !form.getValues('personality')) {
               form.setValue('personality', response.updatedFields.personality);
-              setPrefilledFields(prev => new Set([...prev, 'personality']));
+              setPrefilledFields(prev => new Set([...Array.from(prev), 'personality']));
             }
             if (response.updatedFields?.techComfortLevel && !form.getValues('techComfortLevel')) {
               form.setValue('techComfortLevel', response.updatedFields.techComfortLevel);
-              setPrefilledFields(prev => new Set([...prev, 'techComfortLevel']));
+              setPrefilledFields(prev => new Set([...Array.from(prev), 'techComfortLevel']));
             }
             if (response.updatedFields?.freeTimeActivities && !form.getValues('freeTimeActivities')) {
               form.setValue('freeTimeActivities', response.updatedFields.freeTimeActivities);
-              setPrefilledFields(prev => new Set([...prev, 'freeTimeActivities']));
+              setPrefilledFields(prev => new Set([...Array.from(prev), 'freeTimeActivities']));
             }
             if (response.updatedFields?.currentReading && !form.getValues('currentReading')) {
               form.setValue('currentReading', response.updatedFields.currentReading);
-              setPrefilledFields(prev => new Set([...prev, 'currentReading']));
+              setPrefilledFields(prev => new Set([...Array.from(prev), 'currentReading']));
             }
             
             // Update metadata to stop polling
@@ -433,9 +470,34 @@ export function StepPersonalProfile({
     }
   };
 
-  const onSubmit = (data: PersonalProfile) => {
+  const onSubmit = async (data: PersonalProfile) => {
     onDataChange(data);
-    onNext();
+    
+    // Show AI analysis modal for Step 2 preparation
+    setIsAnalysisModalOpen(true);
+    setAnalysisStage('analyzing');
+    setAnalysisProgress(20);
+    setAnalysisError(null);
+    console.log('🚀 Step 1 complete, showing analysis modal for Step 2 preparation');
+    
+    // Small delay to show modal before navigation
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    try {
+      onNext();
+      
+      // Keep modal open for a bit during transition
+      setTimeout(() => {
+        setIsAnalysisModalOpen(false);
+      }, 2000);
+    } catch (error) {
+      console.error('Error during step completion:', error);
+      setAnalysisError('An error occurred. Your data has been saved and you can continue.');
+      setTimeout(() => {
+        setIsAnalysisModalOpen(false);
+        onNext(); // Still navigate even if there's an error
+      }, 3000);
+    }
   };
 
   const isFormValid = form.formState.isValid;
@@ -659,7 +721,7 @@ export function StepPersonalProfile({
                     <FormItem>
                       <FormLabel>Birthday (Optional)</FormLabel>
                       <FormControl>
-                        <Input type="date" {...field} />
+                        <Input type="date" {...field} value={field.value || ''} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -715,7 +777,8 @@ export function StepPersonalProfile({
                           <Textarea 
                             placeholder="What are you passionate about? What drives you?"
                             className="min-h-[80px]"
-                            {...field} 
+                            {...field}
+                            value={field.value || ''}
                           />
                         </FormControl>
 
@@ -750,7 +813,8 @@ export function StepPersonalProfile({
                           <Textarea 
                             placeholder="How would you describe your personality and communication style?"
                             className="min-h-[80px]"
-                            {...field} 
+                            {...field}
+                            value={field.value || ''}
                           />
                         </FormControl>
                         <FormMessage />
@@ -808,7 +872,7 @@ export function StepPersonalProfile({
                             />
                           </div>
                           <FormControl>
-                            <Input placeholder="What are you currently reading or learning?" {...field} />
+                            <Input placeholder="What are you currently reading or learning?" {...field} value={field.value || ''} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -835,7 +899,8 @@ export function StepPersonalProfile({
                           <Textarea 
                             placeholder="What do you enjoy doing in your free time?"
                             className="min-h-[60px]"
-                            {...field} 
+                            {...field}
+                            value={field.value || ''}
                           />
                         </FormControl>
                         <FormMessage />
@@ -877,6 +942,21 @@ export function StepPersonalProfile({
           </Form>
         </CardContent>
       </Card>
+      
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          // Don't allow closing during initial loading
+          if (!isInitialLoading) {
+            setIsAnalysisModalOpen(false);
+            setAnalysisError(null);
+          }
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+        error={analysisError}
+      />
     </div>
   );
 }
