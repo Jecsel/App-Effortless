@@ -162,6 +162,16 @@ export function StepBusinessCore({
         if (response.stepData) {
           const stepData = response.stepData;
           
+          // Log what data we have
+          log.info('Step 2 data loaded', {
+            hasWebsite: !!stepData.website,
+            hasIndustryType: !!stepData.industryType,
+            industryTypeValue: stepData.industryType,
+            hasBusinessDescription: !!stepData.businessDescription,
+            businessDescriptionPreview: stepData.businessDescription ? stepData.businessDescription.substring(0, 100) : null,
+            allFields: Object.keys(stepData)
+          });
+          
           // Set business information explicitly
           if (stepData.website) {
             form.setValue('website', stepData.website);
@@ -235,6 +245,10 @@ export function StepBusinessCore({
                 log.info('Auto-detected industryType from business description', { 
                   description: stepData.businessDescription.substring(0, 100),
                   detected: detectedIndustries 
+                });
+              } else {
+                log.warn('No industries detected from business description', {
+                  description: stepData.businessDescription.substring(0, 100)
                 });
               }
             }
@@ -364,6 +378,10 @@ export function StepBusinessCore({
             log.info('Auto-detected industryType from initialData business description', { 
               description: initialData.businessDescription.substring(0, 100),
               detected: detectedIndustries 
+            });
+          } else {
+            log.warn('No industries detected from initialData business description', {
+              description: initialData.businessDescription.substring(0, 100)
             });
           }
         }
