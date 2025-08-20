@@ -136,7 +136,7 @@ export function StepBusinessCore({
     },
   });
 
-  // Fetch step data and metadata on mount
+  // Fetch step data and metadata on mount and after AI analysis completes
   useEffect(() => {
     const fetchStepData = async () => {
       try {
@@ -298,6 +298,114 @@ export function StepBusinessCore({
 
     fetchStepData();
   }, [shareToken, form, meetingId, contactData]);
+  
+  // Re-fetch step data after AI analysis completes
+  useEffect(() => {
+    // When isLoading changes from true to false, it means AI analysis just completed
+    if (!isLoading && aiSuggestionsApplied) {
+      const refetchAfterAnalysis = async () => {
+        try {
+          log.info('Re-fetching step data after AI analysis completion');
+          
+          // Small delay to ensure backend has processed the analysis results
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          
+          // Force invalidate any cached data for this step
+          queryClient.invalidateQueries({ 
+            queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] 
+          });
+          
+          // Fetch fresh data
+          const cacheBuster = Date.now();
+          const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data?t=${cacheBuster}`, {
+            method: 'GET'
+          });
+          
+          log.debug('Step 2 data response after AI analysis', response);
+          
+          if (response.stepData) {
+            const stepData = response.stepData;
+            
+            // Set industry type if present
+            if (stepData.industryType) {
+              const rawIndustries = Array.isArray(stepData.industryType) ? stepData.industryType : [stepData.industryType];
+              
+              // Map to valid industry types
+              const validIndustryTypes = ['Building - Residential', 'Building - Commercial', 'Plumbing', 'Roofer', 'Solar', 'Electrical', 'Plastering', 'Painting', 'Tiling', 'Concreting', 'Allied Health', 'NDIS', 'HVAC', 'Other'];
+              const mappedIndustries: string[] = [];
+              
+              rawIndustries.forEach((industry: string) => {
+                const industryLower = industry.toLowerCase();
+                
+                if (validIndustryTypes.includes(industry)) {
+                  mappedIndustries.push(industry);
+                } else {
+                  // Map based on keywords
+                  if (industryLower.includes('plumb')) mappedIndustries.push('Plumbing');
+                  if (industryLower.includes('electric')) mappedIndustries.push('Electrical');
+                  if (industryLower.includes('build') || industryLower.includes('construction')) {
+                    mappedIndustries.push(industryLower.includes('commercial') ? 'Building - Commercial' : 'Building - Residential');
+                  }
+                  if (industryLower.includes('roof')) mappedIndustries.push('Roofer');
+                  if (industryLower.includes('solar')) mappedIndustries.push('Solar');
+                  if (industryLower.includes('hvac') || industryLower.includes('air condition')) mappedIndustries.push('HVAC');
+                  if (industryLower.includes('paint')) mappedIndustries.push('Painting');
+                  if (industryLower.includes('plaster')) mappedIndustries.push('Plastering');
+                  if (industryLower.includes('tile') || industryLower.includes('tiling')) mappedIndustries.push('Tiling');
+                  if (industryLower.includes('concrete')) mappedIndustries.push('Concreting');
+                  if (industryLower.includes('ndis')) mappedIndustries.push('NDIS');
+                  if (industryLower.includes('allied health') || industryLower.includes('physiotherapy')) mappedIndustries.push('Allied Health');
+                  
+                  if (mappedIndustries.length === 0) mappedIndustries.push('Other');
+                }
+              });
+              
+              const uniqueIndustries = Array.from(new Set(mappedIndustries));
+              form.setValue('industryType', uniqueIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+              log.info('Set industryType after AI analysis', { original: rawIndustries, mapped: uniqueIndustries });
+            }
+            
+            // Set other fields
+            if (stepData.website) {
+              form.setValue('website', stepData.website);
+            }
+            if (stepData.businessDescription) {
+              form.setValue('businessDescription', stepData.businessDescription);
+            }
+            if (stepData.businessRunningLength) {
+              form.setValue('businessRunningLength', stepData.businessRunningLength);
+            }
+            
+            // Set array fields
+            if (stepData.primaryClientTypes) {
+              setPrimaryClientTypes(stepData.primaryClientTypes);
+              form.setValue('primaryClientTypes', stepData.primaryClientTypes);
+            }
+            if (stepData.coreCompanyValues) {
+              setCoreCompanyValues(stepData.coreCompanyValues);
+              form.setValue('coreCompanyValues', stepData.coreCompanyValues);
+            }
+            if (stepData.currentSoftwareTools) {
+              setCurrentSoftwareTools(stepData.currentSoftwareTools);
+              form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
+            }
+            if (stepData.socialPages) {
+              setSocialPages(stepData.socialPages);
+            }
+            
+            // Store metadata
+            if (response.metadata) {
+              setAiAnalysisMetadata(response.metadata);
+            }
+          }
+        } catch (error) {
+          log.warn('Failed to re-fetch step data after AI analysis', { error: String(error) });
+        }
+      };
+      
+      refetchAfterAnalysis();
+    }
+  }, [isLoading, aiSuggestionsApplied, shareToken, form, queryClient]);
 
   // Also handle initialData when it becomes available
   useEffect(() => {
