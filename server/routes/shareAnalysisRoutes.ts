@@ -13,13 +13,22 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
     const meetingId = parseInt(req.params.meetingId);
     const { expiresInDays = 30 } = req.body;
 
-    // Check if meeting has analysis
-    const analysis = await db.select()
-      .from(salesAnalyses)
-      .where(eq(salesAnalyses.meetingId, meetingId))
-      .limit(1);
+    // Check if meeting has either a traditional sales analysis OR a shared analysis workflow
+    const [salesAnalysis, sharedAnalysis] = await Promise.all([
+      // Check for traditional sales analysis
+      db.select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .limit(1),
+      // Check for shared analysis workflow
+      db.select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId))
+        .limit(1)
+    ]);
 
-    if (analysis.length === 0) {
+    // Meeting must have at least one type of analysis to create a share link
+    if (salesAnalysis.length === 0 && sharedAnalysis.length === 0) {
       return res.status(404).json({
         success: false,
         message: 'No analysis found for this meeting'
