@@ -56,6 +56,9 @@ export function StepBusinessCore({
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [aiSuggestionsApplied, setAiSuggestionsApplied] = useState(false);
+  const [waitingForFieldPopulation, setWaitingForFieldPopulation] = useState(false);
+  const [waitStartTime, setWaitStartTime] = useState<number | null>(null);
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
@@ -300,21 +303,31 @@ export function StepBusinessCore({
   useEffect(() => {
     try {
       if (aiSuggestions && typeof aiSuggestions === 'object') {
+        let appliedCount = 0;
+        const expectedFields = ['website', 'socialPages', 'primaryClientTypes', 'coreCompanyValues', 'currentSoftwareTools'];
+        
         Object.entries(aiSuggestions).forEach(([key, value]) => {
           if (value !== null && value !== undefined) {
             if (key === 'socialPages' && Array.isArray(value)) {
               setSocialPages(value);
+              appliedCount++;
             } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
               setPrimaryClientTypes(value);
+              appliedCount++;
             } else if (key === 'coreCompanyValues' && Array.isArray(value)) {
               setCoreCompanyValues(value);
+              appliedCount++;
             } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
               setCurrentSoftwareTools(value);
+              appliedCount++;
             } else if (typeof value === 'string' && value.trim() !== '') {
               try {
                 const currentValue = form.getValues(key as keyof BusinessCore);
                 if (!currentValue) {
                   form.setValue(key as keyof BusinessCore, value as any);
+                  if (expectedFields.includes(key)) {
+                    appliedCount++;
+                  }
                 }
               } catch (formError) {
                 log.warn(`Form setValue error for key ${key}`, { error: String(formError) });
@@ -322,6 +335,12 @@ export function StepBusinessCore({
             }
           }
         });
+        
+        // Mark suggestions as applied after processing
+        if (appliedCount > 0) {
+          setAiSuggestionsApplied(true);
+          log.info('AI suggestions applied', { appliedCount, totalSuggestions: Object.keys(aiSuggestions).length });
+        }
       }
     } catch (error) {
       log.warn('AI suggestions application error', { error: String(error) });
@@ -416,11 +435,14 @@ export function StepBusinessCore({
           try {
             log.info('Executing auto-triggered Business Profile AI analysis');
             
-            // Show progress modal
+            // Reset state and show progress modal
             setIsAnalysisModalOpen(true);
             setAnalysisStage('initializing');
             setAnalysisProgress(0);
             setAnalysisError(null);
+            setAiSuggestionsApplied(false);
+            setWaitingForFieldPopulation(false);
+            setWaitStartTime(null);
             
             // Log modal trigger to console
             console.log('[APP.EVA] Business Profile - Modal triggered (auto)');
@@ -474,11 +496,14 @@ export function StepBusinessCore({
   const handleAiAnalyze = () => {
     try {
       if (onAiAnalyze && typeof onAiAnalyze === 'function') {
-        // Show progress modal
+        // Reset state and show progress modal
         setIsAnalysisModalOpen(true);
         setAnalysisStage('initializing');
         setAnalysisProgress(0);
         setAnalysisError(null);
+        setAiSuggestionsApplied(false);
+        setWaitingForFieldPopulation(false);
+        setWaitStartTime(null);
         
         // Log manual trigger to console
         console.log('[APP.EVA] Business Profile - Modal triggered (manual)');
@@ -531,42 +556,100 @@ export function StepBusinessCore({
       if (analysisProgress > 10) { // Ensure some progress was made
         setAnalysisStage('complete');
         setAnalysisProgress(100);
+        setWaitingForFieldPopulation(true);
+        setWaitStartTime(Date.now());
         
-        // Check if critical fields are populated before closing
+        // Enhanced check for field population with AI suggestions tracking
         const checkFieldsAndClose = () => {
           const formValues = form.getValues();
-          const hasAllCriticalFields = (
+          
+          // Check if critical fields have their original values or new AI values
+          const criticalFieldsPopulated = (
             formValues.industryType && formValues.industryType.length > 0 && 
             formValues.businessDescription?.trim()
           );
           
-          if (hasAllCriticalFields) {
-            // All critical fields populated, close the modal
+          // Check if AI-specific fields have been populated (not just critical ones)
+          const aiFieldsPopulated = (
+            (primaryClientTypes && primaryClientTypes.length > 0) ||
+            (coreCompanyValues && coreCompanyValues.length > 0) ||
+            (currentSoftwareTools && currentSoftwareTools.length > 0) ||
+            formValues.website?.trim() ||
+            (socialPages && socialPages.length > 0)
+          );
+          
+          // Hybrid check: Both AI suggestions applied flag and actual field population
+          const shouldClose = aiSuggestionsApplied && (criticalFieldsPopulated || aiFieldsPopulated);
+          
+          if (shouldClose) {
+            // All checks passed, close the modal
             setIsAnalysisModalOpen(false);
+            setWaitingForFieldPopulation(false);
+            setAiSuggestionsApplied(false); // Reset for next analysis
             
             // Log successful completion to Sentry
             Sentry.captureMessage('[APP.EVA] Business Profile - Analysis completed successfully', {
               level: 'info',
               tags: {
                 component: 'StepBusinessCore',
-                action: 'analysis_completed'
+                action: 'analysis_completed',
+                closing_reason: 'ai_suggestions_applied_and_fields_populated'
               },
               extra: {
+                aiSuggestionsApplied,
                 fieldsPopulated: {
                   website: !!formValues.website,
                   industryType: !!formValues.industryType,
                   businessDescription: !!formValues.businessDescription,
                   businessRunningLength: !!formValues.businessRunningLength,
-                  primaryClientTypes: formValues.primaryClientTypes?.length || 0,
-                  coreCompanyValues: formValues.coreCompanyValues?.length || 0,
-                  currentSoftwareTools: formValues.currentSoftwareTools?.length || 0
+                  primaryClientTypes: primaryClientTypes?.length || 0,
+                  coreCompanyValues: coreCompanyValues?.length || 0,
+                  currentSoftwareTools: currentSoftwareTools?.length || 0,
+                  socialPages: socialPages?.length || 0
                 }
               }
             });
           } else {
-            // Fields not yet populated, wait and check again
-            console.log('Waiting for fields to populate before closing modal...');
-            setTimeout(checkFieldsAndClose, 1000);
+            // Fields not yet populated or AI suggestions not applied, wait and check again
+            const elapsedTime = waitStartTime ? Date.now() - waitStartTime : 0;
+            const maxWaitTime = 10000; // 10 seconds max wait
+            
+            console.log('Waiting for AI suggestions and field population...', {
+              aiSuggestionsApplied,
+              criticalFieldsPopulated,
+              aiFieldsPopulated,
+              elapsedTime,
+              maxWaitTime
+            });
+            
+            // Stop checking after max wait time to prevent infinite loop
+            if (elapsedTime < maxWaitTime) {
+              setTimeout(checkFieldsAndClose, 1000);
+            } else {
+              // Timeout reached, close modal anyway but log the issue
+              console.warn('Modal closing after timeout - AI fields may not be fully populated');
+              setIsAnalysisModalOpen(false);
+              setWaitingForFieldPopulation(false);
+              setAiSuggestionsApplied(false);
+              setWaitStartTime(null);
+              
+              Sentry.captureMessage('[APP.EVA] Business Profile - Modal closed after timeout', {
+                level: 'warning',
+                tags: {
+                  component: 'StepBusinessCore',
+                  action: 'modal_timeout',
+                  closing_reason: 'timeout_reached'
+                },
+                extra: {
+                  aiSuggestionsApplied,
+                  elapsedTime,
+                  fieldsStatus: {
+                    criticalFieldsPopulated,
+                    aiFieldsPopulated
+                  }
+                }
+              });
+            }
           }
         };
         
@@ -596,7 +679,7 @@ export function StepBusinessCore({
       
       return () => clearInterval(progressInterval);
     }
-  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress, form]);
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress, form, aiSuggestionsApplied, primaryClientTypes, coreCompanyValues, currentSoftwareTools, socialPages, waitingForFieldPopulation, waitStartTime]);
 
   return (
     <>
@@ -606,6 +689,9 @@ export function StepBusinessCore({
         onClose={() => {
           setIsAnalysisModalOpen(false);
           setAnalysisError(null);
+          setAiSuggestionsApplied(false);
+          setWaitingForFieldPopulation(false);
+          setWaitStartTime(null);
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
@@ -698,11 +784,14 @@ export function StepBusinessCore({
                               // Trigger AI analysis after a short delay to detect industry from website
                               setTimeout(() => {
                                 if (onAiAnalyze && typeof onAiAnalyze === 'function') {
-                                  // Show progress modal for website analysis
+                                  // Reset state and show progress modal for website analysis
                                   setIsAnalysisModalOpen(true);
                                   setAnalysisStage('extracting');
                                   setAnalysisProgress(60);
                                   setAnalysisError(null);
+                                  setAiSuggestionsApplied(false);
+                                  setWaitingForFieldPopulation(false);
+                                  setWaitStartTime(null);
                                   
                                   Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (website)', {
                                     level: 'info',
