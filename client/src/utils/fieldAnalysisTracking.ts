@@ -291,28 +291,31 @@ export function trackFieldAnalysis(analysis: StepFieldAnalysis) {
     metadata: analysis.metadata
   };
 
-  // Send to Sentry
-  Sentry.captureEvent({
-    message: `Shared Analysis Field Status - Step ${analysis.stepNumber}`,
-    level: severity as Sentry.SeverityLevel,
-    tags: {
-      shareToken: analysis.shareToken,
-      stepNumber: String(analysis.stepNumber),
-      hasGHLConnection: String(hasGHLConnection),
-      hasTranscript: String(analysis.hasTranscript),
-      severity,
-      component: 'shared_analysis_fields'
-    },
-    extra: eventData,
-    contexts: {
-      fieldAnalysis: {
-        ghlCompletion: `${populatedGHL.length}/${ghlFields.length}`,
-        aiCompletion: `${populatedAI.length}/${aiFields.length}`,
-        avgConfidence: avgAIConfidence.toFixed(2),
-        ghlConnectionType: analysis.metadata.ghlConnectionType || 'none'
+  // Only send to Sentry if there's a warning or error
+  // Info level field status is normal operation and should not clutter Sentry
+  if (severity === 'warning' || severity === 'error') {
+    Sentry.captureEvent({
+      message: `Shared Analysis Field Status - Step ${analysis.stepNumber}`,
+      level: severity as Sentry.SeverityLevel,
+      tags: {
+        shareToken: analysis.shareToken,
+        stepNumber: String(analysis.stepNumber),
+        hasGHLConnection: String(hasGHLConnection),
+        hasTranscript: String(analysis.hasTranscript),
+        severity,
+        component: 'shared_analysis_fields'
+      },
+      extra: eventData,
+      contexts: {
+        fieldAnalysis: {
+          ghlCompletion: `${populatedGHL.length}/${ghlFields.length}`,
+          aiCompletion: `${populatedAI.length}/${aiFields.length}`,
+          avgConfidence: avgAIConfidence.toFixed(2),
+          ghlConnectionType: analysis.metadata.ghlConnectionType || 'none'
+        }
       }
-    }
-  });
+    });
+  }
 
   // Also log to console in development
   if (process.env.NODE_ENV === 'development') {

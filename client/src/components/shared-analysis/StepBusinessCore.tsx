@@ -422,15 +422,8 @@ export function StepBusinessCore({
             setAnalysisProgress(0);
             setAnalysisError(null);
             
-            // Log modal trigger to Sentry
-            Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (auto)', {
-              level: 'info',
-              tags: {
-                component: 'StepBusinessCore',
-                action: 'modal_triggered',
-                trigger_type: 'auto'
-              }
-            });
+            // Log modal trigger to console
+            console.log('[APP.EVA] Business Profile - Modal triggered (auto)');
             
             onAiAnalyze();
           } catch (error) {
@@ -447,20 +440,12 @@ export function StepBusinessCore({
           }
         }, delay); // Dynamic delay based on context
       } else {
-        // Log to Sentry why auto-trigger was skipped
-        Sentry.captureMessage('[APP.EVA] Business Profile - Auto-trigger skipped (fields not empty)', {
-          level: 'info',
-          tags: {
-            component: 'StepBusinessCore',
-            action: 'auto_trigger_skipped',
-            reason: 'fields_not_empty'
-          },
-          extra: {
-            hasWebsite: !!form.getValues('website'),
-            hasIndustryType: !!form.getValues('industryType'),
-            hasBusinessDescription: !!form.getValues('businessDescription'),
-            hasBusinessRunningLength: !!form.getValues('businessRunningLength')
-          }
+        // Log to console why auto-trigger was skipped
+        console.log('[APP.EVA] Business Profile - Auto-trigger skipped (fields not empty)', {
+          hasWebsite: !!form.getValues('website'),
+          hasIndustryType: !!form.getValues('industryType'),
+          hasBusinessDescription: !!form.getValues('businessDescription'),
+          hasBusinessRunningLength: !!form.getValues('businessRunningLength')
         });
       }
     }
@@ -495,13 +480,8 @@ export function StepBusinessCore({
         setAnalysisProgress(0);
         setAnalysisError(null);
         
-        // Log manual trigger to Sentry
-        Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (manual)', {
-          level: 'info',
-          tags: {
-            component: 'StepBusinessCore',
-            action: 'modal_triggered',
-            trigger_type: 'manual'
+        // Log manual trigger to console
+        console.log('[APP.EVA] Business Profile - Modal triggered (manual)');
           },
           extra: {
             meetingId,

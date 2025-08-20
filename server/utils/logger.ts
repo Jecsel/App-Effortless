@@ -19,30 +19,12 @@ export class SharedAnalysisLogger {
     const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
     console.log(`${this.prefix} [INFO] ${message}${contextStr}`);
     
-    // Send to Sentry
-    Sentry.captureEvent({
-      message: `[SharedAnalysis] ${message}`,
-      level: 'info' as Sentry.SeverityLevel,
-      tags: {
-        app: 'APP.EVA',
-        component: 'SharedAnalysis',
-        action: context?.action,
-        step: context?.step ? String(context.step) : undefined
-      },
-      extra: context
-    });
-  }
-  
-  static debug(message: string, context?: LogContext) {
-    const timestamp = new Date().toISOString();
-    const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
-    console.log(`${this.prefix} [DEBUG] ${message}${contextStr}`);
-    
-    // Only send debug to Sentry in development
+    // Only send important info to Sentry, not routine operations
+    // Info messages are for debugging and should not clutter Sentry
     if (process.env.NODE_ENV === 'development') {
       Sentry.captureEvent({
-        message: `[SharedAnalysis DEBUG] ${message}`,
-        level: 'debug' as Sentry.SeverityLevel,
+        message: `[SharedAnalysis] ${message}`,
+        level: 'info' as Sentry.SeverityLevel,
         tags: {
           app: 'APP.EVA',
           component: 'SharedAnalysis',
@@ -52,6 +34,16 @@ export class SharedAnalysisLogger {
         extra: context
       });
     }
+  }
+  
+  static debug(message: string, context?: LogContext) {
+    const timestamp = new Date().toISOString();
+    const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
+    console.log(`${this.prefix} [DEBUG] ${message}${contextStr}`);
+    
+    // Debug messages should never be sent to Sentry in production
+    // They are for development debugging only
+    // Removed Sentry.captureEvent for debug messages entirely
   }
   
   static error(message: string, error?: any, context?: LogContext) {

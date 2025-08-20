@@ -444,15 +444,8 @@ export function StepOperationalInsights({
             setAnalysisProgress(0);
             setAnalysisError(null);
             
-            // Log modal trigger to Sentry
-            Sentry.captureMessage('[APP.EVA] Operational Insights - Modal triggered (auto)', {
-              level: 'info',
-              tags: {
-                component: 'StepOperationalInsights',
-                action: 'modal_triggered',
-                trigger_type: 'auto'
-              }
-            });
+            // Log modal trigger to console
+            console.log('[APP.EVA] Operational Insights - Modal triggered (auto)');
             
             onAiAnalyze();
           } catch (error) {
@@ -469,18 +462,10 @@ export function StepOperationalInsights({
           }
         }, 3000); // 3 second delay
       } else {
-        // Log to Sentry why auto-trigger was skipped
-        Sentry.captureMessage('[APP.EVA] Operational Insights - Auto-trigger skipped (fields not empty)', {
-          level: 'info',
-          tags: {
-            component: 'StepOperationalInsights',
-            action: 'auto_trigger_skipped',
-            reason: 'fields_not_empty'
-          },
-          extra: {
-            hasChallenges: currentChallenges.length > 0,
-            hasGoals: goals12Months.length > 0
-          }
+        // Log to console why auto-trigger was skipped
+        console.log('[APP.EVA] Operational Insights - Auto-trigger skipped (fields not empty)', {
+          hasChallenges: currentChallenges.length > 0,
+          hasGoals: goals12Months.length > 0
         });
       }
     }
@@ -640,19 +625,8 @@ export function StepOperationalInsights({
       setAnalysisProgress(0);
       setAnalysisError(null);
       
-      // Log manual trigger to Sentry
-      Sentry.captureMessage('[APP.EVA] Operational Insights - Modal triggered (manual)', {
-        level: 'info',
-        tags: {
-          component: 'StepOperationalInsights',
-          action: 'modal_triggered',
-          trigger_type: 'manual'
-        },
-        extra: {
-          meetingId,
-          timestamp: new Date().toISOString()
-        }
-      });
+      // Log manual trigger to console
+      console.log('[APP.EVA] Operational Insights - Modal triggered (manual)');
       
       onAiAnalyze();
     }
