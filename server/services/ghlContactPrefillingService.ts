@@ -47,6 +47,13 @@ export class GHLContactPrefillingService {
         const industryType = this.extractIndustryFromContact(contact);
         const businessDescription = this.extractBusinessDescriptionFromContact(contact);
         
+        console.log(`[GHL Prefill] Found linked contact for meeting ${meetingId}:`, {
+          fullName,
+          email: contact.email,
+          method: contact.matchMethod,
+          confidence: contact.confidenceScore
+        });
+        
         return {
           fullName: fullName || undefined,
           email: contact.email || undefined,
@@ -63,17 +70,26 @@ export class GHLContactPrefillingService {
       // If no linked contact, try auto-matching by meeting title
       const autoMatchResult = await this.autoMatchContactByMeetingTitle(meetingId);
       if (autoMatchResult) {
+        console.log(`[GHL Prefill] Auto-matched contact for meeting ${meetingId} by title`);
         return autoMatchResult;
       }
 
+      // Try auto-matching by participant emails as last resort
+      const participantMatchResult = await this.autoMatchContactByParticipants(meetingId);
+      if (participantMatchResult) {
+        console.log(`[GHL Prefill] Auto-matched contact for meeting ${meetingId} by participants`);
+        return participantMatchResult;
+      }
+
       // No matches found
+      console.log(`[GHL Prefill] No contact match found for meeting ${meetingId}`);
       return {
         source: 'none',
         confidence: 0,
       };
 
     } catch (error) {
-      
+      console.error(`[GHL Prefill] Error getting contact data for meeting ${meetingId}:`, error);
       return {
         source: 'none',
         confidence: 0,
@@ -152,7 +168,7 @@ export class GHLContactPrefillingService {
     const names: string[] = [];
     
     // Common patterns in meeting titles:
-    // "TradieVA Strategy Session - Jordan Burkett"
+    // "TradieVA Strategy Session - CL Charlotte Liaris"
     // "Meeting with John Smith"
     // "Call - Sarah Johnson"
     
@@ -167,19 +183,35 @@ export class GHLContactPrefillingService {
     const segments = cleanTitle.split(/[-–|,;&]/);
     
     for (const segment of segments) {
-      const trimmed = segment.trim();
+      let trimmed = segment.trim();
       
-      // Look for name patterns (2-3 words, capitalized)
-      const nameMatch = trimmed.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})$/);
-      if (nameMatch) {
-        const possibleName = nameMatch[1];
+      // Handle initials format like "CL Charlotte Liaris"
+      const initialsMatch = trimmed.match(/^[A-Z]{1,3}\s+(.+)$/);
+      if (initialsMatch) {
+        trimmed = initialsMatch[1]; // Use the part after initials
+      }
+      
+      // Look for name patterns (1-3 words that could be names)
+      // More flexible pattern to catch various name formats
+      const words = trimmed.split(/\s+/);
+      
+      // Check if this could be a person's name (1-3 words, starts with capital)
+      if (words.length >= 1 && words.length <= 3) {
+        const isLikelyName = words.every(word => 
+          /^[A-Z][a-z]*$/.test(word) || // Capitalized word
+          /^[A-Z]{2,}$/.test(word) // All caps (like surnames sometimes)
+        );
         
-        // Exclude common meeting terms
-        const excludeTerms = ['Strategy Session', 'Meeting Call', 'Discussion Session', 'Interview Call', 'Training Session'];
-        const isExcluded = excludeTerms.some(term => possibleName.toLowerCase().includes(term.toLowerCase()));
-        
-        if (!isExcluded) {
-          names.push(possibleName);
+        if (isLikelyName) {
+          const possibleName = words.join(' ');
+          
+          // Exclude common meeting terms
+          const excludeTerms = ['Strategy Session', 'Meeting Call', 'Discussion Session', 'Interview Call', 'Training Session'];
+          const isExcluded = excludeTerms.some(term => possibleName.toLowerCase().includes(term.toLowerCase()));
+          
+          if (!isExcluded) {
+            names.push(possibleName);
+          }
         }
       }
     }
@@ -192,40 +224,55 @@ export class GHLContactPrefillingService {
    */
   static async findMatchingContacts(names: string[]): Promise<any[]> {
     const contacts = [];
+    const { and } = await import('drizzle-orm');
     
     for (const name of names) {
       const nameParts = name.split(' ');
-      const firstName = nameParts[0].toLowerCase();
-      const lastName = nameParts.slice(1).join(' ').toLowerCase();
+      const firstName = nameParts[0];
+      const lastName = nameParts.slice(1).join(' ');
 
       if (lastName) {
-        // Search for exact first and last name matches (case-insensitive)
+        // Search for contacts with both first AND last name matching (case-insensitive)
         const exactMatches = await db
           .select()
           .from(ghlContacts)
           .where(
-            or(
-              // Exact first name and last name combination
-              eq(ghlContacts.firstName, firstName),
-              eq(ghlContacts.lastName, lastName),
-              // Case-insensitive matches
+            and(
               ilike(ghlContacts.firstName, firstName),
               ilike(ghlContacts.lastName, lastName)
             )
           )
           .limit(10);
 
-        contacts.push(...exactMatches);
+        if (exactMatches.length > 0) {
+          contacts.push(...exactMatches);
+        } else {
+          // If no exact match, try partial matches
+          const partialMatches = await db
+            .select()
+            .from(ghlContacts)
+            .where(
+              or(
+                and(
+                  ilike(ghlContacts.firstName, `%${firstName}%`),
+                  ilike(ghlContacts.lastName, `%${lastName}%`)
+                ),
+                // Also try searching by full name in either field
+                ilike(ghlContacts.firstName, `%${name}%`),
+                ilike(ghlContacts.lastName, `%${name}%`)
+              )
+            )
+            .limit(10);
+          
+          contacts.push(...partialMatches);
+        }
       } else {
         // Search by first name only
         const firstNameMatches = await db
           .select()
           .from(ghlContacts)
           .where(
-            or(
-              eq(ghlContacts.firstName, firstName),
-              ilike(ghlContacts.firstName, firstName)
-            )
+            ilike(ghlContacts.firstName, firstName)
           )
           .limit(5);
 
@@ -233,7 +280,12 @@ export class GHLContactPrefillingService {
       }
     }
 
-    return contacts;
+    // Remove duplicates based on contact ID
+    const uniqueContacts = Array.from(
+      new Map(contacts.map(c => [c.id, c])).values()
+    );
+
+    return uniqueContacts;
   }
 
   /**
@@ -479,5 +531,115 @@ export class GHLContactPrefillingService {
   private static isValidEmail(email: string): boolean {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
+  }
+
+  /**
+   * Auto-match contact by participant emails
+   */
+  static async autoMatchContactByParticipants(meetingId: number): Promise<ContactPrefillData | null> {
+    try {
+      // Get meeting with participants
+      const meeting = await db
+        .select({ 
+          title: meetings.title,
+          participants: meetings.participants 
+        })
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .limit(1);
+
+      if (meeting.length === 0 || !meeting[0].participants) {
+        return null;
+      }
+
+      // Extract emails from participants field
+      const participantsData = meeting[0].participants as Array<{name: string, email?: string}> | string | null;
+      const emails: string[] = [];
+      
+      if (typeof participantsData === 'string') {
+        // Try to parse if it's JSON string
+        try {
+          const parsed = JSON.parse(participantsData);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((p: any) => {
+              if (p.email && this.isValidEmail(p.email)) {
+                emails.push(p.email.toLowerCase());
+              }
+            });
+          }
+        } catch {
+          // If not JSON, try to extract emails from the string
+          const emailMatches = (participantsData as string).match(/[^\s@]+@[^\s@]+\.[^\s@]+/g);
+          if (emailMatches) {
+            emails.push(...emailMatches.map((e: string) => e.toLowerCase()));
+          }
+        }
+      } else if (Array.isArray(participantsData)) {
+        participantsData.forEach((p: {name: string, email?: string}) => {
+          if (p.email && this.isValidEmail(p.email)) {
+            emails.push(p.email.toLowerCase());
+          }
+        });
+      }
+
+      if (emails.length === 0) {
+        return null;
+      }
+
+      // Search for GHL contacts with matching emails
+      const matchingContacts = await db
+        .select()
+        .from(ghlContacts)
+        .where(
+          or(
+            ...emails.map(email => ilike(ghlContacts.email, email))
+          )
+        )
+        .limit(5);
+
+      if (matchingContacts.length === 0) {
+        return null;
+      }
+
+      // Use the first matching contact
+      const bestMatch = matchingContacts[0];
+      const fullName = `${bestMatch.firstName || ''} ${bestMatch.lastName || ''}`.trim();
+      const website = this.extractWebsiteFromContact(bestMatch);
+      const industryType = this.extractIndustryFromContact(bestMatch);
+      const businessDescription = this.extractBusinessDescriptionFromContact(bestMatch);
+
+      // Create the link in the database for future use
+      try {
+        const { meetingClientLinks } = await import('../../shared/schema');
+        await db.insert(meetingClientLinks).values({
+          meetingId: meetingId,
+          ghlContactId: bestMatch.id,
+          relationshipType: 'participant',
+          confidenceScore: 85, // High confidence for email match
+          matchMethod: 'email',
+          verifiedByUser: false,
+        }).onConflictDoNothing();
+        
+        console.log(`[GHL Prefill] Created new link between meeting ${meetingId} and contact ${bestMatch.id}`);
+      } catch (linkError) {
+        console.error('[GHL Prefill] Error creating meeting-contact link:', linkError);
+      }
+
+      return {
+        fullName: fullName || undefined,
+        email: bestMatch.email || undefined,
+        mobile: bestMatch.phone || undefined,
+        companyName: bestMatch.companyName || undefined,
+        website: website || undefined,
+        industryType: industryType || undefined,
+        businessDescription: businessDescription || undefined,
+        source: 'ghl_auto_match',
+        confidence: 0.85,
+      };
+
+    } catch (error) {
+      console.error('Error in autoMatchContactByParticipants:', error);
+      return null;
+    }
   }
 }

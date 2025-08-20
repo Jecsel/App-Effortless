@@ -156,11 +156,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createMeeting(insertMeeting: InsertMeeting): Promise<Meeting> {
+    let meeting: Meeting;
+    
     // For Zoom meetings, use conflict resolution
     if (insertMeeting.zoomMeetingId) {
-      const [meeting] = await db
+      const [createdMeeting] = await db
         .insert(meetings)
-        .values(insertMeeting)
+        .values([insertMeeting])
         .onConflictDoUpdate({
           target: meetings.zoomMeetingId,
           set: {
@@ -172,14 +174,21 @@ export class DatabaseStorage implements IStorage {
           }
         })
         .returning();
-      return meeting;
+      meeting = createdMeeting;
+    } else {
+      // For manual meetings, just insert without conflict resolution
+      const [createdMeeting] = await db
+        .insert(meetings)
+        .values([insertMeeting])
+        .returning();
+      meeting = createdMeeting;
     }
     
-    // For manual meetings, just insert without conflict resolution
-    const [meeting] = await db
-      .insert(meetings)
-      .values(insertMeeting)
-      .returning();
+    // Auto-link to GHL contacts based on participants
+    this.autoLinkMeetingToGHLContacts(meeting).catch(error => {
+      console.error(`[Storage] Failed to auto-link meeting ${meeting.id} to GHL contacts:`, error);
+    });
+    
     return meeting;
   }
 
@@ -189,6 +198,14 @@ export class DatabaseStorage implements IStorage {
       .set(updates)
       .where(eq(meetings.id, id))
       .returning();
+    
+    // If participants were updated, try to auto-link again
+    if (updated && updates.participants) {
+      this.autoLinkMeetingToGHLContacts(updated).catch(error => {
+        console.error(`[Storage] Failed to auto-link meeting ${updated.id} to GHL contacts:`, error);
+      });
+    }
+    
     return updated || undefined;
   }
 
@@ -200,7 +217,7 @@ export class DatabaseStorage implements IStorage {
   async createTranscript(insertTranscript: InsertTranscript): Promise<Transcript> {
     const [transcript] = await db
       .insert(transcripts)
-      .values(insertTranscript)
+      .values([insertTranscript])
       .returning();
     
     // Trigger automation for TradieVA Strategy Sessions
@@ -230,7 +247,7 @@ export class DatabaseStorage implements IStorage {
   async createAnalysis(insertAnalysis: InsertAnalysis): Promise<Analysis> {
     const [analysis] = await db
       .insert(analyses)
-      .values(insertAnalysis)
+      .values([insertAnalysis])
       .returning();
     return analysis;
   }
@@ -380,6 +397,126 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUploadedTranscript(id: number): Promise<void> {
     await db.delete(uploadedTranscripts).where(eq(uploadedTranscripts.id, id));
+  }
+  
+  /**
+   * Auto-link meeting to GHL contacts based on participants and title
+   */
+  private async autoLinkMeetingToGHLContacts(meeting: Meeting): Promise<void> {
+    try {
+      const { ghlContacts, meetingClientLinks } = await import('../shared/schema');
+      const { or, ilike, and } = await import('drizzle-orm');
+      
+      // Check if links already exist
+      const existingLinks = await db
+        .select()
+        .from(meetingClientLinks)
+        .where(eq(meetingClientLinks.meetingId, meeting.id));
+      
+      if (existingLinks.length > 0) {
+        console.log(`[Storage] Meeting ${meeting.id} already has ${existingLinks.length} GHL links`);
+        return;
+      }
+      
+      const linkedContactIds = new Set<number>();
+      
+      // 1. Try to match by participant emails
+      const participants = meeting.participants as Array<{name: string, email?: string}> | null;
+      if (participants && Array.isArray(participants)) {
+        const emails = participants
+          .filter(p => p.email)
+          .map(p => p.email!.toLowerCase());
+        
+        if (emails.length > 0) {
+          const emailMatches = await db
+            .select()
+            .from(ghlContacts)
+            .where(
+              or(
+                ...emails.map(email => ilike(ghlContacts.email, email))
+              )
+            )
+            .limit(10);
+          
+          for (const contact of emailMatches) {
+            if (!linkedContactIds.has(contact.id)) {
+              await db.insert(meetingClientLinks).values({
+                meetingId: meeting.id,
+                ghlContactId: contact.id,
+                relationshipType: 'participant',
+                confidenceScore: 95, // High confidence for email match
+                matchMethod: 'email',
+                verifiedByUser: false,
+              }).onConflictDoNothing();
+              
+              linkedContactIds.add(contact.id);
+              console.log(`[Storage] Linked meeting ${meeting.id} to GHL contact ${contact.id} by email`);
+            }
+          }
+        }
+      }
+      
+      // 2. Try to match by meeting title (if no email matches found)
+      if (linkedContactIds.size === 0 && meeting.title) {
+        // Extract names from title (e.g., "TradieVA Strategy Session - CL Charlotte Liaris")
+        const titleParts = meeting.title.split(/[-–|,;&]/);
+        
+        for (const part of titleParts) {
+          let cleanPart = part.trim();
+          
+          // Remove common prefixes
+          cleanPart = cleanPart.replace(/^(TradieVA|Meeting|Call|Session|Strategy|Interview|Discussion)\s*(with|-)?\s*/i, '');
+          
+          // Handle initials format like "CL Charlotte Liaris"
+          const initialsMatch = cleanPart.match(/^[A-Z]{1,3}\s+(.+)$/);
+          if (initialsMatch) {
+            cleanPart = initialsMatch[1];
+          }
+          
+          // Split into potential first and last name
+          const words = cleanPart.split(/\s+/);
+          if (words.length >= 2 && words.length <= 3) {
+            const firstName = words[0];
+            const lastName = words.slice(1).join(' ');
+            
+            // Search for matching contacts
+            const nameMatches = await db
+              .select()
+              .from(ghlContacts)
+              .where(
+                and(
+                  ilike(ghlContacts.firstName, firstName),
+                  ilike(ghlContacts.lastName, lastName)
+                )
+              )
+              .limit(5);
+            
+            for (const contact of nameMatches) {
+              if (!linkedContactIds.has(contact.id)) {
+                await db.insert(meetingClientLinks).values({
+                  meetingId: meeting.id,
+                  ghlContactId: contact.id,
+                  relationshipType: 'participant',
+                  confidenceScore: 75, // Medium confidence for name match
+                  matchMethod: 'name',
+                  verifiedByUser: false,
+                }).onConflictDoNothing();
+                
+                linkedContactIds.add(contact.id);
+                console.log(`[Storage] Linked meeting ${meeting.id} to GHL contact ${contact.id} by name from title`);
+              }
+            }
+          }
+        }
+      }
+      
+      if (linkedContactIds.size > 0) {
+        console.log(`[Storage] Successfully linked meeting ${meeting.id} to ${linkedContactIds.size} GHL contact(s)`);
+      }
+      
+    } catch (error) {
+      console.error(`[Storage] Error auto-linking meeting ${meeting.id}:`, error);
+    }
   }
 }
 
