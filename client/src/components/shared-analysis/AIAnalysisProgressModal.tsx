@@ -80,34 +80,11 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
   useEffect(() => {
     if (isOpen && !hasLoggedOpen) {
       setHasLoggedOpen(true);
-      Sentry.captureMessage('[APP.EVA] AI Analysis Modal - Opened', {
-        level: 'info',
-        tags: {
-          component: 'AIAnalysisProgressModal',
-          action: 'modal_opened',
-          stage: analysisStage
-        },
-        extra: {
-          timestamp: new Date().toISOString(),
-          initialStage: analysisStage
-        }
-      });
+      // Log to console instead of Sentry for info-level events
       console.log('📊 [APP.EVA] AI Analysis Modal opened', { stage: analysisStage });
     } else if (!isOpen && hasLoggedOpen) {
       setHasLoggedOpen(false);
-      Sentry.captureMessage('[APP.EVA] AI Analysis Modal - Closed', {
-        level: 'info',
-        tags: {
-          component: 'AIAnalysisProgressModal',
-          action: 'modal_closed',
-          stage: analysisStage
-        },
-        extra: {
-          timestamp: new Date().toISOString(),
-          finalProgress: internalProgress,
-          finalStage: analysisStage
-        }
-      });
+      // Log to console instead of Sentry for info-level events
       console.log('📊 [APP.EVA] AI Analysis Modal closed', { 
         stage: analysisStage, 
         progress: internalProgress 
@@ -118,19 +95,7 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
   // Log stage changes to Sentry
   useEffect(() => {
     if (isOpen && analysisStage) {
-      Sentry.captureMessage(`[APP.EVA] AI Analysis Modal - Stage: ${analysisStage}`, {
-        level: 'info',
-        tags: {
-          component: 'AIAnalysisProgressModal',
-          action: 'stage_change',
-          stage: analysisStage
-        },
-        extra: {
-          timestamp: new Date().toISOString(),
-          progress: internalProgress,
-          message: STAGE_MESSAGES[analysisStage]
-        }
-      });
+      // Log to console instead of Sentry for info-level events
       console.log('📊 [APP.EVA] AI Analysis Modal stage changed', { 
         stage: analysisStage,
         message: STAGE_MESSAGES[analysisStage]
@@ -210,13 +175,7 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
   useEffect(() => {
     if (analysisStage === 'complete' && !error && onClose) {
       const timer = setTimeout(() => {
-        Sentry.captureMessage('[APP.EVA] AI Analysis Modal - Auto-closing after completion', {
-          level: 'info',
-          tags: {
-            component: 'AIAnalysisProgressModal',
-            action: 'auto_close'
-          }
-        });
+        console.log('[APP.EVA] AI Analysis Modal - Auto-closing after completion');
         onClose();
       }, 1500);
       return () => clearTimeout(timer);

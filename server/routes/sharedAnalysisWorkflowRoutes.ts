@@ -130,7 +130,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
     }
 
     // DEBUG: Add comprehensive logging before transition attempt
-    SharedAnalysisLogger.info('DEBUG: Step transition attempt', {
+    SharedAnalysisLogger.debug('Step transition attempt', {
       token,
       fromStep: 'unknown',
       toStep: step,
@@ -146,7 +146,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
 
     if (currentSubmission.length > 0) {
       const data = currentSubmission[0];
-      SharedAnalysisLogger.info('DEBUG: Current submission data for transition', {
+      SharedAnalysisLogger.debug('Current submission data for transition', {
         token,
         step,
         hasFullName: !!data.fullName,
@@ -162,7 +162,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
         stepCompletionStatus: data.stepCompletionStatus || {}
       });
     } else {
-      SharedAnalysisLogger.error('DEBUG: No submission found for token', { token, step });
+      SharedAnalysisLogger.error('No submission found for token', { token, step });
     }
 
     const workflowState = await WorkflowStepManager.transitionToStep(token, step);
@@ -176,7 +176,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
 
   } catch (error) {
     if (error instanceof StepTransitionError) {
-      SharedAnalysisLogger.error('DEBUG: StepTransitionError details', {
+      SharedAnalysisLogger.debug('StepTransitionError details', {
         token: req.params.token,
         targetStep: req.params.stepNumber,
         errorMessage: error.message,
@@ -243,7 +243,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     }
 
     // DEBUG: Log step data before validation
-    SharedAnalysisLogger.info('DEBUG: PATCH step data before validation', {
+    SharedAnalysisLogger.debug('PATCH step data before validation', {
       token,
       step,
       dataKeys: Object.keys(stepData),
@@ -283,7 +283,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
-    SharedAnalysisLogger.info('DEBUG: PATCH validation passed', {
+    SharedAnalysisLogger.debug('PATCH validation passed', {
       token,
       step,
       validatedDataKeys: Object.keys(validationResult.data)

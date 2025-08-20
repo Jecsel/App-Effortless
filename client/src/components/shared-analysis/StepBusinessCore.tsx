@@ -482,12 +482,6 @@ export function StepBusinessCore({
         
         // Log manual trigger to console
         console.log('[APP.EVA] Business Profile - Modal triggered (manual)');
-          },
-          extra: {
-            meetingId,
-            timestamp: new Date().toISOString()
-          }
-        });
         
         onAiAnalyze();
       }

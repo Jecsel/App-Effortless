@@ -255,7 +255,7 @@ export class WorkflowStepManager {
     }
 
     // DEBUG: Log current submission state for transition validation
-    SharedAnalysisLogger.info('DEBUG: Transition validation data', {
+    SharedAnalysisLogger.debug('Transition validation data', {
       token: shareToken,
       targetStep,
       currentStep: submission.currentStep,
@@ -270,7 +270,7 @@ export class WorkflowStepManager {
 
     // Always allow going backward
     if (targetStep <= currentStep) {
-      SharedAnalysisLogger.info('DEBUG: Allowing backward transition', { token: shareToken, targetStep, currentStep });
+      SharedAnalysisLogger.debug('Allowing backward transition', { token: shareToken, targetStep, currentStep });
       return { canTransition: true };
     }
 
@@ -279,7 +279,7 @@ export class WorkflowStepManager {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
       const isStepComplete = submission.stepCompletionStatus?.[stepKey];
       
-      SharedAnalysisLogger.info('DEBUG: Checking step completion', {
+      SharedAnalysisLogger.debug('Checking step completion', {
         token: shareToken,
         checkingStep: step,
         stepKey,
@@ -291,7 +291,7 @@ export class WorkflowStepManager {
         // DEBUG: Special validation for Step 4 using actual data
         if (step === 4) {
           const hasObjectives = submission.coreObjectives && Array.isArray(submission.coreObjectives) && submission.coreObjectives.length > 0;
-          SharedAnalysisLogger.info('DEBUG: Step 4 validation - checking objectives', {
+          SharedAnalysisLogger.debug('Step 4 validation - checking objectives', {
             token: shareToken,
             hasObjectives,
             objectivesArray: Array.isArray(submission.coreObjectives),
@@ -302,7 +302,7 @@ export class WorkflowStepManager {
           
           // If we have objectives but step completion isn't marked, mark it now
           if (hasObjectives && !isStepComplete) {
-            SharedAnalysisLogger.info('DEBUG: Step 4 has objectives but not marked complete - marking now', {
+            SharedAnalysisLogger.debug('Step 4 has objectives but not marked complete - marking now', {
               token: shareToken,
               objectivesCount: submission.coreObjectives?.length || 0
             });
@@ -319,7 +319,7 @@ export class WorkflowStepManager {
       }
     }
 
-    SharedAnalysisLogger.info('DEBUG: All steps validated - allowing transition', {
+    SharedAnalysisLogger.debug('All steps validated - allowing transition', {
       token: shareToken,
       targetStep
     });
