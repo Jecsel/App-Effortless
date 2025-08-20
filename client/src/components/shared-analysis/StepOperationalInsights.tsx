@@ -406,11 +406,30 @@ export function StepOperationalInsights({
   
   // Auto-trigger AI analysis when required fields are empty
   useEffect(() => {
+    console.log('🔍 Step 3 Auto-trigger useEffect called:', {
+      meetingId: !!meetingId,
+      hasAutoTriggered,
+      isLoading,
+      isLoadingData,
+      hasOnAiAnalyze: !!onAiAnalyze,
+      currentChallenges: currentChallenges,
+      currentChallengesLength: currentChallenges.length,
+      goals12Months: goals12Months,
+      goals12MonthsLength: goals12Months.length,
+      allConditionsMet: !!meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && !!onAiAnalyze,
+      isEmpty: currentChallenges.length === 0 && goals12Months.length === 0
+    });
+    
     // Only auto-trigger once per session when meetingId exists and the field hasn't been analyzed
     if (meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && onAiAnalyze) {
       // Check if required fields are empty
       const isEmpty = currentChallenges.length === 0 && 
                      goals12Months.length === 0;
+      
+      console.log('🔍 Step 3 Auto-trigger evaluation:', {
+        isEmpty,
+        willTrigger: isEmpty
+      });
       
       if (isEmpty) {
         console.log('🔍 Auto-triggering Operational Insights AI analysis');
