@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
 import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
-import { SmartIndustrySelector } from '@/components/ui/smart-industry-selector';
+import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
@@ -124,7 +124,7 @@ export function StepBusinessCore({
     defaultValues: {
       website: '',
       socialPages: [],
-      industryType: '',
+      industryType: [],
       businessDescription: '',
       primaryClientTypes: [],
       coreCompanyValues: [],
@@ -165,8 +165,9 @@ export function StepBusinessCore({
             log.debug('Set website from step data', { website: stepData.website });
           }
           if (stepData.industryType) {
-            form.setValue('industryType', stepData.industryType);
-            log.debug('Set industryType from step data', { industryType: stepData.industryType });
+            const industries = Array.isArray(stepData.industryType) ? stepData.industryType : [stepData.industryType];
+            form.setValue('industryType', industries);
+            log.debug('Set industryType from step data', { industryType: industries });
           }
           if (stepData.businessDescription) {
             form.setValue('businessDescription', stepData.businessDescription);
@@ -225,8 +226,9 @@ export function StepBusinessCore({
         log.debug('Set website from initialData', { website: initialData.website });
       }
       if (initialData.industryType) {
-        form.setValue('industryType', initialData.industryType);
-        log.debug('Set industryType from initialData', { industryType: initialData.industryType });
+        const industries = Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType];
+        form.setValue('industryType', industries);
+        log.debug('Set industryType from initialData', { industryType: industries });
       }
       if (initialData.businessDescription) {
         form.setValue('businessDescription', initialData.businessDescription);
@@ -560,7 +562,7 @@ export function StepBusinessCore({
         const checkFieldsAndClose = () => {
           const formValues = form.getValues();
           const hasAllCriticalFields = (
-            formValues.industryType?.trim() && 
+            formValues.industryType && formValues.industryType.length > 0 && 
             formValues.businessDescription?.trim()
           );
           
@@ -765,18 +767,18 @@ export function StepBusinessCore({
                           shareToken={shareToken}
                           fieldPath="businessCore.industryType"
                           fieldName="Industry Type"
-                          currentValue={form.watch('industryType') || ''}
+                          currentValue={form.watch('industryType')?.join(', ') || ''}
                           onVersionRestored={() => {
                             queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
                           }}
                         />
                       </div>
                       <FormControl>
-                        <SmartIndustrySelector
-                          value={field.value || undefined}
+                        <SmartIndustryMultiSelector
+                          value={field.value || []}
                           onChange={field.onChange}
                           meetingId={meetingId}
-                          placeholder="Select your industry..."
+                          placeholder="Select industries..."
                         />
                       </FormControl>
                       <FormMessage />

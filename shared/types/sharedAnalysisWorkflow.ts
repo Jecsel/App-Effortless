@@ -41,7 +41,7 @@ export type PersonalProfile = z.infer<typeof personalProfileSchema>;
 export const businessCoreSchema = z.object({
   website: z.union([z.string().url(), z.literal("")]).optional(),
   socialPages: z.array(z.string()).optional(),
-  industryType: z.string().nullable().optional(),
+  industryType: z.array(z.string()).optional(),
   businessDescription: z.string().nullable().optional(),
   primaryClientTypes: z.array(z.string()).optional(),
   coreCompanyValues: z.array(z.string()).optional(),
@@ -60,7 +60,7 @@ export interface ContactPrefillResponse {
     mobile?: string;
     companyName?: string;
     website?: string;
-    industryType?: string;
+    industryType?: string[];
     businessDescription?: string;
     businessRunningLength?: string;
     source: 'ghl_linked' | 'ghl_auto_match' | 'none';

@@ -144,7 +144,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   // Step 2: Business Core
   website: text("website"),
   socialPages: json("social_pages").$type<string[]>(),
-  industryType: text("industry_type"),
+  industryType: json("industry_type").$type<string[]>(),
   businessDescription: text("business_description"),
   primaryClientTypes: json("primary_client_types").$type<string[]>(),
   coreCompanyValues: json("core_company_values").$type<string[]>(),
