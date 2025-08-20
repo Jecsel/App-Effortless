@@ -892,105 +892,63 @@ export function StepBusinessCore({
       if (analysisProgress > 10) { // Ensure some progress was made
         setAnalysisStage('complete');
         setAnalysisProgress(100);
-        setWaitingForFieldPopulation(true);
-        setWaitStartTime(Date.now());
         
-        // Enhanced check for field population with AI suggestions tracking
-        const checkFieldsAndClose = () => {
-          const formValues = form.getValues();
+        // Set AI suggestions as applied since analysis completed
+        setAiSuggestionsApplied(true);
+        
+        // Check if fields are populated and close modal
+        const formValues = form.getValues();
+        
+        // Check if critical fields have their original values or new AI values
+        const criticalFieldsPopulated = Boolean(
+          formValues.industryType && formValues.industryType.length > 0 && 
+          formValues.businessDescription?.trim()
+        );
+        
+        // Check if AI-specific fields have been populated (not just critical ones)
+        const aiFieldsPopulated = Boolean(
+          (primaryClientTypes && primaryClientTypes.length > 0) ||
+          (coreCompanyValues && coreCompanyValues.length > 0) ||
+          (currentSoftwareTools && currentSoftwareTools.length > 0) ||
+          formValues.website?.trim() ||
+          (socialPages && socialPages.length > 0)
+        );
+        
+        console.log('AI analysis completed - checking field population:', {
+          criticalFieldsPopulated,
+          aiFieldsPopulated,
+          shouldClose: criticalFieldsPopulated || aiFieldsPopulated
+        });
+        
+        // Close modal after a brief delay to show completion
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          setWaitingForFieldPopulation(false);
+          setAiSuggestionsApplied(false); // Reset for next analysis
+          setWaitStartTime(null);
           
-          // Check if critical fields have their original values or new AI values
-          const criticalFieldsPopulated = (
-            formValues.industryType && formValues.industryType.length > 0 && 
-            formValues.businessDescription?.trim()
-          );
-          
-          // Check if AI-specific fields have been populated (not just critical ones)
-          const aiFieldsPopulated = (
-            (primaryClientTypes && primaryClientTypes.length > 0) ||
-            (coreCompanyValues && coreCompanyValues.length > 0) ||
-            (currentSoftwareTools && currentSoftwareTools.length > 0) ||
-            formValues.website?.trim() ||
-            (socialPages && socialPages.length > 0)
-          );
-          
-          // Hybrid check: Both AI suggestions applied flag and actual field population
-          const shouldClose = aiSuggestionsApplied && (criticalFieldsPopulated || aiFieldsPopulated);
-          
-          if (shouldClose) {
-            // All checks passed, close the modal
-            setIsAnalysisModalOpen(false);
-            setWaitingForFieldPopulation(false);
-            setAiSuggestionsApplied(false); // Reset for next analysis
-            
-            // Log successful completion to Sentry
-            Sentry.captureMessage('[APP.EVA] Business Profile - Analysis completed successfully', {
-              level: 'info',
-              tags: {
-                component: 'StepBusinessCore',
-                action: 'analysis_completed',
-                closing_reason: 'ai_suggestions_applied_and_fields_populated'
-              },
-              extra: {
-                aiSuggestionsApplied,
-                fieldsPopulated: {
-                  website: !!formValues.website,
-                  industryType: !!formValues.industryType,
-                  businessDescription: !!formValues.businessDescription,
-                  businessRunningLength: !!formValues.businessRunningLength,
-                  primaryClientTypes: primaryClientTypes?.length || 0,
-                  coreCompanyValues: coreCompanyValues?.length || 0,
-                  currentSoftwareTools: currentSoftwareTools?.length || 0,
-                  socialPages: socialPages?.length || 0
-                }
+          // Log successful completion to Sentry
+          Sentry.captureMessage('[APP.EVA] Business Profile - Analysis completed successfully', {
+            level: 'info',
+            tags: {
+              component: 'StepBusinessCore',
+              action: 'analysis_completed',
+              closing_reason: 'analysis_complete'
+            },
+            extra: {
+              fieldsPopulated: {
+                website: !!formValues.website,
+                industryType: !!formValues.industryType,
+                businessDescription: !!formValues.businessDescription,
+                businessRunningLength: !!formValues.businessRunningLength,
+                primaryClientTypes: primaryClientTypes?.length || 0,
+                coreCompanyValues: coreCompanyValues?.length || 0,
+                currentSoftwareTools: currentSoftwareTools?.length || 0,
+                socialPages: socialPages?.length || 0
               }
-            });
-          } else {
-            // Fields not yet populated or AI suggestions not applied, wait and check again
-            const elapsedTime = waitStartTime ? Date.now() - waitStartTime : 0;
-            const maxWaitTime = 10000; // 10 seconds max wait
-            
-            console.log('Waiting for AI suggestions and field population...', {
-              aiSuggestionsApplied,
-              criticalFieldsPopulated,
-              aiFieldsPopulated,
-              elapsedTime,
-              maxWaitTime
-            });
-            
-            // Stop checking after max wait time to prevent infinite loop
-            if (elapsedTime < maxWaitTime) {
-              setTimeout(checkFieldsAndClose, 1000);
-            } else {
-              // Timeout reached, close modal anyway but log the issue
-              console.warn('Modal closing after timeout - AI fields may not be fully populated');
-              setIsAnalysisModalOpen(false);
-              setWaitingForFieldPopulation(false);
-              setAiSuggestionsApplied(false);
-              setWaitStartTime(null);
-              
-              Sentry.captureMessage('[APP.EVA] Business Profile - Modal closed after timeout', {
-                level: 'warning',
-                tags: {
-                  component: 'StepBusinessCore',
-                  action: 'modal_timeout',
-                  closing_reason: 'timeout_reached'
-                },
-                extra: {
-                  aiSuggestionsApplied,
-                  elapsedTime,
-                  fieldsStatus: {
-                    criticalFieldsPopulated,
-                    aiFieldsPopulated
-                  }
-                }
-              });
             }
-          }
-        };
-        
-        // Start checking after initial delay
-        setTimeout(checkFieldsAndClose, 2500); // Give initial time to see completion
+          });
+        }, 1500); // Brief delay to show completion state
       }
     } else if (isLoading === true && isAnalysisModalOpen) {
       // Update progress stages during analysis
