@@ -200,7 +200,7 @@ export function StepBusinessCore({
               }
             });
             
-            const uniqueIndustries = [...new Set(mappedIndustries)];
+            const uniqueIndustries = Array.from(new Set(mappedIndustries));
             form.setValue('industryType', uniqueIndustries);
             log.debug('Set industryType from step data', { original: rawIndustries, mapped: uniqueIndustries });
           }
@@ -295,7 +295,7 @@ export function StepBusinessCore({
           }
         });
         
-        const uniqueIndustries = [...new Set(mappedIndustries)];
+        const uniqueIndustries = Array.from(new Set(mappedIndustries));
         form.setValue('industryType', uniqueIndustries);
         log.debug('Set industryType from initialData', { original: rawIndustries, mapped: uniqueIndustries });
       }
@@ -440,7 +440,7 @@ export function StepBusinessCore({
               });
               
               // Remove duplicates
-              const uniqueIndustries = [...new Set(mappedIndustries)];
+              const uniqueIndustries = Array.from(new Set(mappedIndustries));
               
               form.setValue('industryType', uniqueIndustries);
               appliedCount++;
