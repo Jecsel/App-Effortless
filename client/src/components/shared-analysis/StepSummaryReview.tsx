@@ -136,12 +136,12 @@ export function StepSummaryReview({
         </CardContent>
       </Card>
 
-      {/* Business Overview Summary */}
+      {/* Business Profile Summary */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Building className="w-5 h-5" />
-            Business Overview
+            Business Profile
           </CardTitle>
         </CardHeader>
         <CardContent>

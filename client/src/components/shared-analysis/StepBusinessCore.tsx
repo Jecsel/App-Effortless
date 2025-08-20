@@ -389,12 +389,12 @@ export function StepBusinessCore({
                      !form.getValues('businessRunningLength');
       
       if (isEmpty) {
-        // ENABLED - Auto-triggering Business Overview AI analysis with smart timing
-        log.info('Auto-triggering Business Overview AI analysis (smart delay for rate limit protection)');
+        // ENABLED - Auto-triggering Business Profile AI analysis with smart timing
+        log.info('Auto-triggering Business Profile AI analysis (smart delay for rate limit protection)');
         setHasAutoTriggered(true);
         
         // Log to Sentry that auto-trigger is happening
-        Sentry.captureMessage('[APP.EVA] Business Overview - Auto-trigger initiated', {
+        Sentry.captureMessage('[APP.EVA] Business Profile - Auto-trigger initiated', {
           level: 'info',
           tags: {
             component: 'StepBusinessCore',
@@ -412,7 +412,7 @@ export function StepBusinessCore({
         const delay = aiAnalysisMetadata?.preAnalyzed ? 3000 : 6000;
         setTimeout(() => {
           try {
-            log.info('Executing auto-triggered Business Overview AI analysis');
+            log.info('Executing auto-triggered Business Profile AI analysis');
             
             // Show progress modal
             setIsAnalysisModalOpen(true);
@@ -421,7 +421,7 @@ export function StepBusinessCore({
             setAnalysisError(null);
             
             // Log modal trigger to Sentry
-            Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (auto)', {
+            Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (auto)', {
               level: 'info',
               tags: {
                 component: 'StepBusinessCore',
@@ -432,7 +432,7 @@ export function StepBusinessCore({
             
             onAiAnalyze();
           } catch (error) {
-            log.warn('Business Overview auto-trigger failed', { error: String(error) });
+            log.warn('Business Profile auto-trigger failed', { error: String(error) });
             setAnalysisError('Failed to start analysis. Please try again.');
             
             // Log error to Sentry
@@ -446,7 +446,7 @@ export function StepBusinessCore({
         }, delay); // Dynamic delay based on context
       } else {
         // Log to Sentry why auto-trigger was skipped
-        Sentry.captureMessage('[APP.EVA] Business Overview - Auto-trigger skipped (fields not empty)', {
+        Sentry.captureMessage('[APP.EVA] Business Profile - Auto-trigger skipped (fields not empty)', {
           level: 'info',
           tags: {
             component: 'StepBusinessCore',
@@ -494,7 +494,7 @@ export function StepBusinessCore({
         setAnalysisError(null);
         
         // Log manual trigger to Sentry
-        Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (manual)', {
+        Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (manual)', {
           level: 'info',
           tags: {
             component: 'StepBusinessCore',
@@ -569,7 +569,7 @@ export function StepBusinessCore({
             setIsAnalysisModalOpen(false);
             
             // Log successful completion to Sentry
-            Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
+            Sentry.captureMessage('[APP.EVA] Business Profile - Analysis completed successfully', {
               level: 'info',
               tags: {
                 component: 'StepBusinessCore',
@@ -638,7 +638,7 @@ export function StepBusinessCore({
       
       <div className="max-w-3xl mx-auto space-y-6">
       <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold text-gray-900">Business Overview</h2>
+        <h2 className="text-2xl font-bold text-gray-900">Business Profile</h2>
         <p className="text-gray-600">
           Tell us about your business structure, industry, and core operations.
         </p>
@@ -707,7 +707,7 @@ export function StepBusinessCore({
                               log.info('Website URL entered, triggering industry analysis', { website: websiteValue });
                               
                               // Log website trigger to Sentry
-                              Sentry.captureMessage('[APP.EVA] Business Overview - Website analysis triggered', {
+                              Sentry.captureMessage('[APP.EVA] Business Profile - Website analysis triggered', {
                                 level: 'info',
                                 tags: {
                                   component: 'StepBusinessCore',
@@ -728,7 +728,7 @@ export function StepBusinessCore({
                                   setAnalysisProgress(60);
                                   setAnalysisError(null);
                                   
-                                  Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (website)', {
+                                  Sentry.captureMessage('[APP.EVA] Business Profile - Modal triggered (website)', {
                                     level: 'info',
                                     tags: {
                                       component: 'StepBusinessCore',

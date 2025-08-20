@@ -9,7 +9,7 @@ interface StepProgressIndicatorProps {
 
 const STEP_LABELS = [
   'Personal Profile',
-  'Business Overview', 
+  'Business Profile', 
   'Operational Insights',
   'Core Objectives',
   'Key Tasks',

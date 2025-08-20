@@ -122,7 +122,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       setTimeout(async () => {
         setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
         try {
-          console.log('[Workflow] Auto-triggering Step 2 Business Overview analysis after Step 1 completion');
+          console.log('[Workflow] Auto-triggering Step 2 Business Profile analysis after Step 1 completion');
           await analyzeStep(2);
           setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
           console.log('[Workflow] Step 2 analysis completed successfully in background');

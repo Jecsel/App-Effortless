@@ -20,7 +20,7 @@ export function AnalysisStatusIndicator({
 
   const getStatusContent = () => {
     const stepNames = {
-      2: 'Business Overview',
+      2: 'Business Profile',
       3: 'Operational Insights', 
       4: 'Role Objectives'
     };

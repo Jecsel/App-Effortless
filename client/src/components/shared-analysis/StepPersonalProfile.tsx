@@ -935,7 +935,7 @@ export function StepPersonalProfile({
                   disabled={!requiredFieldsComplete}
                   className="px-8"
                 >
-                  Continue to Business Overview
+                  Continue to Business Profile
                 </Button>
               </div>
             </form>

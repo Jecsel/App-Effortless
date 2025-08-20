@@ -1027,7 +1027,7 @@ export function StepOperationalInsights({
       {/* Navigation */}
       <div className="flex justify-between pt-6 border-t">
         <Button variant="outline" onClick={onBack}>
-          Back to Business Overview
+          Back to Business Profile
         </Button>
         
         <Button 
