@@ -105,11 +105,19 @@ export function StepBusinessCore({
   };
 
   // Fetch GHL contact data for auto-population
-  const { data: contactData } = useQuery<ContactPrefillResponse>({
+  const { data: contactData, error: contactError } = useQuery<ContactPrefillResponse>({
     queryKey: ['/api/contact-prefill/meeting', meetingId],
     enabled: !!meetingId,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    retry: 2,
   });
+  
+  // Log error if contact data fetch fails
+  useEffect(() => {
+    if (contactError) {
+      log.warn('Failed to fetch GHL contact data', { error: String(contactError), meetingId });
+    }
+  }, [contactError, meetingId]);
 
   const form = useForm<BusinessCore>({
     resolver: zodResolver(businessCoreSchema),
@@ -187,9 +195,9 @@ export function StepBusinessCore({
         // Track field analysis for Sentry
         trackStepLoad(2, shareToken, response.stepData || {}, response.metadata, {
           meetingId: response.meetingId || meetingId,
-          ghlContactId: response.ghlContactId || contactData?.ghlContactId,
+          ghlContactId: response.ghlContactId || (contactData as any)?.data?.ghlContactId,
           hasTranscript: response.hasTranscript || false,
-          ghlData: contactData?.contactData,
+          ghlData: (contactData as any)?.data,
           shareCreatedAt: response.shareCreatedAt
         });
       } catch (error) {
@@ -321,31 +329,52 @@ export function StepBusinessCore({
   // Auto-populate fields from GHL contact data and AI analysis
   useEffect(() => {
     try {
-      if (contactData && contactData.success && contactData.data) {
-        const { data } = contactData;
+      if (contactData) {
+        log.debug('GHL contact data received', { 
+          hasData: !!(contactData as any)?.data,
+          success: (contactData as any)?.success,
+          fields: (contactData as any)?.data ? Object.keys((contactData as any).data) : []
+        });
         
-        // Auto-populate website field
-        if (data.website && typeof data.website === 'string' && !form.getValues('website')) {
-          form.setValue('website', data.website);
-        }
-        
-        // Auto-populate industry type
-        if (data.industryType && typeof data.industryType === 'string' && !form.getValues('industryType')) {
-          form.setValue('industryType', data.industryType);
-        }
-        
-        // Auto-populate business description
-        if (data.businessDescription && typeof data.businessDescription === 'string' && !form.getValues('businessDescription')) {
-          form.setValue('businessDescription', data.businessDescription);
-        }
-        
-        // Auto-populate business running length
-        if (data.businessRunningLength && typeof data.businessRunningLength === 'string' && !form.getValues('businessRunningLength')) {
-          form.setValue('businessRunningLength', data.businessRunningLength);
+        if ((contactData as any).success && (contactData as any).data) {
+          const data = (contactData as any).data;
+          
+          // Auto-populate website field
+          if (data.website && typeof data.website === 'string' && !form.getValues('website')) {
+            form.setValue('website', data.website);
+            log.info('Auto-populated website from GHL', { website: data.website });
+          }
+          
+          // Auto-populate company name as part of business description if available
+          if (data.companyName && typeof data.companyName === 'string' && !form.getValues('businessDescription')) {
+            const description = `${data.companyName} - ${data.businessDescription || 'Business services'}`;
+            form.setValue('businessDescription', description);
+            log.info('Auto-populated business description from GHL', { description });
+          } else if (data.businessDescription && typeof data.businessDescription === 'string' && !form.getValues('businessDescription')) {
+            form.setValue('businessDescription', data.businessDescription);
+            log.info('Auto-populated business description from GHL', { businessDescription: data.businessDescription });
+          }
+          
+          // Auto-populate industry type
+          if (data.industryType && typeof data.industryType === 'string' && !form.getValues('industryType')) {
+            form.setValue('industryType', data.industryType);
+            log.info('Auto-populated industry type from GHL', { industryType: data.industryType });
+          }
+          
+          // Auto-populate business running length
+          if (data.businessRunningLength && typeof data.businessRunningLength === 'string' && !form.getValues('businessRunningLength')) {
+            form.setValue('businessRunningLength', data.businessRunningLength);
+            log.info('Auto-populated business running length from GHL', { businessRunningLength: data.businessRunningLength });
+          }
+        } else {
+          log.debug('No GHL contact data available for auto-population', { 
+            success: (contactData as any)?.success,
+            message: (contactData as any)?.message 
+          });
         }
       }
     } catch (error) {
-      console.warn('Contact data population error:', error);
+      log.warn('Contact data population error:', { error: String(error) });
     }
   }, [contactData, form]);
 
@@ -520,32 +549,35 @@ export function StepBusinessCore({
   
   // Track AI analysis completion
   useEffect(() => {
-    if (isLoading === false && isAnalysisModalOpen) {
-      // Analysis completed
-      setAnalysisStage('complete');
-      setAnalysisProgress(100);
-      
-      // Close modal after a short delay
-      setTimeout(() => {
-        setIsAnalysisModalOpen(false);
+    // Only mark as complete if we were previously loading and now finished
+    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+      // Analysis completed - but only if we were actually analyzing
+      if (analysisProgress > 10) { // Ensure some progress was made
+        setAnalysisStage('complete');
+        setAnalysisProgress(100);
         
-        // Log successful completion to Sentry
-        Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
-          level: 'info',
-          tags: {
-            component: 'StepBusinessCore',
-            action: 'analysis_completed'
-          },
-          extra: {
-            fieldsPopulated: {
-              website: !!form.getValues('website'),
-              industryType: !!form.getValues('industryType'),
-              businessDescription: !!form.getValues('businessDescription'),
-              businessRunningLength: !!form.getValues('businessRunningLength')
+        // Close modal after a short delay
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          
+          // Log successful completion to Sentry
+          Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
+            level: 'info',
+            tags: {
+              component: 'StepBusinessCore',
+              action: 'analysis_completed'
+            },
+            extra: {
+              fieldsPopulated: {
+                website: !!form.getValues('website'),
+                industryType: !!form.getValues('industryType'),
+                businessDescription: !!form.getValues('businessDescription'),
+                businessRunningLength: !!form.getValues('businessRunningLength')
+              }
             }
-          }
-        });
-      }, 1500);
+          });
+        }, 2500); // Give more time to see the completion
+      }
     } else if (isLoading === true && isAnalysisModalOpen) {
       // Update progress stages during analysis
       const progressInterval = setInterval(() => {
@@ -569,7 +601,7 @@ export function StepBusinessCore({
       
       return () => clearInterval(progressInterval);
     }
-  }, [isLoading, isAnalysisModalOpen, form]);
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress, form]);
 
   return (
     <>
@@ -722,7 +754,7 @@ export function StepBusinessCore({
                       </div>
                       <FormControl>
                         <SmartIndustrySelector
-                          value={field.value}
+                          value={field.value || undefined}
                           onChange={field.onChange}
                           meetingId={meetingId}
                           placeholder="Select your industry..."
@@ -747,7 +779,7 @@ export function StepBusinessCore({
                         shareToken={shareToken}
                         fieldPath="businessCore.businessDescription"
                         fieldName="Business Description"
-                        currentValue={form.watch('businessDescription') || ''}
+                        currentValue={form.watch('businessDescription') ?? ''}
                         onVersionRestored={() => {
                           queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
                         }}
