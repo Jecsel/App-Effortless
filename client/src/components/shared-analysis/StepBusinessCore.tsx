@@ -304,11 +304,17 @@ export function StepBusinessCore({
     try {
       if (aiSuggestions && typeof aiSuggestions === 'object') {
         let appliedCount = 0;
-        const expectedFields = ['website', 'socialPages', 'primaryClientTypes', 'coreCompanyValues', 'currentSoftwareTools'];
+        const expectedFields = ['website', 'industryType', 'socialPages', 'primaryClientTypes', 'coreCompanyValues', 'currentSoftwareTools'];
         
         Object.entries(aiSuggestions).forEach(([key, value]) => {
           if (value !== null && value !== undefined) {
-            if (key === 'socialPages' && Array.isArray(value)) {
+            if (key === 'industryType') {
+              // Handle industryType which needs to be an array
+              const industries = Array.isArray(value) ? value : [value];
+              form.setValue('industryType', industries);
+              appliedCount++;
+              log.debug('Set industryType from AI suggestions', { industryType: industries });
+            } else if (key === 'socialPages' && Array.isArray(value)) {
               setSocialPages(value);
               appliedCount++;
             } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
