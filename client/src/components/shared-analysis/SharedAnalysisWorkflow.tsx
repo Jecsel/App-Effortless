@@ -116,18 +116,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       analysisStatuses[2] === 'idle'; // Only if not already triggered
 
     if (shouldTriggerStep2Analysis) {
-      // TEMPORARILY DISABLED - Step 2 analysis auto-trigger
-      // setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
-      // // Trigger Step 2 analysis in background so it's ready when user navigates
-      // setTimeout(async () => {
-      //   setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
-      //   try {
-      //     await analyzeStep(2);
-      //     setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
-      //   } catch (error) {
-      //     setAnalysisStatuses(prev => ({ ...prev, 2: 'idle' }));
-      //   }
-      // }, 1000); // Small delay to ensure Step 1 completion is fully processed
+      // ENABLED - Progressive Step 2 analysis auto-trigger with improved timing
+      setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
+      // Trigger Step 2 analysis in background so it's ready when user navigates
+      setTimeout(async () => {
+        setAnalysisStatuses(prev => ({ ...prev, 2: 'analyzing' }));
+        try {
+          console.log('[Workflow] Auto-triggering Step 2 Business Overview analysis after Step 1 completion');
+          await analyzeStep(2);
+          setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
+          console.log('[Workflow] Step 2 analysis completed successfully in background');
+        } catch (error) {
+          console.log('[Workflow] Step 2 background analysis failed, will retry when user navigates', error);
+          setAnalysisStatuses(prev => ({ ...prev, 2: 'idle' }));
+        }
+      }, 3000); // 3 second delay to ensure Step 1 completion is fully processed and avoid rate limits
     }
   }, [workflowState?.progress?.[0]?.isComplete, workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
 

@@ -352,20 +352,22 @@ export function StepBusinessCore({
                      !form.getValues('businessRunningLength');
       
       if (isEmpty) {
-        // TEMPORARILY DISABLED - Auto-triggering Business Overview AI analysis
-        // log.info('Auto-triggering Business Overview AI analysis (delayed for rate limit protection)');
-        // setHasAutoTriggered(true);
-        // // Extended delay to avoid rate limiting issues
-        // setTimeout(() => {
-        //   try {
-        //     onAiAnalyze();
-        //   } catch (error) {
-        //     log.warn('Business Overview auto-trigger failed', { error: String(error) });
-        //   }
-        // }, 10000); // 10 second delay to avoid rate limits
+        // ENABLED - Auto-triggering Business Overview AI analysis with smart timing
+        log.info('Auto-triggering Business Overview AI analysis (smart delay for rate limit protection)');
+        setHasAutoTriggered(true);
+        // Smart delay: shorter if pre-analysis already ran, longer otherwise
+        const delay = aiAnalysisMetadata?.preAnalyzed ? 3000 : 6000;
+        setTimeout(() => {
+          try {
+            log.info('Executing auto-triggered Business Overview AI analysis');
+            onAiAnalyze();
+          } catch (error) {
+            log.warn('Business Overview auto-trigger failed', { error: String(error) });
+          }
+        }, delay); // Dynamic delay based on context
       }
     }
-  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form]);
+  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form, aiAnalysisMetadata]);
 
   const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
     try {
@@ -480,7 +482,26 @@ export function StepBusinessCore({
                         />
                       </div>
                       <FormControl>
-                        <Input placeholder="https://yourwebsite.com" {...field} />
+                        <Input 
+                          placeholder="https://yourwebsite.com" 
+                          {...field}
+                          value={field.value || ''}
+                          onBlur={(e) => {
+                            field.onBlur();
+                            // Trigger industry analysis if website URL is entered and industry is empty
+                            const websiteValue = e.target.value;
+                            const currentIndustry = form.getValues('industryType');
+                            if (websiteValue && websiteValue.startsWith('http') && !currentIndustry) {
+                              log.info('Website URL entered, triggering industry analysis', { website: websiteValue });
+                              // Trigger AI analysis after a short delay to detect industry from website
+                              setTimeout(() => {
+                                if (onAiAnalyze && typeof onAiAnalyze === 'function') {
+                                  onAiAnalyze();
+                                }
+                              }, 1500);
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -547,6 +568,7 @@ export function StepBusinessCore({
                         placeholder="Briefly describe what your business does, your services, and what makes you unique..."
                         className="min-h-[100px]"
                         {...field} 
+                        value={field.value || ''}
                       />
                     </FormControl>
                     <FormMessage />
@@ -567,7 +589,7 @@ export function StepBusinessCore({
                       />
                     </div>
                     <FormControl>
-                      <Input placeholder="e.g., 5 years, Since 2019, 18 months" {...field} />
+                      <Input placeholder="e.g., 5 years, Since 2019, 18 months" {...field} value={field.value || ''} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

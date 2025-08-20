@@ -1,7 +1,7 @@
 // Step management service for 6-step shared analysis workflow
 import { eq, and } from 'drizzle-orm';
 import { db } from '../db';
-import { sharedAnalysisWorkflowSubmissions, analysisShareLinks } from '../../shared/schema';
+import { sharedAnalysisWorkflowSubmissions, analysisShareLinks, meetings, transcripts } from '../../shared/schema';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { GHLContactPrefillingService } from './ghlContactPrefillingService';
@@ -132,6 +132,11 @@ export class WorkflowStepManager {
         if (contactData.email) submissionValues.email = contactData.email;
         if (contactData.mobile) submissionValues.mobile = contactData.mobile;
         
+        // Pre-fill business information if available from GHL
+        if (contactData.website) submissionValues.website = contactData.website;
+        if (contactData.industryType) submissionValues.industryType = contactData.industryType;
+        if (contactData.businessDescription) submissionValues.businessDescription = contactData.businessDescription;
+        
         // Add metadata for pre-filled fields
         submissionValues.aiConfidenceScores = {
           prefilledFrom: contactData.source,
@@ -159,6 +164,9 @@ export class WorkflowStepManager {
         sessionId,
         submissionId: newSubmission[0].id 
       });
+
+      // Trigger background pre-analysis for business fields (industry detection)
+      this.triggerBackgroundBusinessAnalysis(shareToken, meetingId, contactData);
 
       return this.buildWorkflowState(newSubmission[0]);
 
@@ -528,6 +536,169 @@ export class WorkflowStepManager {
       .limit(1);
 
     return submissions.length > 0 ? submissions[0] : null;
+  }
+
+  // Background pre-analysis for business fields
+  private static async triggerBackgroundBusinessAnalysis(
+    shareToken: string,
+    meetingId: number,
+    contactData: any
+  ): Promise<void> {
+    // Run in background without blocking workflow initialization
+    setTimeout(async () => {
+      try {
+        SharedAnalysisLogger.info('Starting background business pre-analysis', { shareToken, meetingId });
+        
+        // Import services dynamically to avoid circular dependencies
+        const { detectIndustryFromTranscript, quickIndustryDetection } = await import('./smartIndustryDetector');
+        const { IndustryMatchingService } = await import('./industryMatchingService');
+        const { BusinessFieldsAnalysisService } = await import('./businessFieldsAnalysisService');
+        
+        // Get meeting data for context
+        const meeting = await db
+          .select()
+          .from(meetings)
+          .where(eq(meetings.id, meetingId))
+          .limit(1);
+          
+        if (!meeting[0]) {
+          SharedAnalysisLogger.warn('Meeting not found for pre-analysis', { meetingId });
+          return;
+        }
+        
+        // Get transcript if available
+        const transcript = await db
+          .select()
+          .from(transcripts)
+          .where(eq(transcripts.meetingId, meetingId))
+          .limit(1);
+        
+        let industryType = '';
+        let businessDescription = '';
+        let analysisMetadata: any = {
+          preAnalyzed: true,
+          preAnalysisTimestamp: new Date().toISOString(),
+          sources: []
+        };
+        
+        // 1. Try to detect industry from website if available
+        const website = contactData?.website || contactData?.contactData?.website;
+        if (website && typeof website === 'string' && website.length > 5) {
+          try {
+            // Extract content from website and use industry matching
+            const websiteMatch = await IndustryMatchingService.matchIndustry(
+              `Website: ${website}`,
+              `Business website for analysis`
+            );
+            if (websiteMatch && websiteMatch.match !== 'Other') {
+              industryType = websiteMatch.match;
+              analysisMetadata.websiteAnalysis = websiteMatch;
+              analysisMetadata.sources.push('website');
+              SharedAnalysisLogger.info('Industry detected from website', { 
+                shareToken, 
+                industry: industryType,
+                confidence: websiteMatch.confidence 
+              });
+            }
+          } catch (error) {
+            SharedAnalysisLogger.warn('Website analysis failed', { error, website });
+          }
+        }
+        
+        // 2. If no industry from website, try transcript analysis
+        if (!industryType && transcript[0]) {
+          try {
+            // Extract transcript text properly
+            let transcriptText = '';
+            if (typeof transcript[0].rawText === 'string') {
+              transcriptText = transcript[0].rawText;
+            } else if (typeof transcript[0].content === 'string') {
+              transcriptText = transcript[0].content;
+            } else if (Array.isArray(transcript[0].content)) {
+              // Handle structured transcript format
+              transcriptText = transcript[0].content
+                .map((item: any) => item.text || '')
+                .join(' ');
+            }
+            
+            const transcriptAnalysis = await detectIndustryFromTranscript(
+              transcriptText,
+              contactData?.fullName,
+              meeting[0].title
+            );
+            
+            if (transcriptAnalysis && transcriptAnalysis.suggested !== 'Other') {
+              industryType = transcriptAnalysis.suggested;
+              analysisMetadata.transcriptAnalysis = transcriptAnalysis;
+              analysisMetadata.sources.push('transcript');
+              SharedAnalysisLogger.info('Industry detected from transcript', { 
+                shareToken, 
+                industry: industryType,
+                confidence: transcriptAnalysis.confidence 
+              });
+            }
+          } catch (error) {
+            SharedAnalysisLogger.warn('Transcript analysis failed', { error });
+          }
+        }
+        
+        // 3. Try to extract business description from transcript
+        if (transcript[0]) {
+          try {
+            const businessAnalysis = await BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
+            
+            if (businessAnalysis?.businessDescription) {
+              businessDescription = businessAnalysis.businessDescription;
+              analysisMetadata.businessAnalysis = businessAnalysis;
+              if (!analysisMetadata.sources.includes('transcript')) {
+                analysisMetadata.sources.push('transcript');
+              }
+            }
+          } catch (error) {
+            SharedAnalysisLogger.warn('Business fields analysis failed', { error });
+          }
+        }
+        
+        // 4. Update submission with pre-analyzed data if we found anything
+        if (industryType || businessDescription) {
+          // Get current submission to merge aiConfidenceScores
+          const currentSubmission = await db
+            .select()
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+            .limit(1);
+          
+          const existingScores = currentSubmission[0]?.aiConfidenceScores || {};
+          const mergedScores = { ...existingScores, ...analysisMetadata };
+          
+          const updates: any = {
+            aiConfidenceScores: mergedScores
+          };
+          
+          if (industryType) {
+            updates.industryType = industryType;
+          }
+          if (businessDescription) {
+            updates.businessDescription = businessDescription;
+          }
+          
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set(updates)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+            
+          SharedAnalysisLogger.info('Pre-analysis results saved', {
+            shareToken,
+            industryType: !!industryType,
+            businessDescription: !!businessDescription,
+            sources: analysisMetadata.sources
+          });
+        }
+        
+      } catch (error) {
+        SharedAnalysisLogger.error('Background business pre-analysis failed', error, { shareToken });
+      }
+    }, 2000); // Start after 2 seconds to not block initialization
   }
 
   private static buildWorkflowState(submission: any): WorkflowState {
