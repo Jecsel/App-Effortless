@@ -27,12 +27,12 @@ export const personalProfileSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   email: z.string().email("Valid email is required"),
   mobile: z.string().min(10, "Valid mobile number is required"),
-  birthday: z.string().optional(),
-  passions: z.string().optional(),
-  personality: z.string().optional(),
+  birthday: z.string().nullable().optional(),
+  passions: z.string().nullable().optional(),
+  personality: z.string().nullable().optional(),
   techComfortLevel: z.enum(['beginner', 'intermediate', 'advanced', 'expert']).optional(),
-  freeTimeActivities: z.string().optional(),
-  currentReading: z.string().optional(),
+  freeTimeActivities: z.string().nullable().optional(),
+  currentReading: z.string().nullable().optional(),
 });
 
 export type PersonalProfile = z.infer<typeof personalProfileSchema>;
@@ -41,11 +41,11 @@ export type PersonalProfile = z.infer<typeof personalProfileSchema>;
 export const businessCoreSchema = z.object({
   website: z.union([z.string().url(), z.literal("")]).optional(),
   socialPages: z.array(z.string()).optional(),
-  industryType: z.string().optional(),
-  businessDescription: z.string().optional(),
+  industryType: z.string().nullable().optional(),
+  businessDescription: z.string().nullable().optional(),
   primaryClientTypes: z.array(z.string()).optional(),
   coreCompanyValues: z.array(z.string()).optional(),
-  businessRunningLength: z.string().optional(),
+  businessRunningLength: z.string().nullable().optional(),
   currentSoftwareTools: z.array(z.string()).optional(),
 });
 
@@ -83,28 +83,28 @@ export const operationalInsightsSchema = z.object({
     urgency: z.enum(['immediate', 'near-term', 'long-term']).optional(),
     category: z.enum(['operational', 'technology', 'customer', 'growth', 'financial']).optional(),
     source: z.enum(['transcript', 'sales-analysis', 'inferred']).optional(),
-    specificExample: z.string().optional(),
+    specificExample: z.string().nullable().optional(),
     businessImpact: z.object({
-      growth: z.string().optional(),
-      profitability: z.string().optional(),
-      personalLife: z.string().optional(),
+      growth: z.string().nullable().optional(),
+      profitability: z.string().nullable().optional(),
+      personalLife: z.string().nullable().optional(),
     }).optional(),
-    previousAttempts: z.string().optional(),
+    previousAttempts: z.string().nullable().optional(),
   })).optional(),
   top3PainPoints: z.array(z.string()).optional(),
   busyImpact: z.object({
     quoteResponseTimes: z.object({
-      current: z.string().optional(),
-      desired: z.string().optional(),
+      current: z.string().nullable().optional(),
+      desired: z.string().nullable().optional(),
       impactLevel: z.enum(['high', 'medium', 'low']).optional(),
     }).optional(),
     jobUpdateFrequency: z.object({
-      current: z.string().optional(),
-      desired: z.string().optional(),
-      communicationMethod: z.string().optional(),
+      current: z.string().nullable().optional(),
+      desired: z.string().nullable().optional(),
+      communicationMethod: z.string().nullable().optional(),
     }).optional(),
     customerCommunication: z.object({
-      current: z.string().optional(),
+      current: z.string().nullable().optional(),
       challenges: z.array(z.string()).optional(),
       preferredMethods: z.array(z.string()).optional(),
     }).optional(),
@@ -119,8 +119,8 @@ export const operationalInsightsSchema = z.object({
     totalEmployees: z.number().optional(),
     roles: z.array(z.string()).optional(),
     contractors: z.number().optional(),
-    others: z.string().optional(), // New field for additional context
-    organizationChart: z.string().optional(),
+    others: z.string().nullable().optional(), // New field for additional context
+    organizationChart: z.string().nullable().optional(),
     remoteWorkArrangement: z.enum(['remote', 'hybrid', 'onsite', 'flexible']).optional(),
   }).optional(),
   goals12Months: z.object({
@@ -175,8 +175,8 @@ export const keyTasksSchema = z.object({
     // Legacy support - will be removed in future versions
     priority: z.enum(['high', 'medium', 'low']).optional(),
   })).optional(),
-  talentWorkHours: z.string().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
-  talentWorkTimezone: z.string().optional(), // e.g., "America/New_York"
+  talentWorkHours: z.string().nullable().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
+  talentWorkTimezone: z.string().nullable().optional(), // e.g., "America/New_York"
 });
 
 export type KeyTasks = z.infer<typeof keyTasksSchema>;
@@ -254,7 +254,7 @@ export const sharedAnalysisWorkflowSchema = z.object({
   metadata: z.object({
     startedAt: z.string(),
     lastModifiedAt: z.string(),
-    completedAt: z.string().optional(),
+    completedAt: z.string().nullable().optional(),
     aiConfidenceScores: z.record(z.number()).optional(),
     userEditCounts: z.record(z.number()).optional(),
     totalCompletionTime: z.number().optional(), // milliseconds
