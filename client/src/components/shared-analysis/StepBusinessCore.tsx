@@ -1066,7 +1066,13 @@ export function StepBusinessCore({
                       <FormControl>
                         <SmartIndustryMultiSelector
                           value={field.value || []}
-                          onChange={field.onChange}
+                          onChange={(newValue) => {
+                            log.info('Industry selection changed', { 
+                              oldValue: field.value, 
+                              newValue 
+                            });
+                            field.onChange(newValue);
+                          }}
                           meetingId={meetingId}
                           placeholder="Select industries..."
                         />
