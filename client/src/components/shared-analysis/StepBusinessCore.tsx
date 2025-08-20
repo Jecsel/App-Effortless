@@ -17,6 +17,8 @@ import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../
 import { apiRequest } from '@/lib/queryClient';
 import { SharedAnalysisLogger as log } from '@/utils/logger';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import * as Sentry from '@sentry/react';
 
 interface StepBusinessCoreProps {
   shareToken: string;
@@ -48,6 +50,12 @@ export function StepBusinessCore({
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
   const queryClient = useQueryClient();
+  
+  // AI Analysis Progress Modal state
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
@@ -355,16 +363,74 @@ export function StepBusinessCore({
         // ENABLED - Auto-triggering Business Overview AI analysis with smart timing
         log.info('Auto-triggering Business Overview AI analysis (smart delay for rate limit protection)');
         setHasAutoTriggered(true);
+        
+        // Log to Sentry that auto-trigger is happening
+        Sentry.captureMessage('[APP.EVA] Business Overview - Auto-trigger initiated', {
+          level: 'info',
+          tags: {
+            component: 'StepBusinessCore',
+            action: 'auto_trigger_initiated',
+            preAnalyzed: aiAnalysisMetadata?.preAnalyzed ? 'true' : 'false'
+          },
+          extra: {
+            meetingId,
+            timestamp: new Date().toISOString(),
+            isEmpty: true
+          }
+        });
+        
         // Smart delay: shorter if pre-analysis already ran, longer otherwise
         const delay = aiAnalysisMetadata?.preAnalyzed ? 3000 : 6000;
         setTimeout(() => {
           try {
             log.info('Executing auto-triggered Business Overview AI analysis');
+            
+            // Show progress modal
+            setIsAnalysisModalOpen(true);
+            setAnalysisStage('initializing');
+            setAnalysisProgress(0);
+            setAnalysisError(null);
+            
+            // Log modal trigger to Sentry
+            Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (auto)', {
+              level: 'info',
+              tags: {
+                component: 'StepBusinessCore',
+                action: 'modal_triggered',
+                trigger_type: 'auto'
+              }
+            });
+            
             onAiAnalyze();
           } catch (error) {
             log.warn('Business Overview auto-trigger failed', { error: String(error) });
+            setAnalysisError('Failed to start analysis. Please try again.');
+            
+            // Log error to Sentry
+            Sentry.captureException(error, {
+              tags: {
+                component: 'StepBusinessCore',
+                action: 'auto_trigger_failed'
+              }
+            });
           }
         }, delay); // Dynamic delay based on context
+      } else {
+        // Log to Sentry why auto-trigger was skipped
+        Sentry.captureMessage('[APP.EVA] Business Overview - Auto-trigger skipped (fields not empty)', {
+          level: 'info',
+          tags: {
+            component: 'StepBusinessCore',
+            action: 'auto_trigger_skipped',
+            reason: 'fields_not_empty'
+          },
+          extra: {
+            hasWebsite: !!form.getValues('website'),
+            hasIndustryType: !!form.getValues('industryType'),
+            hasBusinessDescription: !!form.getValues('businessDescription'),
+            hasBusinessRunningLength: !!form.getValues('businessRunningLength')
+          }
+        });
       }
     }
   }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, form, aiAnalysisMetadata]);
@@ -392,10 +458,39 @@ export function StepBusinessCore({
   const handleAiAnalyze = () => {
     try {
       if (onAiAnalyze && typeof onAiAnalyze === 'function') {
+        // Show progress modal
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+        
+        // Log manual trigger to Sentry
+        Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (manual)', {
+          level: 'info',
+          tags: {
+            component: 'StepBusinessCore',
+            action: 'modal_triggered',
+            trigger_type: 'manual'
+          },
+          extra: {
+            meetingId,
+            timestamp: new Date().toISOString()
+          }
+        });
+        
         onAiAnalyze();
       }
     } catch (error) {
       log.warn('AI analyze trigger error', { error: String(error) });
+      setAnalysisError('Failed to start analysis. Please try again.');
+      
+      // Log error to Sentry
+      Sentry.captureException(error, {
+        tags: {
+          component: 'StepBusinessCore',
+          action: 'manual_trigger_failed'
+        }
+      });
     }
   };
 
@@ -422,9 +517,75 @@ export function StepBusinessCore({
   };
 
   const isFormValid = form.watch('industryType');
+  
+  // Track AI analysis completion
+  useEffect(() => {
+    if (isLoading === false && isAnalysisModalOpen) {
+      // Analysis completed
+      setAnalysisStage('complete');
+      setAnalysisProgress(100);
+      
+      // Close modal after a short delay
+      setTimeout(() => {
+        setIsAnalysisModalOpen(false);
+        
+        // Log successful completion to Sentry
+        Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
+          level: 'info',
+          tags: {
+            component: 'StepBusinessCore',
+            action: 'analysis_completed'
+          },
+          extra: {
+            fieldsPopulated: {
+              website: !!form.getValues('website'),
+              industryType: !!form.getValues('industryType'),
+              businessDescription: !!form.getValues('businessDescription'),
+              businessRunningLength: !!form.getValues('businessRunningLength')
+            }
+          }
+        });
+      }, 1500);
+    } else if (isLoading === true && isAnalysisModalOpen) {
+      // Update progress stages during analysis
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev < 20) {
+            setAnalysisStage('initializing');
+            return prev + 2;
+          } else if (prev < 60) {
+            setAnalysisStage('analyzing');
+            return prev + 1.5;
+          } else if (prev < 80) {
+            setAnalysisStage('extracting');
+            return prev + 1;
+          } else if (prev < 95) {
+            setAnalysisStage('finalizing');
+            return prev + 0.5;
+          }
+          return prev;
+        });
+      }, 200);
+      
+      return () => clearInterval(progressInterval);
+    }
+  }, [isLoading, isAnalysisModalOpen, form]);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <>
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisError(null);
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+        error={analysisError}
+      />
+      
+      <div className="max-w-3xl mx-auto space-y-6">
       <div className="text-center space-y-2">
         <h2 className="text-2xl font-bold text-gray-900">Business Overview</h2>
         <p className="text-gray-600">
@@ -493,9 +654,38 @@ export function StepBusinessCore({
                             const currentIndustry = form.getValues('industryType');
                             if (websiteValue && websiteValue.startsWith('http') && !currentIndustry) {
                               log.info('Website URL entered, triggering industry analysis', { website: websiteValue });
+                              
+                              // Log website trigger to Sentry
+                              Sentry.captureMessage('[APP.EVA] Business Overview - Website analysis triggered', {
+                                level: 'info',
+                                tags: {
+                                  component: 'StepBusinessCore',
+                                  action: 'website_analysis_triggered'
+                                },
+                                extra: {
+                                  hasWebsite: true,
+                                  websiteLength: websiteValue.length
+                                }
+                              });
+                              
                               // Trigger AI analysis after a short delay to detect industry from website
                               setTimeout(() => {
                                 if (onAiAnalyze && typeof onAiAnalyze === 'function') {
+                                  // Show progress modal for website analysis
+                                  setIsAnalysisModalOpen(true);
+                                  setAnalysisStage('extracting');
+                                  setAnalysisProgress(60);
+                                  setAnalysisError(null);
+                                  
+                                  Sentry.captureMessage('[APP.EVA] Business Overview - Modal triggered (website)', {
+                                    level: 'info',
+                                    tags: {
+                                      component: 'StepBusinessCore',
+                                      action: 'modal_triggered',
+                                      trigger_type: 'website'
+                                    }
+                                  });
+                                  
                                   onAiAnalyze();
                                 }
                               }, 1500);
@@ -877,5 +1067,6 @@ export function StepBusinessCore({
         </CardContent>
       </Card>
     </div>
+    </>
   );
 }
