@@ -39,7 +39,7 @@ export function TeamStructureSection({
   };
 
   const getConfidenceForField = (field: keyof TeamStructure): number => {
-    if (field === 'totalEmployees' || field === 'numberOfContractors') {
+    if (field === 'totalEmployees') {
       return aiSuggestions?.confidence || 0;
     }
     return aiSuggestions?.confidence || 0;
@@ -78,32 +78,6 @@ export function TeamStructureSection({
             value={localData.totalEmployees || ''}
             onChange={(e) => handleFieldChange('totalEmployees', parseInt(e.target.value) || 0)}
             placeholder="1"
-            className="max-w-xs"
-            disabled={isLoading}
-          />
-        </div>
-
-        {/* Number of Contractors */}
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="numberOfContractors" className="text-sm font-medium">
-              Number of Contractors
-            </Label>
-            {hasAiSuggestion('numberOfContractors') && (
-              <AIFieldIndicator 
-                hasAnalysis={true}
-                confidence={getConfidenceForField('numberOfContractors')}
-                evidence={aiSuggestions?.evidence || []}
-              />
-            )}
-          </div>
-          <Input
-            id="numberOfContractors"
-            type="number"
-            min="0"
-            value={localData.numberOfContractors || ''}
-            onChange={(e) => handleFieldChange('numberOfContractors', parseInt(e.target.value) || 0)}
-            placeholder="0"
             className="max-w-xs"
             disabled={isLoading}
           />

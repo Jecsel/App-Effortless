@@ -59,7 +59,6 @@ export class OperationalInsightsAnalysisService {
       if (teamStructureAnalysis) {
         combinedAnalysis.teamStructure = {
           totalEmployees: teamStructureAnalysis.teamStructure.totalEmployees,
-          contractors: teamStructureAnalysis.teamStructure.numberOfContractors,
           others: teamStructureAnalysis.teamStructure.otherTeamDetails,
           confidence: teamStructureAnalysis.teamStructure.confidence,
           evidence: teamStructureAnalysis.teamStructure.evidence

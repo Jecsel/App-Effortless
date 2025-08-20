@@ -42,7 +42,6 @@ export class TeamStructureAnalysisService {
       
       console.log(`✅ Team structure analysis completed:`, {
         totalEmployees: analysis.teamStructure.totalEmployees,
-        contractors: analysis.teamStructure.numberOfContractors,
         quoteResponse: analysis.busyImpact.quoteResponseTime,
         communicationQuality: analysis.busyImpact.customerCommunicationQuality
       });
@@ -66,8 +65,7 @@ Extract the following information with supporting evidence from the transcript:
 
 1. **TEAM STRUCTURE:**
    - Total employees (including the business owner)
-   - Number of contractors/freelancers
-   - Other team details (roles, specializations, remote arrangements, etc.)
+   - Other team details (roles, specializations, remote arrangements, contractors, etc.)
 
 2. **BUSY IMPACT ANALYSIS:**
    - Quote response times (how quickly they respond to quote requests)
@@ -88,7 +86,6 @@ Extract the following information with supporting evidence from the transcript:
 {
   "teamStructure": {
     "totalEmployees": number or null,
-    "numberOfContractors": number or null,
     "otherTeamDetails": "string description or null",
     "evidence": ["quote 1", "quote 2"],
     "confidence": 0.0-1.0
@@ -119,7 +116,6 @@ Analyze the transcript now and provide the JSON response:`;
       return {
         teamStructure: {
           totalEmployees: analysis.teamStructure?.totalEmployees || undefined,
-          numberOfContractors: analysis.teamStructure?.numberOfContractors || undefined,
           otherTeamDetails: analysis.teamStructure?.otherTeamDetails || undefined,
           evidence: Array.isArray(analysis.teamStructure?.evidence) ? analysis.teamStructure.evidence : [],
           confidence: analysis.teamStructure?.confidence || 0
@@ -142,7 +138,6 @@ Analyze the transcript now and provide the JSON response:`;
     return {
       teamStructure: {
         totalEmployees: undefined,
-        numberOfContractors: undefined,
         otherTeamDetails: undefined,
         evidence: [],
         confidence: 0

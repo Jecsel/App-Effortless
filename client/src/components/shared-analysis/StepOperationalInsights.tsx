@@ -119,7 +119,6 @@ export function StepOperationalInsights({
   const [teamStructure, setTeamStructure] = useState({
     totalEmployees: initialData?.teamStructure?.totalEmployees || 1,
     roles: initialData?.teamStructure?.roles || [],
-    contractors: initialData?.teamStructure?.contractors || 0,
     others: initialData?.teamStructure?.others || '',
   });
   const [busyImpact, setBusyImpact] = useState({
@@ -366,8 +365,14 @@ export function StepOperationalInsights({
       if (aiSuggestions.timeAllocation) {
         setTimeAllocation(prev => ({ ...prev, ...aiSuggestions.timeAllocation }));
       }
-      if (aiSuggestions.teamStructure) {
-        setTeamStructure(prev => ({ ...prev, ...aiSuggestions.teamStructure }));
+      if (aiSuggestions?.teamStructure) {
+        const teamData = aiSuggestions.teamStructure;
+        setTeamStructure(prev => ({ 
+          ...prev, 
+          totalEmployees: teamData?.totalEmployees || prev.totalEmployees,
+          roles: teamData?.roles || prev.roles,
+          others: teamData?.others || ''
+        }));
       }
     } else if (operationalAnalysis?.hasLoadedFromDatabase) {
       console.log('🔍 Skipping AI suggestions - data already loaded from database');
@@ -457,7 +462,6 @@ export function StepOperationalInsights({
           setTeamStructure(prev => ({
             ...prev,
             totalEmployees: responseData.teamStructure.totalEmployees || prev.totalEmployees,
-            contractors: responseData.teamStructure.contractors || prev.contractors,
             others: responseData.teamStructure.others || prev.others
           }));
         }
@@ -510,7 +514,7 @@ export function StepOperationalInsights({
 
   const onSubmit = () => {
     // Combine all challenges from different sources
-    const allChallenges: Array<{ challenge: string; source: 'sales-analysis' | 'ai' | 'user' | 'inferred' }> = [];
+    const allChallenges: Array<{ challenge: string; source?: 'transcript' | 'sales-analysis' | 'inferred' }> = [];
     
     // Add sales analysis challenges that haven't been removed
     if (salesAnalysisData?.currentChallenges?.challenges) {
@@ -874,20 +878,17 @@ export function StepOperationalInsights({
         <TeamStructureSection
           data={{
             totalEmployees: teamStructure.totalEmployees,
-            numberOfContractors: teamStructure.contractors,
             otherTeamDetails: teamStructure.others
           }}
           onChange={(data) => setTeamStructure(prev => ({
             ...prev,
             totalEmployees: data.totalEmployees || 1,
-            contractors: data.numberOfContractors || 0,
             others: data.otherTeamDetails || ''
           }))}
           isLoading={isLoading}
           aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
             totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
-            numberOfContractors: (localAiSuggestions?.teamStructure?.contractors || aiSuggestions?.teamStructure?.contractors),
-            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others),
+            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others) || undefined,
             confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
             evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
           } : undefined}

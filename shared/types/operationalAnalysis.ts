@@ -4,7 +4,6 @@ import { z } from 'zod';
 // Team Structure schema and types
 export const teamStructureSchema = z.object({
   totalEmployees: z.number().min(0).optional(),
-  numberOfContractors: z.number().min(0).optional(),
   otherTeamDetails: z.string().optional(),
   confidence: z.number().min(0).max(1).optional(),
   evidence: z.array(z.string()).optional(),

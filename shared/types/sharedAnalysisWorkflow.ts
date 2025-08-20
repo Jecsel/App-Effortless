@@ -118,7 +118,6 @@ export const operationalInsightsSchema = z.object({
   teamStructure: z.object({
     totalEmployees: z.number().optional(),
     roles: z.array(z.string()).optional(),
-    contractors: z.number().optional(),
     others: z.string().nullable().optional(), // New field for additional context
     organizationChart: z.string().nullable().optional(),
     remoteWorkArrangement: z.enum(['remote', 'hybrid', 'onsite', 'flexible']).optional(),

@@ -194,7 +194,6 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   }>(),
   teamStructureData: json("team_structure_data").$type<{
     totalEmployees?: number; // Including the person themselves
-    numberOfContractors?: number; // Separate contractor count
     otherTeamDetails?: string; // Text area for roles, specializations, remote work arrangements, etc.
     confidence?: number; // AI confidence score 0-1
     evidence?: string[]; // Supporting quotes from transcript
