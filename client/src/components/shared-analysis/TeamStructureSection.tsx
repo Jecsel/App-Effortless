@@ -83,11 +83,11 @@ export function TeamStructureSection({
           />
         </div>
 
-        {/* Other Team Details */}
+        {/* Describe your team */}
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Label htmlFor="otherTeamDetails" className="text-sm font-medium">
-              Other Team Details
+              Describe your team
             </Label>
             {hasAiSuggestion('otherTeamDetails') && (
               <AIFieldIndicator 
