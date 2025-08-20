@@ -1,0 +1,68 @@
+# Error: 401: {"message":"Authentication required"}
+
+**Issue ID:** 6824384895
+**Project:** app-eva
+**Date:** 21/08/2025, 10:49:12
+## Issue Summary
+API Authentication Failure (401 Unauthorized)
+**What's wrong:** API returns **401 Unauthorized** for a **GET request** to `/api/contact-prefill/meeting/2001`. This indicates an **authentication failure**.
+**In the trace:** Another **401 error** occurred during a **PATCH request** to `/api/shared-workflow/.../step/2`, suggesting a broader authentication problem.
+**Possible cause:** The application may be **missing or sending an invalid authentication token** for API requests, possibly due to a session expiration or a configuration error.
+
+## Tags
+
+- **apiError:** True
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /share/11eeaa7283390c08e11589b93f3ff36875e5842729b150f2df7d509cb763fac4
+- **release:** APP.EVA@1.0.0
+- **replayId:** 0e37d2f9caeb4de1b227797c7f022d44
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /share/11eeaa7283390c08e11589b93f3ff36875e5842729b150f2df7d509cb763fac4
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/11eeaa7283390c08e11589b93f3ff36875e5842729b150f2df7d509cb763fac4
+- **user:** ip:202.36.152.118
+- **viewport:** 1149x1272
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** 401: {"message":"Authentication required"}
+
+#### Stacktrace
+
+```
+ throwIfResNotOk in queryClient.ts [Line 11] (In app)
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
+    const text = (await res.text()) || res.statusText;
+    const error = new Error(`${res.status}: ${text}`);  <-- SUSPECT LINE
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+ <anonymous> in queryClient.ts [Line 73] (In app)
+
+    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
+      return null;
+    }
+
+    await throwIfResNotOk(res);  <-- SUSPECT LINE
+    return await res.json();
+  };
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+```
