@@ -51,10 +51,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Keep local state in sync with query data
   useEffect(() => {
     setUser(data || null);
+    // Mark that user has had a session if authenticated
+    if (data) {
+      localStorage.setItem('hadSession', 'true');
+    }
   }, [data]);
 
   const login = (user: User) => {
     setUser(user);
+    // Mark that user has had a session (for session expiry detection)
+    localStorage.setItem('hadSession', 'true');
     // Update the query cache with the user data to avoid refetch
     queryClient.setQueryData(['/api/auth/me'], user);
   };
@@ -66,6 +72,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.error('Logout error:', error);
     } finally {
       setUser(null);
+      // Clear session tracking flag on logout
+      localStorage.removeItem('hadSession');
       // Only clear auth-related queries, not the entire cache
       queryClient.removeQueries({ queryKey: ['/api/auth/me'] });
       // Don't invalidate all queries - this might be causing issues

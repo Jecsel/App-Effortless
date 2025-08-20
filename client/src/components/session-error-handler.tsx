@@ -14,8 +14,16 @@ export function SessionErrorHandler() {
         credentials: 'include'
       });
 
-      // Clear local storage
+      // Clear local storage (except the hadSession flag during the reload)
+      const keysToKeep = ['hadSession'];
+      const itemsToKeep: Record<string, string> = {};
+      keysToKeep.forEach(key => {
+        const value = localStorage.getItem(key);
+        if (value !== null) itemsToKeep[key] = value;
+      });
       localStorage.clear();
+      // Remove the hadSession flag after clearing
+      localStorage.removeItem('hadSession');
       
       // Clear session storage
       sessionStorage.clear();
@@ -39,14 +47,23 @@ export function SessionErrorHandler() {
     }
   };
 
-  // Check for 401 errors
+  // Check for 401 errors - but only if user was previously authenticated
   useEffect(() => {
     const handleUnauthorized = (event: any) => {
       if (event.detail?.status === 401) {
-        // Show clear cache button on 401 errors
-        const button = document.getElementById('session-error-button');
-        if (button) {
-          button.style.display = 'block';
+        // Only show error if there's evidence of a previous session
+        // Check for session-related data in localStorage or if there's a session cookie
+        const hasSessionHistory = 
+          localStorage.getItem('hadSession') === 'true' ||
+          document.cookie.includes('zoom-analytics-prod') ||
+          document.cookie.includes('zoom-analytics-dev');
+        
+        if (hasSessionHistory) {
+          // Show clear cache button only for expired sessions, not initial loads
+          const button = document.getElementById('session-error-button');
+          if (button) {
+            button.style.display = 'block';
+          }
         }
       }
     };
