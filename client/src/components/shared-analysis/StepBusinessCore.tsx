@@ -203,6 +203,41 @@ export function StepBusinessCore({
             const uniqueIndustries = Array.from(new Set(mappedIndustries));
             form.setValue('industryType', uniqueIndustries);
             log.debug('Set industryType from step data', { original: rawIndustries, mapped: uniqueIndustries });
+          } else {
+            // No industryType in step data - try to detect from business description
+            log.debug('No industryType in step data, attempting to detect from business description');
+            if (stepData.businessDescription) {
+              const descLower = stepData.businessDescription.toLowerCase();
+              const detectedIndustries: string[] = [];
+              
+              // Detect industries from business description
+              if (descLower.includes('architect')) detectedIndustries.push('Building - Residential');
+              if (descLower.includes('construction') || descLower.includes('build')) {
+                if (!detectedIndustries.includes('Building - Residential')) {
+                  detectedIndustries.push('Building - Residential');
+                }
+                if (descLower.includes('commercial')) {
+                  detectedIndustries.push('Building - Commercial');
+                }
+              }
+              if (descLower.includes('plumb')) detectedIndustries.push('Plumbing');
+              if (descLower.includes('electric')) detectedIndustries.push('Electrical');
+              if (descLower.includes('roof')) detectedIndustries.push('Roofer');
+              if (descLower.includes('solar')) detectedIndustries.push('Solar');
+              if (descLower.includes('hvac') || descLower.includes('air condition')) detectedIndustries.push('HVAC');
+              if (descLower.includes('paint')) detectedIndustries.push('Painting');
+              if (descLower.includes('plaster')) detectedIndustries.push('Plastering');
+              if (descLower.includes('tile') || descLower.includes('tiling')) detectedIndustries.push('Tiling');
+              if (descLower.includes('concrete')) detectedIndustries.push('Concreting');
+              
+              if (detectedIndustries.length > 0) {
+                form.setValue('industryType', detectedIndustries);
+                log.info('Auto-detected industryType from business description', { 
+                  description: stepData.businessDescription.substring(0, 100),
+                  detected: detectedIndustries 
+                });
+              }
+            }
           }
           if (stepData.businessDescription) {
             form.setValue('businessDescription', stepData.businessDescription);
@@ -298,6 +333,40 @@ export function StepBusinessCore({
         const uniqueIndustries = Array.from(new Set(mappedIndustries));
         form.setValue('industryType', uniqueIndustries);
         log.debug('Set industryType from initialData', { original: rawIndustries, mapped: uniqueIndustries });
+      } else if (!form.getValues('industryType') || form.getValues('industryType')?.length === 0) {
+        // No industryType in initialData - try to detect from business description
+        if (initialData.businessDescription) {
+          const descLower = initialData.businessDescription.toLowerCase();
+          const detectedIndustries: string[] = [];
+          
+          // Detect industries from business description
+          if (descLower.includes('architect')) detectedIndustries.push('Building - Residential');
+          if (descLower.includes('construction') || descLower.includes('build')) {
+            if (!detectedIndustries.includes('Building - Residential')) {
+              detectedIndustries.push('Building - Residential');
+            }
+            if (descLower.includes('commercial')) {
+              detectedIndustries.push('Building - Commercial');
+            }
+          }
+          if (descLower.includes('plumb')) detectedIndustries.push('Plumbing');
+          if (descLower.includes('electric')) detectedIndustries.push('Electrical');
+          if (descLower.includes('roof')) detectedIndustries.push('Roofer');
+          if (descLower.includes('solar')) detectedIndustries.push('Solar');
+          if (descLower.includes('hvac') || descLower.includes('air condition')) detectedIndustries.push('HVAC');
+          if (descLower.includes('paint')) detectedIndustries.push('Painting');
+          if (descLower.includes('plaster')) detectedIndustries.push('Plastering');
+          if (descLower.includes('tile') || descLower.includes('tiling')) detectedIndustries.push('Tiling');
+          if (descLower.includes('concrete')) detectedIndustries.push('Concreting');
+          
+          if (detectedIndustries.length > 0) {
+            form.setValue('industryType', detectedIndustries);
+            log.info('Auto-detected industryType from initialData business description', { 
+              description: initialData.businessDescription.substring(0, 100),
+              detected: detectedIndustries 
+            });
+          }
+        }
       }
       if (initialData.businessDescription) {
         form.setValue('businessDescription', initialData.businessDescription);
