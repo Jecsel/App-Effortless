@@ -189,10 +189,10 @@ export function StepOperationalInsights({
   useEffect(() => {
     const loadSavedChallenges = async () => {
       try {
-        const response = await fetch(`/api/shared-workflow/${shareToken}/step/3/data`);
-        if (response.ok) {
-          const stepData = await response.json();
-          const savedChallenges = stepData.currentChallenges || [];
+        const stepData = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
+          method: 'GET'
+        });
+        const savedChallenges = stepData.stepData?.currentChallenges || [];
           
           console.log('🔍 Loading saved challenges from database:', savedChallenges);
           console.log('🔍 Initial data from parent:', initialData?.currentChallenges);
@@ -243,15 +243,12 @@ export function StepOperationalInsights({
           if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
             console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
             setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
-          } else if (stepData.removedChallenges && Array.isArray(stepData.removedChallenges)) {
-            console.log('🔍 Loading removed challenges from database (direct path):', stepData.removedChallenges);
-            setRemovedChallenges(new Set(stepData.removedChallenges));
           }
           
           // Load AI metadata for field indicators
-          if (stepData.metadata) {
-            console.log('🔍 Loading AI metadata:', stepData.metadata);
-            setAiMetadata(stepData.metadata);
+          if (stepData.aiMetadata) {
+            console.log('🔍 Loading AI metadata:', stepData.aiMetadata);
+            setAiMetadata(stepData.aiMetadata);
           }
           
           // Also load saved goals - critical functionality for transcript-based goals
@@ -282,19 +279,18 @@ export function StepOperationalInsights({
             console.log('❌ No saved goals found - will fetch AI suggestions');
             setOperationalAnalysis({ hasLoadedFromDatabase: false });
           }
-        }
-        
-        // Track field analysis for Sentry
-        const trackingData = {
-          currentChallenges: currentChallenges,
-          goals12Months: goals12Months,
-          teamStructure: teamStructure,
-          busyImpact: busyImpact
-        };
-        trackStepLoad(3, shareToken, trackingData, {}, {
-          meetingId,
-          hasTranscript: !!salesAnalysisData
-        });
+          
+          // Track field analysis for Sentry
+          const trackingData = {
+            currentChallenges: currentChallenges,
+            goals12Months: goals12Months,
+            teamStructure: teamStructure,
+            busyImpact: busyImpact
+          };
+          trackStepLoad(3, shareToken, trackingData, {}, {
+            meetingId,
+            hasTranscript: !!salesAnalysisData
+          });
       } catch (error) {
         console.log('Could not load saved challenges:', error);
         
@@ -528,24 +524,19 @@ export function StepOperationalInsights({
 
   const fetchOperationalInsights = async () => {
     try {
-      if (!meetingId) {
-        console.log('🔍 No meeting ID - skipping operational insights fetch');
+      if (!shareToken) {
+        console.log('🔍 No share token - skipping operational insights fetch');
         return;
       }
 
       console.log('🔍 Fetching real operational insights from AI analysis');
-      const response = await fetch(`/api/shared-analysis-workflow/${meetingId}/step/3/ai-suggestions`);
-      
-      if (!response.ok) {
-        console.error('Failed to fetch operational insights:', response.status);
-        return;
-      }
-
-      const analysisData = await response.json();
+      const analysisData = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
+        method: 'GET'
+      });
       console.log('🔍 Received operational insights:', analysisData);
 
-      if (analysisData.success && analysisData.data) {
-        const responseData = analysisData.data;
+      if (analysisData.stepData) {
+        const responseData = analysisData.stepData;
         
         // Set AI suggestions state for team structure and busy impact
         setLocalAiSuggestions({
@@ -556,7 +547,7 @@ export function StepOperationalInsights({
         });
 
         // Set AI metadata for confidence indicators
-        setAiMetadata(analysisData.metadata || {});
+        setAiMetadata(analysisData.aiMetadata || {});
         
         // Handle goals data if available
         if (responseData.goals12Months) {
