@@ -556,27 +556,46 @@ export function StepBusinessCore({
         setAnalysisStage('complete');
         setAnalysisProgress(100);
         
-        // Close modal after a short delay
-        setTimeout(() => {
-          setIsAnalysisModalOpen(false);
+        // Check if critical fields are populated before closing
+        const checkFieldsAndClose = () => {
+          const formValues = form.getValues();
+          const hasAllCriticalFields = (
+            formValues.industryType?.trim() && 
+            formValues.businessDescription?.trim()
+          );
           
-          // Log successful completion to Sentry
-          Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
-            level: 'info',
-            tags: {
-              component: 'StepBusinessCore',
-              action: 'analysis_completed'
-            },
-            extra: {
-              fieldsPopulated: {
-                website: !!form.getValues('website'),
-                industryType: !!form.getValues('industryType'),
-                businessDescription: !!form.getValues('businessDescription'),
-                businessRunningLength: !!form.getValues('businessRunningLength')
+          if (hasAllCriticalFields) {
+            // All critical fields populated, close the modal
+            setIsAnalysisModalOpen(false);
+            
+            // Log successful completion to Sentry
+            Sentry.captureMessage('[APP.EVA] Business Overview - Analysis completed successfully', {
+              level: 'info',
+              tags: {
+                component: 'StepBusinessCore',
+                action: 'analysis_completed'
+              },
+              extra: {
+                fieldsPopulated: {
+                  website: !!formValues.website,
+                  industryType: !!formValues.industryType,
+                  businessDescription: !!formValues.businessDescription,
+                  businessRunningLength: !!formValues.businessRunningLength,
+                  primaryClientTypes: formValues.primaryClientTypes?.length || 0,
+                  coreCompanyValues: formValues.coreCompanyValues?.length || 0,
+                  currentSoftwareTools: formValues.currentSoftwareTools?.length || 0
+                }
               }
-            }
-          });
-        }, 2500); // Give more time to see the completion
+            });
+          } else {
+            // Fields not yet populated, wait and check again
+            console.log('Waiting for fields to populate before closing modal...');
+            setTimeout(checkFieldsAndClose, 1000);
+          }
+        };
+        
+        // Start checking after initial delay
+        setTimeout(checkFieldsAndClose, 2500); // Give initial time to see completion
       }
     } else if (isLoading === true && isAnalysisModalOpen) {
       // Update progress stages during analysis

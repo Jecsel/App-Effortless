@@ -145,8 +145,12 @@ export function StepPersonalProfile({
     },
   });
 
-  // Fetch step data and metadata on mount (returns immediately)
+  // Fetch step data and metadata on mount (with retry for GHL data)
   useEffect(() => {
+    let retryCount = 0;
+    const maxRetries = 3;
+    const retryDelay = 2000; // 2 seconds
+    
     const fetchStepData = async () => {
       setIsInitialLoading(true);
       try {
@@ -154,13 +158,16 @@ export function StepPersonalProfile({
           method: 'GET'
         });
         
-        console.log('📋 Step 1 data response (instant):', response);
+        console.log('📋 Step 1 data response:', response);
         
         if (response.stepData) {
           // Update form with ALL step data including contact information
           const stepData = response.stepData;
           let hasData = false;
           const fieldsSet = new Set<keyof PersonalProfile>();
+          
+          // Check if contact fields are missing
+          const missingContactFields = !stepData.fullName && !stepData.email && !stepData.mobile;
           
           // Set contact information explicitly
           if (stepData.fullName) {
@@ -217,6 +224,14 @@ export function StepPersonalProfile({
           
           setHasPrefilledData(hasData);
           setPrefilledFields(fieldsSet);
+          
+          // If contact fields are missing and we haven't exceeded retries, try again
+          if (missingContactFields && retryCount < maxRetries) {
+            retryCount++;
+            console.log(`🔄 Retrying to fetch GHL contact data (attempt ${retryCount}/${maxRetries})...`);
+            setTimeout(fetchStepData, retryDelay);
+            return; // Don't set isInitialLoading to false yet
+          }
         }
         
         if (response.metadata) {

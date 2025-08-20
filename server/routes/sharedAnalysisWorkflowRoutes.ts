@@ -1091,8 +1091,59 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
-      // GHL contact data is now handled during workflow initialization
-      // Just return the current data and handle AI analysis
+      // Check if we need to fetch GHL contact data
+      const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
+      
+      if (needsGHLData) {
+        // Get the meeting ID from the share link to fetch GHL data
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
+        
+        if (shareLink.length > 0) {
+          const meetingId = shareLink[0].meetingId;
+          SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
+          
+          const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+          
+          if (contactData.source !== 'none') {
+            // Update the submission with GHL data if fields are missing
+            const updates: any = {};
+            
+            if (!data.fullName?.trim() && contactData.fullName) {
+              updates.fullName = contactData.fullName;
+              data.fullName = contactData.fullName;
+            }
+            if (!data.email?.trim() && contactData.email) {
+              updates.email = contactData.email;
+              data.email = contactData.email;
+            }
+            if (!data.mobile?.trim() && contactData.mobile) {
+              updates.mobile = contactData.mobile;
+              data.mobile = contactData.mobile;
+            }
+            
+            if (Object.keys(updates).length > 0) {
+              // Update the database with GHL data
+              await db
+                .update(sharedAnalysisWorkflowSubmissions)
+                .set({
+                  ...updates,
+                  lastModifiedAt: new Date()
+                })
+                .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+              
+              SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
+                token,
+                fieldsUpdated: Object.keys(updates),
+                source: contactData.source
+              });
+            }
+          }
+        }
+      }
       
       stepData = {
         fullName: data.fullName,
