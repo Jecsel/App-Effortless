@@ -1,0 +1,68 @@
+# Error: 401: {"message":"Authentication required"}
+
+**Issue ID:** 6819290206
+**Project:** app-eva
+**Date:** 20/08/2025, 17:13:00
+## Issue Summary
+404 Sales Analysis Not Found After Header Size Error
+**What's wrong:** A **404 error** occurred when trying to fetch `/api/sales-analysis/meetings/2001/sales-analysis`. The error message indicates **'Sales analysis not found'**.
+**In the trace:** A **431 error** (Request Header Fields Too Large) occurred previously in the session, potentially impacting subsequent requests.
+**Possible cause:** The **404 error** might be a consequence of the preceding **431 error**, where the server failed to process the request headers correctly, leading to a missing sales analysis resource.
+
+## Tags
+
+- **apiError:** True
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /share/a8657a083bc55edc30d99a129f300968d3678e232ce17a7da3c5abe9cc5ffe0f
+- **release:** APP.EVA@1.0.0
+- **replayId:** 56503d9811484502a4447d36ad0a75da
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /share/a8657a083bc55edc30d99a129f300968d3678e232ce17a7da3c5abe9cc5ffe0f
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/a8657a083bc55edc30d99a129f300968d3678e232ce17a7da3c5abe9cc5ffe0f
+- **user:** ip:202.36.152.118
+- **viewport:** 416x730
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** 401: {"message":"Authentication required"}
+
+#### Stacktrace
+
+```
+ throwIfResNotOk in queryClient.ts [Line 11] (In app)
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
+    const text = (await res.text()) || res.statusText;
+    const error = new Error(`${res.status}: ${text}`);  <-- SUSPECT LINE
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+ <anonymous> in queryClient.ts [Line 73] (In app)
+
+    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
+      return null;
+    }
+
+    await throwIfResNotOk(res);  <-- SUSPECT LINE
+    return await res.json();
+  };
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+```

@@ -19,6 +19,8 @@ import { TeamStructureSection } from './TeamStructureSection';
 import { BusyImpactSection } from './BusyImpactSection';
 import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import * as Sentry from '@sentry/react';
 
 interface StepOperationalInsightsProps {
   shareToken: string;
@@ -43,6 +45,12 @@ export function StepOperationalInsights({
   isLoading = false,
   aiSuggestions
 }: StepOperationalInsightsProps) {
+  // Modal state management
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
   // Fetch sales analysis data if meetingId is available
   const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery<any>({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
@@ -398,6 +406,124 @@ export function StepOperationalInsights({
       console.log('🔍 Skipping operational insights fetch - database data loaded or saved goals exist');
     }
   }, [meetingId, goals12Months, operationalAnalysis]);
+  
+  // Auto-trigger AI analysis when required fields are empty
+  useEffect(() => {
+    // Only auto-trigger once per session when meetingId exists and the field hasn't been analyzed
+    if (meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && onAiAnalyze) {
+      // Check if required fields are empty
+      const isEmpty = currentChallenges.length === 0 && 
+                     goals12Months.length === 0;
+      
+      if (isEmpty) {
+        console.log('🔍 Auto-triggering Operational Insights AI analysis');
+        setHasAutoTriggered(true);
+        
+        // Log to Sentry that auto-trigger is happening
+        Sentry.captureMessage('[APP.EVA] Operational Insights - Auto-trigger initiated', {
+          level: 'info',
+          tags: {
+            component: 'StepOperationalInsights',
+            action: 'auto_trigger_initiated'
+          },
+          extra: {
+            meetingId,
+            timestamp: new Date().toISOString(),
+            isEmpty: true
+          }
+        });
+        
+        // Delay to avoid rate limiting
+        setTimeout(() => {
+          try {
+            console.log('🔍 Executing auto-triggered Operational Insights AI analysis');
+            
+            // Show progress modal
+            setIsAnalysisModalOpen(true);
+            setAnalysisStage('initializing');
+            setAnalysisProgress(0);
+            setAnalysisError(null);
+            
+            // Log modal trigger to Sentry
+            Sentry.captureMessage('[APP.EVA] Operational Insights - Modal triggered (auto)', {
+              level: 'info',
+              tags: {
+                component: 'StepOperationalInsights',
+                action: 'modal_triggered',
+                trigger_type: 'auto'
+              }
+            });
+            
+            onAiAnalyze();
+          } catch (error) {
+            console.error('Operational Insights auto-trigger failed', error);
+            setAnalysisError('Failed to start analysis. Please try again.');
+            
+            // Log error to Sentry
+            Sentry.captureException(error, {
+              tags: {
+                component: 'StepOperationalInsights',
+                action: 'auto_trigger_failed'
+              }
+            });
+          }
+        }, 3000); // 3 second delay
+      } else {
+        // Log to Sentry why auto-trigger was skipped
+        Sentry.captureMessage('[APP.EVA] Operational Insights - Auto-trigger skipped (fields not empty)', {
+          level: 'info',
+          tags: {
+            component: 'StepOperationalInsights',
+            action: 'auto_trigger_skipped',
+            reason: 'fields_not_empty'
+          },
+          extra: {
+            hasChallenges: currentChallenges.length > 0,
+            hasGoals: goals12Months.length > 0
+          }
+        });
+      }
+    }
+  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, isLoadingData, currentChallenges, goals12Months]);
+  
+  // Handle progress updates based on isLoading prop
+  useEffect(() => {
+    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+      // Analysis complete
+      if (analysisProgress > 10) { // Ensure some progress was made
+        setAnalysisStage('complete');
+        setAnalysisProgress(100);
+        
+        // Close modal after a short delay
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisProgress(0);
+          setAnalysisStage('initializing');
+        }, 1500);
+      }
+    } else if (isLoading === true && isAnalysisModalOpen) {
+      // Update progress based on stage
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + Math.random() * 15;
+        });
+        
+        // Update stage based on progress
+        setAnalysisStage(prev => {
+          if (analysisProgress > 60 && prev !== 'finalizing') return 'finalizing';
+          if (analysisProgress > 30 && prev !== 'extracting') return 'extracting';
+          if (analysisProgress > 10 && prev !== 'analyzing') return 'analyzing';
+          return prev;
+        });
+      }, 1000);
+      
+      return () => clearInterval(progressInterval);
+    }
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
 
   const fetchOperationalInsights = async () => {
     try {
@@ -508,6 +634,26 @@ export function StepOperationalInsights({
 
   const handleAiAnalyze = () => {
     if (onAiAnalyze) {
+      // Show progress modal
+      setIsAnalysisModalOpen(true);
+      setAnalysisStage('initializing');
+      setAnalysisProgress(0);
+      setAnalysisError(null);
+      
+      // Log manual trigger to Sentry
+      Sentry.captureMessage('[APP.EVA] Operational Insights - Modal triggered (manual)', {
+        level: 'info',
+        tags: {
+          component: 'StepOperationalInsights',
+          action: 'modal_triggered',
+          trigger_type: 'manual'
+        },
+        extra: {
+          meetingId,
+          timestamp: new Date().toISOString()
+        }
+      });
+      
       onAiAnalyze();
     }
   };
@@ -576,7 +722,21 @@ export function StepOperationalInsights({
   const isFormValid = salesChallenges.length > 0 || aiChallenges.length > 0 || userChallenges.length > 0;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <>
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisError(null);
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+        analysisError={analysisError}
+        stepName="Operational Insights"
+      />
+      
+      <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div className="text-center space-y-2 flex-1">
           <h2 className="text-2xl font-bold text-gray-900">Operational Insights</h2>
@@ -1040,5 +1200,6 @@ export function StepOperationalInsights({
         </Button>
       </div>
     </div>
+    </>
   );
 }
