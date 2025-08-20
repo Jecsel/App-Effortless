@@ -263,6 +263,10 @@ export function StepBusinessCore({
           }
           
           // Set array fields
+          if (stepData.socialPages) {
+            setSocialPages(stepData.socialPages);
+            log.debug('Set socialPages from step data', { socialPages: stepData.socialPages });
+          }
           if (stepData.primaryClientTypes) {
             setPrimaryClientTypes(stepData.primaryClientTypes);
             form.setValue('primaryClientTypes', stepData.primaryClientTypes);
@@ -377,6 +381,10 @@ export function StepBusinessCore({
             }
             
             // Set array fields
+            if (stepData.socialPages) {
+              setSocialPages(stepData.socialPages);
+              log.debug('Set socialPages after AI analysis', { socialPages: stepData.socialPages });
+            }
             if (stepData.primaryClientTypes) {
               setPrimaryClientTypes(stepData.primaryClientTypes);
               form.setValue('primaryClientTypes', stepData.primaryClientTypes);
@@ -388,9 +396,6 @@ export function StepBusinessCore({
             if (stepData.currentSoftwareTools) {
               setCurrentSoftwareTools(stepData.currentSoftwareTools);
               form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
-            }
-            if (stepData.socialPages) {
-              setSocialPages(stepData.socialPages);
             }
             
             // Store metadata
