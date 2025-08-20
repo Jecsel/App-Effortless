@@ -211,7 +211,7 @@ export function StepBusinessCore({
             });
             
             const uniqueIndustries = Array.from(new Set(mappedIndustries));
-            form.setValue('industryType', uniqueIndustries);
+            form.setValue('industryType', uniqueIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
             log.debug('Set industryType from step data', { original: rawIndustries, mapped: uniqueIndustries });
           } else {
             // No industryType in step data - try to detect from business description
@@ -241,7 +241,7 @@ export function StepBusinessCore({
               if (descLower.includes('concrete')) detectedIndustries.push('Concreting');
               
               if (detectedIndustries.length > 0) {
-                form.setValue('industryType', detectedIndustries);
+                form.setValue('industryType', detectedIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
                 log.info('Auto-detected industryType from business description', { 
                   description: stepData.businessDescription.substring(0, 100),
                   detected: detectedIndustries 
@@ -345,7 +345,7 @@ export function StepBusinessCore({
         });
         
         const uniqueIndustries = Array.from(new Set(mappedIndustries));
-        form.setValue('industryType', uniqueIndustries);
+        form.setValue('industryType', uniqueIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
         log.debug('Set industryType from initialData', { original: rawIndustries, mapped: uniqueIndustries });
       } else if (!form.getValues('industryType') || form.getValues('industryType')?.length === 0) {
         // No industryType in initialData - try to detect from business description
@@ -374,7 +374,7 @@ export function StepBusinessCore({
           if (descLower.includes('concrete')) detectedIndustries.push('Concreting');
           
           if (detectedIndustries.length > 0) {
-            form.setValue('industryType', detectedIndustries);
+            form.setValue('industryType', detectedIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
             log.info('Auto-detected industryType from initialData business description', { 
               description: initialData.businessDescription.substring(0, 100),
               detected: detectedIndustries 
@@ -529,7 +529,7 @@ export function StepBusinessCore({
               // Remove duplicates
               const uniqueIndustries = Array.from(new Set(mappedIndustries));
               
-              form.setValue('industryType', uniqueIndustries);
+              form.setValue('industryType', uniqueIndustries, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
               appliedCount++;
               log.debug('Set industryType from AI suggestions', { 
                 original: rawIndustries, 
