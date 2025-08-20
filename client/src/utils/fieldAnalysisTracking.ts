@@ -78,8 +78,8 @@ export function analyzeFieldStatus(
   if (!fieldDefs) return fields;
 
   // Analyze GHL fields
-  if (fieldDefs.ghl) {
-    fieldDefs.ghl.forEach(fieldName => {
+  if ('ghl' in fieldDefs && fieldDefs.ghl) {
+    fieldDefs.ghl.forEach((fieldName: string) => {
       const value = data?.[fieldName];
       const ghlValue = ghlData?.[fieldName];
       
@@ -173,34 +173,43 @@ export function calculateSeverity(analysis: StepFieldAnalysis): 'error' | 'warni
   
   if (!criticalFields) return 'info';
 
-  // Check GHL critical fields
-  if (criticalFields.ghl) {
-    const missingGHLFields = criticalFields.ghl.filter(fieldName => {
+  const hasGHLConnection = analysis.metadata?.ghlConnectionType && 
+                           analysis.metadata.ghlConnectionType !== 'none';
+  
+  // Check GHL critical fields - only flag as error if GHL connection exists
+  if ('ghl' in criticalFields && criticalFields.ghl && hasGHLConnection) {
+    const missingGHLFields = criticalFields.ghl.filter((fieldName: string) => {
       const field = analysis.fields.find(f => f.name === fieldName);
       return !field?.isPopulated;
     });
     
     if (missingGHLFields.length > 0) {
-      return 'error'; // Missing critical GHL fields is always an error
+      return 'error'; // Missing critical GHL fields when GHL is connected
     }
   }
 
-  // Check AI critical fields
-  if (criticalFields.ai) {
+  // Check AI critical fields - only flag as error if transcript exists
+  if (criticalFields.ai && analysis.hasTranscript) {
     const missingAIFields = criticalFields.ai.filter(fieldName => {
       const field = analysis.fields.find(f => f.name === fieldName);
       return !field?.isPopulated;
     });
     
-    // If more than 50% of critical AI fields are missing and we have a transcript
-    if (analysis.hasTranscript && missingAIFields.length > criticalFields.ai.length / 2) {
+    // If more than 50% of critical AI fields are missing despite having transcript
+    if (missingAIFields.length > criticalFields.ai.length / 2) {
       return 'error';
     }
     
-    // If some AI fields are missing
+    // If some AI fields are missing but we have a transcript
     if (missingAIFields.length > 0) {
       return 'warning';
     }
+  }
+  
+  // Check if any fields are populated at all
+  const populatedFields = analysis.fields.filter(f => f.isPopulated).length;
+  if (populatedFields === 0 && !hasGHLConnection && !analysis.hasTranscript) {
+    return 'info'; // No sources available, empty form is expected
   }
 
   // Check for low confidence scores
@@ -228,12 +237,15 @@ export function trackFieldAnalysis(analysis: StepFieldAnalysis) {
     ? populatedAI.reduce((sum, f) => sum + (f.confidence || 0), 0) / populatedAI.length
     : 0;
 
+  const hasGHLConnection = analysis.metadata?.ghlConnectionType && 
+                           analysis.metadata.ghlConnectionType !== 'none';
+
   // Prepare the event
   const eventData = {
     shareToken: analysis.shareToken,
     stepNumber: analysis.stepNumber,
     meetingId: analysis.meetingId,
-    hasGHLConnection: !!analysis.ghlContactId,
+    hasGHLConnection,
     ghlContactId: analysis.ghlContactId,
     hasTranscript: analysis.hasTranscript,
     severity,
@@ -286,7 +298,7 @@ export function trackFieldAnalysis(analysis: StepFieldAnalysis) {
     tags: {
       shareToken: analysis.shareToken,
       stepNumber: String(analysis.stepNumber),
-      hasGHLConnection: String(!!analysis.ghlContactId),
+      hasGHLConnection: String(hasGHLConnection),
       hasTranscript: String(analysis.hasTranscript),
       severity,
       component: 'shared_analysis_fields'
