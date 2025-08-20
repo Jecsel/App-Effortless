@@ -16,6 +16,7 @@ import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
 import { SharedAnalysisLogger as log } from '@/utils/logger';
+import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 
 interface StepBusinessCoreProps {
   shareToken: string;
@@ -174,13 +175,28 @@ export function StepBusinessCore({
             form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
           }
         }
+        
+        // Track field analysis for Sentry
+        trackStepLoad(2, shareToken, response.stepData || {}, response.metadata, {
+          meetingId: response.meetingId || meetingId,
+          ghlContactId: response.ghlContactId || contactData?.ghlContactId,
+          hasTranscript: response.hasTranscript || false,
+          ghlData: contactData?.contactData,
+          shareCreatedAt: response.shareCreatedAt
+        });
       } catch (error) {
         console.log('No existing step 2 data found:', error);
+        
+        // Track even when no data is found to catch missing fields
+        trackStepLoad(2, shareToken, {}, {}, {
+          meetingId,
+          hasTranscript: false
+        });
       }
     };
 
     fetchStepData();
-  }, [shareToken, form]);
+  }, [shareToken, form, meetingId, contactData]);
 
   // Also handle initialData when it becomes available
   useEffect(() => {

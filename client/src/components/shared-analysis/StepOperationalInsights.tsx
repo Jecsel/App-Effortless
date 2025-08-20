@@ -18,6 +18,7 @@ import { apiRequest } from '@/lib/queryClient';
 import { TeamStructureSection } from './TeamStructureSection';
 import { BusyImpactSection } from './BusyImpactSection';
 import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
+import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 
 interface StepOperationalInsightsProps {
   shareToken: string;
@@ -275,8 +276,26 @@ export function StepOperationalInsights({
             setOperationalAnalysis({ hasLoadedFromDatabase: false });
           }
         }
+        
+        // Track field analysis for Sentry
+        const trackingData = {
+          currentChallenges: currentChallenges,
+          goals12Months: goals12Months,
+          teamStructure: teamStructure,
+          busyImpact: busyImpact
+        };
+        trackStepLoad(3, shareToken, trackingData, {}, {
+          meetingId,
+          hasTranscript: !!salesAnalysisData
+        });
       } catch (error) {
         console.log('Could not load saved challenges:', error);
+        
+        // Track even when no data is found to catch missing fields
+        trackStepLoad(3, shareToken, {}, {}, {
+          meetingId,
+          hasTranscript: !!salesAnalysisData
+        });
         // On error, fallback to initialData
         if (Array.isArray(initialData?.currentChallenges)) {
           const initialChallenges = initialData.currentChallenges
@@ -513,7 +532,7 @@ export function StepOperationalInsights({
         .forEach((challenge: any) => {
           const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
           if (challengeText) {
-            allChallenges.push({ challenge: challengeText, source: 'ai' as const });
+            allChallenges.push({ challenge: challengeText, source: 'inferred' as const });
           }
         });
     }
@@ -522,7 +541,7 @@ export function StepOperationalInsights({
     currentChallenges
       .filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c))
       .forEach((challenge: string) => {
-        allChallenges.push({ challenge, source: 'user' as const });
+        allChallenges.push({ challenge, source: 'inferred' as const });
       });
     
     const completeData = {

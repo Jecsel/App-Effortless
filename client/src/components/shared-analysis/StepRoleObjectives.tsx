@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
+import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 
 // Objective with approval status
 interface ReviewableObjective {
@@ -206,8 +207,26 @@ export function StepRoleObjectives({
             
             setRetryCount(0);
             console.log('✅ Loaded objectives from API and cached:', reviewableObjectives.length);
+            
+            // Track field analysis for Sentry
+            const trackingData = {
+              coreObjectives: reviewableObjectives.map((obj: any) => obj.text),
+              teamStructure: data.stepData?.teamStructure,
+              decisionMaking: data.stepData?.decisionMaking
+            };
+            trackStepLoad(4, shareToken, trackingData, data.metadata || {}, {
+              meetingId,
+              hasTranscript: !!data.hasTranscript,
+              shareCreatedAt: data.shareCreatedAt
+            });
           } else {
             console.log('❌ No objectives found in API response');
+            
+            // Track even when no data is found to catch missing fields
+            trackStepLoad(4, shareToken, {}, {}, {
+              meetingId,
+              hasTranscript: false
+            });
             if (retryCount < 2) {
               setRetryCount(prev => prev + 1);
               setTimeout(() => debouncedFetchObjectives(Math.pow(2, retryCount) * 2000), 1000);
@@ -292,7 +311,7 @@ export function StepRoleObjectives({
       debouncedFetchObjectives();
     } else if (initialData?.coreObjectives && initialData.coreObjectives.length > 0) {
       console.log('✅ Using coreObjectives from initialData (no shareToken):', initialData.coreObjectives);
-      const reviewableObjectives = initialData.coreObjectives.map((obj, index) => {
+      const reviewableObjectives = initialData.coreObjectives.map((obj: any, index: number) => {
         // Handle both old format (string) and new format (object with text, isApproved, id)
         const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
         const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;

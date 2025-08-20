@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Skeleton } from '@/components/ui/skeleton';
+import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -221,8 +222,22 @@ export function StepPersonalProfile({
         if (response.metadata) {
           setPrefilledMetadata(response.metadata);
         }
+        
+        // Track field analysis for Sentry
+        trackStepLoad(1, shareToken, stepData || {}, response.metadata, {
+          meetingId: response.meetingId,
+          ghlContactId: response.ghlContactId,
+          hasTranscript: response.hasTranscript || false,
+          ghlData: response.ghlData,
+          shareCreatedAt: response.shareCreatedAt
+        });
       } catch (error) {
         console.log('No existing step data found:', error);
+        
+        // Track even when no data is found to catch missing fields
+        trackStepLoad(1, shareToken, {}, {}, {
+          hasTranscript: false
+        });
       } finally {
         setIsInitialLoading(false);
       }
