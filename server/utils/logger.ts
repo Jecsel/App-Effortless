@@ -1,4 +1,6 @@
-// Enhanced logging utility for shared analysis workflow
+// Enhanced logging utility for APP.EVA with Sentry integration
+import * as Sentry from '@sentry/node';
+
 export interface LogContext {
   userId?: number;
   meetingId?: number;
@@ -10,18 +12,46 @@ export interface LogContext {
 }
 
 export class SharedAnalysisLogger {
-  private static prefix = '[SharedAnalysis]';
+  private static prefix = '[APP.EVA] [SharedAnalysis]';
   
   static info(message: string, context?: LogContext) {
     const timestamp = new Date().toISOString();
     const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
     console.log(`${this.prefix} [INFO] ${message}${contextStr}`);
+    
+    // Send to Sentry
+    Sentry.captureEvent({
+      message: `[SharedAnalysis] ${message}`,
+      level: 'info' as Sentry.SeverityLevel,
+      tags: {
+        app: 'APP.EVA',
+        component: 'SharedAnalysis',
+        action: context?.action,
+        step: context?.step ? String(context.step) : undefined
+      },
+      extra: context
+    });
   }
   
   static debug(message: string, context?: LogContext) {
     const timestamp = new Date().toISOString();
     const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
     console.log(`${this.prefix} [DEBUG] ${message}${contextStr}`);
+    
+    // Only send debug to Sentry in development
+    if (process.env.NODE_ENV === 'development') {
+      Sentry.captureEvent({
+        message: `[SharedAnalysis DEBUG] ${message}`,
+        level: 'debug' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'SharedAnalysis',
+          action: context?.action,
+          step: context?.step ? String(context.step) : undefined
+        },
+        extra: context
+      });
+    }
   }
   
   static error(message: string, error?: any, context?: LogContext) {
@@ -29,12 +59,57 @@ export class SharedAnalysisLogger {
     const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
     const errorStr = error ? ` | Error: ${error instanceof Error ? error.message : JSON.stringify(error)}` : '';
     console.error(`${this.prefix} [ERROR] ${message}${contextStr}${errorStr}`);
+    
+    // Send error to Sentry
+    if (error instanceof Error) {
+      Sentry.captureException(error, {
+        tags: {
+          app: 'APP.EVA',
+          component: 'SharedAnalysis',
+          action: context?.action,
+          step: context?.step ? String(context.step) : undefined
+        },
+        extra: {
+          ...context,
+          message
+        }
+      });
+    } else {
+      Sentry.captureEvent({
+        message: `[SharedAnalysis] ${message}`,
+        level: 'error' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'SharedAnalysis',
+          action: context?.action,
+          step: context?.step ? String(context.step) : undefined,
+          errorType: error?.type || 'unknown'
+        },
+        extra: {
+          ...context,
+          error: error
+        }
+      });
+    }
   }
   
   static warn(message: string, context?: LogContext) {
     const timestamp = new Date().toISOString();
     const contextStr = context ? ` | Context: ${JSON.stringify({...context, timestamp})}` : '';
     console.warn(`${this.prefix} [WARN] ${message}${contextStr}`);
+    
+    // Send warning to Sentry
+    Sentry.captureEvent({
+      message: `[SharedAnalysis] ${message}`,
+      level: 'warning' as Sentry.SeverityLevel,
+      tags: {
+        app: 'APP.EVA',
+        component: 'SharedAnalysis',
+        action: context?.action,
+        step: context?.step ? String(context.step) : undefined
+      },
+      extra: context
+    });
   }
   
   static stepTransition(fromStep: number, toStep: number, context?: LogContext) {
@@ -54,9 +129,132 @@ export class SharedAnalysisLogger {
   }
 }
 
+// Additional loggers for different components
+export class APILogger {
+  private static prefix = '[APP.EVA] [API]';
+  
+  static logRequest(method: string, endpoint: string, statusCode: number, duration: number, context?: LogContext) {
+    const message = `${method} ${endpoint} - ${statusCode} (${duration}ms)`;
+    const timestamp = new Date().toISOString();
+    
+    const fullContext = {
+      ...context,
+      method,
+      endpoint,
+      statusCode,
+      duration,
+      timestamp
+    };
+    
+    const logMessage = `${this.prefix} ${message} | Context: ${JSON.stringify(fullContext)}`;
+    
+    if (statusCode >= 500) {
+      console.error(logMessage);
+      Sentry.captureEvent({
+        message: `[API Error] ${message}`,
+        level: 'error' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'API',
+          endpoint,
+          statusCode: String(statusCode)
+        },
+        extra: fullContext
+      });
+    } else if (statusCode >= 400) {
+      console.warn(logMessage);
+      Sentry.captureEvent({
+        message: `[API Warning] ${message}`,
+        level: 'warning' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'API',
+          endpoint,
+          statusCode: String(statusCode)
+        },
+        extra: fullContext
+      });
+    } else {
+      console.log(logMessage);
+    }
+  }
+}
+
+export class IntegrationLogger {
+  private static prefix = '[APP.EVA] [Integration]';
+  
+  static zoom(action: string, success: boolean, context?: LogContext) {
+    const message = `Zoom ${action} - ${success ? 'SUCCESS' : 'FAILED'}`;
+    const logMessage = `${this.prefix} ${message}`;
+    
+    if (!success) {
+      console.error(logMessage, context);
+      Sentry.captureEvent({
+        message: `[Zoom Integration] ${message}`,
+        level: 'error' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'Integration',
+          integration: 'Zoom',
+          action
+        },
+        extra: context
+      });
+    } else {
+      console.log(logMessage, context);
+    }
+  }
+  
+  static ghl(action: string, success: boolean, context?: LogContext) {
+    const message = `GoHighLevel ${action} - ${success ? 'SUCCESS' : 'FAILED'}`;
+    const logMessage = `${this.prefix} ${message}`;
+    
+    if (!success) {
+      console.error(logMessage, context);
+      Sentry.captureEvent({
+        message: `[GHL Integration] ${message}`,
+        level: 'error' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'Integration',
+          integration: 'GoHighLevel',
+          action
+        },
+        extra: context
+      });
+    } else {
+      console.log(logMessage, context);
+    }
+  }
+  
+  static ai(provider: 'Claude' | 'OpenAI', action: string, success: boolean, context?: LogContext) {
+    const message = `${provider} ${action} - ${success ? 'SUCCESS' : 'FAILED'}`;
+    const logMessage = `${this.prefix} ${message}`;
+    
+    if (!success) {
+      console.warn(logMessage, context);
+      Sentry.captureEvent({
+        message: `[AI Provider] ${message}`,
+        level: 'warning' as Sentry.SeverityLevel,
+        tags: {
+          app: 'APP.EVA',
+          component: 'Integration',
+          integration: 'AI',
+          aiProvider: provider,
+          action
+        },
+        extra: context
+      });
+    } else {
+      console.log(logMessage, context);
+    }
+  }
+}
+
 // Performance monitoring utility
 export class PerformanceMonitor {
   private static timers: Map<string, number> = new Map();
+  private static prefix = '[APP.EVA] [Performance]';
   
   static start(key: string): void {
     this.timers.set(key, Date.now());
@@ -80,7 +278,24 @@ export class PerformanceMonitor {
       try {
         const result = await fn();
         const duration = this.end(key);
-        SharedAnalysisLogger.debug(`Performance: ${key} completed in ${duration}ms`);
+        console.log(`${this.prefix} ${key} completed in ${duration}ms`);
+        
+        // Track slow operations in Sentry
+        if (duration > 3000) {
+          Sentry.captureEvent({
+            message: `Slow operation: ${key} took ${duration}ms`,
+            level: 'warning' as Sentry.SeverityLevel,
+            tags: {
+              app: 'APP.EVA',
+              component: 'Performance',
+              operation: key
+            },
+            extra: {
+              duration,
+              threshold: 3000
+            }
+          });
+        }
         resolve(result);
       } catch (error) {
         this.end(key);

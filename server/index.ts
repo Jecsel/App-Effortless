@@ -8,7 +8,8 @@ import * as Sentry from '@sentry/node';
 Sentry.init({
   dsn: process.env.SENTRY_DSN || "https://2ea1ced379a6a065f63d141e9e56a68d@o4509869951942656.ingest.us.sentry.io/4509869970554880",
   environment: process.env.NODE_ENV || 'development',
-  release: 'business-intelligence-platform@1.0.0',
+  release: `APP.EVA@${process.env.npm_package_version || '1.0.0'}`,
+  serverName: 'APP.EVA-Backend',
   
   // Enable default PII data collection for better debugging
   sendDefaultPii: true,
@@ -47,6 +48,17 @@ Sentry.init({
   // Set max breadcrumbs for better debugging
   maxBreadcrumbs: 100,
   
+  // Add custom tags for better organization
+  initialScope: {
+    tags: {
+      app: 'APP.EVA',
+      component: 'backend',
+      service: 'api',
+      version: process.env.npm_package_version || '1.0.0'
+    },
+    level: 'info'
+  },
+  
   // Capture console logs as breadcrumbs
   beforeBreadcrumb(breadcrumb) {
     // Filter out noisy breadcrumbs
@@ -77,9 +89,11 @@ Sentry.init({
     // Add custom tags for better error grouping
     event.tags = {
       ...event.tags,
+      app: 'APP.EVA',
       component: event.request?.url?.startsWith('/api/') ? 'api' : 'static',
-      source: 'shared-analysis-platform',
-      nodeVersion: process.version
+      source: 'APP.EVA-Backend',
+      nodeVersion: process.version,
+      endpoint: event.request?.url?.split('?')[0] // Clean endpoint without query params
     };
     
     // Add user context from session if available
@@ -94,38 +108,94 @@ Sentry.init({
       };
     }
     
-    // Enhanced error context for database errors
+    // Enhanced error context and categorization
     const errorMessage = originalException?.message || '';
     const errorCode = originalException?.code || '';
     
+    // Database errors
     if (errorMessage.includes('database') || 
         errorMessage.includes('postgres') ||
+        errorMessage.includes('drizzle') ||
         errorCode.startsWith('PG')) {
       event.tags.errorType = 'database';
+      event.tags.errorCategory = 'infrastructure';
       event.fingerprint = ['database-error', errorCode || 'unknown'];
+      event.level = 'error';
     }
-    
-    // Enhanced error context for API integration errors
-    if (errorMessage.includes('API') || 
-        event.request?.url?.includes('/api/integrations')) {
-      event.tags.errorType = 'api-integration';
+    // Zoom API errors
+    else if (errorMessage.includes('Zoom') || 
+             event.request?.url?.includes('/api/zoom')) {
+      event.tags.errorType = 'zoom-api';
+      event.tags.errorCategory = 'integration';
+      event.fingerprint = ['zoom-api', errorCode || event.request?.url || 'unknown'];
+    }
+    // GoHighLevel CRM errors
+    else if (errorMessage.includes('GHL') || 
+             errorMessage.includes('GoHighLevel') ||
+             event.request?.url?.includes('/api/ghl')) {
+      event.tags.errorType = 'ghl-api';
+      event.tags.errorCategory = 'integration';
+      event.fingerprint = ['ghl-api', errorCode || 'unknown'];
+    }
+    // AI Provider errors (Claude/OpenAI)
+    else if (errorMessage.includes('Claude') || 
+             errorMessage.includes('OpenAI') ||
+             errorMessage.includes('AI provider')) {
+      event.tags.errorType = 'ai-provider';
+      event.tags.errorCategory = 'integration';
+      event.tags.aiProvider = errorMessage.includes('Claude') ? 'claude' : 'openai';
+      event.level = 'warning'; // AI errors are often transient
+    }
+    // Authentication/Authorization errors
+    else if (errorMessage.includes('auth') || 
+             errorMessage.includes('unauthorized') ||
+             errorMessage.includes('forbidden') ||
+             errorCode === '401' || errorCode === '403') {
+      event.tags.errorType = 'authentication';
+      event.tags.errorCategory = 'security';
+      event.level = 'warning';
+    }
+    // Validation errors
+    else if (errorMessage.includes('validation') || 
+             errorMessage.includes('invalid') ||
+             errorMessage.includes('required')) {
+      event.tags.errorType = 'validation';
+      event.tags.errorCategory = 'user-input';
+      event.level = 'warning';
+    }
+    // Field analysis tracking (for shared workflow)
+    else if (event.message?.includes('Field Analysis') || 
+             event.message?.includes('Shared Analysis')) {
+      event.tags.errorType = 'field-analysis';
+      event.tags.errorCategory = 'monitoring';
+      // Keep the original severity level
+    }
+    // General API errors
+    else if (event.request?.url?.includes('/api/')) {
+      event.tags.errorType = 'api-general';
+      event.tags.errorCategory = 'api';
       event.contexts = {
         ...event.contexts,
-        integration: {
+        api_request: {
           url: event.request?.url,
           method: event.request?.method,
-          statusCode: originalException?.statusCode
+          statusCode: originalException?.statusCode,
+          responseTime: originalException?.responseTime
         }
       };
     }
     
-    console.log('🔍 Sentry event being sent:', {
-      message: event.message || event.exception?.values?.[0]?.value,
-      level: event.level,
-      environment: event.environment,
-      tags: event.tags,
-      user: event.user?.username
-    });
+    // Log to console in development for debugging
+    if (process.env.NODE_ENV === 'development') {
+      console.log('📊 [APP.EVA] Sentry Event:', {
+        message: event.message || event.exception?.values?.[0]?.value,
+        level: event.level,
+        environment: event.environment,
+        errorType: event.tags?.errorType,
+        errorCategory: event.tags?.errorCategory,
+        user: event.user?.username
+      });
+    }
     
     return event;
   }
