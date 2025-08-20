@@ -115,6 +115,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       !isAnalyzing && // Don't trigger if already analyzing
       analysisStatuses[2] === 'idle'; // Only if not already triggered
 
+    console.log('[Workflow] Step 2 auto-trigger check:', {
+      currentStep: workflowState?.currentStep,
+      step1Complete: workflowState?.progress?.[0]?.isComplete,
+      step2Complete: workflowState?.progress?.[1]?.isComplete,
+      shouldTrigger: shouldTriggerStep2Analysis
+    });
+
     if (shouldTriggerStep2Analysis) {
       // ENABLED - Progressive Step 2 analysis auto-trigger with improved timing
       setAnalysisStatuses(prev => ({ ...prev, 2: 'triggered' }));
@@ -298,6 +305,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle AI analysis
   const handleAiAnalyze = (stepNumber: number) => {
+    console.log(`[Workflow] handleAiAnalyze called with stepNumber: ${stepNumber}`);
+    
     // Reset analysis status to idle before starting new analysis
     setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'idle' }));
     
@@ -309,8 +318,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     
     // Call the specific step analysis
     setTimeout(() => {
+      console.log(`[Workflow] Triggering analyzeStep for step ${stepNumber}`);
       setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'analyzing' }));
       analyzeStep(stepNumber).then(async () => {
+        console.log(`[Workflow] Step ${stepNumber} analysis completed successfully`);
         setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'complete' }));
         
         // After AI analysis completes, fetch the updated step data

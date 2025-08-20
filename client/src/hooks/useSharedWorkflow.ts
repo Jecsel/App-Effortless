@@ -121,6 +121,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // AI analysis
   const aiAnalysisMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
+      console.log(`[useSharedWorkflow] Calling AI analysis API for step ${stepNumber}`);
+      console.log(`[useSharedWorkflow] API URL: /api/shared-workflow/${shareToken}/step/${stepNumber}/analyze`);
       return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/analyze`, {
         method: 'POST'
       });
