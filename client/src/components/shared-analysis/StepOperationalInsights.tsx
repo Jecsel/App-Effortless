@@ -706,7 +706,7 @@ export function StepOperationalInsights({
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
-        stepName="Operational Insights"
+        error={analysisError}
       />
       
       <div className="max-w-4xl mx-auto space-y-6">
