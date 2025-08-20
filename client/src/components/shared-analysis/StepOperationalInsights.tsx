@@ -321,7 +321,7 @@ export function StepOperationalInsights({
     return () => clearTimeout(timer);
   }, [shareToken, initialData]);
 
-  // Apply AI suggestions when available - but only if we haven't loaded from database
+  // Apply AI suggestions when available - force apply if user clicked AI Analyze
   useEffect(() => {
     console.log('🔍 AI suggestions effect triggered:', {
       hasAiSuggestions: !!aiSuggestions,
@@ -330,31 +330,30 @@ export function StepOperationalInsights({
       operationalAnalysis
     });
     
-    if (aiSuggestions && !operationalAnalysis?.hasLoadedFromDatabase) {
+    // Always apply AI suggestions when they're provided (user clicked AI Analyze)
+    if (aiSuggestions) {
       if (aiSuggestions.currentChallenges) {
         const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
           ? aiSuggestions.currentChallenges.map((item: any) => 
               typeof item === 'string' ? item : item.challenge || ''
             )
           : [];
-        // Create a unique set of challenges to prevent duplicates
-        setCurrentChallenges(prev => {
-          const combined = [...prev, ...challengeStrings];
-          const filteredCombined = combined.filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
-          const uniqueChallenges = Array.from(new Set(filteredCombined));
-          return uniqueChallenges;
-        });
+        // Replace existing challenges with AI suggestions when user clicks AI Analyze
+        const filteredChallenges = challengeStrings.filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
+        const uniqueChallenges = Array.from(new Set(filteredChallenges));
+        if (uniqueChallenges.length > 0) {
+          console.log('🔍 Applying AI challenge suggestions:', uniqueChallenges);
+          setCurrentChallenges(uniqueChallenges);
+        }
       }
-      if (aiSuggestions.goals12Months && goals12Months.length === 0) {
-        // Only apply AI suggestions if we don't already have saved goals and haven't loaded from database
-        console.log('🔍 Applying AI goal suggestions (no saved goals and no database load)');
+      if (aiSuggestions.goals12Months) {
+        // Apply AI goal suggestions when provided (user clicked AI Analyze)
+        console.log('🔍 Applying AI goal suggestions');
         if (Array.isArray(aiSuggestions.goals12Months)) {
           setGoals12Months(aiSuggestions.goals12Months);
         } else if (typeof aiSuggestions.goals12Months === 'object' && aiSuggestions.goals12Months.transcriptGoals) {
           setGoals12Months(aiSuggestions.goals12Months.transcriptGoals);
         }
-      } else if (aiSuggestions.goals12Months && goals12Months.length > 0) {
-        console.log('🔍 Skipping AI goal suggestions - already have goals:', goals12Months.length);
       }
       if (aiSuggestions.busyImpact) {
         const busyImpactUpdate = {
@@ -382,8 +381,6 @@ export function StepOperationalInsights({
           others: teamData?.others || ''
         }));
       }
-    } else if (operationalAnalysis?.hasLoadedFromDatabase) {
-      console.log('🔍 Skipping AI suggestions - data already loaded from database');
     }
   }, [aiSuggestions, goals12Months]);
 
@@ -619,6 +616,9 @@ export function StepOperationalInsights({
 
   const handleAiAnalyze = () => {
     if (onAiAnalyze) {
+      // Reset the database loaded flag to allow AI suggestions to be applied
+      setOperationalAnalysis((prev: any) => ({ ...prev, hasLoadedFromDatabase: false }));
+      
       // Show progress modal
       setIsAnalysisModalOpen(true);
       setAnalysisStage('initializing');
