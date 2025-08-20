@@ -168,9 +168,41 @@ export function StepBusinessCore({
             log.debug('Set website from step data', { website: stepData.website });
           }
           if (stepData.industryType) {
-            const industries = Array.isArray(stepData.industryType) ? stepData.industryType : [stepData.industryType];
-            form.setValue('industryType', industries);
-            log.debug('Set industryType from step data', { industryType: industries });
+            const rawIndustries = Array.isArray(stepData.industryType) ? stepData.industryType : [stepData.industryType];
+            
+            // Map to valid industry types
+            const validIndustryTypes = ['Building - Residential', 'Building - Commercial', 'Plumbing', 'Roofer', 'Solar', 'Electrical', 'Plastering', 'Painting', 'Tiling', 'Concreting', 'Allied Health', 'NDIS', 'HVAC', 'Other'];
+            const mappedIndustries: string[] = [];
+            
+            rawIndustries.forEach((industry: string) => {
+              const industryLower = industry.toLowerCase();
+              
+              if (validIndustryTypes.includes(industry)) {
+                mappedIndustries.push(industry);
+              } else {
+                // Map based on keywords
+                if (industryLower.includes('plumb')) mappedIndustries.push('Plumbing');
+                if (industryLower.includes('electric')) mappedIndustries.push('Electrical');
+                if (industryLower.includes('build') || industryLower.includes('construction')) {
+                  mappedIndustries.push(industryLower.includes('commercial') ? 'Building - Commercial' : 'Building - Residential');
+                }
+                if (industryLower.includes('roof')) mappedIndustries.push('Roofer');
+                if (industryLower.includes('solar')) mappedIndustries.push('Solar');
+                if (industryLower.includes('hvac') || industryLower.includes('air condition')) mappedIndustries.push('HVAC');
+                if (industryLower.includes('paint')) mappedIndustries.push('Painting');
+                if (industryLower.includes('plaster')) mappedIndustries.push('Plastering');
+                if (industryLower.includes('tile') || industryLower.includes('tiling')) mappedIndustries.push('Tiling');
+                if (industryLower.includes('concrete')) mappedIndustries.push('Concreting');
+                if (industryLower.includes('ndis')) mappedIndustries.push('NDIS');
+                if (industryLower.includes('allied health') || industryLower.includes('physiotherapy')) mappedIndustries.push('Allied Health');
+                
+                if (mappedIndustries.length === 0) mappedIndustries.push('Other');
+              }
+            });
+            
+            const uniqueIndustries = [...new Set(mappedIndustries)];
+            form.setValue('industryType', uniqueIndustries);
+            log.debug('Set industryType from step data', { original: rawIndustries, mapped: uniqueIndustries });
           }
           if (stepData.businessDescription) {
             form.setValue('businessDescription', stepData.businessDescription);
@@ -229,9 +261,43 @@ export function StepBusinessCore({
         log.debug('Set website from initialData', { website: initialData.website });
       }
       if (initialData.industryType) {
-        const industries = Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType];
-        form.setValue('industryType', industries);
-        log.debug('Set industryType from initialData', { industryType: industries });
+        const rawIndustries = Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType];
+        
+        // Map to valid industry types
+        const validIndustryTypes = ['Building - Residential', 'Building - Commercial', 'Plumbing', 'Roofer', 'Solar', 'Electrical', 'Plastering', 'Painting', 'Tiling', 'Concreting', 'Allied Health', 'NDIS', 'HVAC', 'Other'];
+        const mappedIndustries: string[] = [];
+        
+        rawIndustries.forEach((industry: string) => {
+          const industryLower = industry.toLowerCase();
+          
+          // Check if it's already a valid type
+          if (validIndustryTypes.includes(industry)) {
+            mappedIndustries.push(industry);
+          } else {
+            // Map based on keywords
+            if (industryLower.includes('plumb')) mappedIndustries.push('Plumbing');
+            if (industryLower.includes('electric')) mappedIndustries.push('Electrical');
+            if (industryLower.includes('build') || industryLower.includes('construction')) {
+              mappedIndustries.push(industryLower.includes('commercial') ? 'Building - Commercial' : 'Building - Residential');
+            }
+            if (industryLower.includes('roof')) mappedIndustries.push('Roofer');
+            if (industryLower.includes('solar')) mappedIndustries.push('Solar');
+            if (industryLower.includes('hvac') || industryLower.includes('air condition')) mappedIndustries.push('HVAC');
+            if (industryLower.includes('paint')) mappedIndustries.push('Painting');
+            if (industryLower.includes('plaster')) mappedIndustries.push('Plastering');
+            if (industryLower.includes('tile') || industryLower.includes('tiling')) mappedIndustries.push('Tiling');
+            if (industryLower.includes('concrete')) mappedIndustries.push('Concreting');
+            if (industryLower.includes('ndis')) mappedIndustries.push('NDIS');
+            if (industryLower.includes('allied health') || industryLower.includes('physiotherapy')) mappedIndustries.push('Allied Health');
+            
+            // Default to "Other" if no matches
+            if (mappedIndustries.length === 0) mappedIndustries.push('Other');
+          }
+        });
+        
+        const uniqueIndustries = [...new Set(mappedIndustries)];
+        form.setValue('industryType', uniqueIndustries);
+        log.debug('Set industryType from initialData', { original: rawIndustries, mapped: uniqueIndustries });
       }
       if (initialData.businessDescription) {
         form.setValue('businessDescription', initialData.businessDescription);
@@ -309,11 +375,79 @@ export function StepBusinessCore({
         Object.entries(aiSuggestions).forEach(([key, value]) => {
           if (value !== null && value !== undefined) {
             if (key === 'industryType') {
-              // Handle industryType which needs to be an array
-              const industries = Array.isArray(value) ? value : [value];
-              form.setValue('industryType', industries);
+              // Handle industryType which needs to be an array and map to valid options
+              const rawIndustries = Array.isArray(value) ? value : [value];
+              
+              // Map AI-generated descriptions to valid industry types
+              const validIndustryTypes = ['Building - Residential', 'Building - Commercial', 'Plumbing', 'Roofer', 'Solar', 'Electrical', 'Plastering', 'Painting', 'Tiling', 'Concreting', 'Allied Health', 'NDIS', 'HVAC', 'Other'];
+              const mappedIndustries: string[] = [];
+              
+              rawIndustries.forEach((industry: string) => {
+                const industryLower = industry.toLowerCase();
+                
+                // Check if it's already a valid type
+                if (validIndustryTypes.includes(industry)) {
+                  mappedIndustries.push(industry);
+                } 
+                // Map based on keywords in the description
+                else {
+                  if (industryLower.includes('plumb')) {
+                    mappedIndustries.push('Plumbing');
+                  }
+                  if (industryLower.includes('electric')) {
+                    mappedIndustries.push('Electrical');
+                  }
+                  if (industryLower.includes('build') || industryLower.includes('construction')) {
+                    if (industryLower.includes('commercial')) {
+                      mappedIndustries.push('Building - Commercial');
+                    } else {
+                      mappedIndustries.push('Building - Residential');
+                    }
+                  }
+                  if (industryLower.includes('roof')) {
+                    mappedIndustries.push('Roofer');
+                  }
+                  if (industryLower.includes('solar')) {
+                    mappedIndustries.push('Solar');
+                  }
+                  if (industryLower.includes('hvac') || industryLower.includes('air condition')) {
+                    mappedIndustries.push('HVAC');
+                  }
+                  if (industryLower.includes('paint')) {
+                    mappedIndustries.push('Painting');
+                  }
+                  if (industryLower.includes('plaster')) {
+                    mappedIndustries.push('Plastering');
+                  }
+                  if (industryLower.includes('tile') || industryLower.includes('tiling')) {
+                    mappedIndustries.push('Tiling');
+                  }
+                  if (industryLower.includes('concrete')) {
+                    mappedIndustries.push('Concreting');
+                  }
+                  if (industryLower.includes('ndis')) {
+                    mappedIndustries.push('NDIS');
+                  }
+                  if (industryLower.includes('allied health') || industryLower.includes('physiotherapy') || industryLower.includes('occupational therapy')) {
+                    mappedIndustries.push('Allied Health');
+                  }
+                  
+                  // If no matches found and it's a custom description, use "Other"
+                  if (mappedIndustries.length === 0 && !validIndustryTypes.includes(industry)) {
+                    mappedIndustries.push('Other');
+                  }
+                }
+              });
+              
+              // Remove duplicates
+              const uniqueIndustries = [...new Set(mappedIndustries)];
+              
+              form.setValue('industryType', uniqueIndustries);
               appliedCount++;
-              log.debug('Set industryType from AI suggestions', { industryType: industries });
+              log.debug('Set industryType from AI suggestions', { 
+                original: rawIndustries, 
+                mapped: uniqueIndustries 
+              });
             } else if (key === 'socialPages' && Array.isArray(value)) {
               setSocialPages(value);
               appliedCount++;
