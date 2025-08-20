@@ -143,14 +143,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Auto-trigger Step 3 analysis when Step 2 completes and user navigates to Step 3
   useEffect(() => {
+    // Check if current challenges is empty in the step data
+    const hasCurrentChallenges = currentStepData?.currentChallenges && 
+                                currentStepData.currentChallenges.length > 0;
+    
     const shouldTriggerStep3Analysis = 
       workflowState?.currentStep === 3 && 
       workflowState?.progress?.[1]?.isComplete && 
-      !workflowState?.progress?.[2]?.isComplete && // Only if Step 3 not already complete
+      !hasCurrentChallenges && // Trigger if Current Challenges is empty
       meetingId && 
       isInitialized &&
       !isAnalyzing && // Don't trigger if already analyzing
       analysisStatuses[3] === 'idle'; // Only if not already triggered
+
+    // Debug logging
+    console.log('[Workflow] Step 3 auto-trigger check:', {
+      currentStep: workflowState?.currentStep,
+      step2Complete: workflowState?.progress?.[1]?.isComplete,
+      hasCurrentChallenges,
+      currentChallenges: currentStepData?.currentChallenges,
+      meetingId,
+      isInitialized,
+      isAnalyzing,
+      analysisStatus: analysisStatuses[3],
+      shouldTrigger: shouldTriggerStep3Analysis
+    });
 
     if (shouldTriggerStep3Analysis) {
       // ENABLED - Step 3 analysis auto-trigger
@@ -181,7 +198,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }
       }, 1500); // Slightly longer delay to ensure Step 3 is fully rendered
     }
-  }, [workflowState?.progress?.[1]?.isComplete, workflowState?.progress?.[2]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+  }, [workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, currentStepData]);
 
   // Check if Step 4 is already complete and set status accordingly
   useEffect(() => {
