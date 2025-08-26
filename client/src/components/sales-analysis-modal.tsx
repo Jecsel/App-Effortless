@@ -425,44 +425,48 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <Share2 className="w-4 h-4 mr-2" />
                     {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
                   </Button>
-                  <Button
-                    onClick={() => {
-                      if (createTypeformShareLinkMutation && createTypeformShareLinkMutation.mutate) {
-                        createTypeformShareLinkMutation.mutate();
-                      } else {
-                        // Fallback to regular share if typeform mutation not available
+                  {/* Interactive Button - Force Render */}
+                  {[1].map(() => (
+                    <Button
+                      key="interactive-btn"
+                      onClick={async () => {
                         toast({
-                          title: "Interactive Mode",
-                          description: "Creating interactive share link...",
+                          title: "Creating Interactive Link",
+                          description: "Preparing typeform-style share link...",
                         });
-                        // Create the share link with typeform mode
-                        apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
-                          method: 'POST',
-                          data: { expiresInDays: 30, mode: 'typeform' }
-                        }).then((data) => {
-                          setTypeformShareUrl(data.shareUrl);
+                        try {
+                          const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
+                            method: 'POST',
+                            data: { expiresInDays: 30, mode: 'typeform' }
+                          });
+                          setTypeformShareUrl(response.shareUrl);
                           setShowTypeformShareDialog(true);
                           toast({
-                            title: "Interactive link created",
-                            description: "Typeform-style analysis link is ready"
+                            title: "Interactive link ready!",
+                            description: "Your typeform-style analysis link has been created"
                           });
-                        }).catch((error) => {
+                        } catch (error) {
+                          console.error('Failed to create typeform link:', error);
                           toast({
-                            title: "Failed to create interactive link",
-                            description: error.message || "Please try again",
+                            title: "Failed to create link",
+                            description: error instanceof Error ? error.message : "Please try again",
                             variant: "destructive"
                           });
-                        });
-                      }
-                    }}
-                    disabled={createTypeformShareLinkMutation?.isPending ?? false}
-                    variant="outline"
-                    size="sm"
-                    className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
-                  >
-                    <List className="w-4 h-4 mr-2" />
-                    {createTypeformShareLinkMutation?.isPending ? 'Creating...' : 'Interactive'}
-                  </Button>
+                        }
+                      }}
+                      disabled={false}
+                      variant="outline"
+                      size="sm"
+                      style={{
+                        backgroundColor: 'rgb(239, 246, 255)',
+                        borderColor: 'rgb(191, 219, 254)',
+                        color: 'rgb(29, 78, 216)'
+                      }}
+                    >
+                      <List className="w-4 h-4 mr-2" />
+                      Interactive
+                    </Button>
+                  ))[0]}
                   <Button
                     onClick={() => setIsEditModalOpen(true)}
                     variant="outline"
