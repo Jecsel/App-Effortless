@@ -782,73 +782,167 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'tasks':
         const tasks = value || [];
+        
+        // Group tasks by objective category
+        const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
+          // Extract objective category from description
+          let category = 'Other';
+          if (task.description) {
+            const match = task.description.match(/Part of ([^.]+) objectives/);
+            if (match) {
+              category = match[1];
+            }
+          }
+          
+          if (!groups[category]) {
+            groups[category] = [];
+          }
+          groups[category].push({ ...task, originalIndex: index });
+          return groups;
+        }, {});
+        
+        // Define category order and colors
+        const categoryConfig: { [key: string]: { color: string, icon: string, description: string } } = {
+          'Communication': { 
+            color: 'blue', 
+            icon: '💬', 
+            description: 'Client interactions and responses' 
+          },
+          'Bookkeeping': { 
+            color: 'green', 
+            icon: '📊', 
+            description: 'Financial management and invoicing' 
+          },
+          'Operations/Compliance': { 
+            color: 'purple', 
+            icon: '⚙️', 
+            description: 'Scheduling and compliance management' 
+          },
+          'Systems/Processes': { 
+            color: 'orange', 
+            icon: '📋', 
+            description: 'Documentation and process improvement' 
+          },
+          'Other': { 
+            color: 'gray', 
+            icon: '📌', 
+            description: 'Additional tasks' 
+          }
+        };
+        
+        const categoryOrder = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes', 'Other'];
+        
         return (
-          <div className="space-y-4">
-            {tasks.map((task: any, index: number) => {
-              // Handle both old format (task field) and new format (title field)
-              const taskObj = typeof task === 'string' 
-                ? { title: task } 
-                : task;
-              const taskTitle = taskObj.title || taskObj.task || '';
+          <div className="space-y-6">
+            {categoryOrder.map(category => {
+              const categoryTasks = groupedTasks[category] || [];
+              if (categoryTasks.length === 0 && category === 'Other') return null;
+              
+              const config = categoryConfig[category] || categoryConfig['Other'];
+              const colorClass = `border-${config.color}-500`;
+              const bgClass = `bg-${config.color}-50`;
               
               return (
-                <div key={index} className="border rounded-lg p-4 space-y-3">
-                  <div className="space-y-2">
-                    <Input
-                      value={taskTitle}
-                      onChange={(e) => {
-                        const newTasks = [...tasks];
-                        if (typeof newTasks[index] === 'string') {
-                          newTasks[index] = e.target.value;
-                        } else {
-                          // Preserve the field name that was originally used
-                          const fieldName = taskObj.title !== undefined ? 'title' : 'task';
-                          newTasks[index] = { ...taskObj, [fieldName]: e.target.value };
-                        }
-                        handleResponseChange(newTasks);
-                      }}
-                      placeholder="Enter task"
-                      className="text-lg p-3"
-                      data-testid={`task-${index}`}
-                    />
-                    {taskObj.description && (
-                      <p className="text-sm text-gray-600 pl-2">{taskObj.description}</p>
-                    )}
-                    {(taskObj.impactRating || taskObj.impact || taskObj.effortRating || taskObj.effort) && (
-                      <div className="flex gap-4 text-sm">
-                        {(taskObj.impactRating || taskObj.impact) && (
-                          <span className="text-gray-600">
-                            Impact: {taskObj.impactRating || taskObj.impact}/10
-                          </span>
-                        )}
-                        {(taskObj.effortRating || taskObj.effort) && (
-                          <span className="text-gray-600">
-                            Effort: {taskObj.effortRating || taskObj.effort}/10
-                          </span>
-                        )}
-                        {taskObj.estimatedHours && (
-                          <span className="text-gray-600">
-                            Est. Hours: {taskObj.estimatedHours}
-                          </span>
-                        )}
+                <div key={category} className="space-y-3">
+                  {categoryTasks.length > 0 && (
+                    <>
+                      <div className="flex items-center gap-3">
+                        <span className="text-2xl">{config.icon}</span>
+                        <div>
+                          <h3 className="font-semibold text-lg">{category}</h3>
+                          <p className="text-sm text-gray-600">{config.description}</p>
+                        </div>
                       </div>
-                    )}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        const newTasks = tasks.filter((_: any, i: number) => i !== index);
-                        handleResponseChange(newTasks);
-                      }}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      Remove
-                    </Button>
-                  </div>
+                      
+                      <div className="space-y-3 pl-11">
+                        {categoryTasks.map((task: any, taskIndex: number) => {
+                          const taskTitle = task.title || task.task || '';
+                          
+                          return (
+                            <div key={`${category}-${taskIndex}`} 
+                                 className={`border-l-4 ${colorClass} pl-4 py-3 bg-white rounded-r-lg shadow-sm hover:shadow-md transition-shadow`}>
+                              <div className="space-y-2">
+                                <Input
+                                  value={taskTitle}
+                                  onChange={(e) => {
+                                    const newTasks = [...tasks];
+                                    const originalIndex = task.originalIndex;
+                                    if (typeof newTasks[originalIndex] === 'string') {
+                                      newTasks[originalIndex] = e.target.value;
+                                    } else {
+                                      const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
+                                      newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
+                                    }
+                                    handleResponseChange(newTasks);
+                                  }}
+                                  placeholder="Enter task"
+                                  className="text-base font-medium border-none bg-transparent p-0 focus:ring-0"
+                                  data-testid={`task-${task.originalIndex}`}
+                                />
+                                
+                                <div className="flex items-center gap-4 text-sm">
+                                  {(task.impactRating || task.impact) && (
+                                    <div className="flex items-center gap-1">
+                                      <span className="font-medium text-gray-700">Impact:</span>
+                                      <div className="flex gap-0.5">
+                                        {[...Array(10)].map((_, i) => (
+                                          <div key={i} 
+                                               className={`w-2 h-2 rounded-full ${
+                                                 i < (task.impactRating || task.impact) 
+                                                   ? 'bg-yellow-500' 
+                                                   : 'bg-gray-200'
+                                               }`} />
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                  
+                                  {(task.effortRating || task.effort) && (
+                                    <div className="flex items-center gap-1">
+                                      <span className="font-medium text-gray-700">Effort:</span>
+                                      <div className="flex gap-0.5">
+                                        {[...Array(10)].map((_, i) => (
+                                          <div key={i} 
+                                               className={`w-2 h-2 rounded-full ${
+                                                 i < (task.effortRating || task.effort) 
+                                                   ? 'bg-blue-500' 
+                                                   : 'bg-gray-200'
+                                               }`} />
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                  
+                                  {task.estimatedHours && (
+                                    <span className="text-gray-600">
+                                      ⏱️ {task.estimatedHours}h
+                                    </span>
+                                  )}
+                                  
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
+                                      handleResponseChange(newTasks);
+                                    }}
+                                    className="ml-auto text-red-500 hover:text-red-700"
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}
+            
             <Button
               type="button"
               variant="outline"
