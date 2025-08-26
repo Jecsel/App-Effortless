@@ -291,7 +291,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     },
     {
       id: 'keyTasks',
-      section: 'Core Role Objectives',
+      section: 'Key Tasks',
       fieldPath: 'step4.keyTasks',
       question: 'What are the key tasks to achieve these objectives?',
       description: 'List the specific tasks and activities needed',
