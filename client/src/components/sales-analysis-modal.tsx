@@ -416,6 +416,18 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
               <div className="flex justify-between items-center border-b pb-3 mb-4">
                 <h3 className="text-lg font-semibold">Analysis Results</h3>
                 <div className="flex items-center gap-2">
+                  {(() => {
+                    console.log('=== BUTTON RENDERING DEBUG ===');
+                    console.log('createShareLinkMutation:', createShareLinkMutation);
+                    console.log('createTypeformShareLinkMutation:', createTypeformShareLinkMutation);
+                    console.log('createTypeformShareLinkMutation exists?:', !!createTypeformShareLinkMutation);
+                    console.log('typeof createTypeformShareLinkMutation:', typeof createTypeformShareLinkMutation);
+                    if (createTypeformShareLinkMutation) {
+                      console.log('mutation.isPending:', createTypeformShareLinkMutation.isPending);
+                      console.log('mutation.mutate:', createTypeformShareLinkMutation.mutate);
+                    }
+                    return null;
+                  })()}
                   <Button
                     type="button"
                     onClick={() => {
@@ -430,13 +442,24 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <Share2 className="h-4 w-4" />
                     <span>{createShareLinkMutation.isPending ? 'Creating...' : 'Share'}</span>
                   </Button>
+                  {/* Force render the Interactive button */}
                   <Button
                     type="button"
                     onClick={() => {
                       console.log('Interactive button clicked');
-                      createTypeformShareLinkMutation.mutate();
+                      console.log('mutation at click time:', createTypeformShareLinkMutation);
+                      if (createTypeformShareLinkMutation) {
+                        createTypeformShareLinkMutation.mutate();
+                      } else {
+                        console.error('createTypeformShareLinkMutation is undefined!');
+                        toast({
+                          title: "Error",
+                          description: "Interactive sharing is not available",
+                          variant: "destructive"
+                        });
+                      }
                     }}
-                    disabled={createTypeformShareLinkMutation.isPending}
+                    disabled={createTypeformShareLinkMutation?.isPending ?? false}
                     variant="outline"
                     size="sm"
                     className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
@@ -444,7 +467,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     title="Share with interactive form experience"
                   >
                     <List className="h-4 w-4" />
-                    <span>{createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}</span>
+                    <span>{createTypeformShareLinkMutation?.isPending ? 'Creating...' : 'Interactive'}</span>
                   </Button>
                   <Button
                     type="button"
