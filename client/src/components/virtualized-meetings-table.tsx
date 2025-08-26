@@ -266,8 +266,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         description: "Preparing your typeform-style analysis...",
       });
 
-      // Open window immediately to avoid popup blocker
-      const newWindow = window.open('', '_blank');
+      // Open new window immediately to avoid popup blocker
+      // Specify dimensions to force a new window instead of tab
+      const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+      const newWindow = window.open('', '_blank', windowFeatures);
       if (!newWindow) {
         throw new Error('Please allow popups for this site to open the interactive analysis');
       }
