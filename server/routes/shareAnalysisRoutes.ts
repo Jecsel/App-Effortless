@@ -11,7 +11,7 @@ const router = Router();
 router.post('/meetings/:meetingId/share', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { expiresInDays = 30 } = req.body;
+    const { expiresInDays = 30, mode = 'standard' } = req.body;
 
     // Check if meeting has either a traditional sales analysis OR a shared analysis workflow
     const [salesAnalysis, sharedAnalysis] = await Promise.all([
@@ -52,7 +52,10 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
         meetingId
       );
 
-      const shareUrl = `${req.protocol}://${req.get('host')}/share/${existingLink[0].shareToken}`;
+      // Determine URL based on mode
+      const shareUrl = mode === 'typeform' 
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${existingLink[0].shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${existingLink[0].shareToken}`;
       
       return res.json({
         success: true,
@@ -67,8 +70,9 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
       });
     }
 
-    // Generate new share token
-    const shareToken = crypto.randomBytes(32).toString('hex');
+    // Generate new share token with mode prefix for typeform
+    const tokenPrefix = mode === 'typeform' ? 'tf_' : '';
+    const shareToken = tokenPrefix + crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + expiresInDays);
 
@@ -82,7 +86,10 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
       analysisStatus: conflictResult.conflict && conflictResult.action === 'queue_manual' ? 'pending' : 'pending'
     });
 
-    const shareUrl = `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    // Create appropriate URL based on mode
+    const shareUrl = mode === 'typeform' 
+      ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+      : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
 
     res.json({
       success: true,

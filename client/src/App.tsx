@@ -134,6 +134,9 @@ function App() {
             <Route path="/share/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
             </Route>
+            <Route path="/share/typeform/:token">
+              {(params) => <SharedAnalysisPage token={params.token} typeformMode={true} />}
+            </Route>
             <Route path="/shared-analysis/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
             </Route>

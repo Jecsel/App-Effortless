@@ -2,13 +2,15 @@
 // Updated shared analysis page with comprehensive 5-step workflow system
 import { useParams } from 'wouter';
 import { SharedAnalysisWorkflow } from '@/components/shared-analysis/SharedAnalysisWorkflow';
+import { TypeformAnalysisWorkflow } from '@/components/shared-analysis/TypeformAnalysisWorkflow';
 
 interface SharedAnalysisProps {
   meetingId?: number;
   token?: string;
+  typeformMode?: boolean;
 }
 
-export default function SharedAnalysis({ meetingId, token: propToken }: SharedAnalysisProps) {
+export default function SharedAnalysis({ meetingId, token: propToken, typeformMode = false }: SharedAnalysisProps) {
   const { token: paramToken } = useParams();
   
   // Use token from props first, then from URL params
@@ -33,5 +35,11 @@ export default function SharedAnalysis({ meetingId, token: propToken }: SharedAn
     );
   }
 
+  // Use Typeform mode if specified
+  if (typeformMode) {
+    return <TypeformAnalysisWorkflow shareToken={token} />;
+  }
+  
+  // Otherwise use standard workflow
   return <SharedAnalysisWorkflow shareToken={token} />;
 }

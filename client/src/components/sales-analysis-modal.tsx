@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink } from 'lucide-react';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink, List } from 'lucide-react';
 import { EditAnalysisModal } from './edit-analysis-modal';
 
 import { SalesAnalysisResult } from '@shared/types';
@@ -76,6 +76,8 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [showShareDialog, setShowShareDialog] = useState(false);
+  const [typeformShareUrl, setTypeformShareUrl] = useState<string | null>(null);
+  const [showTypeformShareDialog, setShowTypeformShareDialog] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -135,6 +137,32 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
       });
     }
   });
+  
+  // Mutation to create typeform share link
+  const createTypeformShareLinkMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
+        method: 'POST',
+        data: { expiresInDays: 30, mode: 'typeform' }
+      });
+      return response;
+    },
+    onSuccess: (data) => {
+      setTypeformShareUrl(data.shareUrl);
+      setShowTypeformShareDialog(true);
+      toast({
+        title: "Interactive share link created",
+        description: "Typeform-style analysis link is ready to share"
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to create interactive share link",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive"
+      });
+    }
+  });
 
   // Function to copy share URL to clipboard
   const copyShareUrl = async () => {
@@ -144,6 +172,25 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
         toast({
           title: "Link copied",
           description: "Share link copied to clipboard"
+        });
+      } catch (error) {
+        toast({
+          title: "Failed to copy",
+          description: "Please copy the link manually",
+          variant: "destructive"
+        });
+      }
+    }
+  };
+  
+  // Function to copy typeform share URL to clipboard
+  const copyTypeformShareUrl = async () => {
+    if (typeformShareUrl) {
+      try {
+        await navigator.clipboard.writeText(typeformShareUrl);
+        toast({
+          title: "Link copied",
+          description: "Interactive share link copied to clipboard"
         });
       } catch (error) {
         toast({
@@ -378,6 +425,17 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   >
                     <Share2 className="w-4 h-4" />
                     {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
+                  </Button>
+                  <Button
+                    onClick={() => createTypeformShareLinkMutation.mutate()}
+                    disabled={createTypeformShareLinkMutation.isPending}
+                    variant="outline"
+                    size="sm"
+                    className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 border-blue-300"
+                    title="Share with interactive form experience"
+                  >
+                    <List className="w-4 h-4" />
+                    {createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}
                   </Button>
                   <Button
                     onClick={() => setIsEditModalOpen(true)}
@@ -712,6 +770,75 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   </Button>
                   <Button
                     onClick={copyShareUrl}
+                    className="flex-1"
+                  >
+                    <Copy className="w-4 h-4 mr-2" />
+                    Copy Link
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Typeform Share Dialog */}
+      <Dialog open={showTypeformShareDialog} onOpenChange={setShowTypeformShareDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <List className="w-5 h-5" />
+              Interactive Share
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Share this analysis as an interactive form experience. Recipients will be able to view and verify each section step-by-step in a Typeform-like interface.
+            </p>
+            
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-xs text-blue-700">
+                <strong>Interactive features:</strong>
+              </p>
+              <ul className="text-xs text-blue-600 mt-1 space-y-0.5">
+                <li>• One question at a time</li>
+                <li>• Progress bar showing completion</li>
+                <li>• View, update, and verify after each section</li>
+                <li>• AI analysis with confidence scores</li>
+              </ul>
+            </div>
+            
+            {typeformShareUrl && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 p-3 bg-gray-50 rounded border">
+                  <input
+                    type="text"
+                    value={typeformShareUrl}
+                    readOnly
+                    className="flex-1 bg-transparent text-sm border-none outline-none"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={copyTypeformShareUrl}
+                    className="flex-shrink-0"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+                
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => window.open(typeformShareUrl, '_blank')}
+                    className="flex-1"
+                  >
+                    <ExternalLink className="w-4 h-4 mr-2" />
+                    Open Interactive Form
+                  </Button>
+                  <Button
+                    onClick={copyTypeformShareUrl}
                     className="flex-1"
                   >
                     <Copy className="w-4 h-4 mr-2" />

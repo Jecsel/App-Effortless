@@ -1,0 +1,680 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useParams } from 'wouter';
+import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
+import { TypeformProgressBar } from './TypeformProgressBar';
+import { TypeformStepWrapper } from './TypeformStepWrapper';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Plus, X, Loader2, CheckCircle, Heart } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import { useToast } from '@/hooks/use-toast';
+import { apiRequest } from '@/lib/queryClient';
+
+interface TypeformQuestion {
+  id: string;
+  section: string;
+  fieldPath: string;
+  question: string;
+  description?: string;
+  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number';
+  required: boolean;
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+  validation?: (value: any) => string | undefined;
+  aiAnalysisField?: string;
+  hint?: string;
+}
+
+interface TypeformAnalysisWorkflowProps {
+  shareToken: string;
+  meetingId?: number;
+  mode?: 'typeform';
+}
+
+export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnalysisWorkflowProps) {
+  const { toast } = useToast();
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [responses, setResponses] = useState<Record<string, any>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [aiInsights, setAiInsights] = useState<Record<string, any>>({});
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [showThankYou, setShowThankYou] = useState(false);
+  
+  const workflow = useSharedWorkflow({ shareToken, meetingId });
+  const {
+    workflowState,
+    workflowData,
+    isInitialized,
+    isInitializing,
+    updateStepData,
+    analyzeStep,
+    completeWorkflow
+  } = workflow;
+  
+  // Initialize workflow on mount
+  useEffect(() => {
+    if (!isInitialized && !isInitializing && shareToken) {
+      // The hook will auto-initialize
+    }
+  }, [isInitialized, isInitializing, shareToken]);
+  
+  // Define all questions in sequence
+  const questions: TypeformQuestion[] = useMemo(() => [
+    // Personal Profile Section (Step 1)
+    {
+      id: 'fullName',
+      section: 'Personal Profile',
+      fieldPath: 'step1.fullName',
+      question: "What's your full name?",
+      type: 'text',
+      required: true,
+      placeholder: 'Enter your full name',
+      hint: "We'll use this to personalize your experience"
+    },
+    {
+      id: 'email',
+      section: 'Personal Profile',
+      fieldPath: 'step1.email',
+      question: "What's your email address?",
+      type: 'email',
+      required: true,
+      placeholder: 'your@email.com',
+      validation: (value: string) => {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(value)) return 'Please enter a valid email address';
+        return undefined;
+      }
+    },
+    {
+      id: 'passions',
+      section: 'Personal Profile',
+      fieldPath: 'step1.passions',
+      question: 'What are you passionate about?',
+      description: 'Tell us about your interests and what drives you',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Share your passions and interests...',
+      aiAnalysisField: 'passions'
+    },
+    {
+      id: 'personality',
+      section: 'Personal Profile',
+      fieldPath: 'step1.personality',
+      question: 'How would you describe your personality and communication style?',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Describe your personality and how you communicate...',
+      aiAnalysisField: 'personality'
+    },
+    {
+      id: 'techComfort',
+      section: 'Personal Profile',
+      fieldPath: 'step1.techComfort',
+      question: 'How comfortable are you with technology?',
+      type: 'select',
+      required: false,
+      options: [
+        { value: 'Beginner - Need help with basics', label: 'Beginner - Need help with basics' },
+        { value: 'Intermediate - Can handle most tasks', label: 'Intermediate - Can handle most tasks' },
+        { value: 'Advanced - Very comfortable', label: 'Advanced - Very comfortable' },
+        { value: 'Expert - Can troubleshoot anything', label: 'Expert - Can troubleshoot anything' }
+      ]
+    },
+    {
+      id: 'currentReading',
+      section: 'Personal Profile',
+      fieldPath: 'step1.currentReading',
+      question: 'What are you currently reading or learning about?',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Share what you\'re currently reading or learning...',
+      aiAnalysisField: 'currentReading'
+    },
+    {
+      id: 'freeTime',
+      section: 'Personal Profile',
+      fieldPath: 'step1.freeTime',
+      question: 'How do you spend your free time?',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Tell us about your free time activities...',
+      aiAnalysisField: 'freeTime'
+    },
+    
+    // Business Profile Section (Step 2)
+    {
+      id: 'industryType',
+      section: 'Business Profile',
+      fieldPath: 'step2.industryType',
+      question: 'What industry is your business in?',
+      type: 'industry-selector',
+      required: true,
+      aiAnalysisField: 'industryType'
+    },
+    {
+      id: 'businessDescription',
+      section: 'Business Profile',
+      fieldPath: 'step2.businessDescription',
+      question: 'Describe your business',
+      description: 'Tell us what your business does and how it operates',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Describe your business...',
+      aiAnalysisField: 'businessDescription'
+    },
+    {
+      id: 'businessRunningLength',
+      section: 'Business Profile',
+      fieldPath: 'step2.businessRunningLength',
+      question: 'How long has your business been running?',
+      type: 'text',
+      required: false,
+      placeholder: 'e.g., 3 years, 6 months',
+      aiAnalysisField: 'businessRunningLength'
+    },
+    {
+      id: 'website',
+      section: 'Business Profile',
+      fieldPath: 'step2.website',
+      question: 'What is your business website?',
+      description: 'Optional - Leave blank if you don\'t have one',
+      type: 'text',
+      required: false,
+      placeholder: 'https://www.yourbusiness.com'
+    },
+    {
+      id: 'socialPages',
+      section: 'Business Profile',
+      fieldPath: 'step2.socialPages',
+      question: 'What are your business social media pages?',
+      description: 'Add your social media links (optional)',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add social media link'
+    },
+    {
+      id: 'primaryClientTypes',
+      section: 'Business Profile',
+      fieldPath: 'step2.primaryClientTypes',
+      question: 'Who are your primary clients?',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add client type',
+      aiAnalysisField: 'primaryClientTypes'
+    },
+    {
+      id: 'coreCompanyValues',
+      section: 'Business Profile',
+      fieldPath: 'step2.coreCompanyValues',
+      question: 'What are your core company values?',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a core value',
+      aiAnalysisField: 'coreCompanyValues'
+    },
+    {
+      id: 'currentSoftwareTools',
+      section: 'Business Profile',
+      fieldPath: 'step2.currentSoftwareTools',
+      question: 'What software tools do you currently use?',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add software tool'
+    },
+    
+    // Operational Insights Section (Step 3)
+    {
+      id: 'currentChallenges',
+      section: 'Operational Insights',
+      fieldPath: 'step3.currentChallenges',
+      question: 'What are your current business challenges?',
+      description: 'List the main challenges you\'re facing',
+      type: 'multi-input',
+      required: true,
+      placeholder: 'Add a challenge',
+      aiAnalysisField: 'currentChallenges'
+    },
+    {
+      id: 'adminWork',
+      section: 'Operational Insights',
+      fieldPath: 'step3.timeAllocation.adminWork',
+      question: 'What percentage of time do you spend on admin work?',
+      type: 'number',
+      required: false,
+      placeholder: '25',
+      hint: 'Enter a percentage (0-100)'
+    },
+    {
+      id: 'clientWork',
+      section: 'Operational Insights',
+      fieldPath: 'step3.timeAllocation.clientWork',
+      question: 'What percentage of time do you spend on client work?',
+      type: 'number',
+      required: false,
+      placeholder: '50',
+      hint: 'Enter a percentage (0-100)'
+    },
+    {
+      id: 'businessDevelopment',
+      section: 'Operational Insights',
+      fieldPath: 'step3.timeAllocation.businessDevelopment',
+      question: 'What percentage of time do you spend on business development?',
+      type: 'number',
+      required: false,
+      placeholder: '15',
+      hint: 'Enter a percentage (0-100)'
+    },
+    {
+      id: 'goals12Months',
+      section: 'Operational Insights',
+      fieldPath: 'step3.goals12Months',
+      question: 'What are your goals for the next 12 months?',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a goal',
+      aiAnalysisField: 'goals12Months'
+    }
+  ], []);
+  
+  // Group questions by section for progress tracking
+  const sections = useMemo(() => {
+    const sectionMap = new Map<string, TypeformQuestion[]>();
+    questions.forEach(q => {
+      if (!sectionMap.has(q.section)) {
+        sectionMap.set(q.section, []);
+      }
+      sectionMap.get(q.section)!.push(q);
+    });
+    
+    return Array.from(sectionMap.entries()).map(([name, questions]) => ({
+      name,
+      questions: questions.length,
+      completed: questions.every(q => {
+        const value = responses[q.id];
+        return !q.required || (value && value.length > 0);
+      })
+    }));
+  }, [questions, responses]);
+  
+  const currentQuestion = questions[currentQuestionIndex];
+  
+  // Load initial data from workflow
+  useEffect(() => {
+    if (workflowData && Object.keys(responses).length === 0) {
+      const loadedResponses: Record<string, any> = {};
+      
+      // Load Step 1 data
+      if (workflowData.step1) {
+        loadedResponses.fullName = workflowData.step1.fullName || '';
+        loadedResponses.email = workflowData.step1.email || '';
+        loadedResponses.passions = workflowData.step1.passions || '';
+        loadedResponses.personality = workflowData.step1.personality || '';
+        loadedResponses.techComfort = workflowData.step1.techComfortLevel || '';
+        loadedResponses.currentReading = workflowData.step1.currentReading || '';
+        loadedResponses.freeTime = workflowData.step1.freeTimeActivities || '';
+      }
+      
+      // Load Step 2 data
+      if (workflowData.step2) {
+        loadedResponses.industryType = workflowData.step2.industryType || [];
+        loadedResponses.businessDescription = workflowData.step2.businessDescription || '';
+        loadedResponses.businessRunningLength = workflowData.step2.businessRunningLength || '';
+        loadedResponses.website = workflowData.step2.website || '';
+        loadedResponses.socialPages = workflowData.step2.socialPages || [];
+        loadedResponses.primaryClientTypes = workflowData.step2.primaryClientTypes || [];
+        loadedResponses.coreCompanyValues = workflowData.step2.coreCompanyValues || [];
+        loadedResponses.currentSoftwareTools = workflowData.step2.currentSoftwareTools || [];
+      }
+      
+      // Load Step 3 data
+      if (workflowData.step3) {
+        loadedResponses.currentChallenges = workflowData.step3.currentChallenges || [];
+        loadedResponses.adminWork = workflowData.step3.timeAllocation?.adminWork || '';
+        loadedResponses.clientWork = workflowData.step3.timeAllocation?.clientWork || '';
+        loadedResponses.businessDevelopment = workflowData.step3.timeAllocation?.businessDevelopment || '';
+        loadedResponses.goals12Months = workflowData.step3.goals12Months || [];
+      }
+      
+      setResponses(loadedResponses);
+    }
+  }, [workflowData]);
+  
+  // Save data when responses change
+  const saveCurrentSection = useCallback(async () => {
+    if (!currentQuestion) return;
+    
+    const sectionName = currentQuestion.section;
+    const sectionQuestions = questions.filter(q => q.section === sectionName);
+    const sectionData: Record<string, any> = {};
+    
+    // Build section data
+    sectionQuestions.forEach(q => {
+      const pathParts = q.fieldPath.split('.');
+      const stepKey = pathParts[0];
+      const fieldPath = pathParts.slice(1);
+      
+      if (!sectionData[stepKey]) {
+        sectionData[stepKey] = {};
+      }
+      
+      let target = sectionData[stepKey];
+      for (let i = 0; i < fieldPath.length - 1; i++) {
+        if (!target[fieldPath[i]]) {
+          target[fieldPath[i]] = {};
+        }
+        target = target[fieldPath[i]];
+      }
+      
+      const value = responses[q.id];
+      if (value !== undefined && value !== '') {
+        target[fieldPath[fieldPath.length - 1]] = value;
+      }
+    });
+    
+    // Save to backend
+    for (const [stepKey, data] of Object.entries(sectionData)) {
+      await updateStepData(parseInt(stepKey.replace('step', '')), data);
+    }
+  }, [currentQuestion, questions, responses, updateStepData]);
+  
+  // Auto-save when moving between sections
+  useEffect(() => {
+    const currentSection = currentQuestion?.section;
+    const prevQuestionIndex = currentQuestionIndex - 1;
+    const prevQuestion = prevQuestionIndex >= 0 ? questions[prevQuestionIndex] : null;
+    
+    if (prevQuestion && prevQuestion.section !== currentSection) {
+      saveCurrentSection();
+    }
+  }, [currentQuestionIndex]);
+  
+  const handleNext = useCallback(async () => {
+    if (!currentQuestion) return;
+    
+    // Validate current response
+    const value = responses[currentQuestion.id];
+    if (currentQuestion.required && (!value || value.length === 0)) {
+      setErrors({ ...errors, [currentQuestion.id]: 'This field is required' });
+      return;
+    }
+    
+    if (currentQuestion.validation) {
+      const error = currentQuestion.validation(value);
+      if (error) {
+        setErrors({ ...errors, [currentQuestion.id]: error });
+        return;
+      }
+    }
+    
+    // Clear error for this field
+    const newErrors = { ...errors };
+    delete newErrors[currentQuestion.id];
+    setErrors(newErrors);
+    
+    // Move to next question or complete
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1);
+    } else {
+      // Complete the workflow
+      await handleComplete();
+    }
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions]);
+  
+  const handlePrevious = useCallback(() => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(currentQuestionIndex - 1);
+    }
+  }, [currentQuestionIndex]);
+  
+  const handleComplete = async () => {
+    setIsCompleting(true);
+    try {
+      // Save final section
+      await saveCurrentSection();
+      
+      // Complete workflow
+      await completeWorkflow();
+      
+      setShowThankYou(true);
+    } catch (error) {
+      console.error('Failed to complete workflow:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to complete the analysis. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+  
+  const handleResponseChange = (value: any) => {
+    setResponses({ ...responses, [currentQuestion.id]: value });
+  };
+  
+  const renderInput = () => {
+    if (!currentQuestion) return null;
+    
+    const value = responses[currentQuestion.id];
+    
+    switch (currentQuestion.type) {
+      case 'text':
+      case 'email':
+        return (
+          <Input
+            type={currentQuestion.type}
+            value={value || ''}
+            onChange={(e) => handleResponseChange(e.target.value)}
+            placeholder={currentQuestion.placeholder}
+            className="text-lg p-3"
+            data-testid={`input-${currentQuestion.id}`}
+          />
+        );
+        
+      case 'number':
+        return (
+          <Input
+            type="number"
+            value={value || ''}
+            onChange={(e) => handleResponseChange(e.target.value)}
+            placeholder={currentQuestion.placeholder}
+            min="0"
+            max="100"
+            className="text-lg p-3 max-w-[200px]"
+            data-testid={`input-${currentQuestion.id}`}
+          />
+        );
+        
+      case 'textarea':
+        return (
+          <Textarea
+            value={value || ''}
+            onChange={(e) => handleResponseChange(e.target.value)}
+            placeholder={currentQuestion.placeholder}
+            rows={4}
+            className="text-lg p-3 resize-none"
+            data-testid={`textarea-${currentQuestion.id}`}
+          />
+        );
+        
+      case 'select':
+        return (
+          <Select value={value || ''} onValueChange={handleResponseChange}>
+            <SelectTrigger 
+              className="text-lg p-3" 
+              data-testid={`select-${currentQuestion.id}`}
+            >
+              <SelectValue placeholder="Select an option" />
+            </SelectTrigger>
+            <SelectContent>
+              {currentQuestion.options?.map(option => (
+                <SelectItem 
+                  key={option.value} 
+                  value={option.value}
+                  data-testid={`option-${option.value}`}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        );
+        
+      case 'industry-selector':
+        return (
+          <SmartIndustryMultiSelector
+            value={value || []}
+            onChange={handleResponseChange}
+            placeholder="Select industries"
+            // aiSuggestion={aiInsights[currentQuestion.id]}
+          />
+        );
+        
+      case 'multi-input':
+        const items = value || [];
+        return (
+          <div className="space-y-3">
+            {items.map((item: string, index: number) => (
+              <div key={index} className="flex items-center gap-2">
+                <Input
+                  value={item}
+                  onChange={(e) => {
+                    const newItems = [...items];
+                    newItems[index] = e.target.value;
+                    handleResponseChange(newItems);
+                  }}
+                  placeholder={currentQuestion.placeholder}
+                  className="text-lg p-3"
+                  data-testid={`multi-input-${currentQuestion.id}-${index}`}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const newItems = items.filter((_: any, i: number) => i !== index);
+                    handleResponseChange(newItems);
+                  }}
+                  data-testid={`remove-${currentQuestion.id}-${index}`}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleResponseChange([...items, ''])}
+              className="w-full"
+              data-testid={`add-${currentQuestion.id}`}
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              {currentQuestion.placeholder}
+            </Button>
+          </div>
+        );
+        
+      default:
+        return null;
+    }
+  };
+  
+  // Show thank you page
+  if (showThankYou) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <Card className="max-w-2xl w-full">
+          <CardContent className="p-12 text-center space-y-8">
+            <div className="space-y-4">
+              <div className="flex justify-center">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                  <Heart className="w-8 h-8 text-green-600" />
+                </div>
+              </div>
+              
+              <h2 className="text-3xl font-bold text-gray-900">
+                Thank You!
+              </h2>
+              
+              <p className="text-lg text-gray-600 max-w-md mx-auto leading-relaxed">
+                We really appreciate you taking the time to complete this analysis. 
+                Your responses help us understand how to best support your business goals.
+              </p>
+            </div>
+
+            <div className="pt-6">
+              <Button 
+                onClick={() => window.location.href = 'http://tradieva.com.au/'}
+                className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
+              >
+                <CheckCircle className="w-5 h-5 mr-2" />
+                Complete
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+  
+  // Show loading state
+  if (!isInitialized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
+          <p className="text-gray-600">Loading your analysis...</p>
+        </div>
+      </div>
+    );
+  }
+  
+  return (
+    <>
+      {/* Progress Bar */}
+      <TypeformProgressBar
+        currentStep={currentQuestionIndex + 1}
+        totalSteps={questions.length}
+        sections={sections}
+        className="pt-[70px]" // Account for progress bar height
+      />
+      
+      {/* Question Wrapper */}
+      {currentQuestion && (
+        <TypeformStepWrapper
+          questionNumber={currentQuestionIndex + 1}
+          totalQuestions={questions.length}
+          question={currentQuestion.question}
+          description={currentQuestion.description}
+          onNext={handleNext}
+          onPrevious={handlePrevious}
+          canGoNext={true}
+          canGoPrevious={currentQuestionIndex > 0}
+          isRequired={currentQuestion.required}
+          error={errors[currentQuestion.id]}
+          hint={currentQuestion.hint}
+          aiInsight={aiInsights[currentQuestion.id]}
+        >
+          {renderInput()}
+        </TypeformStepWrapper>
+      )}
+      
+      {/* AI Analysis Modal */}
+      {isAnalyzing && (
+        <AIAnalysisProgressModal
+          isOpen={isAnalyzing}
+          onClose={() => setIsAnalyzing(false)}
+          externalProgress={analysisProgress}
+          stage="analyzing"
+        />
+      )}
+    </>
+  );
+}
