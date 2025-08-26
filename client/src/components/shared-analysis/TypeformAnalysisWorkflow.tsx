@@ -88,6 +88,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     },
     {
+      id: 'mobile',
+      section: 'Personal Profile',
+      fieldPath: 'step1.mobile',
+      question: "What's your phone number?",
+      type: 'text',
+      required: false,
+      placeholder: 'Enter your phone number',
+      hint: "We'll use this to contact you if needed"
+    },
+    {
+      id: 'birthday',
+      section: 'Personal Profile',
+      fieldPath: 'step1.birthday',
+      question: "What's your date of birth?",
+      type: 'text',
+      required: false,
+      placeholder: 'DD/MM/YYYY',
+      hint: 'Optional - helps us personalize your experience'
+    },
+    {
       id: 'passions',
       section: 'Personal Profile',
       fieldPath: 'step1.passions',
@@ -267,6 +287,103 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       hint: 'Enter a percentage (0-100)'
     },
     {
+      id: 'other',
+      section: 'Operational Insights',
+      fieldPath: 'step3.timeAllocation.other',
+      question: 'What percentage of time do you spend on other activities?',
+      type: 'number',
+      required: false,
+      placeholder: '10',
+      hint: 'Training, maintenance, misc (should total 100% with other allocations)'
+    },
+    {
+      id: 'totalEmployees',
+      section: 'Operational Insights',
+      fieldPath: 'step3.teamStructure.totalEmployees',
+      question: 'How many full-time employees do you have?',
+      description: 'Include both office and on-site team members',
+      type: 'number',
+      required: false,
+      placeholder: '1',
+      hint: 'Enter the total number of full-time team members'
+    },
+    {
+      id: 'teamDescription',
+      section: 'Operational Insights',
+      fieldPath: 'step3.teamStructure.others',
+      question: 'Describe your team structure',
+      description: 'Tell us about roles, specializations, and work arrangements',
+      type: 'textarea',
+      required: false,
+      placeholder: 'Describe key roles, specializations, remote/hybrid arrangements...'
+    },
+    {
+      id: 'quoteResponseScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.quoteResponseScore',
+      question: 'Rate your quote response times (1-10)',
+      description: 'How quickly can you respond to customer inquiries and provide quotes?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'jobUpdateScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.jobUpdateScore',
+      question: 'Rate your job update frequency (1-10)',
+      description: 'How often do you provide progress updates to your clients?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'communicationScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.communicationScore',
+      question: 'Rate your customer communication (1-10)',
+      description: 'How effective is your overall communication with customers?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'projectCompletionScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.projectCompletionScore',
+      question: 'Rate your project completion times (1-10)',
+      description: 'How well do you meet project deadlines and complete work on time?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'customerSatisfactionScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.customerSatisfactionScore',
+      question: 'Rate your customer satisfaction (1-10)',
+      description: 'How satisfied are your customers with your service overall?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'revenueImpactScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.revenueImpactScore',
+      question: 'Rate your revenue performance (1-10)',
+      description: 'How well is your business performing in terms of revenue growth?',
+      type: 'number',
+      required: false,
+      placeholder: '7',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
       id: 'goals12Months',
       section: 'Operational Insights',
       fieldPath: 'step3.goals12Months',
@@ -406,7 +523,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Basic contact info - from GHL
           loadedResponses.fullName = step1Data.fullName || '';
           loadedResponses.email = step1Data.email || '';
-          loadedResponses.phone = step1Data.mobile || step1Data.phone || '';
+          loadedResponses.mobile = step1Data.mobile || step1Data.phone || '';
+          loadedResponses.birthday = step1Data.birthday || '';
           
           // Personal insights - from AI analysis
           loadedResponses.passions = step1Data.passions || '';
@@ -466,6 +584,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             loadedResponses.adminWork = step3Data.timeAllocation.adminWork || '';
             loadedResponses.clientWork = step3Data.timeAllocation.clientWork || '';
             loadedResponses.businessDevelopment = step3Data.timeAllocation.businessDevelopment || '';
+            loadedResponses.other = step3Data.timeAllocation.other || '';
+          }
+          
+          // Handle team structure fields
+          if (step3Data.teamStructure) {
+            loadedResponses.totalEmployees = step3Data.teamStructure.totalEmployees || '';
+            loadedResponses.teamDescription = step3Data.teamStructure.others || '';
+          }
+          
+          // Handle busy impact scores
+          if (step3Data.busyImpact) {
+            loadedResponses.quoteResponseScore = step3Data.busyImpact.quoteResponseScore || '';
+            loadedResponses.jobUpdateScore = step3Data.busyImpact.jobUpdateScore || '';
+            loadedResponses.communicationScore = step3Data.busyImpact.communicationScore || '';
+            loadedResponses.projectCompletionScore = step3Data.busyImpact.projectCompletionScore || '';
+            loadedResponses.customerSatisfactionScore = step3Data.busyImpact.customerSatisfactionScore || '';
+            loadedResponses.revenueImpactScore = step3Data.busyImpact.revenueImpactScore || '';
           }
         }
         
