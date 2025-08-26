@@ -425,48 +425,73 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <Share2 className="w-4 h-4 mr-2" />
                     {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
                   </Button>
-                  {/* Interactive Button - Force Render */}
-                  {[1].map(() => (
-                    <Button
-                      key="interactive-btn"
-                      onClick={async () => {
-                        toast({
-                          title: "Creating Interactive Link",
-                          description: "Preparing typeform-style share link...",
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      console.log('Interactive button clicked!');
+                      toast({
+                        title: "Creating Interactive Link",
+                        description: "Preparing typeform-style share link...",
+                      });
+                      try {
+                        const response = await fetch(`/api/share-analysis/meetings/${meetingId}/share`, {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                          },
+                          credentials: 'include',
+                          body: JSON.stringify({ expiresInDays: 30, mode: 'typeform' })
                         });
-                        try {
-                          const response = await apiRequest(`/api/share-analysis/meetings/${meetingId}/share`, {
-                            method: 'POST',
-                            data: { expiresInDays: 30, mode: 'typeform' }
-                          });
-                          setTypeformShareUrl(response.shareUrl);
-                          setShowTypeformShareDialog(true);
-                          toast({
-                            title: "Interactive link ready!",
-                            description: "Your typeform-style analysis link has been created"
-                          });
-                        } catch (error) {
-                          console.error('Failed to create typeform link:', error);
-                          toast({
-                            title: "Failed to create link",
-                            description: error instanceof Error ? error.message : "Please try again",
-                            variant: "destructive"
-                          });
+                        
+                        if (!response.ok) {
+                          throw new Error(`HTTP error! status: ${response.status}`);
                         }
-                      }}
-                      disabled={false}
-                      variant="outline"
-                      size="sm"
-                      style={{
-                        backgroundColor: 'rgb(239, 246, 255)',
-                        borderColor: 'rgb(191, 219, 254)',
-                        color: 'rgb(29, 78, 216)'
-                      }}
-                    >
-                      <List className="w-4 h-4 mr-2" />
-                      Interactive
-                    </Button>
-                  ))[0]}
+                        
+                        const data = await response.json();
+                        console.log('Typeform share link created:', data);
+                        setTypeformShareUrl(data.shareUrl);
+                        setShowTypeformShareDialog(true);
+                        toast({
+                          title: "Interactive link ready!",
+                          description: "Your typeform-style analysis link has been created"
+                        });
+                      } catch (error) {
+                        console.error('Failed to create typeform link:', error);
+                        toast({
+                          title: "Failed to create link",
+                          description: error instanceof Error ? error.message : "Please try again",
+                          variant: "destructive"
+                        });
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-9 px-3 border border-input bg-background hover:bg-accent hover:text-accent-foreground"
+                    style={{
+                      backgroundColor: '#EFF6FF',
+                      borderColor: '#BFDBFE',
+                      color: '#1D4ED8',
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px'
+                    }}
+                    data-testid="interactive-share-button"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="8" y1="6" x2="21" y2="6"></line>
+                      <line x1="8" y1="12" x2="21" y2="12"></line>
+                      <line x1="8" y1="18" x2="21" y2="18"></line>
+                      <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                      <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                      <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                    </svg>
+                    <span style={{ fontWeight: '500' }}>Interactive</span>
+                  </button>
                   <Button
                     onClick={() => setIsEditModalOpen(true)}
                     variant="outline"
