@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,7 +12,9 @@ import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import type { Meeting } from "@shared/schema";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -29,12 +31,13 @@ interface MeetingRowData {
   batchData: any;
   onViewAnalysis: (meeting: Meeting) => void;
   onViewDetails: (meeting: Meeting) => void;
+  onViewInteractive: (meeting: Meeting) => void;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   
@@ -155,6 +158,19 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               <Brain className="w-3 h-3 mr-1" />
               Analysis
             </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewInteractive(meeting);
+              }}
+              className="h-7 px-2 bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+            >
+              <ListIcon className="w-3 h-3 mr-1" />
+              Interactive
+            </Button>
           </div>
         </div>
       </div>
@@ -163,6 +179,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
 }
 
 export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableProps) {
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
@@ -242,13 +259,71 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setShowDetailsModal(true);
   }, []);
 
+  const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
+    try {
+      toast({
+        title: "Creating Interactive Analysis",
+        description: "Preparing your typeform-style analysis...",
+      });
+
+      // Step 1: Check if meeting has analysis, if not, run it
+      let analysisId: number | null = null;
+      
+      try {
+        const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+        analysisId = analysisResponse.id;
+      } catch (error) {
+        // Analysis doesn't exist, create it
+        toast({
+          title: "Running Analysis",
+          description: "Analyzing meeting before creating interactive link...",
+        });
+        
+        const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
+          method: 'POST',
+          data: {}
+        });
+        
+        // Get the analysis ID after creation
+        const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+        analysisId = newAnalysisResponse.id;
+      }
+
+      // Step 2: Create typeform-style shared link
+      const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+        method: 'POST',
+        data: { 
+          expiresInDays: 30, 
+          mode: 'typeform' 
+        }
+      });
+
+      // Step 3: Open the typeform workflow in a new tab
+      if (shareResponse.shareUrl) {
+        window.open(shareResponse.shareUrl, '_blank');
+        toast({
+          title: "Interactive Analysis Opened",
+          description: "The interactive analysis has been opened in a new tab.",
+        });
+      }
+    } catch (error) {
+      console.error('Failed to create interactive analysis:', error);
+      toast({
+        title: "Failed to Create Interactive Analysis",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    }
+  }, [toast]);
+
   // Data to pass to virtualized rows
   const itemData: MeetingRowData = useMemo(() => ({
     meetings: filteredMeetings,
     batchData,
     onViewAnalysis: handleViewAnalysis,
     onViewDetails: handleViewDetails,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails]);
+    onViewInteractive: handleViewInteractive,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive]);
 
   return (
     <Card>
