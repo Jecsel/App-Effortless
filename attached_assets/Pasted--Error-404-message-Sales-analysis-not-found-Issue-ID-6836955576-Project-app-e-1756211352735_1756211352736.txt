@@ -1,0 +1,69 @@
+# Error: 404: {"message":"Sales analysis not found"}
+
+**Issue ID:** 6836955576
+**Project:** app-eva
+**Date:** 27/08/2025, 00:28:40
+## Issue Summary
+Meeting analysis failed due to 400 error, possibly linked to prior 431 error.
+**What's wrong:** Encountered a **400 error** when trying to analyze a meeting, indicating it might not be a **TradieVA meeting** or lacks a transcript.
+**In the trace:** A **431 error** (Request Header Fields Too Large) occurred previously, potentially due to a large number of meeting IDs being batched.
+**Possible cause:** The **400 error** might be a cascading effect of the preceding **431 error**, where the system fails to process the meeting analysis request due to issues stemming from the large batch request.
+
+## Tags
+
+- **apiError:** True
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /meetings
+- **release:** APP.EVA@1.0.0
+- **replayId:** 3a7ae590f23549df95ab9894408dcfbe
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /meetings
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/meetings
+- **user:** ip:150.107.174.183
+- **viewport:** 2880x1366
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** 404: {"message":"Sales analysis not found"}
+
+#### Stacktrace
+
+```
+ throwIfResNotOk in queryClient.ts [Line 11] (In app)
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
+    const text = (await res.text()) || res.statusText;
+    const error = new Error(`${res.status}: ${text}`);  <-- SUSPECT LINE
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+ apiRequest in queryClient.ts [Line 48] (In app)
+    },
+    body: data ? JSON.stringify(data) : undefined,
+    credentials: "include",
+  });
+
+  await throwIfResNotOk(res);  <-- SUSPECT LINE
+  return await res.json();
+}
+
+type UnauthorizedBehavior = "returnNull" | "throw";
+export const getQueryFn: <T>(options: {
+ Unknown function in /src/components/virtualized-meetings-table.tsx [Line 400] (In app)
+```
