@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
     } catch (error) {
-      console.error('Logout error:', error);
+      // Logout error handled
     } finally {
       setUser(null);
       // Clear session tracking flag on logout

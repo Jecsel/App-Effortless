@@ -937,7 +937,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               value={value || []}
               onChange={handleResponseChange}
               placeholder="Select industries"
-              // aiSuggestion={aiInsights[currentQuestion.id]}
             />
             {currentQuestion.aiAnalysisField && value && value.length > 0 && (
               <div className="absolute top-2 right-2">

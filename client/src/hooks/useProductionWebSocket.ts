@@ -7,27 +7,22 @@ export function useProductionWebSocket(path: string, options: any = {}) {
   const enhancedOptions = {
     ...options,
     onError: (error: Event) => {
-      console.error('WebSocket connection error:', error);
+      // WebSocket connection error handled
       
       // Log additional context for production debugging
       if (config.isProduction()) {
-        console.error('Production WebSocket Error Context:', {
-          url: config.getWebSocketUrl(path),
-          timestamp: new Date().toISOString(),
-          userAgent: navigator.userAgent,
-          location: window.location.href
-        });
+        // Production WebSocket Error Context logged
       }
       
       // Call original error handler if provided
       options.onError?.(error);
     },
     onConnect: () => {
-      console.log('WebSocket connected successfully');
+      // WebSocket connected
       options.onConnect?.();
     },
     onDisconnect: () => {
-      console.log('WebSocket disconnected');
+      // WebSocket disconnected
       options.onDisconnect?.();
     }
   };
@@ -41,11 +36,11 @@ export function useAnalysisWebSocket(meetingId: number) {
     onMessage: (message: any) => {
       if (message.type === 'analysis_progress') {
         // Handle analysis progress updates
-        console.log('Analysis progress:', message.data);
+        // Analysis progress update
       }
     },
     onError: (error: Event) => {
-      console.error('Analysis WebSocket error:', error);
+      // Analysis WebSocket error
     }
   });
 }

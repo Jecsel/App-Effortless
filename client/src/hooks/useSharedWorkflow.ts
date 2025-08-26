@@ -58,7 +58,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       setTimeout(() => refetchState(), 100);
     },
     onError: (error: any) => {
-      console.error('❌ Workflow initialization failed:', error);
+      // Workflow initialization failed
       toast({
         title: "Initialization Failed",
         description: error.message || "Failed to initialize workflow",
@@ -114,15 +114,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       });
     },
     onError: (error: any) => {
-      console.error('Autosave failed:', error);
+      // Autosave failed
     }
   });
 
   // AI analysis
   const aiAnalysisMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
-      console.log(`[useSharedWorkflow] Calling AI analysis API for step ${stepNumber}`);
-      console.log(`[useSharedWorkflow] API URL: /api/shared-workflow/${shareToken}/step/${stepNumber}/analyze`);
+      // Calling AI analysis API
       return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/analyze`, {
         method: 'POST'
       });
@@ -231,7 +230,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       const data = await apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/data`);
       return data.stepData;
     } catch (error) {
-      console.error(`Failed to get step ${stepNumber} data:`, error);
+      // Failed to get step data
       return null;
     }
   }, [shareToken]);
