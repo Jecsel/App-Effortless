@@ -817,14 +817,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'text':
       case 'email':
         return (
-          <Input
-            type={currentQuestion.type}
-            value={value || ''}
-            onChange={(e) => handleResponseChange(e.target.value)}
-            placeholder={currentQuestion.placeholder}
-            className="text-lg p-3"
-            data-testid={`input-${currentQuestion.id}`}
-          />
+          <div className="relative">
+            <Input
+              type={currentQuestion.type}
+              value={value || ''}
+              onChange={(e) => handleResponseChange(e.target.value)}
+              placeholder={currentQuestion.placeholder}
+              className="text-lg p-3"
+              data-testid={`input-${currentQuestion.id}`}
+            />
+            {currentQuestion.aiAnalysisField && value && (
+              <div className="absolute top-2 right-2">
+                <AIFieldIndicator
+                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                  analysisType="business"
+                  shareToken={shareToken}
+                  fieldPath={currentQuestion.fieldPath}
+                  fieldName={currentQuestion.id}
+                  currentValue={value}
+                  onVersionRestored={() => {}}
+                />
+              </div>
+            )}
+          </div>
         );
         
       case 'number':
@@ -873,35 +891,71 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'select':
         return (
-          <Select value={value || ''} onValueChange={handleResponseChange}>
-            <SelectTrigger 
-              className="text-lg p-3" 
-              data-testid={`select-${currentQuestion.id}`}
-            >
-              <SelectValue placeholder="Select an option" />
-            </SelectTrigger>
-            <SelectContent>
-              {currentQuestion.options?.map(option => (
-                <SelectItem 
-                  key={option.value} 
-                  value={option.value}
-                  data-testid={`option-${option.value}`}
-                >
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="relative">
+            <Select value={value || ''} onValueChange={handleResponseChange}>
+              <SelectTrigger 
+                className="text-lg p-3" 
+                data-testid={`select-${currentQuestion.id}`}
+              >
+                <SelectValue placeholder="Select an option" />
+              </SelectTrigger>
+              <SelectContent>
+                {currentQuestion.options?.map(option => (
+                  <SelectItem 
+                    key={option.value} 
+                    value={option.value}
+                    data-testid={`option-${option.value}`}
+                  >
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {currentQuestion.aiAnalysisField && value && (
+              <div className="absolute top-2 right-2">
+                <AIFieldIndicator
+                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                  analysisType="business"
+                  shareToken={shareToken}
+                  fieldPath={currentQuestion.fieldPath}
+                  fieldName={currentQuestion.id}
+                  currentValue={value}
+                  onVersionRestored={() => {}}
+                />
+              </div>
+            )}
+          </div>
         );
         
       case 'industry-selector':
         return (
-          <SmartIndustryMultiSelector
-            value={value || []}
-            onChange={handleResponseChange}
-            placeholder="Select industries"
-            // aiSuggestion={aiInsights[currentQuestion.id]}
-          />
+          <div className="relative">
+            <SmartIndustryMultiSelector
+              value={value || []}
+              onChange={handleResponseChange}
+              placeholder="Select industries"
+              // aiSuggestion={aiInsights[currentQuestion.id]}
+            />
+            {currentQuestion.aiAnalysisField && value && value.length > 0 && (
+              <div className="absolute top-2 right-2">
+                <AIFieldIndicator
+                  hasAnalysis={value.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                  analysisType="business"
+                  shareToken={shareToken}
+                  fieldPath={currentQuestion.fieldPath}
+                  fieldName={currentQuestion.id}
+                  currentValue={value}
+                  onVersionRestored={() => {}}
+                />
+              </div>
+            )}
+          </div>
         );
         
       case 'multi-input':
