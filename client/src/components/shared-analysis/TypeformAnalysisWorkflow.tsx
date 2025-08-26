@@ -785,18 +785,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         return (
           <div className="space-y-4">
             {tasks.map((task: any, index: number) => {
-              const taskObj = typeof task === 'string' ? { task: task } : task;
+              // Handle both old format (task field) and new format (title field)
+              const taskObj = typeof task === 'string' 
+                ? { title: task } 
+                : task;
+              const taskTitle = taskObj.title || taskObj.task || '';
+              
               return (
                 <div key={index} className="border rounded-lg p-4 space-y-3">
                   <div className="space-y-2">
                     <Input
-                      value={taskObj.task || ''}
+                      value={taskTitle}
                       onChange={(e) => {
                         const newTasks = [...tasks];
                         if (typeof newTasks[index] === 'string') {
                           newTasks[index] = e.target.value;
                         } else {
-                          newTasks[index] = { ...taskObj, task: e.target.value };
+                          // Preserve the field name that was originally used
+                          const fieldName = taskObj.title !== undefined ? 'title' : 'task';
+                          newTasks[index] = { ...taskObj, [fieldName]: e.target.value };
                         }
                         handleResponseChange(newTasks);
                       }}
@@ -804,10 +811,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       className="text-lg p-3"
                       data-testid={`task-${index}`}
                     />
-                    {taskObj.impact && (
+                    {taskObj.description && (
+                      <p className="text-sm text-gray-600 pl-2">{taskObj.description}</p>
+                    )}
+                    {(taskObj.impactRating || taskObj.impact || taskObj.effortRating || taskObj.effort) && (
                       <div className="flex gap-4 text-sm">
-                        <span className="text-gray-600">Impact: {taskObj.impact}</span>
-                        {taskObj.effort && <span className="text-gray-600">Effort: {taskObj.effort}</span>}
+                        {(taskObj.impactRating || taskObj.impact) && (
+                          <span className="text-gray-600">
+                            Impact: {taskObj.impactRating || taskObj.impact}/10
+                          </span>
+                        )}
+                        {(taskObj.effortRating || taskObj.effort) && (
+                          <span className="text-gray-600">
+                            Effort: {taskObj.effortRating || taskObj.effort}/10
+                          </span>
+                        )}
+                        {taskObj.estimatedHours && (
+                          <span className="text-gray-600">
+                            Est. Hours: {taskObj.estimatedHours}
+                          </span>
+                        )}
                       </div>
                     )}
                     <Button
@@ -829,7 +852,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleResponseChange([...tasks, { task: '' }])}
+              onClick={() => handleResponseChange([...tasks, { title: '', description: '' }])}
               className="w-full"
               data-testid="add-task"
             >
