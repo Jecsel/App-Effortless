@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Users } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { queryClient } from '@/lib/queryClient';
 import type { TeamStructure } from '../../../../shared/types/operationalAnalysis';
 
 interface TeamStructureSectionProps {
@@ -14,13 +15,15 @@ interface TeamStructureSectionProps {
   onChange: (data: TeamStructure) => void;
   isLoading?: boolean;
   aiSuggestions?: TeamStructure;
+  shareToken?: string;
 }
 
 export function TeamStructureSection({
   data,
   onChange,
   isLoading = false,
-  aiSuggestions
+  aiSuggestions,
+  shareToken
 }: TeamStructureSectionProps) {
   const [localData, setLocalData] = useState<TeamStructure>(data);
 
@@ -68,6 +71,15 @@ export function TeamStructureSection({
                 hasAnalysis={true}
                 confidence={getConfidenceForField('totalEmployees')}
                 evidence={aiSuggestions?.evidence || []}
+                shareToken={shareToken}
+                fieldPath="operationalInsights.teamStructure.totalEmployees"
+                fieldName="Total Full-time Team"
+                currentValue={String(localData.totalEmployees || '')}
+                onVersionRestored={() => {
+                  if (shareToken) {
+                    queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                  }
+                }}
               />
             )}
           </div>
@@ -94,6 +106,15 @@ export function TeamStructureSection({
                 hasAnalysis={true}
                 confidence={getConfidenceForField('otherTeamDetails')}
                 evidence={aiSuggestions?.evidence || []}
+                shareToken={shareToken}
+                fieldPath="operationalInsights.teamStructure.otherTeamDetails"
+                fieldName="Team Details"
+                currentValue={localData.otherTeamDetails || ''}
+                onVersionRestored={() => {
+                  if (shareToken) {
+                    queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                  }
+                }}
               />
             )}
           </div>

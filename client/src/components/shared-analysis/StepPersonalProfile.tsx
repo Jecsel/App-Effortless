@@ -869,6 +869,13 @@ export function StepPersonalProfile({
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              shareToken={shareToken}
+                              fieldPath="personalProfile.currentReading"
+                              fieldName="Current Reading/Learning"
+                              currentValue={watchedReading || ''}
+                              onVersionRestored={() => {
+                                queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                              }}
                             />
                           </div>
                           <FormControl>
@@ -889,10 +896,17 @@ export function StepPersonalProfile({
                           <FormLabel>Free Time Activities</FormLabel>
                           <AIFieldIndicator
                             hasAnalysis={(watchedFreeTime?.length || 0) > 5}
-                            confidence={45}
-                            evidence={[]}
+                            confidence={prefilledMetadata.freeTimeAnalysis?.confidence || 45}
+                            evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
                             analysisType="freeTime"
-                            summary="No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."
+                            summary={prefilledMetadata.freeTimeAnalysis?.summary || "No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."}
+                            shareToken={shareToken}
+                            fieldPath="personalProfile.freeTimeActivities"
+                            fieldName="Free Time Activities"
+                            currentValue={watchedFreeTime || ''}
+                            onVersionRestored={() => {
+                              queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                            }}
                           />
                         </div>
                         <FormControl>

@@ -9,6 +9,7 @@ import {
   Users, TrendingUp, DollarSign, AlertTriangle, Info
 } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { queryClient } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 import { 
   BusyImpactAnalysis,
@@ -20,6 +21,7 @@ interface BusyImpactSectionProps {
   onChange: (data: BusyImpactAnalysis) => void;
   isLoading?: boolean;
   aiSuggestions?: BusyImpactAnalysis;
+  shareToken?: string;
 }
 
 // Score visualization component
@@ -49,7 +51,8 @@ export function BusyImpactSection({
   data,
   onChange,
   isLoading = false,
-  aiSuggestions
+  aiSuggestions,
+  shareToken
 }: BusyImpactSectionProps) {
   const [localData, setLocalData] = useState<BusyImpactAnalysis>(data);
 
@@ -91,6 +94,15 @@ export function BusyImpactSection({
                     hasAnalysis={true}
                     confidence={aiSuggestions?.confidence || 0}
                     evidence={aiSuggestions?.evidence || []}
+                    shareToken={shareToken}
+                    fieldPath={`operationalInsights.busyImpact.${scoreField}`}
+                    fieldName={label}
+                    currentValue={String(scoreValue || '')}
+                    onVersionRestored={() => {
+                      if (shareToken) {
+                        queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                      }
+                    }}
                   />
                 )}
               </div>

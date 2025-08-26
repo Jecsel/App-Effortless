@@ -1197,6 +1197,13 @@ export function StepBusinessCore({
                       <AIFieldIndicator 
                         {...getAIFieldData('businessRunningLength')}
                         analysisType="businessCore"
+                        shareToken={shareToken}
+                        fieldPath="businessCore.businessRunningLength"
+                        fieldName="Business Running Length"
+                        currentValue={form.watch('businessRunningLength') || ''}
+                        onVersionRestored={() => {
+                          queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                        }}
                       />
                     </div>
                     <FormControl>
@@ -1223,6 +1230,13 @@ export function StepBusinessCore({
                     <AIFieldIndicator 
                       {...getAIFieldData('primaryClientTypes')}
                       analysisType="businessCore"
+                      shareToken={shareToken}
+                      fieldPath="businessCore.primaryClientTypes"
+                      fieldName="Primary Client Types"
+                      currentValue={primaryClientTypes.join(', ') || ''}
+                      onVersionRestored={() => {
+                        queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
@@ -1379,6 +1393,13 @@ export function StepBusinessCore({
                     <AIFieldIndicator 
                       {...getAIFieldData('currentSoftwareTools')}
                       analysisType="businessCore"
+                      shareToken={shareToken}
+                      fieldPath="businessCore.currentSoftwareTools"
+                      fieldName="Current Software Tools"
+                      currentValue={currentSoftwareTools.join(', ') || ''}
+                      onVersionRestored={() => {
+                        queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
@@ -1424,9 +1445,22 @@ export function StepBusinessCore({
 
                 {/* Social Pages */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Social Media Pages (Optional)
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Social Media Pages (Optional)
+                    </label>
+                    <AIFieldIndicator 
+                      {...getAIFieldData('socialPages')}
+                      analysisType="businessCore"
+                      shareToken={shareToken}
+                      fieldPath="businessCore.socialPages"
+                      fieldName="Social Media Pages"
+                      currentValue={socialPages.join(', ') || ''}
+                      onVersionRestored={() => {
+                        queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                      }}
+                    />
+                  </div>
                   <div className="space-y-2">
                     <div className="flex gap-2">
                       <Input 

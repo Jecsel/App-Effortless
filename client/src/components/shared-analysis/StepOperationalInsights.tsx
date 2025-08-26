@@ -14,7 +14,7 @@ import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
+import { apiRequest, queryClient } from '@/lib/queryClient';
 import { TeamStructureSection } from './TeamStructureSection';
 import { BusyImpactSection } from './BusyImpactSection';
 import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
@@ -762,6 +762,13 @@ export function StepOperationalInsights({
                   "AI-extracted from sales call analysis"}
                 evidence={aiMetadata?.currentChallengesEvidence || []}
                 analysisType="operational"
+                shareToken={shareToken}
+                fieldPath="operationalInsights.currentChallenges"
+                fieldName="Current Challenges"
+                currentValue={currentChallenges.map(c => c).join(', ') || ''}
+                onVersionRestored={() => {
+                  queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                }}
               />
             </div>
             <CardDescription>
@@ -882,6 +889,7 @@ export function StepOperationalInsights({
               // Include all new fields if they exist in busyImpact
               ...(busyImpact as any)
             }}
+            shareToken={shareToken}
             onChange={(data) => setBusyImpact(prev => ({
               ...prev,
               quoteResponseTimes: data.quoteResponseTime || '',
@@ -1023,6 +1031,7 @@ export function StepOperationalInsights({
             totalEmployees: teamStructure.totalEmployees,
             otherTeamDetails: teamStructure.others
           }}
+          shareToken={shareToken}
           onChange={(data) => setTeamStructure(prev => ({
             ...prev,
             totalEmployees: data.totalEmployees || 1,
@@ -1051,7 +1060,15 @@ export function StepOperationalInsights({
                   (goals12Months.length > 0 ? 80 : 0)}
                 summary={aiMetadata?.goals12MonthsAnalysis?.evidenceQuotes?.[0] || 
                   'AI-analyzed from meeting discussion'}
+                evidence={aiMetadata?.goals12MonthsEvidence || []}
                 analysisType="operational"
+                shareToken={shareToken}
+                fieldPath="operationalInsights.goals12Months"
+                fieldName="12-Month Goals"
+                currentValue={goals12Months.join(', ') || ''}
+                onVersionRestored={() => {
+                  queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                }}
               />
             </div>
             <CardDescription>
