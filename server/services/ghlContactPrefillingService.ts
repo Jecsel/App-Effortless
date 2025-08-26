@@ -232,7 +232,9 @@ export class GHLContactPrefillingService {
 
     // Helper to check if string looks like initials
     const isInitials = (str: string): boolean => {
-      return str.length <= 3 && /^[a-zA-Z]{1,3}$/.test(str);
+      // Only consider single letters or 2-letter combos (like "CL", "MP") as initials
+      // But not 3-letter words which are likely short names (like "max", "ben", "joe")
+      return str.length <= 2 && /^[a-zA-Z]{1,2}$/.test(str);
     };
 
     let first = firstName?.trim() || '';
