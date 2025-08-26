@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Plus, X, Loader2, CheckCircle, Heart } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import { AIFieldIndicator } from './AIFieldIndicator';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 
@@ -42,6 +43,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [responses, setResponses] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [aiInsights, setAiInsights] = useState<Record<string, any>>({});
+  const [aiMetadata, setAiMetadata] = useState<Record<string, any>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -514,12 +516,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       console.log('Loading step data for typeform workflow...');
       const loadedResponses: Record<string, any> = {};
+      const loadedAiMetadata: Record<string, any> = {};
       
       try {
         // Fetch step 1 data (includes GHL contact data)
-        const step1Data = await getStepData(1);
+        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        const step1Data = step1Response?.stepData;
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
+          
+          // Load AI metadata for step 1
+          if (step1Response?.aiMetadata) {
+            Object.assign(loadedAiMetadata, step1Response.aiMetadata);
+          }
           // Basic contact info - from GHL
           loadedResponses.fullName = step1Data.fullName || '';
           loadedResponses.email = step1Data.email || '';
@@ -535,9 +546,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
         
         // Fetch step 2 data
-        const step2Data = await getStepData(2);
+        const step2Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+          method: 'GET'
+        });
+        const step2Data = step2Response?.stepData;
         if (step2Data) {
           console.log('Step 2 data loaded:', step2Data);
+          
+          // Load AI metadata for step 2
+          if (step2Response?.aiMetadata) {
+            Object.assign(loadedAiMetadata, step2Response.aiMetadata);
+          }
           // Ensure industryType is always an array
           if (Array.isArray(step2Data.industryType)) {
             loadedResponses.industryType = step2Data.industryType;
@@ -558,9 +577,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
         
         // Fetch step 3 data
-        const step3Data = await getStepData(3);
+        const step3Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
+          method: 'GET'
+        });
+        const step3Data = step3Response?.stepData;
         if (step3Data) {
           console.log('Step 3 data loaded:', step3Data);
+          
+          // Load AI metadata for step 3
+          if (step3Response?.aiMetadata) {
+            Object.assign(loadedAiMetadata, step3Response.aiMetadata);
+          }
           // Ensure array fields are actually arrays
           loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) ? step3Data.currentChallenges : [];
           
@@ -638,7 +665,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
         
         console.log('Typeform initialized with all step data:', loadedResponses);
+        console.log('AI metadata loaded:', loadedAiMetadata);
         setResponses(loadedResponses);
+        setAiMetadata(loadedAiMetadata);
         setDataInitialized(true);
       } catch (error) {
         console.error('Failed to load step data:', error);
@@ -798,14 +827,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'textarea':
         return (
-          <Textarea
-            value={value || ''}
-            onChange={(e) => handleResponseChange(e.target.value)}
-            placeholder={currentQuestion.placeholder}
-            rows={4}
-            className="text-lg p-3 resize-none"
-            data-testid={`textarea-${currentQuestion.id}`}
-          />
+          <div className="relative">
+            <Textarea
+              value={value || ''}
+              onChange={(e) => handleResponseChange(e.target.value)}
+              placeholder={currentQuestion.placeholder}
+              rows={4}
+              className="text-lg p-3 resize-none"
+              data-testid={`textarea-${currentQuestion.id}`}
+            />
+            {currentQuestion.aiAnalysisField && value && (
+              <div className="absolute top-2 right-2">
+                <AIFieldIndicator
+                  hasAnalysis={!!value}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField]?.confidence || 85}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField]?.summary || 'AI-analyzed field'}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField]?.evidence || []}
+                  analysisType="personal"
+                  shareToken={shareToken}
+                  fieldPath={currentQuestion.fieldPath}
+                  fieldName={currentQuestion.id}
+                  currentValue={value}
+                  onVersionRestored={() => {}}
+                />
+              </div>
+            )}
+          </div>
         );
         
       case 'select':
@@ -844,7 +891,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'multi-input':
         const items = value || [];
         return (
-          <div className="space-y-3">
+          <div className="space-y-3 relative">
+            {currentQuestion.aiAnalysisField && items.length > 0 && (
+              <div className="absolute -top-10 right-0">
+                <AIFieldIndicator
+                  hasAnalysis={items.length > 0}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField]?.confidence || 85}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField]?.summary || 'AI-analyzed field'}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField]?.evidence || []}
+                  analysisType="business"
+                  shareToken={shareToken}
+                  fieldPath={currentQuestion.fieldPath}
+                  fieldName={currentQuestion.id}
+                  currentValue={items}
+                  onVersionRestored={() => {}}
+                />
+              </div>
+            )}
             {items.map((item: string, index: number) => (
               <div key={index} className="flex items-center gap-2">
                 <Input
