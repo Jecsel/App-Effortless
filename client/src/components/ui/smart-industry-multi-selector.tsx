@@ -44,6 +44,8 @@ export function SmartIndustryMultiSelector({
   disabled = false,
   meetingId
 }: SmartIndustryMultiSelectorProps) {
+  // Ensure value is always an array
+  const safeValue = Array.isArray(value) ? value : [];
   const [open, setOpen] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -55,13 +57,13 @@ export function SmartIndustryMultiSelector({
 
   // Check if "Other" is selected to show custom input
   useEffect(() => {
-    if (value.includes('Other')) {
+    if (safeValue.includes('Other')) {
       setShowCustomInput(true);
     } else {
       setShowCustomInput(false);
       setCustomInput('');
     }
-  }, [value]);
+  }, [safeValue]);
 
   // AI analysis for custom input
   const analyzeCustomInput = async (input: string) => {
@@ -102,7 +104,7 @@ export function SmartIndustryMultiSelector({
   }, [customInput, showCustomInput]);
 
   const handleIndustryToggle = (industry: string) => {
-    const currentValues = [...value];
+    const currentValues = [...safeValue];
     
     if (industry === 'Other') {
       if (currentValues.includes('Other')) {
@@ -130,8 +132,8 @@ export function SmartIndustryMultiSelector({
   };
 
   const handleCustomInputAdd = () => {
-    if (customInput.trim() && !value.includes(customInput.trim())) {
-      const newValues = [...value];
+    if (customInput.trim() && !safeValue.includes(customInput.trim())) {
+      const newValues = [...safeValue];
       // Remove "Other" and add the custom value
       const filtered = newValues.filter(v => v !== 'Other');
       onChange([...filtered, customInput.trim()]);
@@ -143,8 +145,8 @@ export function SmartIndustryMultiSelector({
   };
 
   const acceptAISuggestion = () => {
-    if (aiSuggestion && !value.includes(aiSuggestion.match)) {
-      const newValues = [...value];
+    if (aiSuggestion && !safeValue.includes(aiSuggestion.match)) {
+      const newValues = [...safeValue];
       // Remove "Other" and add the AI suggestion
       const filtered = newValues.filter(v => v !== 'Other');
       onChange([...filtered, aiSuggestion.match]);
@@ -165,25 +167,25 @@ export function SmartIndustryMultiSelector({
   };
 
   const removeIndustry = (industry: string) => {
-    onChange(value.filter(v => v !== industry));
+    onChange(safeValue.filter(v => v !== industry));
   };
 
   const getCurrentDisplayValue = () => {
-    if (value.length === 0) {
+    if (safeValue.length === 0) {
       return placeholder;
     }
-    if (value.length === 1) {
-      return value[0];
+    if (safeValue.length === 1) {
+      return safeValue[0];
     }
-    return `${value.length} industries selected`;
+    return `${safeValue.length} industries selected`;
   };
 
   return (
     <div className="space-y-3">
       {/* Selected Industries Display */}
-      {value.length > 0 && (
+      {safeValue.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {value.map((industry) => (
+          {safeValue.map((industry) => (
             <Badge 
               key={industry} 
               variant="secondary"
@@ -212,7 +214,7 @@ export function SmartIndustryMultiSelector({
             aria-expanded={open}
             className={cn(
               "w-full justify-between",
-              value.length === 0 && "text-muted-foreground",
+              safeValue.length === 0 && "text-muted-foreground",
               disabled && "opacity-50 cursor-not-allowed"
             )}
             disabled={disabled}
@@ -237,13 +239,13 @@ export function SmartIndustryMultiSelector({
                 >
                   <div className={cn(
                     "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                    value.includes(industry) 
+                    safeValue.includes(industry) 
                       ? "bg-primary text-primary-foreground" 
                       : "opacity-50"
                   )}>
                     <Check className={cn(
                       "h-4 w-4",
-                      value.includes(industry) ? "opacity-100" : "opacity-0"
+                      safeValue.includes(industry) ? "opacity-100" : "opacity-0"
                     )} />
                   </div>
                   {industry}
@@ -255,7 +257,7 @@ export function SmartIndustryMultiSelector({
       </Popover>
 
       {/* Custom Input Field - Only show when "Other" is selected */}
-      {showCustomInput && value.includes('Other') && (
+      {showCustomInput && safeValue.includes('Other') && (
         <div className="space-y-2">
           <Label htmlFor="custom-industry" className="text-sm font-medium">
             Add a custom industry
@@ -298,7 +300,7 @@ export function SmartIndustryMultiSelector({
             variant="ghost"
             size="sm"
             onClick={() => {
-              const filtered = value.filter(v => v !== 'Other');
+              const filtered = safeValue.filter(v => v !== 'Other');
               onChange(filtered);
               setShowCustomInput(false);
               setCustomInput('');

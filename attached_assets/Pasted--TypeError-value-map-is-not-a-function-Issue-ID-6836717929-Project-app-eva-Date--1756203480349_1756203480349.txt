@@ -1,0 +1,235 @@
+# TypeError: value.map is not a function
+
+**Issue ID:** 6836717929
+**Project:** app-eva
+**Date:** 26/08/2025, 22:16:56
+## Issue Summary
+TypeError: `value.map` is not a function in `SmartIndustryMultiSelector`
+**What's wrong:** The `SmartIndustryMultiSelector` component is attempting to call `.map()` on an undefined or non-array `value` prop.
+**In the trace:** Multiple instances of the same `TypeError` occurred across the session, indicating a persistent issue with the `value` prop's type.
+**Possible cause:** The `value` prop in `SmartIndustryMultiSelector` may be defaulting to `undefined` instead of an empty array `[]` due to an issue in how props are passed or initialized, possibly related to the `TypeformStepWrapper` or `TypeformAnalysisWorkflow` components.
+
+## Tags
+
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** no
+- **level:** error
+- **mechanism:** instrument
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /share/typeform/cef14ff3-6429-40f3-ac0d-9cc98b5e8897
+- **release:** APP.EVA@1.0.0
+- **replayId:** bac526aa04f94bd5bb3e95407d34c5ea
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /share/typeform/cef14ff3-6429-40f3-ac0d-9cc98b5e8897
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/typeform/cef14ff3-6429-40f3-ac0d-9cc98b5e8897
+- **user:** ip:150.107.174.183
+- **viewport:** 2880x1366
+
+## Exception
+
+### Exception 1
+**Type:** TypeError
+**Value:** value.map is not a function
+
+#### Stacktrace
+
+```
+ SmartIndustryMultiSelector in smart-industry-multi-selector.tsx [Line 186] (In app)
+  return (
+    <div className="space-y-3">
+      {/* Selected Industries Display */}
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {value.map((industry) => (  <-- SUSPECT LINE
+            <Badge 
+              key={industry} 
+              variant="secondary"
+              className="flex items-center gap-1 px-3 py-1"
+            >
+ renderWithHooks in ../../react-dom/cjs/react-dom.development.js [Line 15486] (Not in app)
+    } else {
+      ReactCurrentDispatcher$1.current = HooksDispatcherOnMountInDEV;
+    }
+  }
+
+  var children = Component(props, secondArg); // Check if there was a render phase update  <-- SUSPECT LINE
+
+  if (didScheduleRenderPhaseUpdateDuringThisPass) {
+    // Keep rendering in a loop for as long as render phase updates continue to
+    // be scheduled. Use a counter to prevent infinite loops.
+    var numberOfReRenders = 0;
+ mountIndeterminateComponent in ../../react-dom/cjs/react-dom.development.js [Line 20103] (Not in app)
+      ReactStrictModeWarnings.recordLegacyContextWarning(workInProgress, null);
+    }
+
+    setIsRendering(true);
+    ReactCurrentOwner$1.current = workInProgress;
+    value = renderWithHooks(null, workInProgress, Component, props, context, renderLanes);  <-- SUSPECT LINE
+    hasId = checkDidRenderIdHook();
+    setIsRendering(false);
+  }
+
+  {
+ beginWork in ../../react-dom/cjs/react-dom.development.js [Line 21626] (Not in app)
+  workInProgress.lanes = NoLanes;
+
+  switch (workInProgress.tag) {
+    case IndeterminateComponent:
+      {
+        return mountIndeterminateComponent(current, workInProgress, workInProgress.type, renderLanes);  <-- SUSPECT LINE
+      }
+
+    case LazyComponent:
+      {
+        var elementType = workInProgress.elementType;
+ callCallback in ../../react-dom/cjs/react-dom.development.js [Line 4164] (Not in app)
+      var funcArgs = Array.prototype.slice.call(arguments, 3);
+
+      function callCallback() {
+        didCall = true;
+        restoreAfterDispatch();
+        func.apply(context, funcArgs);  <-- SUSPECT LINE
+        didError = false;
+      } // Create a global error event handler. We use this to capture the value
+      // that was thrown. It's possible that this error handler will fire more
+      // than once; for example, if non-React code also calls `dispatchEvent`
+      // and a handler for that event throws. We should be resilient to most of
+ sentryWrapped in ../../@sentry/browser/src/helpers.ts [Line 117] (Not in app)
+
+      // Attempt to invoke user-land function
+      // NOTE: If you are a Sentry user, and you are seeing this stack frame, it
+      //       means the sentry.javascript SDK caught an error invoking your application code. This
+      //       is expected behavior and NOT indicative of a bug with sentry.javascript.
+      return fn.apply(this, wrappedArguments);  <-- SUSPECT LINE
+    } catch (ex) {
+      ignoreNextOnError();
+
+      withScope(scope => {
+        scope.addEventProcessor(event => {
+ invokeGuardedCallbackDev in ../../react-dom/cjs/react-dom.development.js [Line 4213] (Not in app)
+      window.addEventListener('error', handleWindowError);
+      fakeNode.addEventListener(evtType, callCallback, false); // Synchronously dispatch our fake event. If the user-provided function
+      // errors, it will trigger our global error handler.
+
+      evt.initEvent(evtType, false, false);
+      fakeNode.dispatchEvent(evt);  <-- SUSPECT LINE
+
+      if (windowEventDescriptor) {
+        Object.defineProperty(window, 'event', windowEventDescriptor);
+      }
+
+ invokeGuardedCallback in ../../react-dom/cjs/react-dom.development.js [Line 4277] (Not in app)
+ */
+
+function invokeGuardedCallback(name, func, context, a, b, c, d, e, f) {
+  hasError = false;
+  caughtError = null;
+  invokeGuardedCallbackImpl$1.apply(reporter, arguments);  <-- SUSPECT LINE
+}
+/**
+ * Same as invokeGuardedCallback, but instead of returning an error, it stores
+ * it in a global so it can be rethrown by `rethrowCaughtError` later.
+ * TODO: See if caughtError and rethrowError can be unified.
+ beginWork$1 in ../../react-dom/cjs/react-dom.development.js [Line 27490] (Not in app)
+        // Reset the profiler timer.
+        startProfilerTimer(unitOfWork);
+      } // Run beginWork again.
+
+
+      invokeGuardedCallback(null, beginWork, null, current, unitOfWork, lanes);  <-- SUSPECT LINE
+
+      if (hasCaughtError()) {
+        var replayError = clearCaughtError();
+
+        if (typeof replayError === 'object' && replayError !== null && replayError._suppressLogging && typeof originalError === 'object' &&  {snip}
+ performUnitOfWork in ../../react-dom/cjs/react-dom.development.js [Line 26596] (Not in app)
+  setCurrentFiber(unitOfWork);
+  var next;
+
+  if ( (unitOfWork.mode & ProfileMode) !== NoMode) {
+    startProfilerTimer(unitOfWork);
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);  <-- SUSPECT LINE
+    stopProfilerTimerIfRunningAndRecordDelta(unitOfWork, true);
+  } else {
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);
+  }
+
+ workLoopSync in ../../react-dom/cjs/react-dom.development.js [Line 26505] (Not in app)
+
+
+function workLoopSync() {
+  // Already timed out, so perform work without checking if we need to yield.
+  while (workInProgress !== null) {
+    performUnitOfWork(workInProgress);  <-- SUSPECT LINE
+  }
+}
+
+function renderRootConcurrent(root, lanes) {
+  var prevExecutionContext = executionContext;
+ renderRootSync in ../../react-dom/cjs/react-dom.development.js [Line 26473] (Not in app)
+    markRenderStarted(lanes);
+  }
+
+  do {
+    try {
+      workLoopSync();  <-- SUSPECT LINE
+      break;
+    } catch (thrownValue) {
+      handleError(root, thrownValue);
+    }
+  } while (true);
+ performConcurrentWorkOnRoot in ../../react-dom/cjs/react-dom.development.js [Line 25777] (Not in app)
+  // bug we're still investigating. Once the bug in Scheduler is fixed,
+  // we can remove this, since we track expiration ourselves.
+
+
+  var shouldTimeSlice = !includesBlockingLane(root, lanes) && !includesExpiredLane(root, lanes) && ( !didTimeout);
+  var exitStatus = shouldTimeSlice ? renderRootConcurrent(root, lanes) : renderRootSync(root, lanes);  <-- SUSPECT LINE
+
+  if (exitStatus !== RootInProgress) {
+    if (exitStatus === RootErrored) {
+      // If something threw an error, try rendering one more time. We'll
+      // render synchronously to block concurrent data mutations, and we'll
+ workLoop in ../../scheduler/cjs/scheduler.development.js [Line 266] (Not in app)
+    if (typeof callback === 'function') {
+      currentTask.callback = null;
+      currentPriorityLevel = currentTask.priorityLevel;
+      var didUserCallbackTimeout = currentTask.expirationTime <= currentTime;
+
+      var continuationCallback = callback(didUserCallbackTimeout);  <-- SUSPECT LINE
+      currentTime = exports.unstable_now();
+
+      if (typeof continuationCallback === 'function') {
+        currentTask.callback = continuationCallback;
+      } else {
+ flushWork in ../../scheduler/cjs/scheduler.development.js [Line 239] (Not in app)
+
+        throw error;
+      }
+    } else {
+      // No catch in prod code path.
+      return workLoop(hasTimeRemaining, initialTime);  <-- SUSPECT LINE
+    }
+  } finally {
+    currentTask = null;
+    currentPriorityLevel = previousPriorityLevel;
+    isPerformingWork = false;
+ performWorkUntilDeadline in ../../scheduler/cjs/scheduler.development.js [Line 533] (Not in app)
+    // `hasMoreWork` will remain true, and we'll continue the work loop.
+
+    var hasMoreWork = true;
+
+    try {
+      hasMoreWork = scheduledHostCallback(hasTimeRemaining, currentTime);  <-- SUSPECT LINE
+    } finally {
+      if (hasMoreWork) {
+        // If there's more work, schedule the next message event at the end
+        // of the preceding one.
+        schedulePerformWorkUntilDeadline();
+```
