@@ -801,36 +801,47 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           return groups;
         }, {});
         
-        // Define category order and colors
-        const categoryConfig: { [key: string]: { color: string, icon: string, description: string } } = {
+        // Define category order and colors with full class names for Tailwind
+        const categoryConfig: { [key: string]: { borderColor: string, bgColor: string, icon: string, description: string } } = {
           'Communication': { 
-            color: 'blue', 
+            borderColor: 'border-blue-500', 
+            bgColor: 'bg-blue-50',
             icon: '💬', 
             description: 'Client interactions and responses' 
           },
           'Bookkeeping': { 
-            color: 'green', 
+            borderColor: 'border-green-500',
+            bgColor: 'bg-green-50', 
             icon: '📊', 
             description: 'Financial management and invoicing' 
           },
           'Operations/Compliance': { 
-            color: 'purple', 
+            borderColor: 'border-purple-500',
+            bgColor: 'bg-purple-50', 
             icon: '⚙️', 
             description: 'Scheduling and compliance management' 
           },
+          'Administrative Support': {
+            borderColor: 'border-indigo-500',
+            bgColor: 'bg-indigo-50',
+            icon: '📁',
+            description: 'Administrative tasks and support'
+          },
           'Systems/Processes': { 
-            color: 'orange', 
+            borderColor: 'border-orange-500',
+            bgColor: 'bg-orange-50', 
             icon: '📋', 
             description: 'Documentation and process improvement' 
           },
           'Other': { 
-            color: 'gray', 
+            borderColor: 'border-gray-500',
+            bgColor: 'bg-gray-50', 
             icon: '📌', 
             description: 'Additional tasks' 
           }
         };
         
-        const categoryOrder = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes', 'Other'];
+        const categoryOrder = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Administrative Support', 'Systems/Processes', 'Other'];
         
         return (
           <div className="space-y-6">
@@ -839,30 +850,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               if (categoryTasks.length === 0 && category === 'Other') return null;
               
               const config = categoryConfig[category] || categoryConfig['Other'];
-              const colorClass = `border-${config.color}-500`;
-              const bgClass = `bg-${config.color}-50`;
               
               return (
                 <div key={category} className="space-y-3">
                   {categoryTasks.length > 0 && (
                     <>
-                      <div className="flex items-center gap-3">
+                      <div className={`flex items-center gap-3 p-3 rounded-lg ${config.bgColor}`}>
                         <span className="text-2xl">{config.icon}</span>
                         <div>
-                          <h3 className="font-semibold text-lg">{category}</h3>
+                          <h3 className="font-semibold text-lg text-gray-800">{category}</h3>
                           <p className="text-sm text-gray-600">{config.description}</p>
                         </div>
                       </div>
                       
-                      <div className="space-y-3 pl-11">
+                      <div className="space-y-3">
                         {categoryTasks.map((task: any, taskIndex: number) => {
                           const taskTitle = task.title || task.task || '';
                           
                           return (
                             <div key={`${category}-${taskIndex}`} 
-                                 className={`border-l-4 ${colorClass} pl-4 py-3 bg-white rounded-r-lg shadow-sm hover:shadow-md transition-shadow`}>
-                              <div className="space-y-2">
-                                <Input
+                                 className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
+                              <div className="space-y-3">
+                                <textarea
                                   value={taskTitle}
                                   onChange={(e) => {
                                     const newTasks = [...tasks];
@@ -876,48 +885,64 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     handleResponseChange(newTasks);
                                   }}
                                   placeholder="Enter task"
-                                  className="text-base font-medium border-none bg-transparent p-0 focus:ring-0"
+                                  className="w-full text-base font-medium bg-transparent resize-none border-0 p-0 focus:outline-none focus:ring-0 min-h-[24px]"
+                                  rows={1}
+                                  style={{ overflow: 'hidden' }}
+                                  onInput={(e) => {
+                                    const target = e.target as HTMLTextAreaElement;
+                                    target.style.height = 'auto';
+                                    target.style.height = target.scrollHeight + 'px';
+                                  }}
                                   data-testid={`task-${task.originalIndex}`}
                                 />
                                 
-                                <div className="flex items-center gap-4 text-sm">
-                                  {(task.impactRating || task.impact) && (
-                                    <div className="flex items-center gap-1">
-                                      <span className="font-medium text-gray-700">Impact:</span>
-                                      <div className="flex gap-0.5">
-                                        {[...Array(10)].map((_, i) => (
-                                          <div key={i} 
-                                               className={`w-2 h-2 rounded-full ${
-                                                 i < (task.impactRating || task.impact) 
-                                                   ? 'bg-yellow-500' 
-                                                   : 'bg-gray-200'
-                                               }`} />
-                                        ))}
+                                <div className="flex items-center justify-between flex-wrap gap-3">
+                                  <div className="flex items-center gap-4 flex-wrap">
+                                    {(task.impactRating || task.impact) && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Impact:</span>
+                                        <div className="flex items-center gap-0.5">
+                                          {[...Array(10)].map((_, i) => (
+                                            <div key={i} 
+                                                 className={`w-2 h-2 rounded-full transition-colors ${
+                                                   i < (task.impactRating || task.impact) 
+                                                     ? 'bg-yellow-400' 
+                                                     : 'bg-gray-200'
+                                                 }`} />
+                                          ))}
+                                          <span className="text-xs text-gray-500 ml-1">
+                                            {task.impactRating || task.impact}/10
+                                          </span>
+                                        </div>
                                       </div>
-                                    </div>
-                                  )}
-                                  
-                                  {(task.effortRating || task.effort) && (
-                                    <div className="flex items-center gap-1">
-                                      <span className="font-medium text-gray-700">Effort:</span>
-                                      <div className="flex gap-0.5">
-                                        {[...Array(10)].map((_, i) => (
-                                          <div key={i} 
-                                               className={`w-2 h-2 rounded-full ${
-                                                 i < (task.effortRating || task.effort) 
-                                                   ? 'bg-blue-500' 
-                                                   : 'bg-gray-200'
-                                               }`} />
-                                        ))}
+                                    )}
+                                    
+                                    {(task.effortRating || task.effort) && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Effort:</span>
+                                        <div className="flex items-center gap-0.5">
+                                          {[...Array(10)].map((_, i) => (
+                                            <div key={i} 
+                                                 className={`w-2 h-2 rounded-full transition-colors ${
+                                                   i < (task.effortRating || task.effort) 
+                                                     ? 'bg-blue-400' 
+                                                     : 'bg-gray-200'
+                                                 }`} />
+                                          ))}
+                                          <span className="text-xs text-gray-500 ml-1">
+                                            {task.effortRating || task.effort}/10
+                                          </span>
+                                        </div>
                                       </div>
-                                    </div>
-                                  )}
-                                  
-                                  {task.estimatedHours && (
-                                    <span className="text-gray-600">
-                                      ⏱️ {task.estimatedHours}h
-                                    </span>
-                                  )}
+                                    )}
+                                    
+                                    {task.estimatedHours && (
+                                      <div className="flex items-center gap-1 text-sm text-gray-600">
+                                        <span className="text-base">⏱️</span>
+                                        <span>{task.estimatedHours}h</span>
+                                      </div>
+                                    )}
+                                  </div>
                                   
                                   <Button
                                     type="button"
@@ -927,7 +952,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                       const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
                                       handleResponseChange(newTasks);
                                     }}
-                                    className="ml-auto text-red-500 hover:text-red-700"
+                                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
                                   >
                                     Remove
                                   </Button>
@@ -946,8 +971,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleResponseChange([...tasks, { title: '', description: '' }])}
-              className="w-full"
+              onClick={() => handleResponseChange([...tasks, { title: '', description: '', impactRating: 5, effortRating: 5 }])}
+              className="w-full mt-4"
               data-testid="add-task"
             >
               <Plus className="w-4 h-4 mr-2" />
