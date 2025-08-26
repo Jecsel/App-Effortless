@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Plus, X, Loader2, CheckCircle, Heart } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
-import { AIFieldIndicator } from './AIFieldIndicator';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
 
