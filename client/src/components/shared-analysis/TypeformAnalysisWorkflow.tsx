@@ -282,6 +282,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       required: false,
       placeholder: 'Add a goal',
       aiAnalysisField: 'goals12Months'
+    },
+    
+    // Core Role Objectives Section (Step 4)
+    {
+      id: 'objectives',
+      section: 'Core Role Objectives',
+      fieldPath: 'step4.objectives',
+      question: 'What are the core role objectives?',
+      description: 'Define the key responsibilities and outcomes for this role',
+      type: 'objectives',
+      required: false,
+      placeholder: 'Add an objective',
+      aiAnalysisField: 'coreObjectives'
+    },
+    {
+      id: 'keyTasks',
+      section: 'Core Role Objectives',
+      fieldPath: 'step4.keyTasks',
+      question: 'What are the key tasks to achieve these objectives?',
+      description: 'List the specific tasks and activities needed',
+      type: 'tasks',
+      required: false,
+      placeholder: 'Add a task',
+      aiAnalysisField: 'keyTasks'
     }
   ], []);
   
@@ -388,9 +412,24 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         // Fetch step 4 data
         const step4Data = await getStepData(4);
-        if (step4Data && step4Data.objectives) {
+        if (step4Data) {
           console.log('Step 4 data loaded:', step4Data);
-          loadedResponses.objectives = Array.isArray(step4Data.objectives) ? step4Data.objectives : [];
+          
+          // Handle objectives - can be either array or object with coreObjectives array
+          if (Array.isArray(step4Data.objectives)) {
+            loadedResponses.objectives = step4Data.objectives;
+          } else if (Array.isArray(step4Data.coreObjectives)) {
+            loadedResponses.objectives = step4Data.coreObjectives;
+          } else {
+            loadedResponses.objectives = [];
+          }
+          
+          // Handle keyTasks
+          if (Array.isArray(step4Data.keyTasks)) {
+            loadedResponses.keyTasks = step4Data.keyTasks;
+          } else {
+            loadedResponses.keyTasks = [];
+          }
         }
         
         // Fetch step 5 data
@@ -648,6 +687,123 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             >
               <Plus className="w-4 h-4 mr-2" />
               {currentQuestion.placeholder}
+            </Button>
+          </div>
+        );
+        
+      case 'objectives':
+        const objectives = value || [];
+        return (
+          <div className="space-y-4">
+            {objectives.map((obj: any, index: number) => {
+              const objective = typeof obj === 'string' ? { objective: obj } : obj;
+              return (
+                <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
+                  <div className="space-y-2">
+                    <Input
+                      value={objective.objective || ''}
+                      onChange={(e) => {
+                        const newObjectives = [...objectives];
+                        if (typeof newObjectives[index] === 'string') {
+                          newObjectives[index] = e.target.value;
+                        } else {
+                          newObjectives[index] = { ...objective, objective: e.target.value };
+                        }
+                        handleResponseChange(newObjectives);
+                      }}
+                      placeholder="Enter objective"
+                      className="text-lg p-3 font-medium"
+                      data-testid={`objective-${index}`}
+                    />
+                    {objective.measurableMetrics && (
+                      <p className="text-sm text-gray-600 pl-2">
+                        Metrics: {objective.measurableMetrics}
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const newObjectives = objectives.filter((_: any, i: number) => i !== index);
+                        handleResponseChange(newObjectives);
+                      }}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleResponseChange([...objectives, { objective: '' }])}
+              className="w-full"
+              data-testid="add-objective"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Objective
+            </Button>
+          </div>
+        );
+        
+      case 'tasks':
+        const tasks = value || [];
+        return (
+          <div className="space-y-4">
+            {tasks.map((task: any, index: number) => {
+              const taskObj = typeof task === 'string' ? { task: task } : task;
+              return (
+                <div key={index} className="border rounded-lg p-4 space-y-3">
+                  <div className="space-y-2">
+                    <Input
+                      value={taskObj.task || ''}
+                      onChange={(e) => {
+                        const newTasks = [...tasks];
+                        if (typeof newTasks[index] === 'string') {
+                          newTasks[index] = e.target.value;
+                        } else {
+                          newTasks[index] = { ...taskObj, task: e.target.value };
+                        }
+                        handleResponseChange(newTasks);
+                      }}
+                      placeholder="Enter task"
+                      className="text-lg p-3"
+                      data-testid={`task-${index}`}
+                    />
+                    {taskObj.impact && (
+                      <div className="flex gap-4 text-sm">
+                        <span className="text-gray-600">Impact: {taskObj.impact}</span>
+                        {taskObj.effort && <span className="text-gray-600">Effort: {taskObj.effort}</span>}
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const newTasks = tasks.filter((_: any, i: number) => i !== index);
+                        handleResponseChange(newTasks);
+                      }}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleResponseChange([...tasks, { task: '' }])}
+              className="w-full"
+              data-testid="add-task"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Task
             </Button>
           </div>
         );
