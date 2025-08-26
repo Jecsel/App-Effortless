@@ -415,7 +415,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
               {/* Analysis Actions */}
               <div className="flex justify-between items-center border-b pb-3 mb-4">
                 <h3 className="text-lg font-semibold">Analysis Results</h3>
-                <div className="flex items-center gap-2">
+                <div key={`button-group-${analysis?.id || 'default'}`} className="flex items-center gap-2">
                   <Button
                     onClick={() => createShareLinkMutation.mutate()}
                     disabled={createShareLinkMutation.isPending}
@@ -425,73 +425,56 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <Share2 className="w-4 h-4 mr-2" />
                     {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
                   </Button>
-                  <button
-                    type="button"
-                    onClick={async (e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      console.log('Interactive button clicked!');
-                      toast({
-                        title: "Creating Interactive Link",
-                        description: "Preparing typeform-style share link...",
-                      });
-                      try {
-                        const response = await fetch(`/api/share-analysis/meetings/${meetingId}/share`, {
+                  {/* Force render Interactive button */}
+                  {true && (
+                    <Button
+                      onClick={() => {
+                        console.log('Interactive button clicked!');
+                        toast({
+                          title: "Creating Interactive Link",
+                          description: "Preparing typeform-style share link...",
+                        });
+                        
+                        // Direct API call
+                        fetch(`/api/share-analysis/meetings/${meetingId}/share`, {
                           method: 'POST',
                           headers: {
                             'Content-Type': 'application/json',
                           },
                           credentials: 'include',
                           body: JSON.stringify({ expiresInDays: 30, mode: 'typeform' })
+                        })
+                        .then(res => {
+                          if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                          return res.json();
+                        })
+                        .then(data => {
+                          console.log('Typeform share link created:', data);
+                          setTypeformShareUrl(data.shareUrl);
+                          setShowTypeformShareDialog(true);
+                          toast({
+                            title: "Interactive link ready!",
+                            description: "Your typeform-style analysis link has been created"
+                          });
+                        })
+                        .catch(error => {
+                          console.error('Failed to create typeform link:', error);
+                          toast({
+                            title: "Failed to create link",
+                            description: error instanceof Error ? error.message : "Please try again",
+                            variant: "destructive"
+                          });
                         });
-                        
-                        if (!response.ok) {
-                          throw new Error(`HTTP error! status: ${response.status}`);
-                        }
-                        
-                        const data = await response.json();
-                        console.log('Typeform share link created:', data);
-                        setTypeformShareUrl(data.shareUrl);
-                        setShowTypeformShareDialog(true);
-                        toast({
-                          title: "Interactive link ready!",
-                          description: "Your typeform-style analysis link has been created"
-                        });
-                      } catch (error) {
-                        console.error('Failed to create typeform link:', error);
-                        toast({
-                          title: "Failed to create link",
-                          description: error instanceof Error ? error.message : "Please try again",
-                          variant: "destructive"
-                        });
-                      }
-                    }}
-                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 h-9 px-3 border border-input bg-background hover:bg-accent hover:text-accent-foreground"
-                    style={{
-                      backgroundColor: '#EFF6FF',
-                      borderColor: '#BFDBFE',
-                      color: '#1D4ED8',
-                      padding: '8px 12px',
-                      borderRadius: '6px',
-                      fontSize: '14px',
-                      fontWeight: '500',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}
-                    data-testid="interactive-share-button"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="8" y1="6" x2="21" y2="6"></line>
-                      <line x1="8" y1="12" x2="21" y2="12"></line>
-                      <line x1="8" y1="18" x2="21" y2="18"></line>
-                      <line x1="3" y1="6" x2="3.01" y2="6"></line>
-                      <line x1="3" y1="12" x2="3.01" y2="12"></line>
-                      <line x1="3" y1="18" x2="3.01" y2="18"></line>
-                    </svg>
-                    <span style={{ fontWeight: '500' }}>Interactive</span>
-                  </button>
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+                      data-testid="interactive-share-button"
+                    >
+                      <List className="w-4 h-4 mr-2" />
+                      Interactive
+                    </Button>
+                  )}
                   <Button
                     onClick={() => setIsEditModalOpen(true)}
                     variant="outline"
