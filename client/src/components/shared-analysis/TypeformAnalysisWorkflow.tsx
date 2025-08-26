@@ -334,17 +334,59 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Auto-resize task textareas when displaying tasks question
   useEffect(() => {
     if (currentQuestion?.type === 'tasks') {
-      // Small delay to ensure DOM is updated
-      const timer = setTimeout(() => {
+      // Function to resize all task textareas
+      const resizeTextareas = () => {
         const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
         textareas.forEach((textarea: any) => {
           if (textarea) {
+            // Always resize, even if empty
             textarea.style.height = 'auto';
-            textarea.style.height = Math.max(32, textarea.scrollHeight) + 'px';
+            textarea.style.minHeight = '3rem';
+            
+            if (textarea.value) {
+              // Calculate proper height based on content
+              const scrollHeight = textarea.scrollHeight;
+              const newHeight = Math.max(48, scrollHeight + 4); // Add small padding
+              textarea.style.height = newHeight + 'px';
+            } else {
+              // Set minimum height for empty textareas
+              textarea.style.height = '3rem';
+            }
           }
         });
-      }, 100);
-      return () => clearTimeout(timer);
+      };
+      
+      // Create observer to watch for DOM changes
+      const observer = new MutationObserver(() => {
+        resizeTextareas();
+      });
+      
+      // Start observing the document for added nodes
+      const targetNode = document.querySelector('[data-testid^="task-"]')?.parentElement?.parentElement;
+      if (targetNode) {
+        observer.observe(targetNode, { 
+          childList: true, 
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['style']
+        });
+      }
+      
+      // Resize immediately
+      resizeTextareas();
+      
+      // Also resize after delays to catch any async updates
+      const timer1 = setTimeout(resizeTextareas, 100);
+      const timer2 = setTimeout(resizeTextareas, 300);
+      const timer3 = setTimeout(resizeTextareas, 600);
+      
+      return () => {
+        observer.disconnect();
+        clearTimeout(timer1);
+        clearTimeout(timer2);
+        clearTimeout(timer3);
+      };
     }
   }, [currentQuestion, responses]);
   
@@ -888,39 +930,45 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                             <div key={`${category}-${taskIndex}`} 
                                  className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
                               <div className="space-y-3">
-                                <textarea
-                                  value={taskTitle}
-                                  onChange={(e) => {
-                                    const newTasks = [...tasks];
-                                    const originalIndex = task.originalIndex;
-                                    if (typeof newTasks[originalIndex] === 'string') {
-                                      newTasks[originalIndex] = e.target.value;
-                                    } else {
-                                      const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
-                                      newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
-                                    }
-                                    handleResponseChange(newTasks);
-                                  }}
-                                  placeholder="Enter task"
-                                  className="w-full text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-relaxed"
-                                  rows={Math.max(1, Math.ceil(taskTitle.length / 50))}
-                                  style={{ 
-                                    overflow: 'hidden',
-                                    minHeight: '2rem',
-                                    lineHeight: '1.5'
-                                  }}
-                                  onInput={(e) => {
-                                    const target = e.target as HTMLTextAreaElement;
-                                    target.style.height = 'auto';
-                                    target.style.height = Math.max(32, target.scrollHeight) + 'px';
-                                  }}
-                                  onFocus={(e) => {
-                                    const target = e.target as HTMLTextAreaElement;
-                                    target.style.height = 'auto';
-                                    target.style.height = Math.max(32, target.scrollHeight) + 'px';
-                                  }}
-                                  data-testid={`task-${task.originalIndex}`}
-                                />
+                                <div className="w-full">
+                                  <textarea
+                                    value={taskTitle}
+                                    onChange={(e) => {
+                                      const newTasks = [...tasks];
+                                      const originalIndex = task.originalIndex;
+                                      if (typeof newTasks[originalIndex] === 'string') {
+                                        newTasks[originalIndex] = e.target.value;
+                                      } else {
+                                        const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
+                                        newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
+                                      }
+                                      handleResponseChange(newTasks);
+                                    }}
+                                    placeholder="Enter task"
+                                    className="w-full text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-normal text-gray-800"
+                                    rows={Math.max(2, Math.ceil(taskTitle.length / 45))}
+                                    style={{ 
+                                      overflow: 'visible',
+                                      minHeight: '3rem',
+                                      lineHeight: '1.4',
+                                      wordBreak: 'break-word',
+                                      whiteSpace: 'pre-wrap'
+                                    }}
+                                    onInput={(e) => {
+                                      const target = e.target as HTMLTextAreaElement;
+                                      target.style.height = 'auto';
+                                      target.style.height = target.scrollHeight + 'px';
+                                    }}
+                                    onFocus={(e) => {
+                                      const target = e.target as HTMLTextAreaElement;
+                                      setTimeout(() => {
+                                        target.style.height = 'auto';
+                                        target.style.height = target.scrollHeight + 'px';
+                                      }, 0);
+                                    }}
+                                    data-testid={`task-${task.originalIndex}`}
+                                  />
+                                </div>
                                 
                                 <div className="flex items-center justify-between flex-wrap gap-3">
                                   <div className="flex items-center gap-4 flex-wrap">
