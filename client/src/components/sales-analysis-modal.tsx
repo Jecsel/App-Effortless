@@ -415,7 +415,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
               {/* Analysis Actions */}
               <div className="flex justify-between items-center border-b pb-3 mb-4">
                 <h3 className="text-lg font-semibold">Analysis Results</h3>
-                <div key={`button-group-${analysis?.id || 'default'}`} className="flex items-center gap-2">
+                <div className="flex items-center gap-2">
                   <Button
                     onClick={() => createShareLinkMutation.mutate()}
                     disabled={createShareLinkMutation.isPending}
@@ -425,56 +425,16 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     <Share2 className="w-4 h-4 mr-2" />
                     {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
                   </Button>
-                  {/* Force render Interactive button */}
-                  {true && (
-                    <Button
-                      onClick={() => {
-                        console.log('Interactive button clicked!');
-                        toast({
-                          title: "Creating Interactive Link",
-                          description: "Preparing typeform-style share link...",
-                        });
-                        
-                        // Direct API call
-                        fetch(`/api/share-analysis/meetings/${meetingId}/share`, {
-                          method: 'POST',
-                          headers: {
-                            'Content-Type': 'application/json',
-                          },
-                          credentials: 'include',
-                          body: JSON.stringify({ expiresInDays: 30, mode: 'typeform' })
-                        })
-                        .then(res => {
-                          if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-                          return res.json();
-                        })
-                        .then(data => {
-                          console.log('Typeform share link created:', data);
-                          setTypeformShareUrl(data.shareUrl);
-                          setShowTypeformShareDialog(true);
-                          toast({
-                            title: "Interactive link ready!",
-                            description: "Your typeform-style analysis link has been created"
-                          });
-                        })
-                        .catch(error => {
-                          console.error('Failed to create typeform link:', error);
-                          toast({
-                            title: "Failed to create link",
-                            description: error instanceof Error ? error.message : "Please try again",
-                            variant: "destructive"
-                          });
-                        });
-                      }}
-                      variant="outline"
-                      size="sm"
-                      className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
-                      data-testid="interactive-share-button"
-                    >
-                      <List className="w-4 h-4 mr-2" />
-                      Interactive
-                    </Button>
-                  )}
+                  <Button
+                    onClick={() => createTypeformShareLinkMutation.mutate()}
+                    disabled={createTypeformShareLinkMutation.isPending}
+                    variant="outline"
+                    size="sm"
+                    className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+                  >
+                    <List className="w-4 h-4 mr-2" />
+                    {createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}
+                  </Button>
                   <Button
                     onClick={() => setIsEditModalOpen(true)}
                     variant="outline"
