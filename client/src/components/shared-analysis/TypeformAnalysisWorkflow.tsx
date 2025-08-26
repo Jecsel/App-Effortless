@@ -697,6 +697,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           <div className="space-y-4">
             {objectives.map((obj: any, index: number) => {
               const objective = typeof obj === 'string' ? { objective: obj } : obj;
+              const priorityStruct = objective.priorityStructure;
+              
               return (
                 <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
                   <div className="space-y-2">
@@ -715,11 +717,40 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       className="text-lg p-3 font-medium"
                       data-testid={`objective-${index}`}
                     />
-                    {objective.measurableMetrics && (
+                    
+                    {/* Show priority structure details if available */}
+                    {priorityStruct && (
+                      <div className="pl-2 space-y-2 text-sm">
+                        {priorityStruct.coreResponsibilities && priorityStruct.coreResponsibilities.length > 0 && (
+                          <div>
+                            <p className="font-medium text-gray-700">Core Responsibilities:</p>
+                            <ul className="list-disc pl-5 text-gray-600">
+                              {priorityStruct.coreResponsibilities.map((resp: string, idx: number) => (
+                                <li key={idx}>{resp}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {priorityStruct.successMetrics && priorityStruct.successMetrics.length > 0 && (
+                          <div>
+                            <p className="font-medium text-gray-700">Success Metrics:</p>
+                            <ul className="list-disc pl-5 text-gray-600">
+                              {priorityStruct.successMetrics.map((metric: string, idx: number) => (
+                                <li key={idx}>{metric}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    
+                    {/* Show simple metrics if no priority structure */}
+                    {!priorityStruct && objective.measurableMetrics && (
                       <p className="text-sm text-gray-600 pl-2">
                         Metrics: {objective.measurableMetrics}
                       </p>
                     )}
+                    
                     <Button
                       type="button"
                       variant="ghost"

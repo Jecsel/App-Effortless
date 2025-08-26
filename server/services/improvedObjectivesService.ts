@@ -479,9 +479,12 @@ IMPORTANT:
         
         const category = categoryMap[keyPriority] || keyPriority.toLowerCase().replace(/[/\s]/g, '');
         
+        // Create a comprehensive objective text that includes details
+        const comprehensiveObjective = `${keyPriority}: ${coreResponsibilities?.slice(0, 2).join('; ') || 'Manage core responsibilities'}`;
+        
         // Create a structured objective for each priority
         objectives.push({
-          objective: keyPriority,
+          objective: comprehensiveObjective,
           metric: successMetrics?.join('; ') || 'Success metrics to be defined',
           timebound: 'Ongoing with monthly reviews',
           dependencies: [],
