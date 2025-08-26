@@ -415,34 +415,50 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
               {/* Analysis Actions */}
               <div className="flex justify-between items-center border-b pb-3 mb-4">
                 <h3 className="text-lg font-semibold">Analysis Results</h3>
-                <div className="flex gap-2">
-                  <button
+                <div className="flex items-center gap-2">
+                  <Button
                     type="button"
-                    onClick={() => createShareLinkMutation.mutate()}
+                    onClick={() => {
+                      console.log('Share button clicked');
+                      createShareLinkMutation.mutate();
+                    }}
                     disabled={createShareLinkMutation.isPending}
-                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                    variant="outline"
+                    size="sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}
                   >
-                    <Share2 className="w-4 h-4 mr-1.5" />
-                    {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
-                  </button>
-                  <button
+                    <Share2 className="h-4 w-4" />
+                    <span>{createShareLinkMutation.isPending ? 'Creating...' : 'Share'}</span>
+                  </Button>
+                  <Button
                     type="button"
-                    onClick={() => createTypeformShareLinkMutation.mutate()}
+                    onClick={() => {
+                      console.log('Interactive button clicked');
+                      createTypeformShareLinkMutation.mutate();
+                    }}
                     disabled={createTypeformShareLinkMutation.isPending}
-                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    variant="outline"
+                    size="sm"
+                    className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}
                     title="Share with interactive form experience"
                   >
-                    <List className="w-4 h-4 mr-1.5" />
-                    {createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}
-                  </button>
-                  <button
+                    <List className="h-4 w-4" />
+                    <span>{createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}</span>
+                  </Button>
+                  <Button
                     type="button"
-                    onClick={() => setIsEditModalOpen(true)}
-                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50"
+                    onClick={() => {
+                      console.log('Edit button clicked');
+                      setIsEditModalOpen(true);
+                    }}
+                    variant="outline"
+                    size="sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}
                   >
-                    <Edit3 className="w-4 h-4 mr-1.5" />
-                    Edit
-                  </button>
+                    <Edit3 className="h-4 w-4" />
+                    <span>Edit</span>
+                  </Button>
                 </div>
               </div>
               
