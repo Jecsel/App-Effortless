@@ -1,0 +1,67 @@
+# Error: 404: {"message":"Sales analysis not found"}
+
+**Issue ID:** 6836638515
+**Project:** app-eva
+**Date:** 26/08/2025, 21:28:03
+## Issue Summary
+404 Error: Sales Analysis Not Found for Meeting 3147
+**What's wrong:** Encountered a **404 error** with message **'Sales analysis not found'** while accessing `/meetings`. This occurred during a GET request for `/api/sales-analysis/meetings/3147/sales-analysis`.
+**Possible cause:** The **sales analysis data** for meeting ID **3147** may be **missing or incorrectly referenced**, leading to the 404 error.
+
+## Tags
+
+- **apiError:** True
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** yes
+- **level:** error
+- **mechanism:** generic
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /meetings
+- **release:** APP.EVA@1.0.0
+- **replayId:** c958f0d87eb34013ad6733c9dc00523e
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /meetings
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/meetings
+- **user:** ip:150.107.174.183
+- **viewport:** 2101x1366
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** 404: {"message":"Sales analysis not found"}
+
+#### Stacktrace
+
+```
+ throwIfResNotOk in queryClient.ts [Line 11] (In app)
+    // Dispatch custom event for 401 errors
+    if (res.status === 401) {
+      window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
+    }
+    const text = (await res.text()) || res.statusText;
+    const error = new Error(`${res.status}: ${text}`);  <-- SUSPECT LINE
+    
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+ <anonymous> in queryClient.ts [Line 73] (In app)
+
+    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
+      return null;
+    }
+
+    await throwIfResNotOk(res);  <-- SUSPECT LINE
+    return await res.json();
+  };
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+```
