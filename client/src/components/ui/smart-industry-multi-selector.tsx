@@ -1,5 +1,5 @@
 // Smart Industry Multi-Select with AI-powered matching
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, ChevronDown, Sparkles, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -44,8 +44,14 @@ export function SmartIndustryMultiSelector({
   disabled = false,
   meetingId
 }: SmartIndustryMultiSelectorProps) {
-  // Ensure value is always an array
-  const safeValue = Array.isArray(value) ? value : [];
+  // Ensure value is always an array with extra safety checks
+  const safeValue = React.useMemo(() => {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') return [value];
+    console.warn('SmartIndustryMultiSelector received non-array value:', value);
+    return [];
+  }, [value]);
   const [open, setOpen] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [showCustomInput, setShowCustomInput] = useState(false);

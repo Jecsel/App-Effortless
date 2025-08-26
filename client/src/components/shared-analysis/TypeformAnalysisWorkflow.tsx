@@ -337,22 +337,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const step2Data = await getStepData(2);
         if (step2Data) {
           console.log('Step 2 data loaded:', step2Data);
-          loadedResponses.industryType = step2Data.industryType || [];
+          // Ensure industryType is always an array
+          if (Array.isArray(step2Data.industryType)) {
+            loadedResponses.industryType = step2Data.industryType;
+          } else if (typeof step2Data.industryType === 'string' && step2Data.industryType) {
+            // If it's a string, convert to array
+            loadedResponses.industryType = [step2Data.industryType];
+          } else {
+            loadedResponses.industryType = [];
+          }
           loadedResponses.businessDescription = step2Data.businessDescription || '';
           loadedResponses.businessRunningLength = step2Data.businessRunningLength || '';
           loadedResponses.website = step2Data.website || '';
-          loadedResponses.socialPages = step2Data.socialPages || [];
-          loadedResponses.primaryClientTypes = step2Data.primaryClientTypes || [];
-          loadedResponses.coreCompanyValues = step2Data.coreCompanyValues || [];
-          loadedResponses.currentSoftwareTools = step2Data.currentSoftwareTools || [];
+          // Ensure all array fields are actually arrays
+          loadedResponses.socialPages = Array.isArray(step2Data.socialPages) ? step2Data.socialPages : [];
+          loadedResponses.primaryClientTypes = Array.isArray(step2Data.primaryClientTypes) ? step2Data.primaryClientTypes : [];
+          loadedResponses.coreCompanyValues = Array.isArray(step2Data.coreCompanyValues) ? step2Data.coreCompanyValues : [];
+          loadedResponses.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
         }
         
         // Fetch step 3 data
         const step3Data = await getStepData(3);
         if (step3Data) {
           console.log('Step 3 data loaded:', step3Data);
-          loadedResponses.currentChallenges = step3Data.currentChallenges || [];
-          loadedResponses.goals12Months = step3Data.goals12Months || [];
+          // Ensure array fields are actually arrays
+          loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) ? step3Data.currentChallenges : [];
+          loadedResponses.goals12Months = Array.isArray(step3Data.goals12Months) ? step3Data.goals12Months : [];
           
           if (step3Data.timeAllocation) {
             loadedResponses.adminWork = step3Data.timeAllocation.adminWork || '';
@@ -365,7 +375,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const step4Data = await getStepData(4);
         if (step4Data && step4Data.objectives) {
           console.log('Step 4 data loaded:', step4Data);
-          loadedResponses.objectives = step4Data.objectives || [];
+          loadedResponses.objectives = Array.isArray(step4Data.objectives) ? step4Data.objectives : [];
         }
         
         // Fetch step 5 data
@@ -717,8 +727,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         <AIAnalysisProgressModal
           isOpen={isAnalyzing}
           onClose={() => setIsAnalyzing(false)}
-          externalProgress={analysisProgress}
-          stage="analyzing"
+          analysisProgress={analysisProgress}
+          analysisStage="analyzing"
         />
       )}
     </>
