@@ -43,6 +43,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [responses, setResponses] = useState<Record<string, any>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [aiInsights, setAiInsights] = useState<Record<string, any>>({});
+  const [aiMetadata, setAiMetadata] = useState<Record<string, any>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -515,10 +516,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       console.log('Loading step data for typeform workflow...');
       const loadedResponses: Record<string, any> = {};
+      const loadedMetadata: Record<string, any> = {};
       
       try {
-        // Use the existing getStepData function from the hook
-        const step1Data = await getStepData(1);
+        // Fetch step 1 data with metadata
+        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        const step1Data = step1Response?.stepData;
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
           // Basic contact info - from GHL
@@ -533,12 +538,29 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           loadedResponses.techComfort = step1Data.techComfortLevel || step1Data.techComfort || '';
           loadedResponses.currentReading = step1Data.currentReading || '';
           loadedResponses.freeTime = step1Data.freeTimeActivities || step1Data.freeTime || '';
+          
+          // Load AI metadata from response
+          if (step1Response?.aiMetadata) {
+            Object.keys(step1Response.aiMetadata).forEach(field => {
+              loadedMetadata[field] = step1Response.aiMetadata[field];
+            });
+          }
         }
         
-        // Fetch step 2 data
-        const step2Data = await getStepData(2);
+        // Fetch step 2 data with metadata
+        const step2Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+          method: 'GET'
+        });
+        const step2Data = step2Response?.stepData;
         if (step2Data) {
           console.log('Step 2 data loaded:', step2Data);
+          
+          // Load AI metadata from response
+          if (step2Response?.aiMetadata) {
+            Object.keys(step2Response.aiMetadata).forEach(field => {
+              loadedMetadata[field] = step2Response.aiMetadata[field];
+            });
+          }
           // Ensure industryType is always an array
           if (Array.isArray(step2Data.industryType)) {
             loadedResponses.industryType = step2Data.industryType;
@@ -558,10 +580,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           loadedResponses.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
         }
         
-        // Fetch step 3 data
-        const step3Data = await getStepData(3);
+        // Fetch step 3 data with metadata
+        const step3Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
+          method: 'GET'
+        });
+        const step3Data = step3Response?.stepData;
         if (step3Data) {
           console.log('Step 3 data loaded:', step3Data);
+          
+          // Load AI metadata from response
+          if (step3Response?.aiMetadata) {
+            Object.keys(step3Response.aiMetadata).forEach(field => {
+              loadedMetadata[field] = step3Response.aiMetadata[field];
+            });
+          }
           // Ensure array fields are actually arrays
           loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) ? step3Data.currentChallenges : [];
           
@@ -605,10 +637,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Fetch step 4 data
-        const step4Data = await getStepData(4);
+        // Fetch step 4 data with metadata
+        const step4Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/4/data`, {
+          method: 'GET'
+        });
+        const step4Data = step4Response?.stepData;
         if (step4Data) {
           console.log('Step 4 data loaded:', step4Data);
+          
+          // Load AI metadata from response
+          if (step4Response?.aiMetadata) {
+            Object.keys(step4Response.aiMetadata).forEach(field => {
+              loadedMetadata[field] = step4Response.aiMetadata[field];
+            });
+          }
           
           // Handle objectives - can be either array or object with coreObjectives array
           if (Array.isArray(step4Data.objectives)) {
@@ -639,7 +681,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
         
         console.log('Typeform initialized with all step data:', loadedResponses);
+        console.log('AI metadata loaded:', loadedMetadata);
         setResponses(loadedResponses);
+        setAiMetadata(loadedMetadata);
         setDataInitialized(true);
       } catch (error) {
         console.error('Failed to load step data:', error);
@@ -811,11 +855,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             {currentQuestion.aiAnalysisField && value && (
               <div className="absolute top-2 right-2">
                 <AIFieldIndicator
-                  hasAnalysis={!!value}
-                  confidence={85}
-                  summary='AI-analyzed field'
-                  evidence={[]}
-                  analysisType="personal"
+                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                  analysisType="personality"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
                   fieldName={currentQuestion.id}
@@ -867,10 +911,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             {currentQuestion.aiAnalysisField && items.length > 0 && (
               <div className="absolute -top-10 right-0">
                 <AIFieldIndicator
-                  hasAnalysis={items.length > 0}
-                  confidence={85}
-                  summary='AI-analyzed field'
-                  evidence={[]}
+                  hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
                   analysisType="business"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
