@@ -119,7 +119,8 @@ export class UnifiedAnalysisOrchestrator {
 
     const phase2Results: Phase2Results = {
       confidence: {},
-      evidence: {}
+      evidence: {},
+      keyTasks: [] // Initialize with empty array to ensure it's always present
     };
 
     const sourcesUsed: string[] = [];
@@ -439,6 +440,38 @@ export class UnifiedAnalysisOrchestrator {
         if (roleResult.objectives) {
           phase2Results.coreObjectives = roleResult.objectives;
           phase2Results.confidence.coreObjectives = roleResult.confidence || 0;
+          
+          // Generate key tasks from objectives with delegation readiness scores
+          phase2Results.keyTasks = roleResult.objectives
+            .slice(0, 5)
+            .map((obj: any, index: number) => {
+              // Extract tasks from priorityStructure if available
+              if (obj.priorityStructure && obj.priorityStructure.coreResponsibilities) {
+                const responsibilities = obj.priorityStructure.coreResponsibilities.slice(0, 2);
+                return responsibilities.map((resp: string, respIndex: number) => ({
+                  title: resp,
+                  description: `Implement: ${resp}. Part of ${obj.priorityStructure.keyPriority} objectives.`,
+                  impactRating: 8 - respIndex, // Higher priority tasks get higher impact
+                  effortRating: 3, // Low effort for delegation
+                  estimatedHours: 10,
+                  priority: obj.priority || 'high'
+                }));
+              } else {
+                // Fallback if no priorityStructure
+                return {
+                  title: `Implement: ${obj.objective}`,
+                  description: `${obj.metric || 'Achieve measurable improvement'}. ${obj.timebound || 'Ongoing with monthly reviews'}.`,
+                  impactRating: obj.priority === 'high' ? 8 : 6,
+                  effortRating: 3,
+                  estimatedHours: 20,
+                  priority: obj.priority || 'medium'
+                };
+              }
+            })
+            .flat() // Flatten array if we have multiple tasks per objective
+            .slice(0, 10); // Limit to 10 tasks total
+          
+          phase2Results.confidence.keyTasks = roleResult.confidence || 0;
         }
         // Include enhanced objectives metadata for comprehensive analysis
         if (roleResult.metadata) {
