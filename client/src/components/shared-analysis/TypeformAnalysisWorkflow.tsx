@@ -362,7 +362,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           console.log('Step 3 data loaded:', step3Data);
           // Ensure array fields are actually arrays
           loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) ? step3Data.currentChallenges : [];
-          loadedResponses.goals12Months = Array.isArray(step3Data.goals12Months) ? step3Data.goals12Months : [];
+          
+          // Handle goals12Months - can be either array or object format
+          if (Array.isArray(step3Data.goals12Months)) {
+            loadedResponses.goals12Months = step3Data.goals12Months;
+          } else if (step3Data.goals12Months && typeof step3Data.goals12Months === 'object') {
+            // Handle object format with transcriptGoals and industryBenchmarkGoals
+            if (Array.isArray(step3Data.goals12Months.transcriptGoals)) {
+              loadedResponses.goals12Months = step3Data.goals12Months.transcriptGoals;
+            } else if (Array.isArray(step3Data.goals12Months.industryBenchmarkGoals)) {
+              loadedResponses.goals12Months = step3Data.goals12Months.industryBenchmarkGoals;
+            } else {
+              loadedResponses.goals12Months = [];
+            }
+          } else {
+            loadedResponses.goals12Months = [];
+          }
           
           if (step3Data.timeAllocation) {
             loadedResponses.adminWork = step3Data.timeAllocation.adminWork || '';
