@@ -21,7 +21,7 @@ interface TypeformQuestion {
   fieldPath: string;
   question: string;
   description?: string;
-  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number';
+  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number' | 'objectives' | 'tasks';
   required: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
@@ -783,6 +783,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'tasks':
         const tasks = value || [];
         
+        // Auto-resize all task textareas on mount/update
+        React.useEffect(() => {
+          const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
+          textareas.forEach((textarea: any) => {
+            if (textarea) {
+              textarea.style.height = 'auto';
+              textarea.style.height = Math.max(32, textarea.scrollHeight) + 'px';
+            }
+          });
+        }, [tasks]);
+        
         // Group tasks by objective category
         const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
           // Extract objective category from description
@@ -885,13 +896,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     handleResponseChange(newTasks);
                                   }}
                                   placeholder="Enter task"
-                                  className="w-full text-base font-medium bg-transparent resize-none border-0 p-0 focus:outline-none focus:ring-0 min-h-[24px]"
-                                  rows={1}
-                                  style={{ overflow: 'hidden' }}
+                                  className="w-full text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-relaxed"
+                                  rows={Math.max(1, Math.ceil(taskTitle.length / 50))}
+                                  style={{ 
+                                    overflow: 'hidden',
+                                    minHeight: '2rem',
+                                    lineHeight: '1.5'
+                                  }}
                                   onInput={(e) => {
                                     const target = e.target as HTMLTextAreaElement;
                                     target.style.height = 'auto';
-                                    target.style.height = target.scrollHeight + 'px';
+                                    target.style.height = Math.max(32, target.scrollHeight) + 'px';
+                                  }}
+                                  onFocus={(e) => {
+                                    const target = e.target as HTMLTextAreaElement;
+                                    target.style.height = 'auto';
+                                    target.style.height = Math.max(32, target.scrollHeight) + 'px';
                                   }}
                                   data-testid={`task-${task.originalIndex}`}
                                 />
