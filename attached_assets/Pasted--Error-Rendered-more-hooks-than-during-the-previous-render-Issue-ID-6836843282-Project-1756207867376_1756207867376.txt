@@ -1,0 +1,236 @@
+# Error: Rendered more hooks than during the previous render.
+
+**Issue ID:** 6836843282
+**Project:** app-eva
+**Date:** 26/08/2025, 23:30:18
+## Issue Summary
+React Hook Order Mismatch in TypeformAnalysisWorkflow due to Conditional Logic
+**What's wrong:** React hook order mismatch in `TypeformAnalysisWorkflow`. **`useEffect` calls changed** between renders, violating React's rules.
+**In the trace:** Concurrent **validation errors** (400 Bad Request) occurred, potentially related to data structure issues.
+**Possible cause:** The **conditional rendering** or logic within `TypeformAnalysisWorkflow` might be altering the execution path of `useEffect` calls, leading to the hook order mismatch.
+
+## Tags
+
+- **apiError:** True
+- **app:** APP.EVA
+- **browser:** Chrome 139.0.0
+- **browser.name:** Chrome
+- **component:** frontend
+- **environment:** development
+- **handled:** no
+- **level:** error
+- **mechanism:** instrument
+- **os:** Windows >=10
+- **os.name:** Windows
+- **path:** /share/typeform/759aae68-f1ec-40f5-ac03-8402752ee844
+- **release:** APP.EVA@1.0.0
+- **replayId:** bfde222e13de4af781ef55e55ab21c16
+- **service:** webapp
+- **source:** APP.EVA-Frontend
+- **transaction:** /share/typeform/759aae68-f1ec-40f5-ac03-8402752ee844
+- **url:** https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev/share/typeform/759aae68-f1ec-40f5-ac03-8402752ee844
+- **user:** ip:150.107.174.183
+- **viewport:** 2880x1366
+
+## Exception
+
+### Exception 1
+**Type:** Error
+**Value:** Rendered more hooks than during the previous render.
+
+#### Stacktrace
+
+```
+ updateWorkInProgressHook in ../../react-dom/cjs/react-dom.development.js [Line 15688] (Not in app)
+    nextWorkInProgressHook = workInProgressHook.next;
+    currentHook = nextCurrentHook;
+  } else {
+    // Clone from the current hook.
+    if (nextCurrentHook === null) {
+      throw new Error('Rendered more hooks than during the previous render.');  <-- SUSPECT LINE
+    }
+
+    currentHook = nextCurrentHook;
+    var newHook = {
+      memoizedState: currentHook.memoizedState,
+ updateEffectImpl in ../../react-dom/cjs/react-dom.development.js [Line 16248] (Not in app)
+  currentlyRenderingFiber$1.flags |= fiberFlags;
+  hook.memoizedState = pushEffect(HasEffect | hookFlags, create, undefined, nextDeps);
+}
+
+function updateEffectImpl(fiberFlags, hookFlags, create, deps) {
+  var hook = updateWorkInProgressHook();  <-- SUSPECT LINE
+  var nextDeps = deps === undefined ? null : deps;
+  var destroy = undefined;
+
+  if (currentHook !== null) {
+    var prevEffect = currentHook.memoizedState;
+ updateEffect in ../../react-dom/cjs/react-dom.development.js [Line 16279] (Not in app)
+    return mountEffectImpl(Passive | PassiveStatic, Passive$1, create, deps);
+  }
+}
+
+function updateEffect(create, deps) {
+  return updateEffectImpl(Passive, Passive$1, create, deps);  <-- SUSPECT LINE
+}
+
+function mountInsertionEffect(create, deps) {
+  return mountEffectImpl(Update, Insertion, create, deps);
+}
+ HooksDispatcherOnUpdateInDEV.useEffect in ../../react-dom/cjs/react-dom.development.js [Line 17043] (Not in app)
+      return readContext(context);
+    },
+    useEffect: function (create, deps) {
+      currentHookNameInDev = 'useEffect';
+      updateHookTypesDev();
+      return updateEffect(create, deps);  <-- SUSPECT LINE
+    },
+    useImperativeHandle: function (ref, create, deps) {
+      currentHookNameInDev = 'useImperativeHandle';
+      updateHookTypesDev();
+      return updateImperativeHandle(ref, create, deps);
+ useEffect in ../../react/cjs/react.development.js [Line 1634] (Not in app)
+  var dispatcher = resolveDispatcher();
+  return dispatcher.useRef(initialValue);
+}
+function useEffect(create, deps) {
+  var dispatcher = resolveDispatcher();
+  return dispatcher.useEffect(create, deps);  <-- SUSPECT LINE
+}
+function useInsertionEffect(create, deps) {
+  var dispatcher = resolveDispatcher();
+  return dispatcher.useInsertionEffect(create, deps);
+}
+ renderInput in TypeformAnalysisWorkflow.tsx [Line 787] (In app)
+        
+      case 'tasks':
+        const tasks = value || [];
+        
+        // Auto-resize all task textareas on mount/update
+        React.useEffect(() => {  <-- SUSPECT LINE
+          const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
+          textareas.forEach((textarea: any) => {
+            if (textarea) {
+              textarea.style.height = 'auto';
+              textarea.style.height = Math.max(32, textarea.scrollHeight) + 'px';
+ TypeformAnalysisWorkflow in TypeformAnalysisWorkflow.tsx [Line 1085] (In app)
+          isRequired={currentQuestion.required}
+          error={errors[currentQuestion.id]}
+          hint={currentQuestion.hint}
+          aiInsight={aiInsights[currentQuestion.id]}
+        >
+          {renderInput()}  <-- SUSPECT LINE
+        </TypeformStepWrapper>
+      )}
+      
+      {/* AI Analysis Modal */}
+      {isAnalyzing && (
+ renderWithHooks in ../../react-dom/cjs/react-dom.development.js [Line 15486] (Not in app)
+    } else {
+      ReactCurrentDispatcher$1.current = HooksDispatcherOnMountInDEV;
+    }
+  }
+
+  var children = Component(props, secondArg); // Check if there was a render phase update  <-- SUSPECT LINE
+
+  if (didScheduleRenderPhaseUpdateDuringThisPass) {
+    // Keep rendering in a loop for as long as render phase updates continue to
+    // be scheduled. Use a counter to prevent infinite loops.
+    var numberOfReRenders = 0;
+ updateFunctionComponent in ../../react-dom/cjs/react-dom.development.js [Line 19617] (Not in app)
+  }
+
+  {
+    ReactCurrentOwner$1.current = workInProgress;
+    setIsRendering(true);
+    nextChildren = renderWithHooks(current, workInProgress, Component, nextProps, context, renderLanes);  <-- SUSPECT LINE
+    hasId = checkDidRenderIdHook();
+
+    if ( workInProgress.mode & StrictLegacyMode) {
+      setIsStrictModeForDevtools(true);
+
+ beginWork in ../../react-dom/cjs/react-dom.development.js [Line 21640] (Not in app)
+    case FunctionComponent:
+      {
+        var Component = workInProgress.type;
+        var unresolvedProps = workInProgress.pendingProps;
+        var resolvedProps = workInProgress.elementType === Component ? unresolvedProps : resolveDefaultProps(Component, unresolvedProps);
+        return updateFunctionComponent(current, workInProgress, Component, resolvedProps, renderLanes);  <-- SUSPECT LINE
+      }
+
+    case ClassComponent:
+      {
+        var _Component = workInProgress.type;
+ callCallback in ../../react-dom/cjs/react-dom.development.js [Line 4164] (Not in app)
+      var funcArgs = Array.prototype.slice.call(arguments, 3);
+
+      function callCallback() {
+        didCall = true;
+        restoreAfterDispatch();
+        func.apply(context, funcArgs);  <-- SUSPECT LINE
+        didError = false;
+      } // Create a global error event handler. We use this to capture the value
+      // that was thrown. It's possible that this error handler will fire more
+      // than once; for example, if non-React code also calls `dispatchEvent`
+      // and a handler for that event throws. We should be resilient to most of
+ sentryWrapped in ../../@sentry/browser/src/helpers.ts [Line 117] (Not in app)
+
+      // Attempt to invoke user-land function
+      // NOTE: If you are a Sentry user, and you are seeing this stack frame, it
+      //       means the sentry.javascript SDK caught an error invoking your application code. This
+      //       is expected behavior and NOT indicative of a bug with sentry.javascript.
+      return fn.apply(this, wrappedArguments);  <-- SUSPECT LINE
+    } catch (ex) {
+      ignoreNextOnError();
+
+      withScope(scope => {
+        scope.addEventProcessor(event => {
+ invokeGuardedCallbackDev in ../../react-dom/cjs/react-dom.development.js [Line 4213] (Not in app)
+      window.addEventListener('error', handleWindowError);
+      fakeNode.addEventListener(evtType, callCallback, false); // Synchronously dispatch our fake event. If the user-provided function
+      // errors, it will trigger our global error handler.
+
+      evt.initEvent(evtType, false, false);
+      fakeNode.dispatchEvent(evt);  <-- SUSPECT LINE
+
+      if (windowEventDescriptor) {
+        Object.defineProperty(window, 'event', windowEventDescriptor);
+      }
+
+ invokeGuardedCallback in ../../react-dom/cjs/react-dom.development.js [Line 4277] (Not in app)
+ */
+
+function invokeGuardedCallback(name, func, context, a, b, c, d, e, f) {
+  hasError = false;
+  caughtError = null;
+  invokeGuardedCallbackImpl$1.apply(reporter, arguments);  <-- SUSPECT LINE
+}
+/**
+ * Same as invokeGuardedCallback, but instead of returning an error, it stores
+ * it in a global so it can be rethrown by `rethrowCaughtError` later.
+ * TODO: See if caughtError and rethrowError can be unified.
+ beginWork$1 in ../../react-dom/cjs/react-dom.development.js [Line 27490] (Not in app)
+        // Reset the profiler timer.
+        startProfilerTimer(unitOfWork);
+      } // Run beginWork again.
+
+
+      invokeGuardedCallback(null, beginWork, null, current, unitOfWork, lanes);  <-- SUSPECT LINE
+
+      if (hasCaughtError()) {
+        var replayError = clearCaughtError();
+
+        if (typeof replayError === 'object' && replayError !== null && replayError._suppressLogging && typeof originalError === 'object' &&  {snip}
+ performUnitOfWork in ../../react-dom/cjs/react-dom.development.js [Line 26596] (Not in app)
+  setCurrentFiber(unitOfWork);
+  var next;
+
+  if ( (unitOfWork.mode & ProfileMode) !== NoMode) {
+    startProfilerTimer(unitOfWork);
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);  <-- SUSPECT LINE
+    stopProfilerTimerIfRunningAndRecordDelta(unitOfWork, true);
+  } else {
+    next = beginWork$1(current, unitOfWork, subtreeRenderLanes);
+  }
+
+```

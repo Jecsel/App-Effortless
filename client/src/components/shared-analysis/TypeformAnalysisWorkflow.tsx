@@ -60,13 +60,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     completeWorkflow
   } = workflow;
   
-  // Initialize workflow on mount
-  useEffect(() => {
-    if (!isInitialized && !isInitializing && shareToken) {
-      // The hook will auto-initialize
-    }
-  }, [isInitialized, isInitializing, shareToken]);
-  
   // Define all questions in sequence
   const questions: TypeformQuestion[] = useMemo(() => [
     // Personal Profile Section (Step 1)
@@ -330,6 +323,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   }, [questions, responses]);
   
   const currentQuestion = questions[currentQuestionIndex];
+  
+  // Initialize workflow on mount
+  useEffect(() => {
+    if (!isInitialized && !isInitializing && shareToken) {
+      // The hook will auto-initialize
+    }
+  }, [isInitialized, isInitializing, shareToken]);
+  
+  // Auto-resize task textareas when displaying tasks question
+  useEffect(() => {
+    if (currentQuestion?.type === 'tasks') {
+      // Small delay to ensure DOM is updated
+      const timer = setTimeout(() => {
+        const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
+        textareas.forEach((textarea: any) => {
+          if (textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.max(32, textarea.scrollHeight) + 'px';
+          }
+        });
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [currentQuestion, responses]);
   
   // Load initial data from workflow
   useEffect(() => {
@@ -782,17 +799,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'tasks':
         const tasks = value || [];
-        
-        // Auto-resize all task textareas on mount/update
-        React.useEffect(() => {
-          const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
-          textareas.forEach((textarea: any) => {
-            if (textarea) {
-              textarea.style.height = 'auto';
-              textarea.style.height = Math.max(32, textarea.scrollHeight) + 'px';
-            }
-          });
-        }, [tasks]);
         
         // Group tasks by objective category
         const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
