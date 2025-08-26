@@ -298,13 +298,45 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       });
 
-      // Step 3: Open the typeform workflow in a new tab
-      if (shareResponse.shareUrl) {
-        window.open(shareResponse.shareUrl, '_blank');
+      // Step 3: Run comprehensive AI analysis to ensure all fields are populated
+      if (shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
+        const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+        
         toast({
-          title: "Interactive Analysis Opened",
-          description: "The interactive analysis has been opened in a new tab.",
+          title: "Populating Fields",
+          description: "Running AI analysis to prefill all form fields...",
         });
+
+        try {
+          // Initialize the workflow first
+          await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
+            method: 'POST'
+          });
+          
+          // Run comprehensive analysis to populate all fields
+          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+            method: 'POST'
+          });
+          
+          toast({
+            title: "Analysis Complete",
+            description: "All fields have been analyzed and prefilled.",
+          });
+        } catch (analysisError) {
+          console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
+        }
+      }
+
+      // Step 4: Open the typeform workflow in a new tab
+      if (shareResponse.shareUrl) {
+        // Add a small delay to ensure analysis data is saved
+        setTimeout(() => {
+          window.open(shareResponse.shareUrl, '_blank');
+          toast({
+            title: "Interactive Analysis Opened",
+            description: "The interactive analysis has been opened in a new tab with all available data prefilled.",
+          });
+        }, 1000);
       }
     } catch (error) {
       console.error('Failed to create interactive analysis:', error);
