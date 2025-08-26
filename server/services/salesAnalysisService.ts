@@ -176,7 +176,7 @@ Please return your analysis in the following JSON structure:
 
       const meetingData = meeting[0];
       
-      // Check if this is a TradieVA or BuildersVA meeting (Strategy Session, Kick-off, Follow-up, Interview, etc.)
+      // Check if this is a TradieVA or BuildersVA meeting (Strategy Session, Kick-off, Follow-up, etc.)
       const titleLower = meetingData.title.toLowerCase();
       const isTradieVAMeeting = titleLower.includes('tradieva') || 
                                titleLower.includes('tradiev') ||
@@ -185,8 +185,7 @@ Please return your analysis in the following JSON structure:
                                titleLower.includes('contractorva') ||
                                titleLower.includes('strategy session') ||
                                titleLower.includes('kick-off') ||
-                               titleLower.includes('follow-up') ||
-                               titleLower.includes('interview');
+                               titleLower.includes('follow-up');
       
       if (!isTradieVAMeeting) {
         
