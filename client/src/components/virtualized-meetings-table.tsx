@@ -266,77 +266,134 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         description: "Preparing your typeform-style analysis...",
       });
 
-      // Step 1: Check if meeting has analysis, if not, run it
-      let analysisId: number | null = null;
-      
-      try {
-        const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
-        analysisId = analysisResponse.id;
-      } catch (error) {
-        // Analysis doesn't exist, create it
-        toast({
-          title: "Running Analysis",
-          description: "Analyzing meeting before creating interactive link...",
-        });
-        
-        const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
-          method: 'POST',
-          data: {}
-        });
-        
-        // Get the analysis ID after creation
-        const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
-        analysisId = newAnalysisResponse.id;
+      // Open window immediately to avoid popup blocker
+      const newWindow = window.open('', '_blank');
+      if (!newWindow) {
+        throw new Error('Please allow popups for this site to open the interactive analysis');
       }
+      
+      // Show loading page in the new window
+      newWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Loading Analysis...</title>
+          <style>
+            body {
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              height: 100vh;
+              margin: 0;
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+              color: white;
+            }
+            .loader {
+              text-align: center;
+            }
+            .spinner {
+              border: 4px solid rgba(255, 255, 255, 0.3);
+              border-top: 4px solid white;
+              border-radius: 50%;
+              width: 40px;
+              height: 40px;
+              animation: spin 1s linear infinite;
+              margin: 0 auto 20px;
+            }
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="loader">
+            <div class="spinner"></div>
+            <h2>Preparing your interactive analysis...</h2>
+            <p>Please wait while we load your data</p>
+          </div>
+        </body>
+        </html>
+      `);
 
-      // Step 2: Create typeform-style shared link
-      const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
-        method: 'POST',
-        data: { 
-          expiresInDays: 30, 
-          mode: 'typeform' 
-        }
-      });
-
-      // Step 3: Run comprehensive AI analysis to ensure all fields are populated
-      if (shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
-        const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+      try {
+        // Step 1: Check if meeting has analysis, if not, run it
+        let analysisId: number | null = null;
         
-        toast({
-          title: "Populating Fields",
-          description: "Running AI analysis to prefill all form fields...",
-        });
-
         try {
-          // Initialize the workflow first
-          await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
-            method: 'POST'
+          const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+          analysisId = analysisResponse.id;
+        } catch (error) {
+          // Analysis doesn't exist, create it
+          toast({
+            title: "Running Analysis",
+            description: "Analyzing meeting before creating interactive link...",
           });
           
-          // Run comprehensive analysis to populate all fields
-          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
-            method: 'POST'
+          const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
+            method: 'POST',
+            data: {}
           });
+          
+          // Get the analysis ID after creation
+          const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+          analysisId = newAnalysisResponse.id;
+        }
+
+        // Step 2: Create typeform-style shared link
+        const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+          method: 'POST',
+          data: { 
+            expiresInDays: 30, 
+            mode: 'typeform' 
+          }
+        });
+
+        // Step 3: Run comprehensive AI analysis to ensure all fields are populated
+        if (shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
+          const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
           
           toast({
-            title: "Analysis Complete",
-            description: "All fields have been analyzed and prefilled.",
+            title: "Populating Fields",
+            description: "Running AI analysis to prefill all form fields...",
           });
-        } catch (analysisError) {
-          console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
-        }
-      }
 
-      // Step 4: Open the typeform workflow in a new tab
-      if (shareResponse.shareUrl) {
-        // Add a small delay to ensure analysis data is saved
-        setTimeout(() => {
-          window.open(shareResponse.shareUrl, '_blank');
+          try {
+            // Initialize the workflow first
+            await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
+              method: 'POST'
+            });
+            
+            // Run comprehensive analysis to populate all fields
+            await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+              method: 'POST'
+            });
+            
+            toast({
+              title: "Analysis Complete",
+              description: "All fields have been analyzed and prefilled.",
+            });
+          } catch (analysisError) {
+            console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
+          }
+        }
+
+        // Step 4: Navigate the already-open window to the typeform URL
+        if (shareResponse.shareUrl) {
+          newWindow.location.href = shareResponse.shareUrl;
           toast({
             title: "Interactive Analysis Opened",
             description: "The interactive analysis has been opened in a new tab with all available data prefilled.",
           });
-        }, 1000);
+        } else {
+          newWindow.close();
+          throw new Error('Failed to create share link');
+        }
+      } catch (error) {
+        // Close the window if there's an error
+        newWindow.close();
+        throw error;
       }
     } catch (error) {
       console.error('Failed to create interactive analysis:', error);
