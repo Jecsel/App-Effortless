@@ -413,42 +413,36 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           ) : analysis ? (
             <div className="space-y-6">
               {/* Analysis Actions */}
-              <div className="flex flex-col gap-3 border-b pb-3 mb-4">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-lg font-semibold">Analysis Results</h3>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      onClick={() => createShareLinkMutation.mutate()}
-                      disabled={createShareLinkMutation.isPending}
-                      variant="outline"
-                      size="sm"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => createTypeformShareLinkMutation.mutate()}
-                      disabled={createTypeformShareLinkMutation.isPending}
-                      variant="outline"
-                      size="sm"
-                      className="bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
-                      title="Share with interactive form experience"
-                    >
-                      <List className="w-4 h-4" />
-                      {createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => setIsEditModalOpen(true)}
-                      variant="outline"
-                      size="sm"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                      Edit
-                    </Button>
-                  </div>
+              <div className="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 className="text-lg font-semibold">Analysis Results</h3>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => createShareLinkMutation.mutate()}
+                    disabled={createShareLinkMutation.isPending}
+                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Share2 className="w-4 h-4 mr-1.5" />
+                    {createShareLinkMutation.isPending ? 'Creating...' : 'Share'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => createTypeformShareLinkMutation.mutate()}
+                    disabled={createTypeformShareLinkMutation.isPending}
+                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    title="Share with interactive form experience"
+                  >
+                    <List className="w-4 h-4 mr-1.5" />
+                    {createTypeformShareLinkMutation.isPending ? 'Creating...' : 'Interactive'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditModalOpen(true)}
+                    className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white hover:bg-gray-50"
+                  >
+                    <Edit3 className="w-4 h-4 mr-1.5" />
+                    Edit
+                  </button>
                 </div>
               </div>
               
