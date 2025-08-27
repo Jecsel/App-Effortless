@@ -429,6 +429,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   }, [toast]);
 
   const handleSendSms = useMemo(() => (meeting: Meeting) => {
+    console.log('🔍 [SMS Debug] SMS button clicked:', {
+      meetingId: meeting.id,
+      title: meeting.title,
+      hasAnalysis: !!meeting.analysisId,
+      analysisStatus: meeting.status,
+      timestamp: new Date().toISOString()
+    });
     setSelectedMeetingForSms(meeting);
     setShowSmsDialog(true);
     setPhoneNumber("");
@@ -444,9 +451,19 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       return;
     }
 
+    console.log('🚀 [SMS Debug] Starting SMS send process:', {
+      meetingId: selectedMeetingForSms.id,
+      title: selectedMeetingForSms.title,
+      phoneNumber,
+      hasAnalysis: !!selectedMeetingForSms.analysisId,
+      analysisStatus: selectedMeetingForSms.status,
+      timestamp: new Date().toISOString()
+    });
+
     setSendingSms(true);
     try {
       // First, create the typeform share link
+      console.log('📝 [SMS Debug] Step 1: Creating typeform share link...');
       const shareResponse = await apiRequest(
         `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share`,
         {
@@ -455,11 +472,20 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       );
 
+      console.log('✅ [SMS Debug] Share link created:', {
+        success: !!shareResponse.shareUrl,
+        shareUrl: shareResponse.shareUrl,
+        token: shareResponse.token,
+        hasAnalysisData: !!shareResponse.analysisData,
+        fieldsCount: shareResponse.analysisData ? Object.keys(shareResponse.analysisData).length : 0
+      });
+
       if (!shareResponse.shareUrl) {
         throw new Error('Failed to create share link');
       }
 
       // Then send the SMS
+      console.log('📱 [SMS Debug] Step 2: Sending SMS...');
       const smsResponse = await apiRequest(
         `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share-sms`,
         {
@@ -468,7 +494,16 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       );
 
+      console.log('📨 [SMS Debug] SMS send response:', {
+        success: smsResponse.success,
+        messageId: smsResponse.messageId,
+        to: smsResponse.to,
+        message: smsResponse.message,
+        timestamp: new Date().toISOString()
+      });
+
       if (smsResponse.success) {
+        console.log('✅ [SMS Debug] SMS successfully sent to', phoneNumber);
         toast({
           title: "SMS Sent Successfully",
           description: `Analysis link sent to ${phoneNumber}`,
@@ -479,7 +514,12 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         throw new Error(smsResponse.message || 'Failed to send SMS');
       }
     } catch (error) {
-      console.error('Failed to send SMS:', error);
+      console.error('❌ [SMS Debug] Error in SMS send process:', error);
+      console.error('[SMS Debug] Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        error,
+        timestamp: new Date().toISOString()
+      });
       toast({
         title: "Failed to Send SMS",
         description: error instanceof Error ? error.message : "Please try again",
@@ -487,6 +527,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       });
     } finally {
       setSendingSms(false);
+      console.log('[SMS Debug] SMS send process complete');
     }
   };
 

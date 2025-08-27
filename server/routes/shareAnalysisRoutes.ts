@@ -165,6 +165,14 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
     const { phoneNumber, expiresInDays = 30, mode = 'typeform' } = req.body;
+    
+    console.log('📱 [SMS Debug Server] SMS request received:', {
+      meetingId,
+      phoneNumber,
+      mode,
+      expiresInDays,
+      timestamp: new Date().toISOString()
+    });
 
     if (!phoneNumber) {
       return res.status(400).json({
@@ -182,10 +190,17 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
     }
 
     // Get meeting details
+    console.log('🔍 [SMS Debug Server] Fetching meeting details...');
     const [meeting] = await db.select()
       .from(meetings)
       .where(eq(meetings.id, meetingId))
       .limit(1);
+    
+    console.log('ℹ️ [SMS Debug Server] Meeting found:', {
+      found: !!meeting,
+      title: meeting?.title,
+      meetingId: meeting?.id
+    });
 
     if (!meeting) {
       return res.status(404).json({
@@ -195,6 +210,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
     }
 
     // Check if meeting has analysis
+    console.log('🔍 [SMS Debug Server] Checking for analysis data...');
     const [salesAnalysis, sharedAnalysis] = await Promise.all([
       db.select()
         .from(salesAnalyses)
@@ -205,6 +221,13 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
         .where(eq(analysisShareLinks.meetingId, meetingId))
         .limit(1)
     ]);
+    
+    console.log('📊 [SMS Debug Server] Analysis check:', {
+      hasSalesAnalysis: salesAnalysis.length > 0,
+      salesAnalysisId: salesAnalysis[0]?.id,
+      hasSharedAnalysis: sharedAnalysis.length > 0,
+      sharedAnalysisToken: sharedAnalysis[0]?.shareToken
+    });
 
     if (salesAnalysis.length === 0 && sharedAnalysis.length === 0) {
       return res.status(404).json({
@@ -214,6 +237,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
     }
 
     // Check for existing valid share link
+    console.log('🔗 [SMS Debug Server] Checking for existing share link...');
     const existingLink = await db.select()
       .from(analysisShareLinks)
       .where(and(
@@ -222,6 +246,12 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
         eq(analysisShareLinks.isAccepted, false)
       ))
       .limit(1);
+    
+    console.log('🔍 [SMS Debug Server] Existing link check:', {
+      found: existingLink.length > 0,
+      token: existingLink[0]?.shareToken,
+      expiresAt: existingLink[0]?.expiresAt
+    });
 
     let shareToken;
     let shareUrl;
@@ -229,6 +259,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
 
     if (existingLink.length > 0) {
       // Use existing link
+      console.log('♾️ [SMS Debug Server] Using existing share link');
       shareToken = existingLink[0].shareToken;
       expiresAt = existingLink[0].expiresAt;
       shareUrl = mode === 'typeform'
@@ -236,6 +267,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
         : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
     } else {
       // Create new share link
+      console.log('🆕 [SMS Debug Server] Creating new share link...');
       const tokenPrefix = mode === 'typeform' ? 'tf_' : '';
       shareToken = tokenPrefix + crypto.randomBytes(32).toString('hex');
       expiresAt = new Date();
@@ -251,14 +283,33 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
       shareUrl = mode === 'typeform'
         ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
         : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+        
+      console.log('✅ [SMS Debug Server] New share link created:', {
+        token: shareToken,
+        mode,
+        expiresAt: expiresAt.toISOString(),
+        shareUrl
+      });
     }
 
     // Send SMS
+    console.log('📨 [SMS Debug Server] Sending SMS via ClickSend:', {
+      to: phoneNumber,
+      shareUrl,
+      meetingTitle: meeting.title
+    });
+    
     const smsResult = await clickSendService.sendAnalysisLink(
       phoneNumber,
       shareUrl,
       meeting.title
     );
+    
+    console.log('📥 [SMS Debug Server] ClickSend response:', {
+      success: smsResult.success,
+      messageId: smsResult.messageId,
+      error: smsResult.error
+    });
 
     if (!smsResult.success) {
       return res.status(500).json({
@@ -267,6 +318,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
       });
     }
 
+    console.log('✅ [SMS Debug Server] SMS successfully sent, preparing response');
     res.json({
       success: true,
       message: 'Analysis link sent successfully via SMS',
@@ -275,7 +327,8 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
       messageId: smsResult.messageId
     });
   } catch (error) {
-    console.error('Error sending share link via SMS:', error);
+    console.error('❌ [SMS Debug Server] Error sending share link via SMS:', error);
+    console.error('[SMS Debug Server] Error stack:', error instanceof Error ? error.stack : undefined);
     res.status(500).json({
       success: false,
       message: 'Failed to send share link via SMS'
