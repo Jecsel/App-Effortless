@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
@@ -449,7 +451,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share`,
         {
           method: 'POST',
-          body: { mode: 'typeform', expiresInDays: 30 },
+          data: { mode: 'typeform', expiresInDays: 30 },
         }
       );
 
@@ -462,7 +464,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share-sms`,
         {
           method: 'POST',
-          body: { phoneNumber, mode: 'typeform', expiresInDays: 30 },
+          data: { phoneNumber, mode: 'typeform', expiresInDays: 30 },
         }
       );
 
@@ -677,6 +679,76 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           setSelectedMeetingForDetails(null);
         }}
       />
+
+      {/* SMS Send Dialog */}
+      <Dialog open={showSmsDialog} onOpenChange={setShowSmsDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="w-5 h-5" />
+              Send Analysis via SMS
+            </DialogTitle>
+            <DialogDescription>
+              Send the interactive analysis link to a phone number via SMS.
+              {selectedMeetingForSms && (
+                <div className="mt-2 p-2 bg-gray-50 rounded text-sm">
+                  <strong>Meeting:</strong> {selectedMeetingForSms.title}
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="phone">
+                Phone Number
+              </Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="+1234567890"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  className="pl-10"
+                  disabled={sendingSms}
+                />
+              </div>
+              <p className="text-xs text-gray-500">
+                Include country code (e.g., +1 for US, +61 for Australia)
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowSmsDialog(false)}
+              disabled={sendingSms}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSendSmsSubmit}
+              disabled={sendingSms || !phoneNumber}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {sendingSms ? (
+                <>
+                  <MessageSquare className="w-4 h-4 mr-2 animate-pulse" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Send SMS
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
