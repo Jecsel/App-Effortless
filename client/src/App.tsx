@@ -40,6 +40,7 @@ const MeetingDebugPage = lazy(() => import("@/pages/meeting-debug"));
 const EmailManagement = lazy(() => import("@/pages/email-management"));
 const TranscriptManager = lazy(() => import("@/pages/transcript-manager"));
 const DebugMonitor = lazy(() => import("@/pages/debug-monitor"));
+const TestSms = lazy(() => import("@/pages/TestSms"));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -92,6 +93,7 @@ function ProtectedRouter() {
       <Route path="/oauth-test" component={OAuthTest} />
       <Route path="/debug" component={DebugPage} />
       <Route path="/debug-monitor" component={DebugMonitor} />
+      <Route path="/test-sms" component={TestSms} />
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
       </Route>

@@ -123,7 +123,7 @@ class ClickSendSmsService {
     }
   }
 
-  async sendAnalysisLink(phoneNumber: string, shareUrl: string, meetingTitle: string): Promise<{ success: boolean; error?: string }> {
+  async sendAnalysisLink(phoneNumber: string, shareUrl: string, meetingTitle: string): Promise<{ success: boolean; messageId?: string; error?: string }> {
     const message = `Hi! Your interactive analysis for "${meetingTitle}" is ready.\n\nAccess it here: ${shareUrl}\n\nThis link expires in 30 days.\n\n- APP.EVA`;
     
     return this.sendSms({

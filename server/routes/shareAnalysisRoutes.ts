@@ -112,6 +112,54 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
   }
 });
 
+// Test SMS endpoint
+router.post('/test-sms', async (req, res) => {
+  try {
+    const { phoneNumber, message } = req.body;
+
+    if (!phoneNumber || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone number and message are required'
+      });
+    }
+
+    // Check if ClickSend is configured
+    if (!clickSendService.isInitialized()) {
+      return res.status(503).json({
+        success: false,
+        message: 'SMS service is not configured. Please add ClickSend credentials.'
+      });
+    }
+
+    // Send test SMS
+    const smsResult = await clickSendService.sendSms({
+      to: phoneNumber,
+      body: message
+    });
+
+    if (!smsResult.success) {
+      return res.status(500).json({
+        success: false,
+        message: smsResult.error || 'Failed to send SMS'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Test SMS sent successfully',
+      messageId: smsResult.messageId,
+      to: phoneNumber
+    });
+  } catch (error) {
+    console.error('Error sending test SMS:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to send test SMS'
+    });
+  }
+});
+
 // Send analysis link via SMS
 router.post('/meetings/:meetingId/share-sms', async (req, res) => {
   try {
