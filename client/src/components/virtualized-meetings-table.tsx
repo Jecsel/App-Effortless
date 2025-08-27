@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,12 +35,13 @@ interface MeetingRowData {
   onViewDetails: (meeting: Meeting) => void;
   onViewInteractive: (meeting: Meeting) => void;
   onSendSms: (meeting: Meeting) => void;
+  onSendEmail: (meeting: Meeting) => void;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   
@@ -188,6 +189,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               <MessageSquare className="w-3 h-3 mr-1" />
               SMS
             </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSendEmail(meeting);
+              }}
+              className="h-7 px-2 bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+              title="Send analysis link via Email"
+            >
+              <Mail className="w-3 h-3 mr-1" />
+              Email
+            </Button>
           </div>
         </div>
       </div>
@@ -209,6 +224,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [selectedMeetingForSms, setSelectedMeetingForSms] = useState<Meeting | null>(null);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [sendingSms, setSendingSms] = useState(false);
+  const [selectedMeetingForEmail, setSelectedMeetingForEmail] = useState<Meeting | null>(null);
+  const [showEmailDialog, setShowEmailDialog] = useState(false);
+  const [emailAddress, setEmailAddress] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -432,13 +451,26 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     console.log('🔍 [SMS Debug] SMS button clicked:', {
       meetingId: meeting.id,
       title: meeting.title,
-      hasAnalysis: !!meeting.analysisId,
+      hasAnalysis: !!meeting.analysis,
       analysisStatus: meeting.status,
       timestamp: new Date().toISOString()
     });
     setSelectedMeetingForSms(meeting);
     setShowSmsDialog(true);
     setPhoneNumber("");
+  }, []);
+
+  const handleSendEmail = useMemo(() => (meeting: Meeting) => {
+    console.log('📧 [Email Debug] Email button clicked:', {
+      meetingId: meeting.id,
+      title: meeting.title,
+      hasAnalysis: !!meeting.analysis,
+      analysisStatus: meeting.status,
+      timestamp: new Date().toISOString()
+    });
+    setSelectedMeetingForEmail(meeting);
+    setShowEmailDialog(true);
+    setEmailAddress("");
   }, []);
 
   const handleSendSmsSubmit = async () => {
@@ -455,7 +487,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       meetingId: selectedMeetingForSms.id,
       title: selectedMeetingForSms.title,
       phoneNumber,
-      hasAnalysis: !!selectedMeetingForSms.analysisId,
+      hasAnalysis: !!selectedMeetingForSms.analysis,
       analysisStatus: selectedMeetingForSms.status,
       timestamp: new Date().toISOString()
     });
@@ -531,6 +563,95 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     }
   };
 
+  const handleSendEmailSubmit = async () => {
+    if (!selectedMeetingForEmail || !emailAddress) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter an email address",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    console.log('🚀 [Email Debug] Starting email send process:', {
+      meetingId: selectedMeetingForEmail.id,
+      title: selectedMeetingForEmail.title,
+      emailAddress,
+      hasAnalysis: !!selectedMeetingForEmail.analysis,
+      analysisStatus: selectedMeetingForEmail.status,
+      timestamp: new Date().toISOString()
+    });
+
+    setSendingEmail(true);
+    try {
+      // First, create the typeform share link
+      console.log('📝 [Email Debug] Step 1: Creating typeform share link...');
+      const shareResponse = await apiRequest(
+        `/api/share-analysis/meetings/${selectedMeetingForEmail.id}/share`,
+        {
+          method: 'POST',
+          data: { mode: 'typeform', expiresInDays: 30 },
+        }
+      );
+
+      console.log('✅ [Email Debug] Share link created:', {
+        success: !!shareResponse.shareUrl,
+        shareUrl: shareResponse.shareUrl,
+        token: shareResponse.token,
+        hasAnalysisData: !!shareResponse.analysisData,
+        fieldsCount: shareResponse.analysisData ? Object.keys(shareResponse.analysisData).length : 0
+      });
+
+      if (!shareResponse.shareUrl) {
+        throw new Error('Failed to create share link');
+      }
+
+      // Then send the email
+      console.log('📧 [Email Debug] Step 2: Sending email...');
+      const emailResponse = await apiRequest(
+        `/api/share-analysis/meetings/${selectedMeetingForEmail.id}/share-email`,
+        {
+          method: 'POST',
+          data: { emailAddress, mode: 'typeform', expiresInDays: 30 },
+        }
+      );
+
+      console.log('📨 [Email Debug] Email send response:', {
+        success: emailResponse.success,
+        to: emailResponse.to,
+        message: emailResponse.message,
+        timestamp: new Date().toISOString()
+      });
+
+      if (emailResponse.success) {
+        console.log('✅ [Email Debug] Email successfully sent to', emailAddress);
+        toast({
+          title: "Email Sent Successfully",
+          description: `Analysis link sent to ${emailAddress}`,
+        });
+        setShowEmailDialog(false);
+        setEmailAddress("");
+      } else {
+        throw new Error(emailResponse.message || 'Failed to send email');
+      }
+    } catch (error) {
+      console.error('❌ [Email Debug] Error in email send process:', error);
+      console.error('[Email Debug] Error details:', {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        error,
+        timestamp: new Date().toISOString()
+      });
+      toast({
+        title: "Failed to Send Email",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setSendingEmail(false);
+      console.log('[Email Debug] Email send process complete');
+    }
+  };
+
   // Data to pass to virtualized rows
   const itemData: MeetingRowData = useMemo(() => ({
     meetings: filteredMeetings,
@@ -539,7 +660,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     onViewDetails: handleViewDetails,
     onViewInteractive: handleViewInteractive,
     onSendSms: handleSendSms,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms]);
+    onSendEmail: handleSendEmail,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail]);
 
   return (
     <Card>
@@ -720,6 +842,79 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           setSelectedMeetingForDetails(null);
         }}
       />
+
+      {/* Email Send Dialog */}
+      <Dialog open={showEmailDialog} onOpenChange={setShowEmailDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="w-5 h-5 text-blue-600" />
+              Send Analysis via Email
+            </DialogTitle>
+            <DialogDescription>
+              {selectedMeetingForEmail && (
+                <>
+                  <div className="text-sm font-medium mt-2">
+                    {selectedMeetingForEmail.title}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {new Date(selectedMeetingForEmail.startTime).toLocaleDateString()}
+                  </div>
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="name@example.com"
+                value={emailAddress}
+                onChange={(e) => setEmailAddress(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !sendingEmail && emailAddress) {
+                    handleSendEmailSubmit();
+                  }
+                }}
+                disabled={sendingEmail}
+              />
+            </div>
+            <div className="text-xs text-muted-foreground">
+              The recipient will receive an email with a link to view and complete the analysis.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowEmailDialog(false)}
+              disabled={sendingEmail}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSendEmailSubmit}
+              disabled={sendingEmail || !emailAddress}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {sendingEmail ? (
+                <>
+                  <Mail className="w-4 h-4 mr-2 animate-pulse" />
+                  Sending...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4 mr-2" />
+                  Send Email
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* SMS Send Dialog */}
       <Dialog open={showSmsDialog} onOpenChange={setShowSmsDialog}>

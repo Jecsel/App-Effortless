@@ -5,6 +5,7 @@ import { eq, and, gt, desc, lt } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
 import { clickSendService } from '../services/clickSendSmsService';
+import { emailService } from '../services/emailService';
 
 const router = Router();
 
@@ -332,6 +333,216 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to send share link via SMS'
+    });
+  }
+});
+
+// Send analysis link via Email
+router.post('/meetings/:meetingId/share-email', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { emailAddress, expiresInDays = 30, mode = 'typeform' } = req.body;
+    
+    console.log('📧 [Email Debug Server] Email request received:', {
+      meetingId,
+      emailAddress,
+      mode,
+      expiresInDays,
+      timestamp: new Date().toISOString()
+    });
+
+    if (!emailAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email address is required'
+      });
+    }
+
+    // Get meeting details
+    console.log('🔍 [Email Debug Server] Fetching meeting details...');
+    const [meeting] = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+    
+    console.log('ℹ️ [Email Debug Server] Meeting found:', {
+      found: !!meeting,
+      title: meeting?.title,
+      meetingId: meeting?.id
+    });
+
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    // Check if meeting has analysis
+    console.log('🔍 [Email Debug Server] Checking for analysis data...');
+    const [salesAnalysis, sharedAnalysis] = await Promise.all([
+      db.select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .limit(1),
+      db.select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId))
+        .limit(1)
+    ]);
+    
+    console.log('📊 [Email Debug Server] Analysis check:', {
+      hasSalesAnalysis: salesAnalysis.length > 0,
+      salesAnalysisId: salesAnalysis[0]?.id,
+      hasSharedAnalysis: sharedAnalysis.length > 0,
+      sharedAnalysisToken: sharedAnalysis[0]?.shareToken
+    });
+
+    if (salesAnalysis.length === 0 && sharedAnalysis.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No analysis found for this meeting'
+      });
+    }
+
+    // Check for existing valid share link
+    console.log('🔗 [Email Debug Server] Checking for existing share link...');
+    const existingLink = await db.select()
+      .from(analysisShareLinks)
+      .where(and(
+        eq(analysisShareLinks.meetingId, meetingId),
+        gt(analysisShareLinks.expiresAt, new Date()),
+        eq(analysisShareLinks.isAccepted, false)
+      ))
+      .limit(1);
+    
+    console.log('🔍 [Email Debug Server] Existing link check:', {
+      found: existingLink.length > 0,
+      token: existingLink[0]?.shareToken,
+      expiresAt: existingLink[0]?.expiresAt
+    });
+
+    let shareToken;
+    let shareUrl;
+    let expiresAt;
+
+    if (existingLink.length > 0) {
+      // Use existing link
+      console.log('♾️ [Email Debug Server] Using existing share link');
+      shareToken = existingLink[0].shareToken;
+      expiresAt = existingLink[0].expiresAt;
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    } else {
+      // Create new share link
+      console.log('🆕 [Email Debug Server] Creating new share link...');
+      const tokenPrefix = mode === 'typeform' ? 'tf_' : '';
+      shareToken = tokenPrefix + crypto.randomBytes(32).toString('hex');
+      expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+
+      await db.insert(analysisShareLinks).values({
+        meetingId,
+        shareToken,
+        expiresAt,
+        analysisStatus: 'pending'
+      });
+
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+        
+      console.log('✅ [Email Debug Server] New share link created:', {
+        token: shareToken,
+        mode,
+        expiresAt: expiresAt.toISOString(),
+        shareUrl
+      });
+    }
+
+    // Send Email
+    console.log('📨 [Email Debug Server] Sending email via Email Service:', {
+      to: emailAddress,
+      shareUrl,
+      meetingTitle: meeting.title
+    });
+    
+    // Prepare email content
+    const emailHtml = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2 style="color: #333;">Your EVA Analysis is Ready</h2>
+        <p style="color: #666; line-height: 1.6;">
+          Hi there,
+        </p>
+        <p style="color: #666; line-height: 1.6;">
+          The analysis for your meeting "<strong>${meeting.title}</strong>" is ready for review.
+        </p>
+        <div style="margin: 30px 0; text-align: center;">
+          <a href="${shareUrl}" 
+             style="display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">
+            View Analysis
+          </a>
+        </div>
+        <p style="color: #999; font-size: 14px; line-height: 1.6;">
+          This link will expire on ${new Date(expiresAt).toLocaleDateString()}.
+        </p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+        <p style="color: #999; font-size: 12px;">
+          This email was sent from EVA Platform. If you didn't request this analysis, please ignore this email.
+        </p>
+      </div>
+    `;
+    
+    const emailText = `
+      Your EVA Analysis is Ready
+      
+      Hi there,
+      
+      The analysis for your meeting "${meeting.title}" is ready for review.
+      
+      View your analysis here: ${shareUrl}
+      
+      This link will expire on ${new Date(expiresAt).toLocaleDateString()}.
+      
+      ---
+      This email was sent from EVA Platform.
+    `;
+    
+    const emailResult = await emailService.sendEmail({
+      to: emailAddress,
+      subject: `Analysis Ready: ${meeting.title}`,
+      html: emailHtml,
+      text: emailText,
+      category: 'analysis-share'
+    });
+    
+    console.log('📥 [Email Debug Server] Email service response:', {
+      success: emailResult,
+      to: emailAddress
+    });
+
+    if (!emailResult) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to send email'
+      });
+    }
+
+    console.log('✅ [Email Debug Server] Email successfully sent, preparing response');
+    res.json({
+      success: true,
+      message: 'Analysis link sent successfully via email',
+      shareUrl,
+      expiresAt,
+      to: emailAddress
+    });
+  } catch (error) {
+    console.error('❌ [Email Debug Server] Error sending share link via email:', error);
+    console.error('[Email Debug Server] Error stack:', error instanceof Error ? error.stack : undefined);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to send share link via email'
     });
   }
 });
