@@ -209,6 +209,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleData } from "./seedData";
 import passport from "./auth";
 import { config } from "./config/environment";
+import { clickSendService } from "./services/clickSendSmsService";
 
 const PgSession = ConnectPgSimple(session);
 

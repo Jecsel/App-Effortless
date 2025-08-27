@@ -4,6 +4,7 @@ import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlCon
 import { eq, and, gt, desc, lt } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
+import { clickSendService } from '../services/clickSendSmsService';
 
 const router = Router();
 
@@ -107,6 +108,129 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to create share link'
+    });
+  }
+});
+
+// Send analysis link via SMS
+router.post('/meetings/:meetingId/share-sms', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { phoneNumber, expiresInDays = 30, mode = 'typeform' } = req.body;
+
+    if (!phoneNumber) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone number is required'
+      });
+    }
+
+    // Check if ClickSend is configured
+    if (!clickSendService.isInitialized()) {
+      return res.status(503).json({
+        success: false,
+        message: 'SMS service is not configured. Please add ClickSend credentials.'
+      });
+    }
+
+    // Get meeting details
+    const [meeting] = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    // Check if meeting has analysis
+    const [salesAnalysis, sharedAnalysis] = await Promise.all([
+      db.select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .limit(1),
+      db.select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId))
+        .limit(1)
+    ]);
+
+    if (salesAnalysis.length === 0 && sharedAnalysis.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No analysis found for this meeting'
+      });
+    }
+
+    // Check for existing valid share link
+    const existingLink = await db.select()
+      .from(analysisShareLinks)
+      .where(and(
+        eq(analysisShareLinks.meetingId, meetingId),
+        gt(analysisShareLinks.expiresAt, new Date()),
+        eq(analysisShareLinks.isAccepted, false)
+      ))
+      .limit(1);
+
+    let shareToken;
+    let shareUrl;
+    let expiresAt;
+
+    if (existingLink.length > 0) {
+      // Use existing link
+      shareToken = existingLink[0].shareToken;
+      expiresAt = existingLink[0].expiresAt;
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    } else {
+      // Create new share link
+      const tokenPrefix = mode === 'typeform' ? 'tf_' : '';
+      shareToken = tokenPrefix + crypto.randomBytes(32).toString('hex');
+      expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+
+      await db.insert(analysisShareLinks).values({
+        meetingId,
+        shareToken,
+        expiresAt,
+        analysisStatus: 'pending'
+      });
+
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    }
+
+    // Send SMS
+    const smsResult = await clickSendService.sendAnalysisLink(
+      phoneNumber,
+      shareUrl,
+      meeting.title
+    );
+
+    if (!smsResult.success) {
+      return res.status(500).json({
+        success: false,
+        message: smsResult.error || 'Failed to send SMS'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Analysis link sent successfully via SMS',
+      shareUrl,
+      expiresAt,
+      messageId: smsResult.messageId
+    });
+  } catch (error) {
+    console.error('Error sending share link via SMS:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to send share link via SMS'
     });
   }
 });

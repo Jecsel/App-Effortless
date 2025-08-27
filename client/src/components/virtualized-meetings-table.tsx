@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,12 +32,13 @@ interface MeetingRowData {
   onViewAnalysis: (meeting: Meeting) => void;
   onViewDetails: (meeting: Meeting) => void;
   onViewInteractive: (meeting: Meeting) => void;
+  onSendSms: (meeting: Meeting) => void;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   
@@ -171,6 +172,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               <ListIcon className="w-3 h-3 mr-1" />
               Interactive
             </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSendSms(meeting);
+              }}
+              className="h-7 px-2 bg-green-50 hover:bg-green-100 border-green-200 text-green-700"
+              title="Send analysis link via SMS"
+            >
+              <MessageSquare className="w-3 h-3 mr-1" />
+              SMS
+            </Button>
           </div>
         </div>
       </div>
@@ -188,6 +203,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showSmsDialog, setShowSmsDialog] = useState(false);
+  const [selectedMeetingForSms, setSelectedMeetingForSms] = useState<Meeting | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [sendingSms, setSendingSms] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -407,6 +426,68 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     }
   }, [toast]);
 
+  const handleSendSms = useMemo(() => (meeting: Meeting) => {
+    setSelectedMeetingForSms(meeting);
+    setShowSmsDialog(true);
+    setPhoneNumber("");
+  }, []);
+
+  const handleSendSmsSubmit = async () => {
+    if (!selectedMeetingForSms || !phoneNumber) {
+      toast({
+        title: "Missing Information",
+        description: "Please enter a phone number",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setSendingSms(true);
+    try {
+      // First, create the typeform share link
+      const shareResponse = await apiRequest(
+        `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share`,
+        {
+          method: 'POST',
+          body: { mode: 'typeform', expiresInDays: 30 },
+        }
+      );
+
+      if (!shareResponse.shareUrl) {
+        throw new Error('Failed to create share link');
+      }
+
+      // Then send the SMS
+      const smsResponse = await apiRequest(
+        `/api/share-analysis/meetings/${selectedMeetingForSms.id}/share-sms`,
+        {
+          method: 'POST',
+          body: { phoneNumber, mode: 'typeform', expiresInDays: 30 },
+        }
+      );
+
+      if (smsResponse.success) {
+        toast({
+          title: "SMS Sent Successfully",
+          description: `Analysis link sent to ${phoneNumber}`,
+        });
+        setShowSmsDialog(false);
+        setPhoneNumber("");
+      } else {
+        throw new Error(smsResponse.message || 'Failed to send SMS');
+      }
+    } catch (error) {
+      console.error('Failed to send SMS:', error);
+      toast({
+        title: "Failed to Send SMS",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setSendingSms(false);
+    }
+  };
+
   // Data to pass to virtualized rows
   const itemData: MeetingRowData = useMemo(() => ({
     meetings: filteredMeetings,
@@ -414,7 +495,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     onViewAnalysis: handleViewAnalysis,
     onViewDetails: handleViewDetails,
     onViewInteractive: handleViewInteractive,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive]);
+    onSendSms: handleSendSms,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms]);
 
   return (
     <Card>
