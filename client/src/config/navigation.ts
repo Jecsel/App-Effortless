@@ -24,6 +24,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/tradieva-test-hub", label: "TradieVA Test Hub", icon: Home, desktopOnly: true },
     { path: "/field-version-demo", label: "Field Version Demo", icon: Bug, desktopOnly: true },
     { path: "/email-management", label: "Email Management", icon: Mail, desktopOnly: true },
+    { path: "/test-sms", label: "Test SMS", icon: Mail, desktopOnly: true },
     { path: "/setup", label: "Setup", icon: Settings },
     { path: "/account", label: "Account", icon: Users, desktopOnly: true },
   ],
