@@ -772,9 +772,16 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
 
   } catch (error) {
     console.error('❌ [GHL Update] Error updating GHL contacts:', error);
+    console.error('[GHL Update] Error details:', {
+      errorMessage: error instanceof Error ? error.message : 'Unknown error',
+      errorStack: error instanceof Error ? error.stack : undefined,
+      meetingId,
+      meetingTitle: meeting?.title
+    });
     res.status(500).json({
       success: false,
-      message: 'Failed to update GHL contacts'
+      message: error instanceof Error ? error.message : 'Failed to update GHL contacts',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
