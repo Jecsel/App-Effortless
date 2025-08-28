@@ -218,7 +218,7 @@ export function TypeformStepWrapper({
                       </>
                     ) : (
                       <>
-                        OK
+                        Approve
                         <ChevronDown className="w-4 h-4" />
                       </>
                     )}
