@@ -379,7 +379,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     {
       id: 'teamDescription',
       section: 'Operational Insights',
-      fieldPath: 'step3.teamStructure.others',
+      fieldPath: 'step3.teamStructure.teamDescription',
       question: 'Describe your team structure',
       description: 'Tell us about roles, specializations, and work arrangements',
       type: 'textarea',
@@ -604,7 +604,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           loadedResponses.personality = step1Data.personality || '';
           loadedResponses.techComfort = step1Data.techComfortLevel || '';
           loadedResponses.currentReading = step1Data.currentReading || '';
-          loadedResponses.freeTime = step1Data.freeTimeActivities || step1Data.freeTime || '';
+          loadedResponses.freeTime = step1Data.freeTime || '';
           
           // Load AI metadata from response
           if (step1Response?.aiMetadata) {
@@ -690,7 +690,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Handle team structure fields
           if (step3Data.teamStructure) {
             loadedResponses.totalEmployees = step3Data.teamStructure.totalEmployees || '';
-            loadedResponses.teamDescription = step3Data.teamStructure.others || '';
+            loadedResponses.teamDescription = step3Data.teamStructure.teamDescription || '';
           }
           
           // Handle busy impact scores
