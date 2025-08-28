@@ -573,6 +573,34 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
       });
     }
 
+    // Extract client name from meeting title
+    // Common patterns: 
+    // "TradieVA Strategy Session - John Smith"
+    // "TradieVA Strategy Session (Type) - Jane Doe"
+    // "Meeting with Bob Johnson"
+    console.log('📝 [GHL Update] Extracting client name from title:', meeting.title);
+    
+    let clientName = null;
+    const titleParts = meeting.title.split(' - ');
+    if (titleParts.length > 1) {
+      // Take everything after the last hyphen
+      clientName = titleParts[titleParts.length - 1].trim();
+    } else if (meeting.title.toLowerCase().includes('with ')) {
+      // Handle "Meeting with X" pattern
+      const withIndex = meeting.title.toLowerCase().indexOf('with ');
+      clientName = meeting.title.substring(withIndex + 5).trim();
+    }
+    
+    if (!clientName) {
+      console.log('⚠️ [GHL Update] Could not extract client name from title');
+      return res.status(400).json({
+        success: false,
+        message: 'Could not identify client from meeting title. Title should contain client name after " - " or "with"'
+      });
+    }
+    
+    console.log('👤 [GHL Update] Extracted client name:', clientName);
+
     // Check for existing valid share link or create new one
     console.log('🔗 [GHL Update] Checking for existing share link...');
     const existingLink = await db.select()
@@ -616,96 +644,129 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
     }
 
-    // Find associated GHL contacts via meeting client links instead of opportunity mappings
-    console.log('🔍 [GHL Update] Finding associated GHL contacts...');
-    const mappings = await db.select({
-      ghlContactId: ghlContacts.ghlContactId,
-      contactName: ghlContacts.firstName,
-      contactLastName: ghlContacts.lastName,
-      contactEmail: ghlContacts.email
-    })
-      .from(meetingClientLinks)
-      .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
-      .where(eq(meetingClientLinks.meetingId, meetingId));
+    // Search for the specific GHL contact by name
+    console.log('🔍 [GHL Update] Searching for GHL contact by name:', clientName);
     
-    console.log(`📋 [GHL Update] Found ${mappings.length} linked GHL contacts`);
+    // First, try to find by exact full name match
+    const nameParts = clientName.split(' ');
+    const firstName = nameParts[0] || '';
+    const lastName = nameParts.slice(1).join(' ') || '';
+    
+    // Look for the contact in our database first
+    let ghlContact = await db.select()
+      .from(ghlContacts)
+      .where(sql`
+        LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) = LOWER(${clientName})
+        OR LOWER(CONCAT(${ghlContacts.lastName}, ' ', ${ghlContacts.firstName})) = LOWER(${clientName})
+      `)
+      .limit(1);
+    
+    if (ghlContact.length === 0 && firstName && lastName) {
+      // Try matching by first and last name separately
+      ghlContact = await db.select()
+        .from(ghlContacts)
+        .where(sql`
+          (LOWER(${ghlContacts.firstName}) = LOWER(${firstName}) AND LOWER(${ghlContacts.lastName}) = LOWER(${lastName}))
+          OR (LOWER(${ghlContacts.firstName}) = LOWER(${lastName}) AND LOWER(${ghlContacts.lastName}) = LOWER(${firstName}))
+        `)
+        .limit(1);
+    }
+    
+    if (ghlContact.length === 0) {
+      // If not found locally, search via GHL API
+      console.log('🔄 [GHL Update] Contact not in local database, searching via GHL API...');
+      const apiContacts = await ghlService.searchContactsByName(clientName);
+      
+      if (apiContacts && apiContacts.length > 0) {
+        // Take the first match and use the full object structure
+        const apiContact = apiContacts[0];
+        // We only need these fields for our update
+        const matchedContact = {
+          ghlContactId: apiContact.id,
+          firstName: apiContact.firstName || firstName,
+          lastName: apiContact.lastName || lastName,
+          email: apiContact.email || null
+        };
+        ghlContact = [matchedContact as any]; // Cast to any since we only need these fields
+        console.log('✅ [GHL Update] Found contact via API:', apiContact.id);
+      }
+    }
+    
+    if (ghlContact.length === 0) {
+      console.log('❌ [GHL Update] No GHL contact found for:', clientName);
+      return res.status(404).json({
+        success: false,
+        message: `No GHL contact found matching "${clientName}". Please ensure the contact exists in GHL.`,
+        searchedName: clientName
+      });
+    }
+    
+    const contact = ghlContact[0];
+    const contactFullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || contact.email || clientName;
+    console.log(`✅ [GHL Update] Found GHL contact: ${contactFullName} (${contact.ghlContactId})`);
 
+    // Update the specific contact
     const updateResults = [];
     let successCount = 0;
     let errorCount = 0;
 
-    // Update each linked contact
-    for (const mapping of mappings) {
-      if (!mapping.ghlContactId) continue;
+    try {
+      console.log(`📝 [GHL Update] Updating contact custom fields...`);
       
-      const contactName = `${mapping.contactName || ''} ${mapping.contactLastName || ''}`.trim() || mapping.contactEmail || 'Contact';
-      
-      try {
-        console.log(`📝 [GHL Update] Updating contact: ${contactName} (${mapping.ghlContactId})`);
-        
-        const updateResult = await ghlService.updateContactCustomFields(
-          mapping.ghlContactId,
-          {
-            'eva_shared_link_url': shareUrl,
-            'eva_link_updated_date': new Date().toISOString(),
-            'eva_link_expires_at': expiresAt ? expiresAt.toISOString() : null,
-            'eva_meeting_title': meeting.title
-          }
-        );
-
-        if (updateResult.success) {
-          successCount++;
-          updateResults.push({
-            contactId: mapping.ghlContactId,
-            contactName,
-            success: true
-          });
-          console.log(`✅ [GHL Update] Successfully updated contact: ${contactName}`);
-        } else {
-          errorCount++;
-          updateResults.push({
-            contactId: mapping.ghlContactId,
-            contactName,
-            success: false,
-            error: updateResult.message
-          });
-          console.error(`❌ [GHL Update] Failed to update contact ${contactName}:`, updateResult.message);
+      const updateResult = await ghlService.updateContactCustomFields(
+        contact.ghlContactId,
+        {
+          'eva_shared_link_url': shareUrl,
+          'eva_link_updated_date': new Date().toISOString(),
+          'eva_link_expires_at': expiresAt ? expiresAt.toISOString() : null,
+          'eva_meeting_title': meeting.title
         }
-      } catch (error) {
-        errorCount++;
+      );
+
+      if (updateResult.success) {
+        successCount = 1;
         updateResults.push({
-          contactId: mapping.ghlContactId,
-          contactName,
-          success: false,
-          error: error instanceof Error ? error.message : 'Unknown error'
+          contactId: contact.ghlContactId,
+          contactName: contactFullName,
+          success: true
         });
-        console.error(`❌ [GHL Update] Error updating contact ${contactName}:`, error);
+        console.log(`✅ [GHL Update] Successfully updated contact: ${contactFullName}`);
+      } else {
+        errorCount = 1;
+        updateResults.push({
+          contactId: contact.ghlContactId,
+          contactName: contactFullName,
+          success: false,
+          error: updateResult.message
+        });
+        console.error(`❌ [GHL Update] Failed to update contact:`, updateResult.message);
       }
+    } catch (error) {
+      errorCount = 1;
+      updateResults.push({
+        contactId: contact.ghlContactId,
+        contactName: contactFullName,
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.error(`❌ [GHL Update] Error updating contact:`, error);
     }
 
     // Return results
-    if (mappings.length === 0) {
-      return res.json({
-        success: false,
-        message: 'No GHL contacts linked to this meeting',
-        shareUrl,
-        expiresAt
-      });
-    }
-
     const message = successCount > 0
-      ? `Updated ${successCount} of ${mappings.length} GHL contacts`
-      : 'Failed to update GHL contacts';
+      ? `Successfully updated ${contactFullName}'s GHL record`
+      : `Failed to update ${contactFullName}'s GHL record`;
 
-    console.log(`📊 [GHL Update] Final results: ${successCount} succeeded, ${errorCount} failed`);
+    console.log(`📊 [GHL Update] Final result: ${successCount ? 'Success' : 'Failed'}`);
 
     res.json({
       success: successCount > 0,
       message,
       shareUrl,
       expiresAt,
+      contactName: contactFullName,
       contactsUpdated: successCount,
-      totalContacts: mappings.length,
+      totalContacts: 1,
       results: updateResults
     });
 

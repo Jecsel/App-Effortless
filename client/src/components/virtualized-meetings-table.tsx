@@ -507,9 +507,19 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         return;
       }
 
+      // Extract client name from title for user feedback
+      let clientName = 'client';
+      const titleParts = meeting.title.split(' - ');
+      if (titleParts.length > 1) {
+        clientName = titleParts[titleParts.length - 1].trim();
+      } else if (meeting.title.toLowerCase().includes('with ')) {
+        const withIndex = meeting.title.toLowerCase().indexOf('with ');
+        clientName = meeting.title.substring(withIndex + 5).trim();
+      }
+
       toast({
-        title: "Updating GHL Contacts",
-        description: "Syncing analysis link to GHL...",
+        title: "Updating GHL Contact",
+        description: `Syncing analysis link for ${clientName}...`,
       });
 
       const response = await fetch(`/api/share-analysis/meetings/${meeting.id}/update-ghl`, {
@@ -527,22 +537,14 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       console.log('📥 [GHL Update] Response:', result);
 
       if (result.success) {
-        if (result.contactsUpdated > 0) {
-          toast({
-            title: "GHL Contacts Updated",
-            description: `Successfully updated ${result.contactsUpdated} of ${result.totalContacts} GHL contacts`,
-          });
-        } else if (result.totalContacts === 0) {
-          toast({
-            title: "No GHL Contacts Found",
-            description: "No GHL contacts are linked to this meeting",
-            variant: "default"
-          });
-        }
+        toast({
+          title: "GHL Contact Updated",
+          description: result.message || `Successfully updated ${result.contactName}'s GHL record`,
+        });
       } else {
         toast({
           title: "Update Failed",
-          description: result.message || "Failed to update GHL contacts",
+          description: result.message || "Failed to update GHL contact",
           variant: "destructive"
         });
       }
