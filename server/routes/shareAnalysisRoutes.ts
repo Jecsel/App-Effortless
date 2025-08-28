@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db';
 import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts } from '../../shared/schema';
-import { eq, and, gt, desc, lt } from 'drizzle-orm';
+import { eq, and, gt, desc, lt, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
 import { clickSendService } from '../services/clickSendSmsService';
@@ -687,7 +687,7 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         .limit(1);
       
       if (linkedContacts.length > 0) {
-        ghlContact = linkedContacts;
+        ghlContact = linkedContacts as any; // Cast since we only need specific fields
         console.log('✅ [GHL Update] Found linked contact via meeting links');
       } else {
         // Last resort: search via GHL API
@@ -792,9 +792,7 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     console.error('❌ [GHL Update] Error updating GHL contacts:', error);
     console.error('[GHL Update] Error details:', {
       errorMessage: error instanceof Error ? error.message : 'Unknown error',
-      errorStack: error instanceof Error ? error.stack : undefined,
-      meetingId,
-      meetingTitle: meeting?.title
+      errorStack: error instanceof Error ? error.stack : undefined
     });
     res.status(500).json({
       success: false,
