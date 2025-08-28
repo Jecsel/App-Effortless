@@ -57,17 +57,50 @@ export function AIFieldIndicator({
   
   // Choose icon color based on analysis clarity
   const iconClass = isUnclearAnalysis 
-    ? "w-4 h-4 text-yellow-500 cursor-help hover:text-yellow-600 transition-colors"
-    : "w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors";
+    ? "w-4 h-4 text-yellow-500"
+    : "w-4 h-4 text-blue-500";
+  
+  const getButtonClasses = () => {
+    if (isUnclearAnalysis) {
+      return "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-md hover:bg-yellow-100 transition-colors cursor-help";
+    }
+    return "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors cursor-help";
+  };
+  
+  const getAnalysisLabel = (type?: string) => {
+    switch (type) {
+      case 'passion':
+        return 'AI Analyzed';
+      case 'personality':
+        return 'AI Analyzed';
+      case 'techComfort':
+        return 'AI Analyzed';
+      case 'operational':
+        return 'AI Analyzed';
+      case 'businessCore':
+        return 'AI Analyzed';
+      default:
+        return confidence && confidence >= 0.8 ? 'AI Analyzed' : 'AI Suggested';
+    }
+  };
 
   return (
     <>
       <div className={`flex items-center gap-2 ${className}`}>
-        {/* Brain Icon with Tooltip - Blue for clear analysis, Yellow for unclear */}
+        {/* AI Analysis Badge/Button with Tooltip */}
         <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Brain className={iconClass} />
+            <button
+              className={getButtonClasses()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <Brain className={iconClass} />
+              <span>{getAnalysisLabel(analysisType)}</span>
+            </button>
           </TooltipTrigger>
           {(formattedEvidence.length > 0 || summary) && (
             <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
