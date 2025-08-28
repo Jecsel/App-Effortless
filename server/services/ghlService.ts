@@ -1087,6 +1087,46 @@ export class GHLService {
       };
     }
   }
+  /**
+   * Update contact custom fields in GHL
+   */
+  async updateContactCustomFields(ghlContactId: string, customFields: Record<string, any>): Promise<{
+    success: boolean;
+    message: string;
+    data?: any;
+  }> {
+    try {
+      console.log('[GHL] Updating contact custom fields:', {
+        contactId: ghlContactId,
+        fields: Object.keys(customFields)
+      });
+
+      // GHL API expects custom fields in a specific format
+      const response = await this.makeGHLRequest(
+        `/contacts/${ghlContactId}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            customFields: customFields
+          })
+        }
+      );
+
+      console.log('[GHL] Contact custom fields updated successfully');
+      return {
+        success: true,
+        message: 'Contact custom fields updated successfully',
+        data: response
+      };
+    } catch (error) {
+      console.error('[GHL] Failed to update contact custom fields:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to update contact custom fields'
+      };
+    }
+  }
+
 }
 
 // Export singleton instance

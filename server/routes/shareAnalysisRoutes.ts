@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
 import { clickSendService } from '../services/clickSendSmsService';
 import { emailService } from '../services/emailService';
+import { ghlService } from '../services/ghlService';
 
 const router = Router();
 
@@ -485,7 +486,7 @@ router.post('/meetings/:meetingId/share-email', async (req, res) => {
           </a>
         </div>
         <p style="color: #999; font-size: 14px; line-height: 1.6;">
-          This link will expire on ${new Date(expiresAt).toLocaleDateString()}.
+          This link will expire on ${expiresAt ? new Date(expiresAt).toLocaleDateString() : 'Never'}.
         </p>
         <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
         <p style="color: #999; font-size: 12px;">
@@ -503,7 +504,7 @@ router.post('/meetings/:meetingId/share-email', async (req, res) => {
       
       View your analysis here: ${shareUrl}
       
-      This link will expire on ${new Date(expiresAt).toLocaleDateString()}.
+      This link will expire on ${expiresAt ? new Date(expiresAt).toLocaleDateString() : 'Never'}.
       
       ---
       This email was sent from EVA Platform.
@@ -543,6 +544,176 @@ router.post('/meetings/:meetingId/share-email', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to send share link via email'
+    });
+  }
+});
+
+// Update GHL contact with analysis link
+router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { mode = 'typeform', expiresInDays = 30 } = req.body;
+    
+    console.log('🔗 [GHL Update] Request received:', {
+      meetingId,
+      mode,
+      timestamp: new Date().toISOString()
+    });
+
+    // Get meeting details
+    const [meeting] = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+    
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+
+    // Check for existing valid share link or create new one
+    console.log('🔗 [GHL Update] Checking for existing share link...');
+    const existingLink = await db.select()
+      .from(analysisShareLinks)
+      .where(and(
+        eq(analysisShareLinks.meetingId, meetingId),
+        gt(analysisShareLinks.expiresAt, new Date()),
+        eq(analysisShareLinks.isAccepted, false)
+      ))
+      .limit(1);
+    
+    let shareToken;
+    let shareUrl;
+    let expiresAt;
+
+    if (existingLink.length > 0) {
+      // Use existing link
+      console.log('♾️ [GHL Update] Using existing share link');
+      shareToken = existingLink[0].shareToken;
+      expiresAt = existingLink[0].expiresAt;
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    } else {
+      // Create new share link
+      console.log('🆕 [GHL Update] Creating new share link...');
+      const tokenPrefix = mode === 'typeform' ? 'tf_' : '';
+      shareToken = tokenPrefix + crypto.randomBytes(32).toString('hex');
+      expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+
+      await db.insert(analysisShareLinks).values({
+        meetingId,
+        shareToken,
+        expiresAt,
+        analysisStatus: 'pending'
+      });
+
+      shareUrl = mode === 'typeform'
+        ? `${req.protocol}://${req.get('host')}/share/typeform/${shareToken}`
+        : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
+    }
+
+    // Find associated GHL contacts via meeting client links instead of opportunity mappings
+    console.log('🔍 [GHL Update] Finding associated GHL contacts...');
+    const mappings = await db.select({
+      ghlContactId: ghlContacts.ghlContactId,
+      contactName: ghlContacts.firstName,
+      contactLastName: ghlContacts.lastName,
+      contactEmail: ghlContacts.email
+    })
+      .from(meetingClientLinks)
+      .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+      .where(eq(meetingClientLinks.meetingId, meetingId));
+    
+    console.log(`📋 [GHL Update] Found ${mappings.length} linked GHL contacts`);
+
+    const updateResults = [];
+    let successCount = 0;
+    let errorCount = 0;
+
+    // Update each linked contact
+    for (const mapping of mappings) {
+      if (!mapping.ghlContactId) continue;
+      
+      const contactName = `${mapping.contactName || ''} ${mapping.contactLastName || ''}`.trim() || mapping.contactEmail || 'Contact';
+      
+      try {
+        console.log(`📝 [GHL Update] Updating contact: ${contactName} (${mapping.ghlContactId})`);
+        
+        const updateResult = await ghlService.updateContactCustomFields(
+          mapping.ghlContactId,
+          {
+            'eva_shared_link_url': shareUrl,
+            'eva_link_updated_date': new Date().toISOString(),
+            'eva_link_expires_at': expiresAt ? expiresAt.toISOString() : null,
+            'eva_meeting_title': meeting.title
+          }
+        );
+
+        if (updateResult.success) {
+          successCount++;
+          updateResults.push({
+            contactId: mapping.ghlContactId,
+            contactName,
+            success: true
+          });
+          console.log(`✅ [GHL Update] Successfully updated contact: ${contactName}`);
+        } else {
+          errorCount++;
+          updateResults.push({
+            contactId: mapping.ghlContactId,
+            contactName,
+            success: false,
+            error: updateResult.message
+          });
+          console.error(`❌ [GHL Update] Failed to update contact ${contactName}:`, updateResult.message);
+        }
+      } catch (error) {
+        errorCount++;
+        updateResults.push({
+          contactId: mapping.ghlContactId,
+          contactName,
+          success: false,
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        console.error(`❌ [GHL Update] Error updating contact ${contactName}:`, error);
+      }
+    }
+
+    // Return results
+    if (mappings.length === 0) {
+      return res.json({
+        success: false,
+        message: 'No GHL contacts linked to this meeting',
+        shareUrl,
+        expiresAt
+      });
+    }
+
+    const message = successCount > 0
+      ? `Updated ${successCount} of ${mappings.length} GHL contacts`
+      : 'Failed to update GHL contacts';
+
+    console.log(`📊 [GHL Update] Final results: ${successCount} succeeded, ${errorCount} failed`);
+
+    res.json({
+      success: successCount > 0,
+      message,
+      shareUrl,
+      expiresAt,
+      contactsUpdated: successCount,
+      totalContacts: mappings.length,
+      results: updateResults
+    });
+
+  } catch (error) {
+    console.error('❌ [GHL Update] Error updating GHL contacts:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update GHL contacts'
     });
   }
 });

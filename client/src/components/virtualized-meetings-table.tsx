@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,12 +36,13 @@ interface MeetingRowData {
   onViewInteractive: (meeting: Meeting) => void;
   onSendSms: (meeting: Meeting) => void;
   onSendEmail: (meeting: Meeting) => void;
+  onUpdateGhl: (meeting: Meeting) => void;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   
@@ -202,6 +203,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
             >
               <Mail className="w-3 h-3 mr-1" />
               Email
+            </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdateGhl(meeting);
+              }}
+              className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
+              title="Update GHL contact with analysis link"
+            >
+              <Link2 className="w-3 h-3 mr-1" />
+              GHL
             </Button>
           </div>
         </div>
@@ -451,7 +466,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     console.log('🔍 [SMS Debug] SMS button clicked:', {
       meetingId: meeting.id,
       title: meeting.title,
-      hasAnalysis: !!meeting.analysis,
+      hasAnalysis: meeting.status === 'completed',
       analysisStatus: meeting.status,
       timestamp: new Date().toISOString()
     });
@@ -464,7 +479,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     console.log('📧 [Email Debug] Email button clicked:', {
       meetingId: meeting.id,
       title: meeting.title,
-      hasAnalysis: !!meeting.analysis,
+      hasAnalysis: meeting.status === 'completed',
       analysisStatus: meeting.status,
       timestamp: new Date().toISOString()
     });
@@ -472,6 +487,74 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setShowEmailDialog(true);
     setEmailAddress("");
   }, []);
+
+  const handleUpdateGhl = useMemo(() => async (meeting: Meeting) => {
+    try {
+      console.log('🔗 [GHL Update] Button clicked:', {
+        meetingId: meeting.id,
+        title: meeting.title,
+        hasAnalysis: meeting.status === 'completed',
+        timestamp: new Date().toISOString()
+      });
+
+      // Check if meeting has analysis
+      if (meeting.status !== 'completed') {
+        toast({
+          title: "No Analysis Available",
+          description: "Please run an analysis for this meeting first",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      toast({
+        title: "Updating GHL Contacts",
+        description: "Syncing analysis link to GHL...",
+      });
+
+      const response = await fetch(`/api/share-analysis/meetings/${meeting.id}/update-ghl`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          mode: 'typeform',
+          expiresInDays: 30
+        }),
+      });
+
+      const result = await response.json();
+      console.log('📥 [GHL Update] Response:', result);
+
+      if (result.success) {
+        if (result.contactsUpdated > 0) {
+          toast({
+            title: "GHL Contacts Updated",
+            description: `Successfully updated ${result.contactsUpdated} of ${result.totalContacts} GHL contacts`,
+          });
+        } else if (result.totalContacts === 0) {
+          toast({
+            title: "No GHL Contacts Found",
+            description: "No GHL contacts are linked to this meeting",
+            variant: "default"
+          });
+        }
+      } else {
+        toast({
+          title: "Update Failed",
+          description: result.message || "Failed to update GHL contacts",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Failed to update GHL:', error);
+      toast({
+        title: "Update Failed",
+        description: "Failed to update GHL contacts. Please try again.",
+        variant: "destructive"
+      });
+    }
+  }, [toast]);
 
   const handleSendSmsSubmit = async () => {
     if (!selectedMeetingForSms || !phoneNumber) {
@@ -661,7 +744,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     onViewInteractive: handleViewInteractive,
     onSendSms: handleSendSms,
     onSendEmail: handleSendEmail,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail]);
+    onUpdateGhl: handleUpdateGhl,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl]);
 
   return (
     <Card>
