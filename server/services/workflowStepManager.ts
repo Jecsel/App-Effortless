@@ -183,10 +183,39 @@ export class WorkflowStepManager {
       throw new WorkflowValidationError(stepNumber, 'schema', 'Invalid step number');
     }
 
+    // Add detailed debug logging for step 4 validation
+    if (stepNumber === 4) {
+      SharedAnalysisLogger.debug('Step 4 validation - raw data analysis', {
+        stepNumber,
+        dataKeys: Object.keys(data),
+        hasObjectives: !!data.objectives,
+        hasCoreObjectives: !!data.coreObjectives,
+        objectivesValue: data.objectives,
+        coreObjectivesValue: data.coreObjectives,
+        objectivesType: Array.isArray(data.objectives) ? 'array' : typeof data.objectives,
+        coreObjectivesType: Array.isArray(data.coreObjectives) ? 'array' : typeof data.coreObjectives,
+        objectivesLength: Array.isArray(data.objectives) ? data.objectives.length : 'not_array',
+        coreObjectivesLength: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 'not_array'
+      });
+    }
+
     try {
       // Check if all required fields are present and have meaningful content
       const missingFields = requiredFields.filter(field => {
-        const value = data[field];
+        let value = data[field];
+        
+        // Special handling for Step 4 - check both 'objectives' and 'coreObjectives' field names
+        if (stepNumber === 4 && field === 'coreObjectives') {
+          value = data.coreObjectives || data.objectives;
+          SharedAnalysisLogger.debug('Step 4 validation - field lookup', {
+            field,
+            directCoreObjectives: data.coreObjectives,
+            directObjectives: data.objectives,
+            finalValue: value,
+            finalValueType: Array.isArray(value) ? 'array' : typeof value,
+            finalValueLength: Array.isArray(value) ? value.length : 'not_array'
+          });
+        }
         
         // Check for missing or empty strings
         if (!value || (typeof value === 'string' && value.trim() === '')) {
@@ -433,8 +462,25 @@ export class WorkflowStepManager {
           mergedChallengesCount: mergedChallenges.length
         });
       } else if (stepNumber === 4) {
+        // Handle both 'objectives' (from frontend) and 'coreObjectives' (legacy) field names
+        const objectivesData = stepData.objectives || stepData.coreObjectives;
+        
+        // Add enhanced debug logging for step 4 data mapping
+        SharedAnalysisLogger.debug('Step 4 data mapping', {
+          token: shareToken,
+          hasObjectives: !!stepData.objectives,
+          hasCoreObjectives: !!stepData.coreObjectives,
+          objectivesType: Array.isArray(stepData.objectives) ? 'array' : typeof stepData.objectives,
+          objectivesLength: Array.isArray(stepData.objectives) ? stepData.objectives.length : 'not_array',
+          coreObjectivesType: Array.isArray(stepData.coreObjectives) ? 'array' : typeof stepData.coreObjectives,
+          coreObjectivesLength: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 'not_array',
+          finalData: objectivesData,
+          finalDataType: Array.isArray(objectivesData) ? 'array' : typeof objectivesData,
+          finalDataLength: Array.isArray(objectivesData) ? objectivesData.length : 'not_array'
+        });
+        
         Object.assign(updateData, {
-          coreObjectives: stepData.coreObjectives,
+          coreObjectives: objectivesData,
         });
       } else if (stepNumber === 5) {
         Object.assign(updateData, {
