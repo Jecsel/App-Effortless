@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'wouter';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
+import { useLocalStorageBackup } from '@/hooks/useLocalStorageBackup';
+import { useConnectionStatus } from '@/hooks/useConnectionStatus';
+import { useSaveQueue } from '@/hooks/useSaveQueue';
 import { TypeformProgressBar } from './TypeformProgressBar';
 import { TypeformStepWrapper } from './TypeformStepWrapper';
 import { Input } from '@/components/ui/input';
@@ -49,6 +52,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isCompleting, setIsCompleting] = useState(false);
   const [showThankYou, setShowThankYou] = useState(false);
   const [dataInitialized, setDataInitialized] = useState(false);
+  const [saveTimer, setSaveTimer] = useState<NodeJS.Timeout | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSavedResponses, setLastSavedResponses] = useState<Record<string, any>>({});
   
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
@@ -61,6 +67,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     analyzeStep,
     completeWorkflow
   } = workflow;
+  
+  // Initialize localStorage backup
+  const { 
+    saveToLocalStorage, 
+    loadFromLocalStorage, 
+    clearLocalStorage,
+    hasBackup,
+    getBackupAge 
+  } = useLocalStorageBackup(shareToken);
+  
+  // Initialize connection monitoring
+  const { isOnline, connectionQuality } = useConnectionStatus();
+  
+  // Initialize save queue for offline support
+  const { 
+    queueSave, 
+    processQueue, 
+    hasQueuedItems, 
+    queueLength 
+  } = useSaveQueue({
+    onSave: async (stepNum: number, data: any) => {
+      await updateStepData(stepNum, data);
+    },
+    isOnline,
+    connectionQuality
+  });
   
   // Define all questions in sequence
   const questions: TypeformQuestion[] = useMemo(() => [
@@ -682,18 +714,89 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         console.log('Typeform initialized with all step data:', loadedResponses);
         console.log('AI metadata loaded:', loadedMetadata);
-        setResponses(loadedResponses);
+        
+        // Check for localStorage backup and restore if needed
+        const backup = loadFromLocalStorage();
+        if (backup && Object.keys(loadedResponses).length === 0) {
+          // No server data, but we have a backup
+          const backupAge = getBackupAge();
+          const ageInMinutes = backupAge ? Math.floor(backupAge / 60000) : 0;
+          
+          const shouldRestore = confirm(
+            `We found your previous progress from ${ageInMinutes} minutes ago. Would you like to restore it?`
+          );
+          
+          if (shouldRestore) {
+            setResponses(backup.responses);
+            setCurrentQuestionIndex(backup.currentQuestionIndex);
+            toast({
+              title: 'Progress restored',
+              description: 'Your previous responses have been restored from backup.',
+            });
+          } else {
+            // User declined, clear the backup
+            clearLocalStorage();
+            setResponses(loadedResponses);
+          }
+        } else if (backup && Object.keys(backup.responses).length > Object.keys(loadedResponses).length) {
+          // Backup has more data than server
+          const shouldRestore = confirm(
+            'We found a more recent version of your progress saved locally. Would you like to restore it?'
+          );
+          
+          if (shouldRestore) {
+            setResponses(backup.responses);
+            setCurrentQuestionIndex(backup.currentQuestionIndex);
+            toast({
+              title: 'Progress restored',
+              description: 'Your more recent progress has been restored.',
+            });
+          } else {
+            clearLocalStorage();
+            setResponses(loadedResponses);
+          }
+        } else {
+          // Server data is more complete or backup doesn't exist
+          setResponses(loadedResponses);
+          if (backup) {
+            clearLocalStorage(); // Clear outdated backup
+          }
+        }
+        
         setAiMetadata(loadedMetadata);
         setDataInitialized(true);
       } catch (error) {
         console.error('Failed to load step data:', error);
+        
+        // Try to restore from backup on error
+        const backup = loadFromLocalStorage();
+        if (backup) {
+          toast({
+            title: 'Loading from backup',
+            description: 'Unable to load from server, restoring your saved progress.',
+            variant: 'default'
+          });
+          setResponses(backup.responses);
+          setCurrentQuestionIndex(backup.currentQuestionIndex);
+        }
+        
         // Even if loading fails, mark as initialized to prevent infinite loop
         setDataInitialized(true);
       }
     };
     
     loadInitialData();
-  }, [isInitialized, dataInitialized, getStepData]);
+  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
+  
+  // Auto-save to localStorage whenever responses change
+  useEffect(() => {
+    if (dataInitialized && Object.keys(responses).length > 0) {
+      const saved = saveToLocalStorage(responses, currentQuestionIndex);
+      if (!saved) {
+        console.warn('Failed to save progress to localStorage');
+      }
+    }
+  }, [responses, currentQuestionIndex, dataInitialized, saveToLocalStorage]);
   
   // Save data when responses change
   const saveCurrentSection = useCallback(async () => {
@@ -744,6 +847,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [currentQuestionIndex]);
   
+  // Clean up timer on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+      }
+    };
+  }, [saveTimer]);
+  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -791,6 +903,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Complete workflow
       await completeWorkflow();
       
+      // Clear localStorage backup on successful completion
+      clearLocalStorage();
+      
       setShowThankYou(true);
     } catch (error) {
       console.error('Failed to complete workflow:', error);
@@ -804,9 +919,100 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   };
   
-  const handleResponseChange = (value: any) => {
+  // Save a single field to backend
+  const saveFieldToBackend = useCallback(async (fieldId: string, value: any) => {
+    if (!currentQuestion) return;
+    
+    const question = questions.find(q => q.id === fieldId);
+    if (!question) return;
+    
+    // Extract step number from field path
+    const stepMatch = question.fieldPath.match(/step(\d+)/);
+    if (!stepMatch) return;
+    
+    const stepNum = parseInt(stepMatch[1]);
+    const pathParts = question.fieldPath.split('.').slice(1);
+    
+    // Build minimal update object for this field only
+    const updateData: any = {};
+    let target = updateData;
+    
+    for (let i = 0; i < pathParts.length - 1; i++) {
+      target[pathParts[i]] = {};
+      target = target[pathParts[i]];
+    }
+    
+    target[pathParts[pathParts.length - 1]] = value;
+    
+    // Check connection status and save accordingly
+    if (!isOnline) {
+      // Queue the save for when connection returns
+      queueSave(stepNum, updateData, fieldId);
+      setLastSavedResponses(prev => ({ ...prev, [fieldId]: value }));
+      return;
+    }
+    
+    if (connectionQuality === 'slow') {
+      // For slow connections, queue the save to be processed more carefully
+      queueSave(stepNum, updateData, fieldId);
+      setLastSavedResponses(prev => ({ ...prev, [fieldId]: value }));
+      toast({
+        title: 'Queued',
+        description: 'Saving on slow connection...',
+        duration: 1500,
+      });
+      return;
+    }
+    
+    // Good connection - save directly
+    setIsSaving(true);
+    try {
+      await updateStepData(stepNum, updateData);
+      
+      // Update last saved responses
+      setLastSavedResponses(prev => ({ ...prev, [fieldId]: value }));
+      
+      // Show save success briefly
+      toast({
+        title: 'Saved',
+        description: 'Your response has been saved',
+        duration: 1000,
+      });
+    } catch (error) {
+      console.error('Failed to save field:', error);
+      
+      // Fall back to queue on error
+      queueSave(stepNum, updateData, fieldId);
+      
+      toast({
+        title: 'Save queued',
+        description: 'Unable to save now. Will retry automatically.',
+        variant: 'default',
+        duration: 3000,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }, [currentQuestion, questions, updateStepData, toast, isOnline, connectionQuality, queueSave]);
+  
+  const handleResponseChange = useCallback((value: any) => {
+    // Update local state immediately
     setResponses({ ...responses, [currentQuestion.id]: value });
-  };
+    
+    // Clear existing save timer
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+    }
+    
+    // Set new debounced save (2.5 seconds)
+    const timer = setTimeout(() => {
+      if (value !== lastSavedResponses[currentQuestion.id]) {
+        saveFieldToBackend(currentQuestion.id, value);
+      }
+    }, 2500);
+    
+    setSaveTimer(timer);
+  }, [responses, currentQuestion, saveTimer, lastSavedResponses, saveFieldToBackend]);
   
   const renderInput = () => {
     if (!currentQuestion) return null;
@@ -1379,6 +1585,42 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   return (
     <>
+      {/* Status Indicators */}
+      <div className="fixed top-20 right-4 z-50 space-y-2">
+        {/* Save Status */}
+        {isSaving && (
+          <div className="bg-white border border-gray-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            <span className="text-sm text-gray-600">Saving...</span>
+          </div>
+        )}
+        
+        {/* Connection Status */}
+        {!isOnline && (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+            <span className="text-sm text-yellow-800">Offline - Changes saved locally</span>
+          </div>
+        )}
+        
+        {isOnline && connectionQuality === 'slow' && (
+          <div className="bg-orange-50 border border-orange-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <div className="w-2 h-2 bg-orange-500 rounded-full animate-pulse" />
+            <span className="text-sm text-orange-800">Slow connection</span>
+          </div>
+        )}
+        
+        {/* Queue Status */}
+        {hasQueuedItems && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+            <span className="text-sm text-blue-800">
+              {queueLength} change{queueLength > 1 ? 's' : ''} pending
+            </span>
+          </div>
+        )}
+      </div>
+      
       {/* Progress Bar */}
       <TypeformProgressBar
         currentStep={currentQuestionIndex + 1}
