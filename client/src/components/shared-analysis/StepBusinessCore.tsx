@@ -82,9 +82,39 @@ export function StepBusinessCore({
       return { hasAnalysis: false };
     }
     
-    const formValues = form.watch();
-    const fieldValue = formValues[fieldName as keyof BusinessCore];
-    console.log(`📦 [getAIFieldData] Form values:`, formValues);
+    // Get the actual state values instead of form values
+    // These fields are managed by state, not by the form
+    let fieldValue: any;
+    switch(fieldName) {
+      case 'website':
+        fieldValue = website;
+        break;
+      case 'socialPages':
+        fieldValue = socialPages;
+        break;
+      case 'industryType':
+        fieldValue = industryType;
+        break;
+      case 'businessDescription':
+        fieldValue = businessDescription;
+        break;
+      case 'primaryClientTypes':
+        fieldValue = primaryClientTypes;
+        break;
+      case 'coreCompanyValues':
+        fieldValue = coreCompanyValues;
+        break;
+      case 'businessRunningLength':
+        fieldValue = businessRunningLength;
+        break;
+      case 'currentSoftwareTools':
+        fieldValue = currentSoftwareTools;
+        break;
+      default:
+        const formValues = form.watch();
+        fieldValue = formValues[fieldName as keyof BusinessCore];
+    }
+    
     console.log(`📦 [getAIFieldData] Field value for ${fieldName}:`, fieldValue);
     console.log(`📦 [getAIFieldData] Field value type:`, typeof fieldValue);
     console.log(`📦 [getAIFieldData] Field value length:`, Array.isArray(fieldValue) ? fieldValue.length : 'not array');
@@ -150,14 +180,29 @@ export function StepBusinessCore({
     console.log(`🤔 [getAIFieldData] Field ${fieldName} has value but no specific AI metadata`);
     console.log(`🤔 [getAIFieldData] Checking if this might be AI-filled based on field patterns...`);
     
-    // For now, if a field has complex values (arrays with multiple items), assume it might be AI-filled
+    // For array fields with multiple sophisticated values, assume they're AI-analyzed
     if (Array.isArray(fieldValue) && fieldValue.length > 0) {
-      console.log(`✅ [getAIFieldData] Field ${fieldName} has array values, treating as potentially AI-filled`);
+      // Check if values look AI-generated (usually longer, more structured)
+      const hasComplexValues = fieldValue.some((v: string) => v.length > 20);
+      if (hasComplexValues || fieldValue.length >= 3) {
+        console.log(`✅ [getAIFieldData] Field ${fieldName} has ${fieldValue.length} complex values, treating as AI-filled`);
+        return {
+          hasAnalysis: true,
+          confidence: 75, // Medium confidence for likely AI-filled content
+          evidence: [],
+          summary: `AI-analyzed content`
+        };
+      }
+    }
+    
+    // For non-empty string fields that look substantial
+    if (typeof fieldValue === 'string' && fieldValue.length > 50) {
+      console.log(`✅ [getAIFieldData] Field ${fieldName} has substantial text, treating as potentially AI-filled`);
       return {
         hasAnalysis: true,
-        confidence: 70, // Lower confidence since we're not sure
+        confidence: 70,
         evidence: [],
-        summary: `Potentially AI-analyzed`
+        summary: `AI-analyzed content`
       };
     }
     
