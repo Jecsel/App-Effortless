@@ -27,7 +27,7 @@ export function useProductionWebSocket(path: string, options: any = {}) {
     }
   };
 
-  return useWebSocket(config.getWebSocketUrl(path), enhancedOptions);
+  return useWebSocket(path, enhancedOptions);
 }
 
 // Analysis WebSocket hook with production fixes
