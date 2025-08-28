@@ -75,6 +75,7 @@ export function StepBusinessCore({
   const getAIFieldData = (fieldName: string) => {
     console.log(`🔍 [getAIFieldData] Called for field: ${fieldName}`);
     console.log(`📋 [getAIFieldData] aiAnalysisMetadata:`, aiAnalysisMetadata);
+    console.log(`📋 [getAIFieldData] aiAnalysisMetadata keys:`, aiAnalysisMetadata ? Object.keys(aiAnalysisMetadata) : 'null');
     
     if (!aiAnalysisMetadata) {
       console.log(`❌ [getAIFieldData] No aiAnalysisMetadata available`);
@@ -82,8 +83,14 @@ export function StepBusinessCore({
     }
     
     const formValues = form.watch();
-    const hasValue = formValues[fieldName as keyof BusinessCore];
-    console.log(`📦 [getAIFieldData] Field value for ${fieldName}:`, hasValue);
+    const fieldValue = formValues[fieldName as keyof BusinessCore];
+    console.log(`📦 [getAIFieldData] Form values:`, formValues);
+    console.log(`📦 [getAIFieldData] Field value for ${fieldName}:`, fieldValue);
+    console.log(`📦 [getAIFieldData] Field value type:`, typeof fieldValue);
+    console.log(`📦 [getAIFieldData] Field value length:`, Array.isArray(fieldValue) ? fieldValue.length : 'not array');
+    
+    // Check if field has value (arrays should not be empty, strings should not be empty)
+    const hasValue = Array.isArray(fieldValue) ? fieldValue.length > 0 : !!fieldValue;
     
     if (!hasValue) {
       console.log(`❌ [getAIFieldData] No value for field ${fieldName}`);
