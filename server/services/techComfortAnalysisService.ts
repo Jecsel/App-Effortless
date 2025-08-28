@@ -16,6 +16,10 @@ export interface TechComfortAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 export class TechComfortAnalysisService {
@@ -66,7 +70,11 @@ export class TechComfortAnalysisService {
           techComfortLevel: analysisResult.techComfortLevel || 'intermediate',
           confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
           sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.'
+          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.',
+          analysisPrompt: prompt,
+          aiProvider: 'claude',
+          aiModel: 'claude-3-5-sonnet-20241022',
+          analysisTimestamp: new Date().toISOString()
         };
 
         SharedAnalysisLogger.info('Tech comfort analysis completed', {

@@ -1,8 +1,11 @@
-import { Brain, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Brain, Sparkles, ChevronDown, ChevronUp, Code2, Calendar, Cpu } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getAIFieldConfig, formatConfidence, formatEvidence, AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
 import { FieldVersionButton } from '@/components/ui/field-version-button';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface AIFieldIndicatorProps {
   hasAnalysis: boolean;
@@ -17,6 +20,11 @@ interface AIFieldIndicatorProps {
   fieldName?: string;
   currentValue?: string;
   onVersionRestored?: () => void;
+  // Analysis metadata props
+  analysisPrompt?: string;
+  analysisTimestamp?: string;
+  aiProvider?: string;
+  aiModel?: string;
 }
 
 export function AIFieldIndicator({ 
@@ -30,8 +38,14 @@ export function AIFieldIndicator({
   fieldPath,
   fieldName,
   currentValue,
-  onVersionRestored
+  onVersionRestored,
+  analysisPrompt,
+  analysisTimestamp,
+  aiProvider,
+  aiModel
 }: AIFieldIndicatorProps) {
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
+  
   if (!hasAnalysis) return null;
 
   const config = getAIFieldConfig(analysisType);
@@ -47,9 +61,10 @@ export function AIFieldIndicator({
     : "w-4 h-4 text-blue-500 cursor-help hover:text-blue-600 transition-colors";
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      {/* Brain Icon with Tooltip - Blue for clear analysis, Yellow for unclear */}
-      <TooltipProvider>
+    <>
+      <div className={`flex items-center gap-2 ${className}`}>
+        {/* Brain Icon with Tooltip - Blue for clear analysis, Yellow for unclear */}
+        <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
             <Brain className={iconClass} />
@@ -141,7 +156,75 @@ export function AIFieldIndicator({
           showVersionNumber={false}
         />
       )}
-
-    </div>
+      
+      {/* Analysis Details Button - only show if we have prompt or metadata */}
+      {(analysisPrompt || aiProvider || aiModel) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
+          className="h-6 px-2 py-1 text-xs text-gray-600 hover:text-gray-900"
+        >
+          <Code2 className="w-3 h-3 mr-1" />
+          Analysis Details
+          {isDetailsExpanded ? (
+            <ChevronUp className="w-3 h-3 ml-1" />
+          ) : (
+            <ChevronDown className="w-3 h-3 ml-1" />
+          )}
+        </Button>
+      )}
+      </div>
+      
+      {/* Collapsible Analysis Details Section */}
+      {isDetailsExpanded && (analysisPrompt || aiProvider || aiModel) && (
+        <div className="mt-2 p-3 bg-gray-50 rounded-md border border-gray-200 animate-in fade-in slide-in-from-top-1 duration-200">
+        <div className="space-y-3 text-xs">
+          {/* Analysis Metadata */}
+          <div className="flex flex-wrap gap-3 text-gray-600">
+            {aiProvider && (
+              <div className="flex items-center gap-1">
+                <Cpu className="w-3 h-3" />
+                <span className="font-medium">Provider:</span>
+                <span className="capitalize">{aiProvider}</span>
+              </div>
+            )}
+            {aiModel && (
+              <div className="flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                <span className="font-medium">Model:</span>
+                <span>{aiModel}</span>
+              </div>
+            )}
+            {analysisTimestamp && (
+              <div className="flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                <span className="font-medium">Analyzed:</span>
+                <span>{analysisTimestamp ? new Date(analysisTimestamp).toLocaleString() : ''}</span>
+              </div>
+            )}
+          </div>
+          
+          {/* Analysis Prompt */}
+          {analysisPrompt && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-1 text-gray-700 font-medium">
+                <Code2 className="w-3 h-3" />
+                <span>Prompt Used:</span>
+              </div>
+              <div className="bg-white p-2 rounded border border-gray-200 max-h-48 overflow-y-auto">
+                <pre className="whitespace-pre-wrap text-gray-600 font-mono text-xs leading-relaxed">
+                  {analysisPrompt}
+                </pre>
+              </div>
+              <div className="text-gray-500 italic">
+                This prompt was used to analyze the transcript and extract information for this field.
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+    </>
   );
 }

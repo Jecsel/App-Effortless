@@ -13,6 +13,10 @@ interface PassionAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 interface TranscriptEntry {
@@ -65,6 +69,12 @@ export class PassionAnalysisService {
 
       // Parse the response
       const result = this.parseAnalysisResponse(response.content[0]);
+      
+      // Add prompt and metadata
+      result.analysisPrompt = prompt;
+      result.aiProvider = 'claude';
+      result.aiModel = 'claude-3-5-sonnet-20241022';
+      result.analysisTimestamp = new Date().toISOString();
       
       SharedAnalysisLogger.info('Passion analysis completed', {
         confidence: result.confidence,

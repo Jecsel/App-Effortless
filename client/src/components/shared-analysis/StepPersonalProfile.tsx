@@ -68,6 +68,10 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    analysisPrompt?: string;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
   };
   personalityAnalysis?: {
     sourceQuotes: Array<{
@@ -78,6 +82,10 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    analysisPrompt?: string;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
   };
   techComfortAnalysis?: {
     sourceQuotes: Array<{
@@ -88,6 +96,10 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    analysisPrompt?: string;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
   };
   currentReadingAnalysis?: {
     sourceQuotes: Array<{
@@ -763,6 +775,10 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
                             analysisType="passion"
                             summary={prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            analysisPrompt={prefilledMetadata.passionAnalysis?.analysisPrompt}
+                            aiModel={prefilledMetadata.passionAnalysis?.aiModel}
+                            aiProvider={prefilledMetadata.passionAnalysis?.aiProvider}
+                            analysisTimestamp={prefilledMetadata.passionAnalysis?.analysisTimestamp}
                             shareToken={shareToken}
                             fieldPath="personalProfile.passions"
                             fieldName="Passions & Interests"
@@ -800,6 +816,10 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
                             summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            analysisPrompt={prefilledMetadata.personalityAnalysis?.analysisPrompt}
+                            aiModel={prefilledMetadata.personalityAnalysis?.aiModel}
+                            aiProvider={prefilledMetadata.personalityAnalysis?.aiProvider}
+                            analysisTimestamp={prefilledMetadata.personalityAnalysis?.analysisTimestamp}
                             shareToken={shareToken}
                             fieldPath="personalProfile.personality"
                             fieldName="Personality & Communication Style"
@@ -836,6 +856,10 @@ export function StepPersonalProfile({
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
                               summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              analysisPrompt={prefilledMetadata.techComfortAnalysis?.analysisPrompt}
+                              aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
+                              aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
+                              analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
                             />
                           </div>
                           <Select onValueChange={field.onChange} value={field.value || ''}>

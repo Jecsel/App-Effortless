@@ -13,8 +13,10 @@ interface PersonalityAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  analysisPrompt?: string;
   aiModel?: string;
   aiProvider?: string;
+  analysisTimestamp?: string;
 }
 
 interface TranscriptEntry {
@@ -58,9 +60,11 @@ export class PersonalityAnalysisService {
       // Parse the response
       const result = this.parseAnalysisResponse(response.content);
       
-      // Add AI model information to the result
+      // Add AI model information and prompt to the result
+      result.analysisPrompt = prompt;
       result.aiModel = response.model;
       result.aiProvider = response.provider;
+      result.analysisTimestamp = new Date().toISOString();
       
       SharedAnalysisLogger.info('Personality analysis completed', {
         confidence: result.confidence,
