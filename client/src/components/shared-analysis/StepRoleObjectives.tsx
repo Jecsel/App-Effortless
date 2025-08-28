@@ -438,6 +438,25 @@ export function StepRoleObjectives({
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
   const allObjectivesApproved = objectives.length > 0 && objectives.every(obj => obj.isApproved);
 
+  // Debug logging to understand data structure
+  React.useEffect(() => {
+    console.log('🔍 StepRoleObjectives DEBUG:', {
+      objectivesCount: objectives.length,
+      objectivesStructure: objectives.map(obj => ({
+        id: obj.id,
+        hasId: !!obj.id,
+        hasText: !!obj.text,
+        hasIsApproved: 'isApproved' in obj,
+        isApproved: obj.isApproved,
+        hasFullObjective: !!obj.fullObjective,
+        keys: Object.keys(obj)
+      })),
+      selectedObjectiveId,
+      hasSelectedObjective: !!selectedObjective,
+      gridLayoutShouldRender: objectives.length > 0 && !isLoadingObjectives && !error
+    });
+  }, [objectives, selectedObjectiveId, selectedObjective, isLoadingObjectives, error]);
+
   // Manual retry function
   const handleRetry = useCallback(() => {
     setError(null);
