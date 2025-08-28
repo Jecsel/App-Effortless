@@ -46,7 +46,24 @@ export function AIFieldIndicator({
 }: AIFieldIndicatorProps) {
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
   
-  if (!hasAnalysis) return null;
+  // Debug logging
+  console.log('🔍 [AIFieldIndicator] Component called with props:', {
+    hasAnalysis,
+    confidence,
+    evidence: evidence?.length || 0,
+    analysisType,
+    fieldPath,
+    fieldName,
+    summary: summary?.substring(0, 50),
+    hasPrompt: !!analysisPrompt,
+    aiProvider,
+    aiModel
+  });
+  
+  if (!hasAnalysis) {
+    console.log('❌ [AIFieldIndicator] Not rendering - hasAnalysis is false');
+    return null;
+  }
 
   const config = getAIFieldConfig(analysisType);
   const formattedEvidence = evidence ? formatEvidence(evidence) : [];

@@ -62,23 +62,36 @@ export function StepBusinessCore({
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
-    if (!aiAnalysisMetadata) return { hasAnalysis: false };
+    console.log(`🔍 [getAIFieldData] Called for field: ${fieldName}`);
+    console.log(`📋 [getAIFieldData] aiAnalysisMetadata:`, aiAnalysisMetadata);
+    
+    if (!aiAnalysisMetadata) {
+      console.log(`❌ [getAIFieldData] No aiAnalysisMetadata available`);
+      return { hasAnalysis: false };
+    }
     
     const formValues = form.watch();
     const hasValue = formValues[fieldName as keyof BusinessCore];
-    if (!hasValue) return { hasAnalysis: false };
+    console.log(`📦 [getAIFieldData] Field value for ${fieldName}:`, hasValue);
+    
+    if (!hasValue) {
+      console.log(`❌ [getAIFieldData] No value for field ${fieldName}`);
+      return { hasAnalysis: false };
+    }
     
     // Check for field-specific evidence from EnhancedBusinessAnalysisService
     const evidenceKey = `${fieldName}Evidence`;
     const confidenceKey = `${fieldName}Confidence`;
     
     if (aiAnalysisMetadata[evidenceKey] && aiAnalysisMetadata[evidenceKey].length > 0) {
-      return {
+      const result = {
         hasAnalysis: true,
         confidence: (aiAnalysisMetadata[confidenceKey] || 0.75) * 100,
         evidence: aiAnalysisMetadata[evidenceKey],
         summary: `AI-analyzed from meeting transcript`
       };
+      console.log(`✅ [getAIFieldData] Found evidence for ${fieldName}:`, result);
+      return result;
     }
     
     // Look for general field-specific analysis (e.g., websiteAnalysis for website field)
@@ -86,24 +99,29 @@ export function StepBusinessCore({
     const fieldData = aiAnalysisMetadata[analysisKey];
     
     if (fieldData && (fieldData.sourceQuotes || fieldData.confidence)) {
-      return {
+      const result = {
         hasAnalysis: true,
         confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75,
         evidence: fieldData.sourceQuotes || fieldData.evidence || [],
         summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`
       };
+      console.log(`✅ [getAIFieldData] Found analysis for ${fieldName}:`, result);
+      return result;
     }
     
     // Fallback to general analysis metadata for basic confidence display
     if (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence) {
-      return {
+      const result = {
         hasAnalysis: true,
         confidence: (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence || 0.75) * 100,
         evidence: [],
         summary: `AI-analyzed from ${aiAnalysisMetadata.sources?.join(', ') || 'multiple sources'}`
       };
+      console.log(`✅ [getAIFieldData] Using combined confidence for ${fieldName}:`, result);
+      return result;
     }
     
+    console.log(`❌ [getAIFieldData] No AI analysis found for ${fieldName}`);
     return { hasAnalysis: false };
   };
 
@@ -155,8 +173,11 @@ export function StepBusinessCore({
         
         // Store AI analysis metadata for tooltip display
         if (response.metadata) {
+          console.log('🎉 [StepBusinessCore] Setting AI metadata from step data:', response.metadata);
           setAiAnalysisMetadata(response.metadata);
           log.debug('Set AI analysis metadata', response.metadata);
+        } else {
+          console.log('❌ [StepBusinessCore] No metadata in step data response');
         }
         
         if (response.stepData) {
@@ -400,7 +421,10 @@ export function StepBusinessCore({
             
             // Store metadata
             if (response.metadata) {
+              console.log('🎉 [StepBusinessCore] Setting AI metadata after analysis:', response.metadata);
               setAiAnalysisMetadata(response.metadata);
+            } else {
+              console.log('❌ [StepBusinessCore] No metadata returned from AI analysis');
             }
           }
         } catch (error) {
