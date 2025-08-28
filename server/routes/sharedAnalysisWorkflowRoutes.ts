@@ -11,7 +11,8 @@ import {
   salesAnalyses,
   fieldVersions,
   meetingClientLinks,
-  ghlContacts 
+  ghlContacts,
+  analysisVersions 
 } from '../../shared/schema';
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
@@ -34,6 +35,88 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 const router = Router();
+
+// Check for existing analysis versions for a meeting
+router.get('/:token/check-versions', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    // Get the share link to find the meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+    
+    const meetingId = shareLink[0].meetingId;
+    
+    // Check for existing analysis versions
+    const versions = await db
+      .select({
+        id: analysisVersions.id,
+        versionNumber: analysisVersions.versionNumber,
+        versionLabel: analysisVersions.versionLabel,
+        createdAt: analysisVersions.createdAt,
+        createdBy: analysisVersions.createdBy,
+        changeSummary: analysisVersions.changeSummary,
+        changeReason: analysisVersions.changeReason,
+        isCurrent: analysisVersions.isCurrent,
+        completionPercentage: analysisVersions.completionPercentage,
+        confidenceScore: analysisVersions.confidenceScore,
+        aiModel: analysisVersions.aiModel,
+        sourceType: analysisVersions.sourceType
+      })
+      .from(analysisVersions)
+      .where(eq(analysisVersions.meetingId, meetingId))
+      .orderBy(desc(analysisVersions.versionNumber));
+    
+    // Check for existing submission data
+    const existingSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    // Calculate completion percentage if submission exists
+    let currentCompletion = 0;
+    if (existingSubmission.length > 0) {
+      const submission = existingSubmission[0];
+      const totalSteps = 5;
+      let completedSteps = 0;
+      
+      if (submission.fullName && submission.email) completedSteps++;
+      if (submission.website && submission.industryType) completedSteps++;
+      if (Array.isArray(submission.currentChallenges) && submission.currentChallenges.length > 0) completedSteps++;
+      if (Array.isArray(submission.coreObjectives) && submission.coreObjectives.length > 0) completedSteps++;
+      if (Array.isArray(submission.keyTasks) && submission.keyTasks.length > 0) completedSteps++;
+      
+      currentCompletion = Math.round((completedSteps / totalSteps) * 100);
+    }
+    
+    res.json({
+      success: true,
+      hasExistingAnalysis: existingSubmission.length > 0,
+      versions: versions,
+      currentVersion: versions.find(v => v.isCurrent) || versions[0],
+      currentCompletion,
+      meetingId
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to check versions', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check analysis versions'
+    });
+  }
+});
 
 // Initialize workflow for a shared analysis token
 router.post('/:token/initialize', async (req, res) => {

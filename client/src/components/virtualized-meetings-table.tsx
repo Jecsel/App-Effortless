@@ -13,7 +13,8 @@ import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
-import type { Meeting } from "@shared/schema";
+import { AnalysisVersionModal } from "./shared-analysis/AnalysisVersionModal";
+import type { Meeting, AnalysisVersion } from "@shared/schema";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -243,6 +244,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [showVersionModal, setShowVersionModal] = useState(false);
+  const [versionModalData, setVersionModalData] = useState<{
+    meeting: Meeting;
+    versions: AnalysisVersion[];
+    currentVersion: AnalysisVersion | null;
+    currentCompletion: number;
+  } | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -314,148 +322,187 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setShowDetailsModal(true);
   }, []);
 
+  // Function to create and open the interactive analysis
+  const createInteractiveAnalysis = async (meeting: Meeting, versionId?: number) => {
+    // Open new window immediately to avoid popup blocker
+    const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+    const newWindow = window.open('', '_blank', windowFeatures);
+    if (!newWindow) {
+      throw new Error('Please allow popups for this site to open the interactive analysis');
+    }
+    
+    // Show loading page in the new window
+    newWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Loading Analysis...</title>
+        <style>
+          body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+          }
+          .loader {
+            text-align: center;
+          }
+          .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+          }
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="loader">
+          <div class="spinner"></div>
+          <h2>${versionId ? 'Loading existing analysis...' : 'Preparing your interactive analysis...'}</h2>
+          <p>Please wait while we ${versionId ? 'restore your data' : 'load your data'}</p>
+        </div>
+      </body>
+      </html>
+    `);
+
+    try {
+      // Step 1: Check if meeting has analysis, if not, run it
+      let analysisId: number | null = null;
+      
+      try {
+        const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+        analysisId = analysisResponse.id;
+      } catch (error) {
+        // Analysis doesn't exist, create it
+        toast({
+          title: "Running Analysis",
+          description: "Analyzing meeting before creating interactive link...",
+        });
+        
+        const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
+          method: 'POST',
+          data: {}
+        });
+        
+        // Get the analysis ID after creation
+        const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+        analysisId = newAnalysisResponse.id;
+      }
+
+      // Step 2: Create or get typeform-style shared link
+      const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+        method: 'POST',
+        data: { 
+          expiresInDays: 30, 
+          mode: 'typeform',
+          versionId: versionId 
+        }
+      });
+
+      // Step 3: Run comprehensive AI analysis if no version specified
+      if (!versionId && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
+        const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+        
+        toast({
+          title: "Populating Fields",
+          description: "Running AI analysis to prefill all form fields...",
+        });
+
+        try {
+          // Initialize the workflow first
+          await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
+            method: 'POST'
+          });
+          
+          // Run comprehensive analysis to populate all fields
+          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+            method: 'POST'
+          });
+          
+          toast({
+            title: "Analysis Complete",
+            description: "All fields have been analyzed and prefilled.",
+          });
+        } catch (analysisError) {
+          console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
+        }
+      }
+
+      // Step 4: Navigate the already-open window to the typeform URL
+      if (shareResponse.shareUrl) {
+        newWindow.location.href = shareResponse.shareUrl;
+        toast({
+          title: versionId ? "Version Loaded" : "Interactive Analysis Opened",
+          description: versionId 
+            ? "The selected version has been loaded in a new tab."
+            : "The interactive analysis has been opened in a new tab with all available data prefilled.",
+        });
+      } else {
+        newWindow.close();
+        throw new Error('Failed to create share link');
+      }
+    } catch (error) {
+      // Close the window if there's an error
+      newWindow.close();
+      throw error;
+    }
+  };
+
   const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
     try {
+      // First, check for existing share links
+      const shareLinks = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/links`);
+      
+      if (shareLinks && shareLinks.length > 0) {
+        // Use the first typeform link if available
+        const typeformLink = shareLinks.find((link: any) => link.shareUrl?.includes('/typeform/'));
+        
+        if (typeformLink) {
+          const shareToken = typeformLink.shareUrl.split('/typeform/')[1];
+          
+          // Check for existing versions
+          try {
+            const versionData = await apiRequest(`/api/shared-workflow/${shareToken}/check-versions`);
+            
+            if (versionData.hasExistingAnalysis && versionData.versions?.length > 0) {
+              // Show version modal
+              setVersionModalData({
+                meeting,
+                versions: versionData.versions,
+                currentVersion: versionData.currentVersion,
+                currentCompletion: versionData.currentCompletion
+              });
+              setShowVersionModal(true);
+              return;
+            }
+          } catch (error) {
+            console.log('No existing versions, creating new analysis');
+          }
+        }
+      }
+      
+      // If no existing analysis or versions, proceed with creating new one
       toast({
         title: "Creating Interactive Analysis",
         description: "Preparing your typeform-style analysis...",
       });
-
-      // Open new window immediately to avoid popup blocker
-      // Specify dimensions to force a new window instead of tab
-      const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
-      const newWindow = window.open('', '_blank', windowFeatures);
-      if (!newWindow) {
-        throw new Error('Please allow popups for this site to open the interactive analysis');
-      }
+      await createInteractiveAnalysis(meeting);
       
-      // Show loading page in the new window
-      newWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Loading Analysis...</title>
-          <style>
-            body {
-              display: flex;
-              justify-content: center;
-              align-items: center;
-              height: 100vh;
-              margin: 0;
-              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-              color: white;
-            }
-            .loader {
-              text-align: center;
-            }
-            .spinner {
-              border: 4px solid rgba(255, 255, 255, 0.3);
-              border-top: 4px solid white;
-              border-radius: 50%;
-              width: 40px;
-              height: 40px;
-              animation: spin 1s linear infinite;
-              margin: 0 auto 20px;
-            }
-            @keyframes spin {
-              0% { transform: rotate(0deg); }
-              100% { transform: rotate(360deg); }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="loader">
-            <div class="spinner"></div>
-            <h2>Preparing your interactive analysis...</h2>
-            <p>Please wait while we load your data</p>
-          </div>
-        </body>
-        </html>
-      `);
-
-      try {
-        // Step 1: Check if meeting has analysis, if not, run it
-        let analysisId: number | null = null;
-        
-        try {
-          const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
-          analysisId = analysisResponse.id;
-        } catch (error) {
-          // Analysis doesn't exist, create it
-          toast({
-            title: "Running Analysis",
-            description: "Analyzing meeting before creating interactive link...",
-          });
-          
-          const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
-            method: 'POST',
-            data: {}
-          });
-          
-          // Get the analysis ID after creation
-          const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
-          analysisId = newAnalysisResponse.id;
-        }
-
-        // Step 2: Create typeform-style shared link
-        const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
-          method: 'POST',
-          data: { 
-            expiresInDays: 30, 
-            mode: 'typeform' 
-          }
-        });
-
-        // Step 3: Run comprehensive AI analysis to ensure all fields are populated
-        if (shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
-          const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
-          
-          toast({
-            title: "Populating Fields",
-            description: "Running AI analysis to prefill all form fields...",
-          });
-
-          try {
-            // Initialize the workflow first
-            await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
-              method: 'POST'
-            });
-            
-            // Run comprehensive analysis to populate all fields
-            await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
-              method: 'POST'
-            });
-            
-            toast({
-              title: "Analysis Complete",
-              description: "All fields have been analyzed and prefilled.",
-            });
-          } catch (analysisError) {
-            console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
-          }
-        }
-
-        // Step 4: Navigate the already-open window to the typeform URL
-        if (shareResponse.shareUrl) {
-          newWindow.location.href = shareResponse.shareUrl;
-          toast({
-            title: "Interactive Analysis Opened",
-            description: "The interactive analysis has been opened in a new tab with all available data prefilled.",
-          });
-        } else {
-          newWindow.close();
-          throw new Error('Failed to create share link');
-        }
-      } catch (error) {
-        // Close the window if there's an error
-        newWindow.close();
-        throw error;
-      }
     } catch (error) {
-      console.error('Failed to create interactive analysis:', error);
+      console.error('Failed to handle interactive analysis:', error);
       toast({
-        title: "Failed to Create Interactive Analysis",
+        title: "Failed to Open Interactive Analysis",
         description: error instanceof Error ? error.message : "Please try again",
         variant: "destructive"
       });
@@ -928,6 +975,56 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           setSelectedMeetingForDetails(null);
         }}
       />
+
+      {/* Analysis Version Modal */}
+      {versionModalData && (
+        <AnalysisVersionModal
+          isOpen={showVersionModal}
+          onClose={() => {
+            setShowVersionModal(false);
+            setVersionModalData(null);
+          }}
+          onContinue={async (versionId) => {
+            setShowVersionModal(false);
+            const meeting = versionModalData.meeting;
+            setVersionModalData(null);
+            
+            toast({
+              title: "Loading Version",
+              description: "Opening the selected version...",
+            });
+            
+            await createInteractiveAnalysis(meeting, versionId);
+          }}
+          onStartFresh={async () => {
+            setShowVersionModal(false);
+            const meeting = versionModalData.meeting;
+            setVersionModalData(null);
+            
+            toast({
+              title: "Creating New Version",
+              description: "Starting a fresh analysis...",
+            });
+            
+            await createInteractiveAnalysis(meeting);
+          }}
+          onCompareVersions={() => {
+            setShowVersionModal(false);
+            const meeting = versionModalData.meeting;
+            const versions = versionModalData.versions;
+            setVersionModalData(null);
+            
+            // Open comparison view (could be a new modal or route)
+            toast({
+              title: "Compare Feature Coming Soon",
+              description: "Version comparison will be available soon.",
+            });
+          }}
+          versions={versionModalData.versions}
+          currentVersion={versionModalData.currentVersion}
+          currentCompletion={versionModalData.currentCompletion}
+        />
+      )}
 
       {/* Email Send Dialog */}
       <Dialog open={showEmailDialog} onOpenChange={setShowEmailDialog}>

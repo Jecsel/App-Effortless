@@ -285,6 +285,41 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   sessionId: text("session_id"), // For tracking user sessions
 });
 
+// Analysis versions tracking - for managing multiple versions of analyses
+export const analysisVersions = pgTable("analysis_versions", {
+  id: serial("id").primaryKey(),
+  meetingId: integer("meeting_id").notNull(),
+  analysisId: integer("analysis_id").notNull(), // Reference to sales_analyses.id
+  versionNumber: integer("version_number").notNull(),
+  versionLabel: text("version_label"), // "Initial", "After Review", "Final", etc.
+  
+  // Version metadata
+  createdBy: integer("created_by").notNull(), // User who created this version
+  createdAt: timestamp("created_at").defaultNow(),
+  changeSummary: text("change_summary"), // What changed from previous version
+  changeReason: text("change_reason"), // Why new version was created
+  parentVersionId: integer("parent_version_id"), // Track lineage
+  
+  // Version status
+  isCurrent: boolean("is_current").default(false), // Mark active version
+  isLocked: boolean("is_locked").default(false), // Prevent edits
+  
+  // Analysis metadata
+  aiModel: text("ai_model"), // "claude-sonnet-4-20250514", "gpt-4o", etc.
+  aiProvider: text("ai_provider"), // "anthropic", "openai", etc.
+  completionStatus: text("completion_status"), // "draft", "partial", "complete"
+  completionPercentage: integer("completion_percentage").default(0),
+  
+  // Version metrics
+  confidenceScore: real("confidence_score"), // Overall confidence at creation
+  fieldsModified: integer("fields_modified").default(0),
+  sourceType: text("source_type"), // "manual", "ai_analysis", "user_edit", "auto_save"
+  
+  // Archive status
+  isArchived: boolean("is_archived").default(false),
+  archivedAt: timestamp("archived_at"),
+});
+
 export const salesAnalyses = pgTable("sales_analyses", {
   id: serial("id").primaryKey(),
   meetingId: integer("meeting_id").notNull(),
@@ -531,6 +566,12 @@ export const insertFieldDependencySchema = createInsertSchema(fieldDependencies)
   createdAt: true,
 });
 
+export const insertAnalysisVersionSchema = createInsertSchema(analysisVersions).omit({
+  id: true,
+  createdAt: true,
+  archivedAt: true,
+});
+
 // Foreign key relationships for data integrity
 export const fieldVersionsRelations = relations(fieldVersions, ({ one }) => ({
   meeting: one(meetings, {
@@ -551,6 +592,25 @@ export const fieldRollbackSessionsRelations = relations(fieldRollbackSessions, (
   shareLink: one(analysisShareLinks, {
     fields: [fieldRollbackSessions.shareToken],
     references: [analysisShareLinks.shareToken],
+  }),
+}));
+
+export const analysisVersionsRelations = relations(analysisVersions, ({ one }) => ({
+  meeting: one(meetings, {
+    fields: [analysisVersions.meetingId],
+    references: [meetings.id],
+  }),
+  analysis: one(salesAnalyses, {
+    fields: [analysisVersions.analysisId],
+    references: [salesAnalyses.id],
+  }),
+  createdByUser: one(users, {
+    fields: [analysisVersions.createdBy],
+    references: [users.id],
+  }),
+  parentVersion: one(analysisVersions, {
+    fields: [analysisVersions.parentVersionId],
+    references: [analysisVersions.id],
   }),
 }));
 
@@ -1227,6 +1287,10 @@ export type AnalysisFeedback = typeof analysisFeedback.$inferSelect;
 
 export type InsertSalesAnalysis = z.infer<typeof insertSalesAnalysisSchema>;
 export type SalesAnalysis = typeof salesAnalyses.$inferSelect;
+
+// Analysis versions types
+export type InsertAnalysisVersion = z.infer<typeof insertAnalysisVersionSchema>;
+export type AnalysisVersion = typeof analysisVersions.$inferSelect;
 
 // Alias for backward compatibility
 export type TradieVAAnalysis = SalesAnalysis;
