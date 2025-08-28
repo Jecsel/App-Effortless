@@ -4,6 +4,8 @@ import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useLocalStorageBackup } from '@/hooks/useLocalStorageBackup';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { useSaveQueue } from '@/hooks/useSaveQueue';
+import { useOptimizedSave } from '@/hooks/useOptimizedSave';
+import { useProgressiveSave } from '@/hooks/useProgressiveSave';
 import { TypeformProgressBar } from './TypeformProgressBar';
 import { TypeformStepWrapper } from './TypeformStepWrapper';
 import { Input } from '@/components/ui/input';
@@ -54,6 +56,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [dataInitialized, setDataInitialized] = useState(false);
   const [saveTimer, setSaveTimer] = useState<NodeJS.Timeout | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [useOptimizedMode, setUseOptimizedMode] = useState(true); // Toggle for optimized vs immediate saves
   const [lastSavedResponses, setLastSavedResponses] = useState<Record<string, any>>({});
   
   const workflow = useSharedWorkflow({ shareToken, meetingId });
@@ -92,6 +95,38 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     },
     isOnline,
     connectionQuality
+  });
+  
+  // Initialize optimized save for batching changes
+  const {
+    queueOptimizedSave,
+    flushPendingChanges,
+    pendingChangesCount,
+    isSavingBatch
+  } = useOptimizedSave({
+    onSave: async (stepNum: number, changes: any) => {
+      if (isOnline) {
+        await updateStepData(stepNum, changes);
+      } else {
+        queueSave(stepNum, changes);
+      }
+    },
+    maxBatchSize: 5,
+    batchDelay: 2000
+  });
+  
+  // Initialize progressive save strategy
+  const {
+    trackChange,
+    forceSave: forceProgressiveSave,
+    changeCount
+  } = useProgressiveSave({
+    onSave: async () => {
+      await flushPendingChanges();
+    },
+    changeThreshold: 5,
+    timeInterval: 30000, // 30 seconds
+    enabled: isOnline
   });
   
   // Define all questions in sequence
@@ -859,6 +894,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
+    // Flush any pending optimized saves before navigation
+    if (useOptimizedMode && pendingChangesCount > 0) {
+      await flushPendingChanges();
+    }
+    
+    // Force progressive save if needed
+    if (useOptimizedMode && changeCount > 0) {
+      await forceProgressiveSave();
+    }
+    
     // Validate current response
     const value = responses[currentQuestion.id];
     if (currentQuestion.required && (!value || value.length === 0)) {
@@ -886,17 +931,37 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Complete the workflow
       await handleComplete();
     }
-  }, [currentQuestion, responses, errors, currentQuestionIndex, questions]);
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave]);
   
-  const handlePrevious = useCallback(() => {
+  const handlePrevious = useCallback(async () => {
+    // Flush any pending optimized saves before navigation
+    if (useOptimizedMode && pendingChangesCount > 0) {
+      await flushPendingChanges();
+    }
+    
+    // Force progressive save if needed
+    if (useOptimizedMode && changeCount > 0) {
+      await forceProgressiveSave();
+    }
+    
     if (currentQuestionIndex > 0) {
       setCurrentQuestionIndex(currentQuestionIndex - 1);
     }
-  }, [currentQuestionIndex]);
+  }, [currentQuestionIndex, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave]);
   
   const handleComplete = async () => {
     setIsCompleting(true);
     try {
+      // Flush any pending optimized saves before completing
+      if (useOptimizedMode && pendingChangesCount > 0) {
+        await flushPendingChanges();
+      }
+      
+      // Force progressive save if needed
+      if (useOptimizedMode && changeCount > 0) {
+        await forceProgressiveSave();
+      }
+      
       // Save final section
       await saveCurrentSection();
       
@@ -944,7 +1009,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     
     target[pathParts[pathParts.length - 1]] = value;
     
-    // Check connection status and save accordingly
+    // Use optimized mode for better performance
+    if (useOptimizedMode) {
+      // Queue for optimized batch saving
+      queueOptimizedSave(question.fieldPath, value, stepNum);
+      setLastSavedResponses(prev => ({ ...prev, [fieldId]: value }));
+      trackChange(); // Track for progressive save
+      return;
+    }
+    
+    // Fallback to immediate save mode (original implementation)
     if (!isOnline) {
       // Queue the save for when connection returns
       queueSave(stepNum, updateData, fieldId);
@@ -993,7 +1067,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     } finally {
       setIsSaving(false);
     }
-  }, [currentQuestion, questions, updateStepData, toast, isOnline, connectionQuality, queueSave]);
+  }, [currentQuestion, questions, updateStepData, toast, isOnline, connectionQuality, queueSave, useOptimizedMode, queueOptimizedSave, trackChange]);
   
   const handleResponseChange = useCallback((value: any) => {
     // Update local state immediately
@@ -1588,10 +1662,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {/* Status Indicators */}
       <div className="fixed top-20 right-4 z-50 space-y-2">
         {/* Save Status */}
-        {isSaving && (
+        {(isSaving || isSavingBatch) && (
           <div className="bg-white border border-gray-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-            <span className="text-sm text-gray-600">Saving...</span>
+            <span className="text-sm text-gray-600">
+              {isSavingBatch ? 'Saving batch...' : 'Saving...'}
+            </span>
           </div>
         )}
         
@@ -1610,12 +1686,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         )}
         
+        {/* Optimized Save Status */}
+        {useOptimizedMode && pendingChangesCount > 0 && (
+          <div className="bg-green-50 border border-green-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <div className="w-2 h-2 bg-green-500 rounded-full" />
+            <span className="text-sm text-green-800">
+              {pendingChangesCount} unsaved change{pendingChangesCount > 1 ? 's' : ''}
+            </span>
+          </div>
+        )}
+        
+        {/* Progressive Save Status */}
+        {useOptimizedMode && changeCount > 0 && (
+          <div className="bg-indigo-50 border border-indigo-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
+            <div className="w-2 h-2 bg-indigo-500 rounded-full" />
+            <span className="text-sm text-indigo-800">
+              Auto-save: {changeCount}/5 changes
+            </span>
+          </div>
+        )}
+        
         {/* Queue Status */}
         {hasQueuedItems && (
           <div className="bg-blue-50 border border-blue-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
             <span className="text-sm text-blue-800">
-              {queueLength} change{queueLength > 1 ? 's' : ''} pending
+              {queueLength} change{queueLength > 1 ? 's' : ''} pending sync
             </span>
           </div>
         )}

@@ -41,6 +41,11 @@ import * as Sentry from '@sentry/node';
 
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Ping endpoint for connection monitoring
+  app.head("/api/ping", (req, res) => {
+    res.status(200).end();
+  });
+
   // Health check endpoint
   app.get("/api/health", async (req, res) => {
     try {
