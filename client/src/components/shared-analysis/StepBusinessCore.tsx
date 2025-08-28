@@ -1246,8 +1246,23 @@ export function StepBusinessCore({
                         onKeyPress={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addListItem(primaryClientTypes, setPrimaryClientTypes, e.currentTarget.value);
-                            e.currentTarget.value = '';
+                            const value = e.currentTarget.value.trim();
+                            if (value) {
+                              // Add item if there's content
+                              addListItem(primaryClientTypes, setPrimaryClientTypes, value);
+                              e.currentTarget.value = '';
+                            } else {
+                              // Move to next field if empty
+                              const form = e.currentTarget.closest('form');
+                              if (form) {
+                                const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                                const currentIndex = inputs.indexOf(e.currentTarget);
+                                if (currentIndex < inputs.length - 1) {
+                                  const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                                  nextElement.focus();
+                                }
+                              }
+                            }
                           }
                         }}
                       />
@@ -1336,8 +1351,20 @@ export function StepBusinessCore({
                               e.preventDefault();
                               const value = e.currentTarget.value.trim();
                               if (value) {
+                                // Add item if there's content
                                 addListItem(coreCompanyValues, setCoreCompanyValues, value);
                                 e.currentTarget.value = '';
+                              } else {
+                                // Move to next field if empty
+                                const form = e.currentTarget.closest('form');
+                                if (form) {
+                                  const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                                  const currentIndex = inputs.indexOf(e.currentTarget);
+                                  if (currentIndex < inputs.length - 1) {
+                                    const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                                    nextElement.focus();
+                                  }
+                                }
                               }
                             }
                           }}
@@ -1409,8 +1436,23 @@ export function StepBusinessCore({
                         onKeyPress={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addListItem(currentSoftwareTools, setCurrentSoftwareTools, e.currentTarget.value);
-                            e.currentTarget.value = '';
+                            const value = e.currentTarget.value.trim();
+                            if (value) {
+                              // Add item if there's content
+                              addListItem(currentSoftwareTools, setCurrentSoftwareTools, value);
+                              e.currentTarget.value = '';
+                            } else {
+                              // Move to next field if empty
+                              const form = e.currentTarget.closest('form');
+                              if (form) {
+                                const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                                const currentIndex = inputs.indexOf(e.currentTarget);
+                                if (currentIndex < inputs.length - 1) {
+                                  const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                                  nextElement.focus();
+                                }
+                              }
+                            }
                           }
                         }}
                       />
@@ -1468,8 +1510,23 @@ export function StepBusinessCore({
                         onKeyPress={(e) => {
                           if (e.key === 'Enter') {
                             e.preventDefault();
-                            addListItem(socialPages, setSocialPages, e.currentTarget.value);
-                            e.currentTarget.value = '';
+                            const value = e.currentTarget.value.trim();
+                            if (value) {
+                              // Add item if there's content
+                              addListItem(socialPages, setSocialPages, value);
+                              e.currentTarget.value = '';
+                            } else {
+                              // Move to next field if empty
+                              const form = e.currentTarget.closest('form');
+                              if (form) {
+                                const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                                const currentIndex = inputs.indexOf(e.currentTarget);
+                                if (currentIndex < inputs.length - 1) {
+                                  const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                                  nextElement.focus();
+                                }
+                              }
+                            }
                           }
                         }}
                       />

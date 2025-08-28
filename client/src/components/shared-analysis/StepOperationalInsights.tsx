@@ -784,8 +784,23 @@ export function StepOperationalInsights({
                   onKeyPress={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      addListItem(currentChallenges, setCurrentChallenges, e.currentTarget.value);
-                      e.currentTarget.value = '';
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        // Add item if there's content
+                        addListItem(currentChallenges, setCurrentChallenges, value);
+                        e.currentTarget.value = '';
+                      } else {
+                        // Move to next field if empty
+                        const form = e.currentTarget.closest('form');
+                        if (form) {
+                          const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                          const currentIndex = inputs.indexOf(e.currentTarget);
+                          if (currentIndex < inputs.length - 1) {
+                            const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                            nextElement.focus();
+                          }
+                        }
+                      }
                     }
                   }}
                 />
@@ -1083,8 +1098,23 @@ export function StepOperationalInsights({
                   onKeyPress={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      addListItem(goals12Months, setGoals12Months, e.currentTarget.value);
-                      e.currentTarget.value = '';
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        // Add item if there's content
+                        addListItem(goals12Months, setGoals12Months, value);
+                        e.currentTarget.value = '';
+                      } else {
+                        // Move to next field if empty
+                        const form = e.currentTarget.closest('form');
+                        if (form) {
+                          const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
+                          const currentIndex = inputs.indexOf(e.currentTarget);
+                          if (currentIndex < inputs.length - 1) {
+                            const nextElement = inputs[currentIndex + 1] as HTMLElement;
+                            nextElement.focus();
+                          }
+                        }
+                      }
                     }
                   }}
                 />
