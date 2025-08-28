@@ -404,11 +404,21 @@ export function StepRoleObjectives({
   useEffect(() => {
     if (objectives.length === 0) return; // Don't save empty objectives on initial load
     
-    // Save objectives with their approval status
+    // Save objectives with their approval status and full structure
     const coreObjectivesData = objectives.map(obj => ({
       text: obj.text,
       isApproved: obj.isApproved,
-      id: obj.id
+      id: obj.id,
+      // Include the full objective data with responsibilities and metrics
+      fullObjective: obj.fullObjective || {},
+      priorityStructure: obj.fullObjective?.priorityStructure || {
+        coreResponsibilities: [],
+        successMetrics: []
+      },
+      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+      successMetrics: obj.fullObjective?.successMetrics || 
+                     obj.fullObjective?.priorityStructure?.successMetrics || []
     }));
     
     const formData = {
@@ -516,15 +526,22 @@ export function StepRoleObjectives({
                 ...obj, 
                 text: editingText.trim(), 
                 isEditing: false,
-                hasChanges: editingText.trim() !== obj.originalText,
-                fullObjective: obj.fullObjective ? {
-                  ...obj.fullObjective,
+                hasChanges: editingText.trim() !== obj.originalText ||
+                           editingResponsibilities.filter(r => r.trim()).length > 0 ||
+                           editingMetrics.filter(m => m.trim()).length > 0,
+                fullObjective: {
+                  ...(obj.fullObjective || {}),
+                  text: editingText.trim(),
+                  objective: editingText.trim(),
                   priorityStructure: {
-                    ...obj.fullObjective.priorityStructure,
+                    ...(obj.fullObjective?.priorityStructure || {}),
                     coreResponsibilities: editingResponsibilities.filter(r => r.trim()),
                     successMetrics: editingMetrics.filter(m => m.trim())
-                  }
-                } : obj.fullObjective
+                  },
+                  // Also save at root level for backward compatibility
+                  coreResponsibilities: editingResponsibilities.filter(r => r.trim()),
+                  successMetrics: editingMetrics.filter(m => m.trim())
+                }
               }
             : obj
         )
@@ -585,11 +602,20 @@ export function StepRoleObjectives({
     
     setObjectives(updatedObjectives);
     
-    // Save the approval status to backend
+    // Save the approval status to backend with full objective data
     const objectivesWithApproval = updatedObjectives.map(obj => ({
       text: obj.text,
       isApproved: obj.isApproved,
-      id: obj.id
+      id: obj.id,
+      fullObjective: obj.fullObjective || {},
+      priorityStructure: obj.fullObjective?.priorityStructure || {
+        coreResponsibilities: [],
+        successMetrics: []
+      },
+      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+      successMetrics: obj.fullObjective?.successMetrics || 
+                     obj.fullObjective?.priorityStructure?.successMetrics || []
     }));
     
     const formData = {
@@ -773,7 +799,6 @@ export function StepRoleObjectives({
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
-        stepName="Role Objectives"
       />
       
       <div className="max-w-7xl mx-auto space-y-6">
