@@ -48,7 +48,10 @@ export function StepBusinessCore({
   const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
-  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(() => {
+    console.log('📊 [StepBusinessCore] Initial AI metadata state:', null);
+    return null;
+  });
   const queryClient = useQueryClient();
   
   // AI Analysis Progress Modal state
@@ -59,6 +62,14 @@ export function StepBusinessCore({
   const [aiSuggestionsApplied, setAiSuggestionsApplied] = useState(false);
   const [waitingForFieldPopulation, setWaitingForFieldPopulation] = useState(false);
   const [waitStartTime, setWaitStartTime] = useState<number | null>(null);
+
+  // Log component initialization
+  console.log('🚀 [StepBusinessCore] Component initialized with:', {
+    shareToken,
+    hasInitialData: !!initialData,
+    initialDataKeys: initialData ? Object.keys(initialData) : [],
+    coreCompanyValuesLength: coreCompanyValues?.length || 0
+  });
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
@@ -1351,17 +1362,27 @@ export function StepBusinessCore({
                             </span>
                           </div>
                         )}
-                        <AIFieldIndicator 
-                          {...getAIFieldData('coreCompanyValues')}
-                          analysisType="businessCore"
-                          shareToken={shareToken}
-                          fieldPath="businessCore.coreCompanyValues"
-                          fieldName="Company Values"
-                          currentValue={coreCompanyValues.join(', ') || ''}
-                          onVersionRestored={() => {
-                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
-                          }}
-                        />
+                        {(() => {
+                          const aiData = getAIFieldData('coreCompanyValues');
+                          console.log('🎯 [StepBusinessCore] Rendering AIFieldIndicator for coreCompanyValues with:', {
+                            ...aiData,
+                            coreCompanyValuesLength: coreCompanyValues?.length,
+                            shareToken
+                          });
+                          return (
+                            <AIFieldIndicator 
+                              {...aiData}
+                              analysisType="businessCore"
+                              shareToken={shareToken}
+                              fieldPath="businessCore.coreCompanyValues"
+                              fieldName="Company Values"
+                              currentValue={coreCompanyValues.join(', ') || ''}
+                              onVersionRestored={() => {
+                                queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                              }}
+                            />
+                          );
+                        })()}
                       </div>
                     </div>
                     
