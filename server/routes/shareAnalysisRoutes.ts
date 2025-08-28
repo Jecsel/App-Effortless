@@ -64,6 +64,7 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
         success: true,
         shareUrl,
         expiresAt: existingLink[0].expiresAt,
+        isExisting: true,  // Indicate this is an existing link
         conflict: conflictResult.conflict,
         conflictInfo: conflictResult.conflict ? {
           action: conflictResult.action,
@@ -98,6 +99,7 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
       success: true,
       shareUrl,
       expiresAt,
+      isExisting: false,  // Indicate this is a new link
       conflict: conflictResult.conflict,
       conflictInfo: conflictResult.conflict ? {
         action: conflictResult.action,

@@ -413,9 +413,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       });
 
-      // Check if this is a new share link (no tf_ prefix in the token means it's likely existing)
+      // Check if this is an existing link (server now sends isExisting flag)
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
-      const isExistingLink = shareResponse.conflict === false || !shareToken.startsWith('tf_');
+      const isExistingLink = shareResponse.isExisting === true;
       
       // Step 3: Only run comprehensive AI analysis for NEW links (not existing ones with saved data)
       if (!isExistingLink && !hasExistingAnalysis && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
