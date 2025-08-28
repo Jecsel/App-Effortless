@@ -673,22 +673,40 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     }
     
     if (ghlContact.length === 0) {
-      // If not found locally, search via GHL API
-      console.log('🔄 [GHL Update] Contact not in local database, searching via GHL API...');
-      const apiContacts = await ghlService.searchContactsByName(clientName);
+      // If not found locally, try searching for contacts linked to this specific meeting
+      console.log('🔄 [GHL Update] Checking meeting links for associated contact...');
+      const linkedContacts = await db.select({
+        ghlContactId: ghlContacts.ghlContactId,
+        firstName: ghlContacts.firstName,
+        lastName: ghlContacts.lastName,
+        email: ghlContacts.email
+      })
+        .from(meetingClientLinks)
+        .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+        .where(eq(meetingClientLinks.meetingId, meetingId))
+        .limit(1);
       
-      if (apiContacts && apiContacts.length > 0) {
-        // Take the first match and use the full object structure
-        const apiContact = apiContacts[0];
-        // We only need these fields for our update
-        const matchedContact = {
-          ghlContactId: apiContact.id,
-          firstName: apiContact.firstName || firstName,
-          lastName: apiContact.lastName || lastName,
-          email: apiContact.email || null
-        };
-        ghlContact = [matchedContact as any]; // Cast to any since we only need these fields
-        console.log('✅ [GHL Update] Found contact via API:', apiContact.id);
+      if (linkedContacts.length > 0) {
+        ghlContact = linkedContacts;
+        console.log('✅ [GHL Update] Found linked contact via meeting links');
+      } else {
+        // Last resort: search via GHL API
+        console.log('🔄 [GHL Update] Contact not in local database, searching via GHL API...');
+        const apiContacts = await ghlService.searchContactsByName(clientName);
+        
+        if (apiContacts && apiContacts.length > 0) {
+          // Take the first match and use the full object structure
+          const apiContact = apiContacts[0];
+          // We only need these fields for our update
+          const matchedContact = {
+            ghlContactId: apiContact.id,
+            firstName: apiContact.firstName || firstName,
+            lastName: apiContact.lastName || lastName,
+            email: apiContact.email || null
+          };
+          ghlContact = [matchedContact as any]; // Cast to any since we only need these fields
+          console.log('✅ [GHL Update] Found contact via API:', apiContact.id);
+        }
       }
     }
     
