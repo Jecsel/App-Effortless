@@ -46,7 +46,17 @@ export async function apiRequest(
   });
 
   await throwIfResNotOk(res);
-  return await res.json();
+  
+  // Check if response is JSON before parsing
+  const contentType = res.headers.get("content-type");
+  if (contentType && contentType.includes("application/json")) {
+    return await res.json();
+  } else {
+    // If we get HTML, likely a redirect or error page
+    const text = await res.text();
+    console.error('Expected JSON but got:', text.substring(0, 200));
+    throw new Error('Server returned an invalid response. Please try again.');
+  }
 }
 
 type UnauthorizedBehavior = "returnNull" | "throw";

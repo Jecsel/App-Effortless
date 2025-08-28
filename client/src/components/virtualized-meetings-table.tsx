@@ -461,12 +461,17 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
     try {
-      // First, check for existing share links
-      const shareLinks = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/links`);
+      // Try to check for existing share links, but if this fails, just create a new one
+      let existingLinks: any[] = [];
+      try {
+        existingLinks = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/links`);
+      } catch (error) {
+        console.log('Could not fetch existing links, will create new analysis');
+      }
       
-      if (shareLinks && shareLinks.length > 0) {
+      if (existingLinks && existingLinks.length > 0) {
         // Use the first typeform link if available
-        const typeformLink = shareLinks.find((link: any) => link.shareUrl?.includes('/typeform/'));
+        const typeformLink = existingLinks.find((link: any) => link.shareUrl?.includes('/typeform/'));
         
         if (typeformLink) {
           const shareToken = typeformLink.shareUrl.split('/typeform/')[1];
@@ -619,7 +624,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       meetingId: selectedMeetingForSms.id,
       title: selectedMeetingForSms.title,
       phoneNumber,
-      hasAnalysis: !!selectedMeetingForSms.analysis,
+      hasAnalysis: selectedMeetingForSms.status === 'completed',
       analysisStatus: selectedMeetingForSms.status,
       timestamp: new Date().toISOString()
     });
@@ -709,7 +714,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       meetingId: selectedMeetingForEmail.id,
       title: selectedMeetingForEmail.title,
       emailAddress,
-      hasAnalysis: !!selectedMeetingForEmail.analysis,
+      hasAnalysis: selectedMeetingForEmail.status === 'completed',
       analysisStatus: selectedMeetingForEmail.status,
       timestamp: new Date().toISOString()
     });
@@ -1008,7 +1013,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             
             await createInteractiveAnalysis(meeting);
           }}
-          onCompareVersions={() => {
+          onCompare={(versionId1, versionId2) => {
             setShowVersionModal(false);
             const meeting = versionModalData.meeting;
             const versions = versionModalData.versions;
@@ -1017,7 +1022,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             // Open comparison view (could be a new modal or route)
             toast({
               title: "Compare Feature Coming Soon",
-              description: "Version comparison will be available soon.",
+              description: `Comparing versions ${versionId1} and ${versionId2} will be available soon.`,
             });
           }}
           versions={versionModalData.versions}
