@@ -369,8 +369,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       <body>
         <div class="loader">
           <div class="spinner"></div>
-          <h2>${versionId ? 'Loading existing analysis...' : 'Preparing your interactive analysis...'}</h2>
-          <p>Please wait while we ${versionId ? 'restore your data' : 'load your data'}</p>
+          <h2>Loading your interactive analysis...</h2>
+          <p>Please wait while we load your saved data</p>
         </div>
       </body>
       </html>
@@ -379,10 +379,12 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     try {
       // Step 1: Check if meeting has analysis, if not, run it
       let analysisId: number | null = null;
+      let hasExistingAnalysis = false;
       
       try {
         const analysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
         analysisId = analysisResponse.id;
+        hasExistingAnalysis = true;
       } catch (error) {
         // Analysis doesn't exist, create it
         toast({
@@ -400,7 +402,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         analysisId = newAnalysisResponse.id;
       }
 
-      // Step 2: Create or get typeform-style shared link
+      // Step 2: Get or create typeform-style shared link
+      // The share endpoint will automatically return an existing link if one exists
       const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
         method: 'POST',
         data: { 
@@ -410,10 +413,12 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       });
 
-      // Step 3: Run comprehensive AI analysis if no version specified
-      if (!versionId && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
-        const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
-        
+      // Check if this is a new share link (no tf_ prefix in the token means it's likely existing)
+      const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+      const isExistingLink = shareResponse.conflict === false || !shareToken.startsWith('tf_');
+      
+      // Step 3: Only run comprehensive AI analysis for NEW links (not existing ones with saved data)
+      if (!isExistingLink && !hasExistingAnalysis && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
         toast({
           title: "Populating Fields",
           description: "Running AI analysis to prefill all form fields...",
@@ -437,16 +442,21 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         } catch (analysisError) {
           console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
         }
+      } else if (isExistingLink || hasExistingAnalysis) {
+        toast({
+          title: "Loading Saved Analysis",
+          description: "Opening your existing analysis with all saved data.",
+        });
       }
 
       // Step 4: Navigate the already-open window to the typeform URL
       if (shareResponse.shareUrl) {
         newWindow.location.href = shareResponse.shareUrl;
         toast({
-          title: versionId ? "Version Loaded" : "Interactive Analysis Opened",
-          description: versionId 
-            ? "The selected version has been loaded in a new tab."
-            : "The interactive analysis has been opened in a new tab with all available data prefilled.",
+          title: isExistingLink || hasExistingAnalysis ? "Saved Analysis Loaded" : "New Analysis Created",
+          description: isExistingLink || hasExistingAnalysis
+            ? "Your saved analysis has been loaded with all previous edits."
+            : "A new interactive analysis has been created.",
         });
       } else {
         newWindow.close();
