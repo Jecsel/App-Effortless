@@ -461,43 +461,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
     try {
-      // Try to check for existing share links, but if this fails, just create a new one
-      let existingLinks: any[] = [];
-      try {
-        existingLinks = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/links`);
-      } catch (error) {
-        console.log('Could not fetch existing links, will create new analysis');
-      }
+      // For now, skip checking for existing versions and just create/open the interactive analysis
+      // The version checking can be added later when the proper API endpoints are available
       
-      if (existingLinks && existingLinks.length > 0) {
-        // Use the first typeform link if available
-        const typeformLink = existingLinks.find((link: any) => link.shareUrl?.includes('/typeform/'));
-        
-        if (typeformLink) {
-          const shareToken = typeformLink.shareUrl.split('/typeform/')[1];
-          
-          // Check for existing versions
-          try {
-            const versionData = await apiRequest(`/api/shared-workflow/${shareToken}/check-versions`);
-            
-            if (versionData.hasExistingAnalysis && versionData.versions?.length > 0) {
-              // Show version modal
-              setVersionModalData({
-                meeting,
-                versions: versionData.versions,
-                currentVersion: versionData.currentVersion,
-                currentCompletion: versionData.currentCompletion
-              });
-              setShowVersionModal(true);
-              return;
-            }
-          } catch (error) {
-            console.log('No existing versions, creating new analysis');
-          }
-        }
-      }
-      
-      // If no existing analysis or versions, proceed with creating new one
       toast({
         title: "Creating Interactive Analysis",
         description: "Preparing your typeform-style analysis...",
