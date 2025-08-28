@@ -1,26 +1,26 @@
-import { useState } from 'react';
-import { Brain, Sparkles, ChevronDown, ChevronUp, Code2, Calendar, Cpu } from 'lucide-react';
+import React, { useState } from 'react';
+import { Brain, X, Clock, Cpu, FileText, AlertCircle } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { getAIFieldConfig, formatConfidence, formatEvidence, AI_FIELD_CLASSES } from '@/utils/aiFieldUtils';
-import { FieldVersionButton } from '@/components/ui/field-version-button';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface AIFieldIndicatorProps {
-  hasAnalysis: boolean;
   confidence?: number;
-  evidence?: any[];
-  analysisType?: 'passion' | 'personality' | 'sales' | 'business' | 'techComfort' | 'freeTime' | 'currentReading' | 'businessCore' | 'operational' | 'roleObjectives';
+  evidence?: string[];
+  analysisType?: 'sales' | 'passion' | 'personality' | 'techComfort' | 'operational' | 'businessCore';
   summary?: string;
   className?: string;
-  // Version control props
-  shareToken?: string;
-  fieldPath?: string;
-  fieldName?: string;
-  currentValue?: string;
-  onVersionRestored?: () => void;
-  // Analysis metadata props
+  fieldName: string;
+  fieldValue?: string | string[];
   analysisPrompt?: string;
   analysisTimestamp?: string;
   aiProvider?: string;
@@ -28,253 +28,198 @@ interface AIFieldIndicatorProps {
 }
 
 export function AIFieldIndicator({ 
-  hasAnalysis, 
-  confidence, 
-  evidence, 
+  confidence = 0, 
+  evidence = [], 
   analysisType = 'sales',
   summary,
   className = '',
-  shareToken,
-  fieldPath,
   fieldName,
-  currentValue,
-  onVersionRestored,
+  fieldValue,
   analysisPrompt,
   analysisTimestamp,
   aiProvider,
   aiModel
 }: AIFieldIndicatorProps) {
-  const [isDetailsExpanded, setIsDetailsExpanded] = useState(false);
-  
-  // Debug logging
-  console.log('🔍 [AIFieldIndicator] Component called with props:', {
-    hasAnalysis,
-    confidence,
-    evidence: evidence?.length || 0,
-    analysisType,
-    fieldPath,
-    fieldName,
-    summary: summary?.substring(0, 50),
-    hasPrompt: !!analysisPrompt,
-    aiProvider,
-    aiModel
-  });
-  
-  if (!hasAnalysis) {
-    console.log('❌ [AIFieldIndicator] Not rendering - hasAnalysis is false');
-    return null;
-  }
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const config = getAIFieldConfig(analysisType);
-  const formattedEvidence = evidence ? formatEvidence(evidence) : [];
+  // Determine if AI analysis exists and confidence level
+  const hasAnalysis = confidence > 0 || evidence.length > 0 || !!summary;
+  const isHighConfidence = confidence > 70;
   
-  // Determine if analysis is unclear/weak (confidence < 60% or no clear evidence)
-  const isUnclearAnalysis = (confidence && confidence < 0.6) || 
-                           (formattedEvidence.length === 0 && summary && summary.toLowerCase().includes('no clear'));
-  
-  // Choose icon color based on analysis clarity
-  const iconClass = isUnclearAnalysis 
-    ? "w-4 h-4 text-yellow-500"
-    : "w-4 h-4 text-blue-500";
-  
-  const getButtonClasses = () => {
-    if (isUnclearAnalysis) {
-      return "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-md hover:bg-yellow-100 transition-colors cursor-help";
-    }
-    return "inline-flex items-center gap-1.5 px-2 py-0.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors cursor-help";
+  // Determine icon color based on analysis status and confidence
+  const getIconColor = () => {
+    if (!hasAnalysis) return 'text-gray-400'; // No analysis
+    if (!isHighConfidence) return 'text-gray-500'; // Low confidence  
+    return 'text-blue-500'; // High confidence (71% or more)
   };
   
-  const getAnalysisLabel = (type?: string) => {
-    switch (type) {
-      case 'passion':
-        return 'AI Analyzed';
-      case 'personality':
-        return 'AI Analyzed';
-      case 'techComfort':
-        return 'AI Analyzed';
-      case 'operational':
-        return 'AI Analyzed';
-      case 'businessCore':
-        return 'AI Analyzed';
-      default:
-        return confidence && confidence >= 0.8 ? 'AI Analyzed' : 'AI Suggested';
-    }
+  const getStatusBadge = () => {
+    if (!hasAnalysis) return { text: 'Not Analyzed', variant: 'secondary' as const };
+    if (confidence >= 90) return { text: 'High Confidence', variant: 'default' as const };
+    if (confidence > 70) return { text: 'Good Confidence', variant: 'default' as const };
+    if (confidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const };
+    return { text: 'Low Confidence', variant: 'outline' as const };
   };
 
   return (
     <>
-      <div className={`flex items-center gap-2 ${className}`}>
-        {/* AI Analysis Badge/Button with Tooltip */}
-        <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              className={getButtonClasses()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-              }}
-            >
-              <Brain className={iconClass} />
-              <span>{getAnalysisLabel(analysisType)}</span>
-            </button>
-          </TooltipTrigger>
-          {(formattedEvidence.length > 0 || summary) && (
-            <TooltipContent className={AI_FIELD_CLASSES.tooltip.container}>
-              <div className="space-y-3">
-                <div className={AI_FIELD_CLASSES.tooltip.header}>
-                  <div className={`w-5 h-5 ${isUnclearAnalysis ? 'bg-yellow-500' : 'bg-blue-500'} rounded-full flex items-center justify-center`}>
-                    <span className="text-white text-xs font-bold">AI</span>
+      {/* Brain Icon Button - Always Visible */}
+      <button
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setIsModalOpen(true);
+        }}
+        className={`inline-flex items-center justify-center p-1 rounded hover:bg-gray-100 transition-colors ${className}`}
+        title={hasAnalysis ? `AI Analysis: ${Math.round(confidence)}% confidence` : 'No AI analysis available'}
+      >
+        <Brain className={`w-4 h-4 ${getIconColor()}`} />
+      </button>
+
+      {/* Analysis Details Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Brain className={`w-5 h-5 ${getIconColor()}`} />
+                <span>AI Analysis Details - {fieldName}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsModalOpen(false)}
+                className="h-6 w-6 -mr-2 -mt-2"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </DialogTitle>
+          </DialogHeader>
+          
+          <ScrollArea className="max-h-[60vh]">
+            <div className="space-y-4 pr-4">
+              {/* Status Badge */}
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">Status:</span>
+                <Badge variant={getStatusBadge().variant}>
+                  {getStatusBadge().text}
+                </Badge>
+              </div>
+
+              {/* Confidence Score */}
+              {hasAnalysis && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm text-gray-600">Confidence Level</span>
+                    <span className="text-sm font-bold">
+                      {confidence ? `${Math.round(confidence)}%` : 'N/A'}
+                    </span>
                   </div>
-                  <span className={AI_FIELD_CLASSES.tooltip.title}>
-                    {isUnclearAnalysis ? 'Unclear Analysis' : 'Supporting Evidence'}
-                  </span>
-                  {confidence && (
-                    <Badge variant="outline" className={AI_FIELD_CLASSES.tooltip.confidence}>
-                      {formatConfidence(confidence)}% confidence
-                    </Badge>
+                  {confidence > 0 && (
+                    <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                      <div 
+                        className={`absolute inset-y-0 left-0 ${isHighConfidence ? 'bg-blue-500' : 'bg-gray-400'} rounded-full transition-all`}
+                        style={{ width: `${confidence}%` }}
+                      />
+                    </div>
                   )}
                 </div>
-                
-                {summary && (
-                  <div className="mb-3">
-                    <p className="text-sm text-gray-700">
-                      <strong>Analysis:</strong> {summary}
-                    </p>
-                  </div>
-                )}
-                
-                {formattedEvidence.length > 0 && (
-                  <div className="space-y-3">
-                    {formattedEvidence.slice(0, 3).map((quote: any, index: number) => (
-                      <div key={index} className="space-y-1">
-                        <div className={AI_FIELD_CLASSES.tooltip.quote}>
-                          "{quote.quote}"
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-gray-500">
-                          <span className={AI_FIELD_CLASSES.tooltip.speaker}>{quote.speaker}</span>
-                          {quote.timestamp && (
-                            <span className={AI_FIELD_CLASSES.tooltip.timestamp}>{quote.timestamp}</span>
-                          )}
-                        </div>
-                        {quote.reason && (
-                          <div className={AI_FIELD_CLASSES.tooltip.reason}>
-                            {quote.reason}
-                          </div>
-                        )}
-                        {quote.confidence && (
-                          <div className="text-xs text-right">
-                            <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
-                              {formatConfidence(quote.confidence)}% confidence
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
+              )}
+              
+              {/* Current Field Value */}
+              {fieldValue && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Current Value</h4>
+                  <Card className="p-3 bg-gray-50">
+                    {Array.isArray(fieldValue) ? (
+                      <ul className="space-y-1">
+                        {fieldValue.map((item, idx) => (
+                          <li key={idx} className="text-sm text-gray-600">• {item}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-gray-600">{fieldValue || 'No value set'}</p>
+                    )}
+                  </Card>
+                </div>
+              )}
+              
+              {/* Analysis Summary */}
+              {summary && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Analysis Summary</h4>
+                  <p className="text-sm text-gray-600">{summary}</p>
+                </div>
+              )}
+              
+              {/* Evidence from Transcript */}
+              {evidence && evidence.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">
+                    Evidence from Transcript ({evidence.length} quote{evidence.length !== 1 ? 's' : ''})
+                  </h4>
+                  <div className="space-y-2">
+                    {evidence.map((quote, idx) => (
+                      <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
+                        <p className="text-sm text-gray-700 italic">"{quote}"</p>
+                      </Card>
                     ))}
                   </div>
-                )}
-                
-                {/* Show explanation for unclear analysis */}
-                {isUnclearAnalysis && formattedEvidence.length === 0 && (
-                  <div className="text-sm text-yellow-700 bg-yellow-50 p-3 rounded-md border border-yellow-200">
-                    <p className="font-medium mb-1">Why is this unclear?</p>
-                    <p>{summary || "The transcript doesn't contain clear discussion about this topic. This field has been pre-filled based on limited information or industry patterns."}</p>
+                </div>
+              )}
+              
+              {/* Analysis Details */}
+              {(analysisPrompt || aiModel || analysisTimestamp) && (
+                <div>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Technical Details</h4>
+                  <Card className="p-3 space-y-2">
+                    {aiModel && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Cpu className="w-4 h-4 text-gray-500" />
+                        <span className="text-gray-600">Model:</span>
+                        <span className="font-medium">{aiProvider || 'AI'} - {aiModel}</span>
+                      </div>
+                    )}
+                    {analysisTimestamp && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Clock className="w-4 h-4 text-gray-500" />
+                        <span className="text-gray-600">Analyzed:</span>
+                        <span className="font-medium">
+                          {format(new Date(analysisTimestamp), 'MMM d, yyyy h:mm a')}
+                        </span>
+                      </div>
+                    )}
+                    {analysisPrompt && (
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-sm">
+                          <FileText className="w-4 h-4 text-gray-500" />
+                          <span className="text-gray-600">Prompt Used:</span>
+                        </div>
+                        <div className="bg-gray-100 p-2 rounded text-xs font-mono text-gray-700 max-h-32 overflow-y-auto">
+                          {analysisPrompt}
+                        </div>
+                      </div>
+                    )}
+                  </Card>
+                </div>
+              )}
+              
+              {/* No Analysis Message */}
+              {!hasAnalysis && (
+                <div className="flex items-center gap-2 p-4 bg-gray-50 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-gray-400" />
+                  <div>
+                    <p className="text-sm text-gray-600">No AI analysis available for this field</p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      This field has not been analyzed by AI or was manually entered.
+                    </p>
                   </div>
-                )}
-                
-                {/* Show basic AI analysis info for clear analysis without detailed evidence */}
-                {!isUnclearAnalysis && formattedEvidence.length === 0 && summary && (
-                  <div className="text-sm text-gray-600">
-                    AI analysis applied to this field
-                  </div>
-                )}
-              </div>
-            </TooltipContent>
-          )}
-        </Tooltip>
-      </TooltipProvider>
-      
-      {/* Version Control Button - only show if we have the required props */}
-      {shareToken && fieldPath && fieldName && (
-        <FieldVersionButton
-          shareToken={shareToken}
-          fieldPath={fieldPath}
-          fieldName={fieldName}
-          currentValue={currentValue || ''}
-          onVersionRestored={onVersionRestored}
-          size="sm"
-          showVersionNumber={false}
-        />
-      )}
-      
-      {/* Analysis Details Button - only show if we have prompt or metadata */}
-      {(analysisPrompt || aiProvider || aiModel) && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsDetailsExpanded(!isDetailsExpanded)}
-          className="h-6 px-2 py-1 text-xs text-gray-600 hover:text-gray-900"
-        >
-          <Code2 className="w-3 h-3 mr-1" />
-          Analysis Details
-          {isDetailsExpanded ? (
-            <ChevronUp className="w-3 h-3 ml-1" />
-          ) : (
-            <ChevronDown className="w-3 h-3 ml-1" />
-          )}
-        </Button>
-      )}
-      </div>
-      
-      {/* Collapsible Analysis Details Section */}
-      {isDetailsExpanded && (analysisPrompt || aiProvider || aiModel) && (
-        <div className="mt-2 p-3 bg-gray-50 rounded-md border border-gray-200 animate-in fade-in slide-in-from-top-1 duration-200">
-        <div className="space-y-3 text-xs">
-          {/* Analysis Metadata */}
-          <div className="flex flex-wrap gap-3 text-gray-600">
-            {aiProvider && (
-              <div className="flex items-center gap-1">
-                <Cpu className="w-3 h-3" />
-                <span className="font-medium">Provider:</span>
-                <span className="capitalize">{aiProvider}</span>
-              </div>
-            )}
-            {aiModel && (
-              <div className="flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                <span className="font-medium">Model:</span>
-                <span>{aiModel}</span>
-              </div>
-            )}
-            {analysisTimestamp && (
-              <div className="flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
-                <span className="font-medium">Analyzed:</span>
-                <span>{analysisTimestamp ? new Date(analysisTimestamp).toLocaleString() : ''}</span>
-              </div>
-            )}
-          </div>
-          
-          {/* Analysis Prompt */}
-          {analysisPrompt && (
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-gray-700 font-medium">
-                <Code2 className="w-3 h-3" />
-                <span>Prompt Used:</span>
-              </div>
-              <div className="bg-white p-2 rounded border border-gray-200 max-h-48 overflow-y-auto">
-                <pre className="whitespace-pre-wrap text-gray-600 font-mono text-xs leading-relaxed">
-                  {analysisPrompt}
-                </pre>
-              </div>
-              <div className="text-gray-500 italic">
-                This prompt was used to analyze the transcript and extract information for this field.
-              </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
-    )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

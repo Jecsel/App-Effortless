@@ -48,10 +48,7 @@ export function StepBusinessCore({
   const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
-  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(() => {
-    console.log('📊 [StepBusinessCore] Initial AI metadata state:', null);
-    return null;
-  });
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
   const queryClient = useQueryClient();
   
   // AI Analysis Progress Modal state
@@ -63,86 +60,24 @@ export function StepBusinessCore({
   const [waitingForFieldPopulation, setWaitingForFieldPopulation] = useState(false);
   const [waitStartTime, setWaitStartTime] = useState<number | null>(null);
 
-  // Log component initialization
-  console.log('🚀 [StepBusinessCore] Component initialized with:', {
-    shareToken,
-    hasInitialData: !!initialData,
-    initialDataKeys: initialData ? Object.keys(initialData) : [],
-    coreCompanyValuesLength: coreCompanyValues?.length || 0
-  });
-
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
-    console.log(`🔍 [getAIFieldData] Called for field: ${fieldName}`);
-    console.log(`📋 [getAIFieldData] aiAnalysisMetadata:`, aiAnalysisMetadata);
-    console.log(`📋 [getAIFieldData] aiAnalysisMetadata keys:`, aiAnalysisMetadata ? Object.keys(aiAnalysisMetadata) : 'null');
-    
     if (!aiAnalysisMetadata) {
-      console.log(`❌ [getAIFieldData] No aiAnalysisMetadata available`);
-      return { hasAnalysis: false };
+      return { confidence: 0, evidence: [], summary: '' };
     }
     
-    // Get the actual state values instead of form values
-    // These fields are managed by state, not by the form
+    // Get the actual field value for display in modal
     let fieldValue: any;
     switch(fieldName) {
-      case 'website':
-        fieldValue = website;
-        break;
-      case 'socialPages':
-        fieldValue = socialPages;
-        break;
-      case 'industryType':
-        fieldValue = industryType;
-        break;
-      case 'businessDescription':
-        fieldValue = businessDescription;
-        break;
-      case 'primaryClientTypes':
-        fieldValue = primaryClientTypes;
-        break;
-      case 'coreCompanyValues':
-        fieldValue = coreCompanyValues;
-        break;
-      case 'businessRunningLength':
-        fieldValue = businessRunningLength;
-        break;
-      case 'currentSoftwareTools':
-        fieldValue = currentSoftwareTools;
-        break;
-      default:
-        const formValues = form.watch();
-        fieldValue = formValues[fieldName as keyof BusinessCore];
-    }
-    
-    console.log(`📦 [getAIFieldData] Field value for ${fieldName}:`, fieldValue);
-    console.log(`📦 [getAIFieldData] Field value type:`, typeof fieldValue);
-    console.log(`📦 [getAIFieldData] Field value length:`, Array.isArray(fieldValue) ? fieldValue.length : 'not array');
-    
-    // Check if field has value (arrays should not be empty, strings should not be empty)
-    const hasValue = Array.isArray(fieldValue) ? fieldValue.length > 0 : !!fieldValue;
-    
-    if (!hasValue) {
-      console.log(`❌ [getAIFieldData] No value for field ${fieldName}`);
-      return { hasAnalysis: false };
-    }
-    
-    console.log(`✅ [getAIFieldData] Field ${fieldName} has value, checking for AI metadata...`);
-    
-    // If field has value and there's any AI confidence scores at all, consider it AI-analyzed
-    // This handles cases where fields were pre-filled but metadata wasn't saved
-    if (aiAnalysisMetadata.confidence || aiAnalysisMetadata.autoAnalyzed) {
-      console.log(`✅ [getAIFieldData] Field ${fieldName} has value and general AI confidence, showing indicator`);
-      return {
-        hasAnalysis: true,
-        confidence: (aiAnalysisMetadata.confidence || 0.75) * 100,
-        evidence: [],
-        summary: `AI-analyzed from transcript`,
-        analysisPrompt: aiAnalysisMetadata.analysisPrompt,
-        aiProvider: aiAnalysisMetadata.aiProvider,
-        aiModel: aiAnalysisMetadata.aiModel,
-        analysisTimestamp: aiAnalysisMetadata.analysisTimestamp
-      };
+      case 'website': fieldValue = website; break;
+      case 'socialPages': fieldValue = socialPages; break;
+      case 'industryType': fieldValue = industryType; break;
+      case 'businessDescription': fieldValue = businessDescription; break;
+      case 'primaryClientTypes': fieldValue = primaryClientTypes; break;
+      case 'coreCompanyValues': fieldValue = coreCompanyValues; break;
+      case 'businessRunningLength': fieldValue = businessRunningLength; break;
+      case 'currentSoftwareTools': fieldValue = currentSoftwareTools; break;
+      default: fieldValue = form.watch()[fieldName as keyof BusinessCore];
     }
     
     // Check for field-specific evidence from EnhancedBusinessAnalysisService
@@ -150,14 +85,12 @@ export function StepBusinessCore({
     const confidenceKey = `${fieldName}Confidence`;
     
     if (aiAnalysisMetadata[evidenceKey] && aiAnalysisMetadata[evidenceKey].length > 0) {
-      const result = {
-        hasAnalysis: true,
+      return {
         confidence: (aiAnalysisMetadata[confidenceKey] || 0.75) * 100,
         evidence: aiAnalysisMetadata[evidenceKey],
-        summary: `AI-analyzed from meeting transcript`
+        summary: `AI-analyzed from meeting transcript`,
+        fieldValue
       };
-      console.log(`✅ [getAIFieldData] Found evidence for ${fieldName}:`, result);
-      return result;
     }
     
     // Look for general field-specific analysis (e.g., websiteAnalysis for website field)
@@ -165,49 +98,44 @@ export function StepBusinessCore({
     const fieldData = aiAnalysisMetadata[analysisKey];
     
     if (fieldData && (fieldData.sourceQuotes || fieldData.confidence)) {
-      const result = {
-        hasAnalysis: true,
+      return {
         confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75,
         evidence: fieldData.sourceQuotes || fieldData.evidence || [],
-        summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`
+        summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`,
+        fieldValue
       };
-      console.log(`✅ [getAIFieldData] Found analysis for ${fieldName}:`, result);
-      return result;
     }
     
-    // If we have a value but no specific metadata, still show the indicator
-    // This handles cases where data was AI-filled but metadata wasn't properly saved
-    console.log(`🤔 [getAIFieldData] Field ${fieldName} has value but no specific AI metadata`);
-    console.log(`🤔 [getAIFieldData] Checking if this might be AI-filled based on field patterns...`);
+    // Check if field has values that might be AI-generated
+    const hasValue = Array.isArray(fieldValue) ? fieldValue.length > 0 : !!fieldValue;
     
-    // For array fields with multiple sophisticated values, assume they're AI-analyzed
-    if (Array.isArray(fieldValue) && fieldValue.length > 0) {
-      // Check if values look AI-generated (usually longer, more structured)
-      const hasComplexValues = fieldValue.some((v: string) => v.length > 20);
-      if (hasComplexValues || fieldValue.length >= 3) {
-        console.log(`✅ [getAIFieldData] Field ${fieldName} has ${fieldValue.length} complex values, treating as AI-filled`);
+    if (hasValue) {
+      // For arrays with multiple items or substantial text, show medium confidence
+      if (Array.isArray(fieldValue) && fieldValue.length >= 3) {
         return {
-          hasAnalysis: true,
-          confidence: 75, // Medium confidence for likely AI-filled content
+          confidence: 75,
           evidence: [],
-          summary: `AI-analyzed content`
+          summary: `Content likely from AI analysis`,
+          fieldValue
+        };
+      }
+      if (typeof fieldValue === 'string' && fieldValue.length > 50) {
+        return {
+          confidence: 70,
+          evidence: [],
+          summary: `Content likely from AI analysis`,
+          fieldValue
         };
       }
     }
     
-    // For non-empty string fields that look substantial
-    if (typeof fieldValue === 'string' && fieldValue.length > 50) {
-      console.log(`✅ [getAIFieldData] Field ${fieldName} has substantial text, treating as potentially AI-filled`);
-      return {
-        hasAnalysis: true,
-        confidence: 70,
-        evidence: [],
-        summary: `AI-analyzed content`
-      };
-    }
-    
-    console.log(`❌ [getAIFieldData] No AI analysis found for ${fieldName}`);
-    return { hasAnalysis: false };
+    // Return with no confidence for fields without AI analysis
+    return {
+      confidence: 0,
+      evidence: [],
+      summary: '',
+      fieldValue
+    };
   };
 
   // Fetch GHL contact data for auto-population
@@ -1159,6 +1087,7 @@ export function StepBusinessCore({
                           Website URL
                         </FormLabel>
                         <AIFieldIndicator 
+                          fieldName="Website"
                           {...getAIFieldData('website')}
                           analysisType="businessCore"
                         />
@@ -1436,27 +1365,17 @@ export function StepBusinessCore({
                             </span>
                           </div>
                         )}
-                        {(() => {
-                          const aiData = getAIFieldData('coreCompanyValues');
-                          console.log('🎯 [StepBusinessCore] Rendering AIFieldIndicator for coreCompanyValues with:', {
-                            ...aiData,
-                            coreCompanyValuesLength: coreCompanyValues?.length,
-                            shareToken
-                          });
-                          return (
-                            <AIFieldIndicator 
-                              {...aiData}
-                              analysisType="businessCore"
-                              shareToken={shareToken}
-                              fieldPath="businessCore.coreCompanyValues"
-                              fieldName="Company Values"
-                              currentValue={coreCompanyValues.join(', ') || ''}
-                              onVersionRestored={() => {
-                                queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
-                              }}
-                            />
-                          );
-                        })()}
+                        <AIFieldIndicator 
+                          {...getAIFieldData('coreCompanyValues')}
+                          analysisType="businessCore"
+                          shareToken={shareToken}
+                          fieldPath="businessCore.coreCompanyValues"
+                          fieldName="Company Values"
+                          currentValue={coreCompanyValues.join(', ') || ''}
+                          onVersionRestored={() => {
+                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                          }}
+                        />
                       </div>
                     </div>
                     
