@@ -200,7 +200,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     {
       id: 'techComfort',
       section: 'Personal Profile',
-      fieldPath: 'step1.techComfort',
+      fieldPath: 'step1.techComfortLevel',
       question: 'How comfortable are you with technology?',
       type: 'select',
       required: false,
@@ -602,7 +602,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Personal insights - from AI analysis
           loadedResponses.passions = step1Data.passions || '';
           loadedResponses.personality = step1Data.personality || '';
-          loadedResponses.techComfort = step1Data.techComfortLevel || step1Data.techComfort || '';
+          loadedResponses.techComfort = step1Data.techComfortLevel || '';
           loadedResponses.currentReading = step1Data.currentReading || '';
           loadedResponses.freeTime = step1Data.freeTimeActivities || step1Data.freeTime || '';
           
