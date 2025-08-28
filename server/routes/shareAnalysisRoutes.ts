@@ -14,7 +14,7 @@ const router = Router();
 router.post('/meetings/:meetingId/share', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { expiresInDays = 30, mode = 'standard' } = req.body;
+    const { expiresInDays = 40, mode = 'standard' } = req.body;
 
     // Check if meeting has either a traditional sales analysis OR a shared analysis workflow
     const [salesAnalysis, sharedAnalysis] = await Promise.all([
@@ -166,7 +166,7 @@ router.post('/test-sms', async (req, res) => {
 router.post('/meetings/:meetingId/share-sms', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { phoneNumber, expiresInDays = 30, mode = 'typeform' } = req.body;
+    const { phoneNumber, expiresInDays = 40, mode = 'typeform' } = req.body;
     
     console.log('📱 [SMS Debug Server] SMS request received:', {
       meetingId,
@@ -342,7 +342,7 @@ router.post('/meetings/:meetingId/share-sms', async (req, res) => {
 router.post('/meetings/:meetingId/share-email', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { emailAddress, expiresInDays = 30, mode = 'typeform' } = req.body;
+    const { emailAddress, expiresInDays = 40, mode = 'typeform' } = req.body;
     
     console.log('📧 [Email Debug Server] Email request received:', {
       meetingId,
@@ -552,7 +552,7 @@ router.post('/meetings/:meetingId/share-email', async (req, res) => {
 router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const { mode = 'typeform', expiresInDays = 30 } = req.body;
+    const { mode = 'typeform', expiresInDays = 40 } = req.body;
     
     console.log('🔗 [GHL Update] Request received:', {
       meetingId,
