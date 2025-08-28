@@ -112,7 +112,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     },
     maxBatchSize: 5,
-    batchDelay: 2000
+    batchDelay: 2000,
+    getMetadata: () => ({
+      lastQuestionIndex: currentQuestionIndex,
+      lastQuestionId: currentQuestion?.id,
+      lastSection: currentQuestion?.section,
+      timestamp: new Date().toISOString()
+    })
   });
   
   // Initialize progressive save strategy
@@ -793,7 +799,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         } else {
           // Server data is more complete or backup doesn't exist
           setResponses(loadedResponses);
-          if (backup) {
+          
+          // Check for saved position even with server data
+          if (backup && backup.currentQuestionIndex > 0) {
+            const savedIndex = backup.currentQuestionIndex;
+            const savedQuestion = questions[savedIndex];
+            
+            // Only resume if the backup is recent (< 2 hours) and valid
+            const backupAge = getBackupAge();
+            const ageInMinutes = backupAge ? Math.floor(backupAge / 60000) : 0;
+            
+            if (ageInMinutes < 120 && savedQuestion) {
+              // Smooth resume to saved position
+              setTimeout(() => {
+                setCurrentQuestionIndex(savedIndex);
+                toast({
+                  title: "Resuming where you left off",
+                  description: `Continuing from question ${savedIndex + 1} of ${questions.length}`,
+                  duration: 3000
+                });
+              }, 500);
+            } else if (backup) {
+              clearLocalStorage(); // Clear outdated backup
+            }
+          } else if (backup) {
             clearLocalStorage(); // Clear outdated backup
           }
         }
@@ -1008,6 +1037,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
     
     target[pathParts[pathParts.length - 1]] = value;
+    
+    // Add position metadata for tracking
+    updateData._metadata = {
+      lastQuestionIndex: currentQuestionIndex,
+      lastQuestionId: currentQuestion.id,
+      lastSection: currentQuestion.section,
+      timestamp: new Date().toISOString()
+    };
     
     // Use optimized mode for better performance
     if (useOptimizedMode) {

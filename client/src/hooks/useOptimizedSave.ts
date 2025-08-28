@@ -5,6 +5,7 @@ interface OptimizedSaveOptions {
   onSave: (stepNum: number, changes: any) => Promise<void>;
   maxBatchSize?: number;
   batchDelay?: number;
+  getMetadata?: () => any;
 }
 
 interface FieldChange {
@@ -17,7 +18,8 @@ interface FieldChange {
 export function useOptimizedSave({ 
   onSave, 
   maxBatchSize = 5,
-  batchDelay = 1000
+  batchDelay = 1000,
+  getMetadata
 }: OptimizedSaveOptions) {
   const { toast } = useToast();
   const [pendingChanges, setPendingChanges] = useState<Map<string, FieldChange>>(new Map());
@@ -56,7 +58,7 @@ export function useOptimizedSave({
   }, []);
 
   // Build optimized payload from changes
-  const buildOptimizedPayload = useCallback((changes: FieldChange[]): Map<number, any> => {
+  const buildOptimizedPayload = useCallback((changes: FieldChange[], metadata?: any): Map<number, any> => {
     const payloadByStep = new Map<number, any>();
     
     changes.forEach(change => {
@@ -78,6 +80,11 @@ export function useOptimizedSave({
       
       // Set the value
       target[pathParts[pathParts.length - 1]] = change.value;
+      
+      // Add metadata if provided
+      if (metadata) {
+        stepPayload._metadata = metadata;
+      }
     });
     
     return payloadByStep;
@@ -91,7 +98,8 @@ export function useOptimizedSave({
     
     try {
       const changes = Array.from(pendingChanges.values());
-      const payloadByStep = buildOptimizedPayload(changes);
+      const metadata = getMetadata ? getMetadata() : undefined;
+      const payloadByStep = buildOptimizedPayload(changes, metadata);
       
       // Save each step's changes
       const savePromises = Array.from(payloadByStep.entries()).map(
@@ -126,7 +134,7 @@ export function useOptimizedSave({
     } finally {
       setIsSavingBatch(false);
     }
-  }, [pendingChanges, isSavingBatch, buildOptimizedPayload, onSave, toast]);
+  }, [pendingChanges, isSavingBatch, buildOptimizedPayload, onSave, toast, getMetadata]);
 
   // Schedule batch processing
   const scheduleBatch = useCallback(() => {
