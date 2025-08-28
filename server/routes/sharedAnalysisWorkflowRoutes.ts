@@ -325,22 +325,11 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         });
     }
 
-    // DEBUG: Log step data before validation (Enhanced with objectives field check)
+    // DEBUG: Log step data before validation
     SharedAnalysisLogger.debug('PATCH step data before validation', {
       token,
       step,
       dataKeys: Object.keys(stepData),
-      // Check BOTH objectives and coreObjectives fields
-      objectives: stepData.objectives,
-      objectivesType: Array.isArray(stepData.objectives) ? 'array' : typeof stepData.objectives,
-      objectivesLength: Array.isArray(stepData.objectives) ? stepData.objectives.length : 'not_array',
-      objectivesFirst: Array.isArray(stepData.objectives) && stepData.objectives.length > 0 ? 
-        { 
-          type: typeof stepData.objectives[0],
-          hasText: typeof stepData.objectives[0] === 'object' ? !!stepData.objectives[0].text : false,
-          hasApproval: typeof stepData.objectives[0] === 'object' ? !!stepData.objectives[0].isApproved : false,
-          value: stepData.objectives[0]
-        } : 'none',
       coreObjectives: stepData.coreObjectives,
       coreObjectivesType: Array.isArray(stepData.coreObjectives) ? 'array' : typeof stepData.coreObjectives,
       coreObjectivesLength: Array.isArray(stepData.coreObjectives) ? stepData.coreObjectives.length : 'not_array',
@@ -352,9 +341,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
           value: stepData.coreObjectives[0]
         } : 'none',
       keyTasksLength: Array.isArray(stepData.keyTasks) ? stepData.keyTasks.length : 'not_array',
-      keyTasksFirst: Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0 ? stepData.keyTasks[0] : 'none',
-      // Full raw data for debugging
-      rawStepData: stepData
+      keyTasksFirst: Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0 ? stepData.keyTasks[0] : 'none'
     });
 
     // Validate the data
