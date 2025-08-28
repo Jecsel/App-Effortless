@@ -156,7 +156,7 @@ export function StepPersonalProfile({
       birthday: '',
       passions: '',
       personality: '',
-      techComfortLevel: undefined,
+      techComfortLevel: undefined as 'beginner' | 'intermediate' | 'advanced' | 'expert' | undefined,
       freeTimeActivities: '',
       currentReading: '',
     },
@@ -187,6 +187,8 @@ export function StepPersonalProfile({
         });
         
         console.log('📋 Step 1 data response:', response);
+        console.log('📊 Step 1 techComfortLevel raw value:', response.stepData?.techComfortLevel);
+        console.log('📎 Current form value for techComfortLevel:', form.getValues('techComfortLevel'));
         
         if (response.stepData) {
           // Update form with ALL step data including contact information
@@ -237,12 +239,15 @@ export function StepPersonalProfile({
             fieldsSet.add('personality');
           }
           if (stepData.techComfortLevel !== undefined && stepData.techComfortLevel !== null) {
-            form.setValue('techComfortLevel', stepData.techComfortLevel);
-            console.log('✅ Set techComfortLevel:', stepData.techComfortLevel);
+            // Ensure the value is one of the valid enum values
+            const techValue = String(stepData.techComfortLevel).toLowerCase() as 'beginner' | 'intermediate' | 'advanced' | 'expert';
+            form.setValue('techComfortLevel', techValue, { shouldValidate: true, shouldDirty: true });
+            console.log('✅ Set techComfortLevel:', techValue, '(original:', stepData.techComfortLevel, ')');
+            console.log('🔍 Form value after setting:', form.getValues('techComfortLevel'));
             hasData = true;
             fieldsSet.add('techComfortLevel');
           } else {
-            console.log('⚠️ techComfortLevel not found in stepData:', stepData.techComfortLevel);
+            console.log('⚠️ techComfortLevel not found or empty in stepData:', stepData.techComfortLevel);
           }
           if (stepData.freeTimeActivities) {
             form.setValue('freeTimeActivities', stepData.freeTimeActivities);
@@ -259,6 +264,12 @@ export function StepPersonalProfile({
           
           setHasPrefilledData(hasData);
           setPrefilledFields(fieldsSet);
+          
+          // Force form to re-render with new values
+          if (hasData) {
+            form.trigger();
+            console.log('🔄 Triggered form revalidation after loading data');
+          }
           
           // If contact fields are missing and we haven't exceeded retries, try again
           if (missingContactFields && retryCount < maxRetries) {
@@ -400,8 +411,9 @@ export function StepPersonalProfile({
         fieldsSet.add('personality');
       }
       if (initialData.techComfortLevel !== undefined && initialData.techComfortLevel !== null && !form.getValues('techComfortLevel')) {
-        form.setValue('techComfortLevel', initialData.techComfortLevel);
-        console.log('✅ Set techComfortLevel from initialData:', initialData.techComfortLevel);
+        const techValue = String(initialData.techComfortLevel).toLowerCase() as 'beginner' | 'intermediate' | 'advanced' | 'expert';
+        form.setValue('techComfortLevel', techValue);
+        console.log('✅ Set techComfortLevel from initialData:', techValue, '(original:', initialData.techComfortLevel, ')');
         fieldsSet.add('techComfortLevel');
       }
       if (initialData.freeTimeActivities && !form.getValues('freeTimeActivities')) {
@@ -449,7 +461,8 @@ export function StepPersonalProfile({
               setPrefilledFields(prev => new Set([...Array.from(prev), 'personality']));
             }
             if (response.updatedFields?.techComfortLevel && !form.getValues('techComfortLevel')) {
-              form.setValue('techComfortLevel', response.updatedFields.techComfortLevel);
+              const techValue = String(response.updatedFields.techComfortLevel).toLowerCase() as 'beginner' | 'intermediate' | 'advanced' | 'expert';
+              form.setValue('techComfortLevel', techValue);
               setPrefilledFields(prev => new Set([...Array.from(prev), 'techComfortLevel']));
             }
             if (response.updatedFields?.freeTimeActivities && !form.getValues('freeTimeActivities')) {
@@ -858,38 +871,45 @@ export function StepPersonalProfile({
                     <FormField
                       control={form.control}
                       name="techComfortLevel"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center justify-between mb-2">
-                            <FormLabel>Technology Comfort Level</FormLabel>
-                            <AIFieldIndicator
-                              hasAnalysis={!!watchedTechLevel}
-                              confidence={prefilledMetadata.confidence || 82}
-                              evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
-                              analysisType="techComfort"
-                              summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
-                              analysisPrompt={prefilledMetadata.techComfortAnalysis?.analysisPrompt}
-                              aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
-                              aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
-                              analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
-                            />
-                          </div>
-                          <Select onValueChange={field.onChange} value={field.value || ''}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select your tech comfort level" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="beginner">Beginner - Need help with basics</SelectItem>
-                              <SelectItem value="intermediate">Intermediate - Comfortable with most tools</SelectItem>
-                              <SelectItem value="advanced">Advanced - Tech savvy and quick learner</SelectItem>
-                              <SelectItem value="expert">Expert - Love learning new tech</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
+                      render={({ field }) => {
+                        console.log('🔍 Rendering techComfortLevel field, current value:', field.value);
+                        return (
+                          <FormItem>
+                            <div className="flex items-center justify-between mb-2">
+                              <FormLabel>Technology Comfort Level</FormLabel>
+                              <AIFieldIndicator
+                                hasAnalysis={!!watchedTechLevel}
+                                confidence={prefilledMetadata.confidence || 82}
+                                evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
+                                analysisType="techComfort"
+                                summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                                analysisPrompt={prefilledMetadata.techComfortAnalysis?.analysisPrompt}
+                                aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
+                                aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
+                                analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
+                              />
+                            </div>
+                            <Select 
+                              key={field.value} 
+                              onValueChange={field.onChange} 
+                              value={field.value || ''}
+                            >
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select your tech comfort level" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="beginner">Beginner - Need help with basics</SelectItem>
+                                <SelectItem value="intermediate">Intermediate - Comfortable with most tools</SelectItem>
+                                <SelectItem value="advanced">Advanced - Tech savvy and quick learner</SelectItem>
+                                <SelectItem value="expert">Expert - Love learning new tech</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        );
+                      }}
                     />
 
                     <FormField
