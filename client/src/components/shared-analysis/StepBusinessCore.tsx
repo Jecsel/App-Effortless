@@ -97,6 +97,24 @@ export function StepBusinessCore({
       return { hasAnalysis: false };
     }
     
+    console.log(`✅ [getAIFieldData] Field ${fieldName} has value, checking for AI metadata...`);
+    
+    // If field has value and there's any AI confidence scores at all, consider it AI-analyzed
+    // This handles cases where fields were pre-filled but metadata wasn't saved
+    if (aiAnalysisMetadata.confidence || aiAnalysisMetadata.autoAnalyzed) {
+      console.log(`✅ [getAIFieldData] Field ${fieldName} has value and general AI confidence, showing indicator`);
+      return {
+        hasAnalysis: true,
+        confidence: (aiAnalysisMetadata.confidence || 0.75) * 100,
+        evidence: [],
+        summary: `AI-analyzed from transcript`,
+        analysisPrompt: aiAnalysisMetadata.analysisPrompt,
+        aiProvider: aiAnalysisMetadata.aiProvider,
+        aiModel: aiAnalysisMetadata.aiModel,
+        analysisTimestamp: aiAnalysisMetadata.analysisTimestamp
+      };
+    }
+    
     // Check for field-specific evidence from EnhancedBusinessAnalysisService
     const evidenceKey = `${fieldName}Evidence`;
     const confidenceKey = `${fieldName}Confidence`;
@@ -127,16 +145,20 @@ export function StepBusinessCore({
       return result;
     }
     
-    // Fallback to general analysis metadata for basic confidence display
-    if (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence) {
-      const result = {
+    // If we have a value but no specific metadata, still show the indicator
+    // This handles cases where data was AI-filled but metadata wasn't properly saved
+    console.log(`🤔 [getAIFieldData] Field ${fieldName} has value but no specific AI metadata`);
+    console.log(`🤔 [getAIFieldData] Checking if this might be AI-filled based on field patterns...`);
+    
+    // For now, if a field has complex values (arrays with multiple items), assume it might be AI-filled
+    if (Array.isArray(fieldValue) && fieldValue.length > 0) {
+      console.log(`✅ [getAIFieldData] Field ${fieldName} has array values, treating as potentially AI-filled`);
+      return {
         hasAnalysis: true,
-        confidence: (aiAnalysisMetadata.combinedConfidence || aiAnalysisMetadata.confidence || 0.75) * 100,
+        confidence: 70, // Lower confidence since we're not sure
         evidence: [],
-        summary: `AI-analyzed from ${aiAnalysisMetadata.sources?.join(', ') || 'multiple sources'}`
+        summary: `Potentially AI-analyzed`
       };
-      console.log(`✅ [getAIFieldData] Using combined confidence for ${fieldName}:`, result);
-      return result;
     }
     
     console.log(`❌ [getAIFieldData] No AI analysis found for ${fieldName}`);
