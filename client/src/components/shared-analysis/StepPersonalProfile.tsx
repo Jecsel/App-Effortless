@@ -223,29 +223,36 @@ export function StepPersonalProfile({
             fieldsSet.add('birthday');
           }
           
-          // Set AI-analyzed fields
+          // Set AI-analyzed fields with better logging
           if (stepData.passions) {
             form.setValue('passions', stepData.passions);
+            console.log('✅ Set passions:', stepData.passions);
             hasData = true;
             fieldsSet.add('passions');
           }
           if (stepData.personality) {
             form.setValue('personality', stepData.personality);
+            console.log('✅ Set personality:', stepData.personality);
             hasData = true;
             fieldsSet.add('personality');
           }
-          if (stepData.techComfortLevel) {
+          if (stepData.techComfortLevel !== undefined && stepData.techComfortLevel !== null) {
             form.setValue('techComfortLevel', stepData.techComfortLevel);
+            console.log('✅ Set techComfortLevel:', stepData.techComfortLevel);
             hasData = true;
             fieldsSet.add('techComfortLevel');
+          } else {
+            console.log('⚠️ techComfortLevel not found in stepData:', stepData.techComfortLevel);
           }
           if (stepData.freeTimeActivities) {
             form.setValue('freeTimeActivities', stepData.freeTimeActivities);
+            console.log('✅ Set freeTimeActivities:', stepData.freeTimeActivities);
             hasData = true;
             fieldsSet.add('freeTimeActivities');
           }
           if (stepData.currentReading) {
             form.setValue('currentReading', stepData.currentReading);
+            console.log('✅ Set currentReading:', stepData.currentReading);
             hasData = true;
             fieldsSet.add('currentReading');
           }
@@ -354,52 +361,57 @@ export function StepPersonalProfile({
     }
   }, [aiSuggestions, form, hasAiAnalyzed]);
 
-  // Also handle initialData when it becomes available
+  // Also handle initialData when it becomes available (but don't overwrite API data)
   useEffect(() => {
-    if (initialData && Object.keys(initialData).length > 0) {
-      console.log('📋 Applying initialData:', initialData);
+    if (initialData && Object.keys(initialData).length > 0 && !hasPrefilledData) {
+      console.log('📋 Applying initialData (no API data loaded yet):', initialData);
       const fieldsSet = new Set<keyof PersonalProfile>();
       
-      // Set contact information from initialData
-      if (initialData.fullName) {
+      // Only set fields from initialData if they're not already set
+      if (initialData.fullName && !form.getValues('fullName')) {
         form.setValue('fullName', initialData.fullName);
         console.log('✅ Set fullName from initialData:', initialData.fullName);
         fieldsSet.add('fullName');
       }
-      if (initialData.email) {
+      if (initialData.email && !form.getValues('email')) {
         form.setValue('email', initialData.email);
         console.log('✅ Set email from initialData:', initialData.email);
         fieldsSet.add('email');
       }
-      if (initialData.mobile) {
+      if (initialData.mobile && !form.getValues('mobile')) {
         form.setValue('mobile', initialData.mobile);
         console.log('✅ Set mobile from initialData:', initialData.mobile);
         fieldsSet.add('mobile');
       }
-      if (initialData.birthday) {
+      if (initialData.birthday && !form.getValues('birthday')) {
         form.setValue('birthday', initialData.birthday);
         fieldsSet.add('birthday');
       }
       
-      // Set other fields as well
-      if (initialData.passions) {
+      // Set other fields only if not already set
+      if (initialData.passions && !form.getValues('passions')) {
         form.setValue('passions', initialData.passions);
+        console.log('✅ Set passions from initialData:', initialData.passions);
         fieldsSet.add('passions');
       }
-      if (initialData.personality) {
+      if (initialData.personality && !form.getValues('personality')) {
         form.setValue('personality', initialData.personality);
+        console.log('✅ Set personality from initialData:', initialData.personality);
         fieldsSet.add('personality');
       }
-      if (initialData.techComfortLevel) {
+      if (initialData.techComfortLevel !== undefined && initialData.techComfortLevel !== null && !form.getValues('techComfortLevel')) {
         form.setValue('techComfortLevel', initialData.techComfortLevel);
+        console.log('✅ Set techComfortLevel from initialData:', initialData.techComfortLevel);
         fieldsSet.add('techComfortLevel');
       }
-      if (initialData.freeTimeActivities) {
+      if (initialData.freeTimeActivities && !form.getValues('freeTimeActivities')) {
         form.setValue('freeTimeActivities', initialData.freeTimeActivities);
+        console.log('✅ Set freeTimeActivities from initialData:', initialData.freeTimeActivities);
         fieldsSet.add('freeTimeActivities');
       }
-      if (initialData.currentReading) {
+      if (initialData.currentReading && !form.getValues('currentReading')) {
         form.setValue('currentReading', initialData.currentReading);
+        console.log('✅ Set currentReading from initialData:', initialData.currentReading);
         fieldsSet.add('currentReading');
       }
       
@@ -409,7 +421,7 @@ export function StepPersonalProfile({
         setHasPrefilledData(true);
       }
     }
-  }, [initialData, form]);
+  }, [initialData, form, hasPrefilledData]);
 
   // Poll for AI analysis updates when analysis is in progress
   useEffect(() => {
