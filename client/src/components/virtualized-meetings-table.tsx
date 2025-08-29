@@ -579,10 +579,21 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
     
     try {
-      // Clear existing analysis data
-      await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
-        method: 'DELETE'
-      });
+      // Clear existing analysis data (404 is OK if no analysis exists)
+      try {
+        await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
+          method: 'DELETE'
+        });
+        console.log('✅ Existing analysis cleared successfully');
+      } catch (clearError: any) {
+        // 404 means no analysis to clear, which is fine
+        if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
+          console.log('ℹ️ No existing analysis to clear, proceeding with fresh analysis');
+        } else {
+          // Other errors should be thrown
+          throw clearError;
+        }
+      }
       
       // Create fresh analysis
       await createInteractiveAnalysis(selectedMeetingForInteractive);
