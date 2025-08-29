@@ -337,6 +337,7 @@ export default function SyncManagement() {
               </CardContent>
             </Card>
           </div>
+          )}
 
           {/* Recent Activity */}
           <Card>
@@ -381,7 +382,6 @@ export default function SyncManagement() {
               </ScrollArea>
             </CardContent>
           </Card>
-          )}
         </TabsContent>
 
         <TabsContent value="schedules" className="space-y-4">

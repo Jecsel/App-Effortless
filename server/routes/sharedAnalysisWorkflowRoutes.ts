@@ -212,41 +212,7 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
-    // DEBUG: Add comprehensive logging before transition attempt
-    SharedAnalysisLogger.debug('Step transition attempt', {
-      token,
-      fromStep: 'unknown',
-      toStep: step,
-      timestamp: new Date().toISOString()
-    });
-
-    // Get current workflow state for debugging
-    const currentSubmission = await db
-      .select()
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
-      .limit(1);
-
-    if (currentSubmission.length > 0) {
-      const data = currentSubmission[0];
-      SharedAnalysisLogger.debug('Current submission data for transition', {
-        token,
-        step,
-        hasFullName: !!data.fullName,
-        hasEmail: !!data.email,
-        hasMobile: !!data.mobile,
-        hasIndustryType: !!data.industryType,
-        hasChallenges: Array.isArray(data.currentChallenges) ? data.currentChallenges.length > 0 : !!data.currentChallenges,
-        hasObjectives: Array.isArray(data.coreObjectives) ? data.coreObjectives.length > 0 : !!data.coreObjectives,
-        coreObjectivesType: Array.isArray(data.coreObjectives) ? 'array' : typeof data.coreObjectives,
-        coreObjectivesLength: Array.isArray(data.coreObjectives) ? data.coreObjectives.length : 'not_array',
-        coreObjectivesFirst: Array.isArray(data.coreObjectives) && data.coreObjectives.length > 0 ? typeof data.coreObjectives[0] : 'none',
-        currentStep: data.currentStep || 1,
-        stepCompletionStatus: data.stepCompletionStatus || {}
-      });
-    } else {
-      SharedAnalysisLogger.error('No submission found for token', { token, step });
-    }
+    // Transition to the requested step
 
     const workflowState = await WorkflowStepManager.transitionToStep(token, step);
     

@@ -115,50 +115,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('⚡ Testing Sentry performance monitoring...');
     
     // Start a transaction for performance monitoring
-    const transaction = Sentry.startSpan({
-      op: 'test',
-      name: 'Performance Test Operation'
-    });
+    await Sentry.startSpan(
+      {
+        op: 'test',
+        name: 'Performance Test Operation'
+      },
+      async (transaction) => {
+        try {
+          // Simulate some work with child spans
+          await Sentry.startSpan(
+            {
+              op: 'db_query',
+              name: 'Simulated database query'
+            },
+            async () => {
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+          );
 
-    try {
-      // Simulate some work with spans
-      const span1 = transaction.startChild({
-        op: 'db_query',
-        description: 'Simulated database query'
-      });
-      
-      // Simulate async work
-      await new Promise(resolve => setTimeout(resolve, 100));
-      span1.finish();
+          await Sentry.startSpan(
+            {
+              op: 'api_call', 
+              name: 'Simulated external API call'
+            },
+            async () => {
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+          );
 
-      const span2 = transaction.startChild({
-        op: 'api_call',
-        description: 'Simulated external API call'
-      });
-      
-      // Simulate more async work
-      await new Promise(resolve => setTimeout(resolve, 50));
-      span2.finish();
+          // Set transaction data
+          Sentry.setTag('test_type', 'performance');
+          Sentry.setContext('test_data', { duration: '150ms' });
+          
+          res.json({
+            message: 'Performance test completed',
+            timestamp: new Date().toISOString(),
+            spans_created: 2,
+            total_duration: '150ms'
+          });
 
-      // Set transaction data
-      transaction.setTag('test_type', 'performance');
-      transaction.setData('test_duration', '150ms');
-      
-      res.json({
-        message: 'Performance test completed',
-        transaction_id: transaction.traceId,
-        timestamp: new Date().toISOString(),
-        spans_created: 2,
-        total_duration: '150ms'
-      });
-
-    } catch (error) {
-      transaction.setStatus('internal_error');
-      Sentry.captureException(error);
-      res.status(500).json({ error: 'Performance test failed' });
-    } finally {
-      transaction.finish();
-    }
+        } catch (error) {
+          Sentry.captureException(error);
+          res.status(500).json({ error: 'Performance test failed' });
+        }
+      }
+    );
   });
 
   // Authentication endpoints
