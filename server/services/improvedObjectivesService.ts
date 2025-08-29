@@ -430,7 +430,7 @@ IMPORTANT:
         structures: priorityStructures 
       });
       
-      // Ensure we have exactly 4 priorities and Systems/Processes is included
+      // Ensure we have exactly 5 priorities and Systems/Processes is included
       const hasSystemsPriority = priorityStructures.some((p: any) => 
         p.keyPriority === 'Systems/Processes' || p.keyPriority === 'Systems and Process Documentation'
       );
@@ -456,8 +456,8 @@ IMPORTANT:
       // Convert new priority-based structure to enhanced objectives for backward compatibility
       const objectives: EnhancedObjective[] = [];
       
-      // Take only the first 4 priorities
-      const prioritiesToProcess = priorityStructures.slice(0, 4);
+      // Take only the first 5 priorities
+      const prioritiesToProcess = priorityStructures.slice(0, 5);
       
       for (const priority of prioritiesToProcess) {
         const { keyPriority, coreResponsibilities, successMetrics } = priority;
