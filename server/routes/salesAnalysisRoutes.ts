@@ -115,4 +115,37 @@ router.get('/meetings-with-analysis', requireAuth, async (req, res) => {
   }
 });
 
+// Clear/delete sales analysis for a specific meeting
+router.delete('/meetings/:id/clear', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.id);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ message: 'Invalid meeting ID' });
+    }
+
+    // Clear the sales analysis for this meeting
+    const result = await salesAnalysisService.clearAnalysisForMeeting(meetingId);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'Sales analysis cleared successfully' 
+      });
+    } else {
+      res.status(404).json({ 
+        success: false, 
+        message: 'No analysis found to clear' 
+      });
+    }
+  } catch (error) {
+    console.error('❌ [API] Error clearing sales analysis:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to clear sales analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;

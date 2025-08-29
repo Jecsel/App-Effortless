@@ -640,6 +640,32 @@ FORMATTING REQUIREMENTS:
     }
   }
 
+  async clearAnalysisForMeeting(meetingId: number): Promise<{ success: boolean; message: string }> {
+    try {
+      // Delete the sales analysis for this meeting
+      const result = await db
+        .delete(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId));
+
+      if (result.changes && result.changes > 0) {
+        console.log(`✅ Cleared analysis for meeting ${meetingId}`);
+        return { 
+          success: true, 
+          message: 'Analysis cleared successfully' 
+        };
+      } else {
+        console.log(`ℹ️ No analysis found to clear for meeting ${meetingId}`);
+        return { 
+          success: false, 
+          message: 'No analysis found to clear' 
+        };
+      }
+    } catch (error) {
+      console.error(`❌ Failed to clear analysis for meeting ${meetingId}:`, error);
+      throw error;
+    }
+  }
+
   async analyzeAllTradieVAMeetings(): Promise<{ analyzed: number; failed: number }> {
     try {
       // Get all TradieVA meetings without analysis
