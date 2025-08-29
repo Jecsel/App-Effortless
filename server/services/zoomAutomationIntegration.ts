@@ -5,21 +5,29 @@ import { db } from '../db';
 import { meetings, transcripts } from '../../shared/schema';
 import { eq } from 'drizzle-orm';
 
-// Pattern matching for TradieVA Strategy Sessions
-const TRADIEVA_PATTERNS = [
+// Pattern matching for Strategy Sessions (TradieVA, BuildersVA, ContractorVA)
+const STRATEGY_SESSION_PATTERNS = [
+  // TradieVA patterns
   /tradieva.*strategy.*session/i,
   /strategy.*session.*tradieva/i,
   /tradieva.*strategic/i,
   /tradieva.*consultation/i,
-  /tradieva.*onboarding/i
+  /tradieva.*onboarding/i,
+  // BuildersVA/ContractorVA patterns
+  /buildersva.*strategy.*session/i,
+  /strategy.*session.*buildersva/i,
+  /contractorva.*strategy.*session/i,
+  /strategy.*session.*contractorva/i,
+  /buildersva.*\/?.*contractorva.*strategy.*session/i,
+  /contractorva.*\/?.*buildersva.*strategy.*session/i
 ];
 
 export class ZoomAutomationIntegration {
   /**
-   * Check if a meeting title indicates a TradieVA Strategy Session
+   * Check if a meeting title indicates a Strategy Session (TradieVA, BuildersVA, or ContractorVA)
    */
-  static isTradiVASession(meetingTitle: string): boolean {
-    return TRADIEVA_PATTERNS.some(pattern => pattern.test(meetingTitle));
+  static isStrategySession(meetingTitle: string): boolean {
+    return STRATEGY_SESSION_PATTERNS.some(pattern => pattern.test(meetingTitle));
   }
 
   /**
@@ -33,11 +41,11 @@ export class ZoomAutomationIntegration {
     zoomMeetingUuid: string
   ): Promise<void> {
     try {
-      // Check if this is a TradieVA session
-      if (!this.isTradiVASession(meetingTitle)) {
+      // Check if this is a Strategy Session
+      if (!this.isStrategySession(meetingTitle)) {
         automationDebugLogger.logWorkflowStep(
           'ZoomAutomationIntegration',
-          'skipped_non_tradieva',
+          'skipped_non_strategy_session',
           {
             meetingId,
             meetingTitle
@@ -49,7 +57,7 @@ export class ZoomAutomationIntegration {
 
       automationDebugLogger.logWorkflowStep(
         'ZoomAutomationIntegration',
-        'tradieva_session_detected',
+        'strategy_session_detected',
         {
           meetingId,
           meetingTitle,
@@ -78,7 +86,7 @@ export class ZoomAutomationIntegration {
         }
       );
 
-      console.log(`🤖 Automation triggered for TradieVA session: ${meetingTitle} (Meeting ID: ${meetingId})`);
+      console.log(`🤖 Automation triggered for Strategy Session: ${meetingTitle} (Meeting ID: ${meetingId})`);
       
     } catch (error) {
       automationDebugLogger.logError(
@@ -115,15 +123,15 @@ export class ZoomAutomationIntegration {
       }
 
       // Extract participant emails from meeting data
-      const participantEmails = meeting.participantEmails || [];
+      const participantEmails = meeting.participants?.map(p => p.email).filter(Boolean) as string[] || [];
       
       // Process for automation
       await this.processTranscriptForAutomation(
         meetingId,
         transcriptContent,
-        meeting.topic,
+        meeting.title,
         participantEmails,
-        meeting.zoomMeetingUuid || ''
+        meeting.zoomMeetingId || ''
       );
       
     } catch (error) {
@@ -132,11 +140,11 @@ export class ZoomAutomationIntegration {
   }
 
   /**
-   * Batch process existing transcripts for TradieVA sessions
+   * Batch process existing transcripts for Strategy Sessions
    */
   static async processExistingTranscripts(): Promise<void> {
     try {
-      console.log('🔍 Scanning existing transcripts for TradieVA sessions...');
+      console.log('🔍 Scanning existing transcripts for Strategy Sessions...');
       
       // Get all meetings with transcripts
       const meetingsWithTranscripts = await db
@@ -148,18 +156,26 @@ export class ZoomAutomationIntegration {
         .innerJoin(transcripts, eq(meetings.id, transcripts.meetingId))
         .limit(100); // Process in batches
 
-      let tradieVACount = 0;
+      let strategySessionCount = 0;
       
       for (const { meeting, transcript } of meetingsWithTranscripts) {
-        if (this.isTradiVASession(meeting.topic)) {
-          tradieVACount++;
+        if (this.isStrategySession(meeting.title)) {
+          strategySessionCount++;
+          
+          // Convert transcript content to string if it's an array
+          const transcriptText = Array.isArray(transcript.content) 
+            ? transcript.content.map(t => `${t.speaker}: ${t.text}`).join('\n')
+            : transcript.content;
+          
+          // Extract participant emails from meeting data
+          const participantEmails = meeting.participants?.map(p => p.email).filter(Boolean) as string[] || [];
           
           await this.processTranscriptForAutomation(
             meeting.id,
-            transcript.content,
-            meeting.topic,
-            meeting.participantEmails || [],
-            meeting.zoomMeetingUuid || ''
+            transcriptText,
+            meeting.title,
+            participantEmails,
+            meeting.zoomMeetingId || ''
           );
           
           // Add delay to avoid overwhelming the queue
@@ -167,7 +183,7 @@ export class ZoomAutomationIntegration {
         }
       }
       
-      console.log(`✅ Processed ${tradieVACount} TradieVA sessions for automation`);
+      console.log(`✅ Processed ${strategySessionCount} Strategy Sessions for automation`);
       
     } catch (error) {
       console.error('Error processing existing transcripts:', error);
