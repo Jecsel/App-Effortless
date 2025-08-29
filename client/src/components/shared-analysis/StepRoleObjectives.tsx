@@ -519,6 +519,26 @@ export function StepRoleObjectives({
   // Handle edit mode toggle
   const handleStartEdit = () => {
     if (selectedObjective) {
+      console.log('🔧 Starting edit mode for objective:', selectedObjective.id);
+      
+      // Initialize editing arrays for responsibilities and metrics FIRST
+      // Check both nested and direct structure for compatibility
+      const responsibilities = selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || 
+                              selectedObjective.fullObjective?.coreResponsibilities || [];
+      const metrics = selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
+                     selectedObjective.fullObjective?.successMetrics || [];
+      
+      console.log('📋 Initializing editing with:', { 
+        responsibilities: responsibilities.length, 
+        metrics: metrics.length 
+      });
+      
+      // Ensure there's always at least one empty field for better UX
+      setEditingResponsibilities(responsibilities.length > 0 ? [...responsibilities] : ['']);
+      setEditingMetrics(metrics.length > 0 ? [...metrics] : ['']);
+      setEditingText(selectedObjective.text);
+      
+      // Set editing state AFTER initializing data
       setObjectives(prev => 
         prev.map(obj => 
           obj.id === selectedObjectiveId 
@@ -526,18 +546,8 @@ export function StepRoleObjectives({
             : obj
         )
       );
-      setEditingText(selectedObjective.text);
       
-      // Initialize editing arrays for responsibilities and metrics
-      // Check both nested and direct structure for compatibility
-      const responsibilities = selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || 
-                              selectedObjective.fullObjective?.coreResponsibilities || [];
-      const metrics = selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
-                     selectedObjective.fullObjective?.successMetrics || [];
-      
-      // Ensure there's always at least one empty field for better UX
-      setEditingResponsibilities(responsibilities.length > 0 ? [...responsibilities] : ['']);
-      setEditingMetrics(metrics.length > 0 ? [...metrics] : ['']);
+      console.log('✅ Edit mode activated');
     }
   };
 
@@ -1031,8 +1041,18 @@ export function StepRoleObjectives({
                       <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                         <span className="text-blue-600">📋</span>
                         Core Responsibilities
+                        {selectedObjective.isEditing && (
+                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
+                        )}
                       </label>
-                      {selectedObjective.isEditing ? (
+                      {(() => {
+                        console.log('🔄 Core Responsibilities render check:', {
+                          isEditing: selectedObjective.isEditing,
+                          editingResponsibilities: editingResponsibilities.length,
+                          objectiveId: selectedObjective.id
+                        });
+                        return selectedObjective.isEditing;
+                      })() ? (
                         <div className="space-y-2">
                           {editingResponsibilities.map((responsibility, i) => (
                             <div key={i} className="flex items-center gap-2">
@@ -1089,8 +1109,18 @@ export function StepRoleObjectives({
                       <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                         <span className="text-green-600">📊</span>
                         Success Metrics
+                        {selectedObjective.isEditing && (
+                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
+                        )}
                       </label>
-                      {selectedObjective.isEditing ? (
+                      {(() => {
+                        console.log('🔄 Success Metrics render check:', {
+                          isEditing: selectedObjective.isEditing,
+                          editingMetrics: editingMetrics.length,
+                          objectiveId: selectedObjective.id
+                        });
+                        return selectedObjective.isEditing;
+                      })() ? (
                         <div className="space-y-2">
                           {editingMetrics.map((metric, i) => (
                             <div key={i} className="flex items-center gap-2">
