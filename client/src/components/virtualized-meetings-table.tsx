@@ -251,6 +251,12 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     currentVersion: AnalysisVersion | null;
     currentCompletion: number;
   } | null>(null);
+  
+  // Interactive analysis modal state
+  const [showInteractiveModal, setShowInteractiveModal] = useState(false);
+  const [selectedMeetingForInteractive, setSelectedMeetingForInteractive] = useState<Meeting | null>(null);
+  const [hasExistingAnalysis, setHasExistingAnalysis] = useState(false);
+  const [checkingAnalysis, setCheckingAnalysis] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -321,6 +327,30 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setSelectedMeetingForDetails(meeting);
     setShowDetailsModal(true);
   }, []);
+
+  // Helper function to check if meeting has existing analysis data
+  const checkExistingAnalysis = async (meeting: Meeting): Promise<boolean> => {
+    try {
+      // Check for both sales analysis and shared analysis data
+      const [salesResponse, shareResponse] = await Promise.allSettled([
+        apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`),
+        apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+          method: 'POST',
+          data: { mode: 'typeform', expiresInDays: 30 }
+        })
+      ]);
+
+      const hasSalesAnalysis = salesResponse.status === 'fulfilled';
+      const hasShareData = shareResponse.status === 'fulfilled' && 
+                          shareResponse.value?.analysisData && 
+                          Object.keys(shareResponse.value.analysisData).length > 0;
+
+      return hasSalesAnalysis || hasShareData;
+    } catch (error) {
+      console.error('Error checking existing analysis:', error);
+      return false;
+    }
+  };
 
   // Function to create and open the interactive analysis
   const createInteractiveAnalysis = async (meeting: Meeting, versionId?: number) => {
@@ -471,24 +501,107 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
     try {
-      // For now, skip checking for existing versions and just create/open the interactive analysis
-      // The version checking can be added later when the proper API endpoints are available
+      setSelectedMeetingForInteractive(meeting);
+      setCheckingAnalysis(true);
+      setShowInteractiveModal(true);
       
-      toast({
-        title: "Creating Interactive Analysis",
-        description: "Preparing your typeform-style analysis...",
-      });
-      await createInteractiveAnalysis(meeting);
+      // Check if meeting has existing analysis data
+      const hasAnalysis = await checkExistingAnalysis(meeting);
+      setHasExistingAnalysis(hasAnalysis);
+      setCheckingAnalysis(false);
       
     } catch (error) {
-      console.error('Failed to handle interactive analysis:', error);
+      console.error('Failed to check analysis status:', error);
+      setCheckingAnalysis(false);
       toast({
-        title: "Failed to Open Interactive Analysis",
+        title: "Failed to Load Analysis Options",
         description: error instanceof Error ? error.message : "Please try again",
         variant: "destructive"
       });
+      setShowInteractiveModal(false);
     }
   }, [toast]);
+
+  // Action handlers for interactive modal
+  const handleAnalyzeAction = async () => {
+    if (!selectedMeetingForInteractive) return;
+    
+    setShowInteractiveModal(false);
+    toast({
+      title: "Creating Interactive Analysis",
+      description: "Preparing your typeform-style analysis...",
+    });
+    
+    try {
+      await createInteractiveAnalysis(selectedMeetingForInteractive);
+    } catch (error) {
+      console.error('Failed to create analysis:', error);
+      toast({
+        title: "Failed to Create Analysis",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setSelectedMeetingForInteractive(null);
+    }
+  };
+
+  const handleReAnalyzeAction = async () => {
+    if (!selectedMeetingForInteractive) return;
+    
+    setShowInteractiveModal(false);
+    toast({
+      title: "Re-analyzing Meeting",
+      description: "Updating your analysis with fresh AI insights...",
+    });
+    
+    try {
+      await createInteractiveAnalysis(selectedMeetingForInteractive);
+    } catch (error) {
+      console.error('Failed to re-analyze:', error);
+      toast({
+        title: "Failed to Re-analyze",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setSelectedMeetingForInteractive(null);
+    }
+  };
+
+  const handleClearAction = async () => {
+    if (!selectedMeetingForInteractive) return;
+    
+    setShowInteractiveModal(false);
+    toast({
+      title: "Clearing Analysis Data",
+      description: "Removing existing analysis and starting fresh...",
+    });
+    
+    try {
+      // Clear existing analysis data
+      await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
+        method: 'DELETE'
+      });
+      
+      // Create fresh analysis
+      await createInteractiveAnalysis(selectedMeetingForInteractive);
+      
+      toast({
+        title: "Analysis Cleared",
+        description: "Fresh analysis created successfully",
+      });
+    } catch (error) {
+      console.error('Failed to clear analysis:', error);
+      toast({
+        title: "Failed to Clear Analysis",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setSelectedMeetingForInteractive(null);
+    }
+  };
 
   const handleSendSms = useMemo(() => (meeting: Meeting) => {
     console.log('🔍 [SMS Debug] SMS button clicked:', {
@@ -1075,6 +1188,102 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                   Send Email
                 </>
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Interactive Analysis Options Modal */}
+      <Dialog open={showInteractiveModal} onOpenChange={setShowInteractiveModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className="w-5 h-5 text-purple-600" />
+              Interactive Analysis Options
+            </DialogTitle>
+            <DialogDescription>
+              {selectedMeetingForInteractive && (
+                <>
+                  <div className="text-sm font-medium mt-2">
+                    {selectedMeetingForInteractive.title}
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {new Date(selectedMeetingForInteractive.startTime).toLocaleDateString()}
+                  </div>
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {checkingAnalysis ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+              <span className="ml-3 text-sm text-gray-600">Checking existing analysis...</span>
+            </div>
+          ) : (
+            <div className="grid gap-3 py-4">
+              {!hasExistingAnalysis ? (
+                <Button
+                  onClick={() => handleAnalyzeAction()}
+                  className="bg-green-600 hover:bg-green-700 text-white justify-start h-auto p-4"
+                  data-testid="button-analyze"
+                >
+                  <div className="flex flex-col items-start">
+                    <div className="flex items-center gap-2 font-medium">
+                      <Brain className="w-4 h-4" />
+                      Analyze
+                    </div>
+                    <div className="text-xs opacity-90 mt-1">
+                      Create new analysis with AI-powered insights
+                    </div>
+                  </div>
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    onClick={() => handleReAnalyzeAction()}
+                    className="bg-blue-600 hover:bg-blue-700 text-white justify-start h-auto p-4"
+                    data-testid="button-reanalyze"
+                  >
+                    <div className="flex flex-col items-start">
+                      <div className="flex items-center gap-2 font-medium">
+                        <Brain className="w-4 h-4" />
+                        Re-analyze
+                      </div>
+                      <div className="text-xs opacity-90 mt-1">
+                        Update existing analysis with fresh AI insights
+                      </div>
+                    </div>
+                  </Button>
+                  <Button
+                    onClick={() => handleClearAction()}
+                    variant="outline"
+                    className="border-red-200 text-red-700 hover:bg-red-50 justify-start h-auto p-4"
+                    data-testid="button-clear"
+                  >
+                    <div className="flex flex-col items-start">
+                      <div className="flex items-center gap-2 font-medium">
+                        <Badge className="w-4 h-4" />
+                        Clear
+                      </div>
+                      <div className="text-xs opacity-90 mt-1">
+                        Remove existing analysis data and start fresh
+                      </div>
+                    </div>
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowInteractiveModal(false)}
+              disabled={checkingAnalysis}
+            >
+              Cancel
             </Button>
           </DialogFooter>
         </DialogContent>
