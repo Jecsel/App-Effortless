@@ -51,6 +51,13 @@ export function StepOperationalInsights({
   const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
+  
+  // Enhanced modal state for intelligent re-analysis
+  const [isReanalysisModalOpen, setIsReanalysisModalOpen] = useState(false);
+  const [reanalysisStage, setReanalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [reanalysisProgress, setReanalysisProgress] = useState(0);
+  const [fieldsSnapshot, setFieldsSnapshot] = useState<any>(null);
+  const [hasFieldsChanged, setHasFieldsChanged] = useState(false);
   // Fetch sales analysis data if meetingId is available
   const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery<any>({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
@@ -184,6 +191,158 @@ export function StepOperationalInsights({
       console.log('🔍 Skipping autosave - still loading data');
     }
   }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
+
+  // Take snapshot of fields when component loads for change detection
+  useEffect(() => {
+    if (!fieldsSnapshot && shareToken) {
+      // Create initial snapshot of all relevant fields from previous steps
+      const createFieldsSnapshot = async () => {
+        try {
+          const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
+          const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
+          
+          const snapshot = {
+            step1: {
+              fullName: step1Data.stepData?.fullName || '',
+              email: step1Data.stepData?.email || '',
+              passions: step1Data.stepData?.passions || '',
+              personality: step1Data.stepData?.personality || '',
+              techComfortLevel: step1Data.stepData?.techComfortLevel || '',
+              freeTimeActivities: step1Data.stepData?.freeTimeActivities || ''
+            },
+            step2: {
+              businessDescription: step2Data.stepData?.businessDescription || '',
+              industryType: step2Data.stepData?.industryType || '',
+              businessRunningLength: step2Data.stepData?.businessRunningLength || '',
+              businessWebsite: step2Data.stepData?.businessWebsite || '',
+              clientTypes: step2Data.stepData?.clientTypes || []
+            },
+            timestamp: new Date().toISOString()
+          };
+          
+          setFieldsSnapshot(snapshot);
+          console.log('📊 [APP.EVA] Fields snapshot created for change detection:', snapshot);
+        } catch (error) {
+          console.error('Failed to create fields snapshot:', error);
+        }
+      };
+      
+      createFieldsSnapshot();
+    }
+  }, [shareToken, fieldsSnapshot]);
+  
+  // Intelligent change detection for re-analysis
+  const checkForFieldChanges = async () => {
+    if (!fieldsSnapshot || !shareToken) return false;
+    
+    try {
+      const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
+      const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
+      
+      const currentFields = {
+        step1: {
+          fullName: step1Data.stepData?.fullName || '',
+          email: step1Data.stepData?.email || '',
+          passions: step1Data.stepData?.passions || '',
+          personality: step1Data.stepData?.personality || '',
+          techComfortLevel: step1Data.stepData?.techComfortLevel || '',
+          freeTimeActivities: step1Data.stepData?.freeTimeActivities || ''
+        },
+        step2: {
+          businessDescription: step2Data.stepData?.businessDescription || '',
+          industryType: step2Data.stepData?.industryType || '',
+          businessRunningLength: step2Data.stepData?.businessRunningLength || '',
+          businessWebsite: step2Data.stepData?.businessWebsite || '',
+          clientTypes: step2Data.stepData?.clientTypes || []
+        }
+      };
+      
+      // Check for meaningful changes (not just whitespace or case differences)
+      const hasChanges = 
+        JSON.stringify(currentFields.step1).toLowerCase().trim() !== JSON.stringify(fieldsSnapshot.step1).toLowerCase().trim() ||
+        JSON.stringify(currentFields.step2).toLowerCase().trim() !== JSON.stringify(fieldsSnapshot.step2).toLowerCase().trim();
+      
+      console.log('📊 [APP.EVA] Field change detection:', {
+        hasChanges,
+        currentFields: JSON.stringify(currentFields, null, 2),
+        snapshot: JSON.stringify(fieldsSnapshot, null, 2)
+      });
+      
+      return hasChanges;
+    } catch (error) {
+      console.error('Error checking field changes:', error);
+      return false;
+    }
+  };
+  
+  // Enhanced re-analysis modal with 2.5 second duration
+  const triggerReanalysisModal = async () => {
+    setIsReanalysisModalOpen(true);
+    setReanalysisStage('initializing');
+    setReanalysisProgress(0);
+    
+    console.log('📊 [APP.EVA] Re-analysis modal triggered - checking for field changes');
+    
+    // Check for field changes in the background
+    const hasChanges = await checkForFieldChanges();
+    setHasFieldsChanged(hasChanges);
+    
+    // Simulate progress over exactly 2.5 seconds
+    const totalDuration = 2500; // 2.5 seconds
+    const updateInterval = 50; // Update every 50ms
+    const totalUpdates = totalDuration / updateInterval;
+    let currentUpdate = 0;
+    
+    const progressInterval = setInterval(() => {
+      currentUpdate++;
+      const progress = (currentUpdate / totalUpdates) * 100;
+      setReanalysisProgress(Math.min(progress, 100));
+      
+      // Update stage based on progress
+      if (progress > 75) {
+        setReanalysisStage('finalizing');
+      } else if (progress > 50) {
+        setReanalysisStage('extracting');
+      } else if (progress > 25) {
+        setReanalysisStage('analyzing');
+      }
+      
+      // Complete after 2.5 seconds
+      if (currentUpdate >= totalUpdates) {
+        clearInterval(progressInterval);
+        setReanalysisStage('complete');
+        setReanalysisProgress(100);
+        
+        // Close modal and trigger re-analysis if needed
+        setTimeout(() => {
+          setIsReanalysisModalOpen(false);
+          
+          if (hasChanges && onAiAnalyze) {
+            console.log('📊 [APP.EVA] Field changes detected - triggering AI re-analysis');
+            // Update fields snapshot after re-analysis
+            setTimeout(async () => {
+              const newSnapshot = await checkForFieldChanges();
+              if (fieldsSnapshot) {
+                setFieldsSnapshot({
+                  ...fieldsSnapshot,
+                  timestamp: new Date().toISOString()
+                });
+              }
+            }, 1000);
+            
+            // Trigger actual AI analysis
+            onAiAnalyze();
+          } else {
+            console.log('📊 [APP.EVA] No significant field changes detected - using cached analysis');
+          }
+          
+          // Reset modal state
+          setReanalysisProgress(0);
+          setReanalysisStage('initializing');
+        }, 500);
+      }
+    }, updateInterval);
+  };
 
   // Load saved user challenges from database when component mounts
   useEffect(() => {
@@ -719,6 +878,17 @@ export function StepOperationalInsights({
         error={analysisError}
       />
       
+      {/* Enhanced Re-analysis Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isReanalysisModalOpen}
+        onClose={() => {
+          setIsReanalysisModalOpen(false);
+        }}
+        analysisProgress={reanalysisProgress}
+        analysisStage={reanalysisStage}
+        error={null}
+      />
+      
       <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div className="text-center space-y-2 flex-1">
@@ -726,6 +896,12 @@ export function StepOperationalInsights({
           <p className="text-gray-600">
             Help us understand your current operations, challenges, and goals.
           </p>
+          {hasFieldsChanged && (
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-medium">
+              <Sparkles className="w-4 h-4" />
+              Updated information detected - analysis will be refreshed
+            </div>
+          )}
         </div>
         {onAiAnalyze && (
           <Button
@@ -1222,7 +1398,14 @@ export function StepOperationalInsights({
         </Button>
         
         <Button 
-          onClick={onSubmit}
+          onClick={() => {
+            // Trigger re-analysis modal before proceeding
+            triggerReanalysisModal();
+            // onSubmit will be called from within triggerReanalysisModal after the modal completes
+            setTimeout(() => {
+              onSubmit();
+            }, 3000); // Wait for modal to complete (2.5s) plus small buffer
+          }}
           disabled={!isFormValid}
           className="px-8"
         >
