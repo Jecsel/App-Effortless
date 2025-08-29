@@ -7,6 +7,7 @@ const router = Router();
 // Get sales analysis for a specific meeting
 router.get('/meetings/:id/sales-analysis', requireAuth, async (req, res) => {
   try {
+
     const meetingId = parseInt(req.params.id);
     
     if (isNaN(meetingId)) {
@@ -15,15 +16,13 @@ router.get('/meetings/:id/sales-analysis', requireAuth, async (req, res) => {
 
     const analysis = await salesAnalysisService.getAnalysisForMeeting(meetingId);
     
+
+    
     if (!analysis) {
-      // This is a normal case - not all meetings have analysis yet
-      // Return 404 but don't log it as an error to reduce noise in Sentry
-      return res.status(404).json({ 
-        message: 'Sales analysis not found',
-        code: 'ANALYSIS_NOT_FOUND',
-        meetingId 
-      });
+
+      return res.status(404).json({ message: 'Sales analysis not found' });
     }
+
 
     res.json(analysis);
   } catch (error) {

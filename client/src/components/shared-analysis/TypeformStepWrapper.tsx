@@ -223,6 +223,9 @@ export function TypeformStepWrapper({
                       </>
                     )}
                   </Button>
+                  <span className="text-xs text-gray-500">
+                    press <kbd className="px-1.5 py-0.5 bg-gray-100 rounded text-xs">Enter ↵</kbd>
+                  </span>
                 </div>
               </div>
             </div>

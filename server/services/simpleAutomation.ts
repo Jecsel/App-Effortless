@@ -6,21 +6,13 @@ import { analysisShareLinks, sharedAnalysisWorkflowSubmissions, meetings } from 
 import { eq } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
-// Pattern matching for Strategy Sessions (TradieVA, BuildersVA, ContractorVA)
-const STRATEGY_SESSION_PATTERNS = [
-  // TradieVA patterns
+// Pattern matching for TradieVA Strategy Sessions
+const TRADIEVA_PATTERNS = [
   /tradieva.*strategy.*session/i,
   /strategy.*session.*tradieva/i,
   /tradieva.*strategic/i,
   /tradieva.*consultation/i,
-  /tradieva.*onboarding/i,
-  // BuildersVA/ContractorVA patterns
-  /buildersva.*strategy.*session/i,
-  /strategy.*session.*buildersva/i,
-  /contractorva.*strategy.*session/i,
-  /strategy.*session.*contractorva/i,
-  /buildersva.*\/?.*contractorva.*strategy.*session/i,
-  /contractorva.*\/?.*buildersva.*strategy.*session/i
+  /tradieva.*onboarding/i
 ];
 
 interface AutomationJob {
@@ -52,10 +44,10 @@ export class SimpleAutomationService {
   }
 
   /**
-   * Check if a meeting title indicates a Strategy Session (TradieVA, BuildersVA, or ContractorVA)
+   * Check if a meeting title indicates a TradieVA Strategy Session
    */
-  isStrategySession(meetingTitle: string): boolean {
-    return STRATEGY_SESSION_PATTERNS.some(pattern => pattern.test(meetingTitle));
+  isTradiVASession(meetingTitle: string): boolean {
+    return TRADIEVA_PATTERNS.some(pattern => pattern.test(meetingTitle));
   }
 
   /**
@@ -67,18 +59,18 @@ export class SimpleAutomationService {
     meetingTitle: string
   ): Promise<void> {
     try {
-      // Check if this is a Strategy Session
-      if (!this.isStrategySession(meetingTitle)) {
+      // Check if this is a TradieVA session
+      if (!this.isTradiVASession(meetingTitle)) {
         automationDebugLogger.logWorkflowStep(
           'SimpleAutomation',
-          'skipped_non_strategy_session',
+          'skipped_non_tradieva',
           { meetingId, meetingTitle },
           'debug'
         );
         return;
       }
 
-      console.log(`🎯 Strategy session detected: ${meetingTitle}`);
+      console.log(`🎯 TradieVA session detected: ${meetingTitle}`);
       
       // Check if analysis already exists
       const [existingAnalysis] = await db
@@ -134,7 +126,7 @@ export class SimpleAutomationService {
         meetingId,
         meetingTranscript: transcriptContent,
         participantEmails,
-        meetingDuration: 60, // Default 60 minutes for strategy sessions
+        meetingDuration: 60, // Default 60 minutes for TradieVA sessions
         confidenceThreshold: 0.7
       };
 
@@ -192,18 +184,8 @@ export class SimpleAutomationService {
           website: businessOverview.website || '',
           industryType: businessOverview.industryType || '',
           businessDescription: businessOverview.businessDescription || '',
-          primaryClientTypes: (() => {
-            const types = businessOverview.primaryClientTypes;
-            if (Array.isArray(types)) return types;
-            if (typeof types === 'string') return [types];
-            return [];
-          })(),
-          coreCompanyValues: (() => {
-            const values = businessOverview.coreCompanyValues;
-            if (Array.isArray(values)) return values;
-            if (typeof values === 'string') return [values];
-            return [];
-          })()
+          primaryClientTypes: businessOverview.primaryClientTypes || [],
+          coreCompanyValues: businessOverview.coreCompanyValues || []
         })
         .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
 
@@ -277,13 +259,13 @@ export class SimpleAutomationService {
   }
 
   /**
-   * Process existing Strategy Sessions on startup
+   * Process existing TradieVA sessions on startup
    */
   async processExistingTranscripts(): Promise<void> {
     try {
-      console.log('🔍 Scanning for existing Strategy Sessions...');
+      console.log('🔍 Scanning for existing TradieVA sessions...');
       
-      // Get meetings with transcripts that are Strategy Sessions
+      // Get meetings with transcripts that are TradieVA sessions
       const meetingRecords = await db
         .select()
         .from(meetings)
@@ -292,8 +274,8 @@ export class SimpleAutomationService {
       let processedCount = 0;
       
       for (const meeting of meetingRecords) {
-        if (this.isStrategySession(meeting.title)) {
-          console.log(`📋 Found Strategy Session: ${meeting.title}`);
+        if (this.isTradiVASession(meeting.title)) {
+          console.log(`📋 Found TradieVA session: ${meeting.title}`);
           
           // Check if transcript exists
           const transcript = await db.query.transcripts.findFirst({
@@ -319,7 +301,7 @@ export class SimpleAutomationService {
         }
       }
       
-      console.log(`✅ Processed ${processedCount} Strategy Sessions`);
+      console.log(`✅ Processed ${processedCount} TradieVA sessions`);
       
     } catch (error) {
       console.error('Error processing existing transcripts:', error);

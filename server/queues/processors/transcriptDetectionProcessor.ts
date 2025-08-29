@@ -7,26 +7,18 @@ import { addAIAnalysisJob, workflowOrchestrationQueue } from '../automationQueue
 import { db } from '../../db';
 import { analysisShareLinks } from '../../../shared/schema';
 
-// Pattern matching for Strategy Sessions (TradieVA, BuildersVA, ContractorVA)
-const STRATEGY_SESSION_PATTERNS = [
-  // TradieVA patterns
+// Pattern matching for TradieVA Strategy Sessions
+const TRADIEVA_PATTERNS = [
   /tradieva.*strategy.*session/i,
   /strategy.*session.*tradieva/i,
   /tradieva.*strategic/i,
   /tradieva.*consultation/i,
   /tradieva.*onboarding/i,
-  /tradieva.*meeting/i,
-  // BuildersVA/ContractorVA patterns
-  /buildersva.*strategy.*session/i,
-  /strategy.*session.*buildersva/i,
-  /contractorva.*strategy.*session/i,
-  /strategy.*session.*contractorva/i,
-  /buildersva.*\/?.*contractorva.*strategy.*session/i,
-  /contractorva.*\/?.*buildersva.*strategy.*session/i
+  /tradieva.*meeting/i
 ];
 
-const isStrategySession = (meetingTitle: string): boolean => {
-  return STRATEGY_SESSION_PATTERNS.some(pattern => pattern.test(meetingTitle));
+const isTradiVASession = (meetingTitle: string): boolean => {
+  return TRADIEVA_PATTERNS.some(pattern => pattern.test(meetingTitle));
 };
 
 export const createTranscriptDetectionWorker = () => {
@@ -48,13 +40,13 @@ export const createTranscriptDetectionWorker = () => {
           }
         );
 
-        // Check if this is a Strategy Session
-        const isStrategy = isStrategySession(meetingTitle);
+        // Check if this is a TradieVA session
+        const isTradieVA = isTradiVASession(meetingTitle);
         
-        if (!isStrategy) {
+        if (!isTradieVA) {
           automationDebugLogger.logWorkflowStep(
             'TranscriptDetection',
-            'skipped_non_strategy_session',
+            'skipped_non_tradieva',
             {
               meetingId,
               meetingTitle
@@ -64,7 +56,7 @@ export const createTranscriptDetectionWorker = () => {
           return {
             success: true,
             skipped: true,
-            reason: 'Not a Strategy Session'
+            reason: 'Not a TradieVA Strategy Session'
           };
         }
 
@@ -161,7 +153,7 @@ export const createTranscriptDetectionWorker = () => {
             meetingId,
             analysisId: newAnalysis.id,
             processingTime,
-            isStrategySession: isStrategy
+            isTradieVA
           }
         );
 

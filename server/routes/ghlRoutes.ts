@@ -283,8 +283,12 @@ router.get('/meetings/:meetingId/links', requireAuth, async (req, res) => {
 // Auto-match meetings to GHL contacts
 router.post('/auto-match-meetings', requireAuth, async (req, res) => {
   try {
+    console.log('🚀 Starting enhanced auto-match process...');
     const { autoMatcher } = await import('../services/autoMatcher');
+    
     const result = await autoMatcher.matchAllMeetings();
+    
+    console.log('🎯 Auto-matching complete:', result);
     
     const message = result.successfulMatches > 0 
       ? `Auto-matching complete: ${result.successfulMatches} meetings linked to contacts (${result.totalProcessed} processed)`
@@ -316,7 +320,7 @@ router.post('/bulk-match-meetings', requireAuth, async (req, res) => {
       });
     }
 
-    // Process bulk auto-match for specified meetings
+    console.log(`Starting bulk auto-match for ${meetingIds.length} meetings...`);
     const { autoMatcher } = await import('../services/autoMatcher');
     
     const result = await autoMatcher.bulkMatchMeetings(meetingIds);
@@ -821,7 +825,14 @@ router.post('/test-opportunities/:contactId', async (req, res) => {
   try {
     const { contactId } = req.params;
     
+    console.log(`🧪 Testing opportunities endpoints for contact: ${contactId}`);
+    
     const results = await ghlService.testOpportunitiesEndpoints(contactId);
+    
+    console.log(`📊 Test Results Summary:`);
+    results.forEach(result => {
+      console.log(`   ${result.success ? '✅' : '❌'} ${result.method}`);
+    });
     
     res.json({
       contactId,
@@ -847,7 +858,7 @@ router.get('/contact/:contactId/opportunities', async (req, res) => {
   try {
     const { contactId } = req.params;
     
-    // Get opportunities for the specified contact
+    console.log(`🎯 Getting opportunities for contact: ${contactId}`);
     
     const opportunities = await ghlService.getContactOpportunities(contactId);
     

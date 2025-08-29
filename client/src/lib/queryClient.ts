@@ -7,25 +7,17 @@ async function throwIfResNotOk(res: Response) {
     if (res.status === 401) {
       window.dispatchEvent(new CustomEvent('unauthorized', { detail: { status: 401 } }));
     }
-    
     const text = (await res.text()) || res.statusText;
     const error = new Error(`${res.status}: ${text}`);
     
-    // Don't send expected 404s for sales analysis to Sentry to reduce noise
-    const isExpected404 = res.status === 404 && 
-      (res.url.includes('/sales-analysis') && 
-       text.includes('Sales analysis not found'));
-    
-    if (!isExpected404) {
-      // Add Sentry context for API errors
-      Sentry.setTag("apiError", true);
-      Sentry.setContext("api", {
-        url: res.url,
-        status: res.status,
-        statusText: res.statusText
-      });
-      Sentry.captureException(error);
-    }
+    // Add Sentry context for API errors
+    Sentry.setTag("apiError", true);
+    Sentry.setContext("api", {
+      url: res.url,
+      status: res.status,
+      statusText: res.statusText
+    });
+    Sentry.captureException(error);
     
     throw error;
   }

@@ -115,51 +115,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('⚡ Testing Sentry performance monitoring...');
     
     // Start a transaction for performance monitoring
-    await Sentry.startSpan(
-      {
-        op: 'test',
-        name: 'Performance Test Operation'
-      },
-      async (transaction) => {
-        try {
-          // Simulate some work with child spans
-          await Sentry.startSpan(
-            {
-              op: 'db_query',
-              name: 'Simulated database query'
-            },
-            async () => {
-              await new Promise(resolve => setTimeout(resolve, 100));
-            }
-          );
+    const transaction = Sentry.startSpan({
+      op: 'test',
+      name: 'Performance Test Operation'
+    });
 
-          await Sentry.startSpan(
-            {
-              op: 'api_call', 
-              name: 'Simulated external API call'
-            },
-            async () => {
-              await new Promise(resolve => setTimeout(resolve, 50));
-            }
-          );
+    try {
+      // Simulate some work with spans
+      const span1 = transaction.startChild({
+        op: 'db_query',
+        description: 'Simulated database query'
+      });
+      
+      // Simulate async work
+      await new Promise(resolve => setTimeout(resolve, 100));
+      span1.finish();
 
-          // Set transaction data
-          Sentry.setTag('test_type', 'performance');
-          Sentry.setContext('test_data', { duration: '150ms' });
-          
-          res.json({
-            message: 'Performance test completed',
-            timestamp: new Date().toISOString(),
-            spans_created: 2,
-            total_duration: '150ms'
-          });
+      const span2 = transaction.startChild({
+        op: 'api_call',
+        description: 'Simulated external API call'
+      });
+      
+      // Simulate more async work
+      await new Promise(resolve => setTimeout(resolve, 50));
+      span2.finish();
 
-        } catch (error) {
-          Sentry.captureException(error);
-          res.status(500).json({ error: 'Performance test failed' });
-        }
-      }
-    );
+      // Set transaction data
+      transaction.setTag('test_type', 'performance');
+      transaction.setData('test_duration', '150ms');
+      
+      res.json({
+        message: 'Performance test completed',
+        transaction_id: transaction.traceId,
+        timestamp: new Date().toISOString(),
+        spans_created: 2,
+        total_duration: '150ms'
+      });
+
+    } catch (error) {
+      transaction.setStatus('internal_error');
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Performance test failed' });
+    } finally {
+      transaction.finish();
+    }
   });
 
   // Authentication endpoints
@@ -624,63 +623,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Meeting endpoints
-  // General meetings endpoint for authenticated users - optimized for performance
+  // General meetings endpoint for authenticated users
   app.get("/api/meetings", requireAuth, async (req: any, res) => {
     try {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       
-      // Add pagination and limits to prevent large responses
-      const page = parseInt(req.query.page as string) || 1;
-      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100); // Max 100 meetings
-      const offset = (page - 1) * limit;
-      
-      // Get meetings based on user role (managers see all meetings) with pagination
+      // Get meetings based on user role (managers see all meetings)
       const meetingsResults = await storage.getMeetings(userId, user?.role);
       
-      // Apply search filter before enhancement to reduce processing
-      const { search } = req.query;
-      let filteredMeetings = meetingsResults;
-      if (search && typeof search === 'string') {
-        filteredMeetings = meetingsResults.filter(meeting => 
-          meeting.title?.toLowerCase().includes(search.toLowerCase())
-        );
-      }
-      
-      // Apply pagination after filtering
-      const paginatedMeetings = filteredMeetings.slice(offset, offset + limit);
-      
-      // Only enhance the paginated subset - more efficient
+      // Enhance meetings with transcript and analysis status
       const enhancedMeetings = await Promise.all(
-        paginatedMeetings.map(async (meeting) => {
+        meetingsResults.map(async (meeting) => {
           try {
-            // Use more efficient queries - only check existence, don't load full data
             const transcript = await storage.getTranscriptByMeetingId(meeting.id);
             const salesAnalysis = await storage.getSalesAnalysisByMeetingId(meeting.id);
             
-            // Return only essential meeting data to reduce response size
             return {
-              id: meeting.id,
-              title: meeting.title,
-              startTime: meeting.startTime,
-              duration: meeting.duration,
-              userId: meeting.userId,
-              zoomMeetingId: meeting.zoomMeetingId,
-              participants: meeting.participants,
+              ...meeting,
               hasTranscript: !!(transcript && transcript.rawText && transcript.rawText.length > 1000),
-              hasAnalysis: !!salesAnalysis,
-              // Exclude large fields like recording URLs to reduce size
+              hasAnalysis: !!salesAnalysis
             };
           } catch (error) {
             console.error(`Error enhancing meeting ${meeting.id}:`, error);
             return {
-              id: meeting.id,
-              title: meeting.title,
-              startTime: meeting.startTime,
-              duration: meeting.duration,
-              userId: meeting.userId,
-              zoomMeetingId: meeting.zoomMeetingId,
-              participants: meeting.participants,
+              ...meeting,
               hasTranscript: false,
               hasAnalysis: false
             };
@@ -688,15 +655,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      res.json({ 
-        meetings: enhancedMeetings,
-        pagination: {
-          page,
-          limit,
-          total: filteredMeetings.length,
-          hasMore: filteredMeetings.length > offset + limit
-        }
-      });
+      // Apply search filter if provided
+      const { search } = req.query;
+      if (search && typeof search === 'string') {
+        const filteredMeetings = enhancedMeetings.filter(meeting => 
+          meeting.title?.toLowerCase().includes(search.toLowerCase())
+        );
+        return res.json({ meetings: filteredMeetings });
+      }
+      
+      res.json({ meetings: enhancedMeetings });
     } catch (error) {
       console.error('Error fetching meetings:', error);
       res.status(500).json({ 
@@ -2163,11 +2131,5 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/webhooks', webhookRouter);
 
   const httpServer = createServer(app);
-  
-  // Configure server limits to prevent 431 Request Header Fields Too Large errors
-  httpServer.maxHeadersCount = 100; // Increased from default of 1000
-  httpServer.headersTimeout = 60000; // 60 seconds
-  httpServer.requestTimeout = 30000; // 30 seconds
-  
   return httpServer;
 }

@@ -193,15 +193,9 @@ export default function MeetingDetailsTranscriptModal({
 
   // Fetch GHL links for additional meeting context
   const { data: ghlLinks, isLoading: ghlLoading } = useQuery({
-    queryKey: [`/api/batch/meetings/links`, meeting?.id],
-    queryFn: async () => {
-      if (!meeting?.id) return null;
-      const response = await fetch(`/api/batch/meetings/links?meetingIds=${meeting.id}`);
-      if (!response.ok) return null;
-      const data = await response.json();
-      return data?.[meeting.id] || null;
-    },
-    enabled: isOpen && !!meeting?.id
+    queryKey: [`/api/batch/meetings/links`],
+    enabled: isOpen && !!meeting?.id,
+    select: (data: any) => meeting?.id ? data?.[meeting.id] : null
   });
 
   if (!meeting) return null;
