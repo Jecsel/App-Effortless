@@ -89,7 +89,7 @@ ${transcriptText}
 Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
 {
   "coreObjectives": ["Objective 1", "Objective 2"],
-  "keyTasks": ["Task 1", "Task 2"],
+  "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
   "confidence": 0.7
 }
 

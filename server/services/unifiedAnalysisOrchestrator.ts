@@ -447,7 +447,7 @@ export class UnifiedAnalysisOrchestrator {
             .map((obj: any, index: number) => {
               // Extract tasks from priorityStructure if available
               if (obj.priorityStructure && obj.priorityStructure.coreResponsibilities) {
-                const responsibilities = obj.priorityStructure.coreResponsibilities.slice(0, 2);
+                const responsibilities = obj.priorityStructure.coreResponsibilities.slice(0, 5);
                 return responsibilities.map((resp: string, respIndex: number) => ({
                   title: resp,
                   description: `Implement: ${resp}. Part of ${obj.priorityStructure.keyPriority} objectives.`,
@@ -469,7 +469,7 @@ export class UnifiedAnalysisOrchestrator {
               }
             })
             .flat() // Flatten array if we have multiple tasks per objective
-            .slice(0, 10); // Limit to 10 tasks total
+            .slice(0, 25); // Limit to 25 tasks total (5 tasks per objective × 5 objectives)
           
           phase2Results.confidence.keyTasks = roleResult.confidence || 0;
         }
