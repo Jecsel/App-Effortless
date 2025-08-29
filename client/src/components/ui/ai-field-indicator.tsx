@@ -25,6 +25,11 @@ interface AIFieldIndicatorProps {
   analysisTimestamp?: string;
   aiProvider?: string;
   aiModel?: string;
+  hasAnalysis?: boolean; // Optional override for analysis detection
+  shareToken?: string; // For version control functionality
+  fieldPath?: string; // Path to the field for version control
+  currentValue?: string; // Current field value for version control
+  onVersionRestored?: () => void; // Callback when version is restored
 }
 
 export function AIFieldIndicator({ 
@@ -38,12 +43,17 @@ export function AIFieldIndicator({
   analysisPrompt,
   analysisTimestamp,
   aiProvider,
-  aiModel
+  aiModel,
+  hasAnalysis: hasAnalysisOverride,
+  shareToken,
+  fieldPath,
+  currentValue,
+  onVersionRestored
 }: AIFieldIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Determine if AI analysis exists and confidence level
-  const hasAnalysis = confidence > 0 || evidence.length > 0 || !!summary;
+  const hasAnalysis = hasAnalysisOverride !== undefined ? hasAnalysisOverride : (confidence > 0 || evidence.length > 0 || !!summary);
   const isHighConfidence = confidence > 70;
   
   // Determine icon color based on analysis status and confidence

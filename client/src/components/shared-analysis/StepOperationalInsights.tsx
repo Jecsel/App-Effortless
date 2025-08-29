@@ -1135,6 +1135,7 @@ export function StepOperationalInsights({
               confidence={70}
               summary='AI-estimated from role discussion'
               analysisType="operational"
+              fieldName="Time Allocation"
             />
           </div>
           <CardDescription>
