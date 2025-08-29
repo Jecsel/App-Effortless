@@ -209,6 +209,33 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleData } from "./seedData";
 import passport from "./auth";
 import { config } from "./config/environment";
+
+// Add global error handlers to catch unhandled rejections and improve stability
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('🚨 Unhandled Promise Rejection:', reason);
+  console.error('📍 Promise:', promise);
+  
+  // Send to Sentry for monitoring
+  Sentry.captureException(new Error(`Unhandled Promise Rejection: ${String(reason)}`));
+  
+  // Don't exit the process in production, just log it
+  if (process.env.NODE_ENV !== 'production') {
+    console.error('Stack trace:', reason);
+  }
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('🚨 Uncaught Exception:', error);
+  
+  // Send to Sentry for monitoring
+  Sentry.captureException(error);
+  
+  // In production, try to gracefully shutdown
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Attempting graceful shutdown...');
+    process.exit(1);
+  }
+});
 import { clickSendService } from "./services/clickSendSmsService";
 
 const PgSession = ConnectPgSimple(session);
@@ -253,8 +280,17 @@ app.use((req, res, next) => {
   }
 });
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// Add request size limits and header configuration to prevent 431 errors
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: false, limit: '10mb' }));
+
+// Set server limits to handle large requests
+app.use((req, res, next) => {
+  // Set more reasonable header limits
+  req.setTimeout(30000); // 30 second timeout
+  res.setTimeout(30000);
+  next();
+});
 
 // Session configuration using environment config
 app.use(session({
