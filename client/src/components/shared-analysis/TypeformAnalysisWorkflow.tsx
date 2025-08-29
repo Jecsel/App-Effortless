@@ -608,7 +608,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Personal insights - from AI analysis
           loadedResponses.passions = step1Data.passions || '';
           loadedResponses.personality = step1Data.personality || '';
-          loadedResponses.techComfort = step1Data.techComfortLevel || '';
+          
+          // Map tech comfort level enum to form option values
+          const techComfortMapping: Record<string, string> = {
+            'beginner': 'Beginner - Need help with basics',
+            'intermediate': 'Intermediate - Can handle most tasks', 
+            'advanced': 'Advanced - Very comfortable',
+            'expert': 'Expert - Can troubleshoot anything'
+          };
+          loadedResponses.techComfort = techComfortMapping[step1Data.techComfortLevel] || '';
+          
           loadedResponses.currentReading = step1Data.currentReading || '';
           loadedResponses.freeTime = step1Data.freeTime || '';
           
