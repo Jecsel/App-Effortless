@@ -450,7 +450,7 @@ export function StepRoleObjectives({
   const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId) || null;
   const allObjectivesApproved = objectives.length > 0 && objectives.every(obj => obj.isApproved);
   
-  // Debug logging for selected objective
+  // Debug logging for selected objective and editing state
   useEffect(() => {
     console.log('🎯 Selected objective changed:', {
       selectedObjectiveId,
@@ -458,9 +458,24 @@ export function StepRoleObjectives({
         id: selectedObjective.id,
         text: selectedObjective.text.substring(0, 50) + '...',
         isEditing: selectedObjective.isEditing
-      } : null
+      } : null,
+      totalObjectives: objectives.length,
+      editingStates: objectives.map(obj => ({ id: obj.id, isEditing: obj.isEditing }))
     });
-  }, [selectedObjectiveId, selectedObjective]);
+  }, [selectedObjectiveId, selectedObjective, objectives]);
+  
+  // Debug logging for any state changes
+  useEffect(() => {
+    console.log('🔄 Component render debug:', {
+      objectivesCount: objectives.length,
+      selectedObjectiveId,
+      hasSelectedObjective: !!selectedObjective,
+      selectedObjectiveIsEditing: selectedObjective?.isEditing,
+      editingText,
+      editingResponsibilitiesCount: editingResponsibilities.length,
+      editingMetricsCount: editingMetrics.length
+    });
+  }, [objectives, selectedObjectiveId, selectedObjective, editingText, editingResponsibilities, editingMetrics]);
 
   // Manual retry function
   const handleRetry = useCallback(() => {
@@ -962,7 +977,14 @@ export function StepRoleObjectives({
                       <Button 
                         variant="outline" 
                         size="sm"
-                        onClick={handleStartEdit}
+                        onClick={() => {
+                          console.log('🔘 Edit button clicked! Current state:', {
+                            selectedObjectiveId,
+                            selectedObjectiveIsEditing: selectedObjective?.isEditing,
+                            selectedObjectiveExists: !!selectedObjective
+                          });
+                          handleStartEdit();
+                        }}
                       >
                         <Edit3 className="w-4 h-4 mr-1" />
                         Edit
@@ -992,7 +1014,16 @@ export function StepRoleObjectives({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {selectedObjective ? (
+              {(() => {
+                console.log('🖥️ UI Render check:', {
+                  hasSelectedObjective: !!selectedObjective,
+                  selectedObjectiveId: selectedObjectiveId,
+                  objectiveCount: objectives.length,
+                  editingState: selectedObjective?.isEditing,
+                  renderingEditUI: selectedObjective ? 'YES' : 'NO'
+                });
+                return selectedObjective;
+              })() ? (
                 <ScrollArea className="h-[calc(100vh-250px)]">
                   <div className="space-y-6 pr-4">
 
@@ -1002,7 +1033,7 @@ export function StepRoleObjectives({
                         <span className="text-purple-600">🎯</span>
                         Objective Text
                       </label>
-                      {selectedObjective.isEditing ? (
+                      {selectedObjective?.isEditing ? (
                         <Textarea
                           value={editingText}
                           onChange={(e) => setEditingText(e.target.value)}
@@ -1041,7 +1072,7 @@ export function StepRoleObjectives({
                       <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                         <span className="text-blue-600">📋</span>
                         Core Responsibilities
-                        {selectedObjective.isEditing && (
+                        {selectedObjective?.isEditing && (
                           <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
                         )}
                       </label>
@@ -1051,7 +1082,7 @@ export function StepRoleObjectives({
                           editingResponsibilities: editingResponsibilities.length,
                           objectiveId: selectedObjective.id
                         });
-                        return selectedObjective.isEditing;
+                        return selectedObjective?.isEditing;
                       })() ? (
                         <div className="space-y-2">
                           {editingResponsibilities.map((responsibility, i) => (
@@ -1086,11 +1117,11 @@ export function StepRoleObjectives({
                         </div>
                       ) : (
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                          {(selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 || 
-                            selectedObjective.fullObjective?.coreResponsibilities?.length > 0) ? (
+                          {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 || 
+                            selectedObjective?.fullObjective?.coreResponsibilities?.length > 0) ? (
                             <ul className="space-y-3">
-                              {(selectedObjective.fullObjective?.priorityStructure?.coreResponsibilities || 
-                                selectedObjective.fullObjective?.coreResponsibilities || []).map((responsibility: string, i: number) => (
+                              {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities || 
+                                selectedObjective?.fullObjective?.coreResponsibilities || []).map((responsibility: string, i: number) => (
                                 <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
                                   <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
                                   <span className="flex-1 leading-relaxed">{responsibility}</span>
@@ -1109,7 +1140,7 @@ export function StepRoleObjectives({
                       <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                         <span className="text-green-600">📊</span>
                         Success Metrics
-                        {selectedObjective.isEditing && (
+                        {selectedObjective?.isEditing && (
                           <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
                         )}
                       </label>
@@ -1119,7 +1150,7 @@ export function StepRoleObjectives({
                           editingMetrics: editingMetrics.length,
                           objectiveId: selectedObjective.id
                         });
-                        return selectedObjective.isEditing;
+                        return selectedObjective?.isEditing;
                       })() ? (
                         <div className="space-y-2">
                           {editingMetrics.map((metric, i) => (
