@@ -511,8 +511,9 @@ export function StepRoleObjectives({
       const metrics = selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
                      selectedObjective.fullObjective?.successMetrics || [];
       
-      setEditingResponsibilities([...responsibilities]);
-      setEditingMetrics([...metrics]);
+      // Ensure there's always at least one empty field for better UX
+      setEditingResponsibilities(responsibilities.length > 0 ? [...responsibilities] : ['']);
+      setEditingMetrics(metrics.length > 0 ? [...metrics] : ['']);
     }
   };
 
