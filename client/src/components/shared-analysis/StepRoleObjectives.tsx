@@ -186,8 +186,11 @@ export function StepRoleObjectives({
             });
             
             setObjectives(reviewableObjectives);
+            // Auto-select first objective if none is selected
             if (reviewableObjectives.length > 0 && selectedObjectiveId === null) {
+              console.log('🎯 Auto-selecting first objective with ID:', reviewableObjectives[0].id);
               setSelectedObjectiveId(reviewableObjectives[0].id);
+              setEditingText(reviewableObjectives[0].text);
             }
             
             // Check if objectives lack enhanced structure
@@ -434,9 +437,30 @@ export function StepRoleObjectives({
     }
   }, [objectives, onDataChange]);
 
-  // State management functions
-  const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId);
+  // Auto-select first objective when objectives load
+  useEffect(() => {
+    if (objectives.length > 0 && selectedObjectiveId === null) {
+      console.log('🔄 Auto-selecting first objective from useEffect:', objectives[0].id);
+      setSelectedObjectiveId(objectives[0].id);
+      setEditingText(objectives[0].text);
+    }
+  }, [objectives, selectedObjectiveId]);
+
+  // State management functions - safer computation
+  const selectedObjective = objectives.find(obj => obj.id === selectedObjectiveId) || null;
   const allObjectivesApproved = objectives.length > 0 && objectives.every(obj => obj.isApproved);
+  
+  // Debug logging for selected objective
+  useEffect(() => {
+    console.log('🎯 Selected objective changed:', {
+      selectedObjectiveId,
+      selectedObjective: selectedObjective ? {
+        id: selectedObjective.id,
+        text: selectedObjective.text.substring(0, 50) + '...',
+        isEditing: selectedObjective.isEditing
+      } : null
+    });
+  }, [selectedObjectiveId, selectedObjective]);
 
   // Manual retry function
   const handleRetry = useCallback(() => {
