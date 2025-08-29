@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain } from 'lucide-react';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain, Check } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
@@ -642,6 +642,34 @@ export function StepRoleObjectives({
     setEditingMetrics(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Handler for "Yes" action - approve the objective
+  const handleYesAction = () => {
+    if (selectedObjective) {
+      console.log('✅ Yes action clicked for objective:', selectedObjective.id);
+      setObjectives(prev => 
+        prev.map(obj => 
+          obj.id === selectedObjectiveId
+            ? { ...obj, isApproved: true, hasChanges: true }
+            : obj
+        )
+      );
+    }
+  };
+
+  // Handler for "No" action - reject/disapprove the objective
+  const handleNoAction = () => {
+    if (selectedObjective) {
+      console.log('❌ No action clicked for objective:', selectedObjective.id);
+      setObjectives(prev => 
+        prev.map(obj => 
+          obj.id === selectedObjectiveId
+            ? { ...obj, isApproved: false, hasChanges: true }
+            : obj
+        )
+      );
+    }
+  };
+
   // Handle approval toggle
   const handleApprovalToggle = (id: number) => {
     const updatedObjectives = objectives.map(obj => 
@@ -974,21 +1002,43 @@ export function StepRoleObjectives({
                 {selectedObjective && (
                   <div className="flex items-center gap-2">
                     {!selectedObjective.isEditing ? (
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => {
-                          console.log('🔘 Edit button clicked! Current state:', {
-                            selectedObjectiveId,
-                            selectedObjectiveIsEditing: selectedObjective?.isEditing,
-                            selectedObjectiveExists: !!selectedObjective
-                          });
-                          handleStartEdit();
-                        }}
-                      >
-                        <Edit3 className="w-4 h-4 mr-1" />
-                        Edit
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button 
+                          size="sm"
+                          onClick={handleYesAction}
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                          data-testid="button-yes"
+                        >
+                          <Check className="w-4 h-4 mr-1" />
+                          Yes
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={handleNoAction}
+                          className="border-red-200 text-red-700 hover:bg-red-50"
+                          data-testid="button-no"
+                        >
+                          <X className="w-4 h-4 mr-1" />
+                          No
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => {
+                            console.log('🔘 Adjust button clicked! Current state:', {
+                              selectedObjectiveId,
+                              selectedObjectiveIsEditing: selectedObjective?.isEditing,
+                              selectedObjectiveExists: !!selectedObjective
+                            });
+                            handleStartEdit();
+                          }}
+                          data-testid="button-adjust"
+                        >
+                          <Edit3 className="w-4 h-4 mr-1" />
+                          Adjust
+                        </Button>
+                      </div>
                     ) : (
                       <div className="flex gap-2">
                         <Button 
