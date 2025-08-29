@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Plus, X, Loader2, CheckCircle, Heart } from 'lucide-react';
+import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
@@ -58,6 +58,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isSaving, setIsSaving] = useState(false);
   const [useOptimizedMode, setUseOptimizedMode] = useState(true); // Toggle for optimized vs immediate saves
   const [lastSavedResponses, setLastSavedResponses] = useState<Record<string, any>>({});
+  
+  // State for editing Core Responsibilities and Success Metrics
+  const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
   
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
@@ -1372,25 +1375,266 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
-                      <div className="pl-2 space-y-2 text-sm">
+                      <div className="pl-2 space-y-3 text-sm">
+                        {/* Core Responsibilities Section */}
                         {priorityStruct.coreResponsibilities && priorityStruct.coreResponsibilities.length > 0 && (
                           <div>
-                            <p className="font-medium text-gray-700">Core Responsibilities:</p>
-                            <ul className="list-disc pl-5 text-gray-600">
-                              {priorityStruct.coreResponsibilities.map((resp: string, idx: number) => (
-                                <li key={idx}>{resp}</li>
-                              ))}
-                            </ul>
+                            <div className="flex items-center justify-between mb-2">
+                              <p className="font-medium text-gray-700">Core Responsibilities:</p>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const key = `obj-${index}`;
+                                  setEditingStates(prev => ({
+                                    ...prev,
+                                    [key]: {
+                                      ...prev[key],
+                                      editingResponsibilities: !prev[key]?.editingResponsibilities
+                                    }
+                                  }));
+                                }}
+                                className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                                data-testid={`edit-responsibilities-${index}`}
+                              >
+                                {editingStates[`obj-${index}`]?.editingResponsibilities ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  <Pencil className="w-3 h-3" />
+                                )}
+                              </Button>
+                            </div>
+                            
+                            {editingStates[`obj-${index}`]?.editingResponsibilities ? (
+                              <div className="space-y-2">
+                                {priorityStruct.coreResponsibilities.map((resp: string, idx: number) => (
+                                  <div key={idx} className="flex items-center gap-2">
+                                    <Input
+                                      value={resp}
+                                      onChange={(e) => {
+                                        const newObjectives = [...objectives];
+                                        const updatedPriorityStruct = {
+                                          ...priorityStruct,
+                                          coreResponsibilities: priorityStruct.coreResponsibilities.map((r: string, i: number) => 
+                                            i === idx ? e.target.value : r
+                                          )
+                                        };
+                                        if (typeof newObjectives[index] === 'string') {
+                                          newObjectives[index] = { 
+                                            objective: newObjectives[index], 
+                                            priorityStructure: updatedPriorityStruct 
+                                          };
+                                        } else {
+                                          newObjectives[index] = {
+                                            ...objective,
+                                            priorityStructure: updatedPriorityStruct
+                                          };
+                                        }
+                                        handleResponseChange(newObjectives);
+                                      }}
+                                      placeholder="Enter responsibility"
+                                      className="text-sm"
+                                      data-testid={`responsibility-input-${index}-${idx}`}
+                                    />
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        const newObjectives = [...objectives];
+                                        const updatedPriorityStruct = {
+                                          ...priorityStruct,
+                                          coreResponsibilities: priorityStruct.coreResponsibilities.filter((_: string, i: number) => i !== idx)
+                                        };
+                                        if (typeof newObjectives[index] === 'string') {
+                                          newObjectives[index] = { 
+                                            objective: newObjectives[index], 
+                                            priorityStructure: updatedPriorityStruct 
+                                          };
+                                        } else {
+                                          newObjectives[index] = {
+                                            ...objective,
+                                            priorityStructure: updatedPriorityStruct
+                                          };
+                                        }
+                                        handleResponseChange(newObjectives);
+                                      }}
+                                      className="text-red-500 hover:text-red-700 h-6 w-6 p-0"
+                                      data-testid={`remove-responsibility-${index}-${idx}`}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </Button>
+                                  </div>
+                                ))}
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    const newObjectives = [...objectives];
+                                    const updatedPriorityStruct = {
+                                      ...priorityStruct,
+                                      coreResponsibilities: [...(priorityStruct.coreResponsibilities || []), '']
+                                    };
+                                    if (typeof newObjectives[index] === 'string') {
+                                      newObjectives[index] = { 
+                                        objective: newObjectives[index], 
+                                        priorityStructure: updatedPriorityStruct 
+                                      };
+                                    } else {
+                                      newObjectives[index] = {
+                                        ...objective,
+                                        priorityStructure: updatedPriorityStruct
+                                      };
+                                    }
+                                    handleResponseChange(newObjectives);
+                                  }}
+                                  className="w-full text-xs"
+                                  data-testid={`add-responsibility-${index}`}
+                                >
+                                  <Plus className="w-3 h-3 mr-1" />
+                                  Add Responsibility
+                                </Button>
+                              </div>
+                            ) : (
+                              <ul className="list-disc pl-5 text-gray-600">
+                                {priorityStruct.coreResponsibilities.map((resp: string, idx: number) => (
+                                  <li key={idx}>{resp}</li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
                         )}
+                        
+                        {/* Success Metrics Section */}
                         {priorityStruct.successMetrics && priorityStruct.successMetrics.length > 0 && (
                           <div>
-                            <p className="font-medium text-gray-700">Success Metrics:</p>
-                            <ul className="list-disc pl-5 text-gray-600">
-                              {priorityStruct.successMetrics.map((metric: string, idx: number) => (
-                                <li key={idx}>{metric}</li>
-                              ))}
-                            </ul>
+                            <div className="flex items-center justify-between mb-2">
+                              <p className="font-medium text-gray-700">Success Metrics:</p>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const key = `obj-${index}`;
+                                  setEditingStates(prev => ({
+                                    ...prev,
+                                    [key]: {
+                                      ...prev[key],
+                                      editingMetrics: !prev[key]?.editingMetrics
+                                    }
+                                  }));
+                                }}
+                                className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
+                                data-testid={`edit-metrics-${index}`}
+                              >
+                                {editingStates[`obj-${index}`]?.editingMetrics ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  <Pencil className="w-3 h-3" />
+                                )}
+                              </Button>
+                            </div>
+                            
+                            {editingStates[`obj-${index}`]?.editingMetrics ? (
+                              <div className="space-y-2">
+                                {priorityStruct.successMetrics.map((metric: string, idx: number) => (
+                                  <div key={idx} className="flex items-center gap-2">
+                                    <Input
+                                      value={metric}
+                                      onChange={(e) => {
+                                        const newObjectives = [...objectives];
+                                        const updatedPriorityStruct = {
+                                          ...priorityStruct,
+                                          successMetrics: priorityStruct.successMetrics.map((m: string, i: number) => 
+                                            i === idx ? e.target.value : m
+                                          )
+                                        };
+                                        if (typeof newObjectives[index] === 'string') {
+                                          newObjectives[index] = { 
+                                            objective: newObjectives[index], 
+                                            priorityStructure: updatedPriorityStruct 
+                                          };
+                                        } else {
+                                          newObjectives[index] = {
+                                            ...objective,
+                                            priorityStructure: updatedPriorityStruct
+                                          };
+                                        }
+                                        handleResponseChange(newObjectives);
+                                      }}
+                                      placeholder="Enter success metric"
+                                      className="text-sm"
+                                      data-testid={`metric-input-${index}-${idx}`}
+                                    />
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        const newObjectives = [...objectives];
+                                        const updatedPriorityStruct = {
+                                          ...priorityStruct,
+                                          successMetrics: priorityStruct.successMetrics.filter((_: string, i: number) => i !== idx)
+                                        };
+                                        if (typeof newObjectives[index] === 'string') {
+                                          newObjectives[index] = { 
+                                            objective: newObjectives[index], 
+                                            priorityStructure: updatedPriorityStruct 
+                                          };
+                                        } else {
+                                          newObjectives[index] = {
+                                            ...objective,
+                                            priorityStructure: updatedPriorityStruct
+                                          };
+                                        }
+                                        handleResponseChange(newObjectives);
+                                      }}
+                                      className="text-red-500 hover:text-red-700 h-6 w-6 p-0"
+                                      data-testid={`remove-metric-${index}-${idx}`}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </Button>
+                                  </div>
+                                ))}
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    const newObjectives = [...objectives];
+                                    const updatedPriorityStruct = {
+                                      ...priorityStruct,
+                                      successMetrics: [...(priorityStruct.successMetrics || []), '']
+                                    };
+                                    if (typeof newObjectives[index] === 'string') {
+                                      newObjectives[index] = { 
+                                        objective: newObjectives[index], 
+                                        priorityStructure: updatedPriorityStruct 
+                                      };
+                                    } else {
+                                      newObjectives[index] = {
+                                        ...objective,
+                                        priorityStructure: updatedPriorityStruct
+                                      };
+                                    }
+                                    handleResponseChange(newObjectives);
+                                  }}
+                                  className="w-full text-xs"
+                                  data-testid={`add-metric-${index}`}
+                                >
+                                  <Plus className="w-3 h-3 mr-1" />
+                                  Add Success Metric
+                                </Button>
+                              </div>
+                            ) : (
+                              <ul className="list-disc pl-5 text-gray-600">
+                                {priorityStruct.successMetrics.map((metric: string, idx: number) => (
+                                  <li key={idx}>{metric}</li>
+                                ))}
+                              </ul>
+                            )}
                           </div>
                         )}
                       </div>
