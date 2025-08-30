@@ -190,7 +190,7 @@ router.post('/', requireAdmin, async (req: AuthenticatedRequest, res) => {
       keyHash,
       keyPrefix,
       permissions,
-      createdBy: req.user.id,
+      created_by: req.user.id,
       description: description || null,
       expiresAt: expiresAt ? new Date(expiresAt) : null,
       ipWhitelist: ipWhitelist || null,
@@ -316,7 +316,7 @@ router.put('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
       });
     }
     
-    if (existingKey.createdBy !== req.user.id) {
+    if (existingKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,
         error: 'Access denied'
@@ -395,7 +395,7 @@ router.delete('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
       });
     }
     
-    if (existingKey.createdBy !== req.user.id) {
+    if (existingKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,
         error: 'Access denied'
@@ -438,7 +438,7 @@ router.get('/:id/usage', requireAdmin, async (req: AuthenticatedRequest, res) =>
       });
     }
     
-    if (existingKey.createdBy !== req.user.id) {
+    if (existingKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,
         error: 'Access denied'
@@ -490,7 +490,7 @@ router.post('/:id/regenerate', requireAdmin, async (req: AuthenticatedRequest, r
       });
     }
     
-    if (existingKey.createdBy !== req.user.id) {
+    if (existingKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,
         error: 'Access denied'
@@ -504,8 +504,8 @@ router.post('/:id/regenerate', requireAdmin, async (req: AuthenticatedRequest, r
     
     // Update the existing record with new key
     const updatedKey = await storage.updateApiKey(id, {
-      keyHash: newKeyHash,
-      keyPrefix: newKeyPrefix,
+      key_hash: newKeyHash,
+      key_prefix: newKeyPrefix,
     });
     
     if (!updatedKey) {
