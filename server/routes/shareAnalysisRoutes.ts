@@ -657,20 +657,12 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     let contactNumber = null;
     let contactId = null;
     
-    // Check if we have participant email in the meeting data
-    if (meeting.participants && meeting.participants.length > 0) {
-      const participant = meeting.participants.find((p: any) => 
-        p.name?.toLowerCase().includes(firstName.toLowerCase()) || 
-        p.name?.toLowerCase().includes(lastName.toLowerCase())
-      );
-      if (participant?.email) {
-        contactEmail = participant.email;
-      }
-    }
+    console.log('🔍 [GHL Update] Looking for contact data for:', clientName);
     
-    // Try to find contact in our GHL contacts database for additional info
+    // Enhanced contact lookup - try multiple search strategies
     try {
-      const ghlContact = await db.select()
+      // Strategy 1: Search by exact name match (first + last)
+      let ghlContact = await db.select()
         .from(ghlContacts)
         .where(sql`
           LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) = LOWER(${clientName})
@@ -678,18 +670,69 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         `)
         .limit(1);
       
+      // Strategy 2: If no exact match, try partial matching on first and last name
+      if (ghlContact.length === 0 && firstName && lastName) {
+        console.log('🔍 [GHL Update] Trying partial name matching...');
+        ghlContact = await db.select()
+          .from(ghlContacts)
+          .where(sql`
+            (LOWER(${ghlContacts.firstName}) LIKE LOWER(${'%' + firstName + '%'}) 
+             AND LOWER(${ghlContacts.lastName}) LIKE LOWER(${'%' + lastName + '%'}))
+            OR (LOWER(${ghlContacts.lastName}) LIKE LOWER(${'%' + firstName + '%'}) 
+                AND LOWER(${ghlContacts.firstName}) LIKE LOWER(${'%' + lastName + '%'}))
+          `)
+          .limit(1);
+      }
+      
+      // Strategy 3: If still no match, try searching by any part of the name
+      if (ghlContact.length === 0) {
+        console.log('🔍 [GHL Update] Trying broader name search...');
+        ghlContact = await db.select()
+          .from(ghlContacts)
+          .where(sql`
+            LOWER(${ghlContacts.firstName}) LIKE LOWER(${'%' + firstName + '%'})
+            OR LOWER(${ghlContacts.lastName}) LIKE LOWER(${'%' + lastName + '%'})
+            OR LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) LIKE LOWER(${'%' + clientName + '%'})
+          `)
+          .limit(1);
+      }
+      
       if (ghlContact.length > 0) {
-        contactEmail = contactEmail || ghlContact[0].email;
+        contactEmail = ghlContact[0].email;
         contactNumber = ghlContact[0].phone;
         contactId = ghlContact[0].ghlContactId;
-        console.log('📞 [GHL Update] Found contact details:', { 
+        console.log('✅ [GHL Update] Found contact in database:', { 
+          name: `${ghlContact[0].firstName} ${ghlContact[0].lastName}`,
           email: contactEmail, 
           phone: contactNumber, 
-          contactId: contactId 
+          ghlContactId: contactId 
         });
+      } else {
+        console.log('❌ [GHL Update] No contact found in database for name:', clientName);
+        // Let's see what contacts are actually in the database
+        const allContacts = await db.select({
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+          email: ghlContacts.email,
+          ghlContactId: ghlContacts.ghlContactId
+        }).from(ghlContacts).limit(5);
+        console.log('📋 [GHL Update] Sample contacts in database:', allContacts);
       }
     } catch (error) {
-      console.log('⚠️ [GHL Update] Could not retrieve additional contact details:', error);
+      console.log('⚠️ [GHL Update] Database error retrieving contact details:', error);
+    }
+    
+    // Check if we have participant email in the meeting data as fallback
+    if (!contactEmail && meeting.participants && meeting.participants.length > 0) {
+      console.log('🔍 [GHL Update] Checking meeting participants for email...');
+      const participant = meeting.participants.find((p: any) => 
+        p.name?.toLowerCase().includes(firstName.toLowerCase()) || 
+        p.name?.toLowerCase().includes(lastName.toLowerCase())
+      );
+      if (participant?.email) {
+        contactEmail = participant.email;
+        console.log('📧 [GHL Update] Found email in participants:', contactEmail);
+      }
     }
 
     // Send comprehensive data to GHL webhook
@@ -712,8 +755,8 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         last_name: lastName,
         client_name: clientName,
         email: contactEmail,
-        contact_number: contactNumber,
-        contact_id: contactId
+        phone: contactNumber,
+        ghl_contact_id: contactId
       },
       
       // Meeting Details
