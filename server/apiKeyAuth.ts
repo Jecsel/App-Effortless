@@ -127,7 +127,7 @@ function hasPermission(apiKey: ApiKey, requiredPermission: Permission): boolean 
 
 // Check rate limit for API key
 function checkRateLimit(apiKey: ApiKey): boolean {
-  if (!apiKey.rateLimit) {
+  if (!apiKey.rate_limit) {
     return true; // No rate limit configured
   }
   
@@ -143,7 +143,7 @@ function checkRateLimit(apiKey: ApiKey): boolean {
     return true;
   }
   
-  if (cached.count >= apiKey.rateLimit) {
+  if (cached.count >= apiKey.rate_limit) {
     return false; // Rate limit exceeded
   }
   
@@ -157,27 +157,43 @@ async function logUsage(
   req: Request,
   res: Response,
   responseTime: number,
-  error?: string
+  error?: string,
+  responseStatus?: number
 ) {
   try {
-    const usage = {
+    console.log('DEBUG logUsage called with params:', {
       apiKeyId,
       endpoint: req.path,
       method: req.method,
-      userAgent: req.headers['user-agent'] || null,
-      ipAddress: req.ip || req.connection.remoteAddress || null,
-      responseStatus: res.statusCode,
-      responseTime,
-      requestSize: req.headers['content-length'] ? parseInt(req.headers['content-length']) : null,
-      responseSize: null, // Could be filled by response middleware
-      errorMessage: error || null,
-      metadata: {
-        query: JSON.parse(JSON.stringify(req.query)),
-        params: JSON.parse(JSON.stringify(req.params)),
+      responseStatus,
+      resStatusCode: res.statusCode,
+      error
+    });
+    
+    // Properly determine response status with fallback
+    const finalResponseStatus = responseStatus || res.statusCode || 200;
+    
+    const usage = {
+      api_key_id: apiKeyId,
+      endpoint: req.path,
+      method: req.method,
+      user_agent: req.headers['user-agent'] || null,
+      ip_address: req.ip || req.connection.remoteAddress || null,
+      response_status: finalResponseStatus,
+      response_time: responseTime,
+      request_size: req.headers['content-length'] ? parseInt(req.headers['content-length']) : null,
+      response_size: null, // Could be filled by response middleware
+      error_message: error || null,
+      metadata: JSON.parse(JSON.stringify({
+        query: req.query,
+        params: req.params,
         timestamp: new Date().toISOString()
-      }
+      }))
     };
     
+    console.log('DEBUG usage object before insert:', usage);
+    
+    // Log API key usage to database
     await storage.createApiKeyUsage(usage);
     
     // Update API key last used time and request count
@@ -196,7 +212,7 @@ export function requireApiKey(requiredPermission: Permission) {
       const apiKeyValue = extractApiKey(req);
       
       if (!apiKeyValue) {
-        await logUsage(0, req, res, Date.now() - startTime, 'No API key provided');
+        await logUsage(0, req, res, Date.now() - startTime, 'No API key provided', 401);
         return res.status(401).json({ 
           error: 'API key required', 
           message: 'Please provide a valid API key in the Authorization header or x-api-key header' 
@@ -208,17 +224,16 @@ export function requireApiKey(requiredPermission: Permission) {
       const apiKey = await storage.getApiKeyByHash(keyHash);
       
       if (!apiKey) {
-        await logUsage(0, req, res, Date.now() - startTime, 'Invalid API key');
+        await logUsage(0, req, res, Date.now() - startTime, 'Invalid API key', 401);
         return res.status(401).json({ 
           error: 'Invalid API key', 
           message: 'The provided API key is not valid' 
         });
       }
       
-      // Check if API key is active (handle both snake_case and camelCase)
-      const isActive = apiKey.isActive ?? apiKey.is_active;
-      if (!isActive) {
-        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Inactive API key');
+      // Check if API key is active
+      if (!apiKey.is_active) {
+        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Inactive API key', 401);
         return res.status(401).json({ 
           error: 'API key disabled', 
           message: 'This API key has been disabled' 
@@ -226,8 +241,8 @@ export function requireApiKey(requiredPermission: Permission) {
       }
       
       // Check if API key has expired
-      if (apiKey.expiresAt && new Date() > apiKey.expiresAt) {
-        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Expired API key');
+      if (apiKey.expires_at && new Date() > apiKey.expires_at) {
+        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Expired API key', 401);
         return res.status(401).json({ 
           error: 'API key expired', 
           message: 'This API key has expired' 
@@ -236,7 +251,7 @@ export function requireApiKey(requiredPermission: Permission) {
       
       // Check permissions
       if (!hasPermission(apiKey, requiredPermission)) {
-        await logUsage(apiKey.id, req, res, Date.now() - startTime, `Missing permission: ${requiredPermission}`);
+        await logUsage(apiKey.id, req, res, Date.now() - startTime, `Missing permission: ${requiredPermission}`, 403);
         return res.status(403).json({ 
           error: 'Insufficient permissions', 
           message: `This API key does not have the required permission: ${requiredPermission}` 
@@ -245,18 +260,18 @@ export function requireApiKey(requiredPermission: Permission) {
       
       // Check rate limit
       if (!checkRateLimit(apiKey)) {
-        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Rate limit exceeded');
+        await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Rate limit exceeded', 429);
         return res.status(429).json({ 
           error: 'Rate limit exceeded', 
-          message: `Rate limit of ${apiKey.rateLimit} requests per minute exceeded` 
+          message: `Rate limit of ${apiKey.rate_limit} requests per minute exceeded` 
         });
       }
       
       // Check IP whitelist if configured
-      if (apiKey.ipWhitelist && apiKey.ipWhitelist.length > 0) {
+      if (apiKey.ip_whitelist && apiKey.ip_whitelist.length > 0) {
         const clientIp = req.ip || req.connection.remoteAddress;
-        if (!clientIp || !apiKey.ipWhitelist.includes(clientIp)) {
-          await logUsage(apiKey.id, req, res, Date.now() - startTime, `IP not whitelisted: ${clientIp}`);
+        if (!clientIp || !apiKey.ip_whitelist.includes(clientIp)) {
+          await logUsage(apiKey.id, req, res, Date.now() - startTime, `IP not whitelisted: ${clientIp}`, 403);
           return res.status(403).json({ 
             error: 'IP not allowed', 
             message: 'Your IP address is not whitelisted for this API key' 
@@ -272,7 +287,7 @@ export function requireApiKey(requiredPermission: Permission) {
       const originalSend = res.send;
       res.send = function(data) {
         const responseTime = Date.now() - startTime;
-        logUsage(apiKey.id, req, res, responseTime);
+        logUsage(apiKey.id, req, res, responseTime, undefined, res.statusCode || 200).catch(console.error);
         return originalSend.call(this, data);
       };
       
@@ -281,7 +296,7 @@ export function requireApiKey(requiredPermission: Permission) {
     } catch (error) {
       console.error('API key authentication error:', error);
       const responseTime = Date.now() - startTime;
-      await logUsage(0, req, res, responseTime, error instanceof Error ? error.message : 'Unknown error');
+      await logUsage(0, req, res, responseTime, error instanceof Error ? error.message : 'Unknown error', 500);
       
       res.status(500).json({ 
         error: 'Authentication error', 
@@ -300,7 +315,7 @@ export function requireAnyPermission(...permissions: Permission[]) {
       const apiKeyValue = extractApiKey(req);
       
       if (!apiKeyValue) {
-        await logUsage(0, req, res, Date.now() - startTime, 'No API key provided');
+        await logUsage(0, req, res, Date.now() - startTime, 'No API key provided', 401);
         return res.status(401).json({ 
           error: 'API key required', 
           message: 'Please provide a valid API key' 
@@ -310,10 +325,9 @@ export function requireAnyPermission(...permissions: Permission[]) {
       const keyHash = hashApiKey(apiKeyValue);
       const apiKey = await storage.getApiKeyByHash(keyHash);
       
-      // Check if API key is active (handle both snake_case and camelCase)
-      const isActive = apiKey?.isActive ?? apiKey?.is_active;
-      if (!apiKey || !isActive) {
-        await logUsage(apiKey?.id || 0, req, res, Date.now() - startTime, 'Invalid or inactive API key');
+      // Check if API key is active
+      if (!apiKey || !apiKey.is_active) {
+        await logUsage(apiKey?.id || 0, req, res, Date.now() - startTime, 'Invalid or inactive API key', 401);
         return res.status(401).json({ error: 'Invalid API key' });
       }
       
@@ -323,7 +337,7 @@ export function requireAnyPermission(...permissions: Permission[]) {
       );
       
       if (!hasAnyPermission) {
-        await logUsage(apiKey.id, req, res, Date.now() - startTime, `Missing permissions: ${permissions.join(', ')}`);
+        await logUsage(apiKey.id, req, res, Date.now() - startTime, `Missing permissions: ${permissions.join(', ')}`, 403);
         return res.status(403).json({ 
           error: 'Insufficient permissions', 
           message: `This API key needs at least one of these permissions: ${permissions.join(', ')}` 
@@ -337,7 +351,7 @@ export function requireAnyPermission(...permissions: Permission[]) {
       const originalSend = res.send;
       res.send = function(data) {
         const responseTime = Date.now() - startTime;
-        logUsage(apiKey.id, req, res, responseTime);
+        logUsage(apiKey.id, req, res, responseTime, undefined, res.statusCode || 200).catch(console.error);
         return originalSend.call(this, data);
       };
       
@@ -346,7 +360,7 @@ export function requireAnyPermission(...permissions: Permission[]) {
     } catch (error) {
       console.error('API key authentication error:', error);
       const responseTime = Date.now() - startTime;
-      await logUsage(0, req, res, responseTime, error instanceof Error ? error.message : 'Unknown error');
+      await logUsage(0, req, res, responseTime, error instanceof Error ? error.message : 'Unknown error', 500);
       
       res.status(500).json({ 
         error: 'Authentication error' 

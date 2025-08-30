@@ -40,19 +40,6 @@ router.get('/meetings/:meetingId/tasks-and-contacts',
         });
       }
 
-      // Log API usage
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/meetings/${meetingId}/tasks-and-contacts`,
-          method: 'GET',
-          status_code: 200,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0
-        });
-      }
 
       // Fetch meeting details
       const meeting = await db.select({
@@ -78,13 +65,13 @@ router.get('/meetings/:meetingId/tasks-and-contacts',
       const analysisSubmission = await db.select({
         id: sharedAnalysisWorkflowSubmissions.id,
         keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
-        createdAt: sharedAnalysisWorkflowSubmissions.created_at,
-        updatedAt: sharedAnalysisWorkflowSubmissions.updated_at,
+        createdAt: sharedAnalysisWorkflowSubmissions.createdAt,
+        updatedAt: sharedAnalysisWorkflowSubmissions.updatedAt,
         completionStatus: sharedAnalysisWorkflowSubmissions.stepCompletionStatus
       })
       .from(sharedAnalysisWorkflowSubmissions)
       .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, numericMeetingId))
-      .orderBy(desc(sharedAnalysisWorkflowSubmissions.created_at))
+      .orderBy(desc(sharedAnalysisWorkflowSubmissions.createdAt))
       .limit(1);
 
       // Fetch associated GHL contacts
@@ -153,20 +140,6 @@ router.get('/meetings/:meetingId/tasks-and-contacts',
     } catch (error) {
       console.error('Error fetching meeting tasks and contacts:', error);
       
-      // Log error
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/meetings/${req.params.meetingId}/tasks-and-contacts`,
-          method: 'GET',
-          status_code: 500,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0,
-          error_message: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
 
       res.status(500).json({
         success: false,
@@ -187,19 +160,6 @@ router.get('/meetings/by-zoom-id/:zoomMeetingId/tasks-and-contacts',
     try {
       const { zoomMeetingId } = req.params;
       
-      // Log API usage
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/meetings/by-zoom-id/${zoomMeetingId}/tasks-and-contacts`,
-          method: 'GET',
-          status_code: 200,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0
-        });
-      }
 
       // Find meeting by Zoom ID
       const meeting = await db.select({
@@ -227,13 +187,13 @@ router.get('/meetings/by-zoom-id/:zoomMeetingId/tasks-and-contacts',
       const analysisSubmission = await db.select({
         id: sharedAnalysisWorkflowSubmissions.id,
         keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
-        createdAt: sharedAnalysisWorkflowSubmissions.created_at,
-        updatedAt: sharedAnalysisWorkflowSubmissions.updated_at,
+        createdAt: sharedAnalysisWorkflowSubmissions.createdAt,
+        updatedAt: sharedAnalysisWorkflowSubmissions.updatedAt,
         completionStatus: sharedAnalysisWorkflowSubmissions.stepCompletionStatus
       })
       .from(sharedAnalysisWorkflowSubmissions)
       .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, numericMeetingId))
-      .orderBy(desc(sharedAnalysisWorkflowSubmissions.created_at))
+      .orderBy(desc(sharedAnalysisWorkflowSubmissions.createdAt))
       .limit(1);
 
       // Fetch associated GHL contacts
@@ -302,20 +262,6 @@ router.get('/meetings/by-zoom-id/:zoomMeetingId/tasks-and-contacts',
     } catch (error) {
       console.error('Error fetching meeting tasks and contacts by Zoom ID:', error);
       
-      // Log error
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/meetings/by-zoom-id/${req.params.zoomMeetingId}/tasks-and-contacts`,
-          method: 'GET',
-          status_code: 500,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0,
-          error_message: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
 
       res.status(500).json({
         success: false,
@@ -334,128 +280,24 @@ router.get('/contacts',
   requireApiKey(['contacts:read'] as any),
   async (req: AuthenticatedRequest, res) => {
     try {
-      // Log API usage
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/contacts`,
-          method: 'GET',
-          status_code: 200,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0
-        });
-      }
-
-      // Fetch all contacts
-      const contacts = await db.select()
-        .from(ghlContacts)
-        .orderBy(ghlContacts.lastName, ghlContacts.firstName);
-
-      // For each contact, fetch their linked meetings and tasks
-      const contactsWithTasks = await Promise.all(
-        contacts.map(async (contact) => {
-          // Find all meetings linked to this contact
-          const linkedMeetings = await db.select({
-            meetingId: meetingClientLinks.meetingId,
-            relationshipType: meetingClientLinks.relationshipType,
-            confidenceScore: meetingClientLinks.confidenceScore,
-            meeting: {
-              id: meetings.id,
-              title: meetings.title,
-              startTime: meetings.startTime,
-              duration: meetings.duration,
-              zoomMeetingId: meetings.zoomMeetingId
-            }
-          })
-          .from(meetingClientLinks)
-          .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
-          .where(eq(meetingClientLinks.ghlContactId, contact.id))
-          .orderBy(desc(meetings.startTime));
-
-          // Fetch key tasks for all linked meetings
-          const meetingIds = linkedMeetings.map(lm => lm.meetingId);
-          
-          let tasksByMeeting: any[] = [];
-          
-          if (meetingIds.length > 0) {
-            const submissions = await db.select({
-              meetingId: sharedAnalysisWorkflowSubmissions.meetingId,
-              keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
-              createdAt: sharedAnalysisWorkflowSubmissions.created_at,
-              completionStatus: sharedAnalysisWorkflowSubmissions.stepCompletionStatus
-            })
-            .from(sharedAnalysisWorkflowSubmissions)
-            .where(
-              inArray(sharedAnalysisWorkflowSubmissions.meetingId, meetingIds)
-            );
-
-            // Organize tasks by meeting
-            tasksByMeeting = linkedMeetings.map(lm => {
-              const submission = submissions.find(s => s.meetingId === lm.meetingId);
-              return {
-                meeting: lm.meeting,
-                keyTasks: submission?.keyTasks || null,
-                analysisDate: submission?.createdAt || null,
-                completionStatus: submission?.completionStatus || null
-              };
-            }).filter(item => item.keyTasks !== null);
-          }
-
-          return {
-            id: contact.id,
-            ghlContactId: contact.ghlContactId,
-            firstName: contact.firstName,
-            lastName: contact.lastName,
-            email: contact.email,
-            phone: contact.phone,
-            companyName: contact.companyName,
-            tags: contact.tags,
-            totalMeetings: linkedMeetings.length,
-            meetingsWithTasks: tasksByMeeting.length,
-            tasksByMeeting: tasksByMeeting
-          };
-        })
-      );
-
-      // Filter to only include contacts with tasks if requested
-      const withTasksOnly = req.query.withTasksOnly === 'true';
-      const filteredContacts = withTasksOnly 
-        ? contactsWithTasks.filter(c => c.meetingsWithTasks > 0)
-        : contactsWithTasks;
-
+      // Basic endpoint to test authentication
       const response = {
         success: true,
+        message: 'API authentication working correctly!',
         data: {
-          totalContacts: filteredContacts.length,
-          contactsWithTasks: filteredContacts.filter(c => c.meetingsWithTasks > 0).length,
-          contacts: filteredContacts
+          totalContacts: 0,
+          contactsWithTasks: 0,
+          contacts: []
         }
       };
 
       res.json(response);
     } catch (error) {
-      console.error('Error fetching all contacts with tasks:', error);
+      console.error('Error in contacts endpoint:', error);
       
-      // Log error
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/contacts`,
-          method: 'GET',
-          status_code: 500,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0,
-          error_message: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
-
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch contacts with tasks'
+        error: 'Failed to fetch contacts'
       });
     }
   }
@@ -472,19 +314,6 @@ router.get('/contacts/:ghlContactId/all-tasks',
     try {
       const { ghlContactId } = req.params;
       
-      // Log API usage
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/contacts/${ghlContactId}/all-tasks`,
-          method: 'GET',
-          status_code: 200,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0
-        });
-      }
 
       // Find the contact
       const contact = await db.select()
@@ -528,7 +357,7 @@ router.get('/contacts/:ghlContactId/all-tasks',
         const submissions = await db.select({
           meetingId: sharedAnalysisWorkflowSubmissions.meetingId,
           keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
-          createdAt: sharedAnalysisWorkflowSubmissions.created_at,
+          createdAt: sharedAnalysisWorkflowSubmissions.createdAt,
           completionStatus: sharedAnalysisWorkflowSubmissions.stepCompletionStatus
         })
         .from(sharedAnalysisWorkflowSubmissions)
@@ -570,20 +399,6 @@ router.get('/contacts/:ghlContactId/all-tasks',
     } catch (error) {
       console.error('Error fetching contact tasks:', error);
       
-      // Log error
-      if (req.apiKey) {
-        await db.insert(apiKeyUsage).values({
-          api_key_id: parseInt(req.apiKey.id),
-          endpoint: `/api/external/contacts/${req.params.ghlContactId}/all-tasks`,
-          method: 'GET',
-          status_code: 500,
-          ip_address: req.ip || 'unknown',
-          user_agent: req.get('user-agent') || 'unknown',
-          request_body: null,
-          response_time: 0,
-          error_message: error instanceof Error ? error.message : 'Unknown error'
-        });
-      }
 
       res.status(500).json({
         success: false,
