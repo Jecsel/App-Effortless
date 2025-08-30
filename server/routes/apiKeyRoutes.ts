@@ -23,13 +23,17 @@ const createApiKeySchema = z.object({
   permissions: z.array(z.string()).min(1),
   description: z.string().optional(),
   expiresAt: z.string().transform((val) => {
-    if (val === '') return undefined;
-    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds
-    if (val && val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+    // If empty or undefined, use default date 01/01/2100
+    if (!val || val === '') {
+      return '2100-01-01T00:00:00.000Z';
+    }
+    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds and Z
+    if (val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
       return val + ':00.000Z';
     }
+    // If already in ISO format, return as is
     return val;
-  }).pipe(z.string().datetime().optional()),
+  }),
   ipWhitelist: z.array(z.string()).optional(),
   rateLimit: z.number().min(1).max(10000).optional(),
 });
@@ -39,13 +43,17 @@ const updateApiKeySchema = z.object({
   permissions: z.array(z.string()).optional(),
   description: z.string().optional(),
   expiresAt: z.string().transform((val) => {
-    if (val === '') return undefined;
-    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds
-    if (val && val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+    // If empty or undefined, use default date 01/01/2100
+    if (!val || val === '') {
+      return '2100-01-01T00:00:00.000Z';
+    }
+    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds and Z
+    if (val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
       return val + ':00.000Z';
     }
+    // If already in ISO format, return as is
     return val;
-  }).pipe(z.string().datetime().optional()).nullable(),
+  }).optional().nullable(),
   ipWhitelist: z.array(z.string()).optional().nullable(),
   rateLimit: z.number().min(1).max(10000).optional().nullable(),
   isActive: z.boolean().optional(),
