@@ -746,40 +746,32 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     
     const webhookPayload = {
       // Analysis Link Information
-      analysis_link: {
-        url: shareUrl,
-        token: shareToken,
-        mode: mode,
-        expires_at: expiresAt ? expiresAt.toISOString() : null,
-        updated_date: new Date().toISOString()
-      },
+      url: shareUrl,
+      token: shareToken,
+      mode: mode,
+      expires_at: expiresAt ? expiresAt.toISOString() : null,
+      updated_date: new Date().toISOString(),
       
       // Contact Information
-      contact: {
-        full_name: contactFullName,
-        first_name: firstName,
-        last_name: lastName,
-        client_name: clientName,
-        email: contactEmail,
-        phone: contactNumber,
-        ghl_contact_id: contactId
-      },
+      full_name: contactFullName,
+      first_name: firstName,
+      last_name: lastName,
+      client_name: clientName,
+      email: contactEmail,
+      phone: contactNumber,
+      ghl_contact_id: contactId,
       
       // Meeting Details
-      meeting: {
-        id: meetingId,
-        title: meeting.title,
-        start_time: meeting.startTime ? meeting.startTime.toISOString() : null,
-        duration: meeting.duration || null,
-        participants: meeting.participants || []
-      },
+      meeting_id: meetingId,
+      meeting_title: meeting.title,
+      meeting_start_time: meeting.startTime ? meeting.startTime.toISOString() : null,
+      meeting_duration: meeting.duration || null,
+      meeting_participants: meeting.participants || [],
       
       // System Information
-      system: {
-        platform: 'EVA',
-        webhook_triggered_at: new Date().toISOString(),
-        source: 'share_analysis_update'
-      }
+      platform: 'EVA',
+      webhook_triggered_at: new Date().toISOString(),
+      source: 'share_analysis_update'
     };
 
     try {
