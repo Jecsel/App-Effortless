@@ -100,6 +100,21 @@ const PERMISSION_CATEGORIES = {
 
 const ALL_PERMISSIONS = Object.values(PERMISSION_CATEGORIES).flat();
 
+// Safe date formatting helpers
+const formatSafeDate = (dateValue: string | null, formatString: string): string => {
+  if (!dateValue) return 'Never';
+  const date = new Date(dateValue);
+  if (isNaN(date.getTime())) return 'Invalid Date';
+  return format(date, formatString);
+};
+
+const formatSafeDistanceToNow = (dateValue: string | null): string => {
+  if (!dateValue) return 'Never';
+  const date = new Date(dateValue);
+  if (isNaN(date.getTime())) return 'Invalid Date';
+  return formatDistanceToNow(date, { addSuffix: true });
+};
+
 export default function ApiKeys() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -305,8 +320,11 @@ export default function ApiKeys() {
     if (!apiKey.isActive) {
       return <Badge variant="destructive">Inactive</Badge>;
     }
-    if (apiKey.expiresAt && new Date(apiKey.expiresAt) < new Date()) {
-      return <Badge variant="destructive">Expired</Badge>;
+    if (apiKey.expiresAt) {
+      const expiryDate = new Date(apiKey.expiresAt);
+      if (!isNaN(expiryDate.getTime()) && expiryDate < new Date()) {
+        return <Badge variant="destructive">Expired</Badge>;
+      }
     }
     return <Badge variant="default" className="bg-green-500">Active</Badge>;
   };
@@ -535,30 +553,26 @@ export default function ApiKeys() {
                           {getStatusBadge(apiKey)}
                           {apiKey.expiresAt && (
                             <p className="text-xs text-gray-500">
-                              Expires: {format(new Date(apiKey.expiresAt), 'MMM d, yyyy')}
+                              Expires: {formatSafeDate(apiKey.expiresAt, 'MMM d, yyyy')}
                             </p>
                           )}
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <p className="font-medium">{(apiKey.requestCount || 0).toLocaleString()}</p>
+                          <p className="font-medium">{(apiKey.totalRequests || 0).toLocaleString()}</p>
                           <p className="text-gray-500">requests</p>
                         </div>
                       </TableCell>
                       <TableCell>
-                        {apiKey.lastUsedAt ? (
-                          <div className="text-sm">
-                            <p>{formatDistanceToNow(new Date(apiKey.lastUsedAt), { addSuffix: true })}</p>
-                          </div>
-                        ) : (
-                          <span className="text-gray-400 text-sm">Never</span>
-                        )}
+                        <div className="text-sm">
+                          <p>{formatSafeDistanceToNow(apiKey.lastUsedAt)}</p>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <p>{format(new Date(apiKey.createdAt), 'MMM d, yyyy')}</p>
-                          <p className="text-gray-500">{format(new Date(apiKey.createdAt), 'h:mm a')}</p>
+                          <p>{formatSafeDate(apiKey.createdAt, 'MMM d, yyyy')}</p>
+                          <p className="text-gray-500">{formatSafeDate(apiKey.createdAt, 'h:mm a')}</p>
                         </div>
                       </TableCell>
                       <TableCell>
