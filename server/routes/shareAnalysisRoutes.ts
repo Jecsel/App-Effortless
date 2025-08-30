@@ -652,6 +652,40 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     const lastName = nameParts.slice(1).join(' ') || '';
     const contactFullName = clientName;
 
+    // Try to get contact email and phone from meeting participants or GHL contacts
+    let contactEmail = null;
+    let contactNumber = null;
+    
+    // Check if we have participant email in the meeting data
+    if (meeting.participants && meeting.participants.length > 0) {
+      const participant = meeting.participants.find((p: any) => 
+        p.user_name?.toLowerCase().includes(firstName.toLowerCase()) || 
+        p.user_name?.toLowerCase().includes(lastName.toLowerCase())
+      );
+      if (participant?.user_email) {
+        contactEmail = participant.user_email;
+      }
+    }
+    
+    // Try to find contact in our GHL contacts database for additional info
+    try {
+      const ghlContact = await db.select()
+        .from(ghlContacts)
+        .where(sql`
+          LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) = LOWER(${clientName})
+          OR LOWER(CONCAT(${ghlContacts.lastName}, ' ', ${ghlContacts.firstName})) = LOWER(${clientName})
+        `)
+        .limit(1);
+      
+      if (ghlContact.length > 0) {
+        contactEmail = contactEmail || ghlContact[0].email;
+        contactNumber = ghlContact[0].phone;
+        console.log('📞 [GHL Update] Found contact details:', { email: contactEmail, phone: contactNumber });
+      }
+    } catch (error) {
+      console.log('⚠️ [GHL Update] Could not retrieve additional contact details:', error);
+    }
+
     // Send comprehensive data to GHL webhook
     console.log('🔗 [GHL Update] Sending data to GHL webhook...');
     
@@ -670,7 +704,9 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         full_name: contactFullName,
         first_name: firstName,
         last_name: lastName,
-        client_name: clientName
+        client_name: clientName,
+        email: contactEmail,
+        contact_number: contactNumber
       },
       
       // Meeting Details
