@@ -161,15 +161,6 @@ async function logUsage(
   responseStatus?: number
 ) {
   try {
-    console.log('DEBUG logUsage called with params:', {
-      apiKeyId,
-      endpoint: req.path,
-      method: req.method,
-      responseStatus,
-      resStatusCode: res.statusCode,
-      error
-    });
-    
     // Properly determine response status with fallback
     const finalResponseStatus = responseStatus || res.statusCode || 200;
     
@@ -190,8 +181,6 @@ async function logUsage(
         timestamp: new Date().toISOString()
       }))
     };
-    
-    console.log('DEBUG usage object before insert:', usage);
     
     // Log API key usage to database
     await storage.createApiKeyUsage(usage);
