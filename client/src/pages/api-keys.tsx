@@ -542,7 +542,7 @@ export default function ApiKeys() {
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <p className="font-medium">{apiKey.totalRequests.toLocaleString()}</p>
+                          <p className="font-medium">{(apiKey.requestCount || 0).toLocaleString()}</p>
                           <p className="text-gray-500">requests</p>
                         </div>
                       </TableCell>
