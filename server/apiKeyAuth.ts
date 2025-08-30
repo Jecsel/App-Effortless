@@ -215,8 +215,9 @@ export function requireApiKey(requiredPermission: Permission) {
         });
       }
       
-      // Check if API key is active
-      if (!apiKey.isActive) {
+      // Check if API key is active (handle both snake_case and camelCase)
+      const isActive = apiKey.isActive ?? apiKey.is_active;
+      if (!isActive) {
         await logUsage(apiKey.id, req, res, Date.now() - startTime, 'Inactive API key');
         return res.status(401).json({ 
           error: 'API key disabled', 
@@ -309,7 +310,9 @@ export function requireAnyPermission(...permissions: Permission[]) {
       const keyHash = hashApiKey(apiKeyValue);
       const apiKey = await storage.getApiKeyByHash(keyHash);
       
-      if (!apiKey || !apiKey.isActive) {
+      // Check if API key is active (handle both snake_case and camelCase)
+      const isActive = apiKey?.isActive ?? apiKey?.is_active;
+      if (!apiKey || !isActive) {
         await logUsage(apiKey?.id || 0, req, res, Date.now() - startTime, 'Invalid or inactive API key');
         return res.status(401).json({ error: 'Invalid API key' });
       }
