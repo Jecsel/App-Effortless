@@ -3,7 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Code, Lock, Globe, Clock } from 'lucide-react';
+import { Code, Lock, Globe, Clock, Download, FileText, FileJson, FileCode2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function ApiDocs() {
   const baseUrl = window.location.origin;
@@ -215,6 +216,193 @@ export default function ApiDocs() {
     }
   ];
 
+  // Download functionality
+  const downloadAsJSON = () => {
+    const apiDoc = {
+      title: "EVA External API Documentation",
+      version: "1.0.0",
+      baseUrl: baseUrl,
+      authentication: {
+        type: "Bearer Token",
+        format: "eva_live_YOUR_API_KEY",
+        header: "Authorization"
+      },
+      endpoints: endpoints.map(endpoint => ({
+        method: endpoint.method,
+        path: endpoint.path,
+        description: endpoint.description,
+        permission: endpoint.permission,
+        parameters: endpoint.params,
+        responses: endpoint.response
+      })),
+      rateLimit: "100 requests per minute per API key",
+      generatedAt: new Date().toISOString()
+    };
+    
+    const blob = new Blob([JSON.stringify(apiDoc, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eva-api-documentation.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadAsMarkdown = () => {
+    const markdown = `# EVA External API Documentation
+
+**Version:** 1.0.0  
+**Base URL:** ${baseUrl}  
+**Generated:** ${new Date().toLocaleDateString()}
+
+## Authentication
+
+All API requests require authentication using an API key.
+
+**Request Header:**
+\`\`\`
+Authorization: Bearer eva_live_YOUR_API_KEY
+\`\`\`
+
+## Rate Limiting
+
+API requests are subject to rate limiting: **100 requests per minute per API key**.
+
+## Endpoints
+
+${endpoints.map(endpoint => `
+### ${endpoint.method} ${endpoint.path}
+
+**Description:** ${endpoint.description}  
+**Permission Required:** \`${endpoint.permission}\`
+
+#### Parameters
+
+${endpoint.params.map(param => `
+- **${param.name}** (${param.type})${param.required ? ' *required*' : ''}: ${param.description}
+`).join('')}
+
+#### Success Response (200 OK)
+
+\`\`\`json
+${JSON.stringify(endpoint.response.success, null, 2)}
+\`\`\`
+
+#### Error Response
+
+\`\`\`json
+${JSON.stringify(endpoint.response.error, null, 2)}
+\`\`\`
+
+---
+`).join('')}
+
+## Example Usage
+
+### cURL
+\`\`\`bash
+curl -X GET "${baseUrl}/api/external/contacts?withTasksOnly=true" \\
+  -H "Authorization: Bearer eva_live_YOUR_API_KEY" \\
+  -H "Content-Type: application/json"
+\`\`\`
+
+### JavaScript
+\`\`\`javascript
+const response = await fetch('${baseUrl}/api/external/contacts', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer eva_live_YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  }
+});
+
+const data = await response.json();
+console.log(data);
+\`\`\`
+`;
+
+    const blob = new Blob([markdown], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eva-api-documentation.md';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadAsText = () => {
+    const textDoc = `EVA EXTERNAL API DOCUMENTATION
+========================================
+
+Version: 1.0.0
+Base URL: ${baseUrl}
+Generated: ${new Date().toLocaleDateString()}
+
+AUTHENTICATION
+--------------
+All API requests require authentication using an API key.
+Header: Authorization: Bearer eva_live_YOUR_API_KEY
+
+RATE LIMITING
+-------------
+100 requests per minute per API key
+
+ENDPOINTS
+---------
+
+${endpoints.map(endpoint => `
+${endpoint.method} ${endpoint.path}
+Description: ${endpoint.description}
+Permission: ${endpoint.permission}
+
+Parameters:
+${endpoint.params.map(param => `  - ${param.name} (${param.type})${param.required ? ' *required*' : ''}: ${param.description}`).join('\n')}
+
+Success Response (200 OK):
+${JSON.stringify(endpoint.response.success, null, 2)}
+
+Error Response:
+${JSON.stringify(endpoint.response.error, null, 2)}
+
+${'='.repeat(50)}
+`).join('')}
+
+EXAMPLE USAGE
+-------------
+
+cURL:
+curl -X GET "${baseUrl}/api/external/contacts?withTasksOnly=true" \\
+  -H "Authorization: Bearer eva_live_YOUR_API_KEY" \\
+  -H "Content-Type: application/json"
+
+JavaScript:
+const response = await fetch('${baseUrl}/api/external/contacts', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer eva_live_YOUR_API_KEY',
+    'Content-Type': 'application/json'
+  }
+});
+
+const data = await response.json();
+console.log(data);
+`;
+
+    const blob = new Blob([textDoc], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'eva-api-documentation.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const MethodBadge = ({ method }: { method: string }) => {
     const colors = {
       GET: 'bg-green-500',
@@ -232,11 +420,47 @@ export default function ApiDocs() {
   return (
     <div className="container mx-auto p-6 max-w-6xl">
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold mb-2">External API Documentation</h1>
-        <p className="text-muted-foreground text-lg">
-          REST API endpoints for accessing meeting analysis data
-        </p>
+      <div className="mb-8 flex justify-between items-start">
+        <div>
+          <h1 className="text-4xl font-bold mb-2">External API Documentation</h1>
+          <p className="text-muted-foreground text-lg">
+            REST API endpoints for accessing meeting analysis data
+          </p>
+        </div>
+        
+        {/* Download Buttons */}
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={downloadAsJSON}
+            className="flex items-center gap-2"
+            data-testid="button-download-json"
+          >
+            <FileJson className="h-4 w-4" />
+            JSON
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={downloadAsMarkdown}
+            className="flex items-center gap-2"
+            data-testid="button-download-markdown"
+          >
+            <FileText className="h-4 w-4" />
+            Markdown
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={downloadAsText}
+            className="flex items-center gap-2"
+            data-testid="button-download-text"
+          >
+            <FileCode2 className="h-4 w-4" />
+            Text
+          </Button>
+        </div>
       </div>
 
       {/* Base URL */}
