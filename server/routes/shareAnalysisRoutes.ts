@@ -646,158 +646,102 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         : `${req.protocol}://${req.get('host')}/share/${shareToken}`;
     }
 
-    // Search for the specific GHL contact by name
-    console.log('🔍 [GHL Update] Searching for GHL contact by name:', clientName);
-    
-    // First, try to find by exact full name match
+    // Parse contact name  
     const nameParts = clientName.split(' ');
     const firstName = nameParts[0] || '';
     const lastName = nameParts.slice(1).join(' ') || '';
-    
-    // Look for the contact in our database first
-    let ghlContact = await db.select()
-      .from(ghlContacts)
-      .where(sql`
-        LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) = LOWER(${clientName})
-        OR LOWER(CONCAT(${ghlContacts.lastName}, ' ', ${ghlContacts.firstName})) = LOWER(${clientName})
-      `)
-      .limit(1);
-    
-    if (ghlContact.length === 0 && firstName && lastName) {
-      // Try matching by first and last name separately
-      ghlContact = await db.select()
-        .from(ghlContacts)
-        .where(sql`
-          (LOWER(${ghlContacts.firstName}) = LOWER(${firstName}) AND LOWER(${ghlContacts.lastName}) = LOWER(${lastName}))
-          OR (LOWER(${ghlContacts.firstName}) = LOWER(${lastName}) AND LOWER(${ghlContacts.lastName}) = LOWER(${firstName}))
-        `)
-        .limit(1);
-    }
-    
-    if (ghlContact.length === 0) {
-      // If not found locally, try searching for contacts linked to this specific meeting
-      console.log('🔄 [GHL Update] Checking meeting links for associated contact...');
-      const linkedContacts = await db.select({
-        ghlContactId: ghlContacts.ghlContactId,
-        firstName: ghlContacts.firstName,
-        lastName: ghlContacts.lastName,
-        email: ghlContacts.email
-      })
-        .from(meetingClientLinks)
-        .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
-        .where(eq(meetingClientLinks.meetingId, meetingId))
-        .limit(1);
-      
-      if (linkedContacts.length > 0) {
-        ghlContact = linkedContacts as any; // Cast since we only need specific fields
-        console.log('✅ [GHL Update] Found linked contact via meeting links');
-      } else {
-        // Last resort: search via GHL API
-        console.log('🔄 [GHL Update] Contact not in local database, searching via GHL API...');
-        const apiContacts = await ghlService.searchContactsByName(clientName);
-        
-        if (apiContacts && apiContacts.length > 0) {
-          // Take the first match and use the full object structure
-          const apiContact = apiContacts[0];
-          // We only need these fields for our update
-          const matchedContact = {
-            ghlContactId: apiContact.id,
-            firstName: apiContact.firstName || firstName,
-            lastName: apiContact.lastName || lastName,
-            email: apiContact.email || null
-          };
-          ghlContact = [matchedContact as any]; // Cast to any since we only need these fields
-          console.log('✅ [GHL Update] Found contact via API:', apiContact.id);
-        }
-      }
-    }
-    
-    if (ghlContact.length === 0) {
-      console.log('❌ [GHL Update] No GHL contact found for:', clientName);
-      return res.status(404).json({
-        success: false,
-        message: `No GHL contact found matching "${clientName}". Please ensure the contact exists in GHL.`,
-        searchedName: clientName
-      });
-    }
-    
-    const contact = ghlContact[0];
-    const contactFullName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || contact.email || clientName;
-    console.log(`✅ [GHL Update] Found GHL contact: ${contactFullName} (${contact.ghlContactId})`);
+    const contactFullName = clientName;
 
-    // Update the specific contact
-    const updateResults = [];
-    let successCount = 0;
-    let errorCount = 0;
+    // Send comprehensive data to GHL webhook
+    console.log('🔗 [GHL Update] Sending data to GHL webhook...');
+    
+    const webhookPayload = {
+      // Analysis Link Information
+      analysis_link: {
+        url: shareUrl,
+        token: shareToken,
+        mode: mode,
+        expires_at: expiresAt ? expiresAt.toISOString() : null,
+        updated_date: new Date().toISOString()
+      },
+      
+      // Contact Information
+      contact: {
+        full_name: contactFullName,
+        first_name: firstName,
+        last_name: lastName,
+        client_name: clientName
+      },
+      
+      // Meeting Details
+      meeting: {
+        id: meetingId,
+        title: meeting.title,
+        start_time: meeting.startTime ? meeting.startTime.toISOString() : null,
+        duration: meeting.duration || null,
+        participants: meeting.participants || []
+      },
+      
+      // System Information
+      system: {
+        platform: 'EVA',
+        webhook_triggered_at: new Date().toISOString(),
+        source: 'share_analysis_update'
+      }
+    };
 
     try {
-      console.log(`📝 [GHL Update] Updating contact custom fields...`);
+      const webhookUrl = 'https://services.leadconnectorhq.com/hooks/lYTmNQLXempcoysCpeaw/webhook-trigger/f360dfae-14dc-4e16-822f-dcfb87723d81';
       
-      const updateResult = await ghlService.updateContactCustomFields(
-        contact.ghlContactId,
-        {
-          'eva_shared_link_url': shareUrl,
-          'eva_link_updated_date': new Date().toISOString(),
-          'eva_link_expires_at': expiresAt ? expiresAt.toISOString() : null,
-          'eva_meeting_title': meeting.title,
-          'eva_contact_first_name': contact.firstName || '',
-          'eva_contact_last_name': contact.lastName || '',
-          'eva_contact_email': contact.email || '',
-          'eva_contact_full_name': contactFullName,
-          'eva_meeting_id': meetingId.toString(),
-          'eva_meeting_start_time': meeting.startTime ? meeting.startTime.toISOString() : '',
-          'eva_meeting_duration': meeting.duration?.toString() || '',
-          'eva_share_token': shareToken,
-          'eva_analysis_mode': mode
-        }
-      );
+      console.log('📤 [GHL Update] Sending webhook payload:', JSON.stringify(webhookPayload, null, 2));
+      
+      const webhookResponse = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'EVA-Platform/1.0'
+        },
+        body: JSON.stringify(webhookPayload)
+      });
 
-      if (updateResult.success) {
-        successCount = 1;
-        updateResults.push({
-          contactId: contact.ghlContactId,
+      const responseText = await webhookResponse.text();
+      console.log('📥 [GHL Update] Webhook response:', {
+        status: webhookResponse.status,
+        statusText: webhookResponse.statusText,
+        response: responseText
+      });
+
+      if (webhookResponse.ok) {
+        console.log('✅ [GHL Update] Successfully sent data to GHL webhook');
+        
+        res.json({
+          success: true,
+          message: `Successfully sent analysis link for ${contactFullName} to GHL`,
+          shareUrl,
+          expiresAt,
           contactName: contactFullName,
-          success: true
+          webhookStatus: webhookResponse.status,
+          webhookResponse: responseText
         });
-        console.log(`✅ [GHL Update] Successfully updated contact: ${contactFullName}`);
       } else {
-        errorCount = 1;
-        updateResults.push({
-          contactId: contact.ghlContactId,
-          contactName: contactFullName,
+        console.error('❌ [GHL Update] Webhook request failed:', webhookResponse.status, responseText);
+        
+        res.status(500).json({
           success: false,
-          error: updateResult.message
+          message: `Failed to send data to GHL webhook: ${webhookResponse.status} ${webhookResponse.statusText}`,
+          webhookStatus: webhookResponse.status,
+          webhookResponse: responseText
         });
-        console.error(`❌ [GHL Update] Failed to update contact:`, updateResult.message);
       }
     } catch (error) {
-      errorCount = 1;
-      updateResults.push({
-        contactId: contact.ghlContactId,
-        contactName: contactFullName,
+      console.error('❌ [GHL Update] Error sending webhook:', error);
+      
+      res.status(500).json({
         success: false,
+        message: 'Failed to send data to GHL webhook',
         error: error instanceof Error ? error.message : 'Unknown error'
       });
-      console.error(`❌ [GHL Update] Error updating contact:`, error);
     }
-
-    // Return results
-    const message = successCount > 0
-      ? `Successfully updated ${contactFullName}'s GHL record`
-      : `Failed to update ${contactFullName}'s GHL record`;
-
-    console.log(`📊 [GHL Update] Final result: ${successCount ? 'Success' : 'Failed'}`);
-
-    res.json({
-      success: successCount > 0,
-      message,
-      shareUrl,
-      expiresAt,
-      contactName: contactFullName,
-      contactsUpdated: successCount,
-      totalContacts: 1,
-      results: updateResults
-    });
 
   } catch (error) {
     console.error('❌ [GHL Update] Error updating GHL contacts:', error);
