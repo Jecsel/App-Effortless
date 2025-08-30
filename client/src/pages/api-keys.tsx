@@ -183,7 +183,7 @@ export default function ApiKeys() {
       queryClient.invalidateQueries({ queryKey: ['/api/admin/api-keys'] });
       setShowCreateDialog(false);
       setNewApiKey({ name: '', description: '', permissions: [], expiresAt: '' });
-      setShowKeyValue(data.apiKey.keyValue);
+      setShowKeyValue(data.data.apiKey);
       toast({
         title: "API Key Created",
         description: "Your new API key has been generated successfully.",
