@@ -17,12 +17,19 @@ interface AuthenticatedRequest extends Request {
 
 const router = Router();
 
-// Validation schemas
+// Validation schemas  
 const createApiKeySchema = z.object({
   name: z.string().min(1).max(100),
   permissions: z.array(z.string()).min(1),
   description: z.string().optional(),
-  expiresAt: z.string().transform((val) => val === '' ? undefined : val).pipe(z.string().datetime().optional()),
+  expiresAt: z.string().transform((val) => {
+    if (val === '') return undefined;
+    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds
+    if (val && val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+      return val + ':00.000Z';
+    }
+    return val;
+  }).pipe(z.string().datetime().optional()),
   ipWhitelist: z.array(z.string()).optional(),
   rateLimit: z.number().min(1).max(10000).optional(),
 });
@@ -31,7 +38,14 @@ const updateApiKeySchema = z.object({
   name: z.string().min(1).max(100).optional(),
   permissions: z.array(z.string()).optional(),
   description: z.string().optional(),
-  expiresAt: z.string().transform((val) => val === '' ? undefined : val).pipe(z.string().datetime().optional()).nullable(),
+  expiresAt: z.string().transform((val) => {
+    if (val === '') return undefined;
+    // Handle datetime-local format (YYYY-MM-DDTHH:mm) by adding seconds
+    if (val && val.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
+      return val + ':00.000Z';
+    }
+    return val;
+  }).pipe(z.string().datetime().optional()).nullable(),
   ipWhitelist: z.array(z.string()).optional().nullable(),
   rateLimit: z.number().min(1).max(10000).optional().nullable(),
   isActive: z.boolean().optional(),
