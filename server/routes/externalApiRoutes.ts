@@ -326,6 +326,142 @@ router.get('/meetings/by-zoom-id/:zoomMeetingId/tasks-and-contacts',
 );
 
 /**
+ * GET /api/external/contacts
+ * Returns all GHL contacts with their associated tasks from meetings
+ * Requires API key authentication with 'contacts:read' permission
+ */
+router.get('/contacts',
+  requireApiKey(['contacts:read'] as any),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      // Log API usage
+      if (req.apiKey) {
+        await db.insert(apiKeyUsage).values({
+          api_key_id: parseInt(req.apiKey.id),
+          endpoint: `/api/external/contacts`,
+          method: 'GET',
+          status_code: 200,
+          ip_address: req.ip || 'unknown',
+          user_agent: req.get('user-agent') || 'unknown',
+          request_body: null,
+          response_time: 0
+        });
+      }
+
+      // Fetch all contacts
+      const contacts = await db.select()
+        .from(ghlContacts)
+        .orderBy(ghlContacts.lastName, ghlContacts.firstName);
+
+      // For each contact, fetch their linked meetings and tasks
+      const contactsWithTasks = await Promise.all(
+        contacts.map(async (contact) => {
+          // Find all meetings linked to this contact
+          const linkedMeetings = await db.select({
+            meetingId: meetingClientLinks.meetingId,
+            relationshipType: meetingClientLinks.relationshipType,
+            confidenceScore: meetingClientLinks.confidenceScore,
+            meeting: {
+              id: meetings.id,
+              title: meetings.title,
+              startTime: meetings.startTime,
+              duration: meetings.duration,
+              zoomMeetingId: meetings.zoomMeetingId
+            }
+          })
+          .from(meetingClientLinks)
+          .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+          .where(eq(meetingClientLinks.ghlContactId, contact.id))
+          .orderBy(desc(meetings.startTime));
+
+          // Fetch key tasks for all linked meetings
+          const meetingIds = linkedMeetings.map(lm => lm.meetingId);
+          
+          let tasksByMeeting: any[] = [];
+          
+          if (meetingIds.length > 0) {
+            const submissions = await db.select({
+              meetingId: sharedAnalysisWorkflowSubmissions.meetingId,
+              keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
+              createdAt: sharedAnalysisWorkflowSubmissions.created_at,
+              completionStatus: sharedAnalysisWorkflowSubmissions.stepCompletionStatus
+            })
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(
+              inArray(sharedAnalysisWorkflowSubmissions.meetingId, meetingIds)
+            );
+
+            // Organize tasks by meeting
+            tasksByMeeting = linkedMeetings.map(lm => {
+              const submission = submissions.find(s => s.meetingId === lm.meetingId);
+              return {
+                meeting: lm.meeting,
+                keyTasks: submission?.keyTasks || null,
+                analysisDate: submission?.createdAt || null,
+                completionStatus: submission?.completionStatus || null
+              };
+            }).filter(item => item.keyTasks !== null);
+          }
+
+          return {
+            id: contact.id,
+            ghlContactId: contact.ghlContactId,
+            firstName: contact.firstName,
+            lastName: contact.lastName,
+            email: contact.email,
+            phone: contact.phone,
+            companyName: contact.companyName,
+            tags: contact.tags,
+            totalMeetings: linkedMeetings.length,
+            meetingsWithTasks: tasksByMeeting.length,
+            tasksByMeeting: tasksByMeeting
+          };
+        })
+      );
+
+      // Filter to only include contacts with tasks if requested
+      const withTasksOnly = req.query.withTasksOnly === 'true';
+      const filteredContacts = withTasksOnly 
+        ? contactsWithTasks.filter(c => c.meetingsWithTasks > 0)
+        : contactsWithTasks;
+
+      const response = {
+        success: true,
+        data: {
+          totalContacts: filteredContacts.length,
+          contactsWithTasks: filteredContacts.filter(c => c.meetingsWithTasks > 0).length,
+          contacts: filteredContacts
+        }
+      };
+
+      res.json(response);
+    } catch (error) {
+      console.error('Error fetching all contacts with tasks:', error);
+      
+      // Log error
+      if (req.apiKey) {
+        await db.insert(apiKeyUsage).values({
+          api_key_id: parseInt(req.apiKey.id),
+          endpoint: `/api/external/contacts`,
+          method: 'GET',
+          status_code: 500,
+          ip_address: req.ip || 'unknown',
+          user_agent: req.get('user-agent') || 'unknown',
+          request_body: null,
+          response_time: 0,
+          error_message: error instanceof Error ? error.message : 'Unknown error'
+        });
+      }
+
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch contacts with tasks'
+      });
+    }
+  }
+);
+
+/**
  * GET /api/external/contacts/:ghlContactId/all-tasks
  * Returns all key tasks from all meetings associated with a GHL contact
  * Requires API key authentication with 'contacts:read' permission

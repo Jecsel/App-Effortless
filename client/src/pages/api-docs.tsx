@@ -10,6 +10,65 @@ export default function ApiDocs() {
 
   const endpoints = [
     {
+      id: 'all-contacts',
+      method: 'GET',
+      path: '/api/external/contacts',
+      description: 'Retrieve all GHL contacts with their associated tasks from meetings',
+      auth: 'Bearer token (API Key)',
+      permission: 'contacts:read',
+      params: [
+        { name: 'withTasksOnly', type: 'query', required: false, description: 'Filter to only show contacts with tasks (true/false)' }
+      ],
+      response: {
+        success: {
+          success: true,
+          data: {
+            totalContacts: 25,
+            contactsWithTasks: 12,
+            contacts: [
+              {
+                id: 1,
+                ghlContactId: "contact_123",
+                firstName: "John",
+                lastName: "Doe",
+                email: "john@example.com",
+                phone: "+1234567890",
+                companyName: "Acme Corp",
+                tags: ["client", "vip"],
+                totalMeetings: 3,
+                meetingsWithTasks: 2,
+                tasksByMeeting: [
+                  {
+                    meeting: {
+                      id: 3314,
+                      title: "Strategy Session",
+                      startTime: "2024-01-01T10:00:00Z",
+                      duration: 60,
+                      zoomMeetingId: "12345678901"
+                    },
+                    keyTasks: {
+                      keyTasks: [
+                        {
+                          task: "Follow up on proposal",
+                          priority: "high"
+                        }
+                      ]
+                    },
+                    analysisDate: "2024-01-01T11:00:00Z",
+                    completionStatus: "completed"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        error: {
+          success: false,
+          error: "Failed to fetch contacts with tasks"
+        }
+      }
+    },
+    {
       id: 'meeting-tasks',
       method: 'GET',
       path: '/api/external/meetings/:meetingId/tasks-and-contacts',
