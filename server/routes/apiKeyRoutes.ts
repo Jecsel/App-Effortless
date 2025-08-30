@@ -218,6 +218,73 @@ router.post('/', requireAdmin, async (req: AuthenticatedRequest, res) => {
   }
 });
 
+// PATCH API key (for simple status updates)
+router.patch('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid API key ID'
+      });
+    }
+    
+    // Only allow isActive updates via PATCH for security
+    const { isActive } = req.body;
+    
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({
+        success: false,
+        error: 'Only isActive status can be updated via PATCH'
+      });
+    }
+    
+    // Check if API key exists and belongs to user
+    const existingKey = await storage.getApiKeyById(id);
+    
+    if (!existingKey) {
+      return res.status(404).json({
+        success: false,
+        error: 'API key not found'
+      });
+    }
+    
+    if (existingKey.created_by !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        error: 'Access denied'
+      });
+    }
+    
+    const updatedKey = await storage.updateApiKey(id, { is_active: isActive });
+    
+    if (!updatedKey) {
+      return res.status(500).json({
+        success: false,
+        error: 'Failed to update API key'
+      });
+    }
+    
+    // Remove sensitive data
+    const sanitizedKey = {
+      ...updatedKey,
+      keyHash: undefined,
+    };
+    
+    res.json({
+      success: true,
+      data: sanitizedKey,
+      message: `API key ${isActive ? 'activated' : 'deactivated'} successfully`
+    });
+  } catch (error) {
+    console.error('Error updating API key status:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to update API key status'
+    });
+  }
+});
+
 // Update API key
 router.put('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
   try {
