@@ -22,7 +22,7 @@ const createApiKeySchema = z.object({
   name: z.string().min(1).max(100),
   permissions: z.array(z.string()).min(1),
   description: z.string().optional(),
-  expiresAt: z.string().datetime().optional(),
+  expiresAt: z.string().transform((val) => val === '' ? undefined : val).pipe(z.string().datetime().optional()),
   ipWhitelist: z.array(z.string()).optional(),
   rateLimit: z.number().min(1).max(10000).optional(),
 });
@@ -31,7 +31,7 @@ const updateApiKeySchema = z.object({
   name: z.string().min(1).max(100).optional(),
   permissions: z.array(z.string()).optional(),
   description: z.string().optional(),
-  expiresAt: z.string().datetime().optional().nullable(),
+  expiresAt: z.string().transform((val) => val === '' ? undefined : val).pipe(z.string().datetime().optional()).nullable(),
   ipWhitelist: z.array(z.string()).optional().nullable(),
   rateLimit: z.number().min(1).max(10000).optional().nullable(),
   isActive: z.boolean().optional(),
