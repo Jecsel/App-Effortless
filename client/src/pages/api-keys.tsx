@@ -275,6 +275,37 @@ export default function ApiKeys() {
     },
   });
 
+  // Regenerate API key mutation
+  const regenerateMutation = useMutation({
+    mutationFn: async (keyId: string) => {
+      const response = await fetch(`/api/admin/api-keys/${keyId}/regenerate`, {
+        method: 'POST',
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to regenerate API key');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/api-keys'] });
+      setShowKeyValue(data.data.apiKey);
+      toast({
+        title: "API Key Regenerated",
+        description: "Your API key has been regenerated. Save it securely - it will not be shown again.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const apiKeys = apiKeysData?.data || [];
 
   const handleCreateApiKey = () => {
@@ -580,11 +611,22 @@ export default function ApiKeys() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            onClick={() => regenerateMutation.mutate(apiKey.id)}
+                            disabled={regenerateMutation.isPending}
+                            data-testid={`button-view-key-${apiKey.id}`}
+                            title="Regenerate & View Key"
+                          >
+                            <Key className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             onClick={() => {
                               setSelectedApiKeyForUsage(apiKey.id);
                               setShowUsageDialog(true);
                             }}
                             data-testid={`button-view-usage-${apiKey.id}`}
+                            title="View Usage Analytics"
                           >
                             <BarChart3 className="h-4 w-4" />
                           </Button>
@@ -596,6 +638,7 @@ export default function ApiKeys() {
                               isActive: !apiKey.isActive 
                             })}
                             data-testid={`button-toggle-status-${apiKey.id}`}
+                            title={apiKey.isActive ? "Deactivate" : "Activate"}
                           >
                             {apiKey.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </Button>
@@ -605,6 +648,7 @@ export default function ApiKeys() {
                             onClick={() => deleteMutation.mutate(apiKey.id)}
                             disabled={deleteMutation.isPending}
                             data-testid={`button-delete-${apiKey.id}`}
+                            title="Delete API Key"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
