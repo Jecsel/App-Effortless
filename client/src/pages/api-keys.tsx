@@ -263,7 +263,9 @@ export default function ApiKeys() {
       return response.json();
     },
     onSuccess: () => {
+      // Force invalidate and refetch the API keys data
       queryClient.invalidateQueries({ queryKey: ['/api/admin/api-keys'] });
+      queryClient.refetchQueries({ queryKey: ['/api/admin/api-keys'] });
       toast({
         title: "API Key Updated",
         description: "The API key status has been updated.",
