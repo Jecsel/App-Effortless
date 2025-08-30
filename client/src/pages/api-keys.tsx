@@ -152,7 +152,7 @@ export default function ApiKeys() {
   }
 
   // Fetch API keys
-  const { data: apiKeysData, isLoading: keysLoading } = useQuery<{ apiKeys: ApiKey[] }>({
+  const { data: apiKeysData, isLoading: keysLoading } = useQuery<{ success: boolean; data: ApiKey[] }>({
     queryKey: ['/api/admin/api-keys'],
     refetchInterval: 30000, // Refresh every 30 seconds
   });
@@ -260,7 +260,7 @@ export default function ApiKeys() {
     },
   });
 
-  const apiKeys = apiKeysData?.apiKeys || [];
+  const apiKeys = apiKeysData?.data || [];
 
   const handleCreateApiKey = () => {
     if (!newApiKey.name.trim()) {
