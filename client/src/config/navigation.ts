@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText } from "lucide-react";
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -25,6 +25,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/field-version-demo", label: "Field Version Demo", icon: Bug, desktopOnly: true },
     { path: "/email-management", label: "Email Management", icon: Mail, desktopOnly: true },
     { path: "/test-sms", label: "Test SMS", icon: Mail, desktopOnly: true },
+    { path: "/api-keys", label: "API Keys", icon: Key, desktopOnly: true },
     { path: "/setup", label: "Setup", icon: Settings },
     { path: "/account", label: "Account", icon: Users, desktopOnly: true },
   ],

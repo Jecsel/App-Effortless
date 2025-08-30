@@ -28,6 +28,7 @@ import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import industryRoutes from "./routes/industryRoutes.js";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
+import apiKeyRoutes from "./routes/apiKeyRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
@@ -1241,6 +1242,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Meeting testing and debugging routes
   app.use('/api/meeting-test', meetingTestRoutes);
+
+  // API Key Management routes (admin only)
+  app.use('/api/admin/api-keys', apiKeyRoutes);
+
+  // Integration endpoints with hybrid authentication (session OR API key)
+  const integrationRoutes = await import('./routes/integrationRoutes');
+  app.use('/api/integration', integrationRoutes.default);
   
   // Email routes
   registerEmailRoutes(app);

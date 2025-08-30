@@ -54,6 +54,19 @@ export function requireAuth(req: any, res: any, next: any) {
   res.status(401).json({ message: 'Authentication required' });
 }
 
+// Admin-only middleware
+export function requireAdmin(req: any, res: any, next: any) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: 'Authentication required' });
+  }
+  
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
+  
+  next();
+}
+
 // Hash password utility
 export async function hashPassword(password: string): Promise<string> {
   const saltRounds = 12;

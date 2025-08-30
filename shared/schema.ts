@@ -1355,3 +1355,76 @@ export type SyncHistory = typeof syncHistory.$inferSelect;
 export type InsertSyncHistory = z.infer<typeof insertSyncHistorySchema>;
 export type SyncSchedule = typeof syncSchedule.$inferSelect;
 export type InsertSyncSchedule = z.infer<typeof insertSyncScheduleSchema>;
+
+// API Key Management Tables
+export const apiKeys = pgTable('api_keys', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(), // Descriptive name for the key
+  keyHash: text('key_hash').notNull().unique(), // Hashed API key for security
+  keyPrefix: text('key_prefix').notNull(), // First few characters for identification (eva_live_...)
+  permissions: json('permissions').$type<string[]>().notNull().default([]), // Array of permission strings
+  createdBy: integer('created_by').references(() => users.id).notNull(),
+  isActive: boolean('is_active').default(true),
+  expiresAt: timestamp('expires_at'), // Null for permanent keys
+  lastUsedAt: timestamp('last_used_at'),
+  requestCount: integer('request_count').default(0),
+  description: text('description'), // Optional description
+  ipWhitelist: json('ip_whitelist').$type<string[]>(), // Optional IP restrictions
+  rateLimit: integer('rate_limit'), // Requests per minute (optional)
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const apiKeyUsage = pgTable('api_key_usage', {
+  id: serial('id').primaryKey(),
+  apiKeyId: integer('api_key_id').references(() => apiKeys.id).notNull(),
+  endpoint: text('endpoint').notNull(), // The API endpoint accessed
+  method: text('method').notNull(), // HTTP method (GET, POST, etc.)
+  userAgent: text('user_agent'),
+  ipAddress: text('ip_address'),
+  responseStatus: integer('response_status').notNull(), // HTTP status code
+  responseTime: integer('response_time'), // Response time in milliseconds
+  requestSize: integer('request_size'), // Request body size in bytes
+  responseSize: integer('response_size'), // Response body size in bytes
+  errorMessage: text('error_message'), // If there was an error
+  metadata: json('metadata').$type<Record<string, any>>(), // Additional context
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// Insert schemas for API key tables
+export const insertApiKeySchema = createInsertSchema(apiKeys).omit({
+  id: true,
+  keyHash: true,
+  keyPrefix: true,
+  requestCount: true,
+  lastUsedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertApiKeyUsageSchema = createInsertSchema(apiKeyUsage).omit({
+  id: true,
+  createdAt: true,
+});
+
+// API Key relations
+export const apiKeysRelations = relations(apiKeys, ({ one, many }) => ({
+  creator: one(users, {
+    fields: [apiKeys.createdBy],
+    references: [users.id],
+  }),
+  usage: many(apiKeyUsage),
+}));
+
+export const apiKeyUsageRelations = relations(apiKeyUsage, ({ one }) => ({
+  apiKey: one(apiKeys, {
+    fields: [apiKeyUsage.apiKeyId],
+    references: [apiKeys.id],
+  }),
+}));
+
+// API Key types
+export type ApiKey = typeof apiKeys.$inferSelect;
+export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
+export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
+export type InsertApiKeyUsage = z.infer<typeof insertApiKeyUsageSchema>;

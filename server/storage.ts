@@ -6,6 +6,8 @@ import {
   analyses,
   salesAnalyses,
   uploadedTranscripts,
+  apiKeys,
+  apiKeyUsage,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -17,10 +19,14 @@ import {
   type Analysis,
   type InsertAnalysis,
   type UploadedTranscript,
-  type InsertUploadedTranscript
+  type InsertUploadedTranscript,
+  type ApiKey,
+  type InsertApiKey,
+  type ApiKeyUsage,
+  type InsertApiKeyUsage
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, sql, ilike } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -70,6 +76,20 @@ export interface IStorage {
   // Transcript processing methods
   getMeetingsWithoutTranscripts(userId: number, limit?: number): Promise<Meeting[]>;
   getTranscriptStats(userId: number, userRole?: string): Promise<any>;
+  
+  // API Key methods
+  getApiKeyByHash(keyHash: string): Promise<ApiKey | undefined>;
+  getApiKeyById(id: number): Promise<ApiKey | undefined>;
+  getApiKeysByUserId(userId: number): Promise<ApiKey[]>;
+  createApiKey(apiKey: InsertApiKey): Promise<ApiKey>;
+  updateApiKey(id: number, updates: Partial<ApiKey>): Promise<ApiKey | undefined>;
+  deleteApiKey(id: number): Promise<void>;
+  updateApiKeyUsage(apiKeyId: number): Promise<void>;
+  
+  // API Key Usage methods
+  createApiKeyUsage(usage: InsertApiKeyUsage): Promise<ApiKeyUsage>;
+  getApiKeyUsage(apiKeyId: number, limit?: number): Promise<ApiKeyUsage[]>;
+  getApiKeyUsageStats(apiKeyId: number): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -517,6 +537,92 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error(`[Storage] Error auto-linking meeting ${meeting.id}:`, error);
     }
+  }
+
+  // API Key methods
+  async getApiKeyByHash(keyHash: string): Promise<ApiKey | undefined> {
+    const [apiKey] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, keyHash));
+    return apiKey || undefined;
+  }
+
+  async getApiKeyById(id: number): Promise<ApiKey | undefined> {
+    const [apiKey] = await db.select().from(apiKeys).where(eq(apiKeys.id, id));
+    return apiKey || undefined;
+  }
+
+  async getApiKeysByUserId(userId: number): Promise<ApiKey[]> {
+    return await db.select().from(apiKeys).where(eq(apiKeys.createdBy, userId)).orderBy(desc(apiKeys.createdAt));
+  }
+
+  async createApiKey(insertApiKey: InsertApiKey): Promise<ApiKey> {
+    const [apiKey] = await db
+      .insert(apiKeys)
+      .values(insertApiKey)
+      .returning();
+    return apiKey;
+  }
+
+  async updateApiKey(id: number, updates: Partial<ApiKey>): Promise<ApiKey | undefined> {
+    const [updated] = await db
+      .update(apiKeys)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(apiKeys.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteApiKey(id: number): Promise<void> {
+    await db.delete(apiKeys).where(eq(apiKeys.id, id));
+  }
+
+  async updateApiKeyUsage(apiKeyId: number): Promise<void> {
+    await db
+      .update(apiKeys)
+      .set({ 
+        lastUsedAt: new Date(),
+        requestCount: sql`${apiKeys.requestCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(apiKeys.id, apiKeyId));
+  }
+
+  // API Key Usage methods
+  async createApiKeyUsage(insertUsage: InsertApiKeyUsage): Promise<ApiKeyUsage> {
+    const [usage] = await db
+      .insert(apiKeyUsage)
+      .values(insertUsage)
+      .returning();
+    return usage;
+  }
+
+  async getApiKeyUsage(apiKeyId: number, limit: number = 100): Promise<ApiKeyUsage[]> {
+    return await db
+      .select()
+      .from(apiKeyUsage)
+      .where(eq(apiKeyUsage.apiKeyId, apiKeyId))
+      .orderBy(desc(apiKeyUsage.createdAt))
+      .limit(limit);
+  }
+
+  async getApiKeyUsageStats(apiKeyId: number): Promise<any> {
+    const stats = await db
+      .select({
+        totalRequests: sql<number>`count(*)`,
+        successfulRequests: sql<number>`count(*) filter (where ${apiKeyUsage.responseStatus} >= 200 and ${apiKeyUsage.responseStatus} < 400)`,
+        errorRequests: sql<number>`count(*) filter (where ${apiKeyUsage.responseStatus} >= 400)`,
+        avgResponseTime: sql<number>`avg(${apiKeyUsage.responseTime})`,
+        lastUsed: sql<Date>`max(${apiKeyUsage.createdAt})`
+      })
+      .from(apiKeyUsage)
+      .where(eq(apiKeyUsage.apiKeyId, apiKeyId));
+
+    return stats[0] || {
+      totalRequests: 0,
+      successfulRequests: 0,
+      errorRequests: 0,
+      avgResponseTime: 0,
+      lastUsed: null
+    };
   }
 }
 
