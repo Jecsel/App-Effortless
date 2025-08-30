@@ -655,15 +655,16 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     // Try to get contact email and phone from meeting participants or GHL contacts
     let contactEmail = null;
     let contactNumber = null;
+    let contactId = null;
     
     // Check if we have participant email in the meeting data
     if (meeting.participants && meeting.participants.length > 0) {
       const participant = meeting.participants.find((p: any) => 
-        p.user_name?.toLowerCase().includes(firstName.toLowerCase()) || 
-        p.user_name?.toLowerCase().includes(lastName.toLowerCase())
+        p.name?.toLowerCase().includes(firstName.toLowerCase()) || 
+        p.name?.toLowerCase().includes(lastName.toLowerCase())
       );
-      if (participant?.user_email) {
-        contactEmail = participant.user_email;
+      if (participant?.email) {
+        contactEmail = participant.email;
       }
     }
     
@@ -680,7 +681,12 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
       if (ghlContact.length > 0) {
         contactEmail = contactEmail || ghlContact[0].email;
         contactNumber = ghlContact[0].phone;
-        console.log('📞 [GHL Update] Found contact details:', { email: contactEmail, phone: contactNumber });
+        contactId = ghlContact[0].ghlContactId;
+        console.log('📞 [GHL Update] Found contact details:', { 
+          email: contactEmail, 
+          phone: contactNumber, 
+          contactId: contactId 
+        });
       }
     } catch (error) {
       console.log('⚠️ [GHL Update] Could not retrieve additional contact details:', error);
@@ -706,7 +712,8 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
         last_name: lastName,
         client_name: clientName,
         email: contactEmail,
-        contact_number: contactNumber
+        contact_number: contactNumber,
+        contact_id: contactId
       },
       
       // Meeting Details
