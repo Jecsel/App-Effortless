@@ -579,7 +579,9 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     // Common patterns: 
     // "TradieVA Strategy Session - John Smith"
     // "TradieVA Strategy Session (Type) - Jane Doe"
-    // "Meeting with Bob Johnson"
+    // "Meeting with Bob Johnson"  
+    // "Jessa Artacho TradieVA interview"
+    // "Michael Spencer TradieVA Interview"
     console.log('📝 [GHL Update] Extracting client name from title:', meeting.title);
     
     let clientName = null;
@@ -591,13 +593,17 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
       // Handle "Meeting with X" pattern
       const withIndex = meeting.title.toLowerCase().indexOf('with ');
       clientName = meeting.title.substring(withIndex + 5).trim();
+    } else if (meeting.title.toLowerCase().includes('tradieva')) {
+      // Handle "Client Name TradieVA interview" pattern
+      const tradieIndex = meeting.title.toLowerCase().indexOf('tradieva');
+      clientName = meeting.title.substring(0, tradieIndex).trim();
     }
     
     if (!clientName) {
       console.log('⚠️ [GHL Update] Could not extract client name from title');
       return res.status(400).json({
         success: false,
-        message: 'Could not identify client from meeting title. Title should contain client name after " - " or "with"'
+        message: 'Could not identify client from meeting title. Title should contain client name before "TradieVA", after " - " or after "with"'
       });
     }
     
