@@ -29,6 +29,7 @@ import industryRoutes from "./routes/industryRoutes.js";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
+import externalApiRoutes from "./routes/externalApiRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
@@ -1249,6 +1250,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Integration endpoints with hybrid authentication (session OR API key)
   const integrationRoutes = await import('./routes/integrationRoutes');
   app.use('/api/integration', integrationRoutes.default);
+
+  // External API endpoints (API key authentication only)
+  app.use('/api/external', externalApiRoutes);
   
   // Email routes
   registerEmailRoutes(app);
