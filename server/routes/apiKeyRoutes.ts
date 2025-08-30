@@ -155,15 +155,20 @@ router.get('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
 // Create new API key
 router.post('/', requireAdmin, async (req: AuthenticatedRequest, res) => {
   try {
+    console.log('[DEBUG] API Key Creation Request Body:', JSON.stringify(req.body, null, 2));
+    
     const validation = createApiKeySchema.safeParse(req.body);
     
     if (!validation.success) {
+      console.log('[DEBUG] Validation Failed:', JSON.stringify(validation.error.issues, null, 2));
       return res.status(400).json({
         success: false,
         error: 'Invalid input',
         details: validation.error.issues
       });
     }
+    
+    console.log('[DEBUG] Validation Success - Parsed Data:', JSON.stringify(validation.data, null, 2));
     
     const { name, permissions, description, expiresAt, ipWhitelist, rateLimit } = validation.data;
     
