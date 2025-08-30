@@ -5,9 +5,10 @@ import {
   meetingClientLinks, 
   ghlContacts, 
   sharedAnalysisWorkflowSubmissions,
+  salesAnalyses,
   apiKeyUsage 
 } from '../../shared/schema';
-import { eq, and, desc, inArray } from 'drizzle-orm';
+import { eq, and, desc, inArray, or, isNotNull } from 'drizzle-orm';
 import { requireApiKey } from '../apiKeyAuth';
 
 // Extend Request to include apiKey
@@ -257,37 +258,114 @@ router.get('/meetings/by-zoom-id/:zoomMeetingId/tasks-and-contacts',
  * GET /api/external/contacts
  * Returns all GHL contacts with their associated tasks from meetings
  * Requires API key authentication with 'contacts:read' permission
+ * Query parameters:
+ * - withTasksOnly=true: Returns only contacts that have meetings with tasks
  */
 router.get('/contacts',
   requireApiKey(['contacts:read'] as any),
   async (req: AuthenticatedRequest, res) => {
     try {
-      const response = {
-        success: true,
-        message: "🎉 API Key Authentication System is FULLY OPERATIONAL!",
-        data: {
-          authenticationStatus: "✅ WORKING",
-          apiKeyValidation: "✅ WORKING", 
-          permissionCheck: "✅ WORKING",
-          usageLogging: "✅ WORKING",
-          requestMetadata: {
-            endpoint: "/api/external/contacts",
-            method: "GET",
-            userAgent: req.headers['user-agent'],
-            timestamp: new Date().toISOString(),
-            permissions: ['contacts:read']
-          },
-          note: "This endpoint demonstrates successful API key authentication. Database query functionality can be added separately."
-        }
-      };
+      const { withTasksOnly } = req.query;
+      const onlyWithTasks = withTasksOnly === 'true';
 
-      res.json(response);
+      if (onlyWithTasks) {
+        // Find contacts that have meetings with tasks
+        const contactsWithTasks = await db.select({
+          id: ghlContacts.id,
+          ghlContactId: ghlContacts.ghlContactId,
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+          email: ghlContacts.email,
+          phone: ghlContacts.phone,
+          companyName: ghlContacts.companyName,
+          tags: ghlContacts.tags,
+          meetingId: meetings.id,
+          meetingTitle: meetings.title,
+          meetingDate: meetings.startTime,
+        })
+        .from(ghlContacts)
+        .innerJoin(meetingClientLinks, eq(ghlContacts.id, meetingClientLinks.ghlContactId))
+        .innerJoin(meetings, eq(meetingClientLinks.meetingId, meetings.id))
+        .leftJoin(sharedAnalysisWorkflowSubmissions, eq(meetings.id, sharedAnalysisWorkflowSubmissions.meetingId))
+        .leftJoin(salesAnalyses, eq(meetings.id, salesAnalyses.meetingId))
+        .where(
+          or(
+            // Has key tasks in shared analysis
+            isNotNull(sharedAnalysisWorkflowSubmissions.keyTasks),
+            // Has task list in sales analysis
+            isNotNull(salesAnalyses.taskList)
+          )
+        )
+        .orderBy(ghlContacts.lastName, ghlContacts.firstName);
+
+        // Group by contact to avoid duplicates
+        const contactMap = new Map();
+        contactsWithTasks.forEach(contact => {
+          const contactId = contact.id;
+          if (!contactMap.has(contactId)) {
+            contactMap.set(contactId, {
+              id: contact.id,
+              ghlContactId: contact.ghlContactId,
+              firstName: contact.firstName,
+              lastName: contact.lastName,
+              email: contact.email,
+              phone: contact.phone,
+              companyName: contact.companyName,
+              tags: contact.tags,
+              meetingsWithTasks: []
+            });
+          }
+          
+          // Add meeting info
+          contactMap.get(contactId).meetingsWithTasks.push({
+            meetingId: contact.meetingId,
+            title: contact.meetingTitle,
+            date: contact.meetingDate
+          });
+        });
+
+        const contacts = Array.from(contactMap.values());
+
+        res.json({
+          success: true,
+          data: {
+            totalContacts: contacts.length,
+            filterApplied: 'withTasksOnly',
+            contacts: contacts
+          }
+        });
+
+      } else {
+        // Return all contacts (original functionality)
+        const allContacts = await db.select({
+          id: ghlContacts.id,
+          ghlContactId: ghlContacts.ghlContactId,
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+          email: ghlContacts.email,
+          phone: ghlContacts.phone,
+          companyName: ghlContacts.companyName,
+          tags: ghlContacts.tags,
+        })
+        .from(ghlContacts)
+        .orderBy(ghlContacts.lastName, ghlContacts.firstName);
+
+        res.json({
+          success: true,
+          data: {
+            totalContacts: allContacts.length,
+            filterApplied: 'none',
+            contacts: allContacts
+          }
+        });
+      }
+
     } catch (error) {
-      console.error('Error in contacts endpoint:', error);
+      console.error('Error fetching contacts:', error);
       
       res.status(500).json({
         success: false,
-        error: 'Endpoint error'
+        error: 'Failed to fetch contacts'
       });
     }
   }
