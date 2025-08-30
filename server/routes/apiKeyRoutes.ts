@@ -490,13 +490,6 @@ router.post('/:id/regenerate', requireAdmin, async (req: AuthenticatedRequest, r
       });
     }
     
-    console.log('Regenerate API key check:', {
-      keyId: id,
-      keyOwnerId: existingKey.created_by,
-      currentUserId: req.user.id,
-      userObj: req.user
-    });
-    
     if (existingKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,

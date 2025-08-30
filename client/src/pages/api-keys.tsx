@@ -31,6 +31,8 @@ import {
 import { format, formatDistanceToNow } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreVertical, RefreshCw } from 'lucide-react';
 
 // Types
 interface ApiKey {
@@ -124,6 +126,7 @@ export default function ApiKeys() {
   const [showUsageDialog, setShowUsageDialog] = useState(false);
   const [selectedApiKeyForUsage, setSelectedApiKeyForUsage] = useState<string | null>(null);
   const [showKeyValue, setShowKeyValue] = useState<string | null>(null);
+  const [confirmRegenerateId, setConfirmRegenerateId] = useState<string | null>(null);
   const [newApiKey, setNewApiKey] = useState<CreateApiKeyRequest>({
     name: '',
     description: '',
@@ -489,6 +492,17 @@ export default function ApiKeys() {
         </Dialog>
       </div>
 
+      {/* Security notice */}
+      <Alert className="border-blue-200 bg-blue-50">
+        <Shield className="h-4 w-4 text-blue-600" />
+        <AlertDescription>
+          <p className="text-sm text-blue-800">
+            <strong>Security Note:</strong> API keys are securely hashed and cannot be retrieved after creation. 
+            Only the prefix is stored for identification. If you lose your key, you'll need to create a new one.
+          </p>
+        </AlertDescription>
+      </Alert>
+
       {/* Show newly created API key */}
       {showKeyValue && (
         <Alert className="border-green-200 bg-green-50">
@@ -571,9 +585,23 @@ export default function ApiKeys() {
                           {apiKey.description && (
                             <p className="text-sm text-gray-500">{apiKey.description}</p>
                           )}
-                          <p className="text-xs text-gray-400 font-mono mt-1">
-                            ID: {apiKey.id}
-                          </p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <code className="text-xs text-gray-600 font-mono bg-gray-100 px-2 py-1 rounded">
+                              {apiKey.keyPrefix || apiKey.key_prefix || 'eva_live_***'}
+                            </code>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2"
+                              onClick={() => {
+                                const prefix = apiKey.keyPrefix || apiKey.key_prefix || 'eva_live_***';
+                                copyToClipboard(prefix, "Key Prefix");
+                              }}
+                              title="Copy key prefix"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </Button>
+                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -611,16 +639,6 @@ export default function ApiKeys() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => regenerateMutation.mutate(apiKey.id)}
-                            disabled={regenerateMutation.isPending}
-                            data-testid={`button-view-key-${apiKey.id}`}
-                            title="Regenerate & View Key"
-                          >
-                            <Key className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
                             onClick={() => {
                               setSelectedApiKeyForUsage(apiKey.id);
                               setShowUsageDialog(true);
@@ -642,16 +660,35 @@ export default function ApiKeys() {
                           >
                             {apiKey.isActive ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => deleteMutation.mutate(apiKey.id)}
-                            disabled={deleteMutation.isPending}
-                            data-testid={`button-delete-${apiKey.id}`}
-                            title="Delete API Key"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                data-testid={`button-more-${apiKey.id}`}
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem 
+                                onClick={() => setConfirmRegenerateId(apiKey.id)}
+                                className="text-yellow-600"
+                              >
+                                <RefreshCw className="h-4 w-4 mr-2" />
+                                Regenerate Key
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem 
+                                onClick={() => deleteMutation.mutate(apiKey.id)}
+                                className="text-red-600"
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete Key
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -704,6 +741,48 @@ export default function ApiKeys() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Regenerate Confirmation Dialog */}
+      {confirmRegenerateId && (
+        <Dialog open={!!confirmRegenerateId} onOpenChange={() => setConfirmRegenerateId(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Regenerate API Key</DialogTitle>
+              <DialogDescription>
+                <Alert className="border-yellow-200 bg-yellow-50 mt-3">
+                  <AlertCircle className="h-4 w-4 text-yellow-600" />
+                  <AlertDescription>
+                    <p className="text-sm text-yellow-800">
+                      <strong>Warning:</strong> This will permanently invalidate the current API key. 
+                      Any applications using the old key will stop working immediately.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+                <p className="mt-4">
+                  Are you sure you want to regenerate this API key? You'll receive a new key that must be updated in all your integrations.
+                </p>
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-3 mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setConfirmRegenerateId(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  regenerateMutation.mutate(confirmRegenerateId);
+                  setConfirmRegenerateId(null);
+                }}
+              >
+                Regenerate Key
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Usage Details Dialog */}
       <Dialog open={showUsageDialog} onOpenChange={setShowUsageDialog}>
