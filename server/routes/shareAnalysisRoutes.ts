@@ -776,7 +776,7 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
     };
 
     try {
-      const webhookUrl = 'https://services.leadconnectorhq.com/hooks/lYTmNQLXempcoysCpeaw/webhook-trigger/26299d4a-5cf2-4434-bedb-07cbfe73b82a';
+      const webhookUrl = 'https://services.leadconnectorhq.com/hooks/lYTmNQLXempcoysCpeaw/webhook-trigger/8a89566d-58c5-443a-b10e-bb1680af97b9';
       
       console.log('📤 [GHL Update] Sending webhook payload:', JSON.stringify(webhookPayload, null, 2));
       
