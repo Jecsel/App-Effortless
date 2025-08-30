@@ -1360,57 +1360,57 @@ export type InsertSyncSchedule = z.infer<typeof insertSyncScheduleSchema>;
 export const apiKeys = pgTable('api_keys', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(), // Descriptive name for the key
-  keyHash: text('key_hash').notNull().unique(), // Hashed API key for security
-  keyPrefix: text('key_prefix').notNull(), // First few characters for identification (eva_live_...)
+  key_hash: text('key_hash').notNull().unique(), // Hashed API key for security
+  key_prefix: text('key_prefix').notNull(), // First few characters for identification (eva_live_...)
   permissions: json('permissions').$type<string[]>().notNull().default([]), // Array of permission strings
-  createdBy: integer('created_by').references(() => users.id).notNull(),
-  isActive: boolean('is_active').default(true),
-  expiresAt: timestamp('expires_at'), // Null for permanent keys
-  lastUsedAt: timestamp('last_used_at'),
-  requestCount: integer('request_count').default(0),
+  created_by: integer('created_by').references(() => users.id).notNull(),
+  is_active: boolean('is_active').default(true),
+  expires_at: timestamp('expires_at'), // Null for permanent keys
+  last_used_at: timestamp('last_used_at'),
+  request_count: integer('request_count').default(0),
   description: text('description'), // Optional description
-  ipWhitelist: json('ip_whitelist').$type<string[]>(), // Optional IP restrictions
-  rateLimit: integer('rate_limit'), // Requests per minute (optional)
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  ip_whitelist: json('ip_whitelist').$type<string[]>(), // Optional IP restrictions
+  rate_limit: integer('rate_limit'), // Requests per minute (optional)
+  created_at: timestamp('created_at').defaultNow().notNull(),
+  updated_at: timestamp('updated_at').defaultNow().notNull(),
 });
 
 export const apiKeyUsage = pgTable('api_key_usage', {
   id: serial('id').primaryKey(),
-  apiKeyId: integer('api_key_id').references(() => apiKeys.id).notNull(),
+  api_key_id: integer('api_key_id').references(() => apiKeys.id).notNull(),
   endpoint: text('endpoint').notNull(), // The API endpoint accessed
   method: text('method').notNull(), // HTTP method (GET, POST, etc.)
-  userAgent: text('user_agent'),
-  ipAddress: text('ip_address'),
-  responseStatus: integer('response_status').notNull(), // HTTP status code
-  responseTime: integer('response_time'), // Response time in milliseconds
-  requestSize: integer('request_size'), // Request body size in bytes
-  responseSize: integer('response_size'), // Response body size in bytes
-  errorMessage: text('error_message'), // If there was an error
+  user_agent: text('user_agent'),
+  ip_address: text('ip_address'),
+  response_status: integer('response_status').notNull(), // HTTP status code
+  response_time: integer('response_time'), // Response time in milliseconds
+  request_size: integer('request_size'), // Request body size in bytes
+  response_size: integer('response_size'), // Response body size in bytes
+  error_message: text('error_message'), // If there was an error
   metadata: json('metadata').$type<Record<string, any>>(), // Additional context
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  created_at: timestamp('created_at').defaultNow().notNull(),
 });
 
 // Insert schemas for API key tables
 export const insertApiKeySchema = createInsertSchema(apiKeys).omit({
   id: true,
-  keyHash: true,
-  keyPrefix: true,
-  requestCount: true,
-  lastUsedAt: true,
-  createdAt: true,
-  updatedAt: true,
+  key_hash: true,
+  key_prefix: true,
+  request_count: true,
+  last_used_at: true,
+  created_at: true,
+  updated_at: true,
 });
 
 export const insertApiKeyUsageSchema = createInsertSchema(apiKeyUsage).omit({
   id: true,
-  createdAt: true,
+  created_at: true,
 });
 
 // API Key relations
 export const apiKeysRelations = relations(apiKeys, ({ one, many }) => ({
   creator: one(users, {
-    fields: [apiKeys.createdBy],
+    fields: [apiKeys.created_by],
     references: [users.id],
   }),
   usage: many(apiKeyUsage),
@@ -1418,7 +1418,7 @@ export const apiKeysRelations = relations(apiKeys, ({ one, many }) => ({
 
 export const apiKeyUsageRelations = relations(apiKeyUsage, ({ one }) => ({
   apiKey: one(apiKeys, {
-    fields: [apiKeyUsage.apiKeyId],
+    fields: [apiKeyUsage.api_key_id],
     references: [apiKeys.id],
   }),
 }));

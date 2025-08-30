@@ -541,7 +541,7 @@ export class DatabaseStorage implements IStorage {
 
   // API Key methods
   async getApiKeyByHash(keyHash: string): Promise<ApiKey | undefined> {
-    const [apiKey] = await db.select().from(apiKeys).where(eq(apiKeys.keyHash, keyHash));
+    const [apiKey] = await db.select().from(apiKeys).where(eq(apiKeys.key_hash, keyHash));
     return apiKey || undefined;
   }
 
@@ -551,7 +551,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getApiKeysByUserId(userId: number): Promise<ApiKey[]> {
-    return await db.select().from(apiKeys).where(eq(apiKeys.createdBy, userId)).orderBy(desc(apiKeys.createdAt));
+    return await db.select().from(apiKeys).where(eq(apiKeys.created_by, userId)).orderBy(desc(apiKeys.created_at));
   }
 
   async createApiKey(insertApiKey: InsertApiKey): Promise<ApiKey> {
@@ -565,7 +565,7 @@ export class DatabaseStorage implements IStorage {
   async updateApiKey(id: number, updates: Partial<ApiKey>): Promise<ApiKey | undefined> {
     const [updated] = await db
       .update(apiKeys)
-      .set({ ...updates, updatedAt: new Date() })
+      .set({ ...updates, updated_at: new Date() })
       .where(eq(apiKeys.id, id))
       .returning();
     return updated || undefined;
@@ -579,9 +579,9 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(apiKeys)
       .set({ 
-        lastUsedAt: new Date(),
-        requestCount: sql`${apiKeys.requestCount} + 1`,
-        updatedAt: new Date()
+        last_used_at: new Date(),
+        request_count: sql`${apiKeys.request_count} + 1`,
+        updated_at: new Date()
       })
       .where(eq(apiKeys.id, apiKeyId));
   }

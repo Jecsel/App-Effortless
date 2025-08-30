@@ -88,8 +88,8 @@ router.get('/', requireAdmin, async (req: AuthenticatedRequest, res) => {
     // Remove sensitive data from response
     const sanitizedKeys = apiKeys.map((key: ApiKey) => ({
       ...key,
-      keyHash: undefined, // Don't send hash
-      keyPrefix: key.keyPrefix, // Keep prefix for identification
+      key_hash: undefined, // Don't send hash
+      key_prefix: key.key_prefix, // Keep prefix for identification
     }));
     
     res.json({
@@ -126,7 +126,7 @@ router.get('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
     }
     
     // Ensure user can only access their own API keys
-    if (apiKey.createdBy !== req.user.id) {
+    if (apiKey.created_by !== req.user.id) {
       return res.status(403).json({
         success: false,
         error: 'Access denied'
