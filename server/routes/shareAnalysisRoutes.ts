@@ -739,7 +739,16 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
           'eva_shared_link_url': shareUrl,
           'eva_link_updated_date': new Date().toISOString(),
           'eva_link_expires_at': expiresAt ? expiresAt.toISOString() : null,
-          'eva_meeting_title': meeting.title
+          'eva_meeting_title': meeting.title,
+          'eva_contact_first_name': contact.firstName || '',
+          'eva_contact_last_name': contact.lastName || '',
+          'eva_contact_email': contact.email || '',
+          'eva_contact_full_name': contactFullName,
+          'eva_meeting_id': meetingId.toString(),
+          'eva_meeting_start_time': meeting.startTime ? meeting.startTime.toISOString() : '',
+          'eva_meeting_duration': meeting.duration?.toString() || '',
+          'eva_share_token': shareToken,
+          'eva_analysis_mode': mode
         }
       );
 
