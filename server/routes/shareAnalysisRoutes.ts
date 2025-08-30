@@ -760,7 +760,7 @@ router.post('/meetings/:meetingId/update-ghl', async (req, res) => {
       email: contactEmail,
       phone: contactNumber,
       ghl_contact_id: contactId,
-      object_id: contactId,
+      id: contactId,
       
       // Meeting Details
       meeting_id: meetingId,
