@@ -72,6 +72,41 @@ router.post('/sync-opportunities', requireAuth, async (req, res) => {
   }
 });
 
+// Get single GHL contact by ghlContactId
+router.get('/contacts/:ghlContactId', requireAuth, async (req, res) => {
+  try {
+    const { ghlContactId } = req.params;
+    
+    // Find contact by ghlContactId
+    const contact = await db.select({
+      id: ghlContacts.id,
+      ghlContactId: ghlContacts.ghlContactId,
+      firstName: ghlContacts.firstName,
+      lastName: ghlContacts.lastName,
+      email: ghlContacts.email,
+      phone: ghlContacts.phone,
+      companyName: ghlContacts.companyName,
+      source: ghlContacts.source,
+      tags: ghlContacts.tags,
+      locationId: ghlContacts.locationId,
+      createdAt: ghlContacts.createdAt,
+      updatedAt: ghlContacts.updatedAt,
+    })
+    .from(ghlContacts)
+    .where(eq(ghlContacts.ghlContactId, ghlContactId))
+    .limit(1);
+
+    if (contact.length === 0) {
+      return res.status(404).json({ error: 'Contact not found' });
+    }
+
+    res.json(contact[0]);
+  } catch (error) {
+    console.error('Error fetching contact by ghlContactId:', error);
+    res.status(500).json({ error: 'Failed to fetch contact' });
+  }
+});
+
 // Get GHL contacts with optional search
 router.get('/contacts', requireAuth, async (req, res) => {
   try {
