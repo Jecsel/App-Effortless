@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book } from "lucide-react";
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book, Server } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -6,6 +6,7 @@ export interface NavItem {
   icon?: any;
   desktopOnly?: boolean;
   mobileOnly?: boolean;
+  children?: NavItem[];
 }
 
 export const navigationConfig: Record<string, NavItem[]> = {
@@ -25,9 +26,17 @@ export const navigationConfig: Record<string, NavItem[]> = {
     { path: "/field-version-demo", label: "Field Version Demo", icon: Bug, desktopOnly: true },
     { path: "/email-management", label: "Email Management", icon: Mail, desktopOnly: true },
     { path: "/test-sms", label: "Test SMS", icon: Mail, desktopOnly: true },
-    { path: "/api-keys", label: "API Keys", icon: Key, desktopOnly: true },
-    { path: "/api-test", label: "API Test", icon: TestTube, desktopOnly: true },
-    { path: "/api-docs", label: "API Docs", icon: Book, desktopOnly: true },
+    { 
+      path: "/api", 
+      label: "API Management", 
+      icon: Server, 
+      desktopOnly: true,
+      children: [
+        { path: "/api-keys", label: "API Keys", icon: Key },
+        { path: "/api-test", label: "API Testing", icon: TestTube },
+        { path: "/api-docs", label: "Documentation", icon: Book }
+      ]
+    },
     { path: "/setup", label: "Setup", icon: Settings },
     { path: "/account", label: "Account", icon: Users, desktopOnly: true },
   ],
