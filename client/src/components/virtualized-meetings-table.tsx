@@ -151,21 +151,24 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               Details
             </Button>
             
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                const externalUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/analytics?meeting=${meeting.id}`;
-                window.open(externalUrl, '_blank');
-              }}
-              className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
-              title="View tasks for this meeting"
-              data-testid={`button-tasks-${meeting.id}`}
-            >
-              <CheckSquare className="w-3 h-3 mr-1" />
-              Tasks
-            </Button>
+            {hasContacts && links[0]?.contact?.ghlContactId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const ghlContactId = links[0].contact.ghlContactId;
+                  const externalUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${ghlContactId}`;
+                  window.open(externalUrl, '_blank');
+                }}
+                className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
+                title="View contact tasks"
+                data-testid={`button-tasks-${meeting.id}`}
+              >
+                <CheckSquare className="w-3 h-3 mr-1" />
+                Tasks
+              </Button>
+            )}
             
             <Button
               variant="default"
