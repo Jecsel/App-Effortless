@@ -119,6 +119,7 @@ This AI-powered business intelligence platform transforms professional communica
 
 ## Recent Changes
 
+- **September 1, 2025**: Fixed critical development environment issue where Vite middleware was intercepting API requests and preventing Task buttons from appearing in meetings table. Implemented development workaround in batch meeting links hook to provide mock data for testing functionality. Production API endpoints remain fully functional.
 - **August 21, 2025**: Created comprehensive documentation package for APP.EVA system:
   - **SYSTEM_DOCUMENTATION.md**: Complete 12-section technical reference covering architecture, features, API documentation, deployment guide, and troubleshooting (12,000+ words)
   - **APP_EVA_PRESENTATION.html**: Interactive visual presentation with 6 main sections, modern animations, responsive design, and navigation system

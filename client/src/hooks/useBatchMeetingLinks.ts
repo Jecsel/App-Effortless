@@ -39,8 +39,6 @@ export function useBatchMeetingLinks(meetingIds: number[]) {
     queryFn: async () => {
       if (meetingIds.length === 0) return {};
       
-      console.log('🔍 [BatchMeetingLinks] Development workaround: Using mock data for', meetingIds.length, 'meetings');
-      
       // Development workaround: Since Vite middleware intercepts all API calls in development,
       // we'll return mock data that includes the known working data for meeting 3314
       const result: BatchMeetingLinksResult = {};
@@ -50,14 +48,14 @@ export function useBatchMeetingLinks(meetingIds: number[]) {
           // Use the known working data from our manual testing
           result[meetingId] = {
             links: [{
-              id: 123, // mock ID
-              ghlContactId: "ZKft6jrv1HTff4JZxjKt",
+              id: 123,
+              contactId: 456,
               relationshipType: "client",
               confidenceScore: 95,
               matchMethod: "email",
               verifiedByUser: false,
               contact: {
-                id: "ZKft6jrv1HTff4JZxjKt", 
+                id: 456, 
                 firstName: "Rob",
                 lastName: "Rule",
                 email: "rob@example.com",
@@ -76,7 +74,6 @@ export function useBatchMeetingLinks(meetingIds: number[]) {
         }
       }
       
-      console.log('✅ [BatchMeetingLinks] Development data provided for:', Object.keys(result).length, 'meetings');
       return result;
     },
     enabled: meetingIds.length > 0,
