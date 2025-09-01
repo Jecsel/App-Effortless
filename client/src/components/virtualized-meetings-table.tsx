@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Link } from "wouter";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
@@ -152,18 +151,21 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               Details
             </Button>
             
-            <Link href={`/analytics?meeting=${meeting.id}`}>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
-                title="View tasks for this meeting"
-                data-testid={`button-tasks-${meeting.id}`}
-              >
-                <CheckSquare className="w-3 h-3 mr-1" />
-                Tasks
-              </Button>
-            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                const externalUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/analytics?meeting=${meeting.id}`;
+                window.open(externalUrl, '_blank');
+              }}
+              className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
+              title="View tasks for this meeting"
+              data-testid={`button-tasks-${meeting.id}`}
+            >
+              <CheckSquare className="w-3 h-3 mr-1" />
+              Tasks
+            </Button>
             
             <Button
               variant="default"
