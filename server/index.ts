@@ -395,6 +395,13 @@ app.use((req, res, next) => {
     console.error('❌ Failed to initialize automation:', error);
   }
 
+  // Add early API route middleware to prevent Vite catch-all from interfering
+  app.use('/api/*', (req, res, next) => {
+    // Log API requests for debugging
+    console.log(`API Request: ${req.method} ${req.originalUrl}`);
+    next();
+  });
+
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes

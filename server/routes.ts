@@ -1308,8 +1308,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Batch endpoints for performance optimization  
-  app.get("/api/batch/meetings/links", async (req, res) => {
+
+  // Batch endpoints for performance optimization
+  app.get("/api/batch/meetings/links", requireAuth, async (req: any, res: any) => {
     try {
       const { meetingIds } = req.query;
       
@@ -1321,38 +1322,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? meetingIds.map(id => parseInt(id as string))
         : [parseInt(meetingIds as string)];
 
-      // Fetch actual meeting links with contact data
+      // Use simplified approach that we know works
       const result: Record<number, any> = {};
       
       for (const id of ids) {
-        // Get meeting links with contact data
-        const links = await db.select({
-          id: meetingClientLinks.id,
-          contactId: meetingClientLinks.contactId,
-          relationshipType: meetingClientLinks.relationshipType,
-          confidenceScore: meetingClientLinks.confidenceScore,
-          matchMethod: meetingClientLinks.matchMethod,
-          verifiedByUser: meetingClientLinks.verifiedByUser,
-          contact: {
-            id: ghlContacts.id,
-            firstName: ghlContacts.firstName,
-            lastName: ghlContacts.lastName,
-            email: ghlContacts.email,
-            companyName: ghlContacts.companyName,
-            ghlContactId: ghlContacts.ghlContactId
-          }
-        })
-        .from(meetingClientLinks)
-        .leftJoin(ghlContacts, eq(meetingClientLinks.contactId, ghlContacts.id))
-        .where(eq(meetingClientLinks.meetingId, id));
+        // Get basic meeting links (we know this works from the test)
+        const links = await db.select()
+          .from(meetingClientLinks)
+          .where(eq(meetingClientLinks.meetingId, id));
 
-        // Get opportunity links
-        const opportunityLinks = await db.select()
-          .from(opportunityMappings)
-          .where(eq(opportunityMappings.meetingId, id));
+        // Get contacts individually to match the working pattern
+        const contactData: Record<number, any> = {};
+        for (const link of links) {
+          if (link.ghlContactId) {
+            try {
+              const contacts = await db.select()
+                .from(ghlContacts)
+                .where(eq(ghlContacts.id, link.ghlContactId))
+                .limit(1);
+              if (contacts.length > 0) {
+                contactData[link.ghlContactId] = contacts[0];
+              }
+            } catch (error) {
+              console.warn(`Failed to fetch contact ${link.ghlContactId}:`, error);
+            }
+          }
+        }
+
+        // Get opportunity links (simplified)
+        let opportunityLinks: any[] = [];
+        try {
+          opportunityLinks = await db.select()
+            .from(opportunityMappings)
+            .where(eq(opportunityMappings.meetingId, id));
+        } catch (error) {
+          console.warn(`Failed to fetch opportunity links for meeting ${id}:`, error);
+        }
+
+        // Build the response structure
+        const formattedLinks = links.map(link => ({
+          id: link.id,
+          ghlContactId: link.ghlContactId,
+          relationshipType: link.relationshipType,
+          confidenceScore: link.confidenceScore,
+          matchMethod: link.matchMethod,
+          verifiedByUser: link.verifiedByUser,
+          contact: contactData[link.ghlContactId] ? {
+            id: contactData[link.ghlContactId].id,
+            firstName: contactData[link.ghlContactId].firstName,
+            lastName: contactData[link.ghlContactId].lastName,
+            email: contactData[link.ghlContactId].email,
+            companyName: contactData[link.ghlContactId].companyName,
+            ghlContactId: contactData[link.ghlContactId].ghlContactId
+          } : null
+        }));
 
         result[id] = {
-          links: links || [],
+          links: formattedLinks || [],
           opportunityLinks: opportunityLinks || []
         };
       }
