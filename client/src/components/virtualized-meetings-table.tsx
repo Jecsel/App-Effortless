@@ -151,15 +151,25 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               Details
             </Button>
             
-            {hasContacts && links[0]?.contact?.ghlContactId && (
+            {hasContacts && links[0]?.contact && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
-                  const ghlContactId = links[0].contact.ghlContactId;
-                  const externalUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${ghlContactId}`;
-                  window.open(externalUrl, '_blank');
+                  const contact = links[0].contact;
+                  // Try different possible field names for the GHL contact ID
+                  const ghlContactId = contact.ghlContactId || contact.id || contact.contactId;
+                  console.log('Contact data:', contact);
+                  console.log('Using GHL Contact ID:', ghlContactId);
+                  
+                  if (ghlContactId) {
+                    const externalUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${ghlContactId}`;
+                    console.log('Opening URL:', externalUrl);
+                    window.open(externalUrl, '_blank');
+                  } else {
+                    console.error('No GHL Contact ID found in contact data:', contact);
+                  }
                 }}
                 className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
                 title="View contact tasks"
