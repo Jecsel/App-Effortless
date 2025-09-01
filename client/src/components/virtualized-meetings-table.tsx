@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2 } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Link } from "wouter";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
@@ -150,6 +151,19 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               <Eye className="w-3 h-3 mr-1" />
               Details
             </Button>
+            
+            <Link href={`/analytics?meeting=${meeting.id}`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"
+                title="View tasks for this meeting"
+                data-testid={`button-tasks-${meeting.id}`}
+              >
+                <CheckSquare className="w-3 h-3 mr-1" />
+                Tasks
+              </Button>
+            </Link>
             
             <Button
               variant="default"
