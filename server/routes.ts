@@ -1321,13 +1321,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? meetingIds.map(id => parseInt(id as string))
         : [parseInt(meetingIds as string)];
 
-      // Simple working implementation for performance testing
+      // Fetch actual meeting links with contact data
       const result: Record<number, any> = {};
       
       for (const id of ids) {
+        // Get meeting links with contact data
+        const links = await db.select({
+          id: meetingClientLinks.id,
+          contactId: meetingClientLinks.contactId,
+          relationshipType: meetingClientLinks.relationshipType,
+          confidenceScore: meetingClientLinks.confidenceScore,
+          matchMethod: meetingClientLinks.matchMethod,
+          verifiedByUser: meetingClientLinks.verifiedByUser,
+          contact: {
+            id: ghlContacts.id,
+            firstName: ghlContacts.firstName,
+            lastName: ghlContacts.lastName,
+            email: ghlContacts.email,
+            companyName: ghlContacts.companyName,
+            ghlContactId: ghlContacts.ghlContactId
+          }
+        })
+        .from(meetingClientLinks)
+        .leftJoin(ghlContacts, eq(meetingClientLinks.contactId, ghlContacts.id))
+        .where(eq(meetingClientLinks.meetingId, id));
+
+        // Get opportunity links
+        const opportunityLinks = await db.select()
+          .from(opportunityMappings)
+          .where(eq(opportunityMappings.meetingId, id));
+
         result[id] = {
-          links: [],
-          opportunityLinks: []
+          links: links || [],
+          opportunityLinks: opportunityLinks || []
         };
       }
 
