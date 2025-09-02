@@ -251,6 +251,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
+  const [analysisTasksFilter, setAnalysisTasksFilter] = useState("all");
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
@@ -331,9 +332,19 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                            !title.includes('kick-off');
       }
       
-      return matchesSearch && matchesFilter && matchesMeetingType && matchesUser;
+      // Analysis tasks filter logic
+      let matchesAnalysisTasks = true;
+      if (analysisTasksFilter === "with-tasks" && batchData) {
+        // Check if meeting has a Tasks button (meaning it has analysis tasks)
+        const meetingData = batchData[meeting.id];
+        const hasLinks = meetingData?.links?.length > 0;
+        const hasContact = hasLinks && meetingData.links[0]?.contact?.ghlContactId;
+        matchesAnalysisTasks = !!hasContact; // Tasks button only appears when there's a contact with tasks
+      }
+      
+      return matchesSearch && matchesFilter && matchesMeetingType && matchesUser && matchesAnalysisTasks;
     });
-  }, [meetings, searchTerm, filter, meetingTypeFilter, userFilter]);
+  }, [meetings, searchTerm, filter, meetingTypeFilter, userFilter, analysisTasksFilter, batchData]);
 
   const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
 
@@ -1032,6 +1043,27 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                   </div>
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={analysisTasksFilter} onValueChange={setAnalysisTasksFilter}>
+            <SelectTrigger className="w-full sm:w-52">
+              <CheckSquare className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="All Meetings" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">
+                <div className="flex items-center">
+                  <Check className="h-4 w-4 mr-2 text-green-600" />
+                  All Meetings
+                </div>
+              </SelectItem>
+              <SelectItem value="with-tasks">
+                <div className="flex items-center">
+                  <CheckSquare className="h-4 w-4 mr-2 text-orange-600" />
+                  With Analysis Tasks
+                </div>
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
