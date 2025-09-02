@@ -46,7 +46,7 @@ export default function Header() {
                       <DropdownMenuTrigger asChild>
                         <Button 
                           variant="ghost" 
-                          className={`${isGroupActive(item) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4 px-0 h-auto flex items-center gap-1`}
+                          className={`${isGroupActive(item) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4 px-0 h-16 flex items-center gap-1`}
                         >
                           {item.label}
                           <ChevronDown className="h-3 w-3" />
@@ -73,7 +73,7 @@ export default function Header() {
                     <Link 
                       key={item.path}
                       href={item.path} 
-                      className={`${isActive(item.path) || (item.path === '/' && isActive('/dashboard')) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4`}
+                      className={`${isActive(item.path) || (item.path === '/' && isActive('/dashboard')) ? 'text-primary font-medium border-b-2 border-primary' : 'text-gray-700 hover:text-primary transition-colors'} pb-4 h-16 flex items-center`}
                     >
                       {item.label}
                     </Link>
