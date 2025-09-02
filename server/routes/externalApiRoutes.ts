@@ -282,6 +282,8 @@ router.get('/contacts',
           meetingId: meetings.id,
           meetingTitle: meetings.title,
           meetingDate: meetings.startTime,
+          keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
+          taskList: salesAnalyses.taskList,
         })
         .from(ghlContacts)
         .innerJoin(meetingClientLinks, eq(ghlContacts.id, meetingClientLinks.ghlContactId))
@@ -316,12 +318,15 @@ router.get('/contacts',
             });
           }
           
-          // Add meeting info
-          contactMap.get(contactId).meetingsWithTasks.push({
+          // Add meeting info with tasks
+          const meetingWithTasks = {
             meetingId: contact.meetingId,
             title: contact.meetingTitle,
-            date: contact.meetingDate
-          });
+            date: contact.meetingDate,
+            keyTasks: contact.keyTasks || contact.taskList || null
+          };
+          
+          contactMap.get(contactId).meetingsWithTasks.push(meetingWithTasks);
         });
 
         const contacts = Array.from(contactMap.values());
