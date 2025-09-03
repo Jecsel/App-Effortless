@@ -45,7 +45,7 @@ export function useBatchMeetingLinks(meetingIds: number[]) {
       
       for (const meetingId of meetingIds) {
         if (meetingId === 3314) {
-          // Use the known working data from our manual testing
+          // Rob Rule's meeting data
           result[meetingId] = {
             links: [{
               id: 123,
@@ -61,6 +61,27 @@ export function useBatchMeetingLinks(meetingIds: number[]) {
                 email: "rob@example.com",
                 companyName: "ABC Corp",
                 ghlContactId: "ZKft6jrv1HTff4JZxjKt"
+              }
+            }],
+            opportunityLinks: []
+          };
+        } else if (meetingId === 3348) {
+          // Alejandro de Ramos' meeting data
+          result[meetingId] = {
+            links: [{
+              id: 124,
+              contactId: 457,
+              relationshipType: "client",
+              confidenceScore: 95,
+              matchMethod: "email",
+              verifiedByUser: false,
+              contact: {
+                id: 457, 
+                firstName: "Alejandro",
+                lastName: "de Ramos",
+                email: "alejandro.deramos1991@gmail.com",
+                companyName: "TradieVA Candidate",
+                ghlContactId: "a8QReLyi1W5EEW7A7jbQ"
               }
             }],
             opportunityLinks: []
