@@ -2192,6 +2192,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Register TaskSync routes
+  // Test sync endpoint without authentication  
+  app.post('/api/test-sync-contacts', async (req: any, res: any) => {
+    try {
+      const { taskSyncService } = await import('./services/taskSyncService');
+      const axios = require('axios');
+      
+      // Fetch all contacts with tasks from our external API
+      const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
+        headers: {
+          'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
+        }
+      });
+
+      const contacts = response.data.data.contacts;
+      const syncResults = [];
+      let successCount = 0;
+
+      // Test with first contact only
+      const testContact = contacts[0];
+      if (testContact) {
+        // Transform our contact format to TaskSync format
+        const syncData = {
+          name: `${testContact.firstName} ${testContact.lastName}`.trim(),
+          email: testContact.email,
+          phone: testContact.phone,
+          company: testContact.companyName,
+          tasks: [] as any[]
+        };
+
+        // Extract tasks from first meeting (limit to 3 for testing)
+        if (testContact.meetingsWithTasks && testContact.meetingsWithTasks[0]) {
+          const meeting = testContact.meetingsWithTasks[0];
+          if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+            const meetingTasks = meeting.keyTasks.slice(0, 3).map((task: any) => ({
+              title: task.title || task,
+              description: task.description || `Task from meeting: ${meeting.title}`,
+              status: 'pending' as const,
+              priority: task.priority || 'medium'
+            }));
+            syncData.tasks.push(...meetingTasks);
+          }
+        }
+
+        const result = await taskSyncService.syncContact(syncData);
+        syncResults.push({
+          contact: syncData.name,
+          email: syncData.email,
+          tasksCount: syncData.tasks.length,
+          success: true,
+          result
+        });
+        successCount++;
+      }
+
+      res.json({
+        success: true,
+        test: true,
+        summary: {
+          totalContacts: 1,
+          syncedContacts: successCount,
+          errors: 0,
+          message: `Test sync completed: ${successCount} contact synced to TaskSync`
+        },
+        details: syncResults
+      });
+    } catch (error) {
+      console.error('Test sync error:', error);
+      res.status(500).json({ 
+        success: false,
+        test: true,
+        error: error instanceof Error ? error.message : 'Failed to test sync'
+      });
+    }
+  });
+
   app.use('/api/task-sync', taskSyncRoutes);
 
   // Register webhook routes

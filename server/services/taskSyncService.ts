@@ -91,7 +91,7 @@ class TaskSyncService {
     }
 
     this.client = axios.create({
-      baseURL: 'https://task-sync-api.replit.app',
+      baseURL: 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev',
       headers: {
         'X-API-Key': this.apiKey,
         'Content-Type': 'application/json',
@@ -266,10 +266,24 @@ class TaskSyncService {
   // Sync Operations (as requested)
   async syncContact(contactData: SyncContactData): Promise<{ contact: TaskSyncContact; tasks: TaskSyncTask[] }> {
     try {
-      const response = await this.client.post('/v1/sync/contacts', contactData);
+      // Format data as expected by TaskSync API
+      const formattedData = {
+        success: true,
+        data: {
+          contacts: [contactData]
+        }
+      };
+      
+      console.log('Sending to TaskSync API:', JSON.stringify(formattedData, null, 2));
+      const response = await this.client.post('/api/v1/sync/contacts', formattedData);
       return response.data;
     } catch (error: any) {
-      console.error('Failed to sync contact, using mock mode:', error.response?.status || 'Network error');
+      console.error('Failed to sync contact, using mock mode:', {
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        url: error.config?.url
+      });
       this.mockMode = true;
       
       // Create mock contact
@@ -293,6 +307,7 @@ class TaskSyncService {
       
       this.mockTasks.push(...mockTasks);
       
+      console.log(`Mock sync completed: ${mockContact.name} with ${mockTasks.length} tasks`);
       return { contact: mockContact, tasks: mockTasks };
     }
   }

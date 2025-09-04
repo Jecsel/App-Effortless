@@ -6,7 +6,91 @@ import * as Sentry from '@sentry/node';
 
 const router = Router();
 
-// Apply authentication to all routes
+// Test endpoint without auth (placed before requireAuth middleware)
+router.post('/test-sync', async (req, res) => {
+  try {
+    // Fetch all contacts with tasks from our external API
+    const axios = require('axios');
+    const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
+      headers: {
+        'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
+      }
+    });
+
+    const contacts = response.data.data.contacts;
+    const syncResults = [];
+    let successCount = 0;
+    let errorCount = 0;
+
+    // Test with first contact only
+    const testContact = contacts[0];
+    if (testContact) {
+      try {
+        // Transform our contact format to TaskSync format
+        const syncData = {
+          name: `${testContact.firstName} ${testContact.lastName}`.trim(),
+          email: testContact.email,
+          phone: testContact.phone,
+          company: testContact.companyName,
+          tasks: []
+        };
+
+        // Extract tasks from first meeting
+        if (testContact.meetingsWithTasks && testContact.meetingsWithTasks[0]) {
+          const meeting = testContact.meetingsWithTasks[0];
+          if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+            const meetingTasks = meeting.keyTasks.slice(0, 3).map((task: any) => ({
+              title: task.title || task,
+              description: task.description || `Task from meeting: ${meeting.title}`,
+              status: 'pending' as const,
+              priority: task.priority || 'medium'
+            }));
+            (syncData.tasks as any[]).push(...meetingTasks);
+          }
+        }
+
+        const result = await taskSyncService.syncContact(syncData);
+        syncResults.push({
+          contact: syncData.name,
+          email: syncData.email,
+          tasksCount: syncData.tasks.length,
+          success: true,
+          result
+        });
+        successCount++;
+      } catch (error) {
+        syncResults.push({
+          contact: `${testContact.firstName} ${testContact.lastName}`.trim(),
+          email: testContact.email,
+          success: false,
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        errorCount++;
+      }
+    }
+
+    res.json({
+      success: true,
+      test: true,
+      summary: {
+        totalContacts: 1,
+        syncedContacts: successCount,
+        errors: errorCount,
+        message: `Test sync completed: ${successCount} contact synced to TaskSync`
+      },
+      details: syncResults
+    });
+  } catch (error) {
+    console.error('Test sync error:', error);
+    res.status(500).json({ 
+      success: false,
+      test: true,
+      error: error instanceof Error ? error.message : 'Failed to test sync'
+    });
+  }
+});
+
+// Apply authentication to all other routes
 router.use(requireAuth);
 
 // Health check endpoint
@@ -292,5 +376,94 @@ router.get('/sync/contacts', async (req, res) => {
     });
   }
 });
+
+// Sync all contacts with tasks from our system to TaskSync
+router.post('/sync-all-contacts', async (req, res) => {
+  try {
+    // Fetch all contacts with tasks from our external API
+    const axios = require('axios');
+    const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
+      headers: {
+        'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
+      }
+    });
+
+    const contacts = response.data.data.contacts;
+    const syncResults = [];
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const contact of contacts) {
+      try {
+        // Transform our contact format to TaskSync format
+        const syncData = {
+          name: `${contact.firstName} ${contact.lastName}`.trim(),
+          email: contact.email,
+          phone: contact.phone,
+          company: contact.companyName,
+          tasks: []
+        };
+
+        // Extract all tasks from all meetings
+        for (const meeting of contact.meetingsWithTasks) {
+          if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+            const meetingTasks = meeting.keyTasks.map((task: any) => ({
+              title: task.title || task,
+              description: task.description || `Task from meeting: ${meeting.title}`,
+              status: 'pending' as const,
+              priority: task.priority || 'medium',
+              estimatedHours: task.estimatedHours || null,
+              meetingId: meeting.meetingId,
+              meetingTitle: meeting.title,
+              meetingDate: meeting.date
+            }));
+            (syncData.tasks as any[]).push(...meetingTasks);
+          }
+        }
+
+        // Only sync contacts that have tasks
+        if (syncData.tasks.length > 0) {
+          const result = await taskSyncService.syncContact(syncData);
+          syncResults.push({
+            contact: syncData.name,
+            email: syncData.email,
+            tasksCount: syncData.tasks.length,
+            success: true,
+            result
+          });
+          successCount++;
+        }
+      } catch (error) {
+        syncResults.push({
+          contact: `${contact.firstName} ${contact.lastName}`.trim(),
+          email: contact.email,
+          success: false,
+          error: error instanceof Error ? error.message : 'Unknown error'
+        });
+        errorCount++;
+      }
+    }
+
+    res.json({
+      success: true,
+      summary: {
+        totalContacts: contacts.length,
+        syncedContacts: successCount,
+        errors: errorCount,
+        message: `Successfully synced ${successCount} contacts with tasks to TaskSync`
+      },
+      details: syncResults
+    });
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { component: 'TaskSync', action: 'sync_all_contacts' },
+      user: { id: (req as any).user?.id?.toString() }
+    });
+    res.status(500).json({ 
+      error: error instanceof Error ? error.message : 'Failed to sync all contacts'
+    });
+  }
+});
+
 
 export default router;

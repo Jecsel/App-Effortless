@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Edit, Trash2, Search, Filter, CheckCircle, Clock, AlertCircle, XCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Filter, CheckCircle, Clock, AlertCircle, XCircle, RefreshCw, Download } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 
 interface TaskSyncTask {
@@ -176,6 +176,29 @@ export default function TasksPage() {
     },
   });
 
+  // Sync mutation for demonstrating contact sync functionality
+  const syncContactsMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest('/api/test-sync-contacts', {
+        method: 'POST',
+      });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      toast({
+        title: 'Sync Completed',
+        description: data.summary?.message || 'Contacts synced successfully to TaskSync',
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Sync Failed',
+        description: error.message || 'Failed to sync contacts to TaskSync',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const tasks: TaskSyncTask[] = tasksData?.tasks || [];
 
   // Filter tasks based on search term
@@ -255,13 +278,25 @@ export default function TasksPage() {
           </p>
         </div>
         
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="flex items-center gap-2" data-testid="button-create-task">
-              <Plus className="h-4 w-4" />
-              Create Task
-            </Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-3">
+          <Button 
+            onClick={() => syncContactsMutation.mutate()}
+            disabled={syncContactsMutation.isPending}
+            variant="outline" 
+            className="flex items-center gap-2" 
+            data-testid="button-sync-contacts"
+          >
+            <RefreshCw className={`h-4 w-4 ${syncContactsMutation.isPending ? 'animate-spin' : ''}`} />
+            {syncContactsMutation.isPending ? 'Syncing...' : 'Sync Contacts'}
+          </Button>
+          
+          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="flex items-center gap-2" data-testid="button-create-task">
+                <Plus className="h-4 w-4" />
+                Create Task
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Create New Task</DialogTitle>
