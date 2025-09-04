@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book, Server, LineChart, FolderOpen, Wrench, CheckSquare } from "lucide-react";
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book, Server, LineChart, FolderOpen, Wrench } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -13,7 +13,6 @@ export const navigationConfig: Record<string, NavItem[]> = {
   admin: [
     { path: "/", label: "Dashboard", icon: BarChart3 },
     { path: "/meetings", label: "Meetings", icon: Calendar },
-    { path: "/tasks", label: "Tasks", icon: CheckSquare },
     { path: "/customers", label: "Customers", icon: Users },
     { 
       path: "/analytics-group", 
@@ -68,7 +67,6 @@ export const navigationConfig: Record<string, NavItem[]> = {
   manager: [
     { path: "/", label: "Dashboard", icon: BarChart3 },
     { path: "/meetings", label: "Meetings", icon: Calendar },
-    { path: "/tasks", label: "Tasks", icon: CheckSquare },
     { path: "/customers", label: "Contacts", icon: Users }, // Note: renamed to "Contacts" for managers
     { path: "/email-management", label: "Email Management", icon: Mail, desktopOnly: true },
   ]

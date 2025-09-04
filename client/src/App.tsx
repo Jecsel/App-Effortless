@@ -16,7 +16,6 @@ import { useLocation } from "wouter";
 // Lazy load all pages for better performance
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Meetings = lazy(() => import("@/pages/meetings"));
-const Tasks = lazy(() => import("@/pages/tasks"));
 const Analytics = lazy(() => import("@/pages/analytics"));
 const Setup = lazy(() => import("@/pages/setup"));
 const AccountPage = lazy(() => import("@/pages/account").then(module => ({ default: module.AccountPage })));
@@ -81,7 +80,6 @@ function ProtectedRouter() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/meetings" component={Meetings} />
       <Route path="/meetings/:id" component={Meetings} />
-      <RoleProtectedRoute path="/tasks" component={Tasks} />
       <Route path="/customers" component={Customers} />
       <Route path="/contact/:ghlContactId" component={ContactDetail} />
       <Route path="/analytics" component={Analytics} />
