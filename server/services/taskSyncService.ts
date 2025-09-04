@@ -50,7 +50,7 @@ class TaskSyncService {
     }
 
     this.client = axios.create({
-      baseURL: 'https://api.tasksync.io',
+      baseURL: 'https://task-sync-api.replit.app',
       headers: {
         'X-API-Key': this.apiKey,
         'Content-Type': 'application/json',
@@ -83,7 +83,7 @@ class TaskSyncService {
     limit?: number;
   }): Promise<{ tasks: TaskSyncTask[]; total: number }> {
     try {
-      const response = await this.client.get('/api/tasks', {
+      const response = await this.client.get('/api/v1/tasks', {
         params: filters,
       });
       return response.data;
@@ -95,7 +95,7 @@ class TaskSyncService {
 
   async getTask(id: string): Promise<TaskSyncTask> {
     try {
-      const response = await this.client.get(`/api/tasks/${id}`);
+      const response = await this.client.get(`/api/v1/tasks/${id}`);
       return response.data;
     } catch (error) {
       console.error(`Failed to fetch task ${id}:`, error);
@@ -105,7 +105,7 @@ class TaskSyncService {
 
   async createTask(taskData: CreateTaskData): Promise<TaskSyncTask> {
     try {
-      const response = await this.client.post('/api/tasks', taskData);
+      const response = await this.client.post('/api/v1/tasks', taskData);
       return response.data;
     } catch (error) {
       console.error('Failed to create task:', error);
@@ -115,7 +115,7 @@ class TaskSyncService {
 
   async updateTask(id: string, taskData: Partial<CreateTaskData>): Promise<TaskSyncTask> {
     try {
-      const response = await this.client.put(`/api/tasks/${id}`, taskData);
+      const response = await this.client.put(`/api/v1/tasks/${id}`, taskData);
       return response.data;
     } catch (error) {
       console.error(`Failed to update task ${id}:`, error);
@@ -125,7 +125,7 @@ class TaskSyncService {
 
   async deleteTask(id: string): Promise<void> {
     try {
-      await this.client.delete(`/api/tasks/${id}`);
+      await this.client.delete(`/api/v1/tasks/${id}`);
     } catch (error) {
       console.error(`Failed to delete task ${id}:`, error);
       throw new Error(`Failed to delete task ${id} from TaskSync`);
@@ -140,7 +140,7 @@ class TaskSyncService {
     limit?: number;
   }): Promise<{ contacts: TaskSyncContact[]; total: number }> {
     try {
-      const response = await this.client.get('/api/contacts', {
+      const response = await this.client.get('/api/v1/contacts', {
         params: filters,
       });
       return response.data;
@@ -152,7 +152,7 @@ class TaskSyncService {
 
   async getContact(id: string): Promise<TaskSyncContact> {
     try {
-      const response = await this.client.get(`/api/contacts/${id}`);
+      const response = await this.client.get(`/api/v1/contacts/${id}`);
       return response.data;
     } catch (error) {
       console.error(`Failed to fetch contact ${id}:`, error);
@@ -167,7 +167,7 @@ class TaskSyncService {
     company?: string;
   }): Promise<TaskSyncContact> {
     try {
-      const response = await this.client.post('/api/contacts', contactData);
+      const response = await this.client.post('/api/v1/contacts', contactData);
       return response.data;
     } catch (error) {
       console.error('Failed to create contact:', error);
@@ -182,7 +182,7 @@ class TaskSyncService {
     company?: string;
   }): Promise<TaskSyncContact> {
     try {
-      const response = await this.client.put(`/api/contacts/${id}`, contactData);
+      const response = await this.client.put(`/api/v1/contacts/${id}`, contactData);
       return response.data;
     } catch (error) {
       console.error(`Failed to update contact ${id}:`, error);
@@ -192,7 +192,7 @@ class TaskSyncService {
 
   async deleteContact(id: string): Promise<void> {
     try {
-      await this.client.delete(`/api/contacts/${id}`);
+      await this.client.delete(`/api/v1/contacts/${id}`);
     } catch (error) {
       console.error(`Failed to delete contact ${id}:`, error);
       throw new Error(`Failed to delete contact ${id} from TaskSync`);
@@ -202,7 +202,7 @@ class TaskSyncService {
   // Health check
   async healthCheck(): Promise<boolean> {
     try {
-      await this.client.get('/api/tasks', { params: { limit: 1 } });
+      await this.client.get('/api/v1/tasks', { params: { limit: 1 } });
       return true;
     } catch (error) {
       console.error('TaskSync health check failed:', error);
