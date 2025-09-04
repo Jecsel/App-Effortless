@@ -1,0 +1,293 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>TaskSync API Documentation</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      line-height: 1.6;
+      margin: 40px;
+    }
+    h1 {
+      color: #333;
+      border-bottom: 3px solid #4CAF50;
+      padding-bottom: 10px;
+    }
+    h2 {
+      color: #555;
+      margin-top: 30px;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 5px;
+    }
+    h3 {
+      color: #666;
+      margin-top: 20px;
+    }
+    .method {
+      display: inline-block;
+      padding: 3px 8px;
+      margin-right: 10px;
+      border-radius: 3px;
+      font-weight: bold;
+      font-size: 12px;
+      color: white;
+    }
+    .method-get { background-color: #0066CC; }
+    .method-post { background-color: #00AA00; }
+    .method-put { background-color: #FF8800; }
+    .method-delete { background-color: #CC0000; }
+    .endpoint {
+      font-family: monospace;
+      background: #f4f4f4;
+      padding: 2px 5px;
+      border-radius: 3px;
+    }
+    .section {
+      margin-bottom: 30px;
+    }
+    code {
+      background: #f4f4f4;
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-family: monospace;
+    }
+    pre {
+      background: #f4f4f4;
+      padding: 15px;
+      border-radius: 5px;
+      overflow-x: auto;
+    }
+    ul {
+      list-style-type: disc;
+      margin-left: 30px;
+    }
+  </style>
+</head>
+<body>
+  <h1>TaskSync Integration API Documentation</h1>
+  <p><strong>Version:</strong> 1.0.0</p>
+  <p><strong>Base URL:</strong> https://api.tasksync.io</p>
+  <p><strong>Generated:</strong> 9/4/2025</p>
+
+  <div class="section">
+    <h2>Authentication</h2>
+    <p>All API requests require authentication using an API key. Include your API key in the request headers:</p>
+    <pre>X-API-Key: YOUR_API_KEY</pre>
+    <p>You can generate API keys from the Developer Portal.</p>
+  </div>
+
+  <div class="section">
+    <h2>Rate Limiting</h2>
+    <p>API requests are rate limited based on your subscription plan:</p>
+    <ul>
+      <li><strong>Free:</strong> 10 requests per minute</li>
+      <li><strong>Starter:</strong> 60 requests per minute</li>
+      <li><strong>Business:</strong> 200 requests per minute</li>
+      <li><strong>Enterprise:</strong> 1000 requests per minute</li>
+    </ul>
+    <p>Rate limit information is included in response headers:</p>
+    <ul>
+      <li><code>X-RateLimit-Limit</code> - Maximum requests per window</li>
+      <li><code>X-RateLimit-Remaining</code> - Requests remaining</li>
+      <li><code>X-RateLimit-Reset</code> - Time when limit resets</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>Error Handling</h2>
+    <p>The API uses standard HTTP status codes:</p>
+    <ul>
+      <li><strong>200 OK</strong> - Request successful</li>
+      <li><strong>201 Created</strong> - Resource created</li>
+      <li><strong>400 Bad Request</strong> - Invalid parameters</li>
+      <li><strong>401 Unauthorized</strong> - Invalid API key</li>
+      <li><strong>403 Forbidden</strong> - Insufficient permissions</li>
+      <li><strong>404 Not Found</strong> - Resource not found</li>
+      <li><strong>429 Too Many Requests</strong> - Rate limit exceeded</li>
+      <li><strong>500 Internal Server Error</strong> - Server error</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>API Endpoints</h2>
+    
+    <h3>Tasks</h3>
+    <div style="margin-bottom: 15px;">
+      <span class="method method-get">GET</span>
+      <span class="endpoint">/api/tasks</span>
+      <p>List all tasks with optional filtering</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-post">POST</span>
+      <span class="endpoint">/api/tasks</span>
+      <p>Create a new task</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-get">GET</span>
+      <span class="endpoint">/api/tasks/{id}</span>
+      <p>Get a specific task by ID</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint">/api/tasks/{id}</span>
+      <p>Update an existing task</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint">/api/tasks/{id}</span>
+      <p>Delete a task</p>
+    </div>
+
+    <h3>Contacts</h3>
+    <div style="margin-bottom: 15px;">
+      <span class="method method-get">GET</span>
+      <span class="endpoint">/api/contacts</span>
+      <p>List all contacts</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-post">POST</span>
+      <span class="endpoint">/api/contacts</span>
+      <p>Create a new contact</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-get">GET</span>
+      <span class="endpoint">/api/contacts/{id}</span>
+      <p>Get a specific contact</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint">/api/contacts/{id}</span>
+      <p>Update a contact</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint">/api/contacts/{id}</span>
+      <p>Delete a contact</p>
+    </div>
+
+    <h3>Webhooks</h3>
+    <div style="margin-bottom: 15px;">
+      <span class="method method-get">GET</span>
+      <span class="endpoint">/api/webhooks</span>
+      <p>List configured webhooks</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-post">POST</span>
+      <span class="endpoint">/api/webhooks</span>
+      <p>Create a new webhook</p>
+    </div>
+    
+    <div style="margin-bottom: 15px;">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint">/api/webhooks/{id}</span>
+      <p>Delete a webhook</p>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Webhook Events</h2>
+    <p>TaskSync sends webhooks for the following events:</p>
+    <ul>
+      <li><strong>task.created</strong> - New task created</li>
+      <li><strong>task.updated</strong> - Task details updated</li>
+      <li><strong>task.completed</strong> - Task marked as complete</li>
+      <li><strong>task.deleted</strong> - Task removed</li>
+      <li><strong>contact.created</strong> - New contact added</li>
+      <li><strong>contact.updated</strong> - Contact information updated</li>
+      <li><strong>contact.deleted</strong> - Contact removed</li>
+    </ul>
+    <p><strong>Webhook Security:</strong> All webhook requests include an HMAC signature in the <code>X-Webhook-Signature</code> header for verification.</p>
+  </div>
+
+  <div class="section">
+    <h2>Code Examples</h2>
+    
+    <h3>JavaScript/Node.js</h3>
+    <pre>const axios = require('axios');
+
+const API_KEY = 'YOUR_API_KEY';
+const BASE_URL = 'https://api.tasksync.io';
+
+// Get all tasks
+async function getTasks() {
+  const response = await axios.get(`${BASE_URL}/api/tasks`, {
+    headers: { 'X-API-Key': API_KEY }
+  });
+  return response.data;
+}
+
+// Create a new task
+async function createTask(taskData) {
+  const response = await axios.post(
+    `${BASE_URL}/api/tasks`,
+    taskData,
+    { headers: { 'X-API-Key': API_KEY } }
+  );
+  return response.data;
+}</pre>
+
+    <h3>Python</h3>
+    <pre>import requests
+
+API_KEY = 'YOUR_API_KEY'
+BASE_URL = 'https://api.tasksync.io'
+
+headers = {'X-API-Key': API_KEY}
+
+# Get all tasks
+response = requests.get(f'{BASE_URL}/api/tasks', headers=headers)
+tasks = response.json()
+
+# Create a new task
+task_data = {
+    'title': 'New Task',
+    'description': 'Task description',
+    'status': 'pending'
+}
+response = requests.post(
+    f'{BASE_URL}/api/tasks',
+    json=task_data,
+    headers=headers
+)
+new_task = response.json()</pre>
+
+    <h3>cURL</h3>
+    <pre># Get all tasks
+curl -X GET 'https://api.tasksync.io/api/tasks' \
+  -H 'X-API-Key: YOUR_API_KEY'
+
+# Create a new task
+curl -X POST 'https://api.tasksync.io/api/tasks' \
+  -H 'X-API-Key: YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "New Task",
+    "description": "Task description",
+    "status": "pending"
+  }'</pre>
+  </div>
+
+  <div class="section">
+    <h2>Support</h2>
+    <p>For additional help and support:</p>
+    <ul>
+      <li>Visit our Developer Portal for interactive documentation</li>
+      <li>Check out our SDKs for easier integration</li>
+      <li>Contact our support team for assistance</li>
+    </ul>
+  </div>
+
+</body>
+</html>
+    

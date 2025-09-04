@@ -30,6 +30,7 @@ import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
 import externalApiRoutes from "./routes/externalApiRoutes";
+import taskSyncRoutes from "./routes/taskSyncRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
@@ -2189,6 +2190,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to delete job invite" });
     }
   });
+
+  // Register TaskSync routes
+  app.use('/api/task-sync', taskSyncRoutes);
 
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');
