@@ -1,0 +1,196 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { ExternalLink, RefreshCw, Maximize2, Minimize2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { toast } from '@/hooks/use-toast';
+
+const Tasks: React.FC = () => {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // TaskSync configuration
+  const TASKSYNC_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+  
+  // Get sync status
+  const { data: syncStatus } = useQuery<{
+    lastSync: string | null;
+    nextScheduled: string;
+    intervalMinutes: number;
+  }>({
+    queryKey: ['/api/task-sync/sync-status'],
+    refetchInterval: 60000, // Refresh every minute
+  });
+
+  // Handle iframe load
+  const handleIframeLoad = () => {
+    setIsLoading(false);
+    
+    // Apply custom styles to embedded TaskSync
+    try {
+      const iframe = iframeRef.current;
+      if (iframe && iframe.contentWindow) {
+        // Send theme configuration to TaskSync
+        iframe.contentWindow.postMessage({
+          type: 'TASKSYNC_THEME',
+          theme: {
+            primaryColor: '#3b82f6',
+            backgroundColor: '#ffffff',
+            textColor: '#1f2937',
+            borderRadius: '0.5rem',
+            fontFamily: 'system-ui, -apple-system, sans-serif'
+          }
+        }, TASKSYNC_URL);
+      }
+    } catch (error) {
+      console.log('Cross-origin styling not available');
+    }
+  };
+
+  // Handle manual sync
+  const handleManualSync = async () => {
+    try {
+      const response = await fetch('/api/task-sync/manual-sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        toast({
+          title: 'Sync Successful',
+          description: `Synced ${result.contactsSynced} contacts with ${result.tasksSynced} tasks`,
+        });
+        
+        // Refresh iframe
+        if (iframeRef.current) {
+          iframeRef.current.src = iframeRef.current.src;
+        }
+      } else {
+        throw new Error('Sync failed');
+      }
+    } catch (error) {
+      toast({
+        title: 'Sync Failed',
+        description: 'Failed to sync tasks. Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Toggle fullscreen mode
+  const toggleFullscreen = () => {
+    setIsFullscreen(!isFullscreen);
+  };
+
+  // Open in new tab
+  const openInNewTab = () => {
+    window.open(TASKSYNC_URL, '_blank');
+  };
+
+  // Refresh iframe
+  const refreshIframe = () => {
+    if (iframeRef.current) {
+      setIsLoading(true);
+      iframeRef.current.src = iframeRef.current.src;
+    }
+  };
+
+  // Format date helper
+  const formatDate = (date: string | null) => {
+    if (!date) return 'Never';
+    return new Date(date).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  return (
+    <div className={`flex flex-col h-full ${isFullscreen ? 'fixed inset-0 z-50 bg-background' : ''}`}>
+      <Card className="flex-1 flex flex-col">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Task Management</CardTitle>
+              <CardDescription className="mt-1">
+                Manage all your meeting tasks and assignments in one place
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              {syncStatus && (
+                <div className="text-sm text-muted-foreground mr-4">
+                  Last sync: {formatDate(syncStatus.lastSync)}
+                </div>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleManualSync}
+                title="Sync Now"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Sync
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={refreshIframe}
+                title="Refresh"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openInNewTab}
+                title="Open in New Tab"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="flex-1 p-0 relative">
+          {isLoading && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
+              <div className="flex flex-col items-center gap-3">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Loading TaskSync...</p>
+              </div>
+            </div>
+          )}
+          <iframe
+            ref={iframeRef}
+            src={TASKSYNC_URL}
+            className="w-full h-full border-0 rounded-b-lg"
+            style={{ minHeight: isFullscreen ? 'calc(100vh - 120px)' : '600px' }}
+            onLoad={handleIframeLoad}
+            title="TaskSync - Task Management"
+            allow="clipboard-write"
+            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default Tasks;
