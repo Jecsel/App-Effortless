@@ -1,0 +1,66 @@
+curl -X POST https://your-domain.replit.app/api/v1/sync/contacts \
+  -H "X-API-Key: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "success": true,
+    "data": {
+      "totalContacts": 2,
+      "filterApplied": "withTasksOnly",
+      "contacts": [
+        {
+          "id": 2463,
+          "ghlContactId": "contact_abc123",
+          "firstName": "John",
+          "lastName": "Doe",
+          "email": "john.doe@example.com",
+          "phone": "+1234567890",
+          "companyName": "Example Corp",
+          "tags": ["customer", "priority"],
+          "meetingsWithTasks": [
+            {
+              "meetingId": 3348,
+              "title": "Project Review Meeting",
+              "date": "2025-09-04T16:00:00.000Z",
+              "keyTasks": [
+                {
+                  "title": "Complete project documentation",
+                  "description": "Create comprehensive documentation for deliverables",
+                  "impactRating": 8,
+                  "effortRating": 3,
+                  "estimatedHours": 10,
+                  "priority": "high"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 2464,
+          "ghlContactId": "contact_def456",
+          "firstName": "Jane",
+          "lastName": "Smith",
+          "email": "jane.smith@example.com",
+          "phone": "+1987654321",
+          "companyName": "Tech Solutions Inc",
+          "tags": ["prospect"],
+          "meetingsWithTasks": [
+            {
+              "meetingId": 3349,
+              "title": "Discovery Call",
+              "date": "2025-09-05T14:00:00.000Z",
+              "keyTasks": [
+                {
+                  "title": "Prepare proposal",
+                  "description": "Create detailed project proposal based on requirements",
+                  "impactRating": 9,
+                  "effortRating": 5,
+                  "estimatedHours": 8,
+                  "priority": "high"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }'
