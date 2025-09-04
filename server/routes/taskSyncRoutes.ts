@@ -3,6 +3,7 @@ import { taskSyncService } from '../services/taskSyncService';
 import type { CreateTaskData } from '../services/taskSyncService';
 import { requireAuth } from '../auth';
 import * as Sentry from '@sentry/node';
+import axios from 'axios';
 
 const router = Router();
 
@@ -10,7 +11,6 @@ const router = Router();
 router.post('/test-sync', async (req, res) => {
   try {
     // Fetch all contacts with tasks from our external API
-    const axios = require('axios');
     const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
       headers: {
         'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
@@ -381,7 +381,6 @@ router.get('/sync/contacts', async (req, res) => {
 router.post('/sync-all-contacts', async (req, res) => {
   try {
     // Fetch all contacts with tasks from our external API
-    const axios = require('axios');
     const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
       headers: {
         'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
