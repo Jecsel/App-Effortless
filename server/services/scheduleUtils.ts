@@ -4,6 +4,7 @@ import { addMinutes, startOfDay, format, isAfter, isBefore } from 'date-fns';
  * Fixed Schedule Configuration
  * - GHL: Every 30 minutes starting from midnight
  * - Zoom: Every 15 minutes starting from midnight
+ * - TaskSync: Every 30 minutes starting from midnight
  */
 export const SCHEDULE_CONFIG = {
   ghl: {
@@ -13,6 +14,10 @@ export const SCHEDULE_CONFIG = {
   zoom: {
     intervalMinutes: 15,
     displayName: 'Zoom'
+  },
+  tasksync: {
+    intervalMinutes: 30,
+    displayName: 'TaskSync'
   }
 } as const;
 
@@ -69,6 +74,16 @@ export function generateTimeSlots(date: Date): TimeSlot[] {
     slots.push({
       time: new Date(time),
       syncType: 'zoom',
+      timeString: format(time, 'HH:mm'),
+      isScheduled: true
+    });
+  }
+
+  // Generate TaskSync slots (every 30 minutes)
+  for (let time = dayStart; isBefore(time, dayEnd); time = addMinutes(time, SCHEDULE_CONFIG.tasksync.intervalMinutes)) {
+    slots.push({
+      time: new Date(time),
+      syncType: 'tasksync',
       timeString: format(time, 'HH:mm'),
       isScheduled: true
     });
@@ -228,12 +243,21 @@ export function calculateSyncStats(slots: TimeSlotStatus[]): Record<SyncType, Sy
       failed: 0,
       missed: 0,
       successRate: 0
+    },
+    tasksync: {
+      syncType: 'tasksync',
+      totalScheduled: 0,
+      completed: 0,
+      failed: 0,
+      missed: 0,
+      successRate: 0
     }
   };
 
   const durations: Record<SyncType, number[]> = {
     ghl: [],
-    zoom: []
+    zoom: [],
+    tasksync: []
   };
 
   slots.forEach(slot => {

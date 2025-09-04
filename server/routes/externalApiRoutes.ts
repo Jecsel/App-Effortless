@@ -481,4 +481,52 @@ router.get('/contacts/:ghlContactId/all-tasks',
   }
 );
 
+/**
+ * POST /api/external/task-sync/trigger
+ * Manually trigger a TaskSync synchronization
+ * Requires API key authentication with 'task-sync:trigger' permission
+ */
+router.post('/task-sync/trigger',
+  requireApiKey(['task-sync:trigger'] as any),
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const { taskSyncScheduler } = await import('../services/taskSyncScheduler');
+      
+      console.log('📲 [TaskSync] External API trigger initiated');
+      
+      // Perform the sync
+      const result = await taskSyncScheduler.performManualSync();
+      
+      if (result.success) {
+        res.json({
+          success: true,
+          message: 'TaskSync synchronization completed successfully',
+          summary: {
+            contactsSynced: result.contactsSynced,
+            tasksSynced: result.tasksSynced,
+            timestamp: new Date().toISOString()
+          }
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          message: 'TaskSync synchronization completed with errors',
+          errors: result.errors,
+          summary: {
+            contactsSynced: result.contactsSynced,
+            tasksSynced: result.tasksSynced,
+            timestamp: new Date().toISOString()
+          }
+        });
+      }
+    } catch (error) {
+      console.error('[TaskSync] External API trigger error:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to trigger TaskSync synchronization'
+      });
+    }
+  }
+);
+
 export default router;

@@ -1,0 +1,226 @@
+import { taskSyncService } from './taskSyncService';
+import { db } from '../db';
+import { sharedAnalysisWorkflowSubmissions, syncHistory } from '../../shared/schema';
+import { eq, desc, and, isNotNull } from 'drizzle-orm';
+import axios from 'axios';
+
+interface SyncResult {
+  success: boolean;
+  contactsSynced: number;
+  tasksSynced: number;
+  errors: string[];
+}
+
+class TaskSyncScheduler {
+  private syncInProgress: boolean = false;
+  private lastSyncTime: Date | null = null;
+
+  /**
+   * Sync when new key tasks are created/updated
+   */
+  async syncOnKeyTaskUpdate(meetingId: number): Promise<void> {
+    console.log(`🔄 [TaskSync] Triggering sync for meeting ${meetingId} due to new key tasks`);
+    
+    try {
+      // Get the analysis data with key tasks
+      const submission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+        .limit(1);
+
+      if (!submission.length || !submission[0].keyTasks) {
+        console.log('[TaskSync] No key tasks found for sync');
+        return;
+      }
+
+      const keyTasks = submission[0].keyTasks as any[];
+      const contactData = submission[0];
+
+      // Transform to TaskSync format
+      const syncData = {
+        name: `${contactData.firstName || ''} ${contactData.lastName || ''}`.trim() || 'Unknown Contact',
+        email: contactData.email || '',
+        phone: contactData.phone || '',
+        company: contactData.companyName || '',
+        tasks: keyTasks.map((task: any) => ({
+          title: task.task || task.title || 'Untitled Task',
+          description: task.description || `Meeting ID: ${meetingId}`,
+          status: 'pending' as const,
+          priority: task.priority || 'medium',
+          dueDate: task.deadline || undefined,
+          tags: ['meeting-analysis', `meeting-${meetingId}`]
+        }))
+      };
+
+      // Sync to TaskSync
+      const result = await taskSyncService.syncContact(syncData);
+      console.log(`✅ [TaskSync] Synced ${syncData.tasks.length} tasks for ${syncData.name}`);
+
+      // Log to sync history
+      await this.logSyncHistory('key_task_trigger', true, 1, syncData.tasks.length);
+    } catch (error) {
+      console.error('[TaskSync] Sync on key task update failed:', error);
+      await this.logSyncHistory('key_task_trigger', false, 0, 0, error instanceof Error ? error.message : 'Unknown error');
+    }
+  }
+
+  /**
+   * Scheduled sync - runs every 30 minutes
+   */
+  async performScheduledSync(): Promise<SyncResult> {
+    if (this.syncInProgress) {
+      console.log('[TaskSync] Sync already in progress, skipping...');
+      return { success: false, contactsSynced: 0, tasksSynced: 0, errors: ['Sync already in progress'] };
+    }
+
+    console.log('🔄 [TaskSync] Starting scheduled sync...');
+    this.syncInProgress = true;
+    const startTime = Date.now();
+    const result: SyncResult = {
+      success: false,
+      contactsSynced: 0,
+      tasksSynced: 0,
+      errors: []
+    };
+
+    try {
+      // Fetch contacts with tasks from our system
+      const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
+        headers: {
+          'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
+        }
+      });
+
+      if (!response.data?.data?.contacts) {
+        throw new Error('No contacts data received');
+      }
+
+      const contacts = response.data.data.contacts;
+      console.log(`[TaskSync] Found ${contacts.length} contacts to sync`);
+
+      // Process each contact
+      for (const contact of contacts) {
+        try {
+          const syncData = {
+            name: `${contact.firstName} ${contact.lastName}`.trim(),
+            email: contact.email,
+            phone: contact.phone,
+            company: contact.companyName,
+            tasks: []
+          };
+
+          // Extract tasks from all meetings
+          for (const meeting of contact.meetingsWithTasks || []) {
+            if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+              const meetingTasks = meeting.keyTasks.map((task: any) => ({
+                title: task.title || task,
+                description: task.description || `Task from meeting: ${meeting.title}`,
+                status: 'pending' as const,
+                priority: task.priority || 'medium',
+                tags: ['scheduled-sync', `meeting-${meeting.id}`]
+              }));
+              (syncData.tasks as any[]).push(...meetingTasks);
+            }
+          }
+
+          if (syncData.tasks.length > 0) {
+            await taskSyncService.syncContact(syncData);
+            result.contactsSynced++;
+            result.tasksSynced += syncData.tasks.length;
+          }
+        } catch (contactError) {
+          const errorMsg = `Failed to sync contact ${contact.firstName} ${contact.lastName}: ${contactError}`;
+          console.error(errorMsg);
+          result.errors.push(errorMsg);
+        }
+      }
+
+      result.success = result.errors.length === 0;
+      const duration = Date.now() - startTime;
+      
+      console.log(`✅ [TaskSync] Scheduled sync completed in ${duration}ms`);
+      console.log(`   Contacts synced: ${result.contactsSynced}`);
+      console.log(`   Tasks synced: ${result.tasksSynced}`);
+      
+      await this.logSyncHistory('scheduled', result.success, result.contactsSynced, result.tasksSynced, result.errors.join('; '));
+      this.lastSyncTime = new Date();
+    } catch (error) {
+      console.error('[TaskSync] Scheduled sync failed:', error);
+      result.errors.push(error instanceof Error ? error.message : 'Unknown error');
+      await this.logSyncHistory('scheduled', false, 0, 0, error instanceof Error ? error.message : 'Unknown error');
+    } finally {
+      this.syncInProgress = false;
+    }
+
+    return result;
+  }
+
+  /**
+   * Manual sync trigger
+   */
+  async performManualSync(): Promise<SyncResult> {
+    console.log('🔄 [TaskSync] Manual sync triggered');
+    const result = await this.performScheduledSync();
+    
+    // Update sync type in history
+    if (result.success) {
+      await this.logSyncHistory('manual', result.success, result.contactsSynced, result.tasksSynced);
+    }
+    
+    return result;
+  }
+
+  /**
+   * Log sync history
+   */
+  private async logSyncHistory(
+    syncType: string, 
+    success: boolean, 
+    contactsSynced: number, 
+    tasksSynced: number, 
+    errorMessage?: string
+  ): Promise<void> {
+    try {
+      await db.insert(syncHistory).values({
+        userId: 1, // System user for TaskSync
+        syncType: `tasksync_${syncType}`,
+        startedAt: new Date(),
+        completedAt: new Date(),
+        itemsProcessed: contactsSynced + tasksSynced,
+        itemsAdded: tasksSynced,
+        itemsUpdated: contactsSynced,
+        itemsSkipped: 0,
+        errorMessage: errorMessage || null,
+        metadata: {
+          contactsSynced,
+          tasksSynced,
+          trigger: syncType
+        }
+      });
+    } catch (error) {
+      console.error('[TaskSync] Failed to log sync history:', error);
+    }
+  }
+
+  /**
+   * Get last sync information
+   */
+  async getLastSyncInfo(): Promise<{ lastSync: Date | null; nextScheduled: Date }> {
+    const lastSync = await db
+      .select()
+      .from(syncHistory)
+      .where(eq(syncHistory.syncType, 'tasksync_scheduled'))
+      .orderBy(desc(syncHistory.startedAt))
+      .limit(1);
+
+    const nextScheduled = new Date(Date.now() + 30 * 60 * 1000); // 30 minutes from now
+    
+    return {
+      lastSync: lastSync.length > 0 ? lastSync[0].startedAt : null,
+      nextScheduled
+    };
+  }
+}
+
+export const taskSyncScheduler = new TaskSyncScheduler();

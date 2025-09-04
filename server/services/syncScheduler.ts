@@ -87,6 +87,13 @@ export class SyncScheduler {
           isActive: true,
           nextRunAt: getNextScheduledTime('ghl'), // Next scheduled time based on fixed schedule
         },
+        {
+          userId,
+          syncType: 'tasksync',
+          intervalMinutes: SCHEDULE_CONFIG.tasksync.intervalMinutes,
+          isActive: true,
+          nextRunAt: getNextScheduledTime('tasksync'), // Next scheduled time based on fixed schedule
+        },
       ];
 
       for (const defaultSchedule of defaults) {
@@ -133,7 +140,7 @@ export class SyncScheduler {
     
   }
 
-  async executeSync(userId: number, syncType: 'zoom' | 'ghl', triggerType: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult> {
+  async executeSync(userId: number, syncType: 'zoom' | 'ghl' | 'tasksync', triggerType: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult> {
     const syncKey = `${userId}-${syncType}`;
     
     // Check database health before starting sync
@@ -191,6 +198,8 @@ export class SyncScheduler {
         ? this.executeZoomSync(userId)
         : syncType === 'ghl'
         ? this.executeGHLSync(userId)
+        : syncType === 'tasksync'
+        ? this.executeTaskSyncSync(userId)
         : Promise.reject(new Error(`Unknown sync type: ${syncType}`));
 
       // Create timeout promise
@@ -496,6 +505,35 @@ export class SyncScheduler {
     } catch (error) {
       
       await storage.updateMeeting(meetingId, { status: 'failed' });
+    }
+  }
+
+  private async executeTaskSyncSync(userId: number): Promise<SyncResult> {
+    const { taskSyncScheduler } = await import('./taskSyncScheduler');
+    
+    try {
+      const result = await taskSyncScheduler.performScheduledSync();
+      
+      return {
+        success: result.success,
+        itemsProcessed: result.contactsSynced + result.tasksSynced,
+        itemsAdded: result.tasksSynced,
+        itemsUpdated: result.contactsSynced,
+        itemsSkipped: 0,
+        duration: 0, // Will be set by caller
+        errorMessage: result.errors.length > 0 ? result.errors.join('; ') : undefined
+      };
+    } catch (error) {
+      console.error('[TaskSync] Sync execution failed:', error);
+      return {
+        success: false,
+        itemsProcessed: 0,
+        itemsAdded: 0,
+        itemsUpdated: 0,
+        itemsSkipped: 0,
+        duration: 0,
+        errorMessage: error instanceof Error ? error.message : 'Unknown error'
+      };
     }
   }
 

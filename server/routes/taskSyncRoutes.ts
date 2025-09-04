@@ -464,5 +464,64 @@ router.post('/sync-all-contacts', async (req, res) => {
   }
 });
 
+// Manual sync trigger endpoint
+router.post('/manual-sync', requireAuth, async (req, res) => {
+  try {
+    const { taskSyncScheduler } = await import('../services/taskSyncScheduler');
+    
+    console.log('📲 [TaskSync] Manual sync triggered by user');
+    
+    // Perform manual sync
+    const result = await taskSyncScheduler.performManualSync();
+    
+    if (result.success) {
+      res.json({
+        success: true,
+        message: `Manual sync completed successfully`,
+        contactsSynced: result.contactsSynced,
+        tasksSynced: result.tasksSynced
+      });
+    } else {
+      res.status(500).json({
+        success: false,
+        message: 'Manual sync failed',
+        errors: result.errors
+      });
+    }
+  } catch (error) {
+    console.error('[TaskSync] Manual sync error:', error);
+    Sentry.captureException(error, {
+      tags: { component: 'TaskSync', action: 'manual_sync' },
+      user: { id: (req as any).user?.id?.toString() }
+    });
+    res.status(500).json({ 
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to trigger manual sync'
+    });
+  }
+});
+
+// Get sync status endpoint
+router.get('/sync-status', requireAuth, async (req, res) => {
+  try {
+    const { taskSyncScheduler } = await import('../services/taskSyncScheduler');
+    
+    const syncInfo = await taskSyncScheduler.getLastSyncInfo();
+    
+    res.json({
+      lastSync: syncInfo.lastSync,
+      nextScheduled: syncInfo.nextScheduled,
+      intervalMinutes: 30
+    });
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { component: 'TaskSync', action: 'get_sync_status' },
+      user: { id: (req as any).user?.id?.toString() }
+    });
+    res.status(500).json({ 
+      error: error instanceof Error ? error.message : 'Failed to get sync status'
+    });
+  }
+});
 
 export default router;
