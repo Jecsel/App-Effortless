@@ -636,5 +636,6 @@ export default function TasksPage() {
         </Dialog>
       )}
     </div>
+  </div>
   );
 }
