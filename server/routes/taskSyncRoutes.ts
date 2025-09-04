@@ -254,4 +254,43 @@ router.delete('/contacts/:id', async (req, res) => {
   }
 });
 
+// Sync endpoints (as requested)
+router.post('/sync/contacts', async (req, res) => {
+  try {
+    const syncData = req.body;
+    
+    // Basic validation
+    if (!syncData.name || syncData.name.trim() === '') {
+      return res.status(400).json({ error: 'Contact name is required for sync' });
+    }
+
+    const result = await taskSyncService.syncContact(syncData);
+    res.status(201).json(result);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { component: 'TaskSync', action: 'sync_contact' },
+      user: { id: (req as any).user?.id?.toString() },
+      extra: { syncData: req.body }
+    });
+    res.status(500).json({ 
+      error: error instanceof Error ? error.message : 'Failed to sync contact'
+    });
+  }
+});
+
+router.get('/sync/contacts', async (req, res) => {
+  try {
+    const result = await taskSyncService.getSyncedContacts();
+    res.json(result);
+  } catch (error) {
+    Sentry.captureException(error, {
+      tags: { component: 'TaskSync', action: 'get_synced_contacts' },
+      user: { id: (req as any).user?.id?.toString() }
+    });
+    res.status(500).json({ 
+      error: error instanceof Error ? error.message : 'Failed to fetch synced contacts'
+    });
+  }
+});
+
 export default router;
