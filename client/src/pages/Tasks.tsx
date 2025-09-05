@@ -11,7 +11,8 @@ const Tasks: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   
   // TaskSync configuration
-  const TASKSYNC_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+  const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+  const TASKSYNC_URL = `${TASKSYNC_BASE_URL}?hideHeader=true`;
   
   // Get sync status
   const { data: syncStatus } = useQuery<{
@@ -41,7 +42,7 @@ const Tasks: React.FC = () => {
             borderRadius: '0.5rem',
             fontFamily: 'system-ui, -apple-system, sans-serif'
           }
-        }, TASKSYNC_URL);
+        }, TASKSYNC_BASE_URL);
       }
     } catch (error) {
       console.log('Cross-origin styling not available');
@@ -89,7 +90,7 @@ const Tasks: React.FC = () => {
 
   // Open in new tab
   const openInNewTab = () => {
-    window.open(TASKSYNC_URL, '_blank');
+    window.open(TASKSYNC_BASE_URL, '_blank');
   };
 
   // Refresh iframe
