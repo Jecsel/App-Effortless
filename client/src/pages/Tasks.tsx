@@ -11,7 +11,7 @@ const Tasks: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   
   // TaskSync configuration
-  const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+  const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://task-flow-sync.replit.app';
   const TASKSYNC_URL = `${TASKSYNC_BASE_URL}?hideHeader=true`;
   
   // Get sync status
