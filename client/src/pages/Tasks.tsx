@@ -9,6 +9,7 @@ const Tasks: React.FC = () => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [embedError, setEmbedError] = useState(false);
   
   // TaskSync configuration
   const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://task-flow-sync.replit.app';
@@ -28,25 +29,56 @@ const Tasks: React.FC = () => {
   const handleIframeLoad = () => {
     setIsLoading(false);
     
-    // Apply custom styles to embedded TaskSync
+    // Check if iframe loaded successfully
     try {
       const iframe = iframeRef.current;
       if (iframe && iframe.contentWindow) {
-        // Send theme configuration to TaskSync
-        iframe.contentWindow.postMessage({
-          type: 'TASKSYNC_THEME',
-          theme: {
-            primaryColor: '#3b82f6',
-            backgroundColor: '#ffffff',
-            textColor: '#1f2937',
-            borderRadius: '0.5rem',
-            fontFamily: 'system-ui, -apple-system, sans-serif'
-          }
-        }, TASKSYNC_BASE_URL);
+        // Try to access the iframe to detect if it loaded properly
+        try {
+          // This will throw if cross-origin blocks access
+          const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+          
+          // If we can access it, the iframe loaded successfully
+          setEmbedError(false);
+          
+          // Send theme configuration to TaskSync
+          iframe.contentWindow.postMessage({
+            type: 'TASKSYNC_THEME',
+            theme: {
+              primaryColor: '#3b82f6',
+              backgroundColor: '#ffffff',
+              textColor: '#1f2937',
+              borderRadius: '0.5rem',
+              fontFamily: 'system-ui, -apple-system, sans-serif'
+            }
+          }, TASKSYNC_BASE_URL);
+        } catch (e) {
+          // Cross-origin access blocked but iframe might still be working
+          console.log('Cross-origin access restricted, attempting postMessage communication');
+          
+          // Still try to send theme via postMessage
+          iframe.contentWindow.postMessage({
+            type: 'TASKSYNC_THEME',
+            theme: {
+              primaryColor: '#3b82f6',
+              backgroundColor: '#ffffff',
+              textColor: '#1f2937',
+              borderRadius: '0.5rem',
+              fontFamily: 'system-ui, -apple-system, sans-serif'
+            }
+          }, TASKSYNC_BASE_URL);
+        }
       }
     } catch (error) {
-      console.log('Cross-origin styling not available');
+      console.error('Error handling iframe load:', error);
     }
+  };
+
+  // Handle iframe error
+  const handleIframeError = () => {
+    setIsLoading(false);
+    setEmbedError(true);
+    console.error('Failed to load TaskSync in iframe');
   };
 
   // Handle manual sync
@@ -170,7 +202,7 @@ const Tasks: React.FC = () => {
           </div>
         </CardHeader>
         <CardContent className="flex-1 p-0 relative">
-          {isLoading && (
+          {isLoading && !embedError && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80 z-10">
               <div className="flex flex-col items-center gap-3">
                 <RefreshCw className="h-8 w-8 animate-spin text-primary" />
@@ -178,16 +210,50 @@ const Tasks: React.FC = () => {
               </div>
             </div>
           )}
-          <iframe
-            ref={iframeRef}
-            src={TASKSYNC_URL}
-            className="w-full h-full border-0 rounded-b-lg"
-            style={{ minHeight: isFullscreen ? 'calc(100vh - 120px)' : '600px' }}
-            onLoad={handleIframeLoad}
-            title="TaskSync - Task Management"
-            allow="clipboard-write"
-            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"
-          />
+          
+          {embedError ? (
+            <div className="flex flex-col items-center justify-center h-[600px] gap-4">
+              <div className="text-center space-y-2">
+                <h3 className="text-lg font-semibold">Unable to embed TaskSync</h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  TaskSync needs to be configured to allow embedding from this domain.
+                  You can still access it in a new tab.
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button onClick={openInNewTab}>
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  Open TaskSync
+                </Button>
+                <Button variant="outline" onClick={() => {
+                  setEmbedError(false);
+                  setIsLoading(true);
+                  refreshIframe();
+                }}>
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Try Again
+                </Button>
+              </div>
+              <div className="mt-4 p-4 bg-muted rounded-lg max-w-md">
+                <p className="text-xs text-muted-foreground">
+                  <strong>For TaskSync developers:</strong> Configure CORS headers and remove X-Frame-Options 
+                  to allow embedding from app.effortlessva.ai
+                </p>
+              </div>
+            </div>
+          ) : (
+            <iframe
+              ref={iframeRef}
+              src={TASKSYNC_URL}
+              className="w-full h-full border-0 rounded-b-lg"
+              style={{ minHeight: isFullscreen ? 'calc(100vh - 120px)' : '600px' }}
+              onLoad={handleIframeLoad}
+              onError={handleIframeError}
+              title="TaskSync - Task Management"
+              allow="clipboard-write"
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"
+            />
+          )}
         </CardContent>
       </Card>
     </div>
