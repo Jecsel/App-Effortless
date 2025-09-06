@@ -1616,6 +1616,22 @@ router.post('/:token/complete', async (req, res) => {
   try {
     const { token } = req.params;
 
+    // Get the submission data before marking as completed
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow submission not found'
+      });
+    }
+
+    const submissionData = submission[0];
+
     // Mark submission as completed
     await db
       .update(sharedAnalysisWorkflowSubmissions)
@@ -1627,6 +1643,45 @@ router.post('/:token/complete', async (req, res) => {
       .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
     SharedAnalysisLogger.info('Workflow completed successfully', { token });
+
+    // AUTO-SYNC: Extract key tasks and sync to TaskSync
+    try {
+      if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks) && submissionData.keyTasks.length > 0) {
+        const { taskSyncService } = await import('../services/taskSyncService');
+        
+        // Prepare contact data for sync
+        const contactSyncData = {
+          name: submissionData.fullName || 'Unknown Contact',
+          email: submissionData.email || '',
+          phone: submissionData.mobile || '',
+          company: submissionData.website || '',
+          tasks: submissionData.keyTasks.map((task: any) => ({
+            title: typeof task === 'string' ? task : task.title || task.name,
+            description: typeof task === 'string' 
+              ? `Auto-generated from analysis completion` 
+              : task.description || `Task: ${task.title || task.name}`,
+            status: 'pending' as const,
+            priority: 'medium' as const,
+            tags: ['analysis-completion', 'auto-generated']
+          }))
+        };
+
+        // Trigger automatic sync
+        await taskSyncService.syncContact(contactSyncData);
+        
+        SharedAnalysisLogger.info('Auto-sync to TaskSync completed', { 
+          token, 
+          contactName: contactSyncData.name,
+          taskCount: contactSyncData.tasks.length 
+        });
+      }
+    } catch (syncError) {
+      // Log the error but don't fail the workflow completion
+      SharedAnalysisLogger.error('Auto-sync to TaskSync failed', syncError, { 
+        token,
+        contactName: submissionData.fullName 
+      });
+    }
 
     res.json({
       success: true,
