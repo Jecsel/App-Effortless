@@ -50,8 +50,9 @@ async function fixMissingTaskSync() {
 
     for (const contact of affectedContacts) {
       try {
+        // VALIDATION: Skip contacts with 0 tasks
         if (!contact.keyTasks || !Array.isArray(contact.keyTasks) || contact.keyTasks.length === 0) {
-          console.log(`⚠️  Skipping ${contact.fullName || 'Unknown'} - no key tasks`);
+          console.log(`⏭️ Skipping ${contact.fullName || 'Unknown'} - no key tasks to sync`);
           continue;
         }
 

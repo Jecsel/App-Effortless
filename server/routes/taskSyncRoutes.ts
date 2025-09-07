@@ -356,6 +356,14 @@ router.post('/sync/contacts', async (req, res) => {
       return res.status(400).json({ error: 'Contact name is required for sync' });
     }
 
+    // VALIDATION: Don't sync contacts with 0 tasks
+    if (!syncData.tasks || !Array.isArray(syncData.tasks) || syncData.tasks.length === 0) {
+      return res.status(400).json({ 
+        error: 'Contact must have at least 1 task to sync',
+        message: 'Contacts with 0 tasks are not synced to TaskSync' 
+      });
+    }
+
     const result = await taskSyncService.syncContact(syncData);
     res.status(201).json(result);
   } catch (error) {
@@ -413,7 +421,7 @@ router.post('/sync-all-contacts', async (req, res) => {
 
         // Extract all tasks from all meetings
         for (const meeting of contact.meetingsWithTasks) {
-          if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+          if (meeting.keyTasks && Array.isArray(meeting.keyTasks) && meeting.keyTasks.length > 0) {
             const meetingTasks = meeting.keyTasks.map((task: any) => ({
               title: task.title || task,
               description: task.description || `Task from meeting: ${meeting.title}`,

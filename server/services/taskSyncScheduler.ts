@@ -29,8 +29,8 @@ class TaskSyncScheduler {
         .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
         .limit(1);
 
-      if (!submission.length || !submission[0].keyTasks) {
-        console.log('[TaskSync] No key tasks found for sync');
+      if (!submission.length || !submission[0].keyTasks || !Array.isArray(submission[0].keyTasks) || submission[0].keyTasks.length === 0) {
+        console.log('[TaskSync] No key tasks found or empty task list - skipping sync');
         return;
       }
 
@@ -112,7 +112,7 @@ class TaskSyncScheduler {
 
           // Extract tasks from all meetings
           for (const meeting of contact.meetingsWithTasks || []) {
-            if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
+            if (meeting.keyTasks && Array.isArray(meeting.keyTasks) && meeting.keyTasks.length > 0) {
               const meetingTasks = meeting.keyTasks.map((task: any) => ({
                 title: task.title || task,
                 description: task.description || `Task from meeting: ${meeting.title}`,
@@ -124,9 +124,15 @@ class TaskSyncScheduler {
             }
           }
 
-          if (syncData.tasks.length > 0) {
-            try {
-              await taskSyncService.syncContact(syncData);
+          // SKIP CONTACT: Don't sync contacts with 0 tasks
+          if (!syncData.tasks || (syncData.tasks as any[]).length === 0) {
+            console.log(`⏭️ [TaskSync] Skipping ${syncData.name} - no tasks to sync`);
+            continue;
+          }
+
+          // Only sync contacts with tasks
+          try {
+            await taskSyncService.syncContact(syncData);
               result.contactsSynced++;
               result.tasksSynced += syncData.tasks.length;
               console.log(`✅ Successfully synced: ${syncData.name} with ${syncData.tasks.length} tasks`);
