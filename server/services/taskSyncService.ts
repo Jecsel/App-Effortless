@@ -91,7 +91,7 @@ class TaskSyncService {
     }
 
     this.client = axios.create({
-      baseURL: 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev',
+      baseURL: 'https://task-flow-sync.replit.app',
       headers: {
         'X-API-Key': this.apiKey,
         'Content-Type': 'application/json',
@@ -129,15 +129,8 @@ class TaskSyncService {
       });
       return response.data;
     } catch (error: any) {
-      console.error('Failed to fetch tasks, using mock data:', error.response?.status || 'Network error');
-      this.mockMode = true;
-      return { 
-        tasks: this.mockTasks.filter(task => 
-          (!filters?.status || task.status === filters.status) &&
-          (!filters?.assignee || task.assignee === filters.assignee)
-        ), 
-        total: this.mockTasks.length 
-      };
+      console.error('❌ TaskSync API connection failed:', error.response?.status || 'Network error');
+      throw new Error(`Failed to fetch tasks from TaskSync: ${error.response?.status || error.message}`);
     }
   }
 
@@ -156,17 +149,8 @@ class TaskSyncService {
       const response = await this.client.post('/api/v1/tasks', taskData);
       return response.data;
     } catch (error: any) {
-      console.error('Failed to create task, using mock mode:', error.response?.status || 'Network error');
-      this.mockMode = true;
-      const mockTask: TaskSyncTask = {
-        id: `mock-task-${Date.now()}`,
-        ...taskData,
-        status: taskData.status || 'pending',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      this.mockTasks.push(mockTask);
-      return mockTask;
+      console.error('❌ TaskSync API connection failed:', error.response?.status || 'Network error');
+      throw new Error(`Failed to create task in TaskSync: ${error.response?.status || error.message}`);
     }
   }
 
@@ -276,39 +260,20 @@ class TaskSyncService {
       
       console.log('Sending to TaskSync API:', JSON.stringify(formattedData, null, 2));
       const response = await this.client.post('/api/v1/sync/contacts', formattedData);
+      
+      console.log(`✅ Real sync completed: ${contactData.name} with ${contactData.tasks?.length || 0} tasks`);
       return response.data;
     } catch (error: any) {
-      console.error('Failed to sync contact, using mock mode:', {
+      console.error('❌ TaskSync API connection failed:', {
         status: error.response?.status,
         statusText: error.response?.statusText,
         data: error.response?.data,
-        url: error.config?.url
+        url: error.config?.url,
+        message: error.message
       });
-      this.mockMode = true;
       
-      // Create mock contact
-      const mockContact: TaskSyncContact = {
-        id: `mock-contact-${Date.now()}`,
-        ...contactData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      this.mockContacts.push(mockContact);
-      
-      // Create mock tasks from contact data
-      const mockTasks: TaskSyncTask[] = (contactData.tasks || []).map((task, index) => ({
-        id: `mock-task-${Date.now()}-${index}`,
-        ...task,
-        status: task.status || 'pending',
-        contactId: mockContact.id,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      }));
-      
-      this.mockTasks.push(...mockTasks);
-      
-      console.log(`Mock sync completed: ${mockContact.name} with ${mockTasks.length} tasks`);
-      return { contact: mockContact, tasks: mockTasks };
+      // DO NOT use mock mode - fail properly to maintain data integrity
+      throw new Error(`TaskSync sync failed: ${error.response?.status || error.message}. Contact "${contactData.name}" was not synced.`);
     }
   }
 
