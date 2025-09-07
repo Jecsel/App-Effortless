@@ -933,6 +933,47 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             })
             .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
+          // REAL-TIME TASKSYNC: Trigger sync when AI analysis generates key tasks
+          if (stepData.keyTasks && Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0) {
+            try {
+              const { taskSyncService } = await import('../services/taskSyncService');
+              
+              // Prepare contact data for immediate sync
+              const contactSyncData = {
+                name: currentSubmission[0].fullName || 'Unknown Contact',
+                email: currentSubmission[0].email || '',
+                phone: currentSubmission[0].mobile || '',
+                company: currentSubmission[0].website || '',
+                tasks: stepData.keyTasks.map((task: any) => ({
+                  title: typeof task === 'string' ? task : task.title || task.name,
+                  description: typeof task === 'string' 
+                    ? `Auto-generated from AI analysis (Step 5)` 
+                    : task.description || `Task: ${task.title || task.name}`,
+                  status: 'pending' as const,
+                  priority: (task.priority as 'low' | 'medium' | 'high') || 'medium' as const,
+                  estimatedHours: task.estimatedHours || null,
+                  tags: ['ai-analysis', 'step5-completion', 'auto-generated']
+                }))
+              };
+
+              // Trigger immediate sync (non-blocking)
+              await taskSyncService.syncContact(contactSyncData);
+              
+              SharedAnalysisLogger.info('Real-time TaskSync triggered after Step 5 AI analysis', { 
+                token, 
+                contactName: contactSyncData.name,
+                taskCount: contactSyncData.tasks.length,
+                confidence: analysisResult.overallConfidence
+              });
+            } catch (syncError) {
+              // Log error but don't fail the analysis save
+              SharedAnalysisLogger.error('Real-time TaskSync failed after Step 5 AI analysis', syncError, { 
+                token,
+                tasksCount: stepData.keyTasks?.length || 0
+              });
+            }
+          }
+
           SharedAnalysisLogger.info('Step 5 Key Tasks analysis saved to database', {
             token,
             confidence: analysisResult.overallConfidence,
@@ -1127,6 +1168,56 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
     await WorkflowStepManager.markStepComplete(token, step);
 
     SharedAnalysisLogger.info(`Step ${step} marked complete`, { token });
+
+    // REAL-TIME TASKSYNC: Trigger sync when step 5 (Key Tasks) is marked as complete
+    if (step === 5) {
+      try {
+        // Get submission data to check for key tasks
+        const submission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (submission.length > 0 && submission[0].keyTasks && Array.isArray(submission[0].keyTasks) && submission[0].keyTasks.length > 0) {
+          const submissionData = submission[0];
+          const { taskSyncService } = await import('../services/taskSyncService');
+          
+          // Prepare contact data for immediate sync
+          const contactSyncData = {
+            name: submissionData.fullName || 'Unknown Contact',
+            email: submissionData.email || '',
+            phone: submissionData.mobile || '',
+            company: submissionData.website || '',
+            tasks: submissionData.keyTasks.map((task: any) => ({
+              title: typeof task === 'string' ? task : task.title || task.name,
+              description: typeof task === 'string' 
+                ? `Auto-generated from step 5 completion` 
+                : task.description || `Task: ${task.title || task.name}`,
+              status: 'pending' as const,
+              priority: (task.priority as 'low' | 'medium' | 'high') || 'medium' as const,
+              estimatedHours: task.estimatedHours || null,
+              tags: ['step5-completion', 'manual-complete', 'real-time-sync']
+            }))
+          };
+
+          // Trigger immediate sync (non-blocking)
+          await taskSyncService.syncContact(contactSyncData);
+          
+          SharedAnalysisLogger.info('Real-time TaskSync triggered for Step 5 completion', { 
+            token, 
+            contactName: contactSyncData.name,
+            taskCount: contactSyncData.tasks.length 
+          });
+        }
+      } catch (syncError) {
+        // Log error but don't fail the step completion
+        SharedAnalysisLogger.error('Real-time TaskSync failed for Step 5 completion', syncError, { 
+          token,
+          step: 5 
+        });
+      }
+    }
 
     res.json({
       success: true,
