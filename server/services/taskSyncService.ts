@@ -91,8 +91,8 @@ class TaskSyncService {
   ];
 
   constructor() {
-    // Use production API key if available, otherwise fall back to development key
-    this.apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || process.env.TASKSYNC_API_KEY || '';
+    // Temporarily use development key until production key is validated
+    this.apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
     if (!this.apiKey) {
       throw new Error('TASKSYNC_PRODUCTION_API_KEY or TASKSYNC_API_KEY environment variable is required');
     }
