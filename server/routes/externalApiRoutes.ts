@@ -8,7 +8,7 @@ import {
   salesAnalyses,
   apiKeyUsage 
 } from '../../shared/schema';
-import { eq, and, desc, inArray, or, isNotNull } from 'drizzle-orm';
+import { eq, and, desc, inArray, or, isNotNull, sql } from 'drizzle-orm';
 import { requireApiKey } from '../apiKeyAuth';
 
 // Extend Request to include apiKey
@@ -292,10 +292,16 @@ router.get('/contacts',
         .leftJoin(salesAnalyses, eq(meetings.id, salesAnalyses.meetingId))
         .where(
           or(
-            // Has key tasks in shared analysis
-            isNotNull(sharedAnalysisWorkflowSubmissions.keyTasks),
-            // Has task list in sales analysis
-            isNotNull(salesAnalyses.taskList)
+            // Has non-empty key tasks in shared analysis
+            and(
+              isNotNull(sharedAnalysisWorkflowSubmissions.keyTasks),
+              sql`json_array_length(${sharedAnalysisWorkflowSubmissions.keyTasks}) > 0`
+            ),
+            // Has non-empty task list in sales analysis
+            and(
+              isNotNull(salesAnalyses.taskList),
+              sql`json_array_length(${salesAnalyses.taskList}) > 0`
+            )
           )
         )
         .orderBy(ghlContacts.lastName, ghlContacts.firstName);
