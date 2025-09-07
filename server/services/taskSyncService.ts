@@ -41,9 +41,15 @@ interface UpdateTaskData extends Partial<CreateTaskData> {
 
 interface SyncContactData {
   name: string;
+  firstName?: string;
+  lastName?: string;
   email?: string;
   phone?: string;
   company?: string;
+  companyName?: string;
+  id?: string;
+  ghlContactId?: string;
+  meetingId?: string;
   tasks?: CreateTaskData[];
 }
 
@@ -250,18 +256,44 @@ class TaskSyncService {
   // Sync Operations (as requested)
   async syncContact(contactData: SyncContactData): Promise<{ contact: TaskSyncContact; tasks: TaskSyncTask[] }> {
     try {
+      // Parse name into firstName and lastName if not already provided
+      let firstName = contactData.firstName || '';
+      let lastName = contactData.lastName || '';
+      
+      if (!firstName && !lastName && contactData.name) {
+        const nameParts = contactData.name.trim().split(' ');
+        firstName = nameParts[0] || '';
+        lastName = nameParts.slice(1).join(' ') || '';
+      }
+
       // Format data as expected by TaskSync API
+      const formattedContact = {
+        id: contactData.id || `contact-${Date.now()}`,
+        ghlContactId: contactData.ghlContactId || '',
+        firstName: firstName,
+        lastName: lastName,
+        email: contactData.email || '',
+        phone: contactData.phone || '',
+        companyName: contactData.companyName || contactData.company || '',
+        meetingsWithTasks: contactData.tasks && contactData.tasks.length > 0 ? [
+          {
+            meetingId: contactData.meetingId || `meeting-${Date.now()}`,
+            tasks: contactData.tasks
+          }
+        ] : []
+      };
+
       const formattedData = {
         success: true,
         data: {
-          contacts: [contactData]
+          contacts: [formattedContact]
         }
       };
       
       console.log('Sending to TaskSync API:', JSON.stringify(formattedData, null, 2));
       const response = await this.client.post('/api/v1/sync/contacts', formattedData);
       
-      console.log(`✅ Real sync completed: ${contactData.name} with ${contactData.tasks?.length || 0} tasks`);
+      console.log(`✅ Real sync completed: ${firstName} ${lastName} with ${contactData.tasks?.length || 0} tasks`);
       return response.data;
     } catch (error: any) {
       console.error('❌ TaskSync API connection failed:', {
