@@ -97,7 +97,7 @@ class TaskSyncService {
     }
 
     this.client = axios.create({
-      baseURL: 'https://task-flow-sync.replit.app',
+      baseURL: 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev',
       headers: {
         'X-API-Key': this.apiKey,
         'Content-Type': 'application/json',
