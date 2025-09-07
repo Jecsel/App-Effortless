@@ -125,9 +125,19 @@ class TaskSyncScheduler {
           }
 
           if (syncData.tasks.length > 0) {
-            await taskSyncService.syncContact(syncData);
-            result.contactsSynced++;
-            result.tasksSynced += syncData.tasks.length;
+            try {
+              await taskSyncService.syncContact(syncData);
+              result.contactsSynced++;
+              result.tasksSynced += syncData.tasks.length;
+              console.log(`✅ Successfully synced: ${syncData.name} with ${syncData.tasks.length} tasks`);
+            } catch (syncError) {
+              const errorMsg = `Failed to sync contact ${syncData.name}: ${syncError instanceof Error ? syncError.message : 'Unknown error'}`;
+              console.error(`❌ ${errorMsg}`);
+              result.errors.push(errorMsg);
+              // Do NOT increment counters - this contact was not actually synced
+            }
+          } else {
+            console.log(`⚠️  Skipping ${syncData.name} - no tasks to sync`);
           }
         } catch (contactError) {
           const errorMsg = `Failed to sync contact ${contact.firstName} ${contact.lastName}: ${contactError}`;
@@ -139,9 +149,18 @@ class TaskSyncScheduler {
       result.success = result.errors.length === 0;
       const duration = Date.now() - startTime;
       
-      console.log(`✅ [TaskSync] Scheduled sync completed in ${duration}ms`);
-      console.log(`   Contacts synced: ${result.contactsSynced}`);
-      console.log(`   Tasks synced: ${result.tasksSynced}`);
+      if (result.success && result.contactsSynced > 0) {
+        console.log(`✅ [TaskSync] Scheduled sync completed successfully in ${duration}ms`);
+        console.log(`   Contacts synced: ${result.contactsSynced}`);
+        console.log(`   Tasks synced: ${result.tasksSynced}`);
+      } else if (result.contactsSynced === 0 && result.errors.length === 0) {
+        console.log(`⚠️  [TaskSync] No contacts with tasks found to sync`);
+      } else {
+        console.log(`❌ [TaskSync] Sync completed with errors in ${duration}ms`);
+        console.log(`   Contacts synced: ${result.contactsSynced}`);
+        console.log(`   Tasks synced: ${result.tasksSynced}`);
+        console.log(`   Errors: ${result.errors.length}`);
+      }
       
       await this.logSyncHistory('scheduled', result.success, result.contactsSynced, result.tasksSynced, result.errors.join('; '));
       this.lastSyncTime = new Date();
