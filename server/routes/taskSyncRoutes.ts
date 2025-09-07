@@ -26,18 +26,26 @@ router.post('/test-sync', async (req, res) => {
     const testContact = contacts[0];
     if (testContact) {
       try {
-        // Transform our contact format to TaskSync format
+        // Transform our contact format to TaskSync format with new structure
         const syncData = {
           name: `${testContact.firstName} ${testContact.lastName}`.trim(),
+          firstName: testContact.firstName,
+          lastName: testContact.lastName,
           email: testContact.email,
           phone: testContact.phone,
           company: testContact.companyName,
+          companyName: testContact.companyName,
+          id: testContact.id?.toString(),
+          ghlContactId: testContact.ghlContactId,
+          meetingId: undefined,
           tasks: []
         };
 
         // Extract tasks from first meeting
         if (testContact.meetingsWithTasks && testContact.meetingsWithTasks[0]) {
           const meeting = testContact.meetingsWithTasks[0];
+          syncData.meetingId = meeting.id?.toString() || meeting.meetingId || `meeting-${Date.now()}`;
+          
           if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
             const meetingTasks = meeting.keyTasks.slice(0, 3).map((task: any) => ({
               title: task.title || task,
