@@ -91,14 +91,39 @@ class TaskSyncService {
   ];
 
   constructor() {
-    // Temporarily use development key until production key is validated
-    this.apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
+    // Use production API key if available, otherwise fall back to development key
+    this.apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || process.env.TASKSYNC_API_KEY || '';
     if (!this.apiKey) {
       throw new Error('TASKSYNC_PRODUCTION_API_KEY or TASKSYNC_API_KEY environment variable is required');
     }
 
+    // Auto-detect environment from API key prefix
+    const isProduction = this.apiKey.startsWith('pk_live_');
+    const isDevelopment = this.apiKey.startsWith('pk_test_');
+    
+    // Set base URL based on environment
+    let baseURL: string;
+    let environment: string;
+    
+    if (isProduction) {
+      baseURL = 'https://task-flow-sync.replit.app';
+      environment = 'production';
+    } else if (isDevelopment) {
+      baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      environment = 'development';
+    } else {
+      // Fallback for unexpected key format
+      baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      environment = 'development (fallback)';
+      console.warn('⚠️ [TaskSync] Unknown API key format, defaulting to development environment');
+    }
+
+    console.log(`🔧 [TaskSync] Initializing in ${environment} mode`);
+    console.log(`🌐 [TaskSync] Base URL: ${baseURL}`);
+    console.log(`🔑 [TaskSync] API Key prefix: ${this.apiKey.substring(0, 8)}...`);
+
     this.client = axios.create({
-      baseURL: 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev',
+      baseURL,
       headers: {
         'X-API-Key': this.apiKey,
         'Content-Type': 'application/json',
