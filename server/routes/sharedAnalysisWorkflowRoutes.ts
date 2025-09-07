@@ -377,6 +377,56 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
 
+    // REAL-TIME TASKSYNC: Trigger sync when key tasks (step 5) are updated
+    if (step === 5 && stepData.keyTasks && Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0) {
+      try {
+        // Get submission data for contact info
+        const submission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .limit(1);
+
+        if (submission.length > 0) {
+          const submissionData = submission[0];
+          const { taskSyncService } = await import('../services/taskSyncService');
+          
+          // Prepare contact data for immediate sync
+          const contactSyncData = {
+            name: submissionData.fullName || 'Unknown Contact',
+            email: submissionData.email || '',
+            phone: submissionData.mobile || '',
+            company: submissionData.website || '',
+            tasks: stepData.keyTasks.map((task: any) => ({
+              title: typeof task === 'string' ? task : task.title || task.name,
+              description: typeof task === 'string' 
+                ? `Auto-generated from step 5 key tasks update` 
+                : task.description || `Task: ${task.title || task.name}`,
+              status: 'pending' as const,
+              priority: (task.priority as 'low' | 'medium' | 'high') || 'medium' as const,
+              estimatedHours: task.estimatedHours || null,
+              tags: ['step5-update', 'real-time-sync']
+            }))
+          };
+
+          // Trigger immediate sync (non-blocking)
+          await taskSyncService.syncContact(contactSyncData);
+          
+          SharedAnalysisLogger.info('Real-time TaskSync triggered for step 5 update', { 
+            token, 
+            contactName: contactSyncData.name,
+            taskCount: contactSyncData.tasks.length 
+          });
+        }
+      } catch (syncError) {
+        // Log error but don't fail the save operation
+        SharedAnalysisLogger.error('Real-time TaskSync failed for step 5 update', syncError, { 
+          token,
+          step: 5 
+        });
+      }
+    }
+
     res.json({
       success: true,
       message: 'Data saved successfully'
