@@ -116,9 +116,10 @@ class TaskSyncScheduler {
               const meetingTasks = meeting.keyTasks.map((task: any) => ({
                 title: task.title || task,
                 description: task.description || `Task from meeting: ${meeting.title}`,
-                status: 'pending' as const,
                 priority: task.priority || 'medium',
-                tags: ['scheduled-sync', `meeting-${meeting.id}`]
+                impactRating: 8, // Default high impact
+                effortRating: 3, // Default medium effort
+                estimatedHours: 2 // Default 2 hours
               }));
               (syncData.tasks as any[]).push(...meetingTasks);
             }
@@ -213,7 +214,6 @@ class TaskSyncScheduler {
   ): Promise<void> {
     try {
       await db.insert(syncHistory).values({
-        userId: 1, // System user for TaskSync operations
         syncType: `tasksync_${syncType}`,
         status: success ? 'completed' : 'failed',
         triggerType: syncType,
@@ -223,12 +223,7 @@ class TaskSyncScheduler {
         itemsAdded: tasksSynced,
         itemsUpdated: contactsSynced,
         itemsSkipped: 0,
-        errorMessage: errorMessage || null,
-        metadata: {
-          contactsSynced,
-          tasksSynced,
-          trigger: syncType
-        }
+        errorMessage: errorMessage || null
       });
     } catch (error) {
       console.error('[TaskSync] Failed to log sync history:', error);

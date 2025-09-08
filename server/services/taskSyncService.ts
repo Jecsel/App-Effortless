@@ -304,7 +304,16 @@ class TaskSyncService {
         meetingsWithTasks: contactData.tasks && contactData.tasks.length > 0 ? [
           {
             meetingId: contactData.meetingId || `meeting-${Date.now()}`,
-            tasks: contactData.tasks
+            title: "Meeting Analysis",
+            date: new Date().toISOString(),
+            keyTasks: contactData.tasks.map(task => ({
+              title: task.title,
+              description: task.description || '',
+              priority: task.priority || 'medium',
+              impactRating: 8, // Default high impact
+              effortRating: 3, // Default medium effort
+              estimatedHours: 2 // Default 2 hours
+            }))
           }
         ] : []
       };
