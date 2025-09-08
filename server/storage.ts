@@ -269,6 +269,12 @@ export class DatabaseStorage implements IStorage {
       .insert(analyses)
       .values([insertAnalysis])
       .returning();
+    
+    // Trigger TaskSync after analysis creation (runs in background)
+    this.triggerTaskSyncAfterAnalysis(analysis.meetingId).catch(error => {
+      console.error('[TaskSync] Failed to trigger sync after analysis:', error);
+    });
+    
     return analysis;
   }
 
@@ -286,6 +292,14 @@ export class DatabaseStorage implements IStorage {
       .insert(salesAnalyses)
       .values(analysis)
       .returning();
+    
+    // Trigger TaskSync after sales analysis creation if it has key tasks
+    if (created && created.keyTasks && created.keyTasks.length > 0) {
+      this.triggerTaskSyncAfterAnalysis(created.meetingId).catch(error => {
+        console.error('[TaskSync] Failed to trigger sync after sales analysis:', error);
+      });
+    }
+    
     return created;
   }
 
@@ -623,6 +637,39 @@ export class DatabaseStorage implements IStorage {
       avgResponseTime: 0,
       lastUsed: null
     };
+  }
+
+  // Trigger TaskSync after analysis creation
+  private async triggerTaskSyncAfterAnalysis(meetingId: number): Promise<void> {
+    try {
+      console.log(`[TaskSync] Triggering automatic sync for meeting ${meetingId}`);
+      
+      // Get the meeting to find the user
+      const meeting = await this.getMeetingById(meetingId);
+      if (!meeting) {
+        console.log(`[TaskSync] Meeting ${meetingId} not found, skipping sync`);
+        return;
+      }
+      
+      // Import the sync scheduler and trigger TaskSync sync
+      const { globalSyncScheduler } = await import('./services/syncScheduler');
+      
+      // Execute TaskSync sync in the background (auto trigger)
+      globalSyncScheduler.executeSync(meeting.userId, 'tasksync', 'auto')
+        .then(result => {
+          if (result.success) {
+            console.log(`[TaskSync] Auto-sync completed for meeting ${meetingId}: ${result.itemsAdded} tasks synced`);
+          } else {
+            console.error(`[TaskSync] Auto-sync failed for meeting ${meetingId}:`, result.errorMessage);
+          }
+        })
+        .catch(error => {
+          console.error(`[TaskSync] Auto-sync error for meeting ${meetingId}:`, error);
+        });
+      
+    } catch (error) {
+      console.error(`[TaskSync] Failed to trigger auto-sync for meeting ${meetingId}:`, error);
+    }
   }
 }
 

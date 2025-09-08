@@ -130,17 +130,17 @@ export class SyncScheduler {
         });
     }
 
-    // TEMPORARILY DISABLED - Server-side sync scheduler
-    // const interval = setInterval(async () => {
-    //   await this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled');
-    // }, schedule.intervalMinutes * 60 * 1000);
+    // Set up the scheduled sync interval
+    const interval = setInterval(async () => {
+      await this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl' | 'tasksync', 'scheduled');
+    }, schedule.intervalMinutes * 60 * 1000);
 
-    // Skip interval storage when disabled
-    // this.intervals.set(key, interval);
+    // Store the interval
+    this.intervals.set(key, interval);
     
   }
 
-  async executeSync(userId: number, syncType: 'zoom' | 'ghl' | 'tasksync', triggerType: 'manual' | 'scheduled' | 'startup'): Promise<SyncResult> {
+  async executeSync(userId: number, syncType: 'zoom' | 'ghl' | 'tasksync', triggerType: 'manual' | 'scheduled' | 'startup' | 'auto'): Promise<SyncResult> {
     const syncKey = `${userId}-${syncType}`;
     
     // Check database health before starting sync
@@ -509,10 +509,10 @@ export class SyncScheduler {
   }
 
   private async executeTaskSyncSync(userId: number): Promise<SyncResult> {
-    const { taskSyncScheduler } = await import('./taskSyncScheduler');
+    const { newTaskSyncScheduler } = await import('./newTaskSyncScheduler');
     
     try {
-      const result = await taskSyncScheduler.performScheduledSync();
+      const result = await newTaskSyncScheduler.performScheduledSync();
       
       return {
         success: result.success,
