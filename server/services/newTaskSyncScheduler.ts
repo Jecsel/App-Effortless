@@ -195,10 +195,9 @@ class NewTaskSyncScheduler {
   ): Promise<void> {
     try {
       await db.insert(syncHistory).values({
-        userId: userId || 1, // Default user ID if not provided
         service: 'tasksync',
-        triggerType,
-        success,
+        syncType: triggerType,
+        status: success ? 'completed' : 'failed',
         contactsSynced,
         tasksSynced,
         errorMessage: error || null,
