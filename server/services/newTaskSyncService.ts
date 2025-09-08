@@ -145,16 +145,9 @@ class NewTaskSyncService {
    * Sync a contact with their tasks to TaskSync
    */
   async syncContact(data: SyncData): Promise<SyncResponse> {
+    // No mock mode - real sync only
     if (this.mockMode) {
-      console.log(`🔄 [TaskSync] Mock sync: ${data.contact.firstName} ${data.contact.lastName} with ${data.tasks.length} tasks`);
-      await this.delay(500); // Simulate API delay
-      return {
-        success: true,
-        message: 'Mock sync completed successfully',
-        contactsProcessed: 1,
-        tasksProcessed: data.tasks.length,
-        timestamp: new Date().toISOString()
-      };
+      throw new Error('Mock mode is disabled - only real TaskSync API calls are allowed');
     }
 
     console.log(`🔄 [TaskSync] Syncing contact: ${data.contact.firstName} ${data.contact.lastName} with ${data.tasks.length} tasks`);
@@ -255,11 +248,14 @@ class NewTaskSyncService {
 
     console.log(`🔄 [TaskSync] Starting batch sync for ${contacts.length} contacts`);
 
-    // Check health before syncing and auto-enable mock mode if service is down
+    // Check health before syncing
     const isHealthy = await this.healthCheck();
-    if (!isHealthy && !this.mockMode) {
-      console.warn('⚠️ [TaskSync] External service unavailable, automatically enabling mock mode');
-      this.mockMode = true;
+    if (!isHealthy) {
+      result.success = false;
+      result.errors.push('TaskSync service is not available');
+      result.duration = Date.now() - startTime;
+      console.error('❌ [TaskSync] Service is not available - sync failed');
+      return result;
     }
 
     // Process each contact
@@ -292,11 +288,11 @@ class NewTaskSyncService {
   }
 
   /**
-   * Enable mock mode for testing
+   * Mock mode is disabled - no mock data allowed
    */
   enableMockMode(enabled: boolean = true): void {
-    this.mockMode = enabled;
-    console.log(`🎭 [TaskSync] Mock mode ${enabled ? 'enabled' : 'disabled'}`);
+    console.error('❌ [TaskSync] Mock mode is disabled - real sync only');
+    this.mockMode = false; // Always false, no mock mode allowed
   }
 
   /**
