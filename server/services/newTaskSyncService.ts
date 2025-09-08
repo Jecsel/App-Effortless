@@ -64,9 +64,9 @@ class NewTaskSyncService {
       if (isProduction) {
         this.baseURL = 'http://task-flow-sync.replit.app';
       } else if (isDevelopment) {
-        this.baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
+        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       } else {
-        this.baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
+        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       }
 
       console.log(`🔧 [TaskSync] Initialized - Base URL: ${this.baseURL}`);
