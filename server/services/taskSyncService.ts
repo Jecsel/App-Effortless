@@ -105,9 +105,11 @@ class TaskSyncService {
     let baseURL: string;
     let environment: string;
     
+    // TEMPORARY: Production service is offline, using development for both environments
     if (isProduction) {
-      baseURL = 'http://task-flow-sync.replit.app';
-      environment = 'production';
+      baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
+      environment = 'production (using dev service - prod offline)';
+      console.warn('⚠️ [TaskSync] Production service offline, falling back to development service');
     } else if (isDevelopment) {
       baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
       environment = 'development';
