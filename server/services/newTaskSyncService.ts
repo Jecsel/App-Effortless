@@ -50,14 +50,14 @@ class NewTaskSyncService {
   private mockMode: boolean = false;
 
   constructor() {
-    // Get API key
-    this.apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || process.env.TASKSYNC_API_KEY || '';
+    // Use test API key for development environment
+    this.apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
     if (!this.apiKey) {
       console.warn('⚠️ [TaskSync] No API key found - enabling mock mode');
       this.mockMode = true;
       this.baseURL = '';
     } else {
-      // Force development URL for testing (override production check)
+      // Force development URL for testing
       this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       
       // Optional: Keep this logic for later when production is ready
