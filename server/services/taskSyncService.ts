@@ -106,14 +106,14 @@ class TaskSyncService {
     let environment: string;
     
     if (isProduction) {
-      baseURL = 'https://task-flow-sync.replit.app';
+      baseURL = 'http://task-flow-sync.replit.app';
       environment = 'production';
     } else if (isDevelopment) {
-      baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
       environment = 'development';
     } else {
       // Fallback for unexpected key format
-      baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      baseURL = 'https://3b3ad5d2-ba05-4865-afd8-2ea0f227aff8-00-1mcqmq35qs4vm.riker.replit.dev';
       environment = 'development (fallback)';
       console.warn('⚠️ [TaskSync] Unknown API key format, defaulting to development environment');
     }
