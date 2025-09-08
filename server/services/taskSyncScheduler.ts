@@ -39,10 +39,10 @@ class TaskSyncScheduler {
 
       // Transform to TaskSync format
       const syncData = {
-        name: `${contactData.firstName || ''} ${contactData.lastName || ''}`.trim() || 'Unknown Contact',
+        name: contactData.fullName || 'Unknown Contact',
         email: contactData.email || '',
-        phone: contactData.phone || '',
-        company: contactData.companyName || '',
+        phone: contactData.mobile || '',
+        company: contactData.website || '',
         tasks: keyTasks.map((task: any) => ({
           title: task.task || task.title || 'Untitled Task',
           description: task.description || `Meeting ID: ${meetingId}`,
@@ -143,7 +143,7 @@ class TaskSyncScheduler {
             // Do NOT increment counters - this contact was not actually synced
           }
         } catch (contactError) {
-          const errorMsg = `Failed to sync contact ${contact.firstName} ${contact.lastName}: ${contactError}`;
+          const errorMsg = `Failed to sync contact ${contact.firstName || ''} ${contact.lastName || ''}: ${contactError}`;
           console.error(errorMsg);
           result.errors.push(errorMsg);
         }
@@ -205,8 +205,10 @@ class TaskSyncScheduler {
   ): Promise<void> {
     try {
       await db.insert(syncHistory).values({
-        userId: 1, // System user for TaskSync
+        userId: 1, // System user for TaskSync operations
         syncType: `tasksync_${syncType}`,
+        status: success ? 'completed' : 'failed',
+        triggerType: syncType,
         startedAt: new Date(),
         completedAt: new Date(),
         itemsProcessed: contactsSynced + tasksSynced,
