@@ -57,17 +57,17 @@ class NewTaskSyncService {
       this.mockMode = true;
       this.baseURL = '';
     } else {
-      // Determine environment and URL
-      const isProduction = this.apiKey.startsWith('pk_live_');
-      const isDevelopment = this.apiKey.startsWith('pk_test_');
+      // Force development URL for testing (override production check)
+      this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       
-      if (isProduction) {
-        this.baseURL = 'http://task-flow-sync.replit.app';
-      } else if (isDevelopment) {
-        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-      } else {
-        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-      }
+      // Optional: Keep this logic for later when production is ready
+      // const isProduction = this.apiKey.startsWith('pk_live_');
+      // const isDevelopment = this.apiKey.startsWith('pk_test_');
+      // if (isProduction) {
+      //   this.baseURL = 'http://task-flow-sync.replit.app';
+      // } else {
+      //   this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      // }
 
       console.log(`🔧 [TaskSync] Initialized - Base URL: ${this.baseURL}`);
       console.log(`🔑 [TaskSync] API Key: ${this.apiKey.substring(0, 8)}...`);
@@ -75,13 +75,15 @@ class NewTaskSyncService {
 
     // Create HTTP client
     this.client = axios.create({
-      baseURL: this.baseURL,
+      baseURL: this.baseURL.endsWith('/') ? this.baseURL.slice(0, -1) : this.baseURL,
       timeout: 15000, // 15 seconds
       headers: {
         'Content-Type': 'application/json',
         'X-API-Key': this.apiKey,
         'User-Agent': 'APP.EVA-TaskSync/1.0'
-      }
+      },
+      // Force HTTPS and proper URL resolution
+      proxy: false
     });
 
     // Add request/response logging
@@ -153,29 +155,32 @@ class NewTaskSyncService {
     console.log(`🔄 [TaskSync] Syncing contact: ${data.contact.firstName} ${data.contact.lastName} with ${data.tasks.length} tasks`);
 
     try {
-      // Format data for TaskSync API
+      // Format data for TaskSync API (expects success/data wrapper)
       const payload = {
-        contacts: [{
-          firstName: data.contact.firstName,
-          lastName: data.contact.lastName,
-          email: data.contact.email || '',
-          phone: data.contact.phone || '',
-          company: data.contact.company || '',
-          ghlContactId: data.contact.ghlContactId || '',
-          meetingsWithTasks: [{
-            meetingId: data.meetingId,
-            title: data.tasks[0]?.meetingTitle || 'Meeting Analysis',
-            date: data.tasks[0]?.meetingDate || new Date().toISOString(),
-            keyTasks: data.tasks.map(task => ({
-              title: task.title,
-              description: task.description || '',
-              priority: task.priority,
-              impactRating: task.impactRating,
-              effortRating: task.effortRating,
-              estimatedHours: task.estimatedHours
-            }))
+        success: true,
+        data: {
+          contacts: [{
+            firstName: data.contact.firstName,
+            lastName: data.contact.lastName,
+            email: data.contact.email || '',
+            phone: data.contact.phone || '',
+            company: data.contact.company || '',
+            ghlContactId: data.contact.ghlContactId || '',
+            meetingsWithTasks: [{
+              meetingId: data.meetingId,
+              title: data.tasks[0]?.meetingTitle || 'Meeting Analysis',
+              date: data.tasks[0]?.meetingDate || new Date().toISOString(),
+              keyTasks: data.tasks.map(task => ({
+                title: task.title,
+                description: task.description || '',
+                priority: task.priority,
+                impactRating: task.impactRating,
+                effortRating: task.effortRating,
+                estimatedHours: task.estimatedHours
+              }))
+            }]
           }]
-        }]
+        }
       };
 
       console.log(`📤 [TaskSync] Sending payload:`, JSON.stringify(payload, null, 2));
