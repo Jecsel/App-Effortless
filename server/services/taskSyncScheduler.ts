@@ -137,10 +137,10 @@ class TaskSyncScheduler {
             const syncResult = await taskSyncService.syncContact(syncData);
             
             // VERIFY SYNC SUCCESS: Check TaskSync's actual response format
-            if (syncResult && syncResult.success && syncResult.processedContacts > 0) {
+            if (syncResult && (syncResult as any).success && (syncResult as any).processedContacts > 0) {
               result.contactsSynced++;
               result.tasksSynced += (syncData.tasks as any[]).length;
-              console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks (TaskSync: ${syncResult.processedContacts} contacts, ${syncResult.processedTasks} tasks processed)`);
+              console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks (TaskSync: ${(syncResult as any).processedContacts} contacts, ${(syncResult as any).processedTasks} tasks processed)`);
             } else {
               const errorMsg = `TaskSync failed to process ${syncData.name}: ${JSON.stringify(syncResult)}`;
               console.error(`⚠️ ${errorMsg}`);
