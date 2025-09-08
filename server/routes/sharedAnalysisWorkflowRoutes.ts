@@ -380,47 +380,51 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     // REAL-TIME TASKSYNC: Trigger sync when key tasks (step 5) are updated
     if (step === 5 && stepData.keyTasks && Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0) {
       try {
-        // Get submission data for contact info
-        const submission = await db
+        // Get the meeting to find the user
+        const shareLink = await db
           .select()
-          .from(sharedAnalysisWorkflowSubmissions)
-          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
           .limit(1);
 
-        if (submission.length > 0) {
-          const submissionData = submission[0];
-          const { taskSyncService } = await import('../services/taskSyncService');
-          
-          // Prepare contact data for immediate sync
-          const contactSyncData = {
-            name: submissionData.fullName || 'Unknown Contact',
-            email: submissionData.email || '',
-            phone: submissionData.mobile || '',
-            company: submissionData.website || '',
-            tasks: stepData.keyTasks.map((task: any) => ({
-              title: typeof task === 'string' ? task : task.title || task.name,
-              description: typeof task === 'string' 
-                ? `Auto-generated from step 5 key tasks update` 
-                : task.description || `Task: ${task.title || task.name}`,
-              status: 'pending' as const,
-              priority: (task.priority as 'low' | 'medium' | 'high') || 'medium' as const,
-              estimatedHours: task.estimatedHours || null,
-              tags: ['step5-update', 'real-time-sync']
-            }))
-          };
+        if (shareLink.length > 0) {
+          const meeting = await db
+            .select()
+            .from(meetings)
+            .where(eq(meetings.id, shareLink[0].meetingId))
+            .limit(1);
 
-          // Trigger immediate sync (non-blocking)
-          await taskSyncService.syncContact(contactSyncData);
-          
-          SharedAnalysisLogger.info('Real-time TaskSync triggered for step 5 update', { 
-            token, 
-            contactName: contactSyncData.name,
-            taskCount: contactSyncData.tasks.length 
-          });
+          if (meeting.length > 0) {
+            // Import the sync scheduler and trigger TaskSync sync
+            const { globalSyncScheduler } = await import('../services/syncScheduler');
+            
+            // Execute TaskSync sync in the background (auto trigger)
+            globalSyncScheduler.executeSync(meeting[0].userId, 'tasksync', 'auto')
+              .then(result => {
+                if (result.success) {
+                  SharedAnalysisLogger.info('Real-time TaskSync triggered for step 5 update', { 
+                    token, 
+                    taskCount: stepData.keyTasks?.length || 0,
+                    itemsAdded: result.itemsAdded
+                  });
+                } else {
+                  SharedAnalysisLogger.error('Real-time TaskSync failed for step 5 update', result, { 
+                    token,
+                    step: 5 
+                  });
+                }
+              })
+              .catch(error => {
+                SharedAnalysisLogger.error('Real-time TaskSync error for step 5 update', error, { 
+                  token,
+                  step: 5 
+                });
+              });
+          }
         }
       } catch (syncError) {
         // Log error but don't fail the save operation
-        SharedAnalysisLogger.error('Real-time TaskSync failed for step 5 update', syncError, { 
+        SharedAnalysisLogger.error('Failed to trigger real-time TaskSync for step 5 update', syncError, { 
           token,
           step: 5 
         });
@@ -1785,40 +1789,56 @@ router.post('/:token/complete', async (req, res) => {
 
     SharedAnalysisLogger.info('Workflow completed successfully', { token });
 
-    // AUTO-SYNC: Extract key tasks and sync to TaskSync
+    // AUTO-SYNC: Trigger TaskSync after workflow completion
     try {
       if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks) && submissionData.keyTasks.length > 0) {
-        const { taskSyncService } = await import('../services/taskSyncService');
-        
-        // Prepare contact data for sync
-        const contactSyncData = {
-          name: submissionData.fullName || 'Unknown Contact',
-          email: submissionData.email || '',
-          phone: submissionData.mobile || '',
-          company: submissionData.website || '',
-          tasks: submissionData.keyTasks.map((task: any) => ({
-            title: typeof task === 'string' ? task : task.title || task.name,
-            description: typeof task === 'string' 
-              ? `Auto-generated from analysis completion` 
-              : task.description || `Task: ${task.title || task.name}`,
-            status: 'pending' as const,
-            priority: 'medium' as const,
-            tags: ['analysis-completion', 'auto-generated']
-          }))
-        };
+        // Get the meeting to find the user
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
 
-        // Trigger automatic sync
-        await taskSyncService.syncContact(contactSyncData);
-        
-        SharedAnalysisLogger.info('Auto-sync to TaskSync completed', { 
-          token, 
-          contactName: contactSyncData.name,
-          taskCount: contactSyncData.tasks.length 
-        });
+        if (shareLink.length > 0) {
+          const meeting = await db
+            .select()
+            .from(meetings)
+            .where(eq(meetings.id, shareLink[0].meetingId))
+            .limit(1);
+
+          if (meeting.length > 0) {
+            // Import the sync scheduler and trigger TaskSync sync
+            const { globalSyncScheduler } = await import('../services/syncScheduler');
+            
+            // Execute TaskSync sync in the background (auto trigger)
+            globalSyncScheduler.executeSync(meeting[0].userId, 'tasksync', 'auto')
+              .then(result => {
+                if (result.success) {
+                  SharedAnalysisLogger.info('Auto-sync to TaskSync completed for shared workflow', { 
+                    token, 
+                    contactName: submissionData.fullName,
+                    taskCount: submissionData.keyTasks?.length || 0,
+                    itemsAdded: result.itemsAdded
+                  });
+                } else {
+                  SharedAnalysisLogger.error('Auto-sync to TaskSync failed for shared workflow', result, { 
+                    token,
+                    contactName: submissionData.fullName 
+                  });
+                }
+              })
+              .catch(error => {
+                SharedAnalysisLogger.error('Auto-sync error for shared workflow', error, { 
+                  token,
+                  contactName: submissionData.fullName 
+                });
+              });
+          }
+        }
       }
     } catch (syncError) {
       // Log the error but don't fail the workflow completion
-      SharedAnalysisLogger.error('Auto-sync to TaskSync failed', syncError, { 
+      SharedAnalysisLogger.error('Failed to trigger auto-sync for shared workflow', syncError, { 
         token,
         contactName: submissionData.fullName 
       });
