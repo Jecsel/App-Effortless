@@ -101,6 +101,7 @@ class TaskSyncScheduler {
 
       // Process each contact
       for (const contact of contacts) {
+        console.log(`🔄 Processing contact: ${contact.firstName} ${contact.lastName} (${contact.email})`);
         try {
           const syncData = {
             name: `${contact.firstName} ${contact.lastName}`.trim(),
@@ -135,13 +136,13 @@ class TaskSyncScheduler {
           try {
             const syncResult = await taskSyncService.syncContact(syncData);
             
-            // VERIFY SYNC SUCCESS: Check if TaskSync actually created the contact
-            if (syncResult && syncResult.contact) {
+            // VERIFY SYNC SUCCESS: Check TaskSync's actual response format
+            if (syncResult && syncResult.success && syncResult.processedContacts > 0) {
               result.contactsSynced++;
               result.tasksSynced += (syncData.tasks as any[]).length;
-              console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks (TaskSync ID: ${syncResult.contact.id})`);
+              console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks (TaskSync processed ${syncResult.processedContacts} contacts, ${syncResult.processedTasks} tasks)`);
             } else {
-              const errorMsg = `TaskSync API returned success but no contact created for ${syncData.name}`;
+              const errorMsg = `TaskSync failed to process ${syncData.name}: ${JSON.stringify(syncResult)}`;
               console.error(`⚠️ ${errorMsg}`);
               result.errors.push(errorMsg);
             }
