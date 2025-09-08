@@ -328,6 +328,11 @@ class TaskSyncService {
       console.log('Sending to TaskSync API:', JSON.stringify(formattedData, null, 2));
       const response = await this.client.post('/api/v1/sync/contacts', formattedData);
       
+      // LOG ACTUAL RESPONSE from TaskSync
+      console.log('📋 TaskSync Response Status:', response.status);
+      console.log('📋 TaskSync Response Headers:', response.headers);
+      console.log('📋 TaskSync Response Data:', JSON.stringify(response.data, null, 2));
+      
       console.log(`✅ Real sync completed: ${firstName} ${lastName} with ${contactData.tasks?.length || 0} tasks`);
       return response.data;
     } catch (error: any) {

@@ -214,6 +214,7 @@ class TaskSyncScheduler {
   ): Promise<void> {
     try {
       await db.insert(syncHistory).values({
+        userId: 1, // System user for TaskSync operations
         syncType: `tasksync_${syncType}`,
         status: success ? 'completed' : 'failed',
         triggerType: syncType,
