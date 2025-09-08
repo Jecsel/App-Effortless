@@ -133,17 +133,14 @@ class TaskSyncScheduler {
           // Only sync contacts with tasks
           try {
             await taskSyncService.syncContact(syncData);
-              result.contactsSynced++;
-              result.tasksSynced += syncData.tasks.length;
-              console.log(`✅ Successfully synced: ${syncData.name} with ${syncData.tasks.length} tasks`);
-            } catch (syncError) {
-              const errorMsg = `Failed to sync contact ${syncData.name}: ${syncError instanceof Error ? syncError.message : 'Unknown error'}`;
-              console.error(`❌ ${errorMsg}`);
-              result.errors.push(errorMsg);
-              // Do NOT increment counters - this contact was not actually synced
-            }
-          } else {
-            console.log(`⚠️  Skipping ${syncData.name} - no tasks to sync`);
+            result.contactsSynced++;
+            result.tasksSynced += (syncData.tasks as any[]).length;
+            console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks`);
+          } catch (syncError) {
+            const errorMsg = `Failed to sync contact ${syncData.name}: ${syncError instanceof Error ? syncError.message : 'Unknown error'}`;
+            console.error(`❌ ${errorMsg}`);
+            result.errors.push(errorMsg);
+            // Do NOT increment counters - this contact was not actually synced
           }
         } catch (contactError) {
           const errorMsg = `Failed to sync contact ${contact.firstName} ${contact.lastName}: ${contactError}`;
