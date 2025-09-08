@@ -195,13 +195,18 @@ class NewTaskSyncScheduler {
   ): Promise<void> {
     try {
       await db.insert(syncHistory).values({
-        service: 'tasksync',
-        syncType: triggerType,
+        userId: userId || 1, // Default to user ID 1 if not provided
+        syncType: 'tasksync',
         status: success ? 'completed' : 'failed',
-        contactsSynced,
-        tasksSynced,
+        itemsProcessed: contactsSynced,
+        itemsAdded: contactsSynced,
+        itemsUpdated: 0,
+        itemsSkipped: 0,
         errorMessage: error || null,
-        syncedAt: new Date()
+        startedAt: new Date(),
+        completedAt: success ? new Date() : null,
+        duration: 0,
+        triggerType: triggerType
       });
     } catch (logError) {
       console.error('❌ [TaskSync] Failed to log sync history:', logError);
