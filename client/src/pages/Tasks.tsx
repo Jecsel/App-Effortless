@@ -10,6 +10,8 @@ const Tasks: React.FC = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [embedError, setEmbedError] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   
   // TaskSync configuration
   const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://task-flow-sync.replit.app';
@@ -83,6 +85,9 @@ const Tasks: React.FC = () => {
 
   // Handle manual sync
   const handleManualSync = async () => {
+    if (isSyncing) return; // Prevent multiple simultaneous syncs
+    
+    setIsSyncing(true);
     try {
       const response = await fetch('/api/task-sync/manual-sync', {
         method: 'POST',
@@ -112,6 +117,8 @@ const Tasks: React.FC = () => {
         description: 'Failed to sync tasks. Please try again.',
         variant: 'destructive',
       });
+    } finally {
+      setIsSyncing(false);
     }
   };
 
@@ -127,9 +134,17 @@ const Tasks: React.FC = () => {
 
   // Refresh iframe
   const refreshIframe = () => {
+    if (isRefreshing) return; // Prevent multiple simultaneous refreshes
+    
     if (iframeRef.current) {
+      setIsRefreshing(true);
       setIsLoading(true);
       iframeRef.current.src = iframeRef.current.src;
+      
+      // Clear refreshing state after a short delay
+      setTimeout(() => {
+        setIsRefreshing(false);
+      }, 1000);
     }
   };
 
@@ -165,18 +180,20 @@ const Tasks: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={handleManualSync}
-                title="Sync Now"
+                disabled={isSyncing}
+                title={isSyncing ? "Syncing..." : "Sync Now"}
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Sync
+                <RefreshCw className={`h-4 w-4 mr-2 ${isSyncing ? 'animate-spin' : ''}`} />
+                {isSyncing ? 'Syncing...' : 'Sync'}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={refreshIframe}
-                title="Refresh"
+                disabled={isRefreshing}
+                title={isRefreshing ? "Refreshing..." : "Refresh"}
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
               </Button>
               <Button
                 variant="outline"
