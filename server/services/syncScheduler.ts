@@ -177,7 +177,7 @@ export class SyncScheduler {
 
     // Create sync history record
     const [historyRecord] = await db.insert(syncHistory).values({
-      userId,
+      userId: userId || 1, // Use provided userId or fallback to system user
       syncType,
       status: 'running',
       triggerType,
