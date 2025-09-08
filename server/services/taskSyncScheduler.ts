@@ -132,10 +132,18 @@ class TaskSyncScheduler {
 
           // Only sync contacts with tasks
           try {
-            await taskSyncService.syncContact(syncData);
-            result.contactsSynced++;
-            result.tasksSynced += (syncData.tasks as any[]).length;
-            console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks`);
+            const syncResult = await taskSyncService.syncContact(syncData);
+            
+            // VERIFY SYNC SUCCESS: Check if TaskSync actually created the contact
+            if (syncResult && syncResult.contact) {
+              result.contactsSynced++;
+              result.tasksSynced += (syncData.tasks as any[]).length;
+              console.log(`✅ Successfully synced: ${syncData.name} with ${(syncData.tasks as any[]).length} tasks (TaskSync ID: ${syncResult.contact.id})`);
+            } else {
+              const errorMsg = `TaskSync API returned success but no contact created for ${syncData.name}`;
+              console.error(`⚠️ ${errorMsg}`);
+              result.errors.push(errorMsg);
+            }
           } catch (syncError) {
             const errorMsg = `Failed to sync contact ${syncData.name}: ${syncError instanceof Error ? syncError.message : 'Unknown error'}`;
             console.error(`❌ ${errorMsg}`);
