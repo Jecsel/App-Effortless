@@ -1,6 +1,6 @@
-// SmartClientTypeSelector - Industry-aware client type selection with AI assistance
+// SmartClientTypeSelector - Industry-aware client type selection with checkboxes like Industry selector
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Sparkles, Loader2, X, Building2, Users } from 'lucide-react';
+import { Check, ChevronDown, Sparkles, Loader2, X, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+} from '@/components/ui/command';
 
 interface ClientTypeMatch {
   match: string;
@@ -40,7 +46,7 @@ interface SmartClientTypeSelectorProps {
 export function SmartClientTypeSelector({
   value = [],
   onChange,
-  placeholder = "Add client type...",
+  placeholder = "Select client types...",
   disabled = false,
   industries = [],
   meetingId,
@@ -51,8 +57,19 @@ export function SmartClientTypeSelector({
   const [aiSuggestion, setAiSuggestion] = useState<ClientTypeMatch | null>(null);
   const [showSuggestion, setShowSuggestion] = useState(false);
   const [open, setOpen] = useState(false);
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [customInput, setCustomInput] = useState('');
   
   const { toast } = useToast();
+
+  // Ensure value is always an array
+  const safeValue = React.useMemo(() => {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') return [value];
+    console.warn('SmartClientTypeSelector received non-array value:', value);
+    return [];
+  }, [value]);
 
   // Get relevant client types based on selected industries
   const relevantClientTypes = useMemo(() => {
@@ -100,6 +117,16 @@ export function SmartClientTypeSelector({
     return Object.entries(groups).filter(([_, types]) => types.length > 0);
   }, [relevantClientTypes]);
 
+  // Check if "Other" is selected to show custom input
+  useEffect(() => {
+    if (safeValue.includes('Other - Custom')) {
+      setShowCustomInput(true);
+    } else {
+      setShowCustomInput(false);
+      setCustomInput('');
+    }
+  }, [safeValue]);
+
   // AI analysis for custom input
   const analyzeCustomClientType = async (input: string) => {
     if (!input.trim() || input.length < 3) return;
@@ -130,38 +157,44 @@ export function SmartClientTypeSelector({
 
   // Debounced AI analysis
   useEffect(() => {
-    if (!inputValue || value.includes(inputValue.trim())) return;
+    if (!customInput || safeValue.includes(customInput.trim())) return;
     
     const timer = setTimeout(() => {
-      analyzeCustomClientType(inputValue);
+      analyzeCustomClientType(customInput);
     }, 800);
     
     return () => clearTimeout(timer);
-  }, [inputValue, industries, meetingId]);
+  }, [customInput, industries, meetingId]);
 
-  const handleAddClientType = (clientType: string) => {
-    if (!clientType || value.includes(clientType)) return;
-    
-    onChange([...value, clientType]);
-    setInputValue('');
-    setAiSuggestion(null);
-    setShowSuggestion(false);
+  const handleClientTypeToggle = (clientType: string) => {
+    if (safeValue.includes(clientType)) {
+      onChange(safeValue.filter(v => v !== clientType));
+    } else {
+      onChange([...safeValue, clientType]);
+    }
   };
 
-  const handleRemoveClientType = (clientType: string) => {
-    onChange(value.filter(v => v !== clientType));
-  };
-
-  const handleCustomAdd = () => {
-    const trimmed = inputValue.trim();
-    if (trimmed && !value.includes(trimmed)) {
-      handleAddClientType(trimmed);
+  const handleCustomInputAdd = () => {
+    const trimmed = customInput.trim();
+    if (trimmed && !safeValue.includes(trimmed)) {
+      // Remove "Other - Custom" and add the actual custom value
+      const newValues = safeValue.filter(v => v !== 'Other - Custom');
+      onChange([...newValues, trimmed]);
+      setCustomInput('');
+      setShowCustomInput(false);
+      setAiSuggestion(null);
+      setShowSuggestion(false);
     }
   };
 
   const acceptAISuggestion = () => {
-    if (aiSuggestion && !value.includes(aiSuggestion.match)) {
-      handleAddClientType(aiSuggestion.match);
+    if (aiSuggestion && !safeValue.includes(aiSuggestion.match)) {
+      const newValues = safeValue.filter(v => v !== 'Other - Custom');
+      onChange([...newValues, aiSuggestion.match]);
+      setCustomInput('');
+      setShowCustomInput(false);
+      setAiSuggestion(null);
+      setShowSuggestion(false);
       toast({
         title: "Client type matched!",
         description: `Added "${aiSuggestion.match}" with ${Math.round(aiSuggestion.confidence * 100)}% confidence.`
@@ -172,25 +205,52 @@ export function SmartClientTypeSelector({
   const declineAISuggestion = () => {
     setShowSuggestion(false);
     setAiSuggestion(null);
-    handleCustomAdd();
+    handleCustomInputAdd();
   };
+
+  const removeClientType = (clientType: string) => {
+    onChange(safeValue.filter(v => v !== clientType));
+  };
+
+  const getCurrentDisplayValue = () => {
+    if (safeValue.length === 0) {
+      return placeholder;
+    }
+    if (safeValue.length === 1) {
+      return safeValue[0];
+    }
+    return `${safeValue.length} client types selected`;
+  };
+
+  // Flatten all client types for the dropdown
+  const allClientTypes = useMemo(() => {
+    const types: string[] = [];
+    relevantClientTypes.forEach(type => {
+      if (!types.includes(type.value)) {
+        types.push(type.value);
+      }
+    });
+    // Add "Other" option at the end
+    types.push('Other - Custom');
+    return types;
+  }, [relevantClientTypes]);
 
   return (
     <div className={cn("space-y-3", className)}>
-      {/* Selected client types */}
-      {value.length > 0 && (
+      {/* Selected client types display */}
+      {safeValue.length > 0 && !showCustomInput && (
         <div className="flex flex-wrap gap-2">
-          {value.map((clientType) => (
+          {safeValue.map((clientType) => (
             <Badge
               key={clientType}
               variant="secondary"
-              className="px-3 py-1.5 flex items-center gap-1.5"
+              className="flex items-center gap-1 px-3 py-1"
             >
               <Users className="h-3 w-3" />
-              {clientType}
+              <span className="text-xs">{clientType}</span>
               <button
                 type="button"
-                onClick={() => handleRemoveClientType(clientType)}
+                onClick={() => removeClientType(clientType)}
                 className="ml-1 hover:text-destructive transition-colors"
                 disabled={disabled}
               >
@@ -201,162 +261,204 @@ export function SmartClientTypeSelector({
         </div>
       )}
 
-      {/* Input and suggestions */}
-      <div className="flex gap-2">
-        <div className="flex-1 relative">
-          <Input
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={placeholder}
+      {/* Main Dropdown with Checkboxes */}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            className={cn(
+              "w-full justify-between",
+              safeValue.length === 0 && "text-muted-foreground",
+              disabled && "opacity-50 cursor-not-allowed"
+            )}
             disabled={disabled}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleCustomAdd();
-              }
-            }}
-            className="pr-10"
-          />
-          {isAnalyzing && (
-            <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
-          )}
-        </div>
-        
-        {/* Predefined options dropdown */}
-        {relevantClientTypes.length > 0 && (
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                disabled={disabled}
-                className="shrink-0"
-              >
-                <Building2 className="h-4 w-4" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[400px] p-0" align="end">
-              <ScrollArea className="h-[400px]">
-                <div className="p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h4 className="text-sm font-medium">Suggested Client Types</h4>
-                    {industries.length > 0 && (
-                      <span className="text-xs text-muted-foreground">
-                        Based on {industries.join(', ')}
-                      </span>
-                    )}
+          >
+            <span className="truncate">
+              {getCurrentDisplayValue()}
+            </span>
+            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-full p-0" align="start">
+          <Command>
+            <CommandInput placeholder="Search client types..." />
+            <CommandEmpty>No client type found.</CommandEmpty>
+            <CommandGroup className="max-h-[300px] overflow-y-auto">
+              {groupedClientTypes.map(([category, types]) => (
+                <div key={category}>
+                  <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+                    {category}
                   </div>
-                  
-                  {groupedClientTypes.map(([group, types]) => (
-                    <div key={group} className="mb-4">
-                      <h5 className="text-xs font-medium text-muted-foreground mb-2">
-                        {group}
-                      </h5>
-                      <div className="space-y-1">
-                        {types.map((type) => {
-                          const isSelected = value.includes(type.label);
-                          return (
-                            <button
-                              key={type.value}
-                              type="button"
-                              onClick={() => {
-                                if (!isSelected) {
-                                  handleAddClientType(type.label);
-                                  setOpen(false);
-                                }
-                              }}
-                              disabled={isSelected || disabled}
-                              className={cn(
-                                "w-full text-left px-3 py-2 rounded-md text-sm transition-colors",
-                                "hover:bg-accent hover:text-accent-foreground",
-                                isSelected && "bg-muted text-muted-foreground cursor-not-allowed"
-                              )}
-                            >
-                              <div>
-                                <div className="font-medium">{type.label}</div>
-                                {type.description && (
-                                  <div className="text-xs text-muted-foreground mt-0.5">
-                                    {type.description}
-                                  </div>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })}
+                  {types.map((type) => (
+                    <CommandItem
+                      key={type.value}
+                      value={type.value}
+                      onSelect={() => handleClientTypeToggle(type.value)}
+                      className="cursor-pointer"
+                    >
+                      <div className={cn(
+                        "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                        safeValue.includes(type.value) 
+                          ? "bg-primary text-primary-foreground" 
+                          : "opacity-50"
+                      )}>
+                        <Check className={cn(
+                          "h-4 w-4",
+                          safeValue.includes(type.value) ? "opacity-100" : "opacity-0"
+                        )} />
                       </div>
-                    </div>
+                      <div className="flex-1">
+                        <div className="text-sm">{type.value}</div>
+                        {type.description && (
+                          <div className="text-xs text-muted-foreground">{type.description}</div>
+                        )}
+                      </div>
+                    </CommandItem>
                   ))}
-                  
-                  {relevantClientTypes.length === 0 && (
-                    <p className="text-sm text-muted-foreground text-center py-4">
-                      Select an industry to see relevant client types
-                    </p>
-                  )}
                 </div>
-              </ScrollArea>
-            </PopoverContent>
-          </Popover>
-        )}
-        
-        {/* Add custom button */}
-        <Button
-          type="button"
-          onClick={handleCustomAdd}
-          disabled={!inputValue.trim() || disabled}
-          size="sm"
-          className="shrink-0"
-        >
-          <Plus className="h-4 w-4 mr-1" />
-          Add
-        </Button>
-      </div>
+              ))}
+              
+              {/* Other - Custom option */}
+              <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+                Custom
+              </div>
+              <CommandItem
+                value="Other - Custom"
+                onSelect={() => handleClientTypeToggle('Other - Custom')}
+                className="cursor-pointer"
+              >
+                <div className={cn(
+                  "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
+                  safeValue.includes('Other - Custom') 
+                    ? "bg-primary text-primary-foreground" 
+                    : "opacity-50"
+                )}>
+                  <Check className={cn(
+                    "h-4 w-4",
+                    safeValue.includes('Other - Custom') ? "opacity-100" : "opacity-0"
+                  )} />
+                </div>
+                <div className="flex-1">
+                  <div className="text-sm">Other - Custom</div>
+                  <div className="text-xs text-muted-foreground">Add your own client type</div>
+                </div>
+              </CommandItem>
+            </CommandGroup>
+          </Command>
+        </PopoverContent>
+      </Popover>
 
-      {/* AI suggestion card */}
+      {/* Custom Input Field - Only show when "Other - Custom" is selected */}
+      {showCustomInput && safeValue.includes('Other - Custom') && (
+        <div className="space-y-2">
+          <Label htmlFor="custom-client" className="text-sm font-medium">
+            Add a custom client type
+          </Label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                id="custom-client"
+                value={customInput}
+                onChange={(e) => setCustomInput(e.target.value)}
+                placeholder="e.g., Property managers, Real estate agents..."
+                disabled={disabled}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleCustomInputAdd();
+                  }
+                }}
+                className={cn(isAnalyzing && "pr-10")}
+              />
+              {isAnalyzing && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+                </div>
+              )}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleCustomInputAdd}
+              disabled={!customInput.trim() || disabled}
+            >
+              Add
+            </Button>
+          </div>
+          
+          {/* Back to predefined option */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const filtered = safeValue.filter(v => v !== 'Other - Custom');
+              onChange(filtered);
+              setShowCustomInput(false);
+              setCustomInput('');
+              setAiSuggestion(null);
+              setShowSuggestion(false);
+            }}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            ← Remove custom option
+          </Button>
+        </div>
+      )}
+
+      {/* AI Suggestion Card */}
       {showSuggestion && aiSuggestion && (
         <Card className="border-blue-200 bg-blue-50/50">
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
-              <Sparkles className="h-5 w-5 text-blue-600 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-sm font-medium text-blue-900">
-                  AI Suggestion: "{aiSuggestion.match}"
+              <div className="p-1 bg-blue-100 rounded-full">
+                <Sparkles className="h-4 w-4 text-blue-600" />
+              </div>
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-blue-900">
+                    AI Suggestion
+                  </p>
+                  <Badge variant="secondary" className="text-xs">
+                    {Math.round(aiSuggestion.confidence * 100)}% match
+                  </Badge>
+                </div>
+                
+                <p className="text-sm text-blue-800">
+                  Did you mean: <strong>{aiSuggestion.match}</strong>?
                 </p>
-                <p className="text-xs text-blue-700 mt-1">
+                
+                <p className="text-xs text-blue-700">
                   {aiSuggestion.reasoning}
                 </p>
-                <p className="text-xs text-blue-600 mt-1">
-                  Confidence: {Math.round(aiSuggestion.confidence * 100)}%
-                </p>
-                <div className="flex gap-2 mt-3">
+                
+                <div className="flex gap-2 pt-2">
                   <Button
                     type="button"
                     size="sm"
                     onClick={acceptAISuggestion}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                    className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 text-xs"
                   >
+                    <Check className="h-3 w-3 mr-1" />
                     Accept
                   </Button>
                   <Button
                     type="button"
+                    variant="outline"
                     size="sm"
-                    variant="ghost"
                     onClick={declineAISuggestion}
+                    className="h-8 px-3 text-xs"
                   >
-                    Use my input instead
+                    <X className="h-3 w-3 mr-1" />
+                    Use Custom
                   </Button>
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {/* Help text */}
-      {industries.length === 0 && relevantClientTypes.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Select an industry first to see relevant client type suggestions
-        </p>
       )}
     </div>
   );
