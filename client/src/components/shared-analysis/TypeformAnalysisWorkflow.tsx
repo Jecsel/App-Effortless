@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
+import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check } from 'lucide-react';
@@ -1162,7 +1163,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                   confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
                   summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
                   evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="business"
+                  analysisType="businessCore"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
                   fieldName={currentQuestion.id}
@@ -1247,7 +1248,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                   confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
                   summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
                   evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="business"
+                  analysisType="businessCore"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
                   fieldName={currentQuestion.id}
@@ -1274,7 +1275,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                   confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
                   summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
                   evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="business"
+                  analysisType="businessCore"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
                   fieldName={currentQuestion.id}
@@ -1288,6 +1289,41 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'multi-input':
         const items = value || [];
+        
+        // Special case for primary client types - use the SmartClientTypeSelector
+        if (currentQuestion.id === 'primaryClientTypes') {
+          const industries = responses['industryType'] || [];
+          return (
+            <div className="relative">
+              <SmartClientTypeSelector
+                value={items}
+                onChange={handleResponseChange}
+                industries={industries}
+                meetingId={meetingId}
+                placeholder="Select client types..."
+                disabled={false}
+              />
+              {currentQuestion.aiAnalysisField && items.length > 0 && (
+                <div className="absolute top-2 right-2">
+                  <AIFieldIndicator
+                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                    analysisType="businessCore"
+                    shareToken={shareToken}
+                    fieldPath={currentQuestion.fieldPath}
+                    fieldName={currentQuestion.id}
+                    currentValue={items}
+                    onVersionRestored={() => {}}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        }
+        
+        // Default multi-input for other fields
         return (
           <div className="space-y-3 relative">
             {currentQuestion.aiAnalysisField && items.length > 0 && (
@@ -1297,7 +1333,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                   confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
                   summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
                   evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="business"
+                  analysisType="businessCore"
                   shareToken={shareToken}
                   fieldPath={currentQuestion.fieldPath}
                   fieldName={currentQuestion.id}
