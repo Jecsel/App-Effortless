@@ -27,6 +27,7 @@ import { registerEmailRoutes } from "./routes/emailRoutes";
 import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import industryRoutes from "./routes/industryRoutes.js";
 import clientTypeRoutes from "./routes/clientTypeRoutes.js";
+import softwareToolRoutes from "./routes/softwareToolRoutes.js";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
@@ -1243,6 +1244,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Client type matching routes
   app.use('/api/client-type', clientTypeRoutes);
+  
+  // Software tool matching routes
+  app.use('/api/software-tools', softwareToolRoutes);
   
   // Meeting testing and debugging routes
   app.use('/api/meeting-test', meetingTestRoutes);
