@@ -13,6 +13,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
+import { SmartSoftwareSelector } from '@/components/ui/smart-software-selector';
+import { SmartValueSelector } from '@/components/ui/smart-value-selector';
+import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check } from 'lucide-react';
@@ -1301,6 +1304,102 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 industries={industries}
                 meetingId={meetingId}
                 placeholder="Select client types..."
+                disabled={false}
+              />
+              {currentQuestion.aiAnalysisField && items.length > 0 && (
+                <div className="absolute top-2 right-2">
+                  <AIFieldIndicator
+                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                    analysisType="businessCore"
+                    shareToken={shareToken}
+                    fieldPath={currentQuestion.fieldPath}
+                    fieldName={currentQuestion.id}
+                    currentValue={items}
+                    onVersionRestored={() => {}}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        }
+        
+        // Special case for software tools - use the SmartSoftwareSelector
+        if (currentQuestion.id === 'currentSoftwareTools') {
+          const industries = responses['industryType'] || [];
+          return (
+            <div className="relative">
+              <SmartSoftwareSelector
+                value={items}
+                onChange={handleResponseChange}
+                industries={industries}
+                placeholder="Select software tools..."
+                disabled={false}
+              />
+              {currentQuestion.aiAnalysisField && items.length > 0 && (
+                <div className="absolute top-2 right-2">
+                  <AIFieldIndicator
+                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                    analysisType="businessCore"
+                    shareToken={shareToken}
+                    fieldPath={currentQuestion.fieldPath}
+                    fieldName={currentQuestion.id}
+                    currentValue={items}
+                    onVersionRestored={() => {}}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        }
+        
+        // Special case for company values - use the SmartValueSelector
+        if (currentQuestion.id === 'coreCompanyValues') {
+          const industries = responses['industryType'] || [];
+          return (
+            <div className="relative">
+              <SmartValueSelector
+                value={items}
+                onChange={handleResponseChange}
+                industries={industries}
+                placeholder="Select company values..."
+                disabled={false}
+              />
+              {currentQuestion.aiAnalysisField && items.length > 0 && (
+                <div className="absolute top-2 right-2">
+                  <AIFieldIndicator
+                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
+                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
+                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
+                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
+                    analysisType="businessCore"
+                    shareToken={shareToken}
+                    fieldPath={currentQuestion.fieldPath}
+                    fieldName={currentQuestion.id}
+                    currentValue={items}
+                    onVersionRestored={() => {}}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        }
+        
+        // Special case for business challenges - use the SmartChallengeSelector
+        if (currentQuestion.id === 'currentChallenges') {
+          const industries = responses['industryType'] || [];
+          return (
+            <div className="relative">
+              <SmartChallengeSelector
+                value={items}
+                onChange={handleResponseChange}
+                industries={industries}
+                placeholder="Select business challenges..."
                 disabled={false}
               />
               {currentQuestion.aiAnalysisField && items.length > 0 && (
