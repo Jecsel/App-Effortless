@@ -33,13 +33,13 @@ export const CLIENT_TYPES: ClientTypeDefinition[] = [
     value: 'residential-homeowners',
     label: 'Residential Homeowners',
     description: 'Individual homeowners and residential properties',
-    industries: ['Electrical Services', 'Plumbing Services', 'HVAC', 'Landscaping', 'Cleaning Services', 'Pest Control']
+    industries: ['Electrical Services', 'Plumbing Services', 'HVAC', 'Air Conditioning & Heating', 'Landscaping', 'Cleaning Services', 'Pest Control']
   },
   {
     value: 'residential-customers',
     label: 'Residential Customers',
     description: 'Residential clients and households',
-    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Cleaning Services']
+    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Air Conditioning & Heating', 'Cleaning Services']
   },
   {
     value: 'residential-developers',
@@ -53,7 +53,7 @@ export const CLIENT_TYPES: ClientTypeDefinition[] = [
     value: 'commercial-properties',
     label: 'Commercial Properties',
     description: 'Office buildings, retail spaces, commercial real estate',
-    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Cleaning Services', 'Property Management']
+    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Air Conditioning & Heating', 'Cleaning Services', 'Property Management']
   },
   {
     value: 'commercial-developers',
@@ -85,7 +85,7 @@ export const CLIENT_TYPES: ClientTypeDefinition[] = [
     value: 'industrial-facilities',
     label: 'Industrial Facilities',
     description: 'Factories, warehouses, manufacturing plants',
-    industries: ['Electrical Services', 'Plumbing Services', 'HVAC', 'Engineering', 'Construction']
+    industries: ['Electrical Services', 'Plumbing Services', 'HVAC', 'Air Conditioning & Heating', 'Engineering', 'Construction']
   },
   {
     value: 'manufacturing-companies',
@@ -105,7 +105,7 @@ export const CLIENT_TYPES: ClientTypeDefinition[] = [
     value: 'property-managers',
     label: 'Property Managers',
     description: 'Property management companies and landlords',
-    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Cleaning Services', 'Landscaping']
+    industries: ['Plumbing Services', 'Electrical Services', 'HVAC', 'Air Conditioning & Heating', 'Cleaning Services', 'Landscaping']
   },
   {
     value: 'real-estate-agents',
@@ -114,12 +114,68 @@ export const CLIENT_TYPES: ClientTypeDefinition[] = [
     industries: ['Photography', 'Marketing', 'Home Staging', 'Inspection Services']
   },
   
+  // HVAC & Air Conditioning
+  {
+    value: 'restaurants',
+    label: 'Restaurants & Food Service',
+    description: 'Restaurants, cafes, commercial kitchens',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Refrigeration']
+  },
+  {
+    value: 'retail-stores',
+    label: 'Retail Stores',
+    description: 'Shops, boutiques, shopping centers',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Electrical Services']
+  },
+  {
+    value: 'hotels-hospitality',
+    label: 'Hotels & Hospitality',
+    description: 'Hotels, motels, resorts, accommodation',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Plumbing Services', 'Electrical Services']
+  },
+  {
+    value: 'office-buildings',
+    label: 'Office Buildings',
+    description: 'Corporate offices, business centers',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Property Management', 'Cleaning Services']
+  },
+  {
+    value: 'data-centers',
+    label: 'Data Centers',
+    description: 'Server rooms, IT facilities requiring precise climate control',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'IT Services']
+  },
+  {
+    value: 'warehouses',
+    label: 'Warehouses & Storage',
+    description: 'Storage facilities, distribution centers',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Industrial Services']
+  },
+  {
+    value: 'builders-contractors',
+    label: 'Builders & General Contractors',
+    description: 'Construction companies needing HVAC subcontractors',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Construction', 'Electrical Services', 'Plumbing Services']
+  },
+  {
+    value: 'schools-education',
+    label: 'Schools & Education',
+    description: 'Schools, universities, training facilities',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Electrical Services', 'Maintenance Services']
+  },
+  {
+    value: 'aged-care',
+    label: 'Aged Care Facilities',
+    description: 'Nursing homes, retirement villages',
+    industries: ['HVAC', 'Air Conditioning & Heating', 'Healthcare', 'Maintenance Services']
+  },
+  
   // Healthcare
   {
     value: 'healthcare-facilities',
     label: 'Healthcare Facilities',
     description: 'Hospitals, clinics, medical centers',
-    industries: ['IT Services', 'Electrical Services', 'HVAC', 'Cleaning Services', 'Construction']
+    industries: ['IT Services', 'Electrical Services', 'HVAC', 'Air Conditioning & Heating', 'Cleaning Services', 'Construction']
   },
   {
     value: 'medical-practices',

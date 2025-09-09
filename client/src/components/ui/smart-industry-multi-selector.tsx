@@ -20,6 +20,24 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { INDUSTRY_TYPES } from '../../../../shared/constants/industryTypes';
+
+// Display labels for industries
+const INDUSTRY_DISPLAY_LABELS: Record<string, string> = {
+  'HVAC': 'Air Conditioning & Heating',
+  'Building - Residential': 'Building - Residential',
+  'Building - Commercial': 'Building - Commercial',
+  'Plumbing': 'Plumbing',
+  'Roofer': 'Roofer',
+  'Solar': 'Solar',
+  'Electrical': 'Electrical',
+  'Plastering': 'Plastering',
+  'Painting': 'Painting',
+  'Tiling': 'Tiling',
+  'Concreting': 'Concreting',
+  'Allied Health': 'Allied Health',
+  'NDIS': 'NDIS',
+  'Other': 'Other'
+};
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 
@@ -181,7 +199,7 @@ export function SmartIndustryMultiSelector({
       return placeholder;
     }
     if (safeValue.length === 1) {
-      return safeValue[0];
+      return INDUSTRY_DISPLAY_LABELS[safeValue[0]] || safeValue[0];
     }
     return `${safeValue.length} industries selected`;
   };
@@ -197,7 +215,7 @@ export function SmartIndustryMultiSelector({
               variant="secondary"
               className="flex items-center gap-1 px-3 py-1"
             >
-              <span className="text-xs">{industry}</span>
+              <span className="text-xs">{INDUSTRY_DISPLAY_LABELS[industry] || industry}</span>
               <button
                 type="button"
                 onClick={() => removeIndustry(industry)}
@@ -254,7 +272,7 @@ export function SmartIndustryMultiSelector({
                       safeValue.includes(industry) ? "opacity-100" : "opacity-0"
                     )} />
                   </div>
-                  {industry}
+                  {INDUSTRY_DISPLAY_LABELS[industry] || industry}
                 </CommandItem>
               ))}
             </CommandGroup>
