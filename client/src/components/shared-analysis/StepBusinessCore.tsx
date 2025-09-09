@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Sparkles, Plus, X, Globe, Building } from 'lucide-react';
 import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form-field-with-ai';
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
+import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
@@ -1277,60 +1278,14 @@ export function StepBusinessCore({
                       }}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex gap-2">
-                      <Input 
-                        placeholder="Add client type (e.g., Homeowners, Small businesses)"
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const value = e.currentTarget.value.trim();
-                            if (value) {
-                              // Add item if there's content
-                              addListItem(primaryClientTypes, setPrimaryClientTypes, value);
-                              e.currentTarget.value = '';
-                            } else {
-                              // Move to next field if empty
-                              const form = e.currentTarget.closest('form');
-                              if (form) {
-                                const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
-                                const currentIndex = inputs.indexOf(e.currentTarget);
-                                if (currentIndex < inputs.length - 1) {
-                                  const nextElement = inputs[currentIndex + 1] as HTMLElement;
-                                  nextElement.focus();
-                                }
-                              }
-                            }
-                          }
-                        }}
-                      />
-                      <Button 
-                        type="button" 
-                        variant="outline" 
-                        size="sm"
-                        onClick={(e) => {
-                          const input = e.currentTarget.parentElement?.querySelector('input');
-                          if (input) {
-                            addListItem(primaryClientTypes, setPrimaryClientTypes, input.value);
-                            input.value = '';
-                          }
-                        }}
-                      >
-                        <Plus className="w-4 h-4" />
-                      </Button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {primaryClientTypes.map((client, index) => (
-                        <Badge key={index} variant="secondary" className="flex items-center gap-1">
-                          {client}
-                          <X 
-                            className="w-3 h-3 cursor-pointer" 
-                            onClick={() => removeListItem(primaryClientTypes, setPrimaryClientTypes, index)}
-                          />
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
+                  <SmartClientTypeSelector
+                    value={primaryClientTypes}
+                    onChange={setPrimaryClientTypes}
+                    industries={form.watch('industryType') || []}
+                    meetingId={meetingId}
+                    placeholder="Add primary client type..."
+                    disabled={isLoading}
+                  />
                 </div>
 
                 {/* Core Company Values */}
