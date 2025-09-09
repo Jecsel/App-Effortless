@@ -66,30 +66,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    try {
-      await apiRequest('/api/auth/logout', { method: 'POST' });
-    } catch (error) {
-      // Logout error handled
-    } finally {
-      setUser(null);
-      // Clear session tracking flag on logout
-      localStorage.removeItem('hadSession');
-      // Only clear auth-related queries, not the entire cache
-      queryClient.removeQueries({ queryKey: ['/api/auth/me'] });
-      // Don't invalidate all queries - this might be causing issues
-      // Only invalidate specific queries that need auth
-      queryClient.invalidateQueries({ 
-        predicate: (query) => {
-          const key = query.queryKey[0] as string;
-          // Only invalidate queries that definitely need auth
-          return !!(key && (
-            key.includes('/api/ghl') || 
-            key.includes('/api/meetings') || 
-            key.includes('/api/dashboard')
-          ));
-        }
-      });
-    }
+    // Clear local state and cache
+    setUser(null);
+    localStorage.removeItem('hadSession');
+    queryClient.removeQueries({ queryKey: ['/api/auth/me'] });
+    queryClient.invalidateQueries({ 
+      predicate: (query) => {
+        const key = query.queryKey[0] as string;
+        return !!(key && (
+          key.includes('/api/ghl') || 
+          key.includes('/api/meetings') || 
+          key.includes('/api/dashboard')
+        ));
+      }
+    });
+    
+    // Redirect to Auth0 logout endpoint
+    window.location.href = '/auth/logout';
   };
 
   return (
