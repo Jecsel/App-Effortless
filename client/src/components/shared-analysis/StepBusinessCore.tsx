@@ -69,13 +69,13 @@ export function StepBusinessCore({
     // Get the actual field value for display in modal
     let fieldValue: any;
     switch(fieldName) {
-      case 'website': fieldValue = website; break;
+      case 'website': fieldValue = form.getValues('website'); break;
       case 'socialPages': fieldValue = socialPages; break;
-      case 'industryType': fieldValue = industryType; break;
-      case 'businessDescription': fieldValue = businessDescription; break;
+      case 'industryType': fieldValue = form.getValues('industryType'); break;
+      case 'businessDescription': fieldValue = form.getValues('businessDescription'); break;
       case 'primaryClientTypes': fieldValue = primaryClientTypes; break;
       case 'coreCompanyValues': fieldValue = coreCompanyValues; break;
-      case 'businessRunningLength': fieldValue = businessRunningLength; break;
+      case 'businessRunningLength': fieldValue = form.getValues('businessRunningLength'); break;
       case 'currentSoftwareTools': fieldValue = currentSoftwareTools; break;
       default: fieldValue = form.watch()[fieldName as keyof BusinessCore];
     }
