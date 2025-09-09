@@ -208,6 +208,8 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleData } from "./seedData";
 import passport from "./auth";
+import { auth } from 'express-openid-connect';
+import { auth0Config, syncAuth0User } from './auth0Config';
 import { config } from "./config/environment";
 import { clickSendService } from "./services/clickSendSmsService";
 
@@ -255,6 +257,10 @@ app.use((req, res, next) => {
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Add Auth0 authentication middleware
+app.use(auth(auth0Config));
+app.use(syncAuth0User);
 
 // Session configuration using environment config
 app.use(session({
