@@ -191,15 +191,38 @@ function TranscriptsTab({ customer }: {
     },
     onSuccess: () => {
       toast({
-        title: "Analysis Started",
-        description: "AI analysis has been started for this transcript.",
+        title: "Quick Insights Started",
+        description: "Basic AI analysis has been started for this transcript.",
       });
       refetchTranscripts();
     },
     onError: (error) => {
       toast({
         title: "Analysis Failed",
-        description: error instanceof Error ? error.message : "Failed to start analysis",
+        description: error instanceof Error ? error.message : "Failed to start quick insights",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Full Strategy Analysis mutation - creates shared analysis workflow
+  const fullAnalysisTranscriptMutation = useMutation({
+    mutationFn: async (transcriptId: number) => {
+      return await apiRequest(`/api/customers/${customer.id}/transcripts/${transcriptId}/full-analysis`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Full Strategy Analysis Created",
+        description: `AI strategy analysis has been created successfully. Share link: ${window.location.origin}${data.analysisUrl}`,
+      });
+      refetchTranscripts();
+    },
+    onError: (error) => {
+      toast({
+        title: "Full Analysis Failed", 
+        description: error instanceof Error ? error.message : "Failed to create full strategy analysis",
         variant: "destructive",
       });
     }
@@ -626,24 +649,46 @@ Example:
                         </Button>
                         
                         {transcript.analysisStatus === 'pending' && (
-                          <Button
-                            onClick={() => analyzeTranscriptMutation.mutate(transcript.id)}
-                            disabled={analyzeTranscriptMutation.isPending}
-                            size="sm"
-                            className="whitespace-nowrap"
-                          >
-                            {analyzeTranscriptMutation.isPending ? (
-                              <>
-                                <div className="animate-spin h-3 w-3 mr-2 border border-white border-t-transparent rounded-full" />
-                                Analyzing...
-                              </>
-                            ) : (
-                              <>
-                                <PlayCircle className="h-3 w-3 mr-2" />
-                                Analyze
-                              </>
-                            )}
-                          </Button>
+                          <div className="space-y-2">
+                            <Button
+                              onClick={() => analyzeTranscriptMutation.mutate(transcript.id)}
+                              disabled={analyzeTranscriptMutation.isPending}
+                              size="sm"
+                              variant="outline"
+                              className="whitespace-nowrap w-full"
+                            >
+                              {analyzeTranscriptMutation.isPending ? (
+                                <>
+                                  <div className="animate-spin h-3 w-3 mr-2 border border-current border-t-transparent rounded-full" />
+                                  Quick Insights...
+                                </>
+                              ) : (
+                                <>
+                                  <PlayCircle className="h-3 w-3 mr-2" />
+                                  Quick Insights
+                                </>
+                              )}
+                            </Button>
+                            
+                            <Button
+                              onClick={() => fullAnalysisTranscriptMutation.mutate(transcript.id)}
+                              disabled={fullAnalysisTranscriptMutation.isPending}
+                              size="sm"
+                              className="whitespace-nowrap w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                            >
+                              {fullAnalysisTranscriptMutation.isPending ? (
+                                <>
+                                  <div className="animate-spin h-3 w-3 mr-2 border border-white border-t-transparent rounded-full" />
+                                  Creating Analysis...
+                                </>
+                              ) : (
+                                <>
+                                  <Target className="h-3 w-3 mr-2" />
+                                  Full Strategy Analysis
+                                </>
+                              )}
+                            </Button>
+                          </div>
                         )}
                         
                         <Button
