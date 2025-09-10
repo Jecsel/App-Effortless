@@ -514,15 +514,27 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       sectionMap.get(q.section)!.push(q);
     });
     
-    return Array.from(sectionMap.entries()).map(([name, questions]) => ({
-      name,
-      questions: questions.length,
-      completed: questions.every(q => {
-        const value = responses[q.id];
-        return !q.required || (value && value.length > 0);
-      })
-    }));
-  }, [questions, responses]);
+    // Map section names to step numbers
+    const sectionToStep: Record<string, number> = {
+      'Personal Profile': 1,
+      'Business Profile': 2,
+      'Operational Insights': 3,
+      'Core Role Objectives': 4,
+      'Key Tasks': 5
+    };
+    
+    return Array.from(sectionMap.entries()).map(([name, questions]) => {
+      const stepNumber = sectionToStep[name];
+      // Use workflow state to determine if section is complete
+      const isCompleted = stepNumber ? (workflowState?.progress?.[stepNumber - 1]?.isComplete || false) : false;
+      
+      return {
+        name,
+        questions: questions.length,
+        completed: isCompleted
+      };
+    });
+  }, [questions, workflowState]);
   
   const currentQuestion = questions[currentQuestionIndex];
   
