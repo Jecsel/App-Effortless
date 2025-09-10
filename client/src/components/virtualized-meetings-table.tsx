@@ -12,7 +12,6 @@ import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
-import { ProgressiveAnalysisModal } from "./progressive-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import { AnalysisVersionModal } from "./shared-analysis/AnalysisVersionModal";
 import type { Meeting, AnalysisVersion } from "@shared/schema";
@@ -278,8 +277,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [selectedMeetingForInteractive, setSelectedMeetingForInteractive] = useState<Meeting | null>(null);
   const [hasExistingAnalysis, setHasExistingAnalysis] = useState(false);
   const [checkingAnalysis, setCheckingAnalysis] = useState(false);
-  const [showProgressiveModal, setShowProgressiveModal] = useState(false);
-  const [selectedMeetingForProgressive, setSelectedMeetingForProgressive] = useState<Meeting | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
