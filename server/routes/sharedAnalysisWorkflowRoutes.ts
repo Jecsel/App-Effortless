@@ -2973,17 +2973,21 @@ router.post('/:token/generate-objectives', async (req, res) => {
     // Generate Core Role Objectives using Progressive Analysis Service (correct parameter order)
     const phase2Result = await progressiveAnalysisService.analyzePhase2(
       phase1Data,
-      transcript[0].fullText || ''
+      transcript[0].rawText || ''
     );
 
-    // Update the submission with generated objectives
-    const objectives = phase2Result.coreRoleObjectives || [];
+    // Transform objectives to the format expected by the database and frontend
+    const objectives = (phase2Result.coreRoleObjectives || []).map((obj: any) => ({
+      text: `${obj.keyPriority}: ${obj.coreResponsibilities[0]}`, // Create a summary text
+      isApproved: false,
+      fullObjective: obj // Store the complete objective structure
+    }));
     
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreRoleObjectives: objectives,
-        lastUpdated: new Date()
+        coreObjectives: objectives,
+        updatedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
