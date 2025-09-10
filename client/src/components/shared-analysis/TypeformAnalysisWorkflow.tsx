@@ -1766,21 +1766,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               return (
                 <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
                   <div className="space-y-2">
-                    <Input
-                      value={objective.text || objective.objective || ''}
-                      onChange={(e) => {
-                        const newObjectives = [...objectives];
-                        if (typeof newObjectives[index] === 'string') {
-                          newObjectives[index] = e.target.value;
-                        } else {
-                          newObjectives[index] = { ...objective, text: e.target.value };
-                        }
-                        handleResponseChange(newObjectives);
-                      }}
-                      placeholder="Enter objective"
-                      className="text-lg p-3 font-medium"
-                      data-testid={`objective-${index}`}
-                    />
+                    <div className="text-lg p-3 font-medium bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                      <p className="text-gray-900 leading-relaxed" data-testid={`objective-${index}`}>
+                        {objective.text || objective.objective || ''}
+                      </p>
+                    </div>
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
@@ -1790,29 +1780,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           <div>
                             <div className="flex items-center justify-between mb-2">
                               <p className="font-medium text-gray-700">Core Responsibilities:</p>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  const key = `obj-${index}`;
-                                  setEditingStates(prev => ({
-                                    ...prev,
-                                    [key]: {
-                                      ...prev[key],
-                                      editingResponsibilities: !prev[key]?.editingResponsibilities
-                                    }
-                                  }));
-                                }}
-                                className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
-                                data-testid={`edit-responsibilities-${index}`}
-                              >
-                                {editingStates[`obj-${index}`]?.editingResponsibilities ? (
-                                  <Check className="w-3 h-3" />
-                                ) : (
-                                  <Pencil className="w-3 h-3" />
-                                )}
-                              </Button>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingResponsibilities ? (
@@ -1921,29 +1888,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           <div>
                             <div className="flex items-center justify-between mb-2">
                               <p className="font-medium text-gray-700">Success Metrics:</p>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  const key = `obj-${index}`;
-                                  setEditingStates(prev => ({
-                                    ...prev,
-                                    [key]: {
-                                      ...prev[key],
-                                      editingMetrics: !prev[key]?.editingMetrics
-                                    }
-                                  }));
-                                }}
-                                className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800"
-                                data-testid={`edit-metrics-${index}`}
-                              >
-                                {editingStates[`obj-${index}`]?.editingMetrics ? (
-                                  <Check className="w-3 h-3" />
-                                ) : (
-                                  <Pencil className="w-3 h-3" />
-                                )}
-                              </Button>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingMetrics ? (
