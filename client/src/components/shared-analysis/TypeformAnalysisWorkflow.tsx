@@ -514,27 +514,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       sectionMap.get(q.section)!.push(q);
     });
     
-    // Map section names to step numbers
-    const sectionToStep: Record<string, number> = {
-      'Personal Profile': 1,
-      'Business Profile': 2,
-      'Operational Insights': 3,
-      'Core Role Objectives': 4,
-      'Key Tasks': 5
-    };
-    
-    return Array.from(sectionMap.entries()).map(([name, questions]) => {
-      const stepNumber = sectionToStep[name];
-      // Use workflow state to determine if section is complete
-      const isCompleted = stepNumber ? (workflowState?.progress?.[stepNumber - 1]?.isComplete || false) : false;
+    return Array.from(sectionMap.entries()).map(([name, sectionQuestions], sectionIndex) => {
+      // Calculate the starting question index for this section
+      const sectionStartIndex = questions.findIndex(q => q.section === name);
+      const sectionEndIndex = sectionStartIndex + sectionQuestions.length - 1;
+      
+      // A section is complete if we've moved past all its questions
+      const isCompleted = currentQuestionIndex > sectionEndIndex;
       
       return {
         name,
-        questions: questions.length,
+        questions: sectionQuestions.length,
         completed: isCompleted
       };
     });
-  }, [questions, workflowState]);
+  }, [questions, currentQuestionIndex]);
   
   const currentQuestion = questions[currentQuestionIndex];
   
