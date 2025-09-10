@@ -306,7 +306,7 @@ ${phase2Data.coreRoleObjectives?.map(obj =>
 TRANSCRIPT TO ANALYZE:
 ${transcriptText.substring(0, 8000)}
 
-Extract EXACTLY 10 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
+Extract EXACTLY 16 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
 - Administrative tasks (scheduling, data entry, invoicing, documentation)
 - Communication tasks (follow-ups, client updates, email management)
 - Research tasks (market research, competitor analysis, vendor research)
@@ -318,7 +318,7 @@ Extract EXACTLY 10 specific tasks mentioned or implied in the conversation. Ensu
 - Marketing tasks (campaign management, lead generation, analytics)
 - Technical tasks (system maintenance, backup management, integrations)
 
-CRITICAL: You must provide exactly 10 tasks. If the transcript doesn't mention enough tasks explicitly, infer logical tasks based on the business context and industry requirements.
+CRITICAL: You must provide exactly 16 tasks. If the transcript doesn't mention enough tasks explicitly, infer logical tasks based on the business context and industry requirements.
 
 For each task, provide COMPREHENSIVE details:
 
@@ -339,7 +339,7 @@ For each task, provide COMPREHENSIVE details:
 5. estimatedHours: Weekly hours needed for this task
 6. priority: high|medium|low (based on impact vs effort analysis)
 
-Return JSON with this structure containing EXACTLY 10 tasks:
+Return JSON with this structure containing EXACTLY 16 tasks:
 {
   "keyTasks": [
     {
@@ -358,15 +358,15 @@ Return JSON with this structure containing EXACTLY 10 tasks:
       "estimatedHours": 6,
       "priority": "high"
     }
-    // ... continue for exactly 10 total tasks
+    // ... continue for exactly 16 total tasks
   ]
 }
 
 CRITICAL REQUIREMENTS:
-1. Generate EXACTLY 10 tasks - no more, no less
+1. Generate EXACTLY 16 tasks - no more, no less
 2. Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes
 3. Ensure diversity across task categories (administrative, communication, research, content, process, operations, customer service, financial, marketing, technical)
-4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 10 tasks
+4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 16 tasks
 5. Do not provide single-line descriptions
 6. Weekly hours across all tasks should total approximately 40-48 hours`;
 

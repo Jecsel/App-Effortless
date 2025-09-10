@@ -505,7 +505,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'keyTasks',
       section: 'Key Tasks',
       fieldPath: 'step4.keyTasks',
-      question: 'What are the 10 key tasks to achieve these objectives?',
+      question: 'What are the 16 key tasks to achieve these objectives?',
       description: 'These are the comprehensive tasks and activities that will be delegated to your virtual assistant',
       type: 'tasks',
       required: false,
@@ -2088,8 +2088,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'tasks':
         // Use generated keyTasks if available, otherwise use the value
         const tasks = responses.keyTasks || value || [];
-        // Limit to first 10 tasks for display
-        const displayTasks = tasks.slice(0, 10);
+        // Limit to first 16 tasks for display
+        const displayTasks = tasks.slice(0, 16);
         
         // Group tasks by objective category
         const groupedTasks = displayTasks.reduce((groups: any, task: any, index: number) => {
@@ -2153,10 +2153,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         return (
           <div className="space-y-6">
-            {tasks.length > 10 && (
+            {tasks.length > 16 && (
               <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-blue-700">
-                  <span className="font-medium">Note:</span> Showing the first 10 key tasks out of {tasks.length} total. These are the primary tasks for delegation.
+                  <span className="font-medium">Note:</span> Showing the first 16 key tasks out of {tasks.length} total. These are the primary tasks for delegation.
                 </p>
               </div>
             )}
@@ -2439,6 +2439,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         sections={sections}
         className="pt-[70px]" // Account for progress bar height
       />
+      
+      {/* Add spacing to prevent content from hiding under fixed header */}
+      <div className="h-20" />
       
       {/* Question Wrapper */}
       {currentQuestion && (
