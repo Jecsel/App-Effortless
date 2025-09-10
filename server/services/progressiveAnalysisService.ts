@@ -190,7 +190,7 @@ Return ONLY valid JSON in this exact structure:
    */
   async analyzePhase2(phase1Data: Phase1Analysis, transcriptText: string): Promise<Phase2Analysis> {
     const prompt = `You are an expert business strategist creating role objectives for a virtual assistant.
-Based on the confirmed business information and challenges, generate 4 specific role objective priorities.
+Based on the confirmed business information and challenges, generate 5 specific role objective priorities.
 
 CONFIRMED BUSINESS CONTEXT:
 Industry: ${phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified'}
@@ -211,8 +211,8 @@ ${phase1Data.goalsAndChallenges.twelveMonthGoals?.map(g =>
 ORIGINAL TRANSCRIPT FOR CONTEXT:
 ${transcriptText}
 
-Generate EXACTLY 4 priority areas with specific responsibilities and measurable success metrics.
-One priority MUST be "Systems/Processes" and the other 3 should directly address the identified challenges and goals.
+Generate EXACTLY 5 priority areas with specific responsibilities and measurable success metrics.
+One priority MUST be "Systems/Processes" and the other 4 should directly address the identified challenges and goals.
 
 Each priority should have:
 - 3-4 specific, actionable responsibilities
