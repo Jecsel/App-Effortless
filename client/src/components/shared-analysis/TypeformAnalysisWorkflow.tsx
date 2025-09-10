@@ -1000,7 +1000,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         // Update responses with generated objectives
         setResponses(prev => ({
           ...prev,
-          objectives: result.data.objectives || []
+          coreObjectives: result.data.coreObjectives || []
         }));
         
         toast({

@@ -2926,17 +2926,54 @@ router.post('/:token/generate-objectives', async (req, res) => {
       });
     }
 
-    // Combine the data from steps 1-3 for context
-    const context = {
-      personalProfile: step1Data || data.personalProfile || {},
-      businessIntelligence: step2Data || data.businessIntelligence || {},
-      operationalInsights: step3Data || data.operationalInsights || {}
+    // Build Phase1Analysis structure from confirmed data (Steps 1-3)
+    const phase1Data = {
+      personalProfile: step1Data || data.personalProfile || {
+        fullName: '',
+        passions: [],
+        personalityTraits: [],
+        techComfortLevel: 'intermediate',
+        freeTimeActivities: [],
+        currentReading: [],
+        confidenceScore: 75,
+        keyQuotes: []
+      },
+      businessIntelligence: step2Data || data.businessIntelligence || {
+        industryType: [],
+        businessDescription: '',
+        primaryClientTypes: [],
+        coreCompanyValues: [],
+        businessRunningLength: '',
+        currentSoftwareTools: [],
+        website: '',
+        socialPages: [],
+        confidenceScore: 80,
+        keyQuotes: []
+      },
+      goalsAndChallenges: {
+        twelveMonthGoals: (step3Data?.goals12Months || data.operationalInsights?.goals12Months || []).map((goal: any) => ({
+          goal: typeof goal === 'string' ? goal : goal.goal,
+          priority: 'high',
+          source: 'transcript'
+        })),
+        currentChallenges: (step3Data?.currentChallenges || data.operationalInsights?.currentChallenges || []).map((challenge: any) => ({
+          challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge,
+          impact: 'high',
+          category: 'operational',
+          specificExamples: [],
+          businessImpact: '',
+          previousAttempts: ''
+        })),
+        confidenceScore: 85,
+        keyQuotes: []
+      },
+      overallConfidence: 80
     };
 
-    // Generate Core Role Objectives using Progressive Analysis Service
+    // Generate Core Role Objectives using Progressive Analysis Service (correct parameter order)
     const phase2Result = await progressiveAnalysisService.analyzePhase2(
-      transcript[0].fullText || '',
-      context
+      phase1Data,
+      transcript[0].fullText || ''
     );
 
     // Update the submission with generated objectives
@@ -2959,7 +2996,7 @@ router.post('/:token/generate-objectives', async (req, res) => {
       success: true,
       message: 'Core Role Objectives generated successfully',
       data: {
-        objectives
+        coreObjectives: objectives  // Changed from 'objectives' to 'coreObjectives' to match frontend
       }
     });
 
