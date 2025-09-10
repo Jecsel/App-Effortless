@@ -103,7 +103,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = meeting.participants
+        participantEmails = (meeting.participants as string)
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -125,7 +125,7 @@ export class UnifiedAnalysisOrchestrator {
     const sourcesUsed: string[] = [];
 
     // Run Phase 1 analysis only
-    await this.runPhase1Analysis(
+    await UnifiedAnalysisOrchestrator.runPhase1Analysis(
       meetingId,
       phase1Results,
       phase2Results,
@@ -193,7 +193,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = meeting.participants
+        participantEmails = (meeting.participants as string)
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -225,7 +225,7 @@ export class UnifiedAnalysisOrchestrator {
     if (transcriptAvailable) {
       // Extract personal info from transcript
       phase1Promises.push(
-        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+        UnifiedAnalysisOrchestrator.extractPersonalInfo(transcriptText, participantEmails).then(result => {
           if (result.fullName) {
             phase1Results.fullName = result.fullName;
             phase1Results.confidence.fullName = result.confidence;
@@ -409,10 +409,10 @@ export class UnifiedAnalysisOrchestrator {
       (async () => {
         try {
           const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcriptText);
-          if (result?.platforms && result.platforms.length > 0) {
-            phase1Results.socialPages = result.platforms;
+          if (result?.socialPages && result.socialPages.length > 0) {
+            phase1Results.socialPages = result.socialPages.map(page => page.url);
             phase1Results.confidence.socialPages = result.confidence || 0;
-            phase1Results.evidence.socialPages = result.evidence;
+            phase1Results.evidence.socialPages = result.searchKeywords || [];
             sourcesUsed.push('social');
           }
         } catch (err) {
@@ -641,7 +641,7 @@ export class UnifiedAnalysisOrchestrator {
     if (transcriptAvailable) {
       // Extract personal info from transcript
       phase1Promises.push(
-        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+        UnifiedAnalysisOrchestrator.extractPersonalInfo(transcriptText, participantEmails).then(result => {
           if (result.fullName) {
             phase1Results.fullName = result.fullName;
             phase1Results.confidence.fullName = result.confidence;
@@ -748,10 +748,11 @@ export class UnifiedAnalysisOrchestrator {
 
       // Industry Detection
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.detectIndustry(transcriptText).then(industry => {
-          if (industry) {
-            phase1Results.industryType = industry;
-            phase1Results.confidence.industryType = 0.8;
+        UnifiedAnalysisOrchestrator.detectIndustry(transcriptText).then(result => {
+          if (result.industry) {
+            phase1Results.industryType = result.industry;
+            phase1Results.confidence.industryType = result.confidence;
+            phase1Results.evidence.industryType = result.evidence;
             sourcesUsed.push('transcript');
           }
         })
@@ -796,7 +797,7 @@ export class UnifiedAnalysisOrchestrator {
 
       // Social Media Discovery
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
+        UnifiedAnalysisOrchestrator.discoverSocialMediaPages(participantEmails, phase1Results.website || null).then(socialPages => {
           if (socialPages && socialPages.length > 0) {
             phase1Results.socialPages = socialPages;
             phase1Results.confidence.socialPages = 0.7;
