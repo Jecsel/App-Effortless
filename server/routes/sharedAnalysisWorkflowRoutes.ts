@@ -2874,6 +2874,105 @@ router.post('/:token/analyze-objectives', async (req, res) => {
   }
 });
 
+// Progressive Analysis: Generate Core Role Objectives (Step 4) after Step 3 is complete
+router.post('/:token/generate-objectives', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { step1Data, step2Data, step3Data } = req.body;
+    
+    SharedAnalysisLogger.info('Generating objectives from steps 1-3', { token });
+
+    // Get the share link and submission
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow submission not found'
+      });
+    }
+
+    const data = submission[0];
+    const meetingId = shareLink[0].meetingId;
+
+    // Get the transcript for analysis
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+
+    if (transcript.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transcript not found'
+      });
+    }
+
+    // Combine the data from steps 1-3 for context
+    const context = {
+      personalProfile: step1Data || data.personalProfile || {},
+      businessIntelligence: step2Data || data.businessIntelligence || {},
+      operationalInsights: step3Data || data.operationalInsights || {}
+    };
+
+    // Generate Core Role Objectives using Progressive Analysis Service
+    const phase2Result = await progressiveAnalysisService.analyzePhase2(
+      transcript[0].fullText || '',
+      context
+    );
+
+    // Update the submission with generated objectives
+    const objectives = phase2Result.coreRoleObjectives || [];
+    
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        coreRoleObjectives: objectives,
+        lastUpdated: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+
+    SharedAnalysisLogger.info('Objectives generated successfully', {
+      token,
+      objectivesCount: objectives.length
+    });
+
+    res.json({
+      success: true,
+      message: 'Core Role Objectives generated successfully',
+      data: {
+        objectives
+      }
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to generate objectives', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate objectives',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Progressive Analysis: Generate Key Tasks (Step 5) based on confirmed objectives
 router.post('/:token/analyze-tasks', async (req, res) => {
   try {

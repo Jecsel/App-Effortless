@@ -54,7 +54,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [aiInsights, setAiInsights] = useState<Record<string, any>>({});
   const [aiMetadata, setAiMetadata] = useState<Record<string, any>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisProgress, setAnalysisProgress] = useState<{
+    stage: 'initializing' | 'analyzing' | 'complete';
+    currentStep: number;
+    totalSteps: number;
+    message: string;
+  }>({
+    stage: 'initializing',
+    currentStep: 0,
+    totalSteps: 4,
+    message: ''
+  });
   const [isCompleting, setIsCompleting] = useState(false);
   const [showThankYou, setShowThankYou] = useState(false);
   const [dataInitialized, setDataInitialized] = useState(false);
@@ -955,6 +965,70 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     };
   }, [saveTimer]);
   
+  // Trigger progressive analysis after Step 3
+  const triggerProgressiveAnalysis = useCallback(async () => {
+    setIsAnalyzing(true);
+    setAnalysisProgress({
+      stage: 'analyzing',
+      currentStep: 4,
+      totalSteps: 4,
+      message: 'Generating Core Role Objectives from your responses...'
+    });
+
+    try {
+      // Save current section data first
+      await saveCurrentSection();
+      
+      // Call backend to generate Core Objectives
+      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-objectives`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          step1Data: responses.step1 || {},
+          step2Data: responses.step2 || {}, 
+          step3Data: responses.step3 || {}
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate objectives');
+      }
+
+      const result = await response.json();
+      
+      if (result.success && result.data) {
+        // Update responses with generated objectives
+        setResponses(prev => ({
+          ...prev,
+          objectives: result.data.objectives || []
+        }));
+        
+        toast({
+          title: 'Success',
+          description: 'Core Role Objectives generated successfully!',
+        });
+        
+        setAnalysisProgress({
+          stage: 'complete',
+          currentStep: 4,
+          totalSteps: 4,
+          message: 'Analysis complete!'
+        });
+      }
+    } catch (error) {
+      console.error('Failed to generate objectives:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to generate Core Role Objectives. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setTimeout(() => {
+        setIsAnalyzing(false);
+      }, 1500); // Show success state briefly
+    }
+  }, [shareToken, responses, saveCurrentSection, toast]);
+  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -988,6 +1062,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     delete newErrors[currentQuestion.id];
     setErrors(newErrors);
     
+    // Check if we just completed Step 3 (question 31, 0-based index)
+    // goals12Months is question index 31 (32nd question)
+    if (currentQuestionIndex === 31 && currentQuestion.id === 'goals12Months') {
+      // Trigger progressive analysis to generate Core Objectives from Steps 1-3
+      console.log('Step 3 complete! Triggering progressive analysis for Core Objectives...');
+      await triggerProgressiveAnalysis();
+    }
+    
     // Move to next question or complete
     if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
@@ -995,7 +1077,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Complete the workflow
       await handleComplete();
     }
-  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave]);
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis]);
   
   const handlePrevious = useCallback(async () => {
     // Flush any pending optimized saves before navigation
@@ -2194,8 +2276,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         <AIAnalysisProgressModal
           isOpen={isAnalyzing}
           onClose={() => setIsAnalyzing(false)}
-          analysisProgress={analysisProgress}
-          analysisStage="analyzing"
+          analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
+          analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
         />
       )}
     </>
