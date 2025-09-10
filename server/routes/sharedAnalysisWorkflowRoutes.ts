@@ -3001,6 +3001,7 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
 
     // 2. Clear analysis versions for this meeting and share tokens
     if (shareTokens.length > 0) {
+      // When we have share tokens, delete by meeting ID OR share tokens
       deletePromises.push(
         db.delete(analysisVersions)
           .where(
@@ -3011,6 +3012,7 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
           )
       );
     } else {
+      // When no share tokens, only delete by meeting ID
       deletePromises.push(
         db.delete(analysisVersions)
           .where(eq(analysisVersions.meetingId, meetingId))
