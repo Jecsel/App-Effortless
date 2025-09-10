@@ -2988,7 +2988,7 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
     // Collect all share tokens from submissions
     const shareTokens = submissions
       .map(s => s.shareToken)
-      .filter(token => token !== null) as string[];
+      .filter(token => token !== null && token !== '') as string[];
 
     // Clear all related data in parallel
     const deletePromises = [];
@@ -2999,25 +2999,12 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
         .where(eq(fieldVersions.meetingId, meetingId))
     );
 
-    // 2. Clear analysis versions for this meeting and share tokens
-    if (shareTokens.length > 0) {
-      // When we have share tokens, delete by meeting ID OR share tokens
-      deletePromises.push(
-        db.delete(analysisVersions)
-          .where(
-            or(
-              eq(analysisVersions.meetingId, meetingId),
-              inArray(analysisVersions.shareToken, shareTokens)
-            )
-          )
-      );
-    } else {
-      // When no share tokens, only delete by meeting ID
-      deletePromises.push(
-        db.delete(analysisVersions)
-          .where(eq(analysisVersions.meetingId, meetingId))
-      );
-    }
+    // 2. Clear analysis versions for this meeting
+    // Note: analysisVersions table doesn't have shareToken field, only meetingId
+    deletePromises.push(
+      db.delete(analysisVersions)
+        .where(eq(analysisVersions.meetingId, meetingId))
+    );
 
     // 3. Clear share links for this meeting
     deletePromises.push(
