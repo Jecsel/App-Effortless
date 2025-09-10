@@ -1691,7 +1691,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         );
         
-      case 'multi-input':
+      case 'multi-input': {
         const items = value || [];
         
         // Special case for primary client types - use the SmartClientTypeSelector
@@ -1881,6 +1881,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </Button>
           </div>
         );
+      }
         
       case 'objectives': {
         // Use generated coreObjectives if available, otherwise use the value
