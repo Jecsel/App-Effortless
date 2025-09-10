@@ -1019,12 +1019,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       if (result.success && result.data) {
         // Update responses with generated objectives
+        // Store under both the aiAnalysisField name and regular field name
+        const generatedObjectives = result.data.coreObjectives || [];
         setResponses(prev => ({
           ...prev,
-          coreObjectives: result.data.coreObjectives || [],
-          // Also set it as the value for the objectives question
-          objectives: result.data.coreObjectives || []
+          coreObjectives: generatedObjectives,
+          objectives: generatedObjectives
         }));
+        
+        // Log for debugging
+        console.log('Generated objectives set in responses:', {
+          coreObjectives: generatedObjectives,
+          objectives: generatedObjectives
+        });
         
         toast({
           title: 'Success',
@@ -1617,20 +1624,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         return (
           <div className="space-y-4">
             {objectives.map((obj: any, index: number) => {
-              const objective = typeof obj === 'string' ? { objective: obj } : obj;
-              const priorityStruct = objective.priorityStructure;
+              // Handle both text field (from backend) and objective field (legacy)
+              const objective = typeof obj === 'string' ? { text: obj } : obj;
+              const priorityStruct = objective.fullObjective || objective.priorityStructure;
               
               return (
                 <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
                   <div className="space-y-2">
                     <Input
-                      value={objective.objective || ''}
+                      value={objective.text || objective.objective || ''}
                       onChange={(e) => {
                         const newObjectives = [...objectives];
                         if (typeof newObjectives[index] === 'string') {
                           newObjectives[index] = e.target.value;
                         } else {
-                          newObjectives[index] = { ...objective, objective: e.target.value };
+                          newObjectives[index] = { ...objective, text: e.target.value };
                         }
                         handleResponseChange(newObjectives);
                       }}
@@ -1688,13 +1696,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         };
                                         if (typeof newObjectives[index] === 'string') {
                                           newObjectives[index] = { 
-                                            objective: newObjectives[index], 
-                                            priorityStructure: updatedPriorityStruct 
+                                            text: newObjectives[index], 
+                                            fullObjective: updatedPriorityStruct 
                                           };
                                         } else {
                                           newObjectives[index] = {
                                             ...objective,
-                                            priorityStructure: updatedPriorityStruct
+                                            fullObjective: updatedPriorityStruct
                                           };
                                         }
                                         handleResponseChange(newObjectives);
@@ -1715,13 +1723,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         };
                                         if (typeof newObjectives[index] === 'string') {
                                           newObjectives[index] = { 
-                                            objective: newObjectives[index], 
-                                            priorityStructure: updatedPriorityStruct 
+                                            text: newObjectives[index], 
+                                            fullObjective: updatedPriorityStruct 
                                           };
                                         } else {
                                           newObjectives[index] = {
                                             ...objective,
-                                            priorityStructure: updatedPriorityStruct
+                                            fullObjective: updatedPriorityStruct
                                           };
                                         }
                                         handleResponseChange(newObjectives);
@@ -1745,13 +1753,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     };
                                     if (typeof newObjectives[index] === 'string') {
                                       newObjectives[index] = { 
-                                        objective: newObjectives[index], 
-                                        priorityStructure: updatedPriorityStruct 
+                                        text: newObjectives[index], 
+                                        fullObjective: updatedPriorityStruct 
                                       };
                                     } else {
                                       newObjectives[index] = {
                                         ...objective,
-                                        priorityStructure: updatedPriorityStruct
+                                        fullObjective: updatedPriorityStruct
                                       };
                                     }
                                     handleResponseChange(newObjectives);
@@ -1819,13 +1827,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         };
                                         if (typeof newObjectives[index] === 'string') {
                                           newObjectives[index] = { 
-                                            objective: newObjectives[index], 
-                                            priorityStructure: updatedPriorityStruct 
+                                            text: newObjectives[index], 
+                                            fullObjective: updatedPriorityStruct 
                                           };
                                         } else {
                                           newObjectives[index] = {
                                             ...objective,
-                                            priorityStructure: updatedPriorityStruct
+                                            fullObjective: updatedPriorityStruct
                                           };
                                         }
                                         handleResponseChange(newObjectives);
@@ -1846,13 +1854,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         };
                                         if (typeof newObjectives[index] === 'string') {
                                           newObjectives[index] = { 
-                                            objective: newObjectives[index], 
-                                            priorityStructure: updatedPriorityStruct 
+                                            text: newObjectives[index], 
+                                            fullObjective: updatedPriorityStruct 
                                           };
                                         } else {
                                           newObjectives[index] = {
                                             ...objective,
-                                            priorityStructure: updatedPriorityStruct
+                                            fullObjective: updatedPriorityStruct
                                           };
                                         }
                                         handleResponseChange(newObjectives);
@@ -1876,13 +1884,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     };
                                     if (typeof newObjectives[index] === 'string') {
                                       newObjectives[index] = { 
-                                        objective: newObjectives[index], 
-                                        priorityStructure: updatedPriorityStruct 
+                                        text: newObjectives[index], 
+                                        fullObjective: updatedPriorityStruct 
                                       };
                                     } else {
                                       newObjectives[index] = {
                                         ...objective,
-                                        priorityStructure: updatedPriorityStruct
+                                        fullObjective: updatedPriorityStruct
                                       };
                                     }
                                     handleResponseChange(newObjectives);
