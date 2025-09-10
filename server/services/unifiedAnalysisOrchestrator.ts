@@ -103,7 +103,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = (meeting.participants as string)
+        participantEmails = meeting.participants
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -125,7 +125,7 @@ export class UnifiedAnalysisOrchestrator {
     const sourcesUsed: string[] = [];
 
     // Run Phase 1 analysis only
-    await UnifiedAnalysisOrchestrator.runPhase1Analysis(
+    await this.runPhase1Analysis(
       meetingId,
       phase1Results,
       phase2Results,
@@ -193,7 +193,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = (meeting.participants as string)
+        participantEmails = meeting.participants
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -225,7 +225,7 @@ export class UnifiedAnalysisOrchestrator {
     if (transcriptAvailable) {
       // Extract personal info from transcript
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
           if (result.fullName) {
             phase1Results.fullName = result.fullName;
             phase1Results.confidence.fullName = result.confidence;
@@ -376,7 +376,7 @@ export class UnifiedAnalysisOrchestrator {
     
     // Industry Detection (from website or transcript)
     phase1Promises.push(
-      UnifiedAnalysisOrchestrator.detectIndustry(transcriptText).then(result => {
+      this.detectIndustry(transcriptText).then(result => {
         if (result.industry) {
           phase1Results.industryType = result.industry;
           phase1Results.confidence.industryType = result.confidence;
@@ -409,10 +409,10 @@ export class UnifiedAnalysisOrchestrator {
       (async () => {
         try {
           const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcriptText);
-          if (result?.socialPages && result.socialPages.length > 0) {
-            phase1Results.socialPages = result.socialPages.map(page => page.url);
+          if (result?.platforms && result.platforms.length > 0) {
+            phase1Results.socialPages = result.platforms;
             phase1Results.confidence.socialPages = result.confidence || 0;
-            phase1Results.evidence.socialPages = result.searchKeywords || [];
+            phase1Results.evidence.socialPages = result.evidence;
             sourcesUsed.push('social');
           }
         } catch (err) {
@@ -641,7 +641,7 @@ export class UnifiedAnalysisOrchestrator {
     if (transcriptAvailable) {
       // Extract personal info from transcript
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
           if (result.fullName) {
             phase1Results.fullName = result.fullName;
             phase1Results.confidence.fullName = result.confidence;
@@ -748,11 +748,10 @@ export class UnifiedAnalysisOrchestrator {
 
       // Industry Detection
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.detectIndustry(transcriptText).then(result => {
-          if (result.industry) {
-            phase1Results.industryType = result.industry;
-            phase1Results.confidence.industryType = result.confidence;
-            phase1Results.evidence.industryType = result.evidence;
+        this.detectIndustry(transcriptText).then(industry => {
+          if (industry) {
+            phase1Results.industryType = industry;
+            phase1Results.confidence.industryType = 0.8;
             sourcesUsed.push('transcript');
           }
         })
@@ -760,7 +759,7 @@ export class UnifiedAnalysisOrchestrator {
 
       // Team Structure
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.analyzeTeamStructure(transcriptText).then(teamStructure => {
+        this.analyzeTeamStructure(transcriptText).then(teamStructure => {
           if (teamStructure) {
             phase1Results.teamStructure = teamStructure;
             phase1Results.confidence.teamStructure = 0.7;
@@ -770,7 +769,7 @@ export class UnifiedAnalysisOrchestrator {
 
       // Work Hours
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.analyzeWorkHours(transcriptText).then(result => {
+        this.analyzeWorkHours(transcriptText).then(result => {
           if (result.workHours) {
             phase1Results.workHours = result.workHours;
             phase1Results.confidence.workHours = result.confidence;
@@ -786,7 +785,7 @@ export class UnifiedAnalysisOrchestrator {
     // Website Analysis (doesn't require transcript)
     if (participantEmails.length > 0) {
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.analyzeWebsite(participantEmails).then(website => {
+        this.analyzeWebsite(participantEmails).then(website => {
           if (website) {
             phase1Results.website = website;
             phase1Results.confidence.website = 0.9;
@@ -797,7 +796,7 @@ export class UnifiedAnalysisOrchestrator {
 
       // Social Media Discovery
       phase1Promises.push(
-        UnifiedAnalysisOrchestrator.discoverSocialMediaPages(participantEmails, phase1Results.website || null).then(socialPages => {
+        this.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
           if (socialPages && socialPages.length > 0) {
             phase1Results.socialPages = socialPages;
             phase1Results.confidence.socialPages = 0.7;
@@ -917,112 +916,6 @@ export class UnifiedAnalysisOrchestrator {
     } catch (err) {
       SharedAnalysisLogger.error('Industry detection failed', err);
       return { confidence: 0 };
-    }
-  }
-
-  /**
-   * Analyze team structure from transcript
-   */
-  private static async analyzeTeamStructure(transcript: string): Promise<any> {
-    try {
-      const teamStructureService = new TeamStructureAnalysisService(0, transcript);
-      const result = await teamStructureService.analyzeTeamStructureAndImpact();
-      return result?.teamStructure || null;
-    } catch (err) {
-      SharedAnalysisLogger.error('Team structure analysis failed', err);
-      return null;
-    }
-  }
-
-  /**
-   * Analyze work hours from transcript
-   */
-  private static async analyzeWorkHours(transcript: string): Promise<{
-    workHours?: string;
-    workTimezone?: string;
-    confidence: number;
-  }> {
-    try {
-      // Simple work hours detection from transcript
-      const hourPatterns = [
-        /(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))\s*(?:to|-)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi,
-        /start(?:ing)?\s+(?:at|around)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi,
-        /work(?:ing)?\s+(?:from|until)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi
-      ];
-
-      for (const pattern of hourPatterns) {
-        const match = transcript.match(pattern);
-        if (match) {
-          return {
-            workHours: match[0],
-            confidence: 0.6
-          };
-        }
-      }
-
-      // Check for timezone mentions
-      const timezonePatterns = [
-        /(?:EST|PST|CST|MST|EDT|PDT|CDT|MDT|GMT|UTC|AEST|AEDT)/gi,
-        /(?:eastern|pacific|central|mountain)\s+(?:standard|daylight)?\s*time/gi
-      ];
-
-      let workTimezone: string | undefined;
-      for (const pattern of timezonePatterns) {
-        const match = transcript.match(pattern);
-        if (match) {
-          workTimezone = match[0];
-          break;
-        }
-      }
-
-      return {
-        workHours: '9:00 AM - 5:00 PM',
-        workTimezone: workTimezone || 'UTC',
-        confidence: 0.3
-      };
-    } catch (err) {
-      SharedAnalysisLogger.error('Work hours analysis failed', err);
-      return { confidence: 0 };
-    }
-  }
-
-  /**
-   * Analyze website from participant emails
-   */
-  private static async analyzeWebsite(participantEmails: string[]): Promise<string | null> {
-    try {
-      if (participantEmails.length === 0) {
-        return null;
-      }
-
-      // Extract domain from email
-      const email = participantEmails[0];
-      const domain = email.split('@')[1];
-      
-      // Skip common email domains
-      const commonDomains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'];
-      if (commonDomains.includes(domain.toLowerCase())) {
-        return null;
-      }
-
-      // Return the website URL
-      return `https://${domain}`;
-    } catch (err) {
-      SharedAnalysisLogger.error('Website analysis failed', err);
-      return null;
-    }
-  }
-
-  /**
-   * Discover social media pages
-   */
-  private static async discoverSocialMediaPages(participantEmails: string[], website: string | null): Promise<any[]> {
-    try {
-      // For now, return empty array - this would typically call an API to find social media pages
-      return [];
-    } catch (err) {
-      SharedAnalysisLogger.error('Social media discovery failed', err);
-      return [];
     }
   }
 }

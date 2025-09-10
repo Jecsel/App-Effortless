@@ -1062,96 +1062,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
   
-  // Trigger Key Tasks generation after Core Role Objectives are approved
-  const triggerKeyTasksGeneration = useCallback(async () => {
-    setIsAnalyzing(true);
-    setAnalysisProgress({
-      stage: 'analyzing',
-      currentStep: 1,
-      totalSteps: 3,
-      message: 'Preparing to generate Key Tasks...'
-    });
-
-    // Update progress stages
-    setTimeout(() => {
-      setAnalysisProgress({
-        stage: 'analyzing',
-        currentStep: 2,
-        totalSteps: 3,
-        message: 'Analyzing Core Role Objectives to create actionable tasks...'
-      });
-    }, 800);
-
-    setTimeout(() => {
-      setAnalysisProgress({
-        stage: 'analyzing',
-        currentStep: 3,
-        totalSteps: 3,
-        message: 'Generating Key Tasks based on your objectives...'
-      });
-    }, 1600);
-
-    try {
-      // Save current section data first
-      await saveCurrentSection();
-      
-      // Call backend to generate Key Tasks
-      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-key-tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          coreObjectives: responses.coreObjectives || responses.objectives || []
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to generate key tasks');
-      }
-
-      const result = await response.json();
-      
-      if (result.success && result.data) {
-        // Update responses with generated key tasks
-        const generatedTasks = result.data.keyTasks || [];
-        setResponses(prev => ({
-          ...prev,
-          keyTasks: generatedTasks
-        }));
-        
-        // Log for debugging
-        console.log('Generated key tasks set in responses:', {
-          keyTasks: generatedTasks
-        });
-        
-        toast({
-          title: 'Success',
-          description: 'Key Tasks generated successfully!',
-        });
-        
-        setAnalysisProgress({
-          stage: 'complete',
-          currentStep: 3,
-          totalSteps: 3,
-          message: 'Analysis complete! Advancing to Key Tasks...'
-        });
-        
-        // Auto-advance to the Key Tasks question (index 32)
-        setTimeout(() => {
-          setCurrentQuestionIndex(32);
-          setIsAnalyzing(false);
-        }, 2500); // Show success state for 2.5 seconds before advancing
-      }
-    } catch (error) {
-      console.error('Failed to generate key tasks:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to generate Key Tasks. Please try again.',
-        variant: 'destructive'
-      });
-      setIsAnalyzing(false);
-    }
-  }, [shareToken, responses, saveCurrentSection, toast]);
-  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -1196,25 +1106,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       console.log('goals12Months question detected but index is:', currentQuestionIndex, 'not 30');
     }
     
-    // Check if we just completed Core Role Objectives (question 31, 0-based index)
-    // and all objectives are approved
-    if (currentQuestionIndex === 31 && currentQuestion.id === 'objectives') {
-      const objectives = responses.coreObjectives || responses.objectives || [];
-      const allApproved = objectives.length > 0 && objectives.every((obj: any) => obj.isApproved === true);
-      
-      console.log('Objectives check:', {
-        index: currentQuestionIndex,
-        id: currentQuestion.id,
-        count: objectives.length,
-        allApproved
-      });
-      
-      if (allApproved) {
-        console.log('All objectives approved! Triggering Key Tasks generation...');
-        await triggerKeyTasksGeneration();
-      }
-    }
-    
     // Move to next question or complete
     if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
@@ -1222,7 +1113,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Complete the workflow
       await handleComplete();
     }
-  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis, triggerKeyTasksGeneration, handleComplete]);
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis]);
   
   const handlePrevious = useCallback(async () => {
     // Flush any pending optimized saves before navigation
@@ -2060,8 +1951,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'tasks':
-        // Use generated keyTasks if available, otherwise use the value
-        const tasks = responses.keyTasks || value || [];
+        const tasks = value || [];
         
         // Group tasks by objective category
         const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
