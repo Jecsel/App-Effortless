@@ -551,7 +551,7 @@ export function StepRoleObjectives({
       // Ensure there's always at least one empty field for better UX
       setEditingResponsibilities(responsibilities.length > 0 ? [...responsibilities] : ['']);
       setEditingMetrics(metrics.length > 0 ? [...metrics] : ['']);
-      setEditingText(selectedObjective.text);
+      // No longer setting editingText since the objective text is not editable
       
       // Set editing state AFTER initializing data
       setObjectives(prev => 
@@ -568,21 +568,19 @@ export function StepRoleObjectives({
 
   // Handle save edit
   const handleSaveEdit = () => {
-    if (selectedObjective && editingText.trim()) {
+    if (selectedObjective) {
       setObjectives(prev => 
         prev.map(obj => 
           obj.id === selectedObjectiveId
             ? { 
                 ...obj, 
-                text: editingText.trim(), 
+                // Keep text unchanged since it's no longer editable
                 isEditing: false,
-                hasChanges: editingText.trim() !== obj.originalText ||
-                           editingResponsibilities.filter(r => r.trim()).length > 0 ||
+                hasChanges: editingResponsibilities.filter(r => r.trim()).length > 0 ||
                            editingMetrics.filter(m => m.trim()).length > 0,
                 fullObjective: {
                   ...(obj.fullObjective || {}),
-                  text: editingText.trim(),
-                  objective: editingText.trim(),
+                  // Keep text and objective unchanged
                   priorityStructure: {
                     ...(obj.fullObjective?.priorityStructure || {}),
                     coreResponsibilities: editingResponsibilities.filter(r => r.trim()),
@@ -1031,7 +1029,6 @@ export function StepRoleObjectives({
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <Edit3 className="w-5 h-5" />
                   Objective Details
                 </span>
                 {selectedObjective && (
@@ -1070,7 +1067,6 @@ export function StepRoleObjectives({
                           }}
                           data-testid="button-adjust"
                         >
-                          <Edit3 className="w-4 h-4 mr-1" />
                           Adjust
                         </Button>
                       </div>
@@ -1087,7 +1083,6 @@ export function StepRoleObjectives({
                         <Button 
                           size="sm"
                           onClick={handleSaveEdit}
-                          disabled={!editingText.trim()}
                         >
                           <Save className="w-4 h-4 mr-1" />
                           Save
@@ -1118,19 +1113,9 @@ export function StepRoleObjectives({
                         <span className="text-purple-600">🎯</span>
                         Objective Text
                       </label>
-                      {selectedObjective?.isEditing ? (
-                        <Textarea
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          placeholder="Enter objective text..."
-                          className="min-h-32 resize-y"
-                          autoFocus
-                        />
-                      ) : (
-                        <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                          <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective.text}</p>
-                        </div>
-                      )}
+                      <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                        <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective.text}</p>
+                      </div>
                     </div>
 
                   {/* Changes indicator */}
