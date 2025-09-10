@@ -3015,12 +3015,27 @@ router.post('/:token/generate-objectives', async (req, res) => {
 });
 
 // Progressive Analysis: Generate Key Tasks (Step 5) based on confirmed objectives
-router.post('/:token/analyze-tasks', async (req, res) => {
+router.post('/:token/generate-tasks', async (req, res) => {
   try {
     const { token } = req.params;
-    SharedAnalysisLogger.info('Generating key tasks based on confirmed objectives', { token });
+    const { step1Data, step2Data, step3Data, step4Data } = req.body;
+    
+    SharedAnalysisLogger.info('Generating key tasks from confirmed objectives', { token });
 
-    // Get the submission with confirmed objectives
+    // Get the share link and submission
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
     const submission = await db
       .select()
       .from(sharedAnalysisWorkflowSubmissions)
@@ -3030,46 +3045,125 @@ router.post('/:token/analyze-tasks', async (req, res) => {
     if (submission.length === 0) {
       return res.status(404).json({
         success: false,
-        message: 'Submission not found'
+        message: 'Workflow submission not found'
       });
     }
 
     const data = submission[0];
+    const meetingId = shareLink[0].meetingId;
     
-    if (!data.coreObjectives || data.coreObjectives.length === 0) {
+    // Ensure we have confirmed objectives
+    const objectives = step4Data?.coreObjectives || data.coreObjectives || [];
+    if (!objectives || objectives.length === 0) {
       return res.status(400).json({
         success: false,
         message: 'Core objectives must be confirmed before generating tasks'
       });
     }
 
-    // Build context from confirmed objectives and business data
-    const context = {
-      coreObjectives: data.coreObjectives,
-      businessContext: {
-        industryType: data.industryType,
-        businessDescription: data.businessDescription,
-        currentChallenges: data.currentChallenges,
-        techComfortLevel: data.techComfortLevel,
+    // Get the transcript for analysis
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+
+    if (transcript.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transcript not found'
+      });
+    }
+
+    // Build Phase1 and Phase2 data structures
+    const phase1Data = {
+      personalProfile: step1Data || {
+        fullName: data.fullName || '',
+        passions: data.passions ? data.passions.split(',').map(p => p.trim()) : [],
+        personalityTraits: data.personality ? data.personality.split(',').map(p => p.trim()) : [],
+        techComfortLevel: data.techComfortLevel || 'intermediate',
+        freeTimeActivities: data.freeTimeActivities ? data.freeTimeActivities.split(',').map(a => a.trim()) : [],
+        currentReading: data.currentReading ? data.currentReading.split(',').map(r => r.trim()) : [],
+        confidenceScore: 80,
+        keyQuotes: []
+      },
+      businessIntelligence: step2Data || {
+        industryType: data.industryType ? data.industryType.split(',').map(i => i.trim()) : [],
+        businessDescription: data.businessDescription || '',
+        primaryClientTypes: data.clientTypes ? data.clientTypes.split(',').map(c => c.trim()) : [],
+        coreCompanyValues: data.coreValues ? data.coreValues.split(',').map(v => v.trim()) : [],
+        businessRunningLength: data.businessRunningLength || '',
+        currentSoftwareTools: data.currentTools ? data.currentTools.split(',').map(t => t.trim()) : [],
+        website: data.website || '',
+        socialPages: data.socialMedia ? data.socialMedia.split(',').map(s => s.trim()) : [],
+        confidenceScore: 80,
+        keyQuotes: []
+      },
+      goalsAndChallenges: {
+        twelveMonthGoals: (step3Data?.goals12Months || []).map((goal: any) => ({
+          goal: typeof goal === 'string' ? goal : goal.goal,
+          priority: 'high',
+          source: 'transcript'
+        })),
+        currentChallenges: (step3Data?.currentChallenges || []).map((challenge: any) => ({
+          challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge.title,
+          impact: 'high',
+          source: 'transcript'
+        }))
       }
     };
 
-    // Generate tasks using confirmed objectives
-    const tasks = await progressiveAnalysisService.analyzePhase3(context);
+    // Build Phase2 data from confirmed objectives
+    const phase2Data = {
+      coreRoleObjectives: objectives.map((obj: any) => {
+        const fullObj = obj.fullObjective || obj;
+        return {
+          keyPriority: fullObj.keyPriority || obj.text?.split(':')[0] || 'Objective',
+          coreResponsibilities: fullObj.coreResponsibilities || [],
+          successMetrics: fullObj.successMetrics || []
+        };
+      })
+    };
 
-    // Update submission with tasks
+    // Generate tasks using the progressive analysis service
+    const phase3Result = await progressiveAnalysisService.analyzePhase3(
+      phase1Data,
+      phase2Data,
+      transcript[0].rawText || ''
+    );
+
+    // Transform tasks to the format expected by the frontend
+    const tasks = (phase3Result.keyTasks || []).map((task: any) => ({
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || 'medium',
+      estimatedHours: task.estimatedHours || 5,
+      impactRating: task.impactRating || 5,
+      effortRating: task.effortRating || 5,
+      delegationScore: task.delegationScore || 5,
+      isApproved: false
+    }));
+
+    // Update submission with generated tasks
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        keyTasks: tasks.keyTasks,
-        lastUpdated: new Date()
+        keyTasks: tasks,
+        updatedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
+    SharedAnalysisLogger.info('Key tasks generated successfully', {
+      token,
+      tasksCount: tasks.length
+    });
+
     res.json({
       success: true,
-      message: 'Key tasks generated successfully',
-      data: tasks
+      message: 'Key Tasks generated successfully',
+      data: {
+        keyTasks: tasks
+      }
     });
 
   } catch (error) {
