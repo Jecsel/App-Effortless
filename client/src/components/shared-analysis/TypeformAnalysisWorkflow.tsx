@@ -1882,7 +1882,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         );
         
-      case 'objectives':
+      case 'objectives': {
         // Use generated coreObjectives if available, otherwise use the value
         const objectives = responses.coreObjectives || value || [];
         return (
@@ -2325,9 +2325,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               Add Objective
             </Button>
           </div>
+        </div>
         );
+      }
         
-      case 'tasks':
+      case 'tasks': {
         // Use generated keyTasks if available, otherwise use the value
         const tasks = responses.keyTasks || value || [];
         // Limit to first 16 tasks for display
@@ -2573,6 +2575,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </Button>
           </div>
         );
+      }
         
       default:
         return null;
