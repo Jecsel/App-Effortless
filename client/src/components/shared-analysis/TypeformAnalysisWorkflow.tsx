@@ -505,8 +505,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'keyTasks',
       section: 'Key Tasks',
       fieldPath: 'step4.keyTasks',
-      question: 'What are the key tasks to achieve these objectives?',
-      description: 'List the specific tasks and activities needed',
+      question: 'What are the 10 key tasks to achieve these objectives?',
+      description: 'These are the comprehensive tasks and activities that will be delegated to your virtual assistant',
       type: 'tasks',
       required: false,
       placeholder: 'Add a task',
@@ -2088,9 +2088,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'tasks':
         // Use generated keyTasks if available, otherwise use the value
         const tasks = responses.keyTasks || value || [];
+        // Limit to first 10 tasks for display
+        const displayTasks = tasks.slice(0, 10);
         
         // Group tasks by objective category
-        const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
+        const groupedTasks = displayTasks.reduce((groups: any, task: any, index: number) => {
           // Extract objective category from description
           let category = 'Other';
           if (task.description) {
@@ -2143,7 +2145,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             borderColor: 'border-gray-500',
             bgColor: 'bg-gray-50', 
             icon: '📌', 
-            description: 'Additional tasks' 
+            description: 'Key tasks and activities needed' 
           }
         };
         
@@ -2151,6 +2153,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         return (
           <div className="space-y-6">
+            {tasks.length > 10 && (
+              <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-sm text-blue-700">
+                  <span className="font-medium">Note:</span> Showing the first 10 key tasks out of {tasks.length} total. These are the primary tasks for delegation.
+                </p>
+              </div>
+            )}
             {categoryOrder.map(category => {
               const categoryTasks = groupedTasks[category] || [];
               if (categoryTasks.length === 0 && category === 'Other') return null;
@@ -2172,6 +2181,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       <div className="space-y-3">
                         {categoryTasks.map((task: any, taskIndex: number) => {
                           const taskTitle = task.title || task.task || '';
+                          const taskDescription = task.description || '';
                           
                           return (
                             <div key={`${category}-${taskIndex}`} 
@@ -2215,6 +2225,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     }}
                                     data-testid={`task-${task.originalIndex}`}
                                   />
+                                  {taskDescription && (
+                                    <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                                      <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
+                                    </div>
+                                  )}
                                 </div>
                                 
                                 <div className="flex items-center justify-between flex-wrap gap-3">

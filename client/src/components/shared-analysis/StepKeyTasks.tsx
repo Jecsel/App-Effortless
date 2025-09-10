@@ -503,7 +503,6 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
-        stepName="Key Tasks"
       />
       
       <div className="max-w-4xl mx-auto space-y-6">
