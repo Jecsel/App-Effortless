@@ -281,98 +281,94 @@ Return ONLY valid JSON in this structure:
   ): Promise<Phase3Analysis> {
     const prompt = `You are analyzing a business consultation transcript to extract specific, actionable tasks that can be delegated to a virtual assistant.
 
+PERSONAL CONTEXT:
+Name: ${phase1Data.personalProfile?.fullName || 'Not specified'}
+Tech Comfort: ${phase1Data.personalProfile?.techComfortLevel || 'Not specified'}
+Personality: ${phase1Data.personalProfile?.personalityTraits?.join(', ') || 'Not specified'}
+
+BUSINESS CONTEXT:
+Industry: ${phase1Data.businessIntelligence?.industryType?.join(', ') || 'Not specified'}
+Business Description: ${phase1Data.businessIntelligence?.businessDescription || 'Not specified'}
+Current Tools: ${phase1Data.businessIntelligence?.currentSoftwareTools?.join(', ') || 'Not specified'}
+Client Types: ${phase1Data.businessIntelligence?.primaryClientTypes?.join(', ') || 'Not specified'}
+Company Values: ${phase1Data.businessIntelligence?.coreCompanyValues?.join(', ') || 'Not specified'}
+
+CHALLENGES CONTEXT:
+${phase1Data.goalsAndChallenges?.currentChallenges?.slice(0, 3).map(c => 
+  `- ${c.challenge} (${c.impact} impact)`
+).join('\n') || 'No challenges specified'}
+
+OBJECTIVES CONTEXT:
+${phase2Data.coreRoleObjectives?.map(obj => 
+  `${obj.keyPriority}: ${obj.coreResponsibilities?.slice(0, 3).join('; ')}`
+).join('\n') || 'No objectives specified'}
+
 TRANSCRIPT TO ANALYZE:
 ${transcriptText.substring(0, 8000)}
 
-Extract EXACTLY 10-12 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
-- Administrative tasks (scheduling, data entry, invoicing)
-- Customer service tasks (follow-up, support, research)
-- Financial management (invoicing, tracking, reconciliation)
-- Social media/documentation (report writing)
+Extract EXACTLY 10 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
+- Administrative tasks (scheduling, data entry, invoicing, documentation)
+- Communication tasks (follow-ups, client updates, email management)
+- Research tasks (market research, competitor analysis, vendor research)
+- Content tasks (social media, documentation, report writing)
 - Process tasks (workflow setup, system management, data processing)
 - Operations tasks (quality control, reporting, monitoring)
-- Project management (tracking, meeting management, lead generation, analytics)
+- Customer service tasks (support, onboarding, feedback management)
+- Financial tasks (expense tracking, payment processing, reconciliation)
+- Marketing tasks (campaign management, lead generation, analytics)
+- Technical tasks (system maintenance, backup management, integrations)
 
-BUSINESS CONTEXT FROM ANALYSIS:
-Industry: ${phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified'}
-Tools: ${phase1Data.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
-Client Types: ${phase1Data.businessIntelligence.primaryClientTypes?.join(', ') || 'Not specified'}
-Challenges: ${phase1Data.goalsAndChallenges.currentChallenges?.slice(0, 3).map(c => c.challenge).join('; ') || 'Not specified'}
+CRITICAL: You must provide exactly 10 tasks. If the transcript doesn't mention enough tasks explicitly, infer logical tasks based on the business context and industry requirements.
 
-CONFIRMED OBJECTIVES:
-${phase2Data.coreRoleObjectives.map(obj => 
-  `${obj.keyPriority}: ${obj.coreResponsibilities.slice(0, 2).join('; ')}`
-).join('\n')}
+For each task, provide COMPREHENSIVE details:
 
-TASK EXTRACTION GUIDELINES:
-1. Extract tasks DIRECTLY mentioned in transcript first
-2. Use exact tool names from transcript (Loop, Xero, Missive, etc.)
-3. Each task title must be a specific action phrase (e.g., "Daily Client Email Response Management", not "Manage emails")
-4. Descriptions must use format: "Implement: [specific action]. Part of [Category] objectives."
-5. Impact Rating (1-10): 
-   - 9-10 for revenue-generating or client-critical tasks
-   - 7-8 for operational efficiency tasks
-   - 5-6 for support/maintenance tasks
-6. Effort Rating (1-10):
-   - 2-3 for simple, routine tasks
-   - 4-6 for tasks requiring training/coordination
-   - 7-10 for complex strategic work
-7. Weekly hours: Must total approximately 40-48 hours across all tasks
-8. Priority based on business impact and urgency mentioned in transcript
+1. title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
 
-IMPORTANT PATTERNS TO FOLLOW:
-When the transcript mentions:
-- "email" or "Missive" → "Daily Client Email Response Management"
-- "Loop" and schedules → "Loop Project Schedule Updates"  
-- "invoice" or billing → "Invoice Processing Through [Tool]"
-- "documentation" → "SOP Documentation Creation"
-- Any tool integration → "[Tool1]-[Tool2] Integration Management"
+2. description: A DETAILED 3-4 sentence description that includes:
+   - The primary purpose and business impact of this task
+   - Specific responsibilities and activities involved
+   - Key deliverables or outcomes expected
+   - Tools, systems, or processes that will be used
+   - How this task connects to other business operations
+   - Any specific requirements, deadlines, or quality standards
+   
+   Example: "Manage and process all incoming customer quotes through the Simpro system, ensuring accurate data entry and timely follow-up. This involves reviewing quote requests, inputting detailed specifications, calculating pricing based on current rates, and tracking quote status through to approval or rejection. The role requires coordinating with the sales team for clarifications, maintaining the quote pipeline dashboard, and generating weekly reports on quote conversion rates. Success metrics include maintaining 24-hour turnaround times and achieving 98% data accuracy."
 
-Return ONLY valid JSON with this EXACT structure:
+3. impactRating: 1-10 scale (how important is this task for business success)
+4. effortRating: 1-10 scale (how difficult is this to train someone to do)
+5. estimatedHours: Weekly hours needed for this task
+6. priority: high|medium|low (based on impact vs effort analysis)
+
+Return JSON with this structure containing EXACTLY 10 tasks:
 {
   "keyTasks": [
     {
-      "title": "Daily Client Email Response Management",
-      "description": "Implement: respond to client inquiries via Missive within 2 hours daily. Part of Communication objectives.",
+      "title": "Process Quotes in Simpro",
+      "description": "Manage and process all incoming customer quotes through the Simpro system, ensuring accurate data entry and timely follow-up. This involves reviewing quote requests, inputting detailed specifications, calculating pricing based on current rates, and tracking quote status through to approval or rejection. The role requires coordinating with the sales team for clarifications, maintaining the quote pipeline dashboard, and generating weekly reports on quote conversion rates. Success metrics include maintaining 24-hour turnaround times and achieving 98% data accuracy.",
       "impactRating": 8,
-      "effortRating": 3,
-      "estimatedHours": 8,
-      "priority": "high"
-    },
-    {
-      "title": "Loop Project Schedule Updates",
-      "description": "Implement: send project status updates through Loop weekly. Part of Communication objectives.",
-      "impactRating": 7,
       "effortRating": 3,
       "estimatedHours": 5,
       "priority": "high"
     },
     {
-      "title": "Invoice Processing Through Loop",
-      "description": "Implement: process and track all invoices in Loop with weekly reconciliation. Part of Financial Management objectives.",
-      "impactRating": 9,
+      "title": "Manage Email Communications",
+      "description": "Handle all customer email communications including inquiries, follow-ups, and support requests through the company's email system or CRM. This involves triaging incoming messages by priority, drafting professional responses using company templates, and ensuring all communications maintain brand voice and tone. The task requires tracking response times, maintaining an organized inbox system, and escalating complex issues to appropriate team members. Performance metrics include maintaining under 2-hour response times during business hours and achieving 95% customer satisfaction ratings.",
+      "impactRating": 7,
       "effortRating": 4,
       "estimatedHours": 6,
       "priority": "high"
-    },
-    {
-      "title": "SOP Documentation Creation",
-      "description": "Implement: create and maintain standard operating procedures for all key processes. Part of Operational Excellence objectives.",
-      "impactRating": 7,
-      "effortRating": 6,
-      "estimatedHours": 10,
-      "priority": "medium"
-    },
-    {
-      "title": "Loop-Xero Integration Management",
-      "description": "Implement: manage data sync between Loop and Xero accounting system. Part of Systems Integration objectives.",
-      "impactRating": 8,
-      "effortRating": 5,
-      "estimatedHours": 4,
-      "priority": "high"
     }
+    // ... continue for exactly 10 total tasks
   ]
-}`;
+}
+
+CRITICAL REQUIREMENTS:
+1. Generate EXACTLY 10 tasks - no more, no less
+2. Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes
+3. Ensure diversity across task categories (administrative, communication, research, content, process, operations, customer service, financial, marketing, technical)
+4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 10 tasks
+5. Do not provide single-line descriptions
+6. Weekly hours across all tasks should total approximately 40-48 hours`;
 
     try {
       const response = await aiProvider.getCompletion({
