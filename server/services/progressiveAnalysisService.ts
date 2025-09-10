@@ -279,51 +279,61 @@ Return ONLY valid JSON in this structure:
     phase2Data: Phase2Analysis,
     transcriptText: string
   ): Promise<Phase3Analysis> {
-    const prompt = `You are an expert task analyst creating actionable tasks for a virtual assistant.
-Based on the confirmed objectives, generate 10-12 specific, actionable tasks with delegation readiness scores.
+    const prompt = `You are analyzing a business consultation transcript to extract specific, actionable tasks that can be delegated to a virtual assistant.
 
-BUSINESS CONTEXT:
+TRANSCRIPT TO ANALYZE:
+${transcriptText.substring(0, 8000)}
+
+Extract EXACTLY 10-12 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
+- Administrative tasks (scheduling, data entry, invoicing)
+- Customer service tasks (follow-up, support, research)
+- Financial management (invoicing, tracking, reconciliation)
+- Social media/documentation (report writing)
+- Process tasks (workflow setup, system management, data processing)
+- Operations tasks (quality control, reporting, monitoring)
+- Project management (tracking, meeting management, lead generation, analytics)
+
+BUSINESS CONTEXT FROM ANALYSIS:
 Industry: ${phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified'}
-Current Tools: ${phase1Data.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
+Tools: ${phase1Data.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
 Client Types: ${phase1Data.businessIntelligence.primaryClientTypes?.join(', ') || 'Not specified'}
+Challenges: ${phase1Data.goalsAndChallenges.currentChallenges?.slice(0, 3).map(c => c.challenge).join('; ') || 'Not specified'}
 
-KEY CHALLENGES:
-${phase1Data.goalsAndChallenges.currentChallenges?.slice(0, 3).map(c => 
-  `- ${c.challenge} (${c.impact} impact)`
-).join('\n') || 'No challenges specified'}
-
-CONFIRMED ROLE OBJECTIVES:
+CONFIRMED OBJECTIVES:
 ${phase2Data.coreRoleObjectives.map(obj => 
-  `${obj.keyPriority}:
-  Responsibilities: ${obj.coreResponsibilities.slice(0, 3).join('; ')}
-  Success Metrics: ${obj.successMetrics.slice(0, 3).join('; ')}`
-).join('\n\n')}
+  `${obj.keyPriority}: ${obj.coreResponsibilities.slice(0, 2).join('; ')}`
+).join('\n')}
 
-TASK GENERATION RULES:
-1. Create VERY SPECIFIC, actionable tasks that can be immediately delegated
-2. Each title should be a clear action phrase (e.g., "Daily Client Email Response Management", "Loop Project Schedule Updates", "Invoice Processing Through Loop")
-3. Descriptions should use format: "Implement: [specific action]. Part of [Objective name] objectives."
-4. Impact Rating (1-10): How much does this move the business forward? (8-9 for critical client-facing, 7-8 for important operations, 5-7 for support tasks)
-5. Effort Rating (1-10): How difficult is this? (2-4 for routine tasks, 5-7 for complex coordination, 8-10 for strategic work)
-6. Estimated Hours: WEEKLY hours required (typically 4-10 hours per task)
-7. Priority: "high" for client-facing and revenue-impacting, "medium" for operational efficiency, "low" for nice-to-have
-8. Include specific tools mentioned in transcript when relevant (Missive, Loop, Xero, etc.)
+TASK EXTRACTION GUIDELINES:
+1. Extract tasks DIRECTLY mentioned in transcript first
+2. Use exact tool names from transcript (Loop, Xero, Missive, etc.)
+3. Each task title must be a specific action phrase (e.g., "Daily Client Email Response Management", not "Manage emails")
+4. Descriptions must use format: "Implement: [specific action]. Part of [Category] objectives."
+5. Impact Rating (1-10): 
+   - 9-10 for revenue-generating or client-critical tasks
+   - 7-8 for operational efficiency tasks
+   - 5-6 for support/maintenance tasks
+6. Effort Rating (1-10):
+   - 2-3 for simple, routine tasks
+   - 4-6 for tasks requiring training/coordination
+   - 7-10 for complex strategic work
+7. Weekly hours: Must total approximately 40-48 hours across all tasks
+8. Priority based on business impact and urgency mentioned in transcript
 
-IMPORTANT: Generate tasks that match these exact patterns:
-- "Daily Client Email Response Management" (NOT "Manage emails")
-- "Loop Project Schedule Updates" (NOT "Update schedules")
-- "Invoice Processing Through Loop" (NOT "Process invoices")
-- "SOP Documentation Creation" (NOT "Create documentation")
-- "Loop-Xero Integration Management" (NOT "Manage integrations")
+IMPORTANT PATTERNS TO FOLLOW:
+When the transcript mentions:
+- "email" or "Missive" → "Daily Client Email Response Management"
+- "Loop" and schedules → "Loop Project Schedule Updates"  
+- "invoice" or billing → "Invoice Processing Through [Tool]"
+- "documentation" → "SOP Documentation Creation"
+- Any tool integration → "[Tool1]-[Tool2] Integration Management"
 
-Each task MUST be specific enough that a VA could start tomorrow without additional clarification.
-
-Return ONLY valid JSON with exactly this structure:
+Return ONLY valid JSON with this EXACT structure:
 {
   "keyTasks": [
     {
       "title": "Daily Client Email Response Management",
-      "description": "Implement: respond to client inquiries via email/Missive within 2 hours daily. Part of Communication objectives.",
+      "description": "Implement: respond to client inquiries via Missive within 2 hours daily. Part of Communication objectives.",
       "impactRating": 8,
       "effortRating": 3,
       "estimatedHours": 8,
@@ -367,8 +377,8 @@ Return ONLY valid JSON with exactly this structure:
     try {
       const response = await aiProvider.getCompletion({
         prompt,
-        maxTokens: 3000,
-        temperature: 0.3,
+        maxTokens: 4000,
+        temperature: 0.2,
         responseFormat: 'json'
       });
 
