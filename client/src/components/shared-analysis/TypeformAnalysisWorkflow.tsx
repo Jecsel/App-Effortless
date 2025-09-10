@@ -2060,7 +2060,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'tasks':
-        const tasks = value || [];
+        // Use generated keyTasks if available, otherwise use the value
+        const tasks = responses.keyTasks || value || [];
         
         // Group tasks by objective category
         const groupedTasks = tasks.reduce((groups: any, task: any, index: number) => {
