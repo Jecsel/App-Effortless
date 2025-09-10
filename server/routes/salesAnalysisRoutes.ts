@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { salesAnalysisService } from '../services/salesAnalysisService.js';
+import { progressiveAnalysisService } from '../services/progressiveAnalysisService.js';
 import { requireAuth } from '../auth.js';
 
 const router = Router();
@@ -62,6 +63,185 @@ router.post('/meetings/:id/analyze', requireAuth, async (req, res) => {
     console.error('Error analyzing meeting:', error);
     res.status(500).json({ 
       message: 'Failed to analyze meeting',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Progressive Analysis Phase 1: Generate Steps 1-3 only
+router.post('/meetings/:id/progressive-phase1', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.id);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ message: 'Invalid meeting ID' });
+    }
+
+    // Get meeting transcript
+    const { db } = await import('../db.js');
+    const { meetings, transcripts } = await import('../../shared/schema.js');
+    const { eq } = await import('drizzle-orm');
+    
+    const meeting = await db
+      .select({
+        id: meetings.id,
+        title: meetings.title,
+        transcript: transcripts.content,
+        rawText: transcripts.rawText
+      })
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (!meeting[0] || !meeting[0].transcript) {
+      return res.status(404).json({ message: 'Meeting transcript not found' });
+    }
+
+    // Convert transcript array to readable text
+    const transcriptText = Array.isArray(meeting[0].transcript) 
+      ? meeting[0].transcript.map((entry: any) => 
+          `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`
+        ).join('\n')
+      : meeting[0].rawText || '';
+
+    // Perform Phase 1 analysis (Steps 1-3)
+    console.log('🚀 Starting progressive Phase 1 analysis for meeting:', meetingId);
+    const phase1Analysis = await progressiveAnalysisService.analyzePhase1(
+      transcriptText,
+      meeting[0].title
+    );
+
+    console.log('✅ Phase 1 complete - Steps 1-3 generated');
+    res.json({
+      message: 'Phase 1 analysis completed successfully',
+      analysis: phase1Analysis
+    });
+  } catch (error) {
+    console.error('Error in Phase 1 analysis:', error);
+    res.status(500).json({ 
+      message: 'Failed to complete Phase 1 analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Progressive Analysis Phase 2: Generate Step 4 (Objectives) based on confirmed Steps 1-3
+router.post('/meetings/:id/progressive-phase2', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.id);
+    const { phase1Data } = req.body;
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ message: 'Invalid meeting ID' });
+    }
+
+    if (!phase1Data) {
+      return res.status(400).json({ message: 'Phase 1 data is required' });
+    }
+
+    // Get meeting transcript for context
+    const { db } = await import('../db.js');
+    const { meetings, transcripts } = await import('../../shared/schema.js');
+    const { eq } = await import('drizzle-orm');
+    
+    const meeting = await db
+      .select({
+        transcript: transcripts.content,
+        rawText: transcripts.rawText
+      })
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (!meeting[0]) {
+      return res.status(404).json({ message: 'Meeting not found' });
+    }
+
+    const transcriptText = Array.isArray(meeting[0].transcript)
+      ? meeting[0].transcript.map((entry: any) => 
+          `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`
+        ).join('\n')
+      : meeting[0].rawText || '';
+
+    // Generate Phase 2 objectives (Step 4)
+    console.log('🚀 Starting progressive Phase 2 - generating objectives');
+    const phase2Analysis = await progressiveAnalysisService.analyzePhase2(
+      phase1Data,
+      transcriptText
+    );
+
+    console.log('✅ Phase 2 complete - Step 4 (Objectives) generated');
+    res.json({
+      message: 'Phase 2 objectives generated successfully',
+      analysis: phase2Analysis
+    });
+  } catch (error) {
+    console.error('Error in Phase 2 analysis:', error);
+    res.status(500).json({ 
+      message: 'Failed to generate objectives',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Progressive Analysis Phase 3: Generate Step 5 (Tasks) based on confirmed Objectives
+router.post('/meetings/:id/progressive-phase3', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.id);
+    const { phase1Data, phase2Data } = req.body;
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ message: 'Invalid meeting ID' });
+    }
+
+    if (!phase1Data || !phase2Data) {
+      return res.status(400).json({ message: 'Phase 1 and Phase 2 data are required' });
+    }
+
+    // Get meeting transcript for context
+    const { db } = await import('../db.js');
+    const { meetings, transcripts } = await import('../../shared/schema.js');
+    const { eq } = await import('drizzle-orm');
+    
+    const meeting = await db
+      .select({
+        transcript: transcripts.content,
+        rawText: transcripts.rawText
+      })
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (!meeting[0]) {
+      return res.status(404).json({ message: 'Meeting not found' });
+    }
+
+    const transcriptText = Array.isArray(meeting[0].transcript)
+      ? meeting[0].transcript.map((entry: any) => 
+          `[${entry.timestamp}] ${entry.speaker}: ${entry.text}`
+        ).join('\n')
+      : meeting[0].rawText || '';
+
+    // Generate Phase 3 tasks (Step 5)
+    console.log('🚀 Starting progressive Phase 3 - generating tasks');
+    const phase3Analysis = await progressiveAnalysisService.analyzePhase3(
+      phase1Data,
+      phase2Data,
+      transcriptText
+    );
+
+    console.log('✅ Phase 3 complete - Step 5 (Tasks) generated');
+    res.json({
+      message: 'Phase 3 tasks generated successfully',
+      analysis: phase3Analysis
+    });
+  } catch (error) {
+    console.error('Error in Phase 3 analysis:', error);
+    res.status(500).json({ 
+      message: 'Failed to generate tasks',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }

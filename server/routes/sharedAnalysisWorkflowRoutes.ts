@@ -22,6 +22,7 @@ import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
 import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
+import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -2508,7 +2509,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
 router.post('/:token/analyze-comprehensive', async (req, res) => {
   try {
     const { token } = req.params;
-    SharedAnalysisLogger.info('Starting comprehensive two-phase analysis', { token });
+    const { progressive = true } = req.body; // Default to progressive analysis
+    
+    SharedAnalysisLogger.info('Starting analysis', { token, progressive });
 
     // Get the meeting from share link
     const shareLink = await db
@@ -2526,8 +2529,11 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
 
     const meetingId = shareLink[0].meetingId;
 
-    // Run comprehensive two-phase analysis
-    const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
+    // Use progressive analysis by default - only generate Steps 1-3
+    // Progressive analysis means we generate foundation data first, then objectives, then tasks
+    const analysisResults = progressive 
+      ? await UnifiedAnalysisOrchestrator.analyzePhase1Only(meetingId)
+      : await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
 
     // Get existing submission or create new one
     let submission = await db
@@ -2793,6 +2799,144 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to perform comprehensive analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Progressive Analysis: Generate Core Objectives (Step 4) based on confirmed Steps 1-3
+router.post('/:token/analyze-objectives', async (req, res) => {
+  try {
+    const { token } = req.params;
+    SharedAnalysisLogger.info('Generating core objectives based on confirmed data', { token });
+
+    // Get the submission with confirmed Steps 1-3 data
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const data = submission[0];
+    
+    // Build context from confirmed Steps 1-3
+    const context = {
+      personalProfile: {
+        fullName: data.fullName,
+        passions: data.passions,
+        personality: data.personality,
+        techComfortLevel: data.techComfortLevel,
+      },
+      businessIntelligence: {
+        industryType: data.industryType,
+        businessDescription: data.businessDescription,
+        primaryClientTypes: data.primaryClientTypes,
+        coreCompanyValues: data.coreCompanyValues,
+      },
+      goalsAndChallenges: {
+        currentChallenges: data.currentChallenges,
+        goals12Months: data.goals12Months,
+      }
+    };
+
+    // Generate objectives using confirmed context
+    const objectives = await progressiveAnalysisService.analyzePhase2(context);
+
+    // Update submission with objectives
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        coreObjectives: objectives.coreRoleObjectives,
+        lastUpdated: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+
+    res.json({
+      success: true,
+      message: 'Core objectives generated successfully',
+      data: objectives
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to generate objectives', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate objectives',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Progressive Analysis: Generate Key Tasks (Step 5) based on confirmed objectives
+router.post('/:token/analyze-tasks', async (req, res) => {
+  try {
+    const { token } = req.params;
+    SharedAnalysisLogger.info('Generating key tasks based on confirmed objectives', { token });
+
+    // Get the submission with confirmed objectives
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const data = submission[0];
+    
+    if (!data.coreObjectives || data.coreObjectives.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Core objectives must be confirmed before generating tasks'
+      });
+    }
+
+    // Build context from confirmed objectives and business data
+    const context = {
+      coreObjectives: data.coreObjectives,
+      businessContext: {
+        industryType: data.industryType,
+        businessDescription: data.businessDescription,
+        currentChallenges: data.currentChallenges,
+        techComfortLevel: data.techComfortLevel,
+      }
+    };
+
+    // Generate tasks using confirmed objectives
+    const tasks = await progressiveAnalysisService.analyzePhase3(context);
+
+    // Update submission with tasks
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        keyTasks: tasks.keyTasks,
+        lastUpdated: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+
+    res.json({
+      success: true,
+      message: 'Key tasks generated successfully',
+      data: tasks
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to generate tasks', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate tasks',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }

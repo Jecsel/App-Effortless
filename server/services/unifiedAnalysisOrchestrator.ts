@@ -75,6 +75,95 @@ export interface UnifiedAnalysisResults {
 
 export class UnifiedAnalysisOrchestrator {
   /**
+   * Run Phase 1 analysis only (Steps 1-3: Personal, Business, Challenges)
+   * This is for progressive analysis where objectives and tasks are generated later
+   */
+  static async analyzePhase1Only(meetingId: number): Promise<UnifiedAnalysisResults> {
+    const startTime = Date.now();
+    SharedAnalysisLogger.info('Starting Phase 1 analysis only (Steps 1-3)', { meetingId });
+
+    // Load transcript once for all services
+    const transcript = await storage.getTranscriptByMeetingId(meetingId);
+    const transcriptText = transcript?.rawText || '';
+    const transcriptAvailable = !!transcriptText;
+
+    if (!transcriptAvailable) {
+      SharedAnalysisLogger.warn('No transcript available for Phase 1 analysis', { meetingId });
+    }
+
+    // Load meeting data
+    const meeting = await storage.getMeetingById(meetingId);
+    // Handle participants - could be array of objects or comma-separated string
+    let participantEmails: string[] = [];
+    if (meeting?.participants) {
+      if (Array.isArray(meeting.participants)) {
+        // If it's an array of objects, extract emails
+        participantEmails = meeting.participants
+          .map((p: any) => p.email || p.user_email || '')
+          .filter((email: string) => email && email.includes('@'));
+      } else if (typeof meeting.participants === 'string') {
+        // If it's a string, split and parse
+        participantEmails = meeting.participants
+          .split(',')
+          .map((p: string) => p.trim())
+          .filter((e: string) => e.includes('@'));
+      }
+    }
+
+    // Initialize results
+    const phase1Results: Phase1Results = {
+      confidence: {},
+      evidence: {}
+    };
+
+    const phase2Results: Phase2Results = {
+      confidence: {},
+      evidence: {},
+      keyTasks: [] // Initialize with empty array to ensure it's always present
+    };
+
+    const sourcesUsed: string[] = [];
+
+    // Run Phase 1 analysis only
+    await this.runPhase1Analysis(
+      meetingId,
+      phase1Results,
+      phase2Results,
+      transcriptText,
+      transcriptAvailable,
+      participantEmails,
+      sourcesUsed
+    );
+
+    // Calculate overall confidence from Phase 1 only
+    const allConfidences = [
+      ...Object.values(phase1Results.confidence),
+      ...Object.values(phase2Results.confidence)
+    ].filter(c => c > 0);
+
+    const overallConfidence = allConfidences.length > 0
+      ? allConfidences.reduce((sum, c) => sum + c, 0) / allConfidences.length
+      : 0;
+
+    const duration = Date.now() - startTime;
+    SharedAnalysisLogger.info('Phase 1 analysis completed', {
+      meetingId,
+      duration,
+      overallConfidence,
+      sourcesUsed
+    });
+
+    return {
+      phase1: phase1Results,
+      phase2: phase2Results,
+      overallConfidence,
+      analysisTimestamp: new Date().toISOString(),
+      transcriptAvailable,
+      sourcesUsed
+    };
+  }
+
+  /**
    * Run comprehensive two-phase analysis for a meeting
    * Phase 1: Extract basic data that doesn't depend on context
    * Phase 2: Use Phase 1 results for context-aware analysis
@@ -531,6 +620,214 @@ export class UnifiedAnalysisOrchestrator {
     });
 
     return results;
+  }
+
+  /**
+   * Run Phase 1 analysis (Steps 1-3: Personal Profile, Business Core, Basic Operational)
+   * Extracted method for reuse in progressive analysis
+   */
+  private static async runPhase1Analysis(
+    meetingId: number,
+    phase1Results: Phase1Results,
+    phase2Results: Phase2Results,
+    transcriptText: string,
+    transcriptAvailable: boolean,
+    participantEmails: string[],
+    sourcesUsed: string[]
+  ): Promise<void> {
+    const phase1Promises = [];
+
+    // Personal Profile analyses
+    if (transcriptAvailable) {
+      // Extract personal info from transcript
+      phase1Promises.push(
+        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+          if (result.fullName) {
+            phase1Results.fullName = result.fullName;
+            phase1Results.confidence.fullName = result.confidence;
+          }
+          if (result.email) {
+            phase1Results.email = result.email;
+            phase1Results.confidence.email = result.confidence;
+          }
+          if (result.mobile) {
+            phase1Results.mobile = result.mobile;
+            phase1Results.confidence.mobile = result.confidence;
+          }
+        })
+      );
+
+      // Passions
+      phase1Promises.push(
+        (async () => {
+          try {
+            const service = new PassionAnalysisService();
+            const result = await service.analyzePassionsAndInterests(transcriptText);
+            if (result?.passions) {
+              phase1Results.passions = result.passions.split(',').map((p: string) => p.trim());
+              phase1Results.confidence.passions = result.confidence || 0;
+              phase1Results.evidence.passions = result.sourceQuotes;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Passion analysis failed', err);
+          }
+        })()
+      );
+
+      // Personality
+      phase1Promises.push(
+        (async () => {
+          try {
+            const service = new PersonalityAnalysisService();
+            const result = await service.analyzePersonalityAndCommunication(transcriptText);
+            if (result?.personality) {
+              phase1Results.personality = result.personality;
+              phase1Results.confidence.personality = result.confidence || 0;
+              phase1Results.evidence.personality = result.sourceQuotes;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Personality analysis failed', err);
+          }
+        })()
+      );
+
+      // Tech Comfort
+      phase1Promises.push(
+        (async () => {
+          try {
+            const service = new TechComfortAnalysisService();
+            const result = await service.analyzeTechComfort(transcriptText);
+            if (result?.techComfortLevel) {
+              phase1Results.techComfortLevel = result.techComfortLevel;
+              phase1Results.confidence.techComfortLevel = result.confidence || 0;
+              phase1Results.evidence.techComfortLevel = result.sourceQuotes;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Tech comfort analysis failed', err);
+          }
+        })()
+      );
+
+      // Free Time Activities
+      phase1Promises.push(
+        (async () => {
+          try {
+            const service = new FreeTimeAnalysisService();
+            const result = await service.analyzeFreeTimeActivities(transcriptText);
+            if (result?.freeTimeActivities) {
+              phase1Results.freeTimeActivities = Array.isArray(result.freeTimeActivities) 
+                ? result.freeTimeActivities.join(', ') 
+                : result.freeTimeActivities;
+              phase1Results.confidence.freeTimeActivities = result.confidence || 0;
+              phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Free time analysis failed', err);
+          }
+        })()
+      );
+
+      // Current Reading
+      phase1Promises.push(
+        (async () => {
+          try {
+            const service = new CurrentReadingAnalysisService();
+            const result = await service.analyzeCurrentReading(transcriptText);
+            if (result?.currentReading) {
+              phase1Results.currentReading = Array.isArray(result.currentReading) 
+                ? result.currentReading.join(', ') 
+                : result.currentReading;
+              phase1Results.confidence.currentReading = result.confidence || 0;
+              phase1Results.evidence.currentReading = result.sourceQuotes;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Current reading analysis failed', err);
+          }
+        })()
+      );
+
+      // Industry Detection
+      phase1Promises.push(
+        this.detectIndustry(transcriptText).then(industry => {
+          if (industry) {
+            phase1Results.industryType = industry;
+            phase1Results.confidence.industryType = 0.8;
+            sourcesUsed.push('transcript');
+          }
+        })
+      );
+
+      // Team Structure
+      phase1Promises.push(
+        this.analyzeTeamStructure(transcriptText).then(teamStructure => {
+          if (teamStructure) {
+            phase1Results.teamStructure = teamStructure;
+            phase1Results.confidence.teamStructure = 0.7;
+          }
+        })
+      );
+
+      // Work Hours
+      phase1Promises.push(
+        this.analyzeWorkHours(transcriptText).then(result => {
+          if (result.workHours) {
+            phase1Results.workHours = result.workHours;
+            phase1Results.confidence.workHours = result.confidence;
+          }
+          if (result.workTimezone) {
+            phase1Results.workTimezone = result.workTimezone;
+            phase1Results.confidence.workTimezone = result.confidence;
+          }
+        })
+      );
+    }
+
+    // Website Analysis (doesn't require transcript)
+    if (participantEmails.length > 0) {
+      phase1Promises.push(
+        this.analyzeWebsite(participantEmails).then(website => {
+          if (website) {
+            phase1Results.website = website;
+            phase1Results.confidence.website = 0.9;
+            sourcesUsed.push('website');
+          }
+        })
+      );
+
+      // Social Media Discovery
+      phase1Promises.push(
+        this.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
+          if (socialPages && socialPages.length > 0) {
+            phase1Results.socialPages = socialPages;
+            phase1Results.confidence.socialPages = 0.7;
+            sourcesUsed.push('social');
+          }
+        })
+      );
+    }
+
+    // Wait for all Phase 1 analyses to complete
+    await Promise.all(phase1Promises);
+    
+    // Also run basic operational insights that don't require context (challenges, goals)
+    // These are technically Phase 2 but are needed for Steps 1-3
+    if (transcriptAvailable) {
+      try {
+        const operationalInsights = await OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
+        if (operationalInsights) {
+          if (operationalInsights.currentChallenges) {
+            phase2Results.currentChallenges = operationalInsights.currentChallenges;
+            phase2Results.confidence.currentChallenges = operationalInsights.confidence || 0;
+          }
+          if (operationalInsights.goals12Months) {
+            phase2Results.goals12Months = operationalInsights.goals12Months;
+            phase2Results.confidence.goals12Months = operationalInsights.confidence || 0;
+          }
+        }
+      } catch (err) {
+        SharedAnalysisLogger.error('Basic operational insights analysis failed', err);
+      }
+    }
   }
 
   /**
