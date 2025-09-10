@@ -775,7 +775,16 @@ export class UnifiedAnalysisOrchestrator {
 
       // Work Hours
       phase1Promises.push(
-        this.analyzeWorkHours(transcriptText).then(result => {
+        (async () => {
+          try {
+            const service = new WorkHoursAnalysisService(meetingId, transcriptText);
+            const result = await service.analyzeWorkHours(transcriptText);
+            return result;
+          } catch (err) {
+            SharedAnalysisLogger.error('Work hours analysis failed', err);
+            return { workHours: null, workTimezone: null, confidence: 0 };
+          }
+        })().then(result => {
           if (result.workHours) {
             phase1Results.workHours = result.workHours;
             phase1Results.confidence.workHours = result.confidence;
@@ -791,7 +800,22 @@ export class UnifiedAnalysisOrchestrator {
     // Website Analysis (doesn't require transcript)
     if (participantEmails.length > 0) {
       phase1Promises.push(
-        this.analyzeWebsite(participantEmails).then(website => {
+        (async () => {
+          try {
+            if (participantEmails.length === 0) return null;
+            const emailDomains = participantEmails.map(email => email.split('@')[1]).filter(Boolean);
+            const websiteUrls = emailDomains.map(domain => `https://${domain}`);
+            
+            for (const url of websiteUrls) {
+              const result = await WebsiteAnalysisService.analyzeWebsite(url);
+              if (result) return result;
+            }
+            return null;
+          } catch (err) {
+            SharedAnalysisLogger.error('Website analysis failed', err);
+            return null;
+          }
+        })().then(website => {
           if (website) {
             phase1Results.website = website;
             phase1Results.confidence.website = 0.9;
@@ -802,7 +826,16 @@ export class UnifiedAnalysisOrchestrator {
 
       // Social Media Discovery
       phase1Promises.push(
-        this.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
+        (async () => {
+          try {
+            const transcript = transcriptText || '';
+            const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcript);
+            return result?.platforms || [];
+          } catch (err) {
+            SharedAnalysisLogger.error('Social media discovery failed', err);
+            return [];
+          }
+        })().then(socialPages => {
           if (socialPages && socialPages.length > 0) {
             phase1Results.socialPages = socialPages;
             phase1Results.confidence.socialPages = 0.7;
