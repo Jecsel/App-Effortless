@@ -404,9 +404,9 @@ Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use
 ]
 
 IMPORTANT: 
-- Generate EXACTLY 4 priorities
+- Generate EXACTLY 5 priorities
 - One MUST be "Systems/Processes" 
-- Choose the other 3 based on the business's specific needs from the context
+- Choose the other 4 based on the business's specific needs from the context
 - Each priority must have 3-4 specific responsibilities and 3-4 measurable success metrics
 - Focus on practical, implementable outcomes that directly address the identified challenges`;
   }
