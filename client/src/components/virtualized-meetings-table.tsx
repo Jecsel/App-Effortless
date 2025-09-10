@@ -609,19 +609,35 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
     
     try {
-      // Clear existing analysis data (404 is OK if no analysis exists)
+      // Clear old sales analysis data (for backward compatibility)
       try {
         await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
           method: 'DELETE'
         });
-        console.log('✅ Existing analysis cleared successfully');
+        console.log('✅ Old sales analysis cleared successfully');
       } catch (clearError: any) {
         // 404 means no analysis to clear, which is fine
         if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
-          console.log('ℹ️ No existing analysis to clear, proceeding with fresh analysis');
+          console.log('ℹ️ No old sales analysis to clear');
         } else {
           // Other errors should be thrown
           throw clearError;
+        }
+      }
+      
+      // Clear new shared workflow data - THIS IS THE FIX
+      try {
+        await apiRequest(`/api/shared-workflow/meetings/${selectedMeetingForInteractive.id}/clear`, {
+          method: 'DELETE'
+        });
+        console.log('✅ Shared workflow data cleared successfully');
+      } catch (workflowError: any) {
+        // 404 means no workflow data to clear, which is fine
+        if (workflowError?.message?.includes('404') || workflowError?.message?.includes('No workflow analysis found')) {
+          console.log('ℹ️ No shared workflow data to clear');
+        } else {
+          // Other errors should be thrown
+          throw workflowError;
         }
       }
       

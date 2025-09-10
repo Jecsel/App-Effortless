@@ -2947,4 +2947,57 @@ router.post('/:token/analyze-tasks', async (req, res) => {
 // The polling source was identified as coming from multiple browser sessions accessing shared workflow URLs
 // Endpoint removed permanently as it was not essential for core workflow functionality
 
+// Clear analysis data endpoint - removes all workflow submission data for a meeting
+router.delete('/meetings/:meetingId/clear', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    SharedAnalysisLogger.info('Clearing workflow analysis data', { meetingId });
+
+    // Find all submissions for this meeting
+    const submissions = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId));
+
+    if (submissions.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No workflow analysis found to clear'
+      });
+    }
+
+    // Clear all field versions for this meeting
+    await db
+      .delete(fieldVersions)
+      .where(eq(fieldVersions.meetingId, meetingId));
+
+    // Delete all workflow submissions for this meeting
+    await db
+      .delete(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId));
+
+    SharedAnalysisLogger.info('Successfully cleared workflow analysis data', {
+      meetingId,
+      submissionsDeleted: submissions.length
+    });
+
+    res.json({
+      success: true,
+      message: 'Workflow analysis data cleared successfully',
+      submissionsDeleted: submissions.length
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to clear workflow analysis data', error, { 
+      meetingId: req.params.meetingId 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to clear workflow analysis data',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;
