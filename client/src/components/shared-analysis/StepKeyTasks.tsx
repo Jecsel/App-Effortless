@@ -325,12 +325,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <h4 className="font-semibold text-gray-900 truncate">
+            <div className="flex items-center gap-2 mb-2">
+              <h4 className="font-semibold text-gray-900">
                 {task.title}
               </h4>
             </div>
-            <p className="text-sm text-gray-600 line-clamp-2">
+            <p className="text-sm text-gray-700 leading-relaxed">
               {task.description}
             </p>
             
