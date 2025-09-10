@@ -280,11 +280,12 @@ Return ONLY valid JSON in this structure:
     transcriptText: string
   ): Promise<Phase3Analysis> {
     const prompt = `You are an expert task analyst creating actionable tasks for a virtual assistant.
-Based on the confirmed objectives, generate 8-12 specific tasks with delegation readiness scores.
+Based on the confirmed objectives, generate 10-12 specific, actionable tasks with delegation readiness scores.
 
 BUSINESS CONTEXT:
 Industry: ${phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified'}
 Current Tools: ${phase1Data.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
+Client Types: ${phase1Data.businessIntelligence.primaryClientTypes?.join(', ') || 'Not specified'}
 
 KEY CHALLENGES:
 ${phase1Data.goalsAndChallenges.currentChallenges?.slice(0, 3).map(c => 
@@ -294,35 +295,71 @@ ${phase1Data.goalsAndChallenges.currentChallenges?.slice(0, 3).map(c =>
 CONFIRMED ROLE OBJECTIVES:
 ${phase2Data.coreRoleObjectives.map(obj => 
   `${obj.keyPriority}:
-  Responsibilities: ${obj.coreResponsibilities.slice(0, 2).join('; ')}
-  Success Metrics: ${obj.successMetrics.slice(0, 2).join('; ')}`
+  Responsibilities: ${obj.coreResponsibilities.slice(0, 3).join('; ')}
+  Success Metrics: ${obj.successMetrics.slice(0, 3).join('; ')}`
 ).join('\n\n')}
 
 TASK GENERATION RULES:
-1. Each task must support one or more objectives
-2. Rate impact (1-10): How much does this move the business forward?
-3. Rate effort (1-10): How difficult/time-consuming is this task?
-4. Estimate weekly hours required
-5. High impact + low effort = excellent delegation candidate (high delegation score)
-6. Consider the business's current tools and processes
+1. Create VERY SPECIFIC, actionable tasks that can be immediately delegated
+2. Each title should be a clear action phrase (e.g., "Daily Client Email Response Management", "Loop Project Schedule Updates", "Invoice Processing Through Loop")
+3. Descriptions should use format: "Implement: [specific action]. Part of [Objective name] objectives."
+4. Impact Rating (1-10): How much does this move the business forward? (8-9 for critical client-facing, 7-8 for important operations, 5-7 for support tasks)
+5. Effort Rating (1-10): How difficult is this? (2-4 for routine tasks, 5-7 for complex coordination, 8-10 for strategic work)
+6. Estimated Hours: WEEKLY hours required (typically 4-10 hours per task)
+7. Priority: "high" for client-facing and revenue-impacting, "medium" for operational efficiency, "low" for nice-to-have
+8. Include specific tools mentioned in transcript when relevant (Missive, Loop, Xero, etc.)
 
-Generate 8-12 specific, actionable tasks that:
-- Directly support the objectives
-- Can be delegated to a VA
-- Have clear outcomes
-- Are appropriately sized (not too broad or narrow)
+IMPORTANT: Generate tasks that match these exact patterns:
+- "Daily Client Email Response Management" (NOT "Manage emails")
+- "Loop Project Schedule Updates" (NOT "Update schedules")
+- "Invoice Processing Through Loop" (NOT "Process invoices")
+- "SOP Documentation Creation" (NOT "Create documentation")
+- "Loop-Xero Integration Management" (NOT "Manage integrations")
 
-Return ONLY valid JSON in this structure:
+Each task MUST be specific enough that a VA could start tomorrow without additional clarification.
+
+Return ONLY valid JSON with exactly this structure:
 {
   "keyTasks": [
     {
-      "title": "Manage customer inquiry inbox",
-      "description": "Monitor and respond to all customer emails within 4-hour SLA",
+      "title": "Daily Client Email Response Management",
+      "description": "Implement: respond to client inquiries via email/Missive within 2 hours daily. Part of Communication objectives.",
+      "impactRating": 8,
+      "effortRating": 3,
+      "estimatedHours": 8,
+      "priority": "high"
+    },
+    {
+      "title": "Loop Project Schedule Updates",
+      "description": "Implement: send project status updates through Loop weekly. Part of Communication objectives.",
+      "impactRating": 7,
+      "effortRating": 3,
+      "estimatedHours": 5,
+      "priority": "high"
+    },
+    {
+      "title": "Invoice Processing Through Loop",
+      "description": "Implement: process and track all invoices in Loop with weekly reconciliation. Part of Financial Management objectives.",
       "impactRating": 9,
       "effortRating": 4,
+      "estimatedHours": 6,
+      "priority": "high"
+    },
+    {
+      "title": "SOP Documentation Creation",
+      "description": "Implement: create and maintain standard operating procedures for all key processes. Part of Operational Excellence objectives.",
+      "impactRating": 7,
+      "effortRating": 6,
       "estimatedHours": 10,
-      "priority": "high",
-      "delegationScore": 5
+      "priority": "medium"
+    },
+    {
+      "title": "Loop-Xero Integration Management",
+      "description": "Implement: manage data sync between Loop and Xero accounting system. Part of Systems Integration objectives.",
+      "impactRating": 8,
+      "effortRating": 5,
+      "estimatedHours": 4,
+      "priority": "high"
     }
   ]
 }`;
