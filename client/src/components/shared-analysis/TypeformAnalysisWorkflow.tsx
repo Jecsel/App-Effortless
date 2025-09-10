@@ -2234,6 +2234,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                 
                                 <div className="flex items-center justify-between flex-wrap gap-3">
                                   <div className="flex items-center gap-4 flex-wrap">
+                                    {task.priority && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Priority:</span>
+                                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                          task.priority === 'high' 
+                                            ? 'bg-red-100 text-red-700 border border-red-200' 
+                                            : task.priority === 'medium'
+                                            ? 'bg-yellow-100 text-yellow-700 border border-yellow-200'
+                                            : 'bg-green-100 text-green-700 border border-green-200'
+                                        }`}>
+                                          {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                                        </span>
+                                      </div>
+                                    )}
+                                    
                                     {(task.impactRating || task.impact) && (
                                       <div className="flex items-center gap-2">
                                         <span className="font-medium text-gray-600 text-sm">Impact:</span>

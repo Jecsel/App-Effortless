@@ -366,9 +366,21 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           <div className="flex flex-col items-end gap-2">
             {/* Priority and Score Badges */}
             <div className="flex items-center gap-2">
-              <Badge className={`${getPriorityColor(task.impactRating)} border`}>
-                {getPriorityLabel(task.impactRating)}
-              </Badge>
+              {task.priority ? (
+                <Badge className={`border ${
+                  task.priority === 'high' 
+                    ? 'bg-red-100 text-red-700 border-red-200' 
+                    : task.priority === 'medium'
+                    ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                    : 'bg-green-100 text-green-700 border-green-200'
+                }`}>
+                  {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                </Badge>
+              ) : (
+                <Badge className={`${getPriorityColor(task.impactRating)} border`}>
+                  {getPriorityLabel(task.impactRating)}
+                </Badge>
+              )}
               
               <Badge className={`${getDelegationColor(delegationScore)} border font-semibold`}>
                 {delegationScore > 0 ? '+' : ''}{delegationScore}
