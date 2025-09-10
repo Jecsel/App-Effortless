@@ -3014,6 +3014,122 @@ router.post('/:token/generate-objectives', async (req, res) => {
   }
 });
 
+// Progressive Analysis: Generate Key Tasks from Core Role Objectives
+router.post('/:token/generate-key-tasks', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { coreObjectives } = req.body;
+    
+    SharedAnalysisLogger.info('Generating key tasks from core objectives', { 
+      token,
+      objectivesCount: coreObjectives?.length || 0
+    });
+
+    // Get the share link and submission
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow submission not found'
+      });
+    }
+
+    const data = submission[0];
+    const meetingId = shareLink[0].meetingId;
+
+    // Get the transcript for analysis
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+
+    if (transcript.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transcript not found'
+      });
+    }
+
+    // Use the objectives passed from frontend (which have been approved)
+    const confirmedObjectives = coreObjectives || data.coreObjectives || [];
+    
+    if (confirmedObjectives.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No objectives available to generate tasks from'
+      });
+    }
+
+    // Generate key tasks using progressive analysis service
+    const keyTasksResult = await progressiveAnalysisService.analyzeKeyTasks(
+      confirmedObjectives,
+      transcript[0].rawText || ''
+    );
+
+    // Transform tasks to the format expected by the database and frontend
+    const keyTasks = (keyTasksResult.keyTasks || []).map((task: any) => ({
+      title: task.taskName || task.title,
+      description: task.description || '',
+      priority: task.priority || 'medium',
+      estimatedHours: task.estimatedHours || null,
+      delegationScore: task.delegationScore || null,
+      impact: task.impact || 'medium',
+      effort: task.effort || 'medium',
+      dependencies: task.dependencies || [],
+      isCompleted: false
+    }));
+    
+    // Update the submission with generated key tasks
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        keyTasks: keyTasks,
+        updatedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+
+    SharedAnalysisLogger.info('Key tasks generated successfully', {
+      token,
+      tasksCount: keyTasks.length
+    });
+
+    res.json({
+      success: true,
+      message: 'Key Tasks generated successfully',
+      data: {
+        keyTasks: keyTasks
+      }
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to generate key tasks', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to generate key tasks',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Progressive Analysis: Generate Key Tasks (Step 5) based on confirmed objectives
 router.post('/:token/analyze-tasks', async (req, res) => {
   try {
