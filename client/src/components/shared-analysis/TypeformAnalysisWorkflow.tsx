@@ -1105,7 +1105,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           step1Data: responses.step1 || {},
           step2Data: responses.step2 || {}, 
           step3Data: responses.step3 || {},
-          step4Data: { coreObjectives: responses.coreObjectives || responses.objectives || [] }
+          step4Data: { 
+            coreObjectives: responses.coreObjectives || responses.objectives || [],
+            objectives: responses.objectives || responses.coreObjectives || []
+          }
         })
       });
 
@@ -1204,22 +1207,37 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     // Check if we just completed Core Role Objectives (question 31, 0-based index)
     // objectives is question index 31 (32nd question)
     if (currentQuestionIndex === 31 && currentQuestion.id === 'objectives') {
-      // Check if all objectives are approved before triggering Key Tasks generation
+      // When the user clicks "Approve" on the objectives step, mark all objectives as approved
+      // and trigger Key Tasks generation
       const objectives = responses.coreObjectives || responses.objectives || [];
-      const allApproved = objectives.length > 0 && objectives.every((obj: any) => obj.isApproved === true);
       
-      console.log('Objectives check:', {
+      console.log('Objectives step - Approve clicked:', {
         currentIndex: currentQuestionIndex,
         questionId: currentQuestion.id,
         objectivesCount: objectives.length,
-        allApproved
+        objectivesData: objectives
       });
       
-      if (allApproved) {
-        console.log('All objectives approved! Triggering Key Tasks generation...');
+      if (objectives.length > 0) {
+        // Mark all objectives as approved
+        const approvedObjectives = objectives.map((obj: any) => ({
+          ...obj,
+          isApproved: true
+        }));
+        
+        // Update the responses with approved objectives
+        setResponses(prev => ({
+          ...prev,
+          objectives: approvedObjectives,
+          coreObjectives: approvedObjectives
+        }));
+        
+        console.log('All objectives marked as approved! Triggering Key Tasks generation...');
+        // Trigger Key Tasks generation
         await triggerKeyTasksAnalysis();
+        return; // Don't advance to next question yet, let the analysis complete
       } else {
-        console.log('Not all objectives are approved, skipping Key Tasks generation');
+        console.log('No objectives to approve, skipping Key Tasks generation');
       }
     }
     

@@ -3052,8 +3052,8 @@ router.post('/:token/generate-tasks', async (req, res) => {
     const data = submission[0];
     const meetingId = shareLink[0].meetingId;
     
-    // Ensure we have confirmed objectives
-    const objectives = step4Data?.coreObjectives || data.coreObjectives || [];
+    // Ensure we have confirmed objectives - check both field names
+    const objectives = step4Data?.coreObjectives || step4Data?.objectives || data.coreObjectives || data.objectives || [];
     if (!objectives || objectives.length === 0) {
       return res.status(400).json({
         success: false,
