@@ -827,9 +827,44 @@ export function StepRoleObjectives({
     );
   }
 
-  // Handle progress updates based on isLoading prop
+  // Handle analysis status changes and show modal for automatic analysis
   useEffect(() => {
-    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+    if (analysisStatus === 'analyzing' && !isAnalysisModalOpen) {
+      // Automatic analysis started - show modal
+      console.log('🤖 Auto-analysis detected, showing progress modal');
+      setIsAnalysisModalOpen(true);
+      setAnalysisStage('initializing');
+      setAnalysisProgress(0);
+      setAnalysisError(null);
+      
+      // Log to Sentry
+      Sentry.captureMessage('[APP.EVA] Role Objectives - Modal triggered (automatic)', {
+        level: 'info',
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 'modal_triggered',
+          trigger_type: 'automatic'
+        }
+      });
+    } else if (analysisStatus === 'complete' && isAnalysisModalOpen) {
+      // Analysis completed
+      setAnalysisStage('complete');
+      setAnalysisProgress(100);
+      
+      // Close modal after a short delay
+      setTimeout(() => {
+        setIsAnalysisModalOpen(false);
+        setAnalysisProgress(0);
+        setAnalysisStage('initializing');
+        // Trigger a refresh of objectives
+        handleRetry();
+      }, 1500);
+    }
+  }, [analysisStatus, isAnalysisModalOpen, handleRetry]);
+
+  // Handle progress updates based on isLoading prop or analysisStatus
+  useEffect(() => {
+    if ((isLoading === false && analysisStatus !== 'analyzing') && isAnalysisModalOpen && analysisStage !== 'initializing') {
       // Analysis complete
       if (analysisProgress > 10) {
         setAnalysisStage('complete');
@@ -842,7 +877,7 @@ export function StepRoleObjectives({
           setAnalysisStage('initializing');
         }, 1500);
       }
-    } else if (isLoading === true && isAnalysisModalOpen) {
+    } else if ((isLoading === true || analysisStatus === 'analyzing') && isAnalysisModalOpen) {
       // Update progress based on stage
       const progressInterval = setInterval(() => {
         setAnalysisProgress(prev => {
@@ -864,7 +899,7 @@ export function StepRoleObjectives({
       
       return () => clearInterval(progressInterval);
     }
-  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress, analysisStatus]);
 
   return (
     <>
