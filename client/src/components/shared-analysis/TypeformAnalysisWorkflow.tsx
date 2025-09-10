@@ -2327,7 +2327,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         );
       }
-        
+      
       case 'tasks': {
         // Use generated keyTasks if available, otherwise use the value
         const tasks = responses.keyTasks || value || [];
