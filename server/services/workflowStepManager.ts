@@ -198,9 +198,19 @@ export class WorkflowStepManager {
           return !Array.isArray(value) || value.length === 0;
         }
         
-        // Special validation for Step 4 coreObjectives - must have at least one objective
+        // Special validation for Step 4 coreObjectives - must have approved objectives
         if (stepNumber === 4 && field === 'coreObjectives') {
-          return !Array.isArray(value) || value.length === 0;
+          if (!Array.isArray(value) || value.length === 0) {
+            return true;
+          }
+          // Check if all objectives are approved (for new format)
+          const firstObj = value[0];
+          if (typeof firstObj === 'object' && firstObj !== null && 'isApproved' in firstObj) {
+            // New format - check all are approved
+            return !value.every((obj: any) => obj.isApproved === true);
+          }
+          // Legacy format (string array) - can't check approval status, so consider incomplete
+          return typeof firstObj === 'string';
         }
         
         // Special validation for Step 5 keyTasks - must have at least one task
@@ -291,20 +301,37 @@ export class WorkflowStepManager {
         // DEBUG: Special validation for Step 4 using actual data
         if (step === 4) {
           const hasObjectives = submission.coreObjectives && Array.isArray(submission.coreObjectives) && submission.coreObjectives.length > 0;
+          
+          // Check if all objectives are approved
+          let allObjectivesApproved = false;
+          if (hasObjectives && submission.coreObjectives) {
+            // Handle both new object format and legacy string array format
+            const firstObjective = submission.coreObjectives[0];
+            if (typeof firstObjective === 'object' && firstObjective !== null) {
+              // New format with approval status
+              allObjectivesApproved = submission.coreObjectives.every((obj: any) => obj.isApproved === true);
+            } else {
+              // Legacy string array format - can't determine approval status
+              allObjectivesApproved = false;
+            }
+          }
+          
           SharedAnalysisLogger.debug('Step 4 validation - checking objectives', {
             token: shareToken,
             hasObjectives,
+            allObjectivesApproved,
             objectivesArray: Array.isArray(submission.coreObjectives),
             objectivesLength: Array.isArray(submission.coreObjectives) ? submission.coreObjectives.length : 'not_array',
             stepCompletionFlag: isStepComplete,
-            shouldAllowBasedOnData: hasObjectives
+            shouldAllowBasedOnData: hasObjectives && allObjectivesApproved
           });
           
-          // If we have objectives but step completion isn't marked, mark it now
-          if (hasObjectives && !isStepComplete) {
-            SharedAnalysisLogger.debug('Step 4 has objectives but not marked complete - marking now', {
+          // Only mark complete if all objectives are approved
+          if (hasObjectives && allObjectivesApproved && !isStepComplete) {
+            SharedAnalysisLogger.debug('Step 4 has all objectives approved - marking complete', {
               token: shareToken,
-              objectivesCount: submission.coreObjectives?.length || 0
+              objectivesCount: submission.coreObjectives?.length || 0,
+              allApproved: true
             });
             
             await this.markStepComplete(shareToken, 4);
