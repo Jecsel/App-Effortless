@@ -759,12 +759,18 @@ export class UnifiedAnalysisOrchestrator {
 
       // Team Structure
       phase1Promises.push(
-        this.analyzeTeamStructure(transcriptText).then(teamStructure => {
-          if (teamStructure) {
-            phase1Results.teamStructure = teamStructure;
-            phase1Results.confidence.teamStructure = 0.7;
+        (async () => {
+          try {
+            const service = new TeamStructureAnalysisService(meetingId, transcriptText);
+            const result = await service.analyzeTeamStructureAndImpact();
+            if (result) {
+              phase1Results.teamStructure = result.teamStructure;
+              phase1Results.confidence.teamStructure = 0.7;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Team structure analysis failed', err);
           }
-        })
+        })()
       );
 
       // Work Hours

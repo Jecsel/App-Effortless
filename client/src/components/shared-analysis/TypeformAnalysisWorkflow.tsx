@@ -2325,7 +2325,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               Add Objective
             </Button>
           </div>
-          </div>
         );
       }
         
