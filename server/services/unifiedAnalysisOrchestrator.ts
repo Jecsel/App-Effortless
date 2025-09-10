@@ -918,4 +918,70 @@ export class UnifiedAnalysisOrchestrator {
       return { confidence: 0 };
     }
   }
+
+  /**
+   * Analyze team structure from transcript
+   */
+  private static async analyzeTeamStructure(transcript: string): Promise<any> {
+    try {
+      const teamStructureService = new TeamStructureAnalysisService(0, transcript);
+      const result = await teamStructureService.analyzeTeamStructureAndImpact();
+      return result?.teamStructure || null;
+    } catch (err) {
+      SharedAnalysisLogger.error('Team structure analysis failed', err);
+      return null;
+    }
+  }
+
+  /**
+   * Analyze work hours from transcript
+   */
+  private static async analyzeWorkHours(transcript: string): Promise<{
+    workHours?: string;
+    workTimezone?: string;
+    confidence: number;
+  }> {
+    try {
+      // Simple work hours detection from transcript
+      const hourPatterns = [
+        /(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))\s*(?:to|-)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi,
+        /start(?:ing)?\s+(?:at|around)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi,
+        /work(?:ing)?\s+(?:from|until)\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm|AM|PM))/gi
+      ];
+
+      for (const pattern of hourPatterns) {
+        const match = transcript.match(pattern);
+        if (match) {
+          return {
+            workHours: match[0],
+            confidence: 0.6
+          };
+        }
+      }
+
+      // Check for timezone mentions
+      const timezonePatterns = [
+        /(?:EST|PST|CST|MST|EDT|PDT|CDT|MDT|GMT|UTC|AEST|AEDT)/gi,
+        /(?:eastern|pacific|central|mountain)\s+(?:standard|daylight)?\s*time/gi
+      ];
+
+      let workTimezone: string | undefined;
+      for (const pattern of timezonePatterns) {
+        const match = transcript.match(pattern);
+        if (match) {
+          workTimezone = match[0];
+          break;
+        }
+      }
+
+      return {
+        workHours: '9:00 AM - 5:00 PM',
+        workTimezone: workTimezone || 'UTC',
+        confidence: 0.3
+      };
+    } catch (err) {
+      SharedAnalysisLogger.error('Work hours analysis failed', err);
+      return { confidence: 0 };
+    }
+  }
 }
