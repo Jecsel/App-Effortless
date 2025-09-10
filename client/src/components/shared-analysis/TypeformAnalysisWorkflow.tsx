@@ -78,6 +78,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     completeWorkflow
   } = workflow;
   
+  console.log('TypeformAnalysisWorkflow initialized with shareToken:', shareToken);
+  console.log('Workflow isInitialized:', isInitialized);
+  
   // Initialize localStorage backup
   const { 
     saveToLocalStorage, 
@@ -603,30 +606,38 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
           method: 'GET'
         });
+        console.log('Step 1 API response:', step1Response);
         const step1Data = step1Response?.stepData;
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
-          // Basic contact info - from GHL
-          loadedResponses.fullName = step1Data.fullName || '';
-          loadedResponses.email = step1Data.email || '';
-          loadedResponses.mobile = step1Data.mobile || step1Data.phone || '';
-          loadedResponses.birthday = step1Data.birthday || '';
+          console.log('Full name from API:', step1Data.fullName);
+          // Basic contact info - from GHL - Only set if data exists
+          if (step1Data.fullName) {
+            loadedResponses.fullName = step1Data.fullName;
+            console.log('Setting fullName in loadedResponses:', step1Data.fullName);
+          }
+          if (step1Data.email) loadedResponses.email = step1Data.email;
+          if (step1Data.mobile || step1Data.phone) loadedResponses.mobile = step1Data.mobile || step1Data.phone;
+          if (step1Data.birthday) loadedResponses.birthday = step1Data.birthday;
           
-          // Personal insights - from AI analysis
-          loadedResponses.passions = step1Data.passions || '';
-          loadedResponses.personality = step1Data.personality || '';
+          // Personal insights - from AI analysis - Only set if data exists
+          if (step1Data.passions) loadedResponses.passions = step1Data.passions;
+          if (step1Data.personality) loadedResponses.personality = step1Data.personality;
           
-          // Map tech comfort level enum to form option values
-          const techComfortMapping: Record<string, string> = {
-            'beginner': 'Beginner - Need help with basics',
-            'intermediate': 'Intermediate - Can handle most tasks', 
-            'advanced': 'Advanced - Very comfortable',
-            'expert': 'Expert - Can troubleshoot anything'
-          };
-          loadedResponses.techComfort = techComfortMapping[step1Data.techComfortLevel] || '';
+          // Map tech comfort level enum to form option values - Only set if data exists
+          if (step1Data.techComfortLevel) {
+            const techComfortMapping: Record<string, string> = {
+              'beginner': 'Beginner - Need help with basics',
+              'intermediate': 'Intermediate - Can handle most tasks', 
+              'advanced': 'Advanced - Very comfortable',
+              'expert': 'Expert - Can troubleshoot anything'
+            };
+            const mappedValue = techComfortMapping[step1Data.techComfortLevel];
+            if (mappedValue) loadedResponses.techComfort = mappedValue;
+          }
           
-          loadedResponses.currentReading = step1Data.currentReading || '';
-          loadedResponses.freeTime = step1Data.freeTime || '';
+          if (step1Data.currentReading) loadedResponses.currentReading = step1Data.currentReading;
+          if (step1Data.freeTimeActivities) loadedResponses.freeTime = step1Data.freeTimeActivities;
           
           // Load AI metadata from response
           if (step1Response?.aiMetadata) {
@@ -814,6 +825,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         } else {
           // Server data is more complete or backup doesn't exist
+          console.log('Setting responses with loaded data:', loadedResponses);
+          console.log('FullName in loadedResponses before setting:', loadedResponses.fullName);
           setResponses(loadedResponses);
           
           // Check for saved position even with server data
