@@ -1114,18 +1114,18 @@ export function StepRoleObjectives({
                         Objective Text
                       </label>
                       <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                        <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective?.text}</p>
+                        <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective.text}</p>
                       </div>
                     </div>
 
                   {/* Changes indicator */}
-                  {selectedObjective?.hasChanges && (
+                  {selectedObjective.hasChanges && (
                     <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
                       <div className="flex items-center gap-2 text-sm text-orange-800">
                         <span className="font-medium">Modified from original:</span>
                       </div>
                       <p className="text-sm text-orange-700 mt-1 italic">
-                        "{selectedObjective?.originalText}"
+                        "{selectedObjective.originalText}"
                       </p>
                     </div>
                   )}
@@ -1148,9 +1148,9 @@ export function StepRoleObjectives({
                       </label>
                       {(() => {
                         console.log('🔄 Core Responsibilities render check:', {
-                          isEditing: selectedObjective?.isEditing,
+                          isEditing: selectedObjective.isEditing,
                           editingResponsibilities: editingResponsibilities.length,
-                          objectiveId: selectedObjective?.id
+                          objectiveId: selectedObjective.id
                         });
                         return selectedObjective?.isEditing;
                       })() ? (

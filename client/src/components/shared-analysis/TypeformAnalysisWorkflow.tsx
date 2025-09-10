@@ -18,7 +18,7 @@ import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw } from 'lucide-react';
+import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
@@ -75,16 +75,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
-  
-  // State for version control in objectives
-  const [objectiveVersions, setObjectiveVersions] = useState<Record<number, {
-    versionA: { text: string; coreResponsibilities?: string[]; successMetrics?: string[] };
-    versionB?: { text: string; coreResponsibilities?: string[]; successMetrics?: string[] };
-    selectedVersion: 'A' | 'B';
-  }>>({});
-  const [isReanalyzing, setIsReanalyzing] = useState(false);
-  const [showVersionComparison, setShowVersionComparison] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState<any>(null);
   
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
@@ -551,125 +541,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   }, [questions, currentQuestionIndex]);
   
   const currentQuestion = questions[currentQuestionIndex];
-  
-  // Function to handle re-analyzing objectives
-  const handleReanalyzeObjectives = async () => {
-    setIsReanalyzing(true);
-    try {
-      const response = await apiRequest(`/api/shared-workflow/${shareToken}/analyze-objectives`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          challenges: responses['currentChallenges'] || [],
-          goals: responses['goals12Months'] || [],
-          industryType: responses['industryType'] || [],
-          businessDescription: responses['businessDescription'] || '',
-          regenerate: true // Flag to force regeneration
-        })
-      });
-      
-      if (response.success && response.objectives) {
-        // Create version B for each objective
-        const currentObjectives = responses['objectives'] || [];
-        const newVersions: Record<number, any> = {};
-        
-        currentObjectives.forEach((obj: any, index: number) => {
-          const currentObj = typeof obj === 'string' ? { text: obj } : obj;
-          const newObj = response.objectives[index] || {};
-          
-          newVersions[index] = {
-            versionA: {
-              text: currentObj.text || currentObj.objective || '',
-              coreResponsibilities: currentObj.fullObjective?.coreResponsibilities || currentObj.coreResponsibilities || [],
-              successMetrics: currentObj.fullObjective?.successMetrics || currentObj.successMetrics || []
-            },
-            versionB: {
-              text: newObj.text || newObj.objective || '',
-              coreResponsibilities: newObj.coreResponsibilities || [],
-              successMetrics: newObj.successMetrics || []
-            },
-            selectedVersion: 'A' // Default to current version
-          };
-        });
-        
-        setObjectiveVersions(newVersions);
-        setShowVersionComparison(true);
-        setAnalysisResult(response);
-        
-        toast({
-          title: "Re-analysis Complete",
-          description: "New objective versions generated. You can now compare and select.",
-        });
-      }
-    } catch (error) {
-      console.error('Failed to re-analyze objectives:', error);
-      toast({
-        title: "Re-analysis Failed",
-        description: "Could not generate new objective versions. Please try again.",
-        variant: "destructive"
-      });
-    } finally {
-      setIsReanalyzing(false);
-    }
-  };
-  
-  // Function to select objective version
-  const selectObjectiveVersion = (index: number, version: 'A' | 'B') => {
-    setObjectiveVersions(prev => ({
-      ...prev,
-      [index]: {
-        ...prev[index],
-        selectedVersion: version
-      }
-    }));
-    
-    // Update responses with selected version
-    const selectedObj = objectiveVersions[index]?.[`version${version}`];
-    if (selectedObj) {
-      const currentObjectives = responses['objectives'] || [];
-      const updatedObjectives = [...currentObjectives];
-      updatedObjectives[index] = {
-        text: selectedObj.text,
-        fullObjective: {
-          coreResponsibilities: selectedObj.coreResponsibilities || [],
-          successMetrics: selectedObj.successMetrics || []
-        }
-      };
-      handleResponseChange(updatedObjectives);
-    }
-  };
-  
-  // Function to apply all versions
-  const applyAllVersions = (version: 'A' | 'B') => {
-    const currentObjectives = responses['objectives'] || [];
-    const updatedObjectives = currentObjectives.map((obj: any, index: number) => {
-      const selectedObj = objectiveVersions[index]?.[`version${version}`];
-      if (selectedObj) {
-        return {
-          text: selectedObj.text,
-          fullObjective: {
-            coreResponsibilities: selectedObj.coreResponsibilities || [],
-            successMetrics: selectedObj.successMetrics || []
-          }
-        };
-      }
-      return obj;
-    });
-    
-    // Update all versions to selected
-    const newVersions = { ...objectiveVersions };
-    Object.keys(newVersions).forEach(key => {
-      newVersions[Number(key)].selectedVersion = version;
-    });
-    setObjectiveVersions(newVersions);
-    
-    handleResponseChange(updatedObjectives);
-    
-    toast({
-      title: version === 'A' ? "Using Current Versions" : "Using New Versions",
-      description: `All objectives updated to ${version === 'A' ? 'current' : 'new'} versions.`,
-    });
-  };
   
   // Initialize workflow on mount
   useEffect(() => {
@@ -1691,7 +1562,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         );
         
-      case 'multi-input': {
+      case 'multi-input':
         const items = value || [];
         
         // Special case for primary client types - use the SmartClientTypeSelector
@@ -1881,195 +1752,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </Button>
           </div>
         );
-      }
         
-      case 'objectives': {
+      case 'objectives':
         // Use generated coreObjectives if available, otherwise use the value
         const objectives = responses.coreObjectives || value || [];
         return (
           <div className="space-y-4">
-            {/* Re-analyze button */}
-            {objectives.length > 0 && (
-              <div className="flex justify-end mb-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleReanalyzeObjectives}
-                  disabled={isReanalyzing}
-                  className="flex items-center gap-2"
-                  data-testid="reanalyze-objectives-button"
-                >
-                  {isReanalyzing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Re-analyzing...
-                    </>
-                  ) : (
-                    <>
-                      <RefreshCw className="w-4 h-4" />
-                      Re-analyze Objectives
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
-            
-            {/* Version comparison controls if versions exist */}
-            {showVersionComparison && Object.keys(objectiveVersions).length > 0 && (
-              <Card className="p-4 mb-4 bg-gradient-to-r from-blue-50 to-green-50 border-2 border-blue-200">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-lg">Version Comparison Mode</h3>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => applyAllVersions('A')}
-                      className="bg-blue-50 hover:bg-blue-100 border-blue-300"
-                      data-testid="keep-all-current"
-                    >
-                      Keep All Current
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => applyAllVersions('B')}
-                      className="bg-green-50 hover:bg-green-100 border-green-300"
-                      data-testid="use-all-new"
-                    >
-                      Use All New
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setShowVersionComparison(false)}
-                      data-testid="close-comparison"
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-                <p className="text-sm text-gray-600">
-                  Compare and select between current (blue) and new AI-generated (green) versions of objectives.
-                </p>
-              </Card>
-            )}
             {objectives.map((obj: any, index: number) => {
               // Handle both text field (from backend) and objective field (legacy)
               const objective = typeof obj === 'string' ? { text: obj } : obj;
               const priorityStruct = objective.fullObjective || objective.priorityStructure;
               
-              // Check if we have versions for this objective
-              const hasVersions = objectiveVersions[index] && showVersionComparison;
-              const versionData = objectiveVersions[index];
-              const isVersionB = versionData?.selectedVersion === 'B';
-              
               return (
-                <div key={index} className="space-y-2">
-                  {/* Version selector if versions exist */}
-                  {hasVersions && (
-                    <div className="border rounded-lg p-4 bg-gray-50">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-semibold text-sm text-gray-700">Objective {index + 1}</span>
-                        <div className="flex gap-2">
-                          <Button
-                            type="button"
-                            variant={versionData?.selectedVersion === 'A' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => selectObjectiveVersion(index, 'A')}
-                            className={versionData?.selectedVersion === 'A' ? 'bg-blue-500 hover:bg-blue-600' : ''}
-                            data-testid={`version-a-${index}`}
-                          >
-                            Current Version
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={versionData?.selectedVersion === 'B' ? 'default' : 'outline'}
-                            size="sm"
-                            onClick={() => selectObjectiveVersion(index, 'B')}
-                            className={versionData?.selectedVersion === 'B' ? 'bg-green-500 hover:bg-green-600' : ''}
-                            data-testid={`version-b-${index}`}
-                          >
-                            New Version
-                          </Button>
-                        </div>
-                      </div>
-                      
-                      {/* Show both versions for comparison */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Version A */}
-                        <div className={`p-3 rounded-lg border-2 transition-all ${
-                          versionData?.selectedVersion === 'A' 
-                            ? 'border-blue-400 bg-blue-50' 
-                            : 'border-gray-200 bg-white opacity-60'
-                        }`}>
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                            <span className="text-xs font-semibold text-blue-700">Current Version</span>
-                          </div>
-                          <p className="text-sm text-gray-800 mb-2">
-                            {versionData?.versionA?.text || objective.text || ''}
-                          </p>
-                          {versionData?.versionA?.coreResponsibilities?.length > 0 && (
-                            <div className="text-xs text-gray-600">
-                              <span className="font-semibold">Responsibilities:</span>
-                              <ul className="list-disc pl-4 mt-1">
-                                {versionData.versionA.coreResponsibilities.slice(0, 2).map((r: string, i: number) => (
-                                  <li key={i}>{r}</li>
-                                ))}
-                                {versionData.versionA.coreResponsibilities.length > 2 && (
-                                  <li className="text-gray-400">+{versionData.versionA.coreResponsibilities.length - 2} more</li>
-                                )}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Version B */}
-                        <div className={`p-3 rounded-lg border-2 transition-all ${
-                          versionData?.selectedVersion === 'B' 
-                            ? 'border-green-400 bg-green-50' 
-                            : 'border-gray-200 bg-white opacity-60'
-                        }`}>
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                            <span className="text-xs font-semibold text-green-700">New Version</span>
-                          </div>
-                          <p className="text-sm text-gray-800 mb-2">
-                            {versionData?.versionB?.text || ''}
-                          </p>
-                          {versionData?.versionB?.coreResponsibilities?.length > 0 && (
-                            <div className="text-xs text-gray-600">
-                              <span className="font-semibold">Responsibilities:</span>
-                              <ul className="list-disc pl-4 mt-1">
-                                {versionData.versionB.coreResponsibilities.slice(0, 2).map((r: string, i: number) => (
-                                  <li key={i}>{r}</li>
-                                ))}
-                                {versionData.versionB.coreResponsibilities.length > 2 && (
-                                  <li className="text-gray-400">+{versionData.versionB.coreResponsibilities.length - 2} more</li>
-                                )}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      </div>
+                <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
+                  <div className="space-y-2">
+                    <div className="text-lg p-3 font-medium bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                      <p className="text-gray-900 leading-relaxed" data-testid={`objective-${index}`}>
+                        {objective.text || objective.objective || ''}
+                      </p>
                     </div>
-                  )}
-                  
-                  {/* Regular objective display when no versions */}
-                  <div className={`border-l-4 ${isVersionB ? 'border-green-500' : 'border-blue-500'} pl-4 py-2`}>
-                    <div className="space-y-2">
-                      <div className={`text-lg p-3 font-medium bg-gradient-to-r ${
-                        isVersionB 
-                          ? 'from-green-50 to-emerald-50 border-green-200' 
-                          : 'from-purple-50 to-indigo-50 border-purple-200'
-                      } rounded-lg border`}>
-                        <p className="text-gray-900 leading-relaxed" data-testid={`objective-${index}`}>
-                          {objective.text || objective.objective || ''}
-                        </p>
-                      </div>
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
@@ -2327,9 +2028,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </Button>
           </div>
         );
-      }
-      
-      case 'tasks': {
+        
+      case 'tasks':
         // Use generated keyTasks if available, otherwise use the value
         const tasks = responses.keyTasks || value || [];
         // Limit to first 16 tasks for display
@@ -2575,7 +2275,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </Button>
           </div>
         );
-      }
         
       default:
         return null;
