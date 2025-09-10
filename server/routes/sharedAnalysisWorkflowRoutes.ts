@@ -1,7 +1,7 @@
 // API routes for the new 5-step shared analysis workflow
 import { Router } from 'express';
 import { z } from 'zod';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, or, inArray } from 'drizzle-orm';
 import { db } from '../db';
 import { 
   sharedAnalysisWorkflowSubmissions, 
@@ -2953,38 +2953,96 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
     const meetingId = parseInt(req.params.meetingId);
     SharedAnalysisLogger.info('Clearing workflow analysis data', { meetingId });
 
-    // Find all submissions for this meeting
+    // Find all submissions for this meeting to get share tokens
     const submissions = await db
       .select()
       .from(sharedAnalysisWorkflowSubmissions)
       .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId));
 
     if (submissions.length === 0) {
+      // Even if no submissions, we should still clear share links
+      // Check for share links that might exist
+      const shareLinks = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId));
+      
+      if (shareLinks.length > 0) {
+        // Clear share links even if no submissions
+        await db
+          .delete(analysisShareLinks)
+          .where(eq(analysisShareLinks.meetingId, meetingId));
+        
+        SharedAnalysisLogger.info('Cleared orphaned share links', {
+          meetingId,
+          shareLinksDeleted: shareLinks.length
+        });
+      }
+      
       return res.status(404).json({
         success: false,
         message: 'No workflow analysis found to clear'
       });
     }
 
-    // Clear all field versions for this meeting
-    await db
-      .delete(fieldVersions)
-      .where(eq(fieldVersions.meetingId, meetingId));
+    // Collect all share tokens from submissions
+    const shareTokens = submissions
+      .map(s => s.shareToken)
+      .filter(token => token !== null) as string[];
 
-    // Delete all workflow submissions for this meeting
-    await db
-      .delete(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId));
+    // Clear all related data in parallel
+    const deletePromises = [];
 
-    SharedAnalysisLogger.info('Successfully cleared workflow analysis data', {
+    // 1. Clear field versions for this meeting
+    deletePromises.push(
+      db.delete(fieldVersions)
+        .where(eq(fieldVersions.meetingId, meetingId))
+    );
+
+    // 2. Clear analysis versions for this meeting and share tokens
+    if (shareTokens.length > 0) {
+      deletePromises.push(
+        db.delete(analysisVersions)
+          .where(
+            or(
+              eq(analysisVersions.meetingId, meetingId),
+              inArray(analysisVersions.shareToken, shareTokens)
+            )
+          )
+      );
+    } else {
+      deletePromises.push(
+        db.delete(analysisVersions)
+          .where(eq(analysisVersions.meetingId, meetingId))
+      );
+    }
+
+    // 3. Clear share links for this meeting
+    deletePromises.push(
+      db.delete(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId))
+    );
+
+    // 4. Clear workflow submissions for this meeting
+    deletePromises.push(
+      db.delete(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+    );
+
+    // Execute all deletions in parallel
+    await Promise.all(deletePromises);
+
+    SharedAnalysisLogger.info('Successfully cleared all workflow analysis data', {
       meetingId,
-      submissionsDeleted: submissions.length
+      submissionsDeleted: submissions.length,
+      shareTokensCleared: shareTokens.length
     });
 
     res.json({
       success: true,
-      message: 'Workflow analysis data cleared successfully',
-      submissionsDeleted: submissions.length
+      message: 'All workflow analysis data cleared successfully',
+      submissionsDeleted: submissions.length,
+      shareTokensCleared: shareTokens.length
     });
 
   } catch (error) {
