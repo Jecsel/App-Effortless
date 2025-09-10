@@ -1038,9 +1038,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Core Role Objectives...'
         });
         
-        // Auto-advance to the Core Role Objectives question (index 32)
+        // Auto-advance to the Core Role Objectives question (index 31)
         setTimeout(() => {
-          setCurrentQuestionIndex(32);
+          setCurrentQuestionIndex(31);
           setIsAnalyzing(false);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
@@ -1090,10 +1090,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     
     // Check if we just completed Step 3 (question 30, 0-based index)
     // goals12Months is question index 30 (31st question)
+    console.log('Current question index:', currentQuestionIndex, 'Current question ID:', currentQuestion.id);
     if (currentQuestionIndex === 30 && currentQuestion.id === 'goals12Months') {
       // Trigger progressive analysis to generate Core Objectives from Steps 1-3
       console.log('Step 3 complete! Triggering progressive analysis for Core Objectives...');
       await triggerProgressiveAnalysis();
+    } else if (currentQuestion.id === 'goals12Months') {
+      console.log('goals12Months question detected but index is:', currentQuestionIndex, 'not 30');
     }
     
     // Move to next question or complete
