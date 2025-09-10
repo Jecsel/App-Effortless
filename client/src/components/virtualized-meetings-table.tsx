@@ -12,6 +12,7 @@ import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
+import { ProgressiveAnalysisModal } from "./progressive-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import { AnalysisVersionModal } from "./shared-analysis/AnalysisVersionModal";
 import type { Meeting, AnalysisVersion } from "@shared/schema";
@@ -277,6 +278,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [selectedMeetingForInteractive, setSelectedMeetingForInteractive] = useState<Meeting | null>(null);
   const [hasExistingAnalysis, setHasExistingAnalysis] = useState(false);
   const [checkingAnalysis, setCheckingAnalysis] = useState(false);
+  const [showProgressiveModal, setShowProgressiveModal] = useState(false);
+  const [selectedMeetingForProgressive, setSelectedMeetingForProgressive] = useState<Meeting | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -556,47 +559,21 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const handleAnalyzeAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
+    // Close the interactive modal and open progressive analysis modal
     setShowInteractiveModal(false);
-    toast({
-      title: "Creating Interactive Analysis",
-      description: "Preparing your typeform-style analysis...",
-    });
-    
-    try {
-      await createInteractiveAnalysis(selectedMeetingForInteractive);
-    } catch (error) {
-      console.error('Failed to create analysis:', error);
-      toast({
-        title: "Failed to Create Analysis",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    } finally {
-      setSelectedMeetingForInteractive(null);
-    }
+    setSelectedMeetingForProgressive(selectedMeetingForInteractive);
+    setShowProgressiveModal(true);
+    setSelectedMeetingForInteractive(null);
   };
 
   const handleReAnalyzeAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
+    // Close the interactive modal and open progressive analysis modal
     setShowInteractiveModal(false);
-    toast({
-      title: "Re-analyzing Meeting",
-      description: "Updating your analysis with fresh AI insights...",
-    });
-    
-    try {
-      await createInteractiveAnalysis(selectedMeetingForInteractive);
-    } catch (error) {
-      console.error('Failed to re-analyze:', error);
-      toast({
-        title: "Failed to Re-analyze",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    } finally {
-      setSelectedMeetingForInteractive(null);
-    }
+    setSelectedMeetingForProgressive(selectedMeetingForInteractive);
+    setShowProgressiveModal(true);
+    setSelectedMeetingForInteractive(null);
   };
 
   const handleClearAction = async () => {
@@ -1420,6 +1397,29 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Progressive Analysis Modal */}
+      {selectedMeetingForProgressive && (
+        <ProgressiveAnalysisModal
+          isOpen={showProgressiveModal}
+          meetingTitle={selectedMeetingForProgressive.title}
+          meetingId={selectedMeetingForProgressive.id}
+          onClose={() => {
+            setShowProgressiveModal(false);
+            setSelectedMeetingForProgressive(null);
+          }}
+          onComplete={async () => {
+            // After progressive analysis completes, open the interactive share link
+            try {
+              await createInteractiveAnalysis(selectedMeetingForProgressive);
+            } catch (error) {
+              console.error('Failed to create interactive link:', error);
+            }
+            setShowProgressiveModal(false);
+            setSelectedMeetingForProgressive(null);
+          }}
+        />
+      )}
     </Card>
   );
 }
