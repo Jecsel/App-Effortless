@@ -968,12 +968,33 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Trigger progressive analysis after Step 3
   const triggerProgressiveAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
+    
+    // Show initial progress
     setAnalysisProgress({
-      stage: 'analyzing',
-      currentStep: 4,
+      stage: 'initializing',
+      currentStep: 1,
       totalSteps: 4,
-      message: 'Generating Core Role Objectives from your responses...'
+      message: 'Preparing to analyze your responses...'
     });
+    
+    // Update progress after a short delay
+    setTimeout(() => {
+      setAnalysisProgress({
+        stage: 'analyzing',
+        currentStep: 2,
+        totalSteps: 4,
+        message: 'Analyzing your personal profile and business information...'
+      });
+    }, 800);
+    
+    setTimeout(() => {
+      setAnalysisProgress({
+        stage: 'analyzing',
+        currentStep: 3,
+        totalSteps: 4,
+        message: 'Generating Core Role Objectives based on your goals and challenges...'
+      });
+    }, 1600);
 
     try {
       // Save current section data first
@@ -1000,7 +1021,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         // Update responses with generated objectives
         setResponses(prev => ({
           ...prev,
-          coreObjectives: result.data.coreObjectives || []
+          coreObjectives: result.data.coreObjectives || [],
+          // Also set it as the value for the objectives question
+          objectives: result.data.coreObjectives || []
         }));
         
         toast({
@@ -1012,8 +1035,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           stage: 'complete',
           currentStep: 4,
           totalSteps: 4,
-          message: 'Analysis complete!'
+          message: 'Analysis complete! Advancing to Core Role Objectives...'
         });
+        
+        // Auto-advance to the Core Role Objectives question (index 32)
+        setTimeout(() => {
+          setCurrentQuestionIndex(32);
+          setIsAnalyzing(false);
+        }, 2500); // Show success state for 2.5 seconds before advancing
       }
     } catch (error) {
       console.error('Failed to generate objectives:', error);
@@ -1022,10 +1051,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         description: 'Failed to generate Core Role Objectives. Please try again.',
         variant: 'destructive'
       });
-    } finally {
-      setTimeout(() => {
-        setIsAnalyzing(false);
-      }, 1500); // Show success state briefly
+      setIsAnalyzing(false);
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
   
@@ -1583,7 +1609,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'objectives':
-        const objectives = value || [];
+        // Use generated coreObjectives if available, otherwise use the value
+        const objectives = responses.coreObjectives || value || [];
         return (
           <div className="space-y-4">
             {objectives.map((obj: any, index: number) => {
