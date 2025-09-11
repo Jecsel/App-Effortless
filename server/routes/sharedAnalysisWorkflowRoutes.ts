@@ -23,6 +23,7 @@ import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
 import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
 import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
+import { StepVersionService } from '../services/stepVersionService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -426,6 +427,15 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
 
     // Autosave the data
     await WorkflowStepManager.autosaveStepData(token, step, stepData);
+
+    // ATOMIC VERSION TRACKING: Update step timestamp after successful save
+    try {
+      await StepVersionService.updateStepTimestamp(token, step);
+      SharedAnalysisLogger.debug('Step version updated', { token, step });
+    } catch (versionError) {
+      // Log warning but don't fail the save operation
+      SharedAnalysisLogger.error('Failed to update step version timestamp', versionError, { token, step });
+    }
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
 
@@ -2452,10 +2462,39 @@ router.patch('/meeting/:meetingId/step/:stepNumber', async (req, res) => {
       });
     }
 
+    // Find the actual share token for version tracking
+    let shareToken = null;
+    try {
+      const shareLink = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, meetingId))
+        .limit(1);
+      
+      if (shareLink.length > 0) {
+        shareToken = shareLink[0].shareToken;
+      }
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to find share token for meeting', error, { meetingId });
+    }
+
     const tempToken = `meeting_${meetingId}_temp`;
 
     // Autosave the data
     await WorkflowStepManager.autosaveStepData(tempToken, step, stepData);
+
+    // ATOMIC VERSION TRACKING: Update step timestamp after successful save
+    if (shareToken) {
+      try {
+        await StepVersionService.updateStepTimestamp(shareToken, step);
+        SharedAnalysisLogger.debug('Step version updated for meeting', { meetingId, shareToken, step });
+      } catch (versionError) {
+        // Log warning but don't fail the save operation
+        SharedAnalysisLogger.error('Failed to update step version timestamp for meeting', versionError, { meetingId, shareToken, step });
+      }
+    } else {
+      SharedAnalysisLogger.warn('No share token found for meeting, skipping version tracking', { meetingId, step });
+    }
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { meetingId, tempToken });
 
@@ -3404,7 +3443,7 @@ router.post('/:token/step/:stepNumber/update-timestamp', async (req, res) => {
   try {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
-    const { timestamp } = req.body;
+    // SECURITY FIX: Server controls timestamps - no client input accepted
     
     if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
@@ -3414,7 +3453,7 @@ router.post('/:token/step/:stepNumber/update-timestamp', async (req, res) => {
     }
     
     const { StepVersionService } = await import('../services/stepVersionService');
-    await StepVersionService.updateStepTimestamp(token, step, timestamp);
+    await StepVersionService.updateStepTimestamp(token, step);
     
     SharedAnalysisLogger.info(`Updated timestamp for step ${step}`, { token, step });
     
@@ -3475,6 +3514,339 @@ router.post('/:token/step/:stepNumber/invalidate', async (req, res) => {
       success: false,
       message: 'Failed to invalidate step',
       error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// VERSION TRACKING ENDPOINTS
+
+// Check step version info for shareToken
+router.get('/:token/check-step-version/:stepNumber', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+
+    const versionInfo = await StepVersionService.checkStepReanalysisNeeded(token, step);
+    
+    res.json({
+      success: true,
+      versionInfo
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to check step version', error, { 
+      token: req.params.token,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check step version'
+    });
+  }
+});
+
+// Check step version info for meetingId
+router.get('/meeting/:meetingId/check-step-version/:stepNumber', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const step = parseInt(req.params.stepNumber);
+
+    if (isNaN(meetingId) || isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID or step number'
+      });
+    }
+
+    // Find the share token for this meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.meetingId, meetingId))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No share link found for meeting'
+      });
+    }
+
+    const versionInfo = await StepVersionService.checkStepReanalysisNeeded(shareLink[0].shareToken, step);
+    
+    res.json({
+      success: true,
+      versionInfo
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to check step version for meeting', error, { 
+      meetingId: req.params.meetingId,
+      step: req.params.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check step version'
+    });
+  }
+});
+
+// Manual step version update for shareToken (server-controlled timestamp)
+router.post('/:token/update-step-version', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { stepNumber } = req.body;
+
+    if (!stepNumber || isNaN(parseInt(stepNumber)) || stepNumber < 1 || stepNumber > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid stepNumber is required'
+      });
+    }
+
+    const step = parseInt(stepNumber);
+    
+    // Server controls timestamp - no client input accepted
+    await StepVersionService.updateStepTimestamp(token, step);
+    
+    SharedAnalysisLogger.info('Manual step version update completed', { token, step });
+    
+    res.json({
+      success: true,
+      message: 'Step version updated successfully',
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to update step version manually', error, { 
+      token: req.params.token,
+      stepNumber: req.body.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update step version'
+    });
+  }
+});
+
+// Manual step version update for meetingId (server-controlled timestamp)
+router.post('/meeting/:meetingId/update-step-version', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { stepNumber } = req.body;
+
+    if (isNaN(meetingId) || !stepNumber || isNaN(parseInt(stepNumber)) || stepNumber < 1 || stepNumber > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid meetingId and stepNumber are required'
+      });
+    }
+
+    const step = parseInt(stepNumber);
+    
+    // Find the share token for this meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.meetingId, meetingId))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No share link found for meeting'
+      });
+    }
+
+    // Server controls timestamp - no client input accepted
+    await StepVersionService.updateStepTimestamp(shareLink[0].shareToken, step);
+    
+    SharedAnalysisLogger.info('Manual step version update completed for meeting', { meetingId, step });
+    
+    res.json({
+      success: true,
+      message: 'Step version updated successfully',
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to update step version manually for meeting', error, { 
+      meetingId: req.params.meetingId,
+      stepNumber: req.body.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update step version'
+    });
+  }
+});
+
+// Invalidate step version for shareToken
+router.post('/:token/invalidate-step-version', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { stepNumber } = req.body;
+
+    if (!stepNumber || isNaN(parseInt(stepNumber)) || stepNumber < 1 || stepNumber > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid stepNumber is required'
+      });
+    }
+
+    const step = parseInt(stepNumber);
+    
+    const invalidatedSteps = await StepVersionService.invalidateStep(token, step);
+    
+    SharedAnalysisLogger.info('Step invalidation completed', { token, step, invalidatedSteps });
+    
+    res.json({
+      success: true,
+      message: 'Step version invalidated successfully',
+      invalidatedSteps
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to invalidate step version', error, { 
+      token: req.params.token,
+      stepNumber: req.body.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to invalidate step version'
+    });
+  }
+});
+
+// Invalidate step version for meetingId
+router.post('/meeting/:meetingId/invalidate-step-version', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { stepNumber } = req.body;
+
+    if (isNaN(meetingId) || !stepNumber || isNaN(parseInt(stepNumber)) || stepNumber < 1 || stepNumber > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid meetingId and stepNumber are required'
+      });
+    }
+
+    const step = parseInt(stepNumber);
+    
+    // Find the share token for this meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.meetingId, meetingId))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No share link found for meeting'
+      });
+    }
+
+    const invalidatedSteps = await StepVersionService.invalidateStep(shareLink[0].shareToken, step);
+    
+    SharedAnalysisLogger.info('Step invalidation completed for meeting', { meetingId, step, invalidatedSteps });
+    
+    res.json({
+      success: true,
+      message: 'Step version invalidated successfully',
+      invalidatedSteps
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to invalidate step version for meeting', error, { 
+      meetingId: req.params.meetingId,
+      stepNumber: req.body.stepNumber 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to invalidate step version'
+    });
+  }
+});
+
+// Get all step versions for shareToken
+router.get('/:token/step-versions', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    const allVersions = await StepVersionService.getAllStepVersions(token);
+    
+    res.json({
+      success: true,
+      stepVersions: allVersions
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get all step versions', error, { 
+      token: req.params.token
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get step versions'
+    });
+  }
+});
+
+// Get all step versions for meetingId
+router.get('/meeting/:meetingId/step-versions', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid meetingId is required'
+      });
+    }
+    
+    // Find the share token for this meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.meetingId, meetingId))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No share link found for meeting'
+      });
+    }
+
+    const allVersions = await StepVersionService.getAllStepVersions(shareLink[0].shareToken);
+    
+    res.json({
+      success: true,
+      stepVersions: allVersions
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get all step versions for meeting', error, { 
+      meetingId: req.params.meetingId
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get step versions'
     });
   }
 });

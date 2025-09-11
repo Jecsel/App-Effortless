@@ -113,6 +113,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         data: data
       });
     },
+    onSuccess: (response, { stepNumber, data }) => {
+      // Version tracking is now handled atomically by the server
+      // No separate API call needed
+    },
     onError: (error: any) => {
       // Autosave failed
     }
