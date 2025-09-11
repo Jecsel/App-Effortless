@@ -18,7 +18,8 @@ import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw } from 'lucide-react';
+import RefinementDialog from './RefinementDialog';
+import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
@@ -77,6 +78,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isReAnalyzing, setIsReAnalyzing] = useState(false);
   const [showVersionComparison, setShowVersionComparison] = useState(false);
   const [alternativeObjectives, setAlternativeObjectives] = useState<any[]>([]);
+  
+  // Refinement state for individual objectives
+  const [isRefining, setIsRefining] = useState(false);
+  const [isRefinementDialogOpen, setIsRefinementDialogOpen] = useState(false);
+  const [refinementObjective, setRefinementObjective] = useState<any>(null);
+  const [refinementObjectiveIndex, setRefinementObjectiveIndex] = useState<number>(0);
   const [selectedVersions, setSelectedVersions] = useState<Record<number, 'current' | 'alternative'>>({});
   
   // State for editing Core Responsibilities and Success Metrics
@@ -1233,6 +1240,47 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [shareToken, responses, toast]);
   
+  // Handle refining individual objective
+  const handleRefineObjective = useCallback((objective: any, index: number) => {
+    console.log('🔧 Opening refinement dialog for objective:', objective);
+    setRefinementObjective(objective);
+    setRefinementObjectiveIndex(index);
+    setIsRefinementDialogOpen(true);
+  }, []);
+  
+  // Handle accepting a refined objective
+  const handleAcceptRefinement = useCallback((refinedObjective: any) => {
+    console.log('✅ Accepting refined objective:', refinedObjective);
+    
+    // Update the objectives in responses
+    const currentObjectives = responses.coreObjectives || responses.objectives || [];
+    const updatedObjectives = currentObjectives.map((obj: any, idx: number) => {
+      if (idx === refinementObjectiveIndex) {
+        return {
+          ...refinedObjective,
+          isApproved: obj.isApproved // Preserve approval status
+        };
+      }
+      return obj;
+    });
+    
+    // Update responses with the refined objective
+    setResponses(prev => ({
+      ...prev,
+      objectives: updatedObjectives,
+      coreObjectives: updatedObjectives
+    }));
+    
+    // Close dialog
+    setIsRefinementDialogOpen(false);
+    setRefinementObjective(null);
+    
+    toast({
+      title: 'Success',
+      description: 'Objective refined successfully!',
+    });
+  }, [refinementObjectiveIndex, responses, toast]);
+  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -1863,9 +1911,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
                   <div className="space-y-2">
                     <div className="text-lg p-3 font-medium bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                      <p className="text-gray-900 leading-relaxed" data-testid={`objective-${index}`}>
-                        {objective.text || objective.objective || ''}
-                      </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-gray-900 leading-relaxed flex-1" data-testid={`objective-${index}`}>
+                          {objective.text || objective.objective || ''}
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleRefineObjective(objective, index)}
+                          disabled={isRefining}
+                          className="border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800 flex-shrink-0"
+                          data-testid={`button-refine-objective-${index}`}
+                        >
+                          <Sparkles className="w-4 h-4 mr-1" />
+                          Refine
+                        </Button>
+                      </div>
                     </div>
                     
                     {/* Show priority structure details if available */}
@@ -2682,6 +2743,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             </div>
           </div>
         </div>
+      )}
+      
+      {/* Refinement Dialog */}
+      {refinementObjective && (
+        <RefinementDialog
+          open={isRefinementDialogOpen}
+          onOpenChange={setIsRefinementDialogOpen}
+          objective={refinementObjective}
+          objectiveIndex={refinementObjectiveIndex}
+          shareToken={shareToken}
+          meetingId={responses.meetingId || 0}
+          onAcceptRefinement={handleAcceptRefinement}
+        />
       )}
     </>
   );
