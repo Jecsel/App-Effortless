@@ -1761,4 +1761,142 @@ router.post('/cache/process-all-pending', async (req, res) => {
   }
 });
 
+// Endpoint to refine a single objective with custom prompt
+router.post('/shared-workflow/:shareToken/step/4/objectives/:objectiveId/refine', async (req, res) => {
+  try {
+    const { shareToken, objectiveId } = req.params;
+    const { prompt, objective, meetingId } = req.body;
+    
+    if (!prompt || !objective) {
+      return res.status(400).json({
+        success: false,
+        message: 'Prompt and current objective are required'
+      });
+    }
+
+    // Validate objective structure
+    if (!objective.text || !objective.priorityStructure?.keyPriority || 
+        !Array.isArray(objective.priorityStructure?.coreResponsibilities) ||
+        !Array.isArray(objective.priorityStructure?.successMetrics)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid objective structure'
+      });
+    }
+
+    // Get the transcript for context
+    let transcript = null;
+    if (meetingId) {
+      const transcriptResults = await db.select()
+        .from(transcripts)
+        .where(eq(transcripts.meetingId, meetingId))
+        .limit(1);
+      
+      transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
+    }
+    
+    // Call Anthropic API for single objective refinement
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY!,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 2000,
+        temperature: 0.4, // Lower temperature for controlled refinement
+        messages: [{
+          role: 'user',
+          content: `You are an expert business strategist. Refine the following core role objective based on the user's specific request.
+
+CURRENT OBJECTIVE:
+${JSON.stringify(objective, null, 2)}
+
+USER REQUEST:
+"${prompt}"
+
+${transcript ? `MEETING CONTEXT:
+Transcript excerpt: ${transcript.rawText ? transcript.rawText.substring(0, 1500) : 'No transcript available'}` : ''}
+
+INSTRUCTIONS:
+1. Maintain the core intent and business goal of the original objective
+2. Apply the user's refinement request precisely
+3. Generate EXACTLY 5 core responsibilities (no more, no less)
+4. Generate EXACTLY 5 success metrics (no more, no less)
+5. Make meaningful improvements based on the user's prompt, not just rewording
+6. Keep the same professional tone and style
+
+Return ONLY a JSON object with this exact structure:
+{
+  "text": "Refined objective text",
+  "priorityStructure": {
+    "keyPriority": "Priority name",
+    "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5"],
+    "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5"]
+  },
+  "confidence": 85,
+  "source": "user-refined"
+}`
+        }]
+      })
+    });
+
+    if (!aiResponse.ok) {
+      throw new Error(`AI API failed: ${await aiResponse.text()}`);
+    }
+
+    const aiData = await aiResponse.json();
+    const content = aiData.content[0].text;
+    
+    // Parse and validate the response
+    let refinedObjective;
+    try {
+      refinedObjective = JSON.parse(content);
+      
+      // Ensure exactly 5 responsibilities and metrics
+      if (!refinedObjective.priorityStructure?.coreResponsibilities || 
+          refinedObjective.priorityStructure.coreResponsibilities.length !== 5) {
+        // Pad or trim to exactly 5
+        const responsibilities = refinedObjective.priorityStructure?.coreResponsibilities || [];
+        while (responsibilities.length < 5) {
+          responsibilities.push(`Responsibility ${responsibilities.length + 1}`);
+        }
+        refinedObjective.priorityStructure.coreResponsibilities = responsibilities.slice(0, 5);
+      }
+      
+      if (!refinedObjective.priorityStructure?.successMetrics || 
+          refinedObjective.priorityStructure.successMetrics.length !== 5) {
+        // Pad or trim to exactly 5
+        const metrics = refinedObjective.priorityStructure?.successMetrics || [];
+        while (metrics.length < 5) {
+          metrics.push(`Metric ${metrics.length + 1}`);
+        }
+        refinedObjective.priorityStructure.successMetrics = metrics.slice(0, 5);
+      }
+      
+    } catch (parseError) {
+      console.error('Failed to parse AI response:', parseError);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to parse AI refinement'
+      });
+    }
+
+    res.json({
+      success: true,
+      refinedObjective,
+      originalObjectiveId: objectiveId
+    });
+    
+  } catch (error) {
+    console.error('Failed to refine objective:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to refine objective'
+    });
+  }
+});
+
 export default router;
