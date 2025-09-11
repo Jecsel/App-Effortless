@@ -7,18 +7,40 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Sparkles, Check, X } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
-import apiRequest from '@/lib/queryClient';
+import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import type { EnhancedObjective } from '@/types/sharedAnalysisWorkflow';
+// Define the objective structure used in the UI
+interface ObjectiveDisplay {
+  id: number;
+  text: string;
+  isApproved?: boolean;
+  isEditing?: boolean;
+  hasChanges?: boolean;
+  improvedVersion?: any;
+  fullObjective?: {
+    priorityStructure?: {
+      keyPriority: string;
+      coreResponsibilities: string[];
+      successMetrics: string[];
+    };
+  };
+  priorityStructure?: {
+    keyPriority: string;
+    coreResponsibilities: string[];
+    successMetrics: string[];
+  };
+  confidence?: number;
+  source?: string;
+}
 
 interface RefinementDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  objective: EnhancedObjective;
+  objective: ObjectiveDisplay;
   objectiveIndex: number;
   shareToken: string;
   meetingId?: number;
-  onAcceptRefinement: (refinedObjective: EnhancedObjective) => void;
+  onAcceptRefinement: (refinedObjective: ObjectiveDisplay) => void;
 }
 
 const REFINEMENT_SUGGESTIONS = [
@@ -40,7 +62,7 @@ export default function RefinementDialog({
   onAcceptRefinement,
 }: RefinementDialogProps) {
   const [prompt, setPrompt] = useState('');
-  const [refinedObjective, setRefinedObjective] = useState<EnhancedObjective | null>(null);
+  const [refinedObjective, setRefinedObjective] = useState<ObjectiveDisplay | null>(null);
   const { toast } = useToast();
 
   const refineMutation = useMutation({
@@ -49,11 +71,11 @@ export default function RefinementDialog({
         `/api/shared-workflow/${shareToken}/step/4/objectives/${objectiveIndex}/refine`,
         {
           method: 'POST',
-          body: JSON.stringify({
+          data: {
             prompt,
             objective,
             meetingId,
-          }),
+          },
         }
       );
       return response;
@@ -105,7 +127,7 @@ export default function RefinementDialog({
     refineMutation.reset();
   };
 
-  const renderObjectiveCard = (obj: EnhancedObjective, title: string, isRefined = false) => (
+  const renderObjectiveCard = (obj: ObjectiveDisplay, title: string, isRefined = false) => (
     <Card className={isRefined ? 'border-green-500/50 bg-green-50/5' : ''}>
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -124,7 +146,7 @@ export default function RefinementDialog({
             📋 Core Responsibilities ({obj.priorityStructure?.coreResponsibilities?.length || 0})
           </p>
           <ol className="list-decimal list-inside space-y-1">
-            {obj.priorityStructure?.coreResponsibilities?.map((resp, idx) => (
+            {obj.priorityStructure?.coreResponsibilities?.map((resp: string, idx: number) => (
               <li key={idx} className="text-xs text-muted-foreground">
                 {resp}
               </li>
@@ -137,7 +159,7 @@ export default function RefinementDialog({
             📊 Success Metrics ({obj.priorityStructure?.successMetrics?.length || 0})
           </p>
           <ol className="list-decimal list-inside space-y-1">
-            {obj.priorityStructure?.successMetrics?.map((metric, idx) => (
+            {obj.priorityStructure?.successMetrics?.map((metric: string, idx: number) => (
               <li key={idx} className="text-xs text-muted-foreground">
                 {metric}
               </li>

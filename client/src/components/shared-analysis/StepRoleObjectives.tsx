@@ -6,11 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain, Check } from 'lucide-react';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain, Check, Sparkles } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import RefinementDialog from './RefinementDialog';
 import * as Sentry from '@sentry/react';
 
 // Objective with approval status
@@ -22,6 +23,12 @@ interface ReviewableObjective {
   isEditing: boolean;
   hasChanges: boolean;
   fullObjective?: any; // Full objective data including responsibilities, metrics, etc.
+  priorityStructure?: {
+    keyPriority: string;
+    coreResponsibilities: string[];
+    successMetrics: string[];
+  };
+  source?: string;
 }
 
 interface StepRoleObjectivesProps {
@@ -53,6 +60,11 @@ export function StepRoleObjectives({
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  
+  // Refinement dialog state
+  const [isRefinementDialogOpen, setIsRefinementDialogOpen] = useState(false);
+  const [refinementObjective, setRefinementObjective] = useState<any>(null);
+  const [refinementObjectiveIndex, setRefinementObjectiveIndex] = useState<number>(0);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   
   // State for reviewable objectives with approval status
@@ -777,6 +789,68 @@ export function StepRoleObjectives({
     }
   };
 
+  // Handle opening refinement dialog for a specific objective
+  const handleOpenRefinement = (objective: any, index: number) => {
+    console.log('🔧 Opening refinement dialog for objective:', objective.id);
+    setRefinementObjective(objective);
+    setRefinementObjectiveIndex(index);
+    setIsRefinementDialogOpen(true);
+  };
+
+  // Handle accepting a refined objective
+  const handleAcceptRefinement = (refinedObjective: any) => {
+    console.log('✅ Accepting refined objective:', refinedObjective);
+    
+    // Update the objective in the list
+    const updatedObjectives = objectives.map((obj, idx) => {
+      if (idx === refinementObjectiveIndex) {
+        return {
+          ...obj,
+          text: refinedObjective.text,
+          fullObjective: refinedObjective,
+          priorityStructure: refinedObjective.priorityStructure,
+          hasChanges: true,
+          source: 'user-refined',
+        };
+      }
+      return obj;
+    });
+    
+    setObjectives(updatedObjectives);
+    
+    // Save to backend
+    const objectivesWithRefinement = updatedObjectives.map(obj => ({
+      text: obj.text,
+      isApproved: obj.isApproved,
+      id: obj.id,
+      fullObjective: obj.fullObjective || {},
+      priorityStructure: obj.priorityStructure || obj.fullObjective?.priorityStructure || {
+        coreResponsibilities: [],
+        successMetrics: []
+      },
+      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+      successMetrics: obj.fullObjective?.successMetrics || 
+                     obj.fullObjective?.priorityStructure?.successMetrics || []
+    }));
+    
+    const formData = {
+      coreObjectives: objectivesWithRefinement,
+      keyTasks: initialData?.keyTasks || [],
+      talentWorkHours: initialData?.talentWorkHours || '',
+      talentWorkTimezone: initialData?.talentWorkTimezone || '',
+    };
+    
+    const validData = roleObjectivesSchema.partial().safeParse(formData);
+    if (validData.success) {
+      onDataChange(validData.data);
+    }
+    
+    // Close dialog
+    setIsRefinementDialogOpen(false);
+    setRefinementObjective(null);
+  };
+
   // Handle approval toggle
   const handleApprovalToggle = (id: number) => {
     const updatedObjectives = objectives.map(obj => 
@@ -1142,6 +1216,19 @@ export function StepRoleObjectives({
                                 Modified
                               </Badge>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenRefinement(objective, index);
+                              }}
+                              className="h-6 px-2 text-xs hover:bg-purple-50 hover:text-purple-600"
+                              data-testid={`button-refine-objective-${index}`}
+                            >
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              Refine
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -1653,6 +1740,19 @@ export function StepRoleObjectives({
           </div>
         </div>
       </div>
+    )}
+    
+    {/* Refinement Dialog */}
+    {refinementObjective && (
+      <RefinementDialog
+        open={isRefinementDialogOpen}
+        onOpenChange={setIsRefinementDialogOpen}
+        objective={refinementObjective}
+        objectiveIndex={refinementObjectiveIndex}
+        shareToken={shareToken}
+        meetingId={meetingId}
+        onAcceptRefinement={handleAcceptRefinement}
+      />
     )}
     </>
   );
