@@ -215,8 +215,8 @@ Generate EXACTLY 5 priority areas with specific responsibilities and measurable 
 One priority MUST be "Systems/Processes" and the other 4 should directly address the identified challenges and goals.
 
 Each priority should have:
-- 3-4 specific, actionable responsibilities
-- 3-4 measurable success metrics (with numbers where possible)
+- EXACTLY 5 specific, actionable responsibilities
+- EXACTLY 5 measurable success metrics (with numbers where possible)
 
 Return ONLY valid JSON in this structure:
 {
@@ -227,13 +227,15 @@ Return ONLY valid JSON in this structure:
         "Respond to all customer inquiries within 4 hours",
         "Follow up on quotes within 48 hours",
         "Schedule appointments and manage calendar",
-        "Maintain CRM with updated customer information"
+        "Maintain CRM with updated customer information",
+        "Generate weekly sales pipeline reports"
       ],
       "successMetrics": [
         "90% of inquiries answered within 4-hour SLA",
         "50% increase in quote-to-job conversion rate",
         "Zero missed appointments due to scheduling errors",
-        "100% of customer interactions logged in CRM"
+        "100% of customer interactions logged in CRM",
+        "Weekly reports delivered by Monday noon"
       ]
     },
     {
@@ -242,13 +244,15 @@ Return ONLY valid JSON in this structure:
         "Document SOPs in knowledge base weekly",
         "Update process documentation monthly",
         "Create checklists and templates",
-        "Review and improve workflows quarterly"
+        "Review and improve workflows quarterly",
+        "Train team members on documented processes"
       ],
       "successMetrics": [
         "All core processes documented with current SOPs",
         "New staff operational within 2 weeks using documentation",
         "30% reduction in process-related errors",
-        "Quarterly process improvement recommendations implemented"
+        "Quarterly process improvement recommendations implemented",
+        "100% team adoption of standardized processes"
       ]
     }
   ]

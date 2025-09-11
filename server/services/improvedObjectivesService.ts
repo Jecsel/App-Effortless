@@ -313,7 +313,7 @@ export class ImprovedObjectivesService {
 ${transcript.substring(0, 1500)}...
 
 ## Your Task
-Generate EXACTLY 4 Key Priorities/Outcomes for the outsourced role. One MUST be "Systems and Process Documentation".
+Generate EXACTLY 5 Key Priorities/Outcomes for the outsourced role. One MUST be "Systems and Process Documentation".
 
 ### Priority Categories (choose from these):
 1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes
@@ -339,7 +339,7 @@ Focus on observable outcomes using the pattern "clients not asking for X" or "ze
 - "new staff operational within 2 weeks using SOPs"
 
 ## Required Output Format
-Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use the VERB + NOUN + TOOL + FREQUENCY format:
+Return ONLY a JSON array with EXACTLY 5 priorities. Each responsibility must use the VERB + NOUN + TOOL + FREQUENCY format. Each priority MUST have EXACTLY 5 core responsibilities and EXACTLY 5 success metrics:
 [
   {
     "keyPriority": "Communication",
@@ -347,13 +347,15 @@ Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use
       "respond to client inquiries via CRM within 2 hours daily",
       "send project updates through email weekly",
       "qualify leads using contact forms daily",
-      "generate quotes in pricing tool within 24 hours"
+      "generate quotes in pricing tool within 24 hours",
+      "track communication metrics in dashboard weekly"
     ],
     "successMetrics": [
       "clients not asking for project status updates",
       "all inquiries acknowledged within 2 hours",
       "lead qualification accuracy at 95%",
-      "quote conversion rate improved by 20%"
+      "quote conversion rate improved by 20%",
+      "customer satisfaction rating above 4.5/5"
     ]
   },
   {
@@ -362,28 +364,32 @@ Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use
       "match invoices to jobs in Xero daily",
       "generate invoices via accounting system within 48 hours",
       "follow up overdue payments through CRM weekly",
-      "reconcile financial records in Xero monthly"
+      "reconcile financial records in Xero monthly",
+      "prepare financial summaries in spreadsheet weekly"
     ],
     "successMetrics": [
       "zero invoice discrepancies in job costing",
       "payment collection reduced from 45 to 30 days",
       "financial reports delivered by 5th monthly",
-      "no discrepancies in quarterly reconciliation"
+      "no discrepancies in quarterly reconciliation",
+      "cash flow visibility improved to real-time"
     ]
   },
   {
     "keyPriority": "Operations/Compliance",
     "coreResponsibilities": [
-      "Schedule all jobs with appropriate resource allocation and timeline management",
-      "Maintain organized digital filing system for all project documentation",
-      "Ensure all compliance requirements are met and documented",
-      "Coordinate with suppliers and subcontractors for materials and services"
+      "schedule jobs in project management tool daily",
+      "maintain files in cloud storage system daily",
+      "update compliance records in database weekly",
+      "coordinate resources via communication platform daily",
+      "track permits in compliance system ongoing"
     ],
     "successMetrics": [
-      "All jobs scheduled minimum 1 week in advance with confirmed resources",
-      "Pass 100% of random compliance audits with documentation readily available",
-      "Zero project delays due to missing materials or unconfirmed resources",
-      "All required permits and certifications filed and tracked systematically"
+      "all jobs scheduled 1 week in advance minimum",
+      "100% compliance audit pass rate achieved",
+      "zero project delays from resource issues",
+      "all permits filed and tracked systematically",
+      "document retrieval time under 30 seconds"
     ]
   },
   {
@@ -392,13 +398,15 @@ Return ONLY a JSON array with EXACTLY 4 priorities. Each responsibility must use
       "document SOPs in knowledge base weekly",
       "update process documentation in shared drive monthly", 
       "create checklists using template system ongoing",
-      "review procedures in team meetings monthly"
+      "review procedures in team meetings monthly",
+      "train team members on new processes weekly"
     ],
     "successMetrics": [
       "all core processes documented with current SOPs",
       "new staff operational within 2 weeks using documentation",
       "process efficiency improved by 30%", 
-      "zero errors from missing process documentation"
+      "zero errors from missing process documentation",
+      "100% team adoption of standardized processes"
     ]
   }
 ]
@@ -407,7 +415,7 @@ IMPORTANT:
 - Generate EXACTLY 5 priorities
 - One MUST be "Systems/Processes" 
 - Choose the other 4 based on the business's specific needs from the context
-- Each priority must have 3-4 specific responsibilities and 3-4 measurable success metrics
+- Each priority MUST have EXACTLY 5 specific responsibilities and EXACTLY 5 measurable success metrics
 - Focus on practical, implementable outcomes that directly address the identified challenges`;
   }
 
