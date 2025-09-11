@@ -63,6 +63,12 @@ export function StepRoleObjectives({
   const [editingMetrics, setEditingMetrics] = useState<string[]>([]);
   const [needsEnhancedAnalysis, setNeedsEnhancedAnalysis] = useState(false);
   
+  // State for version comparison and re-analysis
+  const [alternativeObjectives, setAlternativeObjectives] = useState<any[]>([]);
+  const [showVersionComparison, setShowVersionComparison] = useState(false);
+  const [isReAnalyzing, setIsReAnalyzing] = useState(false);
+  const [selectedVersions, setSelectedVersions] = useState<{[key: number]: 'current' | 'alternative'}>({});
+  
   // Error and loading states
   const [isLoadingObjectives, setIsLoadingObjectives] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -484,6 +490,94 @@ export function StepRoleObjectives({
     hasAttemptedFetchRef.current = false;
     debouncedFetchObjectives();
   }, [debouncedFetchObjectives]);
+  
+  // Handle re-analyze objectives
+  const handleReAnalyze = useCallback(async () => {
+    try {
+      setIsReAnalyzing(true);
+      setError(null);
+      
+      // Get current objectives to send to the API
+      const currentObjectiveTexts = objectives.map(obj => ({
+        text: obj.text,
+        fullObjective: obj.fullObjective
+      }));
+      
+      const response = await fetch('/api/shared-analysis/re-analyze-objectives', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shareToken,
+          currentObjectives: currentObjectiveTexts
+        }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to re-analyze objectives');
+      }
+      
+      const data = await response.json();
+      
+      if (data.alternativeObjectives) {
+        setAlternativeObjectives(data.alternativeObjectives);
+        setShowVersionComparison(true);
+        
+        // Initialize selected versions to all 'current' by default
+        const initialSelections: {[key: number]: 'current' | 'alternative'} = {};
+        objectives.forEach(obj => {
+          initialSelections[obj.id] = 'current';
+        });
+        setSelectedVersions(initialSelections);
+      }
+      
+    } catch (error) {
+      console.error('Re-analysis error:', error);
+      setError(error instanceof Error ? error.message : 'Failed to re-analyze objectives');
+      Sentry.captureException(error, {
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 're_analyze_error'
+        }
+      });
+    } finally {
+      setIsReAnalyzing(false);
+    }
+  }, [objectives, shareToken]);
+  
+  // Handle version selection
+  const handleVersionSelect = (objectiveId: number, version: 'current' | 'alternative') => {
+    setSelectedVersions(prev => ({
+      ...prev,
+      [objectiveId]: version
+    }));
+  };
+  
+  // Apply selected versions
+  const handleApplyVersions = () => {
+    setObjectives(prev => prev.map((obj, index) => {
+      if (selectedVersions[obj.id] === 'alternative' && alternativeObjectives[index]) {
+        const altObj = alternativeObjectives[index];
+        return {
+          ...obj,
+          text: altObj.text,
+          fullObjective: {
+            ...obj.fullObjective,
+            priorityStructure: altObj.priorityStructure,
+            confidence: altObj.confidence,
+            source: altObj.source
+          },
+          hasChanges: true
+        };
+      }
+      return obj;
+    }));
+    
+    setShowVersionComparison(false);
+    setAlternativeObjectives([]);
+  };
   
   // Trigger enhanced AI analysis
   const handleEnhancedAnalysis = useCallback(() => {
@@ -972,6 +1066,27 @@ export function StepRoleObjectives({
               <CardDescription>
                 Click an objective to review and edit
               </CardDescription>
+              {objectives.length > 0 && (
+                <Button
+                  onClick={handleReAnalyze}
+                  disabled={isReAnalyzing}
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 w-full"
+                >
+                  {isReAnalyzing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Re-analyzing...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Generate Alternative Versions
+                    </>
+                  )}
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-96">
@@ -1383,6 +1498,109 @@ export function StepRoleObjectives({
         </div>
       </div>
     </div>
+    
+    {/* Version Comparison Modal */}
+    {showVersionComparison && alternativeObjectives.length > 0 && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-lg max-w-6xl w-full max-h-[90vh] overflow-hidden">
+          <div className="p-6 border-b">
+            <h2 className="text-2xl font-bold text-gray-900">Compare Objective Versions</h2>
+            <p className="text-gray-600 mt-1">Select your preferred version for each objective</p>
+          </div>
+          
+          <ScrollArea className="max-h-[60vh] p-6">
+            <div className="space-y-6">
+              {objectives.map((objective, index) => {
+                const altObjective = alternativeObjectives[index];
+                if (!altObjective) return null;
+                
+                return (
+                  <div key={objective.id} className="border rounded-lg p-4">
+                    <div className="mb-4">
+                      <span className="bg-gray-100 text-gray-700 px-2 py-1 rounded text-sm font-medium">
+                        Objective {index + 1}
+                      </span>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      {/* Current Version */}
+                      <div 
+                        className={cn(
+                          "border rounded-lg p-4 cursor-pointer transition-all",
+                          selectedVersions[objective.id] === 'current' 
+                            ? "border-blue-500 bg-blue-50" 
+                            : "border-gray-200 hover:border-gray-300"
+                        )}
+                        onClick={() => handleVersionSelect(objective.id, 'current')}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <Badge variant="outline" className="text-gray-600">Current</Badge>
+                          {selectedVersions[objective.id] === 'current' && (
+                            <Check className="h-5 w-5 text-blue-600" />
+                          )}
+                        </div>
+                        <p className="text-sm font-medium text-gray-900 mb-2">{objective.text}</p>
+                        {objective.fullObjective?.priorityStructure && (
+                          <div className="text-xs text-gray-600 space-y-1">
+                            <p><strong>Priority:</strong> {objective.fullObjective.priorityStructure.keyPriority}</p>
+                            <p><strong>Responsibilities:</strong> {objective.fullObjective.priorityStructure.coreResponsibilities?.length || 0} items</p>
+                            <p><strong>Metrics:</strong> {objective.fullObjective.priorityStructure.successMetrics?.length || 0} items</p>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Alternative Version */}
+                      <div 
+                        className={cn(
+                          "border rounded-lg p-4 cursor-pointer transition-all",
+                          selectedVersions[objective.id] === 'alternative' 
+                            ? "border-green-500 bg-green-50" 
+                            : "border-gray-200 hover:border-gray-300"
+                        )}
+                        onClick={() => handleVersionSelect(objective.id, 'alternative')}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <Badge className="bg-green-100 text-green-800 border-green-200">Alternative</Badge>
+                          {selectedVersions[objective.id] === 'alternative' && (
+                            <Check className="h-5 w-5 text-green-600" />
+                          )}
+                        </div>
+                        <p className="text-sm font-medium text-gray-900 mb-2">{altObjective.text}</p>
+                        {altObjective.priorityStructure && (
+                          <div className="text-xs text-gray-600 space-y-1">
+                            <p><strong>Priority:</strong> {altObjective.priorityStructure.keyPriority}</p>
+                            <p><strong>Responsibilities:</strong> {altObjective.priorityStructure.coreResponsibilities?.length || 0} items</p>
+                            <p><strong>Metrics:</strong> {altObjective.priorityStructure.successMetrics?.length || 0} items</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </ScrollArea>
+          
+          <div className="p-6 border-t flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowVersionComparison(false);
+                setAlternativeObjectives([]);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleApplyVersions}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              Apply Selected Versions
+            </Button>
+          </div>
+        </div>
+      </div>
+    )}
     </>
   );
 }
