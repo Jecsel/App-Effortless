@@ -86,13 +86,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [currentTaskPage, setCurrentTaskPage] = useState(0);
   const TASKS_PER_PAGE = 4;
   
-  // Progress tracking for batch updates
+  // Progress tracking for apply updates
   const [isApplyingBatch, setIsApplyingBatch] = useState(false);
-  const [batchProgress, setBatchProgress] = useState(0);
-  const [batchTotal, setBatchTotal] = useState(0);
-  
-  // Ref to accumulate task changes without triggering re-renders
-  const workingKeyTasksRef = useRef<any[]>([]);
   
   // Refinement state for individual objectives
   const [isRefining, setIsRefining] = useState(false);
@@ -2976,19 +2971,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
               </div>
               
-              {/* Progress indicator for batch updates */}
+              {/* Simple loading indicator */}
               {isApplyingBatch && (
-                <div className="space-y-2 mb-4">
-                  <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Applying updates...</span>
-                    <span>{batchProgress} / {batchTotal} tasks updated</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-blue-500 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${(batchProgress / batchTotal) * 100}%` }}
-                    />
-                  </div>
+                <div className="mb-4">
+                  <p className="text-sm text-muted-foreground">
+                    Applying your selected changes...
+                  </p>
                 </div>
               )}
               
@@ -3007,18 +2995,24 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
                 <Button
                   onClick={() => {
-                    // Collect updates to apply
-                    const updates: Array<{ index: number; task: any }> = [];
-                    const currentTasks = responses.keyTasks || [];
+                    // Simple approach: Only update the tasks that actually changed
+                    const updatedTasks = [...(responses.keyTasks || [])];
+                    let changeCount = 0;
                     
+                    // Only modify the specific tasks that were changed
                     Object.entries(selectedTaskVersions).forEach(([indexStr, version]) => {
                       const index = parseInt(indexStr);
                       if (version === 'alternative' && alternativeTasks[index]) {
-                        updates.push({ index, task: alternativeTasks[index] });
+                        // Normalize priority to lowercase to fix validation errors
+                        updatedTasks[index] = {
+                          ...alternativeTasks[index],
+                          priority: alternativeTasks[index].priority?.toLowerCase() || 'medium'
+                        };
+                        changeCount++;
                       }
                     });
                     
-                    if (updates.length === 0) {
+                    if (changeCount === 0) {
                       toast({
                         title: 'No Changes',
                         description: 'No tasks were selected for update',
@@ -3026,153 +3020,47 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       return;
                     }
                     
-                    // Initialize working copy in ref with normalized priority values
-                    workingKeyTasksRef.current = currentTasks.map((task: any) => ({
-                      ...task,
-                      priority: task.priority?.toLowerCase() || 'medium'
+                    // Show updating state briefly
+                    setIsApplyingBatch(true);
+                    
+                    // Single state update - only updates the changed tasks
+                    setResponses(prev => ({ 
+                      ...prev, 
+                      keyTasks: updatedTasks 
                     }));
                     
-                    // Start batch update process
-                    setIsApplyingBatch(true);
-                    setBatchTotal(updates.length);
-                    setBatchProgress(0);
-                    
-                    // Define batch sizes
-                    const PROCESS_BATCH_SIZE = 3; // For processing updates
-                    const STATE_BATCH_SIZE = 4; // For state updates (matches pagination)
-                    
-                    // Scheduler function - use requestIdleCallback if available, otherwise setTimeout
-                    const schedule = (callback: () => void, delay: number = 40) => {
-                      if ('requestIdleCallback' in window) {
-                        (window as any).requestIdleCallback(callback, { timeout: delay });
-                      } else {
-                        setTimeout(callback, delay);
-                      }
-                    };
-                    
-                    // Apply updates to working copy in batches
-                    const applyNextBatch = (startIndex: number = 0) => {
-                      try {
-                        const endIndex = Math.min(startIndex + PROCESS_BATCH_SIZE, updates.length);
-                        const batchUpdates = updates.slice(startIndex, endIndex);
-                        
-                        // Update the working copy in ref (no re-render)
-                        batchUpdates.forEach(({ index, task }) => {
-                          // Normalize priority to lowercase to fix validation errors
-                          const normalizedTask = {
-                            ...task,
-                            priority: task.priority?.toLowerCase() || 'medium'
-                          };
-                          workingKeyTasksRef.current[index] = normalizedTask;
-                        });
-                        
-                        // Update progress (minimal re-render, just progress bar)
-                        setBatchProgress(endIndex);
-                        
-                        // Check if we have more batches to process
-                        if (endIndex < updates.length) {
-                          // Schedule next batch
-                          schedule(() => applyNextBatch(endIndex), 30);
-                        } else {
-                          // All processing complete - now apply state updates in smaller chunks
-                          applyStateUpdatesInChunks();
-                        }
-                      } catch (error) {
-                        console.error('Error applying batch updates:', error);
-                        setIsApplyingBatch(false);
-                        setBatchProgress(0);
-                        setBatchTotal(0);
-                        toast({
-                          title: 'Error',
-                          description: 'Failed to apply updates. Please try again.',
-                          variant: 'destructive'
-                        });
-                      }
-                    };
-                    
-                    // Apply state updates in smaller chunks to prevent browser freeze
-                    const applyStateUpdatesInChunks = () => {
-                      const tasksToUpdate = [...workingKeyTasksRef.current];
-                      let currentChunk = 0;
-                      const totalChunks = Math.ceil(tasksToUpdate.length / STATE_BATCH_SIZE);
+                    // Clean up after a brief delay to ensure state is updated
+                    setTimeout(() => {
+                      setIsApplyingBatch(false);
+                      setShowTasksVersionComparison(false);
+                      setAlternativeTasks([]);
+                      setSelectedTaskVersions({});
+                      setCurrentTaskPage(0);
                       
-                      const applyNextStateChunk = () => {
-                        const startIdx = currentChunk * STATE_BATCH_SIZE;
-                        const endIdx = Math.min(startIdx + STATE_BATCH_SIZE, tasksToUpdate.length);
-                        
-                        // Update state with a chunk of tasks
-                        React.startTransition(() => {
-                          setResponses(prev => {
-                            const newKeyTasks = [...(prev.keyTasks || [])];
-                            for (let i = startIdx; i < endIdx; i++) {
-                              newKeyTasks[i] = tasksToUpdate[i];
-                            }
-                            return {
-                              ...prev,
-                              keyTasks: newKeyTasks
-                            };
-                          });
-                        });
-                        
-                        currentChunk++;
-                        
-                        if (currentChunk < totalChunks) {
-                          // Schedule next chunk
-                          schedule(() => applyNextStateChunk(), 50);
-                        } else {
-                          // All chunks applied - clean up
-                          schedule(() => {
-                            setIsApplyingBatch(false);
-                            setShowTasksVersionComparison(false);
-                            setAlternativeTasks([]);
-                            setSelectedTaskVersions({});
-                            setCurrentTaskPage(0);
-                            setBatchProgress(0);
-                            setBatchTotal(0);
-                            
-                            toast({
-                              title: 'Success',
-                              description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
-                            });
-                            
-                            // Only resize visible textareas (current page)
-                            resizeVisibleTextareas();
-                          }, 100);
-                        }
-                      };
+                      toast({
+                        title: 'Success',
+                        description: `Updated ${changeCount} task${changeCount > 1 ? 's' : ''} with your selected versions`,
+                      });
                       
-                      // Start applying state chunks
-                      schedule(() => applyNextStateChunk(), 50);
-                    };
-                    
-                    // Resize only visible textareas (on current page)
-                    const resizeVisibleTextareas = () => {
-                      // Only resize textareas on the current page (4 tasks max)
-                      const startIdx = currentTaskPage * 4;
-                      const endIdx = Math.min(startIdx + 4, 16);
-                      
-                      for (let i = startIdx; i < endIdx; i++) {
-                        const textarea = document.querySelector(`textarea[data-testid="task-${i}-title"]`) as HTMLTextAreaElement;
-                        const descTextarea = document.querySelector(`textarea[data-testid="task-${i}-description"]`) as HTMLTextAreaElement;
+                      // Resize only the textareas that were changed
+                      Object.keys(selectedTaskVersions).forEach(indexStr => {
+                        const index = parseInt(indexStr);
+                        const textarea = document.querySelector(`textarea[data-testid="task-${index}-title"]`) as HTMLTextAreaElement;
+                        const descTextarea = document.querySelector(`textarea[data-testid="task-${index}-description"]`) as HTMLTextAreaElement;
                         
                         [textarea, descTextarea].forEach(el => {
                           if (el) {
-                            requestAnimationFrame(() => {
-                              el.style.height = 'auto';
-                              el.style.minHeight = '3rem';
-                              if (el.value) {
-                                const scrollHeight = el.scrollHeight;
-                                const newHeight = Math.max(48, scrollHeight + 4);
-                                el.style.height = newHeight + 'px';
-                              }
-                            });
+                            el.style.height = 'auto';
+                            el.style.minHeight = '3rem';
+                            if (el.value) {
+                              const scrollHeight = el.scrollHeight;
+                              const newHeight = Math.max(48, scrollHeight + 4);
+                              el.style.height = newHeight + 'px';
+                            }
                           }
                         });
-                      }
-                    };
-                    
-                    // Start the batch update process
-                    applyNextBatch(0);
+                      });
+                    }, 100);
                   }}
                   disabled={isApplyingBatch}
                 >
