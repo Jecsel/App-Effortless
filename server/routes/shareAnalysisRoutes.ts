@@ -1522,13 +1522,13 @@ ${JSON.stringify(currentObjectives, null, 2)}
 
 MEETING CONTEXT:
 Title: ${meeting.title}
-Transcript excerpt: ${typeof transcript?.content === 'string' ? transcript.content.substring(0, 2000) : 'No transcript available'}
+Transcript excerpt: ${transcript?.rawText ? transcript.rawText.substring(0, 2000) : 'No transcript available'}
 
 INSTRUCTIONS:
 1. Generate EXACTLY 5 alternative objectives that correspond to the current 5
 2. Each alternative should:
    - Address the same core business need but with a different approach
-   - Have different responsibilities and metrics
+   - Have EXACTLY 5 core responsibilities and EXACTLY 5 success metrics
    - Be equally valid and valuable
    - NOT be just a rewording - provide meaningful alternatives
 3. Maintain the "Systems/Processes" objective as one of the 5
@@ -1544,8 +1544,8 @@ Return as JSON array with this structure:
     "text": "Alternative objective text",
     "priorityStructure": {
       "keyPriority": "Priority name",
-      "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4"],
-      "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4"]
+      "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5"],
+      "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5"]
     },
     "confidence": 85,
     "source": "re-analysis"

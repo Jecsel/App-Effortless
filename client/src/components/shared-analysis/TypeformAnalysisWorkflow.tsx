@@ -2563,11 +2563,31 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                             <CheckCircle className="w-5 h-5 text-blue-600" />
                           )}
                         </div>
-                        <p className="text-gray-800">{current.text || current.objective || ''}</p>
+                        <p className="text-gray-800 font-medium">{current.text || current.objective || ''}</p>
                         {current.fullObjective && (
-                          <div className="mt-2 text-xs text-gray-600">
-                            <span>📋 {current.fullObjective.coreResponsibilities?.length || 0} responsibilities</span>
-                            <span className="ml-3">📊 {current.fullObjective.successMetrics?.length || 0} metrics</span>
+                          <div className="mt-3 space-y-3">
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📋 Core Responsibilities:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {current.fullObjective.coreResponsibilities?.slice(0, 5).map((resp: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{resp}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📊 Success Metrics:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {current.fullObjective.successMetrics?.slice(0, 5).map((metric: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{metric}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -2587,11 +2607,31 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                             <CheckCircle className="w-5 h-5 text-green-600" />
                           )}
                         </div>
-                        <p className="text-gray-800">{alternative.text || alternative.objective || ''}</p>
-                        {alternative.fullObjective && (
-                          <div className="mt-2 text-xs text-gray-600">
-                            <span>📋 {alternative.fullObjective.coreResponsibilities?.length || 0} responsibilities</span>
-                            <span className="ml-3">📊 {alternative.fullObjective.successMetrics?.length || 0} metrics</span>
+                        <p className="text-gray-800 font-medium">{alternative.text || alternative.objective || ''}</p>
+                        {(alternative.fullObjective || alternative.priorityStructure) && (
+                          <div className="mt-3 space-y-3">
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📋 Improved Core Responsibilities:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {(alternative.fullObjective?.coreResponsibilities || alternative.priorityStructure?.coreResponsibilities)?.slice(0, 5).map((resp: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{resp}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📊 Improved Success Metrics:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {(alternative.fullObjective?.successMetrics || alternative.priorityStructure?.successMetrics)?.slice(0, 5).map((metric: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{metric}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         )}
                       </div>

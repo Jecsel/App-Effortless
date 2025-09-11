@@ -1556,10 +1556,29 @@ export function StepRoleObjectives({
                         </div>
                         <p className="text-sm font-medium text-gray-900 mb-2">{objective.text}</p>
                         {objective.fullObjective?.priorityStructure && (
-                          <div className="text-xs text-gray-600 space-y-1">
-                            <p><strong>Priority:</strong> {objective.fullObjective.priorityStructure.keyPriority}</p>
-                            <p><strong>Responsibilities:</strong> {objective.fullObjective.priorityStructure.coreResponsibilities?.length || 0} items</p>
-                            <p><strong>Metrics:</strong> {objective.fullObjective.priorityStructure.successMetrics?.length || 0} items</p>
+                          <div className="space-y-3">
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📋 Core Responsibilities:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {objective.fullObjective.priorityStructure.coreResponsibilities?.slice(0, 5).map((resp: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{resp}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📊 Success Metrics:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {objective.fullObjective.priorityStructure.successMetrics?.slice(0, 5).map((metric: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{metric}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -1582,10 +1601,29 @@ export function StepRoleObjectives({
                         </div>
                         <p className="text-sm font-medium text-gray-900 mb-2">{altObjective.text}</p>
                         {altObjective.priorityStructure && (
-                          <div className="text-xs text-gray-600 space-y-1">
-                            <p><strong>Priority:</strong> {altObjective.priorityStructure.keyPriority}</p>
-                            <p><strong>Responsibilities:</strong> {altObjective.priorityStructure.coreResponsibilities?.length || 0} items</p>
-                            <p><strong>Metrics:</strong> {altObjective.priorityStructure.successMetrics?.length || 0} items</p>
+                          <div className="space-y-3">
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📋 Improved Core Responsibilities:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {altObjective.priorityStructure.coreResponsibilities?.slice(0, 5).map((resp: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{resp}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-1">📊 Improved Success Metrics:</p>
+                              <ul className="text-xs text-gray-600 space-y-1">
+                                {altObjective.priorityStructure.successMetrics?.slice(0, 5).map((metric: string, idx: number) => (
+                                  <li key={idx} className="flex items-start">
+                                    <span className="text-gray-400 mr-1">{idx + 1}.</span>
+                                    <span className="flex-1">{metric}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
                           </div>
                         )}
                       </div>
