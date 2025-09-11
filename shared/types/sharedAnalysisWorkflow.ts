@@ -180,15 +180,32 @@ export const keyTasksSchema = z.object({
 
 export type KeyTasks = z.infer<typeof keyTasksSchema>;
 
+// Support for objective versioning
+export const objectiveVersionSchema = z.object({
+  text: z.string(),
+  priorityStructure: z.object({
+    keyPriority: z.string(),
+    coreResponsibilities: z.array(z.string()),
+    successMetrics: z.array(z.string()),
+  }).optional(),
+  confidence: z.number().optional(),
+  source: z.enum(['transcript', 'sales-analysis', 'industry-template', 'ai-generated', 'combined', 're-analysis']).optional(),
+});
+
 // Legacy support - combined type for backward compatibility
 export const roleObjectivesSchema = z.object({
   coreObjectives: z.array(z.union([
     z.string(),
-    // Support the new structure with approval status
+    // Support the new structure with approval status and versioning
     z.object({
       text: z.string(),
       isApproved: z.boolean(),
       id: z.number().optional(),
+      // Versioning support
+      currentVersion: objectiveVersionSchema.optional(),
+      alternativeVersion: objectiveVersionSchema.optional(),
+      hasAlternative: z.boolean().optional(),
+      versionHistory: z.array(objectiveVersionSchema).optional(),
     }),
     // Support the legacy complex structure
     z.object({

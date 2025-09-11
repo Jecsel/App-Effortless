@@ -1452,6 +1452,145 @@ REQUIREMENTS:
   }
 });
 
+// Re-analyze objectives endpoint - generates alternative versions
+router.post('/re-analyze-objectives', async (req, res) => {
+  try {
+    const { shareToken, currentObjectives } = req.body;
+
+    if (!shareToken || !currentObjectives) {
+      return res.status(400).json({ error: 'Share token and current objectives are required' });
+    }
+
+    console.log('🔄 Starting re-analysis of objectives for share token:', shareToken);
+
+    // Get the share link and original meeting data
+    const shareLinks = await db.select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, shareToken))
+      .limit(1);
+
+    if (shareLinks.length === 0) {
+      return res.status(404).json({ error: 'Share link not found or expired' });
+    }
+
+    const shareLink = shareLinks[0];
+
+    const meetingResults = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, shareLink.meetingId))
+      .limit(1);
+
+    if (meetingResults.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    const meeting = meetingResults[0];
+
+    // Get the transcript for context
+    const transcriptResults = await db.select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meeting.id))
+      .limit(1);
+
+    const transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
+    
+    // Call Anthropic API for re-analysis
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY!,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 4000,
+        temperature: 0.5, // Higher temperature for more variation
+        messages: [{
+          role: 'user',
+          content: `You are an expert business strategist. Generate ALTERNATIVE versions of the following core role objectives. Create meaningful variations that provide different perspectives or approaches while maintaining the same core business goals.
+
+CURRENT OBJECTIVES:
+${JSON.stringify(currentObjectives, null, 2)}
+
+MEETING CONTEXT:
+Title: ${meeting.title}
+Transcript excerpt: ${typeof transcript?.content === 'string' ? transcript.content.substring(0, 2000) : 'No transcript available'}
+
+INSTRUCTIONS:
+1. Generate EXACTLY 5 alternative objectives that correspond to the current 5
+2. Each alternative should:
+   - Address the same core business need but with a different approach
+   - Have different responsibilities and metrics
+   - Be equally valid and valuable
+   - NOT be just a rewording - provide meaningful alternatives
+3. Maintain the "Systems/Processes" objective as one of the 5
+4. Make alternatives that are:
+   - More specific or more broad
+   - Focus on different aspects of the same goal
+   - Use different metrics or timelines
+   - Emphasize different priorities
+
+Return as JSON array with this structure:
+[
+  {
+    "text": "Alternative objective text",
+    "priorityStructure": {
+      "keyPriority": "Priority name",
+      "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4"],
+      "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4"]
+    },
+    "confidence": 85,
+    "source": "re-analysis"
+  }
+  // ... 4 more objectives
+]`
+        }]
+      })
+    });
+
+    if (!aiResponse.ok) {
+      const errorText = await aiResponse.text();
+      console.error('❌ Anthropic API error:', errorText);
+      throw new Error(`Anthropic API error: ${aiResponse.status} ${errorText}`);
+    }
+
+    const aiResult = await aiResponse.json();
+    const content = aiResult.content[0].text;
+    
+    console.log('🤖 Raw AI re-analysis response:', content.substring(0, 500) + '...');
+
+    // Parse the AI response
+    let alternativeObjectives;
+    try {
+      const jsonMatch = content.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        alternativeObjectives = JSON.parse(jsonMatch[0]);
+      } else {
+        throw new Error('No valid JSON array found in AI response');
+      }
+    } catch (parseError) {
+      console.error('❌ Failed to parse AI response:', parseError);
+      return res.status(500).json({ error: 'Failed to parse re-analysis results' });
+    }
+
+    console.log('✅ Re-analysis completed successfully');
+
+    res.json({
+      success: true,
+      alternativeObjectives,
+      message: 'Re-analysis completed successfully'
+    });
+
+  } catch (error) {
+    console.error('❌ Re-analysis error:', error);
+    res.status(500).json({ 
+      error: 'Failed to re-analyze objectives',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Endpoint to get GHL contact data for a specific meeting
 router.get('/meeting-contact/:meetingId', async (req, res) => {
   try {
