@@ -85,7 +85,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Transition to step
   const transitionMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
-      return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}`, {
+      return apiRequest(`${apiPath}/step/${stepNumber}`, {
         method: 'POST'
       });
     },
@@ -108,7 +108,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Autosave step data
   const autosaveMutation = useMutation({
     mutationFn: async ({ stepNumber, data }: { stepNumber: number; data: any }) => {
-      return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}`, {
+      return apiRequest(`${apiPath}/step/${stepNumber}`, {
         method: 'PATCH',
         data: data
       });
@@ -126,24 +126,24 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const aiAnalysisMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
       // Calling AI analysis API
-      return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/analyze`, {
+      return apiRequest(`${apiPath}/step/${stepNumber}/analyze`, {
         method: 'POST'
       });
     },
     onSuccess: (data, stepNumber) => {
       // Invalidate all shared workflow queries to force fresh data
       queryClient.invalidateQueries({ 
-        queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
+        queryKey: [apiPath] 
       });
       
       // Also invalidate the specific step data to ensure it refreshes
       queryClient.invalidateQueries({ 
-        queryKey: [`/api/shared-workflow/${shareToken}/step/${stepNumber}`] 
+        queryKey: [`${apiPath}/step/${stepNumber}`] 
       });
       
       // Force refetch the specific step data
       queryClient.refetchQueries({ 
-        queryKey: [`/api/shared-workflow/${shareToken}/step/${stepNumber}`] 
+        queryKey: [`${apiPath}/step/${stepNumber}`] 
       });
       
       toast({
@@ -157,7 +157,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         // Also trigger a refetch of step data
         if (stepNumber === 5) {
           queryClient.refetchQueries({ 
-            queryKey: [`/api/shared-workflow/${shareToken}/step/5`] 
+            queryKey: [`${apiPath}/step/5`] 
           });
         }
       }, 200);
@@ -174,14 +174,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Comprehensive AI analysis mutation
   const comprehensiveAnalysisMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+      return apiRequest(`${apiPath}/analyze-comprehensive`, {
         method: 'POST'
       });
     },
     onSuccess: (data) => {
       // Invalidate all shared workflow queries to force fresh data
       queryClient.invalidateQueries({ 
-        queryKey: [shareToken ? `/api/shared-workflow/${shareToken}` : `/api/shared-workflow/meeting/${meetingId}`] 
+        queryKey: [apiPath] 
       });
       
       toast({
@@ -204,7 +204,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Mark step complete
   const markCompleteMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
-      return apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/complete`, {
+      return apiRequest(`${apiPath}/step/${stepNumber}/complete`, {
         method: 'POST'
       });
     },
@@ -216,7 +216,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Complete workflow
   const completeWorkflowMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`/api/shared-workflow/${shareToken}/complete`, {
+      return apiRequest(`${apiPath}/complete`, {
         method: 'POST'
       });
     },
@@ -231,13 +231,13 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Get step data
   const getStepData = useCallback(async (stepNumber: number) => {
     try {
-      const data = await apiRequest(`/api/shared-workflow/${shareToken}/step/${stepNumber}/data`);
+      const data = await apiRequest(`${apiPath}/step/${stepNumber}/data`);
       return data.stepData;
     } catch (error) {
       // Failed to get step data
       return null;
     }
-  }, [shareToken]);
+  }, [apiPath]);
 
   // Autosave with debouncing
   const [autosaveTimeouts, setAutosaveTimeouts] = useState<Record<number, NodeJS.Timeout>>({});
@@ -306,7 +306,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         
         // Invalidate queries to force fresh data
         queryClient.invalidateQueries({ 
-          queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${stepNumber}` : `/api/shared-workflow/meeting/${meetingId}/step/${stepNumber}`] 
+          queryKey: [`${apiPath}/step/${stepNumber}`] 
         });
       } catch (error) {
         console.error('Failed to invalidate step version:', error);
@@ -350,7 +350,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
 
   // Auto-initialize on mount
   useEffect(() => {
-    if (shareToken && !isInitialized && !initializeMutation.isPending) {
+    if ((shareToken || meetingId) && !isInitialized && !initializeMutation.isPending) {
       console.log('🚀 Starting parallel initialization for faster loading');
       initializeMutation.mutate();
       
@@ -358,15 +358,15 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       // This reduces sequential loading time significantly
       setTimeout(() => {
         queryClient.prefetchQuery({
-          queryKey: [`/api/shared-workflow/${shareToken}/state`],
+          queryKey: [`${apiPath}/state`],
           queryFn: async () => {
-            const response = await apiRequest(`/api/shared-workflow/${shareToken}/state`);
+            const response = await apiRequest(`${apiPath}/state`);
             return response.workflowState || response;
           }
         });
       }, 50); // Small delay to ensure initialization starts first
     }
-  }, [shareToken, isInitialized, initializeMutation]);
+  }, [shareToken, meetingId, isInitialized, initializeMutation, apiPath, queryClient]);
 
   // Cleanup timeouts on unmount
   useEffect(() => {
