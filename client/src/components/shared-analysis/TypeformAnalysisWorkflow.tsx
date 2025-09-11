@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, startTransition } from 'react';
 import { useParams } from 'wouter';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useLocalStorageBackup } from '@/hooks/useLocalStorageBackup';
@@ -2972,7 +2972,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
                 <Button
                   onClick={() => {
-                  // Apply selected versions
+                  // Apply selected versions with non-blocking state update
                   const currentTasks = responses.keyTasks || [];
                   const updatedTasks = currentTasks.map((task: any, index: number) => {
                     if (selectedTaskVersions[index] === 'alternative' && alternativeTasks[index]) {
@@ -2981,14 +2981,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     return task;
                   });
                   
-                  // Update responses with new tasks
-                  setResponses({ ...responses, keyTasks: updatedTasks });
-                  
-                  // Close modal
+                  // Close modal first to improve perceived performance
                   setShowTasksVersionComparison(false);
-                  setAlternativeTasks([]);
-                  setSelectedTaskVersions({});
-                  setCurrentTaskPage(0);
+                  
+                  // Use startTransition for non-blocking state updates
+                  startTransition(() => {
+                    // Update responses with new tasks
+                    setResponses({ ...responses, keyTasks: updatedTasks });
+                    
+                    // Clear temporary state
+                    setAlternativeTasks([]);
+                    setSelectedTaskVersions({});
+                    setCurrentTaskPage(0);
+                  });
                   
                   toast({
                     title: 'Success',
