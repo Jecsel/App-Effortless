@@ -2835,6 +2835,153 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         </div>
       )}
       
+      {/* Tasks Version Comparison Modal */}
+      {showTasksVersionComparison && alternativeTasks.length > 0 && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-6xl max-h-[90vh] overflow-hidden">
+            <div className="p-6 border-b">
+              <h2 className="text-2xl font-bold">Compare Task Versions</h2>
+              <p className="text-gray-600 mt-1">Select which version you prefer for each task</p>
+            </div>
+            
+            <div className="p-6 overflow-y-auto max-h-[60vh]">
+              {alternativeTasks.map((alternative: any, index: number) => {
+                const currentTask = (responses.keyTasks || [])[index];
+                const isAlternativeSelected = selectedTaskVersions[index] === 'alternative';
+                
+                return (
+                  <div key={index} className="mb-6 pb-6 border-b last:border-b-0">
+                    <div className="mb-4">
+                      <span className="text-sm font-semibold text-gray-500">TASK {index + 1}</span>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Current Version */}
+                      <div 
+                        className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                          !isAlternativeSelected 
+                            ? 'border-blue-500 bg-blue-50' 
+                            : 'border-gray-300 hover:border-gray-400'
+                        }`}
+                        onClick={() => {
+                          setSelectedTaskVersions({
+                            ...selectedTaskVersions,
+                            [index]: 'current'
+                          });
+                        }}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="font-semibold text-sm">Current Version</span>
+                          {!isAlternativeSelected && (
+                            <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                              <Check className="w-3 h-3 text-white" />
+                            </div>
+                          )}
+                        </div>
+                        
+                        {currentTask && (
+                          <div className="space-y-3">
+                            <div>
+                              <p className="text-sm font-medium">{currentTask.title || currentTask.task}</p>
+                            </div>
+                            {currentTask.description && (
+                              <p className="text-xs text-gray-600">{currentTask.description}</p>
+                            )}
+                            <div className="flex gap-4 text-xs text-gray-500">
+                              {currentTask.priority && <span>Priority: {currentTask.priority}</span>}
+                              {currentTask.estimatedHours && <span>Hours: {currentTask.estimatedHours}</span>}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Alternative Version */}
+                      <div 
+                        className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                          isAlternativeSelected 
+                            ? 'border-green-500 bg-green-50' 
+                            : 'border-gray-300 hover:border-gray-400'
+                        }`}
+                        onClick={() => {
+                          setSelectedTaskVersions({
+                            ...selectedTaskVersions,
+                            [index]: 'alternative'
+                          });
+                        }}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="font-semibold text-sm">Improved Version</span>
+                          {isAlternativeSelected && (
+                            <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
+                              <Check className="w-3 h-3 text-white" />
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="space-y-3">
+                          <div>
+                            <p className="text-sm font-medium">{alternative.title}</p>
+                          </div>
+                          {alternative.description && (
+                            <p className="text-xs text-gray-600">{alternative.description}</p>
+                          )}
+                          <div className="flex gap-4 text-xs text-gray-500">
+                            {alternative.priority && <span>Priority: {alternative.priority}</span>}
+                            {alternative.estimatedHours && <span>Hours: {alternative.estimatedHours}</span>}
+                            {alternative.impactRating && <span>Impact: {alternative.impactRating}/10</span>}
+                            {alternative.effortRating && <span>Effort: {alternative.effortRating}/10</span>}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div className="p-6 border-t flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowTasksVersionComparison(false);
+                  setAlternativeTasks([]);
+                  setSelectedTaskVersions({});
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  // Apply selected versions
+                  const currentTasks = responses.keyTasks || [];
+                  const updatedTasks = currentTasks.map((task: any, index: number) => {
+                    if (selectedTaskVersions[index] === 'alternative' && alternativeTasks[index]) {
+                      return alternativeTasks[index];
+                    }
+                    return task;
+                  });
+                  
+                  // Update responses with new tasks
+                  setResponses({ ...responses, keyTasks: updatedTasks });
+                  
+                  // Close modal
+                  setShowTasksVersionComparison(false);
+                  setAlternativeTasks([]);
+                  setSelectedTaskVersions({});
+                  
+                  toast({
+                    title: 'Success',
+                    description: 'Key tasks updated with your selected versions',
+                  });
+                }}
+              >
+                Apply Selected Versions
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      
       {/* Refinement Dialog */}
       {refinementObjective && (
         <RefinementDialog
