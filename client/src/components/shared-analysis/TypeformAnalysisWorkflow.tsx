@@ -3037,22 +3037,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     setBatchTotal(updates.length);
                     setBatchProgress(0);
                     
-                    // Define batch size (process 3 tasks at a time)
-                    const BATCH_SIZE = 3;
+                    // Define batch sizes
+                    const PROCESS_BATCH_SIZE = 3; // For processing updates
+                    const STATE_BATCH_SIZE = 4; // For state updates (matches pagination)
                     
                     // Scheduler function - use requestIdleCallback if available, otherwise setTimeout
-                    const schedule = (callback: () => void) => {
+                    const schedule = (callback: () => void, delay: number = 40) => {
                       if ('requestIdleCallback' in window) {
-                        (window as any).requestIdleCallback(callback, { timeout: 50 });
+                        (window as any).requestIdleCallback(callback, { timeout: delay });
                       } else {
-                        setTimeout(callback, 40);
+                        setTimeout(callback, delay);
                       }
                     };
                     
-                    // Apply updates in batches (to ref only, no state updates)
+                    // Apply updates to working copy in batches
                     const applyNextBatch = (startIndex: number = 0) => {
                       try {
-                        const endIndex = Math.min(startIndex + BATCH_SIZE, updates.length);
+                        const endIndex = Math.min(startIndex + PROCESS_BATCH_SIZE, updates.length);
                         const batchUpdates = updates.slice(startIndex, endIndex);
                         
                         // Update the working copy in ref (no re-render)
@@ -3071,62 +3072,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         // Check if we have more batches to process
                         if (endIndex < updates.length) {
                           // Schedule next batch
-                          schedule(() => applyNextBatch(endIndex));
+                          schedule(() => applyNextBatch(endIndex), 30);
                         } else {
-                          // All batches complete - now apply the single state update
-                          schedule(() => {
-                            try {
-                              // Use React.startTransition for the final state update
-                              React.startTransition(() => {
-                                setResponses(prev => ({ 
-                                  ...prev, 
-                                  keyTasks: [...workingKeyTasksRef.current] 
-                                }));
-                              });
-                              
-                              // Clean up after a small delay to ensure state is updated
-                              setTimeout(() => {
-                                setIsApplyingBatch(false);
-                                setShowTasksVersionComparison(false);
-                                setAlternativeTasks([]);
-                                setSelectedTaskVersions({});
-                                setCurrentTaskPage(0);
-                                setBatchProgress(0);
-                                setBatchTotal(0);
-                                
-                                toast({
-                                  title: 'Success',
-                                  description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
-                                });
-                                
-                                // Trigger a single resize after updates complete
-                                const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
-                                textareas.forEach((textarea: any) => {
-                                  if (textarea) {
-                                    textarea.style.height = 'auto';
-                                    textarea.style.minHeight = '3rem';
-                                    if (textarea.value) {
-                                      const scrollHeight = textarea.scrollHeight;
-                                      const newHeight = Math.max(48, scrollHeight + 4);
-                                      textarea.style.height = newHeight + 'px';
-                                    }
-                                  }
-                                });
-                              }, 100);
-                            } catch (finalError) {
-                              console.error('Error applying final state update:', finalError);
-                              // Reset everything on error
-                              setIsApplyingBatch(false);
-                              setShowTasksVersionComparison(false);
-                              setBatchProgress(0);
-                              setBatchTotal(0);
-                              toast({
-                                title: 'Error',
-                                description: 'Failed to apply updates. Please try again.',
-                                variant: 'destructive'
-                              });
-                            }
-                          });
+                          // All processing complete - now apply state updates in smaller chunks
+                          applyStateUpdatesInChunks();
                         }
                       } catch (error) {
                         console.error('Error applying batch updates:', error);
@@ -3137,6 +3086,87 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           title: 'Error',
                           description: 'Failed to apply updates. Please try again.',
                           variant: 'destructive'
+                        });
+                      }
+                    };
+                    
+                    // Apply state updates in smaller chunks to prevent browser freeze
+                    const applyStateUpdatesInChunks = () => {
+                      const tasksToUpdate = [...workingKeyTasksRef.current];
+                      let currentChunk = 0;
+                      const totalChunks = Math.ceil(tasksToUpdate.length / STATE_BATCH_SIZE);
+                      
+                      const applyNextStateChunk = () => {
+                        const startIdx = currentChunk * STATE_BATCH_SIZE;
+                        const endIdx = Math.min(startIdx + STATE_BATCH_SIZE, tasksToUpdate.length);
+                        
+                        // Update state with a chunk of tasks
+                        React.startTransition(() => {
+                          setResponses(prev => {
+                            const newKeyTasks = [...(prev.keyTasks || [])];
+                            for (let i = startIdx; i < endIdx; i++) {
+                              newKeyTasks[i] = tasksToUpdate[i];
+                            }
+                            return {
+                              ...prev,
+                              keyTasks: newKeyTasks
+                            };
+                          });
+                        });
+                        
+                        currentChunk++;
+                        
+                        if (currentChunk < totalChunks) {
+                          // Schedule next chunk
+                          schedule(() => applyNextStateChunk(), 50);
+                        } else {
+                          // All chunks applied - clean up
+                          schedule(() => {
+                            setIsApplyingBatch(false);
+                            setShowTasksVersionComparison(false);
+                            setAlternativeTasks([]);
+                            setSelectedTaskVersions({});
+                            setCurrentTaskPage(0);
+                            setBatchProgress(0);
+                            setBatchTotal(0);
+                            
+                            toast({
+                              title: 'Success',
+                              description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
+                            });
+                            
+                            // Only resize visible textareas (current page)
+                            resizeVisibleTextareas();
+                          }, 100);
+                        }
+                      };
+                      
+                      // Start applying state chunks
+                      schedule(() => applyNextStateChunk(), 50);
+                    };
+                    
+                    // Resize only visible textareas (on current page)
+                    const resizeVisibleTextareas = () => {
+                      // Only resize textareas on the current page (4 tasks max)
+                      const startIdx = currentTaskPage * 4;
+                      const endIdx = Math.min(startIdx + 4, 16);
+                      
+                      for (let i = startIdx; i < endIdx; i++) {
+                        const textarea = document.querySelector(`textarea[data-testid="task-${i}-title"]`) as HTMLTextAreaElement;
+                        const descTextarea = document.querySelector(`textarea[data-testid="task-${i}-description"]`) as HTMLTextAreaElement;
+                        
+                        [textarea, descTextarea].forEach(el => {
+                          if (el) {
+                            requestAnimationFrame(() => {
+                              el.style.height = 'auto';
+                              el.style.minHeight = '3rem';
+                              if (el.value) {
+                                const scrollHeight = el.scrollHeight;
+                                const newHeight = Math.max(48, scrollHeight + 4);
+                                el.style.height = newHeight + 'px';
+                              }
+                            });
+                          }
                         });
                       }
                     };
