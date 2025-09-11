@@ -83,8 +83,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [showTasksVersionComparison, setShowTasksVersionComparison] = useState(false);
   const [alternativeTasks, setAlternativeTasks] = useState<any[]>([]);
   const [selectedTaskVersions, setSelectedTaskVersions] = useState<Record<number, 'current' | 'alternative'>>({});
-  const [currentTaskPage, setCurrentTaskPage] = useState(0);
-  const TASKS_PER_PAGE = 4;
   
   // Refinement state for individual objectives
   const [isRefining, setIsRefining] = useState(false);
@@ -1275,7 +1273,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       if (data.alternativeTasks) {
         setAlternativeTasks(data.alternativeTasks);
         setShowTasksVersionComparison(true);
-        setCurrentTaskPage(0); // Reset to first page
         
         // Initialize selected versions to all current
         const initialSelections: Record<number, 'current' | 'alternative'> = {};
@@ -2833,25 +2830,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <div className="p-6 border-b">
               <h2 className="text-2xl font-bold">Compare Task Versions</h2>
               <p className="text-gray-600 mt-1">Select which version you prefer for each task</p>
-              <div className="text-sm text-gray-500 mt-2">
-                Page {currentTaskPage + 1} of {Math.ceil(Math.min(alternativeTasks.length, 16) / TASKS_PER_PAGE)}
-                {" · "}Tasks {currentTaskPage * TASKS_PER_PAGE + 1}-{Math.min((currentTaskPage + 1) * TASKS_PER_PAGE, Math.min(alternativeTasks.length, 16))} of {Math.min(alternativeTasks.length, 16)}
-              </div>
             </div>
             
             <div className="p-6 overflow-y-auto max-h-[60vh]">
               {alternativeTasks
                 .slice(0, 16)
-                .slice(currentTaskPage * TASKS_PER_PAGE, (currentTaskPage + 1) * TASKS_PER_PAGE)
                 .map((alternative: any, index: number) => {
-                const actualIndex = currentTaskPage * TASKS_PER_PAGE + index;
-                const currentTask = (responses.keyTasks || [])[actualIndex];
-                const isAlternativeSelected = selectedTaskVersions[actualIndex] === 'alternative';
+                const currentTask = (responses.keyTasks || [])[index];
+                const isAlternativeSelected = selectedTaskVersions[index] === 'alternative';
                 
                 return (
-                  <div key={actualIndex} className="mb-6 pb-6 border-b last:border-b-0">
+                  <div key={index} className="mb-6 pb-6 border-b last:border-b-0">
                     <div className="mb-4">
-                      <span className="text-sm font-semibold text-gray-500">TASK {actualIndex + 1}</span>
+                      <span className="text-sm font-semibold text-gray-500">TASK {index + 1}</span>
                     </div>
                     
                     <div className="grid grid-cols-2 gap-4">
@@ -2865,7 +2856,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         onClick={() => {
                           setSelectedTaskVersions({
                             ...selectedTaskVersions,
-                            [actualIndex]: 'current'
+                            [index]: 'current'
                           });
                         }}
                       >
@@ -2904,7 +2895,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         onClick={() => {
                           setSelectedTaskVersions({
                             ...selectedTaskVersions,
-                            [actualIndex]: 'alternative'
+                            [index]: 'alternative'
                           });
                         }}
                       >
@@ -2938,34 +2929,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               })}
             </div>
             
-            <div className="p-6 border-t flex justify-between">
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentTaskPage(prev => Math.max(0, prev - 1))}
-                  disabled={currentTaskPage === 0}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => setCurrentTaskPage(prev => 
-                    Math.min(Math.ceil(Math.min(alternativeTasks.length, 16) / TASKS_PER_PAGE) - 1, prev + 1)
-                  )}
-                  disabled={currentTaskPage >= Math.ceil(Math.min(alternativeTasks.length, 16) / TASKS_PER_PAGE) - 1}
-                >
-                  Next
-                </Button>
-              </div>
-              
-              <div className="flex gap-3">
+            <div className="p-6 border-t flex justify-end gap-3">
                 <Button
                   variant="outline"
                   onClick={() => {
                     setShowTasksVersionComparison(false);
                     setAlternativeTasks([]);
                     setSelectedTaskVersions({});
-                    setCurrentTaskPage(0);
                   }}
                 >
                   Cancel
@@ -2992,7 +2962,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     // Clear temporary state
                     setAlternativeTasks([]);
                     setSelectedTaskVersions({});
-                    setCurrentTaskPage(0);
                   });
                   
                   toast({
