@@ -2079,4 +2079,139 @@ Return ONLY a JSON object with this exact structure:
   }
 });
 
+// Endpoint to refine a single task with custom prompt
+router.post('/shared-workflow/:shareToken/step/5/tasks/:taskIndex/refine', async (req, res) => {
+  try {
+    const { shareToken, taskIndex } = req.params;
+    console.log(`🔧 Refinement request for task ${taskIndex} in share ${shareToken}`);
+    const { prompt, task, meetingId } = req.body;
+    
+    if (!prompt || !task) {
+      return res.status(400).json({
+        success: false,
+        message: 'Prompt and current task are required'
+      });
+    }
+
+    // Validate task structure
+    if (!task.title || !task.description || !task.category) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid task structure'
+      });
+    }
+
+    // Get the transcript for context
+    let transcript = null;
+    if (meetingId) {
+      const transcriptResults = await db.select()
+        .from(transcripts)
+        .where(eq(transcripts.meetingId, meetingId))
+        .limit(1);
+      
+      transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
+    }
+    
+    // Call Anthropic API for single task refinement
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY!,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 2000,
+        temperature: 0.4, // Lower temperature for controlled refinement
+        messages: [{
+          role: 'user',
+          content: `You are an expert business operations specialist. Refine the following delegation task based on the user's specific request.
+
+CURRENT TASK:
+${JSON.stringify(task, null, 2)}
+
+USER REQUEST:
+"${prompt}"
+
+${transcript ? `MEETING CONTEXT:
+Transcript excerpt: ${transcript.rawText ? transcript.rawText.substring(0, 1500) : 'No transcript available'}` : ''}
+
+INSTRUCTIONS:
+1. Maintain the core intent and business value of the original task
+2. Apply the user's refinement request precisely
+3. Make the task MORE specific and actionable
+4. Include clear step-by-step actions where applicable
+5. Specify tools, systems, or processes to use
+6. Add measurable outcomes or quality standards
+7. Keep the same professional tone and delegation-ready format
+
+Return ONLY a JSON object with this exact structure:
+{
+  "title": "Refined task title (action-oriented)",
+  "description": "Detailed 3-4 sentence description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
+  "category": "Communication|Bookkeeping|Operations/Compliance|Administrative Support|Systems/Processes|Other",
+  "impactRating": 8,
+  "effortRating": 4,
+  "estimatedHours": 10,
+  "priority": "High|Medium|Low",
+  "delegationScore": 8.5
+}`
+        }]
+      })
+    });
+
+    if (!aiResponse.ok) {
+      throw new Error(`AI API failed: ${await aiResponse.text()}`);
+    }
+
+    const aiData = await aiResponse.json();
+    const content = aiData.content[0].text;
+    
+    // Parse and validate the response
+    let refinedTask;
+    try {
+      refinedTask = JSON.parse(content);
+      
+      // Ensure all required fields are present
+      if (!refinedTask.title || !refinedTask.description || !refinedTask.category) {
+        throw new Error('Missing required fields in refined task');
+      }
+      
+      // Ensure priority is valid (case-insensitive)
+      if (refinedTask.priority) {
+        const validPriorities = ['high', 'medium', 'low'];
+        const normalizedPriority = refinedTask.priority.toLowerCase();
+        if (!validPriorities.includes(normalizedPriority)) {
+          refinedTask.priority = 'medium';
+        } else {
+          // Capitalize first letter for consistent display
+          refinedTask.priority = normalizedPriority.charAt(0).toUpperCase() + normalizedPriority.slice(1);
+        }
+      }
+      
+    } catch (parseError) {
+      console.error('Failed to parse AI response:', parseError);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to parse AI refinement'
+      });
+    }
+
+    console.log(`✅ Successfully refined task ${taskIndex}`);
+    res.json({
+      success: true,
+      refinedTask,
+      originalTaskIndex: taskIndex
+    });
+    
+  } catch (error) {
+    console.error('Failed to refine task:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to refine task'
+    });
+  }
+});
+
 export default router;

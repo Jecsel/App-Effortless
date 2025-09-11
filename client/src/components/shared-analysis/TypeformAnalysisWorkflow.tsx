@@ -19,6 +19,7 @@ import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import RefinementDialog from './RefinementDialog';
+import { TaskRefinementDialog } from './TaskRefinementDialog';
 import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
@@ -95,6 +96,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [refinementObjective, setRefinementObjective] = useState<any>(null);
   const [refinementObjectiveIndex, setRefinementObjectiveIndex] = useState<number>(0);
   const [selectedVersions, setSelectedVersions] = useState<Record<number, 'current' | 'alternative'>>({});
+  
+  // Refinement state for individual tasks
+  const [isTaskRefinementDialogOpen, setIsTaskRefinementDialogOpen] = useState(false);
+  const [refinementTask, setRefinementTask] = useState<any>(null);
+  const [refinementTaskIndex, setRefinementTaskIndex] = useState<number>(0);
   
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
@@ -1341,6 +1347,43 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     });
   }, [refinementObjectiveIndex, responses, toast]);
   
+  // Handle refining individual task
+  const handleRefineTask = useCallback((task: any, index: number) => {
+    console.log('🔧 Opening task refinement dialog for task:', task);
+    setRefinementTask(task);
+    setRefinementTaskIndex(index);
+    setIsTaskRefinementDialogOpen(true);
+  }, []);
+  
+  // Handle accepting a refined task
+  const handleAcceptTaskRefinement = useCallback((refinedTask: any) => {
+    console.log('✅ Accepting refined task:', refinedTask);
+    
+    // Update the tasks in responses
+    const currentTasks = responses.keyTasks || [];
+    const updatedTasks = currentTasks.map((task: any, idx: number) => {
+      if (idx === refinementTaskIndex) {
+        return refinedTask;
+      }
+      return task;
+    });
+    
+    // Update responses with the refined task
+    setResponses(prev => ({
+      ...prev,
+      keyTasks: updatedTasks
+    }));
+    
+    // Close dialog
+    setIsTaskRefinementDialogOpen(false);
+    setRefinementTask(null);
+    
+    toast({
+      title: 'Success',
+      description: 'Task refined successfully!',
+    });
+  }, [refinementTaskIndex, responses, toast]);
+  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -2374,43 +2417,56 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                  className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
                               <div className="space-y-3">
                                 <div className="w-full">
-                                  <textarea
-                                    value={taskTitle}
-                                    onChange={(e) => {
-                                      const newTasks = [...tasks];
-                                      const originalIndex = task.originalIndex;
-                                      if (typeof newTasks[originalIndex] === 'string') {
-                                        newTasks[originalIndex] = e.target.value;
-                                      } else {
-                                        const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
-                                        newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
-                                      }
-                                      handleResponseChange(newTasks);
-                                    }}
-                                    placeholder="Enter task"
-                                    className="w-full text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-normal text-gray-800"
-                                    rows={Math.max(2, Math.ceil(taskTitle.length / 45))}
-                                    style={{ 
-                                      overflow: 'visible',
-                                      minHeight: '3rem',
-                                      lineHeight: '1.4',
-                                      wordBreak: 'break-word',
-                                      whiteSpace: 'pre-wrap'
-                                    }}
-                                    onInput={(e) => {
-                                      const target = e.target as HTMLTextAreaElement;
-                                      target.style.height = 'auto';
-                                      target.style.height = target.scrollHeight + 'px';
-                                    }}
-                                    onFocus={(e) => {
-                                      const target = e.target as HTMLTextAreaElement;
-                                      setTimeout(() => {
+                                  <div className="flex items-start justify-between gap-2">
+                                    <textarea
+                                      value={taskTitle}
+                                      onChange={(e) => {
+                                        const newTasks = [...tasks];
+                                        const originalIndex = task.originalIndex;
+                                        if (typeof newTasks[originalIndex] === 'string') {
+                                          newTasks[originalIndex] = e.target.value;
+                                        } else {
+                                          const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
+                                          newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
+                                        }
+                                        handleResponseChange(newTasks);
+                                      }}
+                                      placeholder="Enter task"
+                                      className="flex-1 text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-normal text-gray-800"
+                                      rows={Math.max(2, Math.ceil(taskTitle.length / 45))}
+                                      style={{ 
+                                        overflow: 'visible',
+                                        minHeight: '3rem',
+                                        lineHeight: '1.4',
+                                        wordBreak: 'break-word',
+                                        whiteSpace: 'pre-wrap'
+                                      }}
+                                      onInput={(e) => {
+                                        const target = e.target as HTMLTextAreaElement;
                                         target.style.height = 'auto';
                                         target.style.height = target.scrollHeight + 'px';
-                                      }, 0);
-                                    }}
-                                    data-testid={`task-${task.originalIndex}`}
-                                  />
+                                      }}
+                                      onFocus={(e) => {
+                                        const target = e.target as HTMLTextAreaElement;
+                                        setTimeout(() => {
+                                          target.style.height = 'auto';
+                                          target.style.height = target.scrollHeight + 'px';
+                                        }, 0);
+                                      }}
+                                      data-testid={`task-${task.originalIndex}`}
+                                    />
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleRefineTask(task, task.originalIndex)}
+                                      disabled={isRefining}
+                                      className="border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800 flex-shrink-0"
+                                      data-testid={`button-refine-task-${task.originalIndex}`}
+                                    >
+                                      <Sparkles className="w-4 h-4 mr-1" />
+                                      Refine
+                                    </Button>
+                                  </div>
                                   {taskDescription && (
                                     <div className="mt-2 p-3 bg-gray-50 rounded-md">
                                       <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
@@ -3088,6 +3144,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           shareToken={shareToken}
           meetingId={responses.meetingId || 0}
           onAcceptRefinement={handleAcceptRefinement}
+        />
+      )}
+      
+      {/* Task Refinement Dialog */}
+      {refinementTask && (
+        <TaskRefinementDialog
+          open={isTaskRefinementDialogOpen}
+          onOpenChange={setIsTaskRefinementDialogOpen}
+          task={refinementTask}
+          taskIndex={refinementTaskIndex}
+          shareToken={shareToken}
+          meetingId={responses.meetingId || 0}
+          onAcceptRefinement={handleAcceptTaskRefinement}
         />
       )}
     </>
