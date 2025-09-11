@@ -1620,6 +1620,184 @@ router.get('/meeting-contact/:meetingId', async (req, res) => {
   }
 });
 
+// Re-analyze key tasks endpoint - generates alternative versions  
+router.post('/re-analyze-tasks', async (req, res) => {
+  console.log('🎯 Re-analyze tasks endpoint hit!', {
+    method: req.method,
+    path: req.path,
+    body: req.body
+  });
+  
+  try {
+    const { shareToken, currentTasks } = req.body;
+
+    if (!shareToken || !currentTasks) {
+      console.error('❌ Missing required fields:', { shareToken: !!shareToken, currentTasks: !!currentTasks });
+      return res.status(400).json({ error: 'Share token and current tasks are required' });
+    }
+
+    console.log('🔄 Starting re-analysis of tasks for share token:', shareToken, 'with', currentTasks?.length, 'tasks');
+
+    // Get the share link and original meeting data
+    const shareLinks = await db.select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, shareToken))
+      .limit(1);
+
+    if (shareLinks.length === 0) {
+      return res.status(404).json({ error: 'Share link not found or expired' });
+    }
+
+    const shareLink = shareLinks[0];
+
+    const meetingResults = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, shareLink.meetingId))
+      .limit(1);
+
+    if (meetingResults.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    const meeting = meetingResults[0];
+
+    // Get the transcript for context
+    const transcriptResults = await db.select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meeting.id))
+      .limit(1);
+
+    const transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
+    
+    // Get existing analysis data for context
+    const analysisResults = await db.select()
+      .from(analyses)
+      .where(eq(analyses.meetingId, meeting.id))
+      .orderBy(desc(analyses.createdAt))
+      .limit(1);
+      
+    const analysisData = analysisResults[0]?.data as any || {};
+    
+    // Call Anthropic API for re-analysis
+    const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY!,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 8000,
+        temperature: 0.5, // Higher temperature for more variation
+        messages: [{
+          role: 'user',
+          content: `You are an expert business operations specialist. Generate ALTERNATIVE versions of the following key tasks for delegation to a virtual assistant. Create meaningful variations that provide different approaches or more specific implementations.
+
+CURRENT TASKS (${currentTasks.length} tasks):
+${JSON.stringify(currentTasks, null, 2)}
+
+BUSINESS CONTEXT:
+${analysisData.businessIntelligence ? `
+Industry: ${analysisData.businessIntelligence.industryType?.join(', ') || 'Not specified'}
+Business: ${analysisData.businessIntelligence.businessDescription || 'Not specified'}
+Tools: ${analysisData.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
+` : ''}
+
+MEETING CONTEXT:
+Title: ${meeting.title}
+Transcript excerpt: ${transcript?.rawText ? transcript.rawText.substring(0, 2000) : 'No transcript available'}
+
+INSTRUCTIONS:
+1. Generate EXACTLY 16 alternative tasks that provide better, more actionable versions
+2. Each alternative task should:
+   - Be MORE specific and detailed than the original
+   - Include clear step-by-step actions where applicable
+   - Specify tools, systems, or processes to use
+   - Add measurable outcomes or quality standards
+   - Include time estimates and priority levels
+3. Maintain the same categories but improve the tasks:
+   - Communication
+   - Bookkeeping  
+   - Operations/Compliance
+   - Administrative Support
+   - Systems/Processes
+   - Other relevant categories
+4. For each task provide:
+   - A clear, action-oriented title
+   - A comprehensive 3-4 sentence description
+   - Impact rating (1-10)
+   - Effort rating (1-10)
+   - Estimated hours per week
+   - Priority level (High/Medium/Low)
+
+Return as JSON array with this EXACT structure:
+[
+  {
+    "title": "Specific action-oriented task title",
+    "description": "Detailed 3-4 sentence description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
+    "category": "Communication|Bookkeeping|Operations/Compliance|Administrative Support|Systems/Processes|Other",
+    "impactRating": 8,
+    "effortRating": 4,
+    "estimatedHours": 10,
+    "priority": "High",
+    "delegationScore": 8.5
+  }
+  // ... 15 more tasks
+]`
+        }]
+      })
+    });
+
+    if (!aiResponse.ok) {
+      const errorText = await aiResponse.text();
+      console.error('❌ Anthropic API error:', errorText);
+      throw new Error(`Anthropic API error: ${aiResponse.status} ${errorText}`);
+    }
+
+    const aiResult = await aiResponse.json();
+    const content = aiResult.content[0].text;
+    
+    console.log('🤖 Raw AI re-analysis response:', content.substring(0, 500) + '...');
+
+    // Parse the AI response
+    let alternativeTasks;
+    try {
+      const jsonMatch = content.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        alternativeTasks = JSON.parse(jsonMatch[0]);
+        // Ensure we have exactly 16 tasks
+        if (alternativeTasks.length !== 16) {
+          console.warn(`⚠️ AI returned ${alternativeTasks.length} tasks instead of 16, adjusting...`);
+          if (alternativeTasks.length > 16) {
+            alternativeTasks = alternativeTasks.slice(0, 16);
+          }
+        }
+      } else {
+        throw new Error('No valid JSON array found in AI response');
+      }
+    } catch (parseError) {
+      console.error('❌ Failed to parse AI response:', parseError);
+      return res.status(500).json({ error: 'Failed to parse re-analysis results' });
+    }
+
+    console.log('✅ Task re-analysis completed successfully');
+
+    res.json({
+      success: true,
+      alternativeTasks,
+      message: 'Task re-analysis completed successfully'
+    });
+
+  } catch (error) {
+    console.error('❌ Task re-analysis error:', error);
+    res.status(500).json({ 
+      error: 'Failed to re-analyze tasks',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Reset stuck analysis endpoint
 router.post('/cache/reset/:shareToken', async (req, res) => {
   try {
