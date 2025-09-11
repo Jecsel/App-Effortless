@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts } from '../../shared/schema';
+import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts, analyses } from '../../shared/schema';
 import { eq, and, gt, desc, lt, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';

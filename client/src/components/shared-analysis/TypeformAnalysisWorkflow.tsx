@@ -79,6 +79,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [showVersionComparison, setShowVersionComparison] = useState(false);
   const [alternativeObjectives, setAlternativeObjectives] = useState<any[]>([]);
   
+  // Re-analysis state for tasks
+  const [showTasksVersionComparison, setShowTasksVersionComparison] = useState(false);
+  const [alternativeTasks, setAlternativeTasks] = useState<any[]>([]);
+  const [selectedTaskVersions, setSelectedTaskVersions] = useState<Record<number, 'current' | 'alternative'>>({});
+  
   // Refinement state for individual objectives
   const [isRefining, setIsRefining] = useState(false);
   const [isRefinementDialogOpen, setIsRefinementDialogOpen] = useState(false);
@@ -1240,6 +1245,66 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [shareToken, responses, toast]);
   
+  // Handle re-analyze key tasks
+  const handleReAnalyzeTasks = useCallback(async () => {
+    console.log('🚀 Re-analyze tasks button clicked!', {
+      shareToken,
+      tasks: responses.keyTasks || []
+    });
+    
+    try {
+      setIsReAnalyzing(true);
+      
+      // Get current tasks to send to the API
+      const currentTasks = responses.keyTasks || [];
+      
+      console.log('📤 Sending re-analyze tasks request to API...', {
+        endpoint: '/api/share-analysis/re-analyze-tasks',
+        payload: { shareToken, currentTasks }
+      });
+      
+      const response = await fetch('/api/share-analysis/re-analyze-tasks', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shareToken,
+          currentTasks
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to re-analyze tasks');
+      }
+      
+      const data = await response.json();
+      console.log('📥 Re-analyze tasks API response:', data);
+      
+      if (data.alternativeTasks) {
+        console.log('✅ Setting alternative tasks and showing comparison modal');
+        setAlternativeTasks(data.alternativeTasks);
+        setShowTasksVersionComparison(true);
+        
+        // Initialize selected versions to all current
+        const initialSelections: Record<number, 'current' | 'alternative'> = {};
+        data.alternativeTasks.forEach((_: any, index: number) => {
+          initialSelections[index] = 'current';
+        });
+        setSelectedTaskVersions(initialSelections);
+      }
+    } catch (error) {
+      console.error('Task re-analysis failed:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to generate improved task versions. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsReAnalyzing(false);
+    }
+  }, [shareToken, responses, toast]);
+  
   // Handle refining individual objective
   const handleRefineObjective = useCallback((objective: any, index: number) => {
     console.log('🔧 Opening refinement dialog for objective:', objective);
@@ -2254,6 +2319,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         return (
           <div className="space-y-6">
+            {/* Add re-analyze button for tasks */}
+            {tasks.length > 0 && (
+              <Button
+                onClick={handleReAnalyzeTasks}
+                disabled={isReAnalyzing}
+                variant="outline"
+                size="sm"
+                className="w-full mb-4"
+              >
+                {isReAnalyzing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Re-analyzing Key Tasks...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                    Re-analyze Key Tasks
+                  </>
+                )}
+              </Button>
+            )}
             {tasks.length > 16 && (
               <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-blue-700">
