@@ -2414,9 +2414,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           
                           return (
                             <div key={`${category}-${taskIndex}`} 
-                                 className={`${config.borderColor} border-l-4 bg-purple-50 rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
-                              <div className="space-y-3">
-                                <div className="w-full">
+                                 className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all overflow-hidden`}>
+                              <div className="space-y-0">
+                                <div className="w-full bg-purple-50 p-4">
                                   <div className="flex items-center justify-between gap-3">
                                     <p className="flex-1 text-base text-gray-800 leading-relaxed">
                                       {taskTitle}
@@ -2433,14 +2433,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                       Refine
                                     </Button>
                                   </div>
-                                  {taskDescription && (
-                                    <div className="mt-2 p-3 bg-gray-50 rounded-md">
-                                      <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
-                                    </div>
-                                  )}
                                 </div>
-                                
-                                <div className="flex items-center justify-between flex-wrap gap-3">
+                                {taskDescription && (
+                                  <div className="px-4 pt-3">
+                                    <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
+                                  </div>
+                                )}
+                                <div className="px-4 pb-4 pt-3">
+                                  <div className="flex items-center justify-between flex-wrap gap-3">
                                   <div className="flex items-center gap-4 flex-wrap">
                                     {task.priority && (
                                       <div className="flex items-center gap-2">
@@ -2503,18 +2503,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                     )}
                                   </div>
                                   
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
-                                      handleResponseChange(newTasks);
-                                    }}
-                                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                  >
-                                    Remove
-                                  </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
+                                        handleResponseChange(newTasks);
+                                      }}
+                                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                    >
+                                      Remove
+                                    </Button>
+                                  </div>
                                 </div>
                               </div>
                             </div>
