@@ -1904,7 +1904,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             
             {objectives.map((obj: any, index: number) => {
               // Handle both text field (from backend) and objective field (legacy)
-              const objective = typeof obj === 'string' ? { text: obj } : obj;
+              const objective = typeof obj === 'string' ? { text: obj, id: index } : { ...obj, id: obj.id || index };
               const priorityStruct = objective.fullObjective || objective.priorityStructure;
               
               return (

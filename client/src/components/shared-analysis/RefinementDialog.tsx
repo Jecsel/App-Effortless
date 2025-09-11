@@ -67,8 +67,10 @@ export default function RefinementDialog({
 
   const refineMutation = useMutation({
     mutationFn: async () => {
+      // Use objective.id if available, otherwise use objectiveIndex
+      const objectiveId = objective.id || objectiveIndex;
       const response = await apiRequest(
-        `/api/shared-workflow/${shareToken}/step/4/objectives/${objective.id}/refine`,
+        `/api/shared-workflow/${shareToken}/step/4/objectives/${objectiveId}/refine`,
         {
           method: 'POST',
           data: {
