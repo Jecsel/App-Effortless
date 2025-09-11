@@ -2995,24 +2995,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
                 <Button
                   onClick={() => {
-                    // Simple approach: Only update the tasks that actually changed
-                    const updatedTasks = [...(responses.keyTasks || [])];
-                    let changeCount = 0;
+                    // Collect the updates we need to apply
+                    const updates: Array<{ index: number; task: any }> = [];
                     
-                    // Only modify the specific tasks that were changed
                     Object.entries(selectedTaskVersions).forEach(([indexStr, version]) => {
                       const index = parseInt(indexStr);
                       if (version === 'alternative' && alternativeTasks[index]) {
                         // Normalize priority to lowercase to fix validation errors
-                        updatedTasks[index] = {
+                        const updatedTask = {
                           ...alternativeTasks[index],
                           priority: alternativeTasks[index].priority?.toLowerCase() || 'medium'
                         };
-                        changeCount++;
+                        updates.push({ index, task: updatedTask });
                       }
                     });
                     
-                    if (changeCount === 0) {
+                    if (updates.length === 0) {
                       toast({
                         title: 'No Changes',
                         description: 'No tasks were selected for update',
@@ -3020,47 +3018,55 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       return;
                     }
                     
-                    // Show updating state briefly
-                    setIsApplyingBatch(true);
+                    // Close the modal immediately to prevent freeze
+                    setShowTasksVersionComparison(false);
+                    setAlternativeTasks([]);
+                    setSelectedTaskVersions({});
+                    setCurrentTaskPage(0);
                     
-                    // Single state update - only updates the changed tasks
-                    setResponses(prev => ({ 
-                      ...prev, 
-                      keyTasks: updatedTasks 
-                    }));
-                    
-                    // Clean up after a brief delay to ensure state is updated
-                    setTimeout(() => {
-                      setIsApplyingBatch(false);
-                      setShowTasksVersionComparison(false);
-                      setAlternativeTasks([]);
-                      setSelectedTaskVersions({});
-                      setCurrentTaskPage(0);
-                      
-                      toast({
-                        title: 'Success',
-                        description: `Updated ${changeCount} task${changeCount > 1 ? 's' : ''} with your selected versions`,
-                      });
-                      
-                      // Resize only the textareas that were changed
-                      Object.keys(selectedTaskVersions).forEach(indexStr => {
-                        const index = parseInt(indexStr);
-                        const textarea = document.querySelector(`textarea[data-testid="task-${index}-title"]`) as HTMLTextAreaElement;
-                        const descTextarea = document.querySelector(`textarea[data-testid="task-${index}-description"]`) as HTMLTextAreaElement;
+                    // Apply updates after modal has closed (prevents browser freeze)
+                    // Use requestAnimationFrame to ensure modal is fully unmounted
+                    requestAnimationFrame(() => {
+                      requestAnimationFrame(() => {
+                        // Fix stale-state risk: compute updates from fresh state
+                        setResponses(prev => {
+                          const updatedTasks = [...(prev.keyTasks || [])];
+                          
+                          // Apply each update
+                          updates.forEach(({ index, task }) => {
+                            updatedTasks[index] = task;
+                          });
+                          
+                          return { ...prev, keyTasks: updatedTasks };
+                        });
                         
-                        [textarea, descTextarea].forEach(el => {
-                          if (el) {
-                            el.style.height = 'auto';
-                            el.style.minHeight = '3rem';
-                            if (el.value) {
-                              const scrollHeight = el.scrollHeight;
-                              const newHeight = Math.max(48, scrollHeight + 4);
-                              el.style.height = newHeight + 'px';
-                            }
-                          }
+                        // Show success message
+                        toast({
+                          title: 'Success',
+                          description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
+                        });
+                        
+                        // Resize textareas after a short delay (after React has re-rendered)
+                        requestAnimationFrame(() => {
+                          updates.forEach(({ index }) => {
+                            const textarea = document.querySelector(`textarea[data-testid="task-${index}-title"]`) as HTMLTextAreaElement;
+                            const descTextarea = document.querySelector(`textarea[data-testid="task-${index}-description"]`) as HTMLTextAreaElement;
+                            
+                            [textarea, descTextarea].forEach(el => {
+                              if (el) {
+                                el.style.height = 'auto';
+                                el.style.minHeight = '3rem';
+                                if (el.value) {
+                                  const scrollHeight = el.scrollHeight;
+                                  const newHeight = Math.max(48, scrollHeight + 4);
+                                  el.style.height = newHeight + 'px';
+                                }
+                              }
+                            });
+                          });
                         });
                       });
-                    }, 100);
+                    });
                   }}
                   disabled={isApplyingBatch}
                 >
