@@ -1217,16 +1217,16 @@ export function StepRoleObjectives({
                               </Badge>
                             )}
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleOpenRefinement(objective, index);
                               }}
-                              className="h-6 px-2 text-xs hover:bg-purple-50 hover:text-purple-600"
+                              className="ml-auto border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800"
                               data-testid={`button-refine-objective-${index}`}
                             >
-                              <Sparkles className="w-3 h-3 mr-1" />
+                              <Sparkles className="w-4 h-4 mr-1" />
                               Refine
                             </Button>
                           </div>
