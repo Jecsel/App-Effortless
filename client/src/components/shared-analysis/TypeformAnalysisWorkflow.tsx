@@ -86,6 +86,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [currentTaskPage, setCurrentTaskPage] = useState(0);
   const TASKS_PER_PAGE = 4;
   
+  // Progress tracking for batch updates
+  const [isApplyingBatch, setIsApplyingBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [batchTotal, setBatchTotal] = useState(0);
+  
   // Refinement state for individual objectives
   const [isRefining, setIsRefining] = useState(false);
   const [isRefinementDialogOpen, setIsRefinementDialogOpen] = useState(false);
@@ -2958,6 +2963,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
               </div>
               
+              {/* Progress indicator for batch updates */}
+              {isApplyingBatch && (
+                <div className="space-y-2 mb-4">
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Applying updates...</span>
+                    <span>{batchProgress} / {batchTotal} tasks updated</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div 
+                      className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${(batchProgress / batchTotal) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              
               <div className="flex gap-3">
                 <Button
                   variant="outline"
@@ -2967,52 +2988,94 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     setSelectedTaskVersions({});
                     setCurrentTaskPage(0);
                   }}
+                  disabled={isApplyingBatch}
                 >
                   Cancel
                 </Button>
                 <Button
                   onClick={() => {
-                    // Build the updated tasks array
+                    // Collect updates to apply
+                    const updates: Array<{ index: number; task: any }> = [];
                     const currentTasks = responses.keyTasks || [];
-                    let hasChanges = false;
-                    const updatedTasks = currentTasks.map((task: any, index: number) => {
-                      if (selectedTaskVersions[index] === 'alternative' && alternativeTasks[index]) {
-                        hasChanges = true;
-                        return alternativeTasks[index];
+                    
+                    Object.entries(selectedTaskVersions).forEach(([indexStr, version]) => {
+                      const index = parseInt(indexStr);
+                      if (version === 'alternative' && alternativeTasks[index]) {
+                        updates.push({ index, task: alternativeTasks[index] });
                       }
-                      return task;
                     });
                     
-                    // Close modal first
-                    setShowTasksVersionComparison(false);
-                    
-                    // Apply changes if any were made
-                    if (hasChanges) {
-                      // Use requestAnimationFrame to defer the update
-                      requestAnimationFrame(() => {
-                        setResponses(prev => ({ ...prev, keyTasks: updatedTasks }));
-                        setAlternativeTasks([]);
-                        setSelectedTaskVersions({});
-                        setCurrentTaskPage(0);
-                        
-                        toast({
-                          title: 'Success',
-                          description: 'Key tasks updated with your selected versions',
-                        });
-                      });
-                    } else {
-                      setAlternativeTasks([]);
-                      setSelectedTaskVersions({});
-                      setCurrentTaskPage(0);
-                      
+                    if (updates.length === 0) {
                       toast({
                         title: 'No Changes',
                         description: 'No tasks were selected for update',
                       });
+                      return;
                     }
+                    
+                    // Start batch update process
+                    setIsApplyingBatch(true);
+                    setBatchTotal(updates.length);
+                    setBatchProgress(0);
+                    
+                    // Define batch size (process 3 tasks at a time)
+                    const BATCH_SIZE = 3;
+                    
+                    // Scheduler function - use requestIdleCallback if available, otherwise setTimeout
+                    const schedule = (callback: () => void) => {
+                      if ('requestIdleCallback' in window) {
+                        (window as any).requestIdleCallback(callback, { timeout: 50 });
+                      } else {
+                        setTimeout(callback, 40);
+                      }
+                    };
+                    
+                    // Apply updates in batches
+                    const applyNextBatch = (startIndex: number = 0) => {
+                      const endIndex = Math.min(startIndex + BATCH_SIZE, updates.length);
+                      const batchUpdates = updates.slice(startIndex, endIndex);
+                      
+                      // Apply this batch of updates
+                      setResponses(prev => {
+                        const newKeyTasks = [...(prev.keyTasks || [])];
+                        batchUpdates.forEach(({ index, task }) => {
+                          newKeyTasks[index] = task;
+                        });
+                        return { ...prev, keyTasks: newKeyTasks };
+                      });
+                      
+                      // Update progress
+                      setBatchProgress(endIndex);
+                      
+                      // Check if we have more batches to process
+                      if (endIndex < updates.length) {
+                        // Schedule next batch
+                        schedule(() => applyNextBatch(endIndex));
+                      } else {
+                        // All batches complete
+                        schedule(() => {
+                          setIsApplyingBatch(false);
+                          setShowTasksVersionComparison(false);
+                          setAlternativeTasks([]);
+                          setSelectedTaskVersions({});
+                          setCurrentTaskPage(0);
+                          setBatchProgress(0);
+                          setBatchTotal(0);
+                          
+                          toast({
+                            title: 'Success',
+                            description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
+                          });
+                        });
+                      }
+                    };
+                    
+                    // Start the batch update process
+                    applyNextBatch(0);
                   }}
+                  disabled={isApplyingBatch}
                 >
-                  Apply Selected Versions
+                  {isApplyingBatch ? 'Applying...' : 'Apply Selected Versions'}
                 </Button>
               </div>
             </div>
