@@ -1187,11 +1187,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       });
       
       console.log('📤 Sending re-analyze request to API...', {
-        endpoint: '/api/shared-analysis/re-analyze-objectives',
+        endpoint: '/api/share-analysis/re-analyze-objectives',
         payload: { shareToken, currentObjectives: currentObjectiveTexts }
       });
       
-      const response = await fetch('/api/shared-analysis/re-analyze-objectives', {
+      const response = await fetch('/api/share-analysis/re-analyze-objectives', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
