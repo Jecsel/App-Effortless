@@ -32,8 +32,59 @@ import {
   roleObjectivesSchema,
   keyTasksSchema,
   WorkflowValidationError,
-  StepTransitionError
+  StepTransitionError,
+  Goals12Months,
+  AIConfidenceScores
 } from '../../shared/types/sharedAnalysisWorkflow';
+
+// Normalization utility functions
+function normalizeGoals12Months(input: any): Goals12Months | null {
+  if (!input) return null;
+  
+  // If it's already an object with the correct structure, return it
+  if (typeof input === 'object' && !Array.isArray(input)) {
+    return {
+      transcriptGoals: input.transcriptGoals || [],
+      industryBenchmarkGoals: input.industryBenchmarkGoals || [],
+      suggestedGoals: input.suggestedGoals || []
+    };
+  }
+  
+  // If it's a string array (legacy format), convert to object
+  if (Array.isArray(input)) {
+    return {
+      transcriptGoals: input,
+      industryBenchmarkGoals: [],
+      suggestedGoals: []
+    };
+  }
+  
+  return null;
+}
+
+function mapSourceLiteral(source: string | undefined): 'transcript' | 'industry' | 'ai' | undefined {
+  if (!source) return undefined;
+  
+  // Map old values to new values for backward compatibility
+  switch (source) {
+    case 'industry-benchmark':
+      return 'industry';
+    case 'ai-suggested':
+      return 'ai';
+    case 'transcript':
+    case 'industry':
+    case 'ai':
+      return source;
+    default:
+      return 'ai'; // Default fallback
+  }
+}
+
+// Type guard to check if goals12Months is object structure
+function isGoals12MonthsObject(input: any): input is Goals12Months {
+  return input && typeof input === 'object' && !Array.isArray(input) && 
+    (input.transcriptGoals !== undefined || input.industryBenchmarkGoals !== undefined || input.suggestedGoals !== undefined);
+}
 
 const router = Router();
 
@@ -1060,11 +1111,12 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
         const result = await operationalInsightsService.OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
         
         if (result) {
+          const normalizedGoals = normalizeGoals12Months(result.goals12Months);
           SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
             meetingId, 
-            hasGoals: !!result.goals12Months,
-            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
-            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
+            hasGoals: !!normalizedGoals,
+            transcriptGoalsCount: normalizedGoals?.transcriptGoals?.length || 0,
+            industryGoalsCount: normalizedGoals?.industryBenchmarkGoals?.length || 0,
             hasTeamStructure: !!result.teamStructure,
             hasBusyImpact: !!result.busyImpact
           });
@@ -1087,10 +1139,10 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
             await db
               .update(sharedAnalysisWorkflowSubmissions)
               .set({
-                goals12Months: result.goals12Months, // Save the 12-month goals
+                goals12Months: normalizedGoals, // Save the 12-month goals
                 currentChallenges: result.currentChallenges || [],
                 busyImpactData: result.busyImpact,
-                timeAllocationData: result.timeAllocation,
+                timeAllocationData: result.timeAllocation || null,
                 teamStructureData: result.teamStructure,
                 aiConfidenceScores: updatedAiScores,
                 lastModifiedAt: new Date(),
@@ -1100,7 +1152,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
             SharedAnalysisLogger.info('Step 3 operational insights saved to database', {
               token,
               confidence: result.confidence || 0.75,
-              goalsCount: result.goals12Months?.transcriptGoals?.length || 0
+              goalsCount: normalizedGoals?.transcriptGoals?.length || 0
             });
           } catch (saveError) {
             SharedAnalysisLogger.error('Failed to save Step 3 AI analysis results', saveError, { token });
@@ -1110,7 +1162,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
           return res.json({
             success: true,
             data: {
-              goals12Months: result.goals12Months,
+              goals12Months: normalizedGoals,
               currentChallenges: result.currentChallenges,
               teamStructure: result.teamStructure,
               busyImpact: result.busyImpact,
@@ -1194,7 +1246,7 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
             email: submissionData.email || '',
             phone: submissionData.mobile || '',
             company: submissionData.website || '',
-            tasks: submissionData.keyTasks.map((task: any) => ({
+            tasks: (submissionData.keyTasks || []).map((task: any) => ({
               title: typeof task === 'string' ? task : task.title || task.name,
               description: typeof task === 'string' 
                 ? `Auto-generated from step 5 completion` 
@@ -2264,16 +2316,16 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await improvedObjectivesService.analyzeObjectives({
-                transcript: transcript[0].rawText,
-                personalProfile: {
+              const improvedAnalysis = await improvedObjectivesService.ImprovedObjectivesService.generateImprovedObjectives(
+                transcript[0].rawText,
+                {
                   personality: data.personality,
                   passions: data.passions,
                   techComfortLevel: data.techComfortLevel,
                   freeTimeActivities: data.freeTimeActivities,
                   currentReading: data.currentReading
                 },
-                businessCore: {
+                {
                   website: data.website,
                   industryType: data.industryType,
                   businessDescription: data.businessDescription,
@@ -2282,12 +2334,14 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   coreCompanyValues: data.coreCompanyValues,
                   currentSoftwareTools: data.currentSoftwareTools
                 },
-                operationalInsights: {
+                {
                   currentChallenges: data.currentChallenges,
                   goals12Months: data.goals12Months,
                   timeAllocation: data.timeAllocationData
-                }
-              });
+                },
+                undefined, // salesAnalysisData
+                meetingId
+              );
               
               const performanceResult = PerformanceMonitor.end('ai_improved_objectives_analysis');
               
@@ -2445,11 +2499,12 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
         const result = await operationalInsightsService.OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
         
         if (result) {
+          const normalizedGoals = normalizeGoals12Months(result.goals12Months);
           SharedAnalysisLogger.info('AI operational insights retrieved successfully', { 
             meetingId, 
-            hasGoals: !!result.goals12Months,
-            transcriptGoalsCount: result.goals12Months?.transcriptGoals?.length || 0,
-            industryGoalsCount: result.goals12Months?.industryBenchmarkGoals?.length || 0,
+            hasGoals: !!normalizedGoals,
+            transcriptGoalsCount: normalizedGoals?.transcriptGoals?.length || 0,
+            industryGoalsCount: normalizedGoals?.industryBenchmarkGoals?.length || 0,
             hasTeamStructure: !!result.teamStructure,
             hasBusyImpact: !!result.busyImpact
           });
@@ -2457,7 +2512,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
           return res.json({
             success: true,
             data: {
-              goals12Months: result.goals12Months,
+              goals12Months: normalizedGoals,
               currentChallenges: result.currentChallenges,
               teamStructure: result.teamStructure,
               busyImpact: result.busyImpact,

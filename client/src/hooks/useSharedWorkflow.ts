@@ -266,10 +266,52 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     autosaveStepData(stepNumber, data);
   }, [autosaveStepData]);
 
-  // Navigation helpers
-  const goToStep = useCallback((stepNumber: number) => {
+  // Check upstream changes before navigating
+  const checkUpstreamChanges = useCallback(async (stepNumber: number) => {
+    try {
+      const response = await apiRequest(`${apiPath}/check-step-version`, {
+        method: 'POST',
+        data: { stepNumber }
+      });
+      return response;
+    } catch (error) {
+      console.error('Failed to check upstream changes:', error);
+      return { hasUpstreamChanges: false, upstreamSteps: [] };
+    }
+  }, [apiPath]);
+
+  // Navigation helpers with upstream change detection
+  const goToStep = useCallback(async (stepNumber: number) => {
+    // Check for upstream changes before navigating
+    const { hasUpstreamChanges, upstreamSteps } = await checkUpstreamChanges(stepNumber);
+    
+    if (hasUpstreamChanges && upstreamSteps.length > 0) {
+      // Show user-friendly notification about upstream changes
+      toast({
+        title: "Upstream Changes Detected",
+        description: `Step ${upstreamSteps.join(', ')} ${upstreamSteps.length > 1 ? 'have' : 'has'} been updated. Step ${stepNumber} will be re-analyzed with the latest information.`,
+        duration: 4000,
+      });
+      
+      // Invalidate the current step to trigger re-analysis
+      try {
+        await apiRequest(`${apiPath}/invalidate-step-version`, {
+          method: 'POST',
+          data: { stepNumber }
+        });
+        
+        // Invalidate queries to force fresh data
+        queryClient.invalidateQueries({ 
+          queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${stepNumber}` : `/api/shared-workflow/meeting/${meetingId}/step/${stepNumber}`] 
+        });
+      } catch (error) {
+        console.error('Failed to invalidate step version:', error);
+      }
+    }
+    
+    // Proceed with normal step navigation
     transitionMutation.mutate(stepNumber);
-  }, [transitionMutation]);
+  }, [transitionMutation, checkUpstreamChanges, apiPath, shareToken, meetingId, toast, queryClient]);
 
   const nextStep = useCallback(() => {
     if (workflowState?.currentStep && workflowState.currentStep < 6) {

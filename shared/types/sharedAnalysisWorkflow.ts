@@ -130,7 +130,7 @@ export const operationalInsightsSchema = z.object({
       category: z.enum(['growth', 'efficiency', 'technology', 'team', 'revenue']),
       priority: z.enum(['high', 'medium', 'low']),
       timeframe: z.enum(['Q1', 'Q2', 'Q3', 'Q4', 'ongoing']),
-      source: z.enum(['transcript', 'industry-benchmark', 'ai-suggested']).optional(),
+      source: z.enum(['transcript', 'industry', 'ai']).optional(),
     })).optional(),
   }).optional(),
   removedChallenges: z.array(z.string()).optional(), // Track manually removed challenges
@@ -271,13 +271,74 @@ export const sharedAnalysisWorkflowSchema = z.object({
     startedAt: z.string(),
     lastModifiedAt: z.string(),
     completedAt: z.string().nullable().optional(),
-    aiConfidenceScores: z.record(z.number()).optional(),
+    aiConfidenceScores: z.custom<AIConfidenceScores>().optional(),
     userEditCounts: z.record(z.number()).optional(),
     totalCompletionTime: z.number().optional(), // milliseconds
   }),
 });
 
 export type SharedAnalysisWorkflowData = z.infer<typeof sharedAnalysisWorkflowSchema>;
+
+// Goals12Months structure to match schema.ts
+export interface Goals12Months {
+  transcriptGoals?: string[];
+  industryBenchmarkGoals?: string[];
+  suggestedGoals?: Array<{
+    goal: string;
+    category: 'growth' | 'efficiency' | 'team' | 'revenue' | 'technology';
+    priority: 'high' | 'medium' | 'low';
+    timeframe: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'ongoing';
+    source?: 'transcript' | 'industry' | 'ai';
+  }>;
+}
+
+// AI Confidence Scores structure to match schema.ts
+export interface AIConfidenceScores {
+  prefilledFrom?: string;
+  prefilledConfidence?: number;
+  passionAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
+  personalityAnalysis?: {
+    sourceQuotes: Array<{
+      quote: string;
+      speaker: string;
+      timestamp: string;
+      reason: string;
+      confidence: number;
+    }>;
+    summary: string;
+  };
+  analysisTimestamp?: string;
+  confidence?: number;
+  autoAnalyzed?: boolean;
+  analysisStatus?: 'pending' | 'analyzing' | 'completed' | 'failed';
+  analysisStartedAt?: string;
+  // Additional analysis fields used in routes
+  autoAnalyzedStep3?: boolean;
+  analysisTimestampStep3?: string;
+  confidenceStep3?: number;
+  currentChallengesAnalysis?: any;
+  goals12MonthsAnalysis?: any;
+  teamStructureAnalysis?: any;
+  busyImpactAnalysis?: any;
+  sources?: any[];
+  websiteAnalysis?: any;
+  industryAnalysis?: any;
+  businessDescriptionAnalysis?: any;
+  businessRunningLengthAnalysis?: any;
+  primaryClientTypesAnalysis?: any;
+  coreCompanyValuesAnalysis?: any;
+  currentSoftwareToolsAnalysis?: any;
+  techComfortAnalysis?: any;
+}
 
 // AI Analysis context for each step
 export interface AIAnalysisContext {

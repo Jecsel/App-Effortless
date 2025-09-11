@@ -281,9 +281,33 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     analysisTimestamp?: string;
     confidence?: number;
     autoAnalyzed?: boolean;
+    analysisStatus?: string;
+    analysisStartedAt?: string;
+    // Additional analysis fields used in routes
+    autoAnalyzedStep3?: boolean;
+    analysisTimestampStep3?: string;
+    confidenceStep3?: number;
+    currentChallengesAnalysis?: any;
+    goals12MonthsAnalysis?: any;
+    teamStructureAnalysis?: any;
+    busyImpactAnalysis?: any;
+    sources?: any[];
+    websiteAnalysis?: any;
+    industryAnalysis?: any;
+    businessDescriptionAnalysis?: any;
+    businessRunningLengthAnalysis?: any;
+    primaryClientTypesAnalysis?: any;
+    coreCompanyValuesAnalysis?: any;
+    currentSoftwareToolsAnalysis?: any;
+    techComfortAnalysis?: any;
+    enhancedObjectives?: any;
+    source?: string;
+    freeTimeAnalysis?: any;
+    analysisError?: string;
   }>(),
   userEditCounts: json("user_edit_counts").$type<Record<string, number>>(),
   totalCompletionTimeMs: integer("total_completion_time_ms"),
+  updatedAt: timestamp("updated_at"),
   
   // Timestamps
   startedAt: timestamp("started_at").defaultNow(),
