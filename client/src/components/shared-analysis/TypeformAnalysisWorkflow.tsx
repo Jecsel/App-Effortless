@@ -3026,8 +3026,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       return;
                     }
                     
-                    // Initialize working copy in ref
-                    workingKeyTasksRef.current = [...currentTasks];
+                    // Initialize working copy in ref with normalized priority values
+                    workingKeyTasksRef.current = currentTasks.map((task: any) => ({
+                      ...task,
+                      priority: task.priority?.toLowerCase() || 'medium'
+                    }));
                     
                     // Start batch update process
                     setIsApplyingBatch(true);
@@ -3054,7 +3057,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         
                         // Update the working copy in ref (no re-render)
                         batchUpdates.forEach(({ index, task }) => {
-                          workingKeyTasksRef.current[index] = task;
+                          // Normalize priority to lowercase to fix validation errors
+                          const normalizedTask = {
+                            ...task,
+                            priority: task.priority?.toLowerCase() || 'medium'
+                          };
+                          workingKeyTasksRef.current[index] = normalizedTask;
                         });
                         
                         // Update progress (minimal re-render, just progress bar)
@@ -3067,43 +3075,57 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         } else {
                           // All batches complete - now apply the single state update
                           schedule(() => {
-                            // Use React.startTransition for the final state update
-                            React.startTransition(() => {
-                              setResponses(prev => ({ 
-                                ...prev, 
-                                keyTasks: [...workingKeyTasksRef.current] 
-                              }));
-                            });
-                            
-                            // Clean up after a small delay to ensure state is updated
-                            setTimeout(() => {
+                            try {
+                              // Use React.startTransition for the final state update
+                              React.startTransition(() => {
+                                setResponses(prev => ({ 
+                                  ...prev, 
+                                  keyTasks: [...workingKeyTasksRef.current] 
+                                }));
+                              });
+                              
+                              // Clean up after a small delay to ensure state is updated
+                              setTimeout(() => {
+                                setIsApplyingBatch(false);
+                                setShowTasksVersionComparison(false);
+                                setAlternativeTasks([]);
+                                setSelectedTaskVersions({});
+                                setCurrentTaskPage(0);
+                                setBatchProgress(0);
+                                setBatchTotal(0);
+                                
+                                toast({
+                                  title: 'Success',
+                                  description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
+                                });
+                                
+                                // Trigger a single resize after updates complete
+                                const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
+                                textareas.forEach((textarea: any) => {
+                                  if (textarea) {
+                                    textarea.style.height = 'auto';
+                                    textarea.style.minHeight = '3rem';
+                                    if (textarea.value) {
+                                      const scrollHeight = textarea.scrollHeight;
+                                      const newHeight = Math.max(48, scrollHeight + 4);
+                                      textarea.style.height = newHeight + 'px';
+                                    }
+                                  }
+                                });
+                              }, 100);
+                            } catch (finalError) {
+                              console.error('Error applying final state update:', finalError);
+                              // Reset everything on error
                               setIsApplyingBatch(false);
                               setShowTasksVersionComparison(false);
-                              setAlternativeTasks([]);
-                              setSelectedTaskVersions({});
-                              setCurrentTaskPage(0);
                               setBatchProgress(0);
                               setBatchTotal(0);
-                              
                               toast({
-                                title: 'Success',
-                                description: `Updated ${updates.length} task${updates.length > 1 ? 's' : ''} with your selected versions`,
+                                title: 'Error',
+                                description: 'Failed to apply updates. Please try again.',
+                                variant: 'destructive'
                               });
-                              
-                              // Trigger a single resize after updates complete
-                              const textareas = document.querySelectorAll('textarea[data-testid^="task-"]');
-                              textareas.forEach((textarea: any) => {
-                                if (textarea) {
-                                  textarea.style.height = 'auto';
-                                  textarea.style.minHeight = '3rem';
-                                  if (textarea.value) {
-                                    const scrollHeight = textarea.scrollHeight;
-                                    const newHeight = Math.max(48, scrollHeight + 4);
-                                    textarea.style.height = newHeight + 'px';
-                                  }
-                                }
-                              });
-                            }, 100);
+                            }
                           });
                         }
                       } catch (error) {
