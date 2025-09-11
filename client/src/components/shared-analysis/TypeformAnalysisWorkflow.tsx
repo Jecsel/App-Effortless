@@ -2271,13 +2271,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 <div key={category} className="space-y-3">
                   {categoryTasks.length > 0 && (
                     <>
-                      <div className={`flex items-center gap-3 p-3 rounded-lg ${config.bgColor}`}>
-                        <span className="text-2xl">{config.icon}</span>
-                        <div>
-                          <h3 className="font-semibold text-lg text-gray-800">{category}</h3>
-                          <p className="text-sm text-gray-600">{config.description}</p>
+                      {/* Skip header display for 'Other' category */}
+                      {category !== 'Other' && (
+                        <div className={`flex items-center gap-3 p-3 rounded-lg ${config.bgColor}`}>
+                          <span className="text-2xl">{config.icon}</span>
+                          <div>
+                            <h3 className="font-semibold text-lg text-gray-800">{category}</h3>
+                            <p className="text-sm text-gray-600">{config.description}</p>
+                          </div>
                         </div>
-                      </div>
+                      )}
                       
                       <div className="space-y-3">
                         {categoryTasks.map((task: any, taskIndex: number) => {
