@@ -68,7 +68,7 @@ export default function RefinementDialog({
   const refineMutation = useMutation({
     mutationFn: async () => {
       const response = await apiRequest(
-        `/api/shared-workflow/${shareToken}/step/4/objectives/${objectiveIndex}/refine`,
+        `/api/shared-workflow/${shareToken}/step/4/objectives/${objective.id}/refine`,
         {
           method: 'POST',
           data: {
@@ -110,6 +110,20 @@ export default function RefinementDialog({
 
   const handleAccept = () => {
     if (refinedObjective) {
+      // Validate structure before accepting
+      const hasValidStructure = 
+        refinedObjective.priorityStructure?.coreResponsibilities?.length === 5 &&
+        refinedObjective.priorityStructure?.successMetrics?.length === 5;
+      
+      if (!hasValidStructure) {
+        toast({
+          title: 'Invalid Structure',
+          description: 'The refined objective must have exactly 5 responsibilities and 5 metrics.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      
       onAcceptRefinement(refinedObjective);
       onOpenChange(false);
       resetDialog();

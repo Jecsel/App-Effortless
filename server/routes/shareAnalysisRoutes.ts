@@ -1765,6 +1765,7 @@ router.post('/cache/process-all-pending', async (req, res) => {
 router.post('/shared-workflow/:shareToken/step/4/objectives/:objectiveId/refine', async (req, res) => {
   try {
     const { shareToken, objectiveId } = req.params;
+    console.log(`🔧 Refinement request for objective ${objectiveId} in share ${shareToken}`);
     const { prompt, objective, meetingId } = req.body;
     
     if (!prompt || !objective) {
@@ -1884,6 +1885,7 @@ Return ONLY a JSON object with this exact structure:
       });
     }
 
+    console.log(`✅ Successfully refined objective ${objectiveId}`);
     res.json({
       success: true,
       refinedObjective,

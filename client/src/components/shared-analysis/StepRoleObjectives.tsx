@@ -801,9 +801,9 @@ export function StepRoleObjectives({
   const handleAcceptRefinement = (refinedObjective: any) => {
     console.log('✅ Accepting refined objective:', refinedObjective);
     
-    // Update the objective in the list
-    const updatedObjectives = objectives.map((obj, idx) => {
-      if (idx === refinementObjectiveIndex) {
+    // Update the objective in the list by ID, not index
+    const updatedObjectives = objectives.map((obj) => {
+      if (obj.id === refinementObjective?.id) {
         return {
           ...obj,
           text: refinedObjective.text,
