@@ -3281,4 +3281,147 @@ router.delete('/meetings/:meetingId/clear', async (req, res) => {
   }
 });
 
+// ===== STEP VERSION AND DEPENDENCY ENDPOINTS =====
+
+// Get step version information for all steps
+router.get('/:token/step-versions', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { StepVersionService } = await import('../services/stepVersionService');
+    
+    const versions = await StepVersionService.getAllStepVersions(token);
+    
+    res.json({
+      success: true,
+      versions
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get step versions', error, { 
+      token: req.params.token 
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get step versions',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Check if a specific step needs re-analysis
+router.get('/:token/step/:stepNumber/version-check', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+    
+    const { StepVersionService } = await import('../services/stepVersionService');
+    const versionInfo = await StepVersionService.checkStepReanalysisNeeded(token, step);
+    
+    res.json({
+      success: true,
+      versionInfo
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to check step version', error, { 
+      token: req.params.token,
+      step: parseInt(req.params.stepNumber)
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to check step version',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Update step analysis timestamp (called when step content changes)
+router.post('/:token/step/:stepNumber/update-timestamp', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    const { timestamp } = req.body;
+    
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+    
+    const { StepVersionService } = await import('../services/stepVersionService');
+    await StepVersionService.updateStepTimestamp(token, step, timestamp);
+    
+    SharedAnalysisLogger.info(`Updated timestamp for step ${step}`, { token, step });
+    
+    res.json({
+      success: true,
+      message: 'Step timestamp updated successfully'
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to update step timestamp', error, { 
+      token: req.params.token,
+      step: parseInt(req.params.stepNumber)
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to update step timestamp',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Invalidate a step and its downstream dependencies
+router.post('/:token/step/:stepNumber/invalidate', async (req, res) => {
+  try {
+    const { token, stepNumber } = req.params;
+    const step = parseInt(stepNumber);
+    
+    if (isNaN(step) || step < 1 || step > 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid step number'
+      });
+    }
+    
+    const { StepVersionService } = await import('../services/stepVersionService');
+    const invalidatedSteps = await StepVersionService.invalidateStep(token, step);
+    
+    SharedAnalysisLogger.info(`Invalidated steps: ${invalidatedSteps.join(', ')}`, { 
+      token, 
+      sourceStep: step,
+      invalidatedSteps 
+    });
+    
+    res.json({
+      success: true,
+      message: 'Steps invalidated successfully',
+      invalidatedSteps
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to invalidate step', error, { 
+      token: req.params.token,
+      step: parseInt(req.params.stepNumber)
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to invalidate step',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;
