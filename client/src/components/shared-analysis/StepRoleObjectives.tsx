@@ -479,9 +479,11 @@ export function StepRoleObjectives({
       selectedObjectiveIsEditing: selectedObjective?.isEditing,
       editingText,
       editingResponsibilitiesCount: editingResponsibilities.length,
-      editingMetricsCount: editingMetrics.length
+      editingMetricsCount: editingMetrics.length,
+      shareToken,
+      isReAnalyzeButtonVisible: objectives.length > 0
     });
-  }, [objectives, selectedObjectiveId, selectedObjective, editingText, editingResponsibilities, editingMetrics]);
+  }, [objectives, selectedObjectiveId, selectedObjective, editingText, editingResponsibilities, editingMetrics, shareToken]);
 
   // Manual retry function
   const handleRetry = useCallback(() => {
@@ -493,6 +495,12 @@ export function StepRoleObjectives({
   
   // Handle re-analyze objectives
   const handleReAnalyze = useCallback(async () => {
+    console.log('🚀 Re-analyze button clicked!', {
+      shareToken,
+      objectivesCount: objectives.length,
+      objectives: objectives.map(o => o.text)
+    });
+    
     try {
       setIsReAnalyzing(true);
       setError(null);
@@ -502,6 +510,11 @@ export function StepRoleObjectives({
         text: obj.text,
         fullObjective: obj.fullObjective
       }));
+      
+      console.log('📤 Sending re-analyze request to API...', {
+        endpoint: '/api/shared-analysis/re-analyze-objectives',
+        payload: { shareToken, currentObjectives: currentObjectiveTexts }
+      });
       
       const response = await fetch('/api/shared-analysis/re-analyze-objectives', {
         method: 'POST',
@@ -520,8 +533,10 @@ export function StepRoleObjectives({
       }
       
       const data = await response.json();
+      console.log('📥 Re-analyze API response:', data);
       
       if (data.alternativeObjectives) {
+        console.log('✅ Setting alternative objectives and showing comparison modal');
         setAlternativeObjectives(data.alternativeObjectives);
         setShowVersionComparison(true);
         

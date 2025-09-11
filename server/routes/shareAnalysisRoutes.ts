@@ -1454,14 +1454,21 @@ REQUIREMENTS:
 
 // Re-analyze objectives endpoint - generates alternative versions
 router.post('/re-analyze-objectives', async (req, res) => {
+  console.log('🎯 Re-analyze endpoint hit!', {
+    method: req.method,
+    path: req.path,
+    body: req.body
+  });
+  
   try {
     const { shareToken, currentObjectives } = req.body;
 
     if (!shareToken || !currentObjectives) {
+      console.error('❌ Missing required fields:', { shareToken: !!shareToken, currentObjectives: !!currentObjectives });
       return res.status(400).json({ error: 'Share token and current objectives are required' });
     }
 
-    console.log('🔄 Starting re-analysis of objectives for share token:', shareToken);
+    console.log('🔄 Starting re-analysis of objectives for share token:', shareToken, 'with', currentObjectives?.length, 'objectives');
 
     // Get the share link and original meeting data
     const shareLinks = await db.select()
