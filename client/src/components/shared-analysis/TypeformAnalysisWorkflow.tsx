@@ -2414,56 +2414,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           
                           return (
                             <div key={`${category}-${taskIndex}`} 
-                                 className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
+                                 className={`${config.borderColor} border-l-4 bg-purple-50 rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
                               <div className="space-y-3">
                                 <div className="w-full">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <textarea
-                                      value={taskTitle}
-                                      onChange={(e) => {
-                                        const newTasks = [...tasks];
-                                        const originalIndex = task.originalIndex;
-                                        if (typeof newTasks[originalIndex] === 'string') {
-                                          newTasks[originalIndex] = e.target.value;
-                                        } else {
-                                          const fieldName = newTasks[originalIndex].title !== undefined ? 'title' : 'task';
-                                          newTasks[originalIndex] = { ...newTasks[originalIndex], [fieldName]: e.target.value };
-                                        }
-                                        handleResponseChange(newTasks);
-                                      }}
-                                      placeholder="Enter task"
-                                      className="flex-1 text-base font-medium bg-transparent resize-none border-0 p-1 focus:outline-none focus:ring-0 leading-normal text-gray-800"
-                                      rows={Math.max(2, Math.ceil(taskTitle.length / 45))}
-                                      style={{ 
-                                        overflow: 'visible',
-                                        minHeight: '3rem',
-                                        lineHeight: '1.4',
-                                        wordBreak: 'break-word',
-                                        whiteSpace: 'pre-wrap'
-                                      }}
-                                      onInput={(e) => {
-                                        const target = e.target as HTMLTextAreaElement;
-                                        target.style.height = 'auto';
-                                        target.style.height = target.scrollHeight + 'px';
-                                      }}
-                                      onFocus={(e) => {
-                                        const target = e.target as HTMLTextAreaElement;
-                                        setTimeout(() => {
-                                          target.style.height = 'auto';
-                                          target.style.height = target.scrollHeight + 'px';
-                                        }, 0);
-                                      }}
-                                      data-testid={`task-${task.originalIndex}`}
-                                    />
+                                  <div className="flex items-center justify-between gap-3">
+                                    <p className="flex-1 text-base text-gray-800 leading-relaxed">
+                                      {taskTitle}
+                                    </p>
                                     <Button
                                       variant="outline"
                                       size="sm"
                                       onClick={() => handleRefineTask(task, task.originalIndex)}
                                       disabled={isRefining}
-                                      className="border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800 flex-shrink-0"
+                                      className="border-purple-200 text-purple-600 hover:bg-purple-100 hover:text-purple-700 flex-shrink-0"
                                       data-testid={`button-refine-task-${task.originalIndex}`}
                                     >
-                                      <Sparkles className="w-4 h-4 mr-1" />
+                                      <Sparkles className="w-4 h-4 mr-1.5" />
                                       Refine
                                     </Button>
                                   </div>
