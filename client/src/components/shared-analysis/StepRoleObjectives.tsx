@@ -1229,18 +1229,18 @@ export function StepRoleObjectives({
                         Objective Text
                       </label>
                       <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                        <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective.text}</p>
+                        <p className="text-gray-900 font-medium leading-relaxed">{selectedObjective?.text || ''}</p>
                       </div>
                     </div>
 
                   {/* Changes indicator */}
-                  {selectedObjective.hasChanges && (
+                  {selectedObjective?.hasChanges && (
                     <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg">
                       <div className="flex items-center gap-2 text-sm text-orange-800">
                         <span className="font-medium">Modified from original:</span>
                       </div>
                       <p className="text-sm text-orange-700 mt-1 italic">
-                        "{selectedObjective.originalText}"
+                        "{selectedObjective?.originalText || ''}"
                       </p>
                     </div>
                   )}
@@ -1263,9 +1263,9 @@ export function StepRoleObjectives({
                       </label>
                       {(() => {
                         console.log('🔄 Core Responsibilities render check:', {
-                          isEditing: selectedObjective.isEditing,
+                          isEditing: selectedObjective?.isEditing,
                           editingResponsibilities: editingResponsibilities.length,
-                          objectiveId: selectedObjective.id
+                          objectiveId: selectedObjective?.id
                         });
                         return selectedObjective?.isEditing;
                       })() ? (
@@ -1331,9 +1331,9 @@ export function StepRoleObjectives({
                       </label>
                       {(() => {
                         console.log('🔄 Success Metrics render check:', {
-                          isEditing: selectedObjective.isEditing,
+                          isEditing: selectedObjective?.isEditing,
                           editingMetrics: editingMetrics.length,
-                          objectiveId: selectedObjective.id
+                          objectiveId: selectedObjective?.id
                         });
                         return selectedObjective?.isEditing;
                       })() ? (
@@ -1370,20 +1370,20 @@ export function StepRoleObjectives({
                         </div>
                       ) : (
                         <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                          {(selectedObjective.fullObjective?.priorityStructure?.successMetrics?.length > 0 || 
-                            selectedObjective.fullObjective?.successMetrics?.length > 0) ? (
+                          {(selectedObjective?.fullObjective?.priorityStructure?.successMetrics?.length > 0 || 
+                            selectedObjective?.fullObjective?.successMetrics?.length > 0) ? (
                             <ul className="space-y-3">
-                              {(selectedObjective.fullObjective?.priorityStructure?.successMetrics || 
-                                selectedObjective.fullObjective?.successMetrics || []).map((metric: string, i: number) => (
+                              {(selectedObjective?.fullObjective?.priorityStructure?.successMetrics || 
+                                selectedObjective?.fullObjective?.successMetrics || []).map((metric: string, i: number) => (
                                 <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
                                   <span className="text-green-600 font-bold mt-0.5 flex-shrink-0">•</span>
                                   <span className="flex-1 leading-relaxed">{metric}</span>
                                 </li>
                               ))}
                             </ul>
-                          ) : selectedObjective.fullObjective?.metric ? (
+                          ) : selectedObjective?.fullObjective?.metric ? (
                             // Fallback to legacy metric format
-                            <p className="text-sm text-gray-800">{selectedObjective.fullObjective.metric}</p>
+                            <p className="text-sm text-gray-800">{selectedObjective?.fullObjective?.metric || ''}</p>
                           ) : (
                             <p className="text-sm text-gray-500 italic">No success metrics defined yet</p>
                           )}
@@ -1392,7 +1392,7 @@ export function StepRoleObjectives({
                     </div>
                     
                     {/* Dependencies - Only show if they exist */}
-                    {selectedObjective.fullObjective?.dependencies && selectedObjective.fullObjective.dependencies.length > 0 && (
+                    {selectedObjective?.fullObjective?.dependencies && selectedObjective?.fullObjective?.dependencies.length > 0 && (
                       <div>
                         <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                           <span className="text-orange-600">🔗</span>
@@ -1400,7 +1400,7 @@ export function StepRoleObjectives({
                         </label>
                         <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                           <ul className="space-y-2">
-                            {selectedObjective.fullObjective.dependencies.map((dep: string, i: number) => (
+                            {selectedObjective?.fullObjective?.dependencies?.map((dep: string, i: number) => (
                               <li key={i} className="text-sm text-gray-800 flex items-start gap-2">
                                 <span className="text-orange-600 mt-0.5 flex-shrink-0">•</span>
                                 <span className="leading-relaxed">{dep}</span>
@@ -1418,22 +1418,22 @@ export function StepRoleObjectives({
                       <div>
                         <h3 className="text-sm font-medium text-gray-900">Approval Status</h3>
                         <p className="text-sm text-gray-600">
-                          {selectedObjective.isApproved 
+                          {selectedObjective?.isApproved 
                             ? "This objective has been approved" 
                             : "Click 'Approve' once you're satisfied with this objective"
                           }
                         </p>
                       </div>
                       <Button
-                        onClick={() => handleApprovalToggle(selectedObjective.id)}
+                        onClick={() => selectedObjective && handleApprovalToggle(selectedObjective.id)}
                         className={cn(
                           "min-w-24",
-                          selectedObjective.isApproved
+                          selectedObjective?.isApproved
                             ? "bg-green-600 hover:bg-green-700 text-white"
                             : "bg-gray-100 hover:bg-gray-200 text-gray-700"
                         )}
                       >
-                        {selectedObjective.isApproved ? (
+                        {selectedObjective?.isApproved ? (
                           <>
                             <CheckCircle className="w-4 h-4 mr-2" />
                             Approved

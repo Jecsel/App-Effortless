@@ -265,7 +265,7 @@ export const sharedAnalysisWorkflowSchema = z.object({
   step1: personalProfileSchema,
   step2: businessCoreSchema,
   step3: operationalInsightsSchema,
-  step4: coreObjectivesSchema,
+  step4: roleObjectivesSchema, // Fixed: Use roleObjectivesSchema to support versioning fields
   step5: keyTasksSchema,
   metadata: z.object({
     startedAt: z.string(),
