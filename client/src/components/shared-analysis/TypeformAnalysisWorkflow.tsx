@@ -2415,21 +2415,107 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           return (
                             <div key={`${category}-${taskIndex}`} 
                                  className={`${config.borderColor} border-l-4 bg-purple-50 rounded-lg shadow-sm hover:shadow-md transition-all p-4`}>
-                              <div className="flex items-center justify-between gap-3">
-                                <p className="flex-1 text-base text-gray-800 leading-relaxed">
-                                  {taskTitle}
-                                </p>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleRefineTask(task, task.originalIndex)}
-                                  disabled={isRefining}
-                                  className="border-purple-200 text-purple-600 hover:bg-purple-100 hover:text-purple-700 flex-shrink-0"
-                                  data-testid={`button-refine-task-${task.originalIndex}`}
-                                >
-                                  <Sparkles className="w-4 h-4 mr-1.5" />
-                                  Refine
-                                </Button>
+                              <div className="space-y-3">
+                                <div className="w-full">
+                                  <div className="flex items-center justify-between gap-3">
+                                    <p className="flex-1 text-base text-gray-800 leading-relaxed">
+                                      {taskTitle}
+                                    </p>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleRefineTask(task, task.originalIndex)}
+                                      disabled={isRefining}
+                                      className="border-purple-200 text-purple-600 hover:bg-purple-100 hover:text-purple-700 flex-shrink-0"
+                                      data-testid={`button-refine-task-${task.originalIndex}`}
+                                    >
+                                      <Sparkles className="w-4 h-4 mr-1.5" />
+                                      Refine
+                                    </Button>
+                                  </div>
+                                  {taskDescription && (
+                                    <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                                      <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
+                                    </div>
+                                  )}
+                                </div>
+                                
+                                <div className="flex items-center justify-between flex-wrap gap-3">
+                                  <div className="flex items-center gap-4 flex-wrap">
+                                    {task.priority && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Priority:</span>
+                                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                          task.priority === 'high' 
+                                            ? 'bg-red-100 text-red-700 border border-red-200' 
+                                            : task.priority === 'medium'
+                                            ? 'bg-yellow-100 text-yellow-700 border border-yellow-200'
+                                            : 'bg-green-100 text-green-700 border border-green-200'
+                                        }`}>
+                                          {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                                        </span>
+                                      </div>
+                                    )}
+                                    
+                                    {(task.impactRating || task.impact) && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Impact:</span>
+                                        <div className="flex items-center gap-0.5">
+                                          {[...Array(10)].map((_, i) => (
+                                            <div key={i} 
+                                                 className={`w-2 h-2 rounded-full transition-colors ${
+                                                   i < (task.impactRating || task.impact) 
+                                                     ? 'bg-yellow-400' 
+                                                     : 'bg-gray-200'
+                                                 }`} />
+                                          ))}
+                                          <span className="text-xs text-gray-500 ml-1">
+                                            {task.impactRating || task.impact}/10
+                                          </span>
+                                        </div>
+                                      </div>
+                                    )}
+                                    
+                                    {(task.effortRating || task.effort) && (
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-medium text-gray-600 text-sm">Effort:</span>
+                                        <div className="flex items-center gap-0.5">
+                                          {[...Array(10)].map((_, i) => (
+                                            <div key={i} 
+                                                 className={`w-2 h-2 rounded-full transition-colors ${
+                                                   i < (task.effortRating || task.effort) 
+                                                     ? 'bg-blue-400' 
+                                                     : 'bg-gray-200'
+                                                 }`} />
+                                          ))}
+                                          <span className="text-xs text-gray-500 ml-1">
+                                            {task.effortRating || task.effort}/10
+                                          </span>
+                                        </div>
+                                      </div>
+                                    )}
+                                    
+                                    {task.estimatedHours && (
+                                      <div className="flex items-center gap-1 text-sm text-gray-600">
+                                        <span className="text-base">⏱️</span>
+                                        <span>{task.estimatedHours}h</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                  
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
+                                      handleResponseChange(newTasks);
+                                    }}
+                                    className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
                               </div>
                             </div>
                           );
