@@ -245,6 +245,14 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     step5: false,
     step6: false,
   }),
+  stepAnalysisTimestamps: json("step_analysis_timestamps").$type<{
+    step1?: string; // ISO timestamp of last analysis/content change
+    step2?: string;
+    step3?: string;
+    step4?: string;
+    step5?: string;
+    step6?: string;
+  }>().default({}),
   aiModel: text("ai_model"), // Which AI model was used (e.g., 'gpt-4o', 'claude-3-5-sonnet')
   aiProvider: text("ai_provider"), // Which provider was used (e.g., 'openai', 'claude')
   aiConfidenceScores: json("ai_confidence_scores").$type<{
