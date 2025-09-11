@@ -18,7 +18,7 @@ import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check } from 'lucide-react';
+import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
@@ -72,6 +72,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isSaving, setIsSaving] = useState(false);
   const [useOptimizedMode, setUseOptimizedMode] = useState(true); // Toggle for optimized vs immediate saves
   const [lastSavedResponses, setLastSavedResponses] = useState<Record<string, any>>({});
+  
+  // Re-analysis state for objectives
+  const [isReAnalyzing, setIsReAnalyzing] = useState(false);
+  const [showVersionComparison, setShowVersionComparison] = useState(false);
+  const [alternativeObjectives, setAlternativeObjectives] = useState<any[]>([]);
+  const [selectedVersions, setSelectedVersions] = useState<Record<number, 'current' | 'alternative'>>({});
   
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
@@ -1160,6 +1166,73 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
   
+  // Handle re-analyze objectives
+  const handleReAnalyzeObjectives = useCallback(async () => {
+    console.log('🚀 Re-analyze button clicked!', {
+      shareToken,
+      objectives: responses.coreObjectives || responses.objectives || []
+    });
+    
+    try {
+      setIsReAnalyzing(true);
+      
+      // Get current objectives to send to the API
+      const currentObjectives = responses.coreObjectives || responses.objectives || [];
+      const currentObjectiveTexts = currentObjectives.map((obj: any) => {
+        const objectiveObj = typeof obj === 'string' ? { text: obj } : obj;
+        return {
+          text: objectiveObj.text || objectiveObj.objective || '',
+          fullObjective: objectiveObj.fullObjective || objectiveObj.priorityStructure
+        };
+      });
+      
+      console.log('📤 Sending re-analyze request to API...', {
+        endpoint: '/api/shared-analysis/re-analyze-objectives',
+        payload: { shareToken, currentObjectives: currentObjectiveTexts }
+      });
+      
+      const response = await fetch('/api/shared-analysis/re-analyze-objectives', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          shareToken,
+          currentObjectives: currentObjectiveTexts
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to re-analyze objectives');
+      }
+      
+      const data = await response.json();
+      console.log('📥 Re-analyze API response:', data);
+      
+      if (data.alternativeObjectives) {
+        console.log('✅ Setting alternative objectives and showing comparison modal');
+        setAlternativeObjectives(data.alternativeObjectives);
+        setShowVersionComparison(true);
+        
+        // Initialize selected versions to all current
+        const initialSelections: Record<number, 'current' | 'alternative'> = {};
+        data.alternativeObjectives.forEach((_: any, index: number) => {
+          initialSelections[index] = 'current';
+        });
+        setSelectedVersions(initialSelections);
+      }
+    } catch (error) {
+      console.error('Re-analysis failed:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to generate alternative versions. Please try again.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsReAnalyzing(false);
+    }
+  }, [shareToken, responses, toast]);
+  
   const handleNext = useCallback(async () => {
     if (!currentQuestion) return;
     
@@ -1758,6 +1831,29 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const objectives = responses.coreObjectives || value || [];
         return (
           <div className="space-y-4">
+            {/* Add re-analyze button for objectives */}
+            {objectives.length > 0 && (
+              <Button
+                onClick={handleReAnalyzeObjectives}
+                disabled={isReAnalyzing}
+                variant="outline"
+                size="sm"
+                className="w-full mb-4"
+              >
+                {isReAnalyzing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Re-analyzing...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Generate Alternative Versions
+                  </>
+                )}
+              </Button>
+            )}
+            
             {objectives.map((obj: any, index: number) => {
               // Handle both text field (from backend) and objective field (legacy)
               const objective = typeof obj === 'string' ? { text: obj } : obj;
@@ -2430,6 +2526,122 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
           analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
         />
+      )}
+      
+      {/* Objective Version Comparison Modal */}
+      {showVersionComparison && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="bg-white rounded-lg shadow-xl max-w-5xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b">
+              <h2 className="text-2xl font-semibold">Compare Objective Versions</h2>
+              <p className="text-gray-600 mt-2">Select your preferred version for each objective</p>
+            </div>
+            
+            <div className="p-6 space-y-6">
+              {alternativeObjectives.map((altObj: any, index: number) => {
+                const currentObj = (responses.coreObjectives || responses.objectives || [])[index];
+                const current = typeof currentObj === 'string' ? { text: currentObj } : currentObj;
+                const alternative = typeof altObj === 'string' ? { text: altObj } : altObj;
+                
+                return (
+                  <div key={index} className="border rounded-lg p-4 space-y-4">
+                    <h3 className="font-medium text-lg">Objective {index + 1}</h3>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Current Version */}
+                      <div 
+                        className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                          selectedVersions[index] === 'current' 
+                            ? 'border-blue-500 bg-blue-50' 
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                        onClick={() => setSelectedVersions({ ...selectedVersions, [index]: 'current' })}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium text-sm text-blue-600">Current Version</span>
+                          {selectedVersions[index] === 'current' && (
+                            <CheckCircle className="w-5 h-5 text-blue-600" />
+                          )}
+                        </div>
+                        <p className="text-gray-800">{current.text || current.objective || ''}</p>
+                        {current.fullObjective && (
+                          <div className="mt-2 text-xs text-gray-600">
+                            <span>📋 {current.fullObjective.coreResponsibilities?.length || 0} responsibilities</span>
+                            <span className="ml-3">📊 {current.fullObjective.successMetrics?.length || 0} metrics</span>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Alternative Version */}
+                      <div 
+                        className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                          selectedVersions[index] === 'alternative' 
+                            ? 'border-green-500 bg-green-50' 
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                        onClick={() => setSelectedVersions({ ...selectedVersions, [index]: 'alternative' })}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-medium text-sm text-green-600">Alternative Version</span>
+                          {selectedVersions[index] === 'alternative' && (
+                            <CheckCircle className="w-5 h-5 text-green-600" />
+                          )}
+                        </div>
+                        <p className="text-gray-800">{alternative.text || alternative.objective || ''}</p>
+                        {alternative.fullObjective && (
+                          <div className="mt-2 text-xs text-gray-600">
+                            <span>📋 {alternative.fullObjective.coreResponsibilities?.length || 0} responsibilities</span>
+                            <span className="ml-3">📊 {alternative.fullObjective.successMetrics?.length || 0} metrics</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div className="p-6 border-t flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowVersionComparison(false);
+                  setAlternativeObjectives([]);
+                  setSelectedVersions({});
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  // Apply selected versions
+                  const currentObjectives = responses.coreObjectives || responses.objectives || [];
+                  const updatedObjectives = currentObjectives.map((obj: any, index: number) => {
+                    if (selectedVersions[index] === 'alternative') {
+                      return alternativeObjectives[index];
+                    }
+                    return obj;
+                  });
+                  
+                  // Update responses with new objectives
+                  setResponses({ ...responses, coreObjectives: updatedObjectives });
+                  
+                  // Close modal
+                  setShowVersionComparison(false);
+                  setAlternativeObjectives([]);
+                  setSelectedVersions({});
+                  
+                  toast({
+                    title: 'Success',
+                    description: 'Objectives updated with your selected versions',
+                  });
+                }}
+              >
+                Apply Selected Versions
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
