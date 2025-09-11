@@ -69,13 +69,23 @@ export default function RefinementDialog({
     mutationFn: async () => {
       // Use objective.id if available, otherwise use objectiveIndex
       const objectiveId = objective.id || objectiveIndex;
+      
+      // Transform the objective structure to match backend expectations
+      // Backend expects 'priorityStructure' but frontend uses 'fullObjective'
+      const transformedObjective = {
+        text: objective.text,
+        priorityStructure: objective.fullObjective || objective.priorityStructure,
+        isApproved: objective.isApproved,
+        id: objective.id
+      };
+      
       const response = await apiRequest(
         `/api/share-analysis/shared-workflow/${shareToken}/step/4/objectives/${objectiveId}/refine`,
         {
           method: 'POST',
           data: {
             prompt,
-            objective,
+            objective: transformedObjective,
             meetingId,
           },
         }
