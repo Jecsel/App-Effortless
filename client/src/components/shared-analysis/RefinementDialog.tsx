@@ -18,11 +18,9 @@ interface ObjectiveDisplay {
   hasChanges?: boolean;
   improvedVersion?: any;
   fullObjective?: {
-    priorityStructure?: {
-      keyPriority: string;
-      coreResponsibilities: string[];
-      successMetrics: string[];
-    };
+    keyPriority: string;
+    coreResponsibilities: string[];
+    successMetrics: string[];
   };
   priorityStructure?: {
     keyPriority: string;
@@ -153,48 +151,53 @@ export default function RefinementDialog({
     refineMutation.reset();
   };
 
-  const renderObjectiveCard = (obj: ObjectiveDisplay, title: string, isRefined = false) => (
-    <Card className={isRefined ? 'border-green-500/50 bg-green-50/5' : ''}>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium flex items-center gap-2">
-          {title}
-          {isRefined && <Badge variant="secondary" className="text-xs">Refined</Badge>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground mb-1">Objective</p>
-          <p className="text-sm">{obj.text}</p>
-        </div>
-        
-        <div>
-          <p className="text-sm font-medium text-muted-foreground mb-2">
-            📋 Core Responsibilities ({obj.priorityStructure?.coreResponsibilities?.length || 0})
-          </p>
-          <ol className="list-decimal list-inside space-y-1">
-            {obj.priorityStructure?.coreResponsibilities?.map((resp: string, idx: number) => (
-              <li key={idx} className="text-xs text-muted-foreground">
-                {resp}
-              </li>
-            ))}
-          </ol>
-        </div>
+  const renderObjectiveCard = (obj: ObjectiveDisplay, title: string, isRefined = false) => {
+    // Get the priority structure from either fullObjective or priorityStructure
+    const priorityStruct = obj.fullObjective || obj.priorityStructure;
+    
+    return (
+      <Card className={isRefined ? 'border-green-500/50 bg-green-50/5' : ''}>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium flex items-center gap-2">
+            {title}
+            {isRefined && <Badge variant="secondary" className="text-xs">Refined</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <p className="text-sm font-medium text-muted-foreground mb-1">Objective</p>
+            <p className="text-sm">{obj.text}</p>
+          </div>
+          
+          <div>
+            <p className="text-sm font-medium text-muted-foreground mb-2">
+              📋 Core Responsibilities ({priorityStruct?.coreResponsibilities?.length || 0})
+            </p>
+            <ol className="list-decimal list-inside space-y-1">
+              {priorityStruct?.coreResponsibilities?.map((resp: string, idx: number) => (
+                <li key={idx} className="text-xs text-muted-foreground">
+                  {resp}
+                </li>
+              ))}
+            </ol>
+          </div>
 
-        <div>
-          <p className="text-sm font-medium text-muted-foreground mb-2">
-            📊 Success Metrics ({obj.priorityStructure?.successMetrics?.length || 0})
-          </p>
-          <ol className="list-decimal list-inside space-y-1">
-            {obj.priorityStructure?.successMetrics?.map((metric: string, idx: number) => (
-              <li key={idx} className="text-xs text-muted-foreground">
-                {metric}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </CardContent>
-    </Card>
-  );
+          <div>
+            <p className="text-sm font-medium text-muted-foreground mb-2">
+              📊 Success Metrics ({priorityStruct?.successMetrics?.length || 0})
+            </p>
+            <ol className="list-decimal list-inside space-y-1">
+              {priorityStruct?.successMetrics?.map((metric: string, idx: number) => (
+                <li key={idx} className="text-xs text-muted-foreground">
+                  {metric}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -219,8 +222,8 @@ export default function RefinementDialog({
                   <CardContent className="pt-4">
                     <p className="text-sm">{objective.text}</p>
                     <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
-                      <span>📋 {objective.priorityStructure?.coreResponsibilities?.length || 0} Responsibilities</span>
-                      <span>📊 {objective.priorityStructure?.successMetrics?.length || 0} Metrics</span>
+                      <span>📋 {(objective.fullObjective || objective.priorityStructure)?.coreResponsibilities?.length || 0} Responsibilities</span>
+                      <span>📊 {(objective.fullObjective || objective.priorityStructure)?.successMetrics?.length || 0} Metrics</span>
                     </div>
                   </CardContent>
                 </Card>
