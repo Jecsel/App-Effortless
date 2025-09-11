@@ -2972,53 +2972,48 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 </Button>
                 <Button
                   onClick={() => {
-                  // Apply selected versions more efficiently
-                  const currentTasks = responses.keyTasks || [];
-                  const taskIndexesToUpdate: number[] = [];
-                  const newTasks: any[] = [];
-                  
-                  // Collect only the tasks that need updating
-                  Object.entries(selectedTaskVersions).forEach(([indexStr, version]) => {
-                    const index = parseInt(indexStr);
-                    if (version === 'alternative' && alternativeTasks[index]) {
-                      taskIndexesToUpdate.push(index);
-                      newTasks.push(alternativeTasks[index]);
-                    }
-                  });
-                  
-                  // Close modal immediately
-                  setShowTasksVersionComparison(false);
-                  setAlternativeTasks([]);
-                  setSelectedTaskVersions({});
-                  setCurrentTaskPage(0);
-                  
-                  // Only update if there are changes
-                  if (taskIndexesToUpdate.length > 0) {
-                    // Use setTimeout to defer the state update
-                    setTimeout(() => {
-                      setResponses(prev => {
-                        const updatedTasks = [...(prev.keyTasks || [])];
-                        taskIndexesToUpdate.forEach((index, i) => {
-                          updatedTasks[index] = newTasks[i];
+                    // Build the updated tasks array
+                    const currentTasks = responses.keyTasks || [];
+                    let hasChanges = false;
+                    const updatedTasks = currentTasks.map((task: any, index: number) => {
+                      if (selectedTaskVersions[index] === 'alternative' && alternativeTasks[index]) {
+                        hasChanges = true;
+                        return alternativeTasks[index];
+                      }
+                      return task;
+                    });
+                    
+                    // Close modal first
+                    setShowTasksVersionComparison(false);
+                    
+                    // Apply changes if any were made
+                    if (hasChanges) {
+                      // Use requestAnimationFrame to defer the update
+                      requestAnimationFrame(() => {
+                        setResponses(prev => ({ ...prev, keyTasks: updatedTasks }));
+                        setAlternativeTasks([]);
+                        setSelectedTaskVersions({});
+                        setCurrentTaskPage(0);
+                        
+                        toast({
+                          title: 'Success',
+                          description: 'Key tasks updated with your selected versions',
                         });
-                        return { ...prev, keyTasks: updatedTasks };
                       });
+                    } else {
+                      setAlternativeTasks([]);
+                      setSelectedTaskVersions({});
+                      setCurrentTaskPage(0);
                       
                       toast({
-                        title: 'Success',
-                        description: `Updated ${taskIndexesToUpdate.length} task${taskIndexesToUpdate.length > 1 ? 's' : ''} with your selected versions`,
+                        title: 'No Changes',
+                        description: 'No tasks were selected for update',
                       });
-                    }, 100);
-                  } else {
-                    toast({
-                      title: 'No Changes',
-                      description: 'No tasks were selected for update',
-                    });
-                  }
-                }}
-              >
-                Apply Selected Versions
-              </Button>
+                    }
+                  }}
+                >
+                  Apply Selected Versions
+                </Button>
               </div>
             </div>
           </div>
