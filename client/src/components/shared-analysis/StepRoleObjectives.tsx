@@ -1097,7 +1097,7 @@ export function StepRoleObjectives({
                   ) : (
                     <>
                       <RefreshCw className="h-4 w-4 mr-2" />
-                      Generate Alternative Versions
+                      Generate Improved Versions
                     </>
                   )}
                 </Button>
@@ -1564,7 +1564,7 @@ export function StepRoleObjectives({
                         )}
                       </div>
                       
-                      {/* Alternative Version */}
+                      {/* Improved Version */}
                       <div 
                         className={cn(
                           "border rounded-lg p-4 cursor-pointer transition-all",
@@ -1575,7 +1575,7 @@ export function StepRoleObjectives({
                         onClick={() => handleVersionSelect(objective.id, 'alternative')}
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <Badge className="bg-green-100 text-green-800 border-green-200">Alternative</Badge>
+                          <Badge className="bg-green-100 text-green-800 border-green-200">Improved</Badge>
                           {selectedVersions[objective.id] === 'alternative' && (
                             <Check className="h-5 w-5 text-green-600" />
                           )}

@@ -1225,7 +1225,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       console.error('Re-analysis failed:', error);
       toast({
         title: 'Error',
-        description: 'Failed to generate alternative versions. Please try again.',
+        description: 'Failed to generate improved versions. Please try again.',
         variant: 'destructive'
       });
     } finally {
@@ -1848,7 +1848,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 ) : (
                   <>
                     <RefreshCw className="h-4 w-4 mr-2" />
-                    Generate Alternative Versions
+                    Generate Improved Versions
                   </>
                 )}
               </Button>
@@ -2572,7 +2572,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         )}
                       </div>
                       
-                      {/* Alternative Version */}
+                      {/* Improved Version */}
                       <div 
                         className={`p-4 border rounded-lg cursor-pointer transition-all ${
                           selectedVersions[index] === 'alternative' 
@@ -2582,7 +2582,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                         onClick={() => setSelectedVersions({ ...selectedVersions, [index]: 'alternative' })}
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <span className="font-medium text-sm text-green-600">Alternative Version</span>
+                          <span className="font-medium text-sm text-green-600">Improved Version</span>
                           {selectedVersions[index] === 'alternative' && (
                             <CheckCircle className="w-5 h-5 text-green-600" />
                           )}
