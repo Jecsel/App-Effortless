@@ -1860,22 +1860,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               const priorityStruct = objective.fullObjective || objective.priorityStructure;
               
               return (
-                <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
-                  <div className="space-y-2">
-                    <div className="text-lg p-3 font-medium bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                      <p className="text-gray-900 leading-relaxed" data-testid={`objective-${index}`}>
-                        {objective.text || objective.objective || ''}
-                      </p>
+                <div key={index} className="space-y-4 mb-6">
+                  {/* Main Objective Card - Blue */}
+                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200 shadow-sm">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+                        <span className="text-white font-bold text-sm">{index + 1}</span>
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-blue-900">Key Objectives</h4>
+                        <p className="text-xs text-blue-600">Primary goals and expected outcomes</p>
+                      </div>
                     </div>
+                    <p className="text-gray-800 leading-relaxed pl-10" data-testid={`objective-${index}`}>
+                      {objective.text || objective.objective || ''}
+                    </p>
+                  </div>
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
-                      <div className="pl-2 space-y-3 text-sm">
-                        {/* Core Responsibilities Section */}
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {/* Stakeholders Card - Purple (Core Responsibilities) */}
                         {priorityStruct.coreResponsibilities && priorityStruct.coreResponsibilities.length > 0 && (
-                          <div>
-                            <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-gray-700">Core Responsibilities:</p>
+                          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200 shadow-sm">
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center">
+                                <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                                </svg>
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-purple-900">Stakeholders</h4>
+                                <p className="text-xs text-purple-600">Key personnel and their responsibilities</p>
+                              </div>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingResponsibilities ? (
@@ -1970,20 +1987,31 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                 </Button>
                               </div>
                             ) : (
-                              <ul className="list-disc pl-5 text-gray-600">
+                              <ul className="space-y-2">
                                 {priorityStruct.coreResponsibilities.map((resp: string, idx: number) => (
-                                  <li key={idx}>{resp}</li>
+                                  <li key={idx} className="flex items-start gap-2">
+                                    <span className="text-purple-500 mt-0.5">•</span>
+                                    <span className="text-gray-700 text-sm">{resp}</span>
+                                  </li>
                                 ))}
                               </ul>
                             )}
                           </div>
                         )}
                         
-                        {/* Success Metrics Section */}
+                        {/* Success Criteria Card - Green (Success Metrics) */}
                         {priorityStruct.successMetrics && priorityStruct.successMetrics.length > 0 && (
-                          <div>
-                            <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-gray-700">Success Metrics:</p>
+                          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 border border-green-200 shadow-sm">
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+                                <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-green-900">Success Criteria</h4>
+                                <p className="text-xs text-green-600">Clear benchmarks for successful task completion</p>
+                              </div>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingMetrics ? (
@@ -2078,12 +2106,35 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                 </Button>
                               </div>
                             ) : (
-                              <ul className="list-disc pl-5 text-gray-600">
+                              <ul className="space-y-2">
                                 {priorityStruct.successMetrics.map((metric: string, idx: number) => (
-                                  <li key={idx}>{metric}</li>
+                                  <li key={idx} className="flex items-start gap-2">
+                                    <span className="text-green-500 mt-0.5">✓</span>
+                                    <span className="text-gray-700 text-sm">{metric}</span>
+                                  </li>
                                 ))}
                               </ul>
                             )}
+                          </div>
+                        )}
+                        
+                        {/* Timeline Card - Orange (Optional) */}
+                        {(priorityStruct.timeline || priorityStruct.milestones || priorityStruct.timebound) && (
+                          <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-4 border border-orange-200 shadow-sm md:col-span-2">
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center">
+                                <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                              </div>
+                              <div className="flex-1">
+                                <h4 className="font-semibold text-orange-900">Timeline</h4>
+                                <p className="text-xs text-orange-600">Estimated duration and key milestones</p>
+                              </div>
+                            </div>
+                            <div className="text-gray-700 text-sm pl-10">
+                              {priorityStruct.timeline || priorityStruct.milestones || priorityStruct.timebound}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -2108,7 +2159,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     >
                       Remove
                     </Button>
-                  </div>
                 </div>
               );
             })}
