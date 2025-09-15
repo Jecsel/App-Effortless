@@ -920,17 +920,20 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
             const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
             
-            // Return full SMART format with approval status
+            // Return structure that matches UI expectations with fullObjective nested object
             return {
               text: obj.objective, // Keep for backward compatibility
-              objective: obj.objective,
-              metric: obj.metric,
-              timebound: obj.timebound,
-              dependencies: obj.dependencies,
-              priority: obj.priority,
-              category: obj.category,
               isApproved: hasApprovalStatus ? existingObj.isApproved : false,
-              id: hasApprovalStatus && existingObj.id ? existingObj.id : index
+              id: hasApprovalStatus && existingObj.id ? existingObj.id : index,
+              // Nest SMART fields under fullObjective for UI display
+              fullObjective: {
+                objective: obj.objective,
+                metric: obj.metric,
+                timebound: obj.timebound,
+                dependencies: obj.dependencies || [],
+                priority: obj.priority || 'medium',
+                category: obj.category || 'operational'
+              }
             };
           }) || [];
           
