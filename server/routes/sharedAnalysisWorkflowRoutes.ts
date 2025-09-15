@@ -1506,7 +1506,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 email: data.email
               });
               
-              const ghlResult = await GHLService.updateMeetingGHLLink(meetingId);
+              const ghlResult = await GHLService.updateContactWithAnalysisLink(meetingId);
               
               if (ghlResult.success) {
                 SharedAnalysisLogger.info('Successfully updated GHL contact on Step 1 load', {
