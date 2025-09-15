@@ -440,6 +440,21 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
 
+    // Debug logging for automatic GHL trigger
+    SharedAnalysisLogger.info('DEBUG: Checking automatic GHL trigger conditions', {
+      token,
+      step,
+      stepType: typeof step,
+      isStep1: step === 1,
+      hasFullName: !!stepData.fullName,
+      fullNameValue: stepData.fullName,
+      hasEmail: !!stepData.email,
+      emailValue: stepData.email,
+      fullNameTrimmed: stepData.fullName?.trim(),
+      emailTrimmed: stepData.email?.trim(),
+      willTrigger: step === 1 && stepData.fullName?.trim() && stepData.email?.trim()
+    });
+
     // 🚀 AUTOMATIC GHL UPDATE: Trigger when step 1 is saved with contact data
     if (step === 1 && stepData.fullName?.trim() && stepData.email?.trim()) {
       try {
