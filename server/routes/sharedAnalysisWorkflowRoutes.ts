@@ -1579,11 +1579,91 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         removedChallenges: data.removedChallenges || [], // Include removed challenges
       };
     } else if (step === 4) {
-      // Return the coreObjectives as-is to preserve approval status structure
-      stepData = {
-        coreObjectives: data.coreObjectives || [],
-        keyTasks: data.keyTasks || [],
-      };
+      // Check for enhanced objectives in aiConfidenceScores and merge them
+      const enhancedObjectivesData = data.aiConfidenceScores as any;
+      
+      if (enhancedObjectivesData?.enhancedObjectives && enhancedObjectivesData.enhancedObjectives.length > 0) {
+        // Merge enhanced objectives with existing coreObjectives to include SMART format
+        const existingObjectives = data.coreObjectives || [];
+        const mergedObjectives = existingObjectives.map((obj: any, index: number) => {
+          const enhanced = enhancedObjectivesData.enhancedObjectives[index];
+          
+          // If we have an enhanced version, merge it with the existing objective
+          if (enhanced) {
+            // Ensure we have the proper structure for SMART objectives
+            const fullObjective = {
+              objective: enhanced.objective || enhanced.text || obj.text || obj,
+              metric: enhanced.metric,
+              timebound: enhanced.timebound,
+              dependencies: enhanced.dependencies || [],
+              priority: enhanced.priority || 'medium',
+              category: enhanced.category || 'operational',
+              // Preserve any existing fields
+              coreResponsibilities: enhanced.coreResponsibilities || obj.coreResponsibilities || [],
+              successMetrics: enhanced.successMetrics || obj.successMetrics || [],
+              confidence: enhanced.confidence,
+              evidence: enhanced.evidence,
+              source: enhanced.source || 'ai-generated'
+            };
+            
+            return {
+              ...obj,
+              text: typeof obj === 'string' ? obj : (obj.text || enhanced.objective || enhanced.text),
+              fullObjective: fullObjective,
+              isApproved: obj.isApproved !== undefined ? obj.isApproved : false,
+              id: obj.id || index
+            };
+          }
+          
+          // If no enhanced version, return the objective as-is
+          return typeof obj === 'string' ? { 
+            text: obj, 
+            isApproved: false, 
+            id: index 
+          } : {
+            ...obj,
+            id: obj.id || index
+          };
+        });
+        
+        // Include any additional enhanced objectives not in the original list
+        if (enhancedObjectivesData.enhancedObjectives.length > existingObjectives.length) {
+          for (let i = existingObjectives.length; i < enhancedObjectivesData.enhancedObjectives.length; i++) {
+            const enhanced = enhancedObjectivesData.enhancedObjectives[i];
+            const fullObjective = {
+              objective: enhanced.objective || enhanced.text,
+              metric: enhanced.metric,
+              timebound: enhanced.timebound,
+              dependencies: enhanced.dependencies || [],
+              priority: enhanced.priority || 'medium',
+              category: enhanced.category || 'operational',
+              coreResponsibilities: enhanced.coreResponsibilities || [],
+              successMetrics: enhanced.successMetrics || [],
+              confidence: enhanced.confidence,
+              evidence: enhanced.evidence,
+              source: enhanced.source || 'ai-generated'
+            };
+            
+            mergedObjectives.push({
+              text: enhanced.objective || enhanced.text,
+              fullObjective: fullObjective,
+              isApproved: false,
+              id: i
+            });
+          }
+        }
+        
+        stepData = {
+          coreObjectives: mergedObjectives,
+          keyTasks: data.keyTasks || [],
+        };
+      } else {
+        // Fallback: Return the coreObjectives as-is to preserve approval status structure
+        stepData = {
+          coreObjectives: data.coreObjectives || [],
+          keyTasks: data.keyTasks || [],
+        };
+      }
     } else if (step === 5) {
       stepData = {
         keyTasks: data.keyTasks,
