@@ -171,23 +171,43 @@ export function StepRoleObjectives({
           
           if (objectivesSource?.length > 0) {
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
-              // Handle both old format (string) and new format (object with text, isApproved, id)
+              // Handle both old format (string) and new SMART format (object with text, isApproved, id, metric, etc.)
               const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
               const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;
               const id = typeof obj === 'object' && obj.id !== undefined ? obj.id : index;
               
-              // Handle the structure properly - priorityStructure might be at the root level
-              const fullObj = typeof obj === 'object' ? obj : null;
+              // Handle the structure properly - SMART fields or old priorityStructure
+              let fullObj = typeof obj === 'object' ? obj : null;
+              
+              // If we have SMART fields at the root, ensure they're properly structured
+              if (fullObj && (fullObj.metric || fullObj.timebound || fullObj.priority || fullObj.category)) {
+                // Already in SMART format - ensure all fields are present
+                fullObj = {
+                  ...fullObj,
+                  objective: fullObj.objective || text,
+                  metric: fullObj.metric || null,
+                  timebound: fullObj.timebound || null,
+                  dependencies: fullObj.dependencies || [],
+                  priority: fullObj.priority || null,
+                  category: fullObj.category || null,
+                  // Keep old format for backward compatibility if present
+                  priorityStructure: fullObj.priorityStructure || null,
+                  coreResponsibilities: fullObj.coreResponsibilities || null,
+                  successMetrics: fullObj.successMetrics || null,
+                };
+              }
               
               // Debug logging to understand data structure
               if (fullObj && index === 0) {
                 console.log('🔍 First objective structure:', {
-                  hasResponsibilities: !!fullObj.coreResponsibilities,
-                  hasMetrics: !!fullObj.successMetrics,
+                  hasSMARTMetric: !!fullObj.metric,
+                  hasSMARTTimebound: !!fullObj.timebound,
+                  hasSMARTPriority: !!fullObj.priority,
+                  hasSMARTCategory: !!fullObj.category,
+                  hasSMARTDependencies: !!fullObj.dependencies,
+                  hasOldResponsibilities: !!fullObj.coreResponsibilities,
+                  hasOldMetrics: !!fullObj.successMetrics,
                   hasPriorityStructure: !!fullObj.priorityStructure,
-                  hasPriorityResponsibilities: !!fullObj.priorityStructure?.coreResponsibilities,
-                  hasPriorityMetrics: !!fullObj.priorityStructure?.successMetrics,
-                  hasApprovalStatus: 'isApproved' in fullObj,
                   fullStructure: fullObj
                 });
               }
@@ -549,7 +569,27 @@ export function StepRoleObjectives({
       
       if (data.alternativeObjectives) {
         console.log('✅ Setting alternative objectives and showing comparison modal');
-        setAlternativeObjectives(data.alternativeObjectives);
+        // Normalize alternative objectives to ensure SMART fields are properly structured
+        const normalizedAlternatives = data.alternativeObjectives.map((altObj: any) => {
+          if (altObj && (altObj.metric || altObj.timebound || altObj.priority || altObj.category)) {
+            // Already in SMART format - ensure all fields are present
+            return {
+              ...altObj,
+              objective: altObj.objective || altObj.text || altObj,
+              metric: altObj.metric || null,
+              timebound: altObj.timebound || null,
+              dependencies: altObj.dependencies || [],
+              priority: altObj.priority || null,
+              category: altObj.category || null,
+              // Keep old format for backward compatibility if present
+              priorityStructure: altObj.priorityStructure || null,
+              coreResponsibilities: altObj.coreResponsibilities || null,
+              successMetrics: altObj.successMetrics || null,
+            };
+          }
+          return altObj;
+        });
+        setAlternativeObjectives(normalizedAlternatives);
         setShowVersionComparison(true);
         
         // Initialize selected versions to all 'current' by default
