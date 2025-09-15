@@ -318,14 +318,24 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   }, [transitionMutation, checkUpstreamChanges, apiPath, shareToken, meetingId, toast, queryClient]);
 
   const nextStep = useCallback(() => {
-    if (workflowState?.currentStep && workflowState.currentStep < 6) {
-      goToStep(workflowState.currentStep + 1);
+    if (workflowState?.currentStep) {
+      // Skip from Step 3 to Step 6 (Steps 4 and 5 have been removed)
+      if (workflowState.currentStep === 3) {
+        goToStep(6);
+      } else if (workflowState.currentStep < 6) {
+        goToStep(workflowState.currentStep + 1);
+      }
     }
   }, [workflowState, goToStep]);
 
   const previousStep = useCallback(() => {
-    if (workflowState?.currentStep && workflowState.currentStep > 1) {
-      goToStep(workflowState.currentStep - 1);
+    if (workflowState?.currentStep) {
+      // Skip from Step 6 back to Step 3 (Steps 4 and 5 have been removed)
+      if (workflowState.currentStep === 6) {
+        goToStep(3);
+      } else if (workflowState.currentStep > 1) {
+        goToStep(workflowState.currentStep - 1);
+      }
     }
   }, [workflowState, goToStep]);
 
