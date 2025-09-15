@@ -458,48 +458,101 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     // 🚀 AUTOMATIC GHL UPDATE: Trigger when step 1 is saved with contact data
     if (step === 1 && stepData.fullName?.trim() && stepData.email?.trim()) {
       try {
-        SharedAnalysisLogger.info('Step 1 saved with contact data - triggering automatic GHL update', {
+        SharedAnalysisLogger.info('Step 1 saved with contact data - triggering automatic GHL update via webhook', {
           token,
           hasFullName: !!stepData.fullName,
           hasEmail: !!stepData.email
         });
         
-        // Get the meeting ID from the share link
-        const shareLink = await db
-          .select()
+        // Get the meeting details from the share link
+        const shareData = await db
+          .select({
+            meetingId: analysisShareLinks.meetingId,
+            meetingTitle: meetings.title,
+            meetingStartTime: meetings.startTime,
+            meetingDuration: meetings.duration,
+            meetingParticipants: meetings.participants
+          })
           .from(analysisShareLinks)
+          .innerJoin(meetings, eq(meetings.id, analysisShareLinks.meetingId))
           .where(eq(analysisShareLinks.shareToken, token))
           .limit(1);
         
-        if (shareLink.length > 0) {
-          const meetingId = shareLink[0].meetingId;
-          
-          // Import GHL service for automatic update
-          const { ghlService } = await import('../services/ghlService');
+        if (shareData.length > 0) {
+          const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
           
           // Create share URL for this analysis
           const FRONTEND_URL = process.env.FRONTEND_URL || `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
           const shareUrl = `${FRONTEND_URL}/share/typeform/${token}`;
           
-          // Update GHL contact with analysis link immediately when step 1 is saved
-          const ghlUpdateResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
+          // Extract first and last name
+          const fullName = stepData.fullName.trim();
+          const [firstName, ...lastParts] = fullName.split(' ');
+          const lastName = lastParts.join(' ');
           
-          if (ghlUpdateResult.success) {
-            SharedAnalysisLogger.info('Successfully updated GHL contact when step 1 was saved', {
+          // Prepare webhook payload (same as manual trigger)
+          const webhookPayload = {
+            // Analysis Link Information
+            url: shareUrl,
+            token: token,
+            mode: 'typeform',
+            expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            updated_date: new Date().toISOString(),
+            
+            // Contact Information
+            full_name: fullName,
+            first_name: firstName,
+            last_name: lastName,
+            client_name: fullName,
+            email: stepData.email.trim(),
+            phone: stepData.mobile || '',
+            
+            // Meeting Information
+            meeting_id: meetingId,
+            meeting_title: meetingTitle,
+            meeting_start_time: meetingStartTime,
+            meeting_duration: meetingDuration,
+            meeting_participants: meetingParticipants || [],
+            
+            // System Information
+            platform: 'EVA',
+            webhook_triggered_at: new Date().toISOString(),
+            source: 'automatic_step1_save'
+          };
+          
+          // Send to GHL webhook (same endpoint as manual trigger)
+          const webhookUrl = 'https://services.leadconnectorhq.com/hooks/lYTmNQLXempcoysCpeaw/webhook-trigger/8a89566d-58c5-443a-b10e-bb1680af97b9';
+          
+          const webhookResponse = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'User-Agent': 'EVA-Platform/1.0'
+            },
+            body: JSON.stringify(webhookPayload)
+          });
+          
+          const responseText = await webhookResponse.text();
+          
+          if (webhookResponse.ok) {
+            SharedAnalysisLogger.info('Successfully sent automatic GHL webhook for Step 1 save', {
               meetingId,
-              contactName: ghlUpdateResult.contactName,
-              contactId: ghlUpdateResult.contactId
+              contactName: fullName,
+              status: webhookResponse.status,
+              response: responseText
             });
           } else {
-            SharedAnalysisLogger.warn('Failed to update GHL contact on step 1 save', {
+            SharedAnalysisLogger.warn('Failed to send automatic GHL webhook', {
               meetingId,
-              message: ghlUpdateResult.message
+              status: webhookResponse.status,
+              statusText: webhookResponse.statusText,
+              response: responseText
             });
           }
         }
       } catch (ghlError) {
         // Don't fail the save operation if GHL update fails
-        SharedAnalysisLogger.error('Error during automatic GHL update on step 1 save', ghlError, { token, step });
+        SharedAnalysisLogger.error('Error during automatic GHL webhook on step 1 save', ghlError, { token, step });
       }
     }
 
@@ -1502,19 +1555,26 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
       // Trigger automatic GHL update when Step 1 data loads with contact info
       if (data.fullName?.trim() && data.email?.trim()) {
-        const shareLink = await db
-          .select()
+        const shareData = await db
+          .select({
+            meetingId: analysisShareLinks.meetingId,
+            meetingTitle: meetings.title,
+            meetingStartTime: meetings.startTime,
+            meetingDuration: meetings.duration,
+            meetingParticipants: meetings.participants
+          })
           .from(analysisShareLinks)
+          .innerJoin(meetings, eq(meetings.id, analysisShareLinks.meetingId))
           .where(eq(analysisShareLinks.shareToken, token))
           .limit(1);
         
-        if (shareLink.length > 0) {
-          const meetingId = shareLink[0].meetingId;
+        if (shareData.length > 0) {
+          const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
           
-          // Trigger GHL update in background (non-blocking)
+          // Trigger GHL webhook in background (non-blocking)
           setTimeout(async () => {
             try {
-              SharedAnalysisLogger.info('Step 1 loaded with contact data - triggering automatic GHL update', {
+              SharedAnalysisLogger.info('Step 1 loaded with contact data - triggering automatic GHL update via webhook', {
                 token,
                 meetingId,
                 fullName: data.fullName,
@@ -1524,24 +1584,72 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               // Get the share URL for this workflow
               const shareUrl = `${process.env.VITE_SITE_URL || 'https://app.eva.bot'}/share/typeform/${token}`;
               
-              const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
+              // Extract first and last name
+              const fullName = data.fullName.trim();
+              const [firstName, ...lastParts] = fullName.split(' ');
+              const lastName = lastParts.join(' ');
               
-              if (ghlResult.success) {
-                SharedAnalysisLogger.info('Successfully updated GHL contact on Step 1 load', {
-                  token,
+              // Prepare webhook payload (same as manual trigger)
+              const webhookPayload = {
+                // Analysis Link Information
+                url: shareUrl,
+                token: token,
+                mode: 'typeform',
+                expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+                updated_date: new Date().toISOString(),
+                
+                // Contact Information
+                full_name: fullName,
+                first_name: firstName,
+                last_name: lastName,
+                client_name: fullName,
+                email: data.email.trim(),
+                phone: data.mobile || '',
+                
+                // Meeting Information
+                meeting_id: meetingId,
+                meeting_title: meetingTitle,
+                meeting_start_time: meetingStartTime,
+                meeting_duration: meetingDuration,
+                meeting_participants: meetingParticipants || [],
+                
+                // System Information
+                platform: 'EVA',
+                webhook_triggered_at: new Date().toISOString(),
+                source: 'automatic_step1_load'
+              };
+              
+              // Send to GHL webhook (same endpoint as manual trigger)
+              const webhookUrl = 'https://services.leadconnectorhq.com/hooks/lYTmNQLXempcoysCpeaw/webhook-trigger/8a89566d-58c5-443a-b10e-bb1680af97b9';
+              
+              const webhookResponse = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'User-Agent': 'EVA-Platform/1.0'
+                },
+                body: JSON.stringify(webhookPayload)
+              });
+              
+              const responseText = await webhookResponse.text();
+              
+              if (webhookResponse.ok) {
+                SharedAnalysisLogger.info('Successfully sent automatic GHL webhook for Step 1 load', {
                   meetingId,
-                  contactName: ghlResult.contactName,
-                  shareUrl
+                  contactName: fullName,
+                  status: webhookResponse.status,
+                  response: responseText
                 });
               } else {
-                SharedAnalysisLogger.warn('Failed to update GHL contact on Step 1 load', {
-                  token,
+                SharedAnalysisLogger.warn('Failed to send automatic GHL webhook on Step 1 load', {
                   meetingId,
-                  message: ghlResult.message
+                  status: webhookResponse.status,
+                  statusText: webhookResponse.statusText,
+                  response: responseText
                 });
               }
             } catch (error) {
-              SharedAnalysisLogger.error('Error updating GHL contact on Step 1 load', error, {
+              SharedAnalysisLogger.error('Error sending automatic GHL webhook on Step 1 load', error, {
                 token,
                 meetingId
               });
