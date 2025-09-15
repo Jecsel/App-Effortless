@@ -321,7 +321,7 @@ export class ImprovedObjectivesService {
 ${transcript.substring(0, 1500)}...
 
 ## Your Task
-Generate exactly 6 SMART role objectives that directly address:
+Generate exactly 5 SMART role objectives that directly address:
 
 1. Current business challenges identified
 2. Operational efficiency improvements
@@ -337,9 +337,9 @@ Each objective must be:
 - Time-bound: Include realistic timeline for completion
 
 ## MANDATORY REQUIREMENTS:
-- You MUST generate exactly 6 objectives total
-- You MUST include at least one objective for EACH of the 5 categories
-- One category will have 2 objectives (choose based on business priorities)
+- You MUST generate exactly 5 objectives total
+- You MUST include one objective for EACH of the 5 categories
+- Each category gets exactly one objective
 - Objectives should be diverse and cover all aspects of business improvement
 
 ## Response Format:
@@ -411,7 +411,7 @@ Return ONLY valid JSON with this exact structure:
 }
 
 ## IMPORTANT REMINDERS:
-- Generate exactly 6 objectives total
+- Generate exactly 5 objectives total
 - MUST include at least one objective for EACH of the 5 categories
 - Categories are: challenges, efficiency, growth, work-life, technology
 - Each objective must have ALL fields populated
