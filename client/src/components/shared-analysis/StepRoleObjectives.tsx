@@ -1195,15 +1195,15 @@ export function StepRoleObjectives({
               <CardDescription>
                 Click an objective to review and edit
               </CardDescription>
-              {objectives.length > 0 && (
+              {objectives.length > 0 && onAiAnalyze && (
                 <Button
-                  onClick={handleReAnalyze}
-                  disabled={isReAnalyzing}
+                  onClick={onAiAnalyze}
+                  disabled={analysisStatus === 'analyzing'}
                   variant="outline"
                   size="sm"
                   className="mt-2 w-full"
                 >
-                  {isReAnalyzing ? (
+                  {analysisStatus === 'analyzing' ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                       Re-analyzing...
