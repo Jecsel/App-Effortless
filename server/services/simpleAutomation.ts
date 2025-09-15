@@ -214,6 +214,25 @@ export class SimpleAutomationService {
         })
         .where(eq(analysisShareLinks.shareToken, shareToken));
 
+      // Auto-update GHL contact with share URL
+      try {
+        const { ghlService } = await import('./ghlService');
+        const appUrl = process.env.FRONTEND_URL || 'https://localhost:5000';
+        const shareUrl = `${appUrl}/share/${shareToken}`;
+        
+        console.log('🔗 Updating GHL contact with EVA Shared Link URL...');
+        const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
+        
+        if (ghlResult.success) {
+          console.log(`✅ GHL contact updated successfully: ${ghlResult.message}`);
+        } else {
+          console.log(`⚠️ GHL contact update skipped: ${ghlResult.message}`);
+        }
+      } catch (ghlError) {
+        console.error('Failed to update GHL contact:', ghlError);
+        // Don't fail the entire process if GHL update fails
+      }
+
       // Send notification if email or phone is available
       try {
         const { NotificationService } = await import('./notificationService');
