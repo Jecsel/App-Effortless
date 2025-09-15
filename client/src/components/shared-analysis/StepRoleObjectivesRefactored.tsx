@@ -16,7 +16,7 @@ import {
   Edit,
   CheckCircle2
 } from 'lucide-react';
-import { RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { RoleObjectives, ROLE_OBJECTIVE_CATEGORIES, RoleObjectiveCategory } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import RefinementDialog from './RefinementDialog';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ import * as Sentry from '@sentry/react';
 
 interface ObjectivePriority {
   id: number;
-  keyPriority: string;
+  keyPriority: RoleObjectiveCategory;
   coreResponsibilities: string[];
   successMetrics: string[];
   isApproved: boolean;
@@ -46,12 +46,12 @@ interface StepRoleObjectivesRefactoredProps {
   analysisStatus?: 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready';
 }
 
-const PRIORITY_CATEGORIES = [
-  { key: 'Current business challenges identified', icon: '🎯', color: 'bg-red-50 border-red-200' },
-  { key: 'Operational efficiency improvements', icon: '⚡', color: 'bg-blue-50 border-blue-200' },
-  { key: 'Growth and scaling opportunities', icon: '📈', color: 'bg-green-50 border-green-200' },
-  { key: 'Time management and work-life balance', icon: '⏰', color: 'bg-purple-50 border-purple-200' },
-  { key: 'Technology and process optimization', icon: '🔧', color: 'bg-yellow-50 border-yellow-200' },
+const PRIORITY_CATEGORY_STYLES = [
+  { key: ROLE_OBJECTIVE_CATEGORIES[0], icon: '🎯', color: 'bg-red-50 border-red-200' }, // Current business challenges
+  { key: ROLE_OBJECTIVE_CATEGORIES[1], icon: '⚡', color: 'bg-blue-50 border-blue-200' }, // Operational efficiency
+  { key: ROLE_OBJECTIVE_CATEGORIES[2], icon: '📈', color: 'bg-green-50 border-green-200' }, // Growth and scaling
+  { key: ROLE_OBJECTIVE_CATEGORIES[3], icon: '⏰', color: 'bg-purple-50 border-purple-200' }, // Time management
+  { key: ROLE_OBJECTIVE_CATEGORIES[4], icon: '🔧', color: 'bg-yellow-50 border-yellow-200' }, // Technology optimization
 ];
 
 export function StepRoleObjectivesRefactored({
@@ -289,13 +289,18 @@ export function StepRoleObjectivesRefactored({
   }, [selectedObjective, objectives, saveObjectives]);
 
   const approvedCount = objectives.filter(obj => obj.isApproved).length;
-  const canProceed = objectives.length > 0 && approvedCount >= 3;
+  
+  // Check if all 5 categories are present
+  const presentCategories = new Set(objectives.map(obj => obj.keyPriority));
+  const hasAllCategories = ROLE_OBJECTIVE_CATEGORIES.every(cat => presentCategories.has(cat));
+  
+  const canProceed = hasAllCategories && approvedCount >= 3;
 
   const getPriorityStyle = (priority: string) => {
-    const category = PRIORITY_CATEGORIES.find(cat => 
+    const category = PRIORITY_CATEGORY_STYLES.find(cat => 
       cat.key === priority || priority.toLowerCase().includes(cat.key.toLowerCase())
     );
-    return category || PRIORITY_CATEGORIES[0]; // Default to first category
+    return category || PRIORITY_CATEGORY_STYLES[0]; // Default to first category
   };
 
   return (

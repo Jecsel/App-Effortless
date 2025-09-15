@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
-import { EnhancedObjective } from '../../shared/types/sharedAnalysisWorkflow';
+import { EnhancedObjective, ROLE_OBJECTIVE_CATEGORIES, RoleObjectiveCategory } from '../../shared/types/sharedAnalysisWorkflow';
 
 /*
 <important_code_snippet_instructions>
@@ -127,7 +127,7 @@ export class ImprovedObjectivesService {
       return result;
     } catch (error) {
       SharedAnalysisLogger.error('🚨 Improved objectives generation failed', { 
-        error: error.message,
+        error: error instanceof Error ? error.message : String(error),
         meetingId,
         hasTranscript: transcript?.length > 0,
         hasPersonalProfile: !!personalProfile,
@@ -515,43 +515,55 @@ Return ONLY valid JSON with this exact structure:
       }
 
       const parsedResponse = JSON.parse(jsonMatch[0]);
-      const coreObjectives = parsedResponse.coreObjectives || [];
+      const rawObjectives = parsedResponse.coreObjectives || [];
       
       SharedAnalysisLogger.info('Parsed SMART objectives', { 
-        count: coreObjectives.length,
-        objectives: coreObjectives 
+        count: rawObjectives.length,
+        objectives: rawObjectives 
       });
       
-      // Validate we have all 5 mandatory categories
-      const requiredCategories = ['challenges', 'efficiency', 'growth', 'work-life', 'technology'];
-      const requiredPriorities = [
-        'Current business challenges identified',
-        'Operational efficiency improvements',
-        'Growth and scaling opportunities',
-        'Time management and work-life balance',
-        'Technology and process optimization'
-      ];
+      // Category mapping for enforcement
+      const categoryMapping: Record<string, RoleObjectiveCategory> = {
+        'challenges': 'Current business challenges identified',
+        'efficiency': 'Operational efficiency improvements',
+        'growth': 'Growth and scaling opportunities',
+        'work-life': 'Time management and work-life balance',
+        'technology': 'Technology and process optimization'
+      };
       
-      const presentCategories = new Set(coreObjectives.map((obj: any) => obj.category));
+      const requiredCategories = Object.keys(categoryMapping);
       
-      // Add missing category objectives if needed
-      for (let i = 0; i < requiredCategories.length; i++) {
-        const category = requiredCategories[i];
-        if (!presentCategories.has(category)) {
-          SharedAnalysisLogger.warn('Missing ' + category + ' category objective, adding default');
-          coreObjectives.push(this.createDefaultObjective(category));
+      // Build a map of category -> first objective for that category
+      const objectivesByCategory = new Map<string, any>();
+      for (const obj of rawObjectives) {
+        const category = obj.category;
+        if (category && requiredCategories.includes(category) && !objectivesByCategory.has(category)) {
+          objectivesByCategory.set(category, obj);
         }
       }
       
+      // Build exactly 5 objectives, one per required category
+      const finalObjectives: any[] = [];
+      for (const category of requiredCategories) {
+        const obj = objectivesByCategory.get(category) || this.createDefaultObjective(category);
+        if (!objectivesByCategory.has(category)) {
+          SharedAnalysisLogger.warn(`Missing ${category} category objective, adding default`);
+        }
+        finalObjectives.push(obj);
+      }
+      
       // Convert to EnhancedObjective format with priorityStructure
-      const objectives: EnhancedObjective[] = coreObjectives.map((obj: any) => {
+      const objectives: EnhancedObjective[] = finalObjectives.map((obj: any) => {
+        // Always normalize the category to the full enum value
+        const normalizedKeyPriority = categoryMapping[obj.category] || 'Current business challenges identified';
+        
         // If the new format with keyPriority is present, use it
         if (obj.keyPriority && obj.coreResponsibilities && obj.successMetrics) {
           return {
-            objective: obj.keyPriority || '',
-            text: obj.keyPriority || '',
+            objective: normalizedKeyPriority,
+            text: normalizedKeyPriority,
             priorityStructure: {
-              keyPriority: obj.keyPriority,
+              keyPriority: normalizedKeyPriority,
               coreResponsibilities: obj.coreResponsibilities || [],
               successMetrics: obj.successMetrics || []
             },
@@ -565,17 +577,22 @@ Return ONLY valid JSON with this exact structure:
             dependencies: []
           };
         } else {
-          // Fallback to old format
+          // Fallback format - still create priorityStructure for consistency
           return {
-            objective: obj.objective || '',
+            objective: obj.objective || normalizedKeyPriority,
+            text: obj.objective || normalizedKeyPriority,
+            priorityStructure: {
+              keyPriority: normalizedKeyPriority,
+              coreResponsibilities: [],
+              successMetrics: []
+            },
             metric: obj.metric || '',
             timebound: obj.timebound || 'Within 90 days',
             dependencies: obj.dependencies || [],
             priority: (obj.priority || 'medium') as 'high' | 'medium' | 'low',
             category: (obj.category || 'operational') as any,
             confidence: 0.85,
-            source: 'ai-generated' as const,
-            text: obj.objective || ''
+            source: 'ai-generated' as const
           };
         }
       });
@@ -590,7 +607,7 @@ Return ONLY valid JSON with this exact structure:
       return objectives;
     } catch (error) {
       SharedAnalysisLogger.error('Failed to parse AI response', { 
-        error: error.message,
+        error: error instanceof Error ? error.message : String(error),
         contentLength: content?.length || 0,
         hasValidJSON: /\{[\s\S]*\}/.test(content || '')
       });

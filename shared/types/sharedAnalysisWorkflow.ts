@@ -138,6 +138,15 @@ export const operationalInsightsSchema = z.object({
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
 
+// Define the 5 mandatory categories as a Zod enum (needed before usage)
+export const roleObjectiveCategoryEnum = z.enum([
+  'Current business challenges identified',
+  'Operational efficiency improvements',
+  'Growth and scaling opportunities',
+  'Time management and work-life balance',
+  'Technology and process optimization'
+]);
+
 // Step 4: Core Role Objectives (Strategic Focus)
 export const coreObjectivesSchema = z.object({
   coreObjectives: z.array(z.union([
@@ -152,7 +161,7 @@ export const coreObjectivesSchema = z.object({
       source: z.enum(['transcript', 'sales-analysis', 'industry-template', 'ai-generated', 'combined']).optional(),
       confidence: z.number().optional(),
       priorityStructure: z.object({
-        keyPriority: z.string(),
+        keyPriority: roleObjectiveCategoryEnum,
         coreResponsibilities: z.array(z.string()),
         successMetrics: z.array(z.string()),
       }).optional(),
@@ -184,7 +193,7 @@ export type KeyTasks = z.infer<typeof keyTasksSchema>;
 export const objectiveVersionSchema = z.object({
   text: z.string(),
   priorityStructure: z.object({
-    keyPriority: z.string(),
+    keyPriority: roleObjectiveCategoryEnum,
     coreResponsibilities: z.array(z.string()),
     successMetrics: z.array(z.string()),
   }).optional(),
@@ -218,7 +227,7 @@ export const roleObjectivesSchema = z.object({
       source: z.enum(['transcript', 'sales-analysis', 'industry-template', 'ai-generated', 'combined']).optional(),
       confidence: z.number().optional(),
       priorityStructure: z.object({
-        keyPriority: z.string(),
+        keyPriority: roleObjectiveCategoryEnum,
         coreResponsibilities: z.array(z.string()),
         successMetrics: z.array(z.string()),
       }).optional(),
@@ -240,9 +249,20 @@ export const roleObjectivesSchema = z.object({
 
 export type RoleObjectives = z.infer<typeof roleObjectivesSchema>;
 
+// Define the 5 mandatory categories for role objectives
+export const ROLE_OBJECTIVE_CATEGORIES = [
+  'Current business challenges identified',
+  'Operational efficiency improvements',
+  'Growth and scaling opportunities',
+  'Time management and work-life balance',
+  'Technology and process optimization'
+] as const;
+
+export type RoleObjectiveCategory = typeof ROLE_OBJECTIVE_CATEGORIES[number];
+
 // Priority structure for the new format
 export interface KeyPriorityStructure {
-  keyPriority: string;
+  keyPriority: RoleObjectiveCategory;
   coreResponsibilities: string[];
   successMetrics: string[];
 }
