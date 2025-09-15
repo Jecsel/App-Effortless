@@ -73,6 +73,12 @@ export function StepProgressIndicator({ workflowState, onStepClick }: StepProgre
 
       {/* Desktop Step Indicator */}
       <div className="hidden sm:block">
+        {/* Step Counter Header */}
+        <div className="text-center mb-4">
+          <span className="text-lg font-medium text-gray-700">
+            Step {getDisplayStepNumber(currentStep)} of 4
+          </span>
+        </div>
         <div className="flex items-center justify-between">
           {progress.filter(step => step.stepNumber <= 3 || step.stepNumber === 6).map((step, index, filteredProgress) => {
             const stepNumber = step.stepNumber;
@@ -121,10 +127,7 @@ export function StepProgressIndicator({ workflowState, onStepClick }: StepProgre
                       {STEP_LABELS[getDisplayStepNumber(stepNumber) - 1]}
                     </div>
                     
-                    {/* Field Progress */}
-                    <div className="text-xs text-gray-400 mt-1">
-                      {step.fieldsCount}/{step.requiredFieldsCount} fields
-                    </div>
+                    {/* Field Progress - Removed per user request */}
                   </div>
                 </div>
 
