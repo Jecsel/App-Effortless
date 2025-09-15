@@ -1484,6 +1484,53 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         }
       }
 
+      // Trigger automatic GHL update when Step 1 data loads with contact info
+      if (data.fullName?.trim() && data.email?.trim()) {
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
+        
+        if (shareLink.length > 0) {
+          const meetingId = shareLink[0].meetingId;
+          
+          // Trigger GHL update in background (non-blocking)
+          setTimeout(async () => {
+            try {
+              SharedAnalysisLogger.info('Step 1 loaded with contact data - triggering automatic GHL update', {
+                token,
+                meetingId,
+                fullName: data.fullName,
+                email: data.email
+              });
+              
+              const ghlResult = await GHLService.updateMeetingGHLLink(meetingId);
+              
+              if (ghlResult.success) {
+                SharedAnalysisLogger.info('Successfully updated GHL contact on Step 1 load', {
+                  token,
+                  meetingId,
+                  contactId: ghlResult.contactId,
+                  source: ghlResult.source
+                });
+              } else {
+                SharedAnalysisLogger.warn('Failed to update GHL contact on Step 1 load', {
+                  token,
+                  meetingId,
+                  error: ghlResult.error
+                });
+              }
+            } catch (error) {
+              SharedAnalysisLogger.error('Error updating GHL contact on Step 1 load', error, {
+                token,
+                meetingId
+              });
+            }
+          }, 100); // Small delay to ensure response is sent first
+        }
+      }
+
       stepData = {
         fullName: data.fullName,
         email: data.email,
