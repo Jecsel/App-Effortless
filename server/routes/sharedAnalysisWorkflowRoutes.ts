@@ -439,6 +439,54 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
 
     SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
 
+    // 🚀 AUTOMATIC GHL UPDATE: Trigger when step 1 is saved with contact data
+    if (step === 1 && stepData.fullName?.trim() && stepData.email?.trim()) {
+      try {
+        SharedAnalysisLogger.info('Step 1 saved with contact data - triggering automatic GHL update', {
+          token,
+          hasFullName: !!stepData.fullName,
+          hasEmail: !!stepData.email
+        });
+        
+        // Get the meeting ID from the share link
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
+        
+        if (shareLink.length > 0) {
+          const meetingId = shareLink[0].meetingId;
+          
+          // Import GHL service for automatic update
+          const { ghlService } = await import('../services/ghlService');
+          
+          // Create share URL for this analysis
+          const FRONTEND_URL = process.env.FRONTEND_URL || `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+          const shareUrl = `${FRONTEND_URL}/share/typeform/${token}`;
+          
+          // Update GHL contact with analysis link immediately when step 1 is saved
+          const ghlUpdateResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
+          
+          if (ghlUpdateResult.success) {
+            SharedAnalysisLogger.info('Successfully updated GHL contact when step 1 was saved', {
+              meetingId,
+              contactName: ghlUpdateResult.contactName,
+              contactId: ghlUpdateResult.contactId
+            });
+          } else {
+            SharedAnalysisLogger.warn('Failed to update GHL contact on step 1 save', {
+              meetingId,
+              message: ghlUpdateResult.message
+            });
+          }
+        }
+      } catch (ghlError) {
+        // Don't fail the save operation if GHL update fails
+        SharedAnalysisLogger.error('Error during automatic GHL update on step 1 save', ghlError, { token, step });
+      }
+    }
+
     // REAL-TIME TASKSYNC: Trigger sync when key tasks (step 5) are updated
     if (step === 5 && stepData.keyTasks && Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0) {
       try {
@@ -1382,15 +1430,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
-      // Debug: Log what data we have at step 1 entry
-      console.log('📊 [Step 1 Debug] Data at entry:', {
-        fullName: data.fullName,
-        email: data.email,
-        hasFullName: !!data.fullName?.trim(),
-        hasEmail: !!data.email?.trim(),
-        token: token.substring(0, 10) + '...'
-      });
-      
       // Check if we need to fetch GHL contact data
       const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
       
@@ -1445,52 +1484,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         }
       }
 
-      // 🚀 AUTOMATIC GHL UPDATE: Trigger when step 1 loads with ANY contact data
-      // This is OUTSIDE the needsGHLData condition so it fires regardless
-      if (data.fullName?.trim() && data.email?.trim()) {
-        try {
-          console.log('🔗 [Early GHL Update] Step 1 appeared with contact data - triggering automatic GHL update');
-          
-          // Get the meeting ID from the share link
-          const shareLink = await db
-            .select()
-            .from(analysisShareLinks)
-            .where(eq(analysisShareLinks.shareToken, token))
-            .limit(1);
-          
-          if (shareLink.length > 0) {
-            const meetingId = shareLink[0].meetingId;
-            
-            // Import GHL service for automatic update
-            const { ghlService } = await import('../services/ghlService');
-            
-            // Create share URL for this analysis
-            const FRONTEND_URL = process.env.FRONTEND_URL || `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
-            const shareUrl = `${FRONTEND_URL}/share/typeform/${token}`;
-            
-            // Update GHL contact with analysis link immediately when step 1 appears
-            const ghlUpdateResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
-            
-            if (ghlUpdateResult.success) {
-              console.log(`✅ [Early GHL Update] Successfully updated GHL contact ${ghlUpdateResult.contactName} when step 1 appeared`);
-              
-              // 📧 Add notification for successful GHL update
-              console.log(`📧 [Notification] GHL contact updated: Analysis link sent to ${ghlUpdateResult.contactName} in GoHighLevel CRM`);
-            } else {
-              console.log(`⚠️ [Early GHL Update] Failed to update GHL contact: ${ghlUpdateResult.message}`);
-              
-              // 📧 Add notification for failed GHL update
-              console.log(`📧 [Notification] GHL update failed: Could not send analysis link to contact (${ghlUpdateResult.message})`);
-            }
-            
-          }
-        } catch (ghlError) {
-          // Don't fail the step loading if GHL update fails
-          console.error('❌ [Early GHL Update] Error during automatic GHL update:', ghlError);
-          console.log('📧 [Notification] GHL update error: Unable to connect to GoHighLevel CRM');
-        }
-      }
-      
       stepData = {
         fullName: data.fullName,
         email: data.email,
