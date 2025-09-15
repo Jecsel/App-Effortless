@@ -523,7 +523,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'objectives',
       section: 'Core Role Objectives',
       fieldPath: 'step4.objectives',
-      question: 'What are the core role objectives?',
+      question: 'Core Role Objectives',
       description: 'Define the key responsibilities and outcomes for this role',
       type: 'objectives',
       required: false,
