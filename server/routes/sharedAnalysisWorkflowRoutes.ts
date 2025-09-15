@@ -17,7 +17,7 @@ import {
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
 import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
-import { improvedObjectivesService } from '../services/improvedObjectivesService';
+import { ImprovedObjectivesService } from '../services/improvedObjectivesService';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
@@ -2264,8 +2264,22 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       // Check if we have enhanced objectives in AI confidence scores
       const aiScores = data.aiConfidenceScores as any;
       if (aiScores?.enhancedObjectives && aiScores.enhancedObjectives.length > 0) {
-        // Convert enhanced objectives to simple core objectives format
-        const simplifiedObjectives = aiScores.enhancedObjectives.map((obj: any) => obj.objective);
+        // Return SMART format objectives directly - no simplification
+        const smartObjectives = aiScores.enhancedObjectives.map((obj: any) => ({
+          // Core SMART fields
+          objective: obj.objective,
+          metric: obj.metric,
+          timebound: obj.timebound,
+          dependencies: obj.dependencies || [],
+          priority: obj.priority || 'medium',
+          category: obj.category || 'operational',
+          
+          // Additional fields for UI compatibility
+          text: obj.objective,
+          isApproved: false,
+          confidence: obj.confidence || 0.85,
+          source: obj.source || 'ai-generated'
+        }));
         
         // Generate key tasks from dependencies with impact/effort ratings
         const enhancedTasks = aiScores.enhancedObjectives.flatMap((obj: any) => 
@@ -2288,18 +2302,18 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         ).slice(0, 5);
         
         stepData = {
-          coreObjectives: simplifiedObjectives,
+          coreObjectives: smartObjectives, // Return SMART format objectives
           keyTasks: enhancedTasks.length > 0 ? enhancedTasks : data.keyTasks || []
         };
         
-        // Include enhanced metadata
+        // Include enhanced metadata with SMART objectives
         enhancedMetadata = {
           ...enhancedMetadata,
           autoAnalyzed: aiScores.autoAnalyzed,
           analysisTimestamp: aiScores.analysisTimestamp,
           confidence: aiScores.confidence,
           source: aiScores.source,
-          enhancedObjectives: aiScores.enhancedObjectives
+          enhancedObjectives: smartObjectives // Use SMART format here too
         };
       } else {
         // No enhanced objectives yet - trigger AI analysis automatically
@@ -2326,7 +2340,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await improvedObjectivesService.ImprovedObjectivesService.generateImprovedObjectives(
+              const improvedAnalysis = await ImprovedObjectivesService.generateImprovedObjectives(
                 transcript[0].rawText,
                 {
                   personality: data.personality,

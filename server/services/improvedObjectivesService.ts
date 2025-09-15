@@ -106,7 +106,7 @@ export class ImprovedObjectivesService {
           contextSources: ['personalProfile', 'businessCore', 'operationalInsights', 'transcript'],
           challengesAddressed: operationalInsights?.currentChallenges?.length || 0,
           deduplicationApplied: mergedObjectives.length !== formattedObjectives.length,
-          enhancedObjectives: aiObjectives, // AI-generated objectives with priorityStructure
+          enhancedObjectives: formattedObjectives, // Return SMART formatted objectives here
           rawObjectives: mergedObjectives    // Merged but unformatted objectives
         }
       };
@@ -458,12 +458,14 @@ Return ONLY valid JSON with this exact structure:
       const objectives: EnhancedObjective[] = coreObjectives.map((obj: any) => ({
         objective: obj.objective || '',
         metric: obj.metric || '',
-        timebound: obj.timebound || '90 days',
+        timebound: obj.timebound || 'Within 90 days',
         dependencies: obj.dependencies || [],
-        priority: obj.priority || 'medium',
-        category: obj.category || 'operational',
+        priority: (obj.priority || 'medium') as 'high' | 'medium' | 'low',
+        category: (obj.category || 'operational') as any,
         confidence: 0.85,
-        source: 'ai-generated' as const
+        source: 'ai-generated' as const,
+        // Include text field for backward compatibility
+        text: obj.objective || ''
       }));
       
       SharedAnalysisLogger.info('Generated SMART objectives', { 
@@ -529,17 +531,17 @@ Return ONLY valid JSON with this exact structure:
     aiObjectives: EnhancedObjective[],
     salesObjectives: any[]
   ): EnhancedObjective[] {
-    // Convert sales objectives to enhanced format
+    // Convert sales objectives to enhanced SMART format
     const enhancedSalesObjectives = salesObjectives.map(obj => ({
       objective: obj.objective,
-      metric: obj.measurableMetric || '50% improvement in efficiency',
-      timebound: obj.timeline || 'Within 60 days',
+      metric: obj.measurableMetric || obj.metric || '50% improvement in efficiency',
+      timebound: obj.timeline || obj.timebound || 'Within 60 days',
       dependencies: obj.dependencies || [],
-      priority: 'high' as const,
-      category: 'operational' as const,
+      priority: (obj.priority || 'high') as 'high' | 'medium' | 'low',
+      category: (obj.category || 'operational') as any,
       source: 'sales-analysis' as const,
-      confidence: 0.95,
-      priorityStructure: obj.priorityStructure // Preserve priorityStructure if it exists
+      confidence: 0.95
+      // Removed priorityStructure to ensure SMART format is used
     }));
 
     // Combine all objectives
@@ -584,17 +586,28 @@ Return ONLY valid JSON with this exact structure:
   }
 
   private static formatObjectivesForDisplay(objectives: EnhancedObjective[]): EnhancedObjective[] {
-    // Take top 5 objectives and ensure they're well-formatted
+    // Take top 7 objectives (to ensure all 5 categories are covered) and ensure they're well-formatted
     return objectives
-      .slice(0, 5)
+      .slice(0, 7)
       .map(obj => ({
-        ...obj,
+        // Core SMART fields
         objective: this.cleanObjectiveText(obj.objective),
         metric: this.cleanMetricText(obj.metric),
         timebound: this.standardizeTimebound(obj.timebound),
         dependencies: obj.dependencies?.map(dep => this.cleanDependencyText(dep)) || [],
-        // Explicitly preserve priorityStructure to ensure it's not lost
-        priorityStructure: obj.priorityStructure
+        priority: obj.priority || 'medium',
+        category: obj.category || 'operational',
+        
+        // Additional metadata
+        confidence: obj.confidence || 0.85,
+        source: obj.source || 'ai-generated',
+        
+        // Include the text field for backward compatibility
+        text: this.cleanObjectiveText(obj.objective),
+        isApproved: false,
+        
+        // Remove priorityStructure to ensure SMART format is used
+        // priorityStructure: obj.priorityStructure // REMOVED to force SMART format display
       }));
   }
 
