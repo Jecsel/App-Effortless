@@ -258,10 +258,12 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
 
@@ -402,10 +404,12 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     const step = parseInt(stepNumber);
     const stepData = req.body;
 
-    if (isNaN(step) || step < 1 || step > 5) {
+    // Only allow steps 1, 2, 3 for autosave (Steps 4 and 5 removed, Step 6 has no fields)
+    const validSteps = [1, 2, 3];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, and 3 can be autosaved'
       });
     }
 
@@ -590,10 +594,12 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 5) {
+    // Only allow AI analysis for steps 1, 2, 3 (Steps 4 and 5 removed, Step 6 has no AI analysis)
+    const validSteps = [1, 2, 3];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'AI analysis only available for steps 1-5'
+        message: 'AI analysis only available for steps 1, 2, and 3'
       });
     }
 
@@ -1156,10 +1162,12 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
 
@@ -1298,10 +1306,12 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
 
@@ -1429,10 +1439,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
 
@@ -3576,10 +3588,12 @@ router.get('/:token/step/:stepNumber/version-check', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
     
@@ -3612,10 +3626,12 @@ router.post('/:token/step/:stepNumber/update-timestamp', async (req, res) => {
     const step = parseInt(stepNumber);
     // SECURITY FIX: Server controls timestamps - no client input accepted
     
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
     
@@ -3649,10 +3665,12 @@ router.post('/:token/step/:stepNumber/invalidate', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
     
@@ -3693,10 +3711,12 @@ router.get('/:token/check-step-version/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    if (isNaN(step) || step < 1 || step > 6) {
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (isNaN(step) || !validSteps.includes(step)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number'
+        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
       });
     }
 

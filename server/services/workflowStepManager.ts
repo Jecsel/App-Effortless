@@ -22,16 +22,16 @@ export class WorkflowStepManager {
     1: personalProfileSchema,
     2: businessCoreSchema,
     3: operationalInsightsSchema,
-    4: coreObjectivesSchema,
-    5: keyTasksSchema,
+    // Steps 4 and 5 have been removed from the workflow
+    6: null, // Final review step has no schema
   };
 
   private static readonly REQUIRED_FIELDS_PER_STEP = {
     1: ['fullName', 'email', 'mobile'],
     2: ['industryType'],
     3: ['currentChallenges'],
-    4: ['coreObjectives'],
-    5: ['keyTasks'],
+    // Steps 4 and 5 have been removed from the workflow
+    6: [], // Final review step has no required fields
   };
 
   static async initializeWorkflow(shareToken: string, meetingId: number): Promise<WorkflowState> {
@@ -255,8 +255,10 @@ export class WorkflowStepManager {
     targetStep: number
   ): Promise<{ canTransition: boolean; reason?: string }> {
     
-    if (targetStep < 1 || targetStep > 6) {
-      return { canTransition: false, reason: 'Invalid step number' };
+    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const validSteps = [1, 2, 3, 6];
+    if (!validSteps.includes(targetStep)) {
+      return { canTransition: false, reason: 'Invalid step number - only steps 1, 2, 3, and 6 are valid' };
     }
 
     const submission = await this.getCurrentSubmission(shareToken);
@@ -285,7 +287,9 @@ export class WorkflowStepManager {
     }
 
     // For forward transitions, check if previous steps are complete
-    for (let step = 1; step < targetStep; step++) {
+    // Skip steps 4 and 5 as they have been removed
+    const stepsToCheck = targetStep === 6 ? [1, 2, 3] : Array.from({length: targetStep - 1}, (_, i) => i + 1);
+    for (const step of stepsToCheck) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
       const isStepComplete = submission.stepCompletionStatus?.[stepKey];
       
@@ -358,17 +362,27 @@ export class WorkflowStepManager {
     const submission = await this.getCurrentSubmission(shareToken);
     const currentStep = submission?.currentStep || 0;
     
-    SharedAnalysisLogger.stepTransition(currentStep, targetStep, { token: shareToken });
+    // Map step transitions to skip steps 4 and 5
+    // If currently on step 3 and trying to go forward, go to step 6
+    // If currently on step 6 and trying to go backward, go to step 3
+    let actualTargetStep = targetStep;
+    if (currentStep === 3 && targetStep === 4) {
+      actualTargetStep = 6; // Skip to step 6
+    } else if (currentStep === 6 && targetStep === 5) {
+      actualTargetStep = 3; // Go back to step 3
+    }
+    
+    SharedAnalysisLogger.stepTransition(currentStep, actualTargetStep, { token: shareToken });
 
-    const { canTransition, reason } = await this.canTransitionToStep(shareToken, targetStep);
+    const { canTransition, reason } = await this.canTransitionToStep(shareToken, actualTargetStep);
     if (!canTransition) {
-      throw new StepTransitionError(currentStep, targetStep, reason || 'Unknown validation error');
+      throw new StepTransitionError(currentStep, actualTargetStep, reason || 'Unknown validation error');
     }
 
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({ 
-        currentStep: targetStep,
+        currentStep: actualTargetStep,
         lastModifiedAt: new Date(),
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
@@ -731,7 +745,10 @@ export class WorkflowStepManager {
   private static buildWorkflowState(submission: any): WorkflowState {
     const progress: StepProgress[] = [];
     
-    for (let step = 1; step <= 6; step++) {
+    // Only include steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
+    const activeSteps = [1, 2, 3, 6];
+    
+    for (const step of activeSteps) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
       const isComplete = submission.stepCompletionStatus?.[stepKey] || false;
       const requiredFields = this.REQUIRED_FIELDS_PER_STEP[step as keyof typeof this.REQUIRED_FIELDS_PER_STEP] || [];
@@ -748,7 +765,7 @@ export class WorkflowStepManager {
 
     return {
       currentStep: submission.currentStep,
-      totalSteps: 6,
+      totalSteps: 4, // Only 4 steps now (1, 2, 3, 6)
       canProceed: submission.currentStep < 6,
       canGoBack: submission.currentStep > 1,
       progress,
