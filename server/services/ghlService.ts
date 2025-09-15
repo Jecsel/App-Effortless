@@ -1203,6 +1203,14 @@ export class GHLService {
     try {
       console.log('[GHL] Updating EVA Shared Link URL for meeting:', { meetingId, shareUrl });
 
+      // Validate share URL to prevent localhost links in production
+      if (shareUrl.includes('localhost')) {
+        return {
+          success: false,
+          message: 'Skipped GHL update - localhost URL not allowed in production'
+        };
+      }
+
       // Find the GHL contact linked to this meeting
       const contactResult = await this.findGHLContactForMeeting(meetingId);
       
@@ -1247,6 +1255,112 @@ export class GHLService {
       return {
         success: false,
         message: error instanceof Error ? error.message : 'Failed to update EVA Shared Link URL'
+      };
+    }
+  }
+
+  /**
+   * Backfill GHL contacts for existing completed analyses
+   */
+  async backfillGHLLinksForCompletedAnalyses(): Promise<{
+    success: boolean;
+    processed: number;
+    updated: number;
+    errors: string[];
+    message: string;
+  }> {
+    let processed = 0;
+    let updated = 0;
+    const errors: string[] = [];
+
+    try {
+      const { analysisShareLinks, meetings } = await import('../../shared/schema');
+      const { db } = await import('../db');
+
+      console.log('[GHL] Starting backfill for completed analyses...');
+
+      // Get completed analyses that haven't been processed for GHL
+      const completedAnalyses = await db
+        .select({
+          meetingId: analysisShareLinks.meeting_id,
+          shareToken: analysisShareLinks.share_token,
+          title: meetings.title
+        })
+        .from(analysisShareLinks)
+        .innerJoin(meetings, eq(analysisShareLinks.meeting_id, meetings.id))
+        .where(eq(analysisShareLinks.analysis_status, 'complete'))
+        .limit(50); // Process in batches
+
+      if (completedAnalyses.length === 0) {
+        return {
+          success: true,
+          processed: 0,
+          updated: 0,
+          errors: [],
+          message: 'No completed analyses found for backfill'
+        };
+      }
+
+      console.log(`[GHL] Found ${completedAnalyses.length} completed analyses to process`);
+
+      const appUrl = process.env.FRONTEND_URL;
+      if (!appUrl || appUrl.includes('localhost')) {
+        return {
+          success: false,
+          processed: 0,
+          updated: 0,
+          errors: ['FRONTEND_URL not set or contains localhost'],
+          message: 'Cannot backfill GHL links without valid FRONTEND_URL'
+        };
+      }
+
+      for (const analysis of completedAnalyses) {
+        try {
+          processed++;
+          const shareUrl = `${appUrl}/share/${analysis.shareToken}`;
+          
+          console.log(`[GHL] Processing meeting ${analysis.meetingId}: ${analysis.title}`);
+          
+          const result = await this.updateEVASharedLinkForMeeting(analysis.meetingId, shareUrl);
+          
+          if (result.success) {
+            updated++;
+            console.log(`[GHL] ✅ Updated ${result.contactName}`);
+          } else {
+            console.log(`[GHL] ⚠️ Skipped: ${result.message}`);
+          }
+
+          // Add delay to avoid rate limiting
+          await new Promise(resolve => setTimeout(resolve, 1000));
+
+        } catch (error) {
+          const errorMsg = `Meeting ${analysis.meetingId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+          errors.push(errorMsg);
+          console.error(`[GHL] ❌ ${errorMsg}`);
+        }
+      }
+
+      const message = `Backfill completed: ${updated}/${processed} contacts updated`;
+      console.log(`[GHL] ${message}`);
+
+      return {
+        success: true,
+        processed,
+        updated,
+        errors,
+        message
+      };
+
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error during backfill';
+      errors.push(errorMessage);
+      
+      return {
+        success: false,
+        processed,
+        updated,
+        errors,
+        message: `Backfill failed: ${errorMessage}`
       };
     }
   }

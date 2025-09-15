@@ -217,16 +217,23 @@ export class SimpleAutomationService {
       // Auto-update GHL contact with share URL
       try {
         const { ghlService } = await import('./ghlService');
-        const appUrl = process.env.FRONTEND_URL || 'https://localhost:5000';
-        const shareUrl = `${appUrl}/share/${shareToken}`;
+        const appUrl = process.env.FRONTEND_URL;
         
-        console.log('🔗 Updating GHL contact with EVA Shared Link URL...');
-        const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
-        
-        if (ghlResult.success) {
-          console.log(`✅ GHL contact updated successfully: ${ghlResult.message}`);
+        // Guard against localhost/invalid URLs in production
+        if (!appUrl || appUrl.includes('localhost')) {
+          console.log('⚠️ GHL contact update skipped: FRONTEND_URL not set or contains localhost');
+          console.log('  Set FRONTEND_URL environment variable to enable GHL integration');
         } else {
-          console.log(`⚠️ GHL contact update skipped: ${ghlResult.message}`);
+          const shareUrl = `${appUrl}/share/${shareToken}`;
+          
+          console.log('🔗 Updating GHL contact with EVA Shared Link URL...');
+          const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
+          
+          if (ghlResult.success) {
+            console.log(`✅ GHL contact updated successfully: ${ghlResult.message}`);
+          } else {
+            console.log(`⚠️ GHL contact update failed: ${ghlResult.message}`);
+          }
         }
       } catch (ghlError) {
         console.error('Failed to update GHL contact:', ghlError);
