@@ -584,9 +584,9 @@ Return ONLY valid JSON with this exact structure:
   }
 
   private static formatObjectivesForDisplay(objectives: EnhancedObjective[]): EnhancedObjective[] {
-    // Take top 5 objectives and ensure they're well-formatted
+    // Take top 6 objectives and ensure they're well-formatted
     return objectives
-      .slice(0, 5)
+      .slice(0, 6)
       .map(obj => ({
         ...obj,
         objective: this.cleanObjectiveText(obj.objective),

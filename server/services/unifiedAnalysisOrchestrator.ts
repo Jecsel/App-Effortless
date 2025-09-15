@@ -532,11 +532,11 @@ export class UnifiedAnalysisOrchestrator {
           
           // Generate key tasks from objectives with delegation readiness scores
           phase2Results.keyTasks = roleResult.objectives
-            .slice(0, 5)
+            .slice(0, 6)
             .map((obj: any, index: number) => {
               // Extract tasks from priorityStructure if available
               if (obj.priorityStructure && obj.priorityStructure.coreResponsibilities) {
-                const responsibilities = obj.priorityStructure.coreResponsibilities.slice(0, 5);
+                const responsibilities = obj.priorityStructure.coreResponsibilities.slice(0, 6);
                 return responsibilities.map((resp: string, respIndex: number) => ({
                   title: resp,
                   description: `Implement: ${resp}. Part of ${obj.priorityStructure.keyPriority} objectives.`,
