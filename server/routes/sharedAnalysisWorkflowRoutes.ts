@@ -1382,6 +1382,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
+      // Debug: Log what data we have at step 1 entry
+      console.log('📊 [Step 1 Debug] Data at entry:', {
+        fullName: data.fullName,
+        email: data.email,
+        hasFullName: !!data.fullName?.trim(),
+        hasEmail: !!data.email?.trim(),
+        token: token.substring(0, 10) + '...'
+      });
+      
       // Check if we need to fetch GHL contact data
       const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
       
