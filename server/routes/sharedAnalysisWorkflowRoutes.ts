@@ -490,6 +490,39 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
           const [firstName, ...lastParts] = fullName.split(' ');
           const lastName = lastParts.join(' ');
           
+          // Look up GHL contact ID from database
+          let ghlContactId = null;
+          try {
+            const { ghlContacts, meetingClientLinks } = await import('../../shared/schema');
+            
+            // First try to find via meeting link
+            const linkedContact = await db
+              .select({ ghlContactId: ghlContacts.ghlContactId })
+              .from(meetingClientLinks)
+              .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+              .where(eq(meetingClientLinks.meetingId, meetingId))
+              .limit(1);
+            
+            if (linkedContact.length > 0) {
+              ghlContactId = linkedContact[0].ghlContactId;
+              SharedAnalysisLogger.info('Found GHL contact ID via meeting link', { meetingId, ghlContactId });
+            } else {
+              // Fallback: try to find by email
+              const contactByEmail = await db
+                .select({ ghlContactId: ghlContacts.ghlContactId })
+                .from(ghlContacts)
+                .where(eq(ghlContacts.email, stepData.email.trim()))
+                .limit(1);
+              
+              if (contactByEmail.length > 0) {
+                ghlContactId = contactByEmail[0].ghlContactId;
+                SharedAnalysisLogger.info('Found GHL contact ID via email match', { email: stepData.email, ghlContactId });
+              }
+            }
+          } catch (error) {
+            SharedAnalysisLogger.warn('Could not look up GHL contact ID', { error, meetingId });
+          }
+          
           // Prepare webhook payload (same as manual trigger)
           const webhookPayload = {
             // Analysis Link Information
@@ -506,6 +539,8 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
             client_name: fullName,
             email: stepData.email.trim(),
             phone: stepData.mobile || '',
+            ghl_contact_id: ghlContactId,
+            id: ghlContactId,
             
             // Meeting Information
             meeting_id: meetingId,
@@ -1585,9 +1620,42 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               const shareUrl = `${process.env.VITE_SITE_URL || 'https://app.eva.bot'}/share/typeform/${token}`;
               
               // Extract first and last name
-              const fullName = data.fullName.trim();
+              const fullName = data.fullName!.trim();
               const [firstName, ...lastParts] = fullName.split(' ');
               const lastName = lastParts.join(' ');
+              
+              // Look up GHL contact ID from database
+              let ghlContactId = null;
+              try {
+                const { ghlContacts, meetingClientLinks } = await import('../../shared/schema');
+                
+                // First try to find via meeting link
+                const linkedContact = await db
+                  .select({ ghlContactId: ghlContacts.ghlContactId })
+                  .from(meetingClientLinks)
+                  .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+                  .where(eq(meetingClientLinks.meetingId, meetingId))
+                  .limit(1);
+                
+                if (linkedContact.length > 0) {
+                  ghlContactId = linkedContact[0].ghlContactId;
+                  SharedAnalysisLogger.info('Found GHL contact ID via meeting link', { meetingId, ghlContactId });
+                } else {
+                  // Fallback: try to find by email
+                  const contactByEmail = await db
+                    .select({ ghlContactId: ghlContacts.ghlContactId })
+                    .from(ghlContacts)
+                    .where(eq(ghlContacts.email, data.email!.trim()))
+                    .limit(1);
+                  
+                  if (contactByEmail.length > 0) {
+                    ghlContactId = contactByEmail[0].ghlContactId;
+                    SharedAnalysisLogger.info('Found GHL contact ID via email match', { email: data.email, ghlContactId });
+                  }
+                }
+              } catch (error) {
+                SharedAnalysisLogger.warn('Could not look up GHL contact ID', { error, meetingId });
+              }
               
               // Prepare webhook payload (same as manual trigger)
               const webhookPayload = {
@@ -1603,8 +1671,10 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 first_name: firstName,
                 last_name: lastName,
                 client_name: fullName,
-                email: data.email.trim(),
+                email: data.email!.trim(),
                 phone: data.mobile || '',
+                ghl_contact_id: ghlContactId,
+                id: ghlContactId,
                 
                 // Meeting Information
                 meeting_id: meetingId,
