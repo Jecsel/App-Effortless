@@ -15,8 +15,9 @@ import { JobInviteModal } from '../job-invite/JobInviteModal';
 import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
-// Steps 4 and 5 have been removed - only import Step 6
-import { StepFinalReviewRefactored as StepFinalReview } from './StepFinalReviewRefactored';
+import { StepRoleObjectives } from './StepRoleObjectives';
+import { StepKeyTasks } from './StepKeyTasks';
+import { StepFinalReview } from './StepFinalReview';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
@@ -27,10 +28,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [currentStepData, setCurrentStepData] = useState<any>({});
   const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, AnalysisStatus>>({
     2: 'idle',
-    3: 'idle'
-    // Steps 4 and 5 removed
+    3: 'idle', 
+    4: 'idle',
+    5: 'idle'
   });
-  // Steps 4 and 5 removed - no longer needed
+  const [step4PreFetched, setStep4PreFetched] = useState(false);
+  const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
   // Step 6 no longer needs these state variables - it just shows a thank you message
   // const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
@@ -70,8 +73,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
-        
-        // Steps 4 and 5 have been removed from the workflow
         
         // Check cache first
         const cachedData = getCachedData(cacheKey);
@@ -206,7 +207,95 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, currentStepData]);
 
-  // Steps 4 and 5 removed - these effects are no longer needed
+  // Check if Step 4 is already complete and set status accordingly
+  useEffect(() => {
+    if (workflowState?.progress?.[3]?.isComplete) {
+      setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+      setStep4PreFetched(true); // Mark as already handled
+    }
+  }, [workflowState?.progress?.[3]?.isComplete]);
+
+  // DISABLED: Pre-fetch Step 4 analysis when Step 3 completes
+  // This was causing errors because Step 4 requires Step 3 to have challenges filled in
+  // Now Step 4 analysis will only trigger when user navigates to Step 4
+  useEffect(() => {
+    // Pre-fetching disabled to prevent premature Step 4 analysis
+    // Step 4 requires Step 3 challenges to be filled first
+    console.log('[Workflow] Step 4 pre-fetching disabled - will analyze when user navigates to Step 4');
+  }, [workflowState?.progress?.[2]?.isComplete]);
+
+  // Auto-trigger Step 4 analysis when user navigates to Step 4
+  useEffect(() => {
+    const shouldTriggerStep4Analysis = 
+      workflowState?.currentStep === 4 && 
+      workflowState?.progress?.[2]?.isComplete && 
+      !workflowState?.progress?.[3]?.isComplete && // Only if Step 4 not already complete
+      meetingId && 
+      isInitialized &&
+      !isAnalyzing && // Don't trigger if already analyzing
+      analysisStatuses[4] !== 'complete' && // Don't re-trigger if complete
+      analysisStatuses[4] !== 'analyzing' && // Don't re-trigger if analyzing
+      analysisStatuses[4] !== 'triggered'; // Don't re-trigger if already triggered
+
+    if (shouldTriggerStep4Analysis) {
+      console.log('[Workflow] Checking Step 3 data before triggering Step 4 analysis');
+      
+      // First check if Step 3 has the required challenges filled in
+      const checkStep3Data = async () => {
+        try {
+          const step3Data = await getStepData(3);
+          const hasChallenges = step3Data?.currentChallenges && 
+                                step3Data.currentChallenges.length > 0;
+          
+          if (!hasChallenges) {
+            console.log('[Workflow] Step 3 missing challenges, skipping Step 4 analysis');
+            setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+            return;
+          }
+          
+          // Step 3 has challenges, proceed with Step 4 analysis
+          console.log('[Workflow] Step 3 has challenges, triggering Step 4 analysis');
+          setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
+          
+          setTimeout(async () => {
+            setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
+            try {
+              await analyzeStep(4);
+              setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+              console.log('[Workflow] Step 4 analysis completed successfully');
+            } catch (error) {
+              console.error('[Workflow] Step 4 analysis failed:', error);
+              setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+            }
+          }, 1500); // Delay to ensure Step 4 component is fully rendered
+        } catch (error) {
+          console.error('[Workflow] Failed to check Step 3 data:', error);
+          setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
+        }
+      };
+      
+      checkStep3Data();
+    }
+  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, getStepData]);
+
+  // Auto-advance workflow after objectives completion
+  useEffect(() => {
+    // Clear any existing timeout when component unmounts or step changes
+    return () => {
+      if (objectivesCompletionTimeout) {
+        clearTimeout(objectivesCompletionTimeout);
+        setObjectivesCompletionTimeout(null);
+      }
+    };
+  }, [objectivesCompletionTimeout, workflowState?.currentStep]);
+
+  // Temporarily disabled auto-advance polling to prevent resource exhaustion
+  // TODO: Re-enable with manual check when user explicitly completes objectives chat
+  useEffect(() => {
+    // Disabled polling - users can now manually navigate between steps
+    // The auto-advance will only work when explicitly triggered by chat completion
+    console.log('[Workflow] Auto-advance polling temporarily disabled for performance');
+  }, [workflowState?.currentStep, shareToken, nextStep, objectivesCompletionTimeout]);
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
@@ -221,7 +310,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     // Reset analysis status to idle before starting new analysis
     setAnalysisStatuses(prev => ({ ...prev, [stepNumber]: 'idle' }));
     
-    // Steps 4 and 5 have been removed
+    // Clear session storage for step 4 to allow re-fetch after analysis
+    if (stepNumber === 4 && shareToken) {
+      const sessionKey = `step4-init-${shareToken}`;
+      sessionStorage.removeItem(sessionKey);
+    }
     
     // Call the specific step analysis
     setTimeout(() => {
@@ -384,11 +477,43 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               onDataChange={(data) => handleStepDataChange(3, data)}
               onAiAnalyze={() => handleAiAnalyze(3)}
             />
-            {/* Skip to Step 6 - Steps 4 and 5 removed */}
+            <AnalysisStatusIndicator 
+              nextStepNumber={4} 
+              status={analysisStatuses[4]} 
+            />
           </div>
         );
       
-      // Steps 4 and 5 have been removed - skip directly to Step 6
+      case 4:
+        return (
+          <div>
+            <StepRoleObjectives
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(4, data)}
+              onAiAnalyze={() => handleAiAnalyze(4)}
+              analysisStatus={analysisStatuses[4]}
+            />
+            <AnalysisStatusIndicator 
+              nextStepNumber={5} 
+              status={analysisStatuses[5]} 
+            />
+          </div>
+        );
+      
+      case 5:
+        return (
+          <div>
+            <StepKeyTasks
+              {...commonProps}
+              meetingId={workflowData?.meetingId}
+              initialData={currentStepData}
+              onDataChange={(data) => handleStepDataChange(5, data)}
+              onAiAnalyze={() => handleAiAnalyze(5)}
+            />
+          </div>
+        );
       
       case 6:
         // Step 6 just shows a thank you message - no data loading needed

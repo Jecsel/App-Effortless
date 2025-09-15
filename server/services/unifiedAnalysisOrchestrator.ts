@@ -748,11 +748,10 @@ export class UnifiedAnalysisOrchestrator {
 
       // Industry Detection
       phase1Promises.push(
-        this.detectIndustry(transcriptText).then(result => {
-          if (result.industry) {
-            phase1Results.industryType = result.industry;
-            phase1Results.confidence.industryType = result.confidence;
-            phase1Results.evidence.industryType = result.evidence;
+        this.detectIndustry(transcriptText).then(industry => {
+          if (industry) {
+            phase1Results.industryType = industry;
+            phase1Results.confidence.industryType = 0.8;
             sourcesUsed.push('transcript');
           }
         })
@@ -760,94 +759,50 @@ export class UnifiedAnalysisOrchestrator {
 
       // Team Structure
       phase1Promises.push(
-        (async () => {
-          try {
-            const service = new TeamStructureAnalysisService(meetingId, transcriptText);
-            const result = await service.analyzeTeamStructureAndImpact();
-            if (result?.teamStructure && result.teamStructure.confidence > 0.3) {
-              phase1Results.teamStructure = {
-                totalEmployees: result.teamStructure.totalEmployees,
-                contractors: 0, // Not available in current schema
-                others: result.teamStructure.otherTeamDetails,
-                remoteWorkArrangement: 'flexible'
-              };
-              phase1Results.confidence.teamStructure = result.teamStructure.confidence;
-              phase1Results.evidence.teamStructure = result.teamStructure.evidence || [];
-            }
-          } catch (err) {
-            SharedAnalysisLogger.error('Team structure analysis failed', err);
+        this.analyzeTeamStructure(transcriptText).then(teamStructure => {
+          if (teamStructure) {
+            phase1Results.teamStructure = teamStructure;
+            phase1Results.confidence.teamStructure = 0.7;
           }
-        })()
+        })
       );
 
       // Work Hours
       phase1Promises.push(
-        (async () => {
-          try {
-            const service = new WorkHoursAnalysisService();
-            const result = await service.analyzeWorkHours(transcriptText);
-            if (result?.workHours) {
-              phase1Results.workHours = result.workHours;
-              phase1Results.confidence.workHours = result.confidence || 0;
-              phase1Results.evidence.workHours = result.sourceQuotes || [];
-            }
-            if (result?.workTimezone) {
-              phase1Results.workTimezone = result.workTimezone;
-              phase1Results.confidence.workTimezone = result.confidence || 0;
-            }
-          } catch (err) {
-            SharedAnalysisLogger.error('Work hours analysis failed', err);
+        this.analyzeWorkHours(transcriptText).then(result => {
+          if (result.workHours) {
+            phase1Results.workHours = result.workHours;
+            phase1Results.confidence.workHours = result.confidence;
           }
-        })()
+          if (result.workTimezone) {
+            phase1Results.workTimezone = result.workTimezone;
+            phase1Results.confidence.workTimezone = result.confidence;
+          }
+        })
       );
     }
 
     // Website Analysis (doesn't require transcript)
     if (participantEmails.length > 0) {
       phase1Promises.push(
-        (async () => {
-          try {
-            // Try to analyze website from participant emails/domains
-            const domains = participantEmails
-              .map(email => email.split('@')[1])
-              .filter(domain => domain && !domain.includes('gmail') && !domain.includes('outlook'));
-            
-            if (domains.length > 0) {
-              const websiteUrl = `https://${domains[0]}`;
-              const result = await WebsiteAnalysisService.analyzeWebsite(websiteUrl);
-              if (result) {
-                phase1Results.website = result.url;
-                phase1Results.confidence.website = result.confidence || 0.9;
-                sourcesUsed.push('website');
-              }
-            }
-          } catch (err) {
-            SharedAnalysisLogger.error('Website analysis failed', err);
+        this.analyzeWebsite(participantEmails).then(website => {
+          if (website) {
+            phase1Results.website = website;
+            phase1Results.confidence.website = 0.9;
+            sourcesUsed.push('website');
           }
-        })()
+        })
       );
 
       // Social Media Discovery
       phase1Promises.push(
-        (async () => {
-          try {
-            if (phase1Results.website) {
-              const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(
-                phase1Results.website,
-                phase1Results.businessCore?.businessDescription,
-                phase1Results.industryType
-              );
-              if (result?.socialPages) {
-                phase1Results.socialPages = result.socialPages;
-                phase1Results.confidence.socialPages = result.confidence || 0.7;
-                phase1Results.evidence.socialPages = [];
-                sourcesUsed.push('social');
-              }
-            }
-          } catch (err) {
-            SharedAnalysisLogger.error('Social media discovery failed', err);
+        this.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
+          if (socialPages && socialPages.length > 0) {
+            phase1Results.socialPages = socialPages;
+            phase1Results.confidence.socialPages = 0.7;
+            sourcesUsed.push('social');
           }
-        })()
+        })
       );
     }
 

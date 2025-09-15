@@ -1,0 +1,893 @@
+// Step 5: Key Tasks & Responsibilities Component
+import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Plus, X, Clock, MapPin, Briefcase, Loader2, Edit, TrendingUp, ChevronRight, Target, Filter, Search, Zap, Globe, Check } from 'lucide-react';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { FieldVersionButton } from '@/components/ui/field-version-button';
+import { TaskEditModal } from './TaskEditModal';
+import { useDebounce } from '@/hooks/useDebounce';
+import { 
+  sortedTimezones, 
+  detectUserTimezone, 
+  getTimezoneOption, 
+  formatTimezoneDisplay,
+  getCurrentTimeInTimezone
+} from '@/data/timezones';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import * as Sentry from '@sentry/react';
+
+interface KeyTask {
+  title: string;
+  description: string;
+  impactRating: number; // 1-10: How important for achieving objectives
+  effortRating: number; // 1-10: How difficult to train someone
+  estimatedHours?: number;
+  // Legacy support - will be removed in future versions
+  priority?: 'high' | 'medium' | 'low';
+}
+
+interface KeyTasksData {
+  keyTasks: KeyTask[];
+  talentWorkHours: string;
+  talentWorkTimezone: string;
+}
+
+interface StepKeyTasksProps {
+  shareToken: string;
+  meetingId?: number;
+  initialData?: Partial<KeyTasksData>;
+  onDataChange: (data: Partial<KeyTasksData>) => void;
+  onNext: () => void;
+  onBack: () => void;
+  onAiAnalyze: () => void;
+  isLoading?: boolean;
+  aiSuggestions?: any;
+}
+
+export const StepKeyTasks = memo(function StepKeyTasks({
+  shareToken,
+  meetingId,
+  initialData = {},
+  onDataChange,
+  onNext,
+  onBack,
+  onAiAnalyze,
+  isLoading = false,
+  aiSuggestions
+}: StepKeyTasksProps) {
+  // Modal state management
+  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  
+  const [keyTasks, setKeyTasks] = useState<KeyTask[]>(initialData.keyTasks || []);
+  const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
+  const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedTask, setSelectedTask] = useState<KeyTask | null>(null);
+  const [selectedTaskIndex, setSelectedTaskIndex] = useState<number | null>(null);
+  const [filterType, setFilterType] = useState<'all' | 'delegate' | 'keep'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+  const [timezoneOpen, setTimezoneOpen] = useState(false);
+  const [currentTimeInZone, setCurrentTimeInZone] = useState<string>('');
+
+  // Convert legacy task format to new format
+  const convertLegacyTask = useCallback((task: any): KeyTask => {
+    // If task already has impactRating/effortRating, return as is
+    if (task.impactRating !== undefined && task.effortRating !== undefined) {
+      return task as KeyTask;
+    }
+    
+    // Convert priority-based format to impact/effort ratings
+    const priority = task.priority || 'medium';
+    const impactRating = priority === 'high' ? 8 : priority === 'medium' ? 6 : 4;
+    const effortRating = 4; // Default low effort for good delegation candidates
+    
+    return {
+      title: task.title || '',
+      description: task.description || '',
+      impactRating,
+      effortRating,
+      estimatedHours: task.estimatedHours || 10,
+      priority: task.priority // Keep for backward compatibility
+    };
+  }, []);
+
+  // Update data when initialData changes (without triggering saves)
+  useEffect(() => {
+    if (initialData.keyTasks) {
+      // Convert any legacy tasks to new format
+      const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
+      setKeyTasks(convertedTasks);
+    }
+    if (initialData.talentWorkHours !== undefined) {
+      setTalentWorkHours(initialData.talentWorkHours);
+    }
+    if (initialData.talentWorkTimezone !== undefined) {
+      // Fix bad timezone values that might have been saved
+      let timezone = initialData.talentWorkTimezone;
+      if (timezone === 'Australian Eastern Time (implied)' || 
+          timezone === 'Australian Eastern Time') {
+        timezone = 'Australia/Sydney';
+      } else if (timezone === 'New Zealand Time') {
+        timezone = 'Pacific/Auckland';
+      }
+      setTalentWorkTimezone(timezone);
+    }
+  }, [initialData, convertLegacyTask]);
+
+  // Auto-detect timezone on component mount if not set or fix bad values
+  useEffect(() => {
+    if (!talentWorkTimezone) {
+      const detectedTimezone = detectUserTimezone();
+      console.log('🌍 Auto-detected timezone:', detectedTimezone);
+      setTalentWorkTimezone(detectedTimezone);
+      // Notify parent component of the change
+      onDataChange({
+        keyTasks,
+        talentWorkHours,
+        talentWorkTimezone: detectedTimezone
+      });
+    } else if (
+      talentWorkTimezone === 'Australian Eastern Time (implied)' || 
+      talentWorkTimezone === 'Australian Eastern Time'
+    ) {
+      // Fix bad timezone value that was previously saved
+      const correctedTimezone = 'Australia/Sydney';
+      console.log('🔧 Fixing bad timezone value:', talentWorkTimezone, '->', correctedTimezone);
+      setTalentWorkTimezone(correctedTimezone);
+      // Update the parent to save the corrected value
+      onDataChange({
+        keyTasks,
+        talentWorkHours,
+        talentWorkTimezone: correctedTimezone
+      });
+    }
+  }, [talentWorkTimezone]); // Watch for timezone changes
+
+  // Update current time display when timezone changes
+  useEffect(() => {
+    if (talentWorkTimezone) {
+      const updateTime = () => {
+        const time = getCurrentTimeInTimezone(talentWorkTimezone);
+        setCurrentTimeInZone(time);
+      };
+      
+      updateTime();
+      const interval = setInterval(updateTime, 60000); // Update every minute
+      
+      return () => clearInterval(interval);
+    }
+  }, [talentWorkTimezone]);
+
+  // Auto-trigger AI analysis when no tasks are found
+  const hasTriggeredAnalysisRef = useRef(false);
+  useEffect(() => {
+    // Only auto-trigger if:
+    // 1. No tasks exist
+    // 2. Not currently loading
+    // 3. AI analyze callback is available
+    // 4. Haven't already triggered in this session
+    if (
+      keyTasks.length === 0 && 
+      !isLoading && 
+      onAiAnalyze && 
+      !hasTriggeredAnalysisRef.current
+    ) {
+      // Add a small delay to ensure the component is fully mounted
+      const timeoutId = setTimeout(() => {
+        console.log('🤖 Auto-triggering AI analysis for key tasks...');
+        hasTriggeredAnalysisRef.current = true;
+        
+        // Show progress modal
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+        
+        // Log to Sentry
+        Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (auto)', {
+          level: 'info',
+          tags: {
+            component: 'StepKeyTasks',
+            action: 'modal_triggered',
+            trigger_type: 'auto'
+          }
+        });
+        
+        onAiAnalyze();
+      }, 2000); // 2 second delay to allow user to see the UI first
+
+      return () => clearTimeout(timeoutId);
+    }
+  }, [keyTasks.length, isLoading, onAiAnalyze]);
+
+  // Modal handlers
+  const openEditModal = useCallback((task: KeyTask, index: number) => {
+    setSelectedTask(task);
+    setSelectedTaskIndex(index);
+    setIsModalOpen(true);
+  }, []);
+
+  const openNewTaskModal = useCallback(() => {
+    setSelectedTask(null);
+    setSelectedTaskIndex(null);
+    setIsModalOpen(true);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedTask(null);
+    setSelectedTaskIndex(null);
+  }, []);
+
+  const handleSaveTask = useCallback((task: KeyTask) => {
+    let newTasks: KeyTask[];
+    
+    if (selectedTaskIndex !== null) {
+      // Edit existing task
+      newTasks = [...keyTasks];
+      newTasks[selectedTaskIndex] = task;
+    } else {
+      // Add new task
+      newTasks = [...keyTasks, task];
+    }
+    
+    setKeyTasks(newTasks);
+    onDataChange({
+      keyTasks: newTasks,
+      talentWorkHours,
+      talentWorkTimezone
+    });
+  }, [selectedTaskIndex, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+
+  const handleDeleteTask = useCallback(() => {
+    if (selectedTaskIndex !== null) {
+      const newTasks = keyTasks.filter((_, i) => i !== selectedTaskIndex);
+      setKeyTasks(newTasks);
+      onDataChange({
+        keyTasks: newTasks,
+        talentWorkHours,
+        talentWorkTimezone
+      });
+    }
+  }, [selectedTaskIndex, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+
+  // Memoized calculation functions for better performance
+  const getDelegationScore = useCallback((task: KeyTask) => task.impactRating - task.effortRating, []);
+  
+  const getDelegationColor = useCallback((score: number) => {
+    if (score >= 4) return 'bg-emerald-100 text-emerald-800 border-emerald-300'; // Excellent delegation candidate
+    if (score >= 1) return 'bg-green-100 text-green-800 border-green-200'; // Good delegation candidate
+    if (score === 0) return 'bg-yellow-100 text-yellow-800 border-yellow-200'; // Consider for delegation
+    return 'bg-gray-100 text-gray-700 border-gray-200'; // Keep on your plate
+  }, []);
+  
+  const getDelegationRecommendation = useCallback((score: number) => {
+    if (score >= 4) return 'Excellent to delegate';
+    if (score >= 1) return 'Good to delegate';
+    if (score === 0) return 'Consider delegating';
+    return 'Keep on plate';
+  }, []);
+  
+  const getPriorityColor = useCallback((impact: number) => {
+    if (impact >= 8) return 'bg-green-100 text-green-700 border-green-200';
+    if (impact >= 5) return 'bg-yellow-100 text-yellow-700 border-yellow-200';
+    return 'bg-blue-100 text-blue-700 border-blue-200';
+  }, []);
+  
+  const getPriorityLabel = useCallback((impact: number) => {
+    if (impact >= 8) return 'High';
+    if (impact >= 5) return 'Medium';
+    return 'Low';
+  }, []);
+
+  // Render task card function
+  const renderTaskCard = useCallback((task: KeyTask, index: number) => {
+    const originalIndex = keyTasks.findIndex(t => 
+      t.title === task.title && 
+      t.description === task.description && 
+      t.impactRating === task.impactRating &&
+      t.effortRating === task.effortRating
+    );
+    const delegationScore = getDelegationScore(task);
+    
+    return (
+      <div
+        key={`task-${index}-${task.title}`}
+        className={`group relative border-2 rounded-lg p-4 hover:shadow-md cursor-pointer transition-all ${
+          delegationScore >= 4 ? 'border-emerald-200 bg-emerald-50/30' :
+          delegationScore >= 1 ? 'border-green-200 bg-green-50/30' :
+          delegationScore === 0 ? 'border-yellow-200 bg-yellow-50/30' :
+          'border-gray-200 bg-white'
+        }`}
+        onClick={() => openEditModal(task, originalIndex)}
+      >
+        {/* Delegation Indicator Strip */}
+        {delegationScore >= 1 && (
+          <div className={`absolute -left-0.5 top-4 bottom-4 w-1 rounded-r ${
+            delegationScore >= 4 ? 'bg-emerald-500' :
+            'bg-green-500'
+          }`} />
+        )}
+        
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-2">
+              <h4 className="font-semibold text-gray-900">
+                {task.title}
+              </h4>
+            </div>
+            <p className="text-sm text-gray-700 leading-relaxed">
+              {task.description}
+            </p>
+            
+            {/* Task Meta Info */}
+            <div className="flex items-center gap-4 mt-3">
+              {task.estimatedHours && (
+                <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <Clock className="w-3 h-3" />
+                  <span>{task.estimatedHours} hrs/week</span>
+                </div>
+              )}
+              
+              {/* Delegation Recommendation Text */}
+              <div className="flex items-center gap-1 text-xs font-medium">
+                <Target className={`w-3 h-3 ${
+                  delegationScore >= 4 ? 'text-emerald-600' :
+                  delegationScore >= 1 ? 'text-green-600' :
+                  delegationScore === 0 ? 'text-yellow-600' :
+                  'text-gray-500'
+                }`} />
+                <span className={
+                  delegationScore >= 4 ? 'text-emerald-700' :
+                  delegationScore >= 1 ? 'text-green-700' :
+                  delegationScore === 0 ? 'text-yellow-700' :
+                  'text-gray-600'
+                }>
+                  {getDelegationRecommendation(delegationScore)}
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex flex-col items-end gap-2">
+            {/* Priority and Score Badges */}
+            <div className="flex items-center gap-2">
+              {task.priority ? (
+                <Badge className={`border ${
+                  task.priority === 'high' 
+                    ? 'bg-red-100 text-red-700 border-red-200' 
+                    : task.priority === 'medium'
+                    ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                    : 'bg-green-100 text-green-700 border-green-200'
+                }`}>
+                  {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                </Badge>
+              ) : (
+                <Badge className={`${getPriorityColor(task.impactRating)} border`}>
+                  {getPriorityLabel(task.impactRating)}
+                </Badge>
+              )}
+              
+              <Badge className={`${getDelegationColor(delegationScore)} border font-semibold`}>
+                {delegationScore > 0 ? '+' : ''}{delegationScore}
+              </Badge>
+            </div>
+            
+            {/* Impact/Effort Meters */}
+            <div className="flex flex-col gap-1 text-xs mt-1">
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 w-10">Impact</span>
+                <div className="flex items-center gap-1">
+                  <div className="w-20 h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-blue-500 transition-all"
+                      style={{ width: `${(task.impactRating / 10) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-gray-700 font-medium w-4">{task.impactRating}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-500 w-10">Effort</span>
+                <div className="flex items-center gap-1">
+                  <div className="w-20 h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-orange-500 transition-all"
+                      style={{ width: `${(task.effortRating / 10) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-gray-700 font-medium w-4">{task.effortRating}</span>
+                </div>
+              </div>
+            </div>
+            
+            {/* Edit indicator */}
+            <ChevronRight className="w-4 h-4 text-gray-400 group-hover:text-gray-600 transition-colors mt-auto" />
+          </div>
+        </div>
+      </div>
+    );
+  }, [keyTasks, getDelegationScore, getDelegationRecommendation, getPriorityColor, getPriorityLabel, getDelegationColor, openEditModal]);
+
+  // Handle progress updates based on isLoading prop
+  useEffect(() => {
+    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
+      // Analysis complete
+      if (analysisProgress > 10) {
+        setAnalysisStage('complete');
+        setAnalysisProgress(100);
+        
+        // Close modal after a short delay
+        setTimeout(() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisProgress(0);
+          setAnalysisStage('initializing');
+        }, 1500);
+      }
+    } else if (isLoading === true && isAnalysisModalOpen) {
+      // Update progress based on stage
+      const progressInterval = setInterval(() => {
+        setAnalysisProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + Math.random() * 15;
+        });
+        
+        // Update stage based on progress
+        setAnalysisStage(prev => {
+          if (analysisProgress > 60 && prev !== 'finalizing') return 'finalizing';
+          if (analysisProgress > 30 && prev !== 'extracting') return 'extracting';
+          if (analysisProgress > 10 && prev !== 'analyzing') return 'analyzing';
+          return prev;
+        });
+      }, 1000);
+      
+      return () => clearInterval(progressInterval);
+    }
+  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
+
+  // Memoized filtering and sorting
+  const filteredAndSortedTasks = useMemo(() => {
+    let filtered = [...keyTasks];
+    
+    // Apply search filter with debounced query
+    if (debouncedSearchQuery) {
+      filtered = filtered.filter(task => 
+        task.title.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
+        task.description.toLowerCase().includes(debouncedSearchQuery.toLowerCase())
+      );
+    }
+    
+    // Apply delegation filter
+    if (filterType !== 'all') {
+      filtered = filtered.filter(task => {
+        const score = getDelegationScore(task);
+        if (filterType === 'delegate') return score >= 1;
+        return score < 1;
+      });
+    }
+    
+    // Sort by delegation score and impact
+    return filtered.sort((a, b) => {
+      const scoreA = getDelegationScore(a);
+      const scoreB = getDelegationScore(b);
+      // Primary sort: delegation score (highest first)
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      // Secondary sort: impact rating (highest first)
+      return b.impactRating - a.impactRating;
+    });
+  }, [keyTasks, debouncedSearchQuery, filterType, getDelegationScore]);
+
+  const canProceed = useMemo(() => keyTasks.length > 0, [keyTasks]);
+
+  // Optimistic navigation with loading state
+  const handleNext = useCallback(() => {
+    setIsTransitioning(true);
+    onNext();
+    // Reset after transition (will be cleared when component unmounts)
+    setTimeout(() => setIsTransitioning(false), 2000);
+  }, [onNext]);
+
+  return (
+    <>
+      {/* AI Analysis Progress Modal */}
+      <AIAnalysisProgressModal
+        isOpen={isAnalysisModalOpen}
+        onClose={() => {
+          setIsAnalysisModalOpen(false);
+          setAnalysisError(null);
+        }}
+        analysisProgress={analysisProgress}
+        analysisStage={analysisStage}
+      />
+      
+      <div className="max-w-4xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <h2 className="text-2xl font-bold text-gray-900">Key Tasks & Responsibilities</h2>
+        <p className="text-gray-600">
+          Define the specific tasks, work arrangements, and operational details for this role.
+        </p>
+      </div>
+
+      {/* AI Analysis Button */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-medium">AI Task Analysis</h3>
+              <p className="text-sm text-gray-600">
+                Extract key tasks and work details from meeting discussions
+              </p>
+            </div>
+            <Button onClick={() => {
+              // Show progress modal
+              setIsAnalysisModalOpen(true);
+              setAnalysisStage('initializing');
+              setAnalysisProgress(0);
+              setAnalysisError(null);
+              
+              // Log to Sentry
+              Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (manual)', {
+                level: 'info',
+                tags: {
+                  component: 'StepKeyTasks',
+                  action: 'modal_triggered',
+                  trigger_type: 'manual'
+                }
+              });
+              
+              onAiAnalyze();
+            }} disabled={isLoading} className="ml-4">
+              {isLoading ? 'Analyzing...' : 'AI Analyze Tasks'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Key Tasks Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between mb-4">
+            <CardTitle className="flex items-center gap-2">
+              <Briefcase className="w-5 h-5" />
+              Key Tasks & Responsibilities
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <FieldVersionButton
+                fieldPath="keyTasks"
+                fieldName="Key Tasks"
+                shareToken={shareToken}
+                currentValue={JSON.stringify(keyTasks)}
+                onVersionRestored={() => {
+                  // The component will handle the actual restoration via the modal
+                  // We can trigger a refresh here if needed
+                }}
+              />
+              <Button onClick={openNewTaskModal}>
+                <Plus className="w-4 h-4 mr-2" />
+                Add Task
+              </Button>
+            </div>
+          </div>
+          
+          {/* Search and Filter Bar */}
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Input
+                placeholder="Search tasks..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={filterType} onValueChange={(value: any) => setFilterType(value)}>
+              <SelectTrigger className="w-40">
+                <SelectValue placeholder="Filter tasks" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Tasks</SelectItem>
+                <SelectItem value="delegate">Ready to Delegate</SelectItem>
+                <SelectItem value="keep">Keep on Plate</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        
+        <CardContent>
+          {/* Task List */}
+          {filteredAndSortedTasks.length > 0 ? (
+            <div className="space-y-3">
+              {filterType === 'all' && debouncedSearchQuery === '' && (
+                <div className="space-y-4">
+                  {/* Group tasks by delegation readiness */}
+                  {(() => {
+                    const excellentTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) >= 4);
+                    const goodTasks = filteredAndSortedTasks.filter(t => {
+                      const score = getDelegationScore(t);
+                      return score >= 1 && score < 4;
+                    });
+                    const considerTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) === 0);
+                    const keepTasks = filteredAndSortedTasks.filter(t => getDelegationScore(t) < 0);
+                    
+                    return (
+                      <>
+                        {excellentTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+                              <div className="w-8 h-0.5 bg-emerald-400" />
+                              <span>Excellent Delegation Candidates</span>
+                              <div className="flex-1 h-0.5 bg-emerald-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {excellentTasks.map((task, idx) => renderTaskCard(task, idx))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {goodTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                              <div className="w-8 h-0.5 bg-green-400" />
+                              <span>Good Delegation Candidates</span>
+                              <div className="flex-1 h-0.5 bg-green-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {goodTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {considerTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-yellow-700">
+                              <div className="w-8 h-0.5 bg-yellow-400" />
+                              <span>Consider for Delegation</span>
+                              <div className="flex-1 h-0.5 bg-yellow-100" />
+                            </div>
+                            <div className="space-y-2">
+                              {considerTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length + goodTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {keepTasks.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
+                              <div className="w-8 h-0.5 bg-gray-400" />
+                              <span>Keep on Your Plate</span>
+                              <div className="flex-1 h-0.5 bg-gray-200" />
+                            </div>
+                            <div className="space-y-2">
+                              {keepTasks.map((task, idx) => renderTaskCard(task, idx + excellentTasks.length + goodTasks.length + considerTasks.length))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
+              
+              {(filterType !== 'all' || debouncedSearchQuery !== '') && (
+                <div className="space-y-2">
+                  {filteredAndSortedTasks.map((task, index) => renderTaskCard(task, index))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-gray-500">
+              <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              {keyTasks.length === 0 ? (
+                <>
+                  <p className="font-medium">
+                    {isLoading 
+                      ? 'AI is analyzing your role to generate key tasks...' 
+                      : 'Key tasks will be generated automatically in a moment...'}
+                  </p>
+                  <p className="text-sm mt-1">
+                    {isLoading 
+                      ? 'This will help identify tasks to delegate' 
+                      : 'Click "Add Task" to manually add tasks or wait for AI analysis'}
+                  </p>
+                </>
+              ) : debouncedSearchQuery || filterType !== 'all' ? (
+                <>
+                  <p className="font-medium">No tasks match your criteria</p>
+                  <p className="text-sm mt-1">Try adjusting your search or filters</p>
+                </>
+              ) : null}
+            </div>
+          )}
+          
+          {/* Task Summary Stats */}
+          {keyTasks.length > 0 && (
+            <div className="mt-6 pt-4 border-t flex items-center justify-between text-sm text-gray-600">
+              <div>
+                {filteredAndSortedTasks.length} of {keyTasks.length} tasks
+              </div>
+              <div className="flex items-center gap-4">
+                <span>
+                  Ready to delegate: {keyTasks.filter(t => getDelegationScore(t) >= 1).length}
+                </span>
+                <span>
+                  Total hours: {keyTasks.reduce((sum, t) => sum + (t.estimatedHours || 0), 0)} hrs/week
+                </span>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      
+      {/* Task Edit Modal */}
+      <TaskEditModal
+        isOpen={isModalOpen}
+        onClose={closeModal}
+        task={selectedTask}
+        onSave={handleSaveTask}
+        onDelete={selectedTaskIndex !== null ? handleDeleteTask : undefined}
+        isNew={selectedTaskIndex === null}
+      />
+
+      {/* Work Schedule Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="w-5 h-5" />
+            Work Schedule & Location
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="workHours">Work Hours</Label>
+              <Input
+                id="workHours"
+                placeholder="e.g., 9 AM - 5 PM, 40 hours/week"
+                value={talentWorkHours}
+                onChange={(e) => setTalentWorkHours(e.target.value)}
+              />
+              <p className="text-xs text-gray-500">
+                Specify expected working hours or total hours per week
+              </p>
+            </div>
+            
+            <div className="space-y-2">
+              <Label htmlFor="timezone" className="flex items-center gap-2">
+                <Globe className="w-4 h-4" />
+                Timezone
+              </Label>
+              <Popover open={timezoneOpen} onOpenChange={setTimezoneOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={timezoneOpen}
+                    className="w-full justify-between text-left font-normal"
+                  >
+                    {talentWorkTimezone ? (
+                      <span className="flex items-center justify-between w-full">
+                        <span>
+                          {(() => {
+                            const option = getTimezoneOption(talentWorkTimezone);
+                            if (option) {
+                              return formatTimezoneDisplay(option);
+                            }
+                            // If no match found, format the timezone ID nicely
+                            if (talentWorkTimezone.includes('/')) {
+                              const parts = talentWorkTimezone.split('/');
+                              const city = parts[parts.length - 1].replace(/_/g, ' ');
+                              const region = parts[0];
+                              return `${city} (${region})`;
+                            }
+                            return talentWorkTimezone;
+                          })()}
+                        </span>
+                        {currentTimeInZone && (
+                          <span className="text-xs text-muted-foreground ml-2">
+                            {currentTimeInZone}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Select timezone...</span>
+                    )}
+                    <ChevronRight className="ml-2 h-4 w-4 shrink-0 opacity-50 rotate-90" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[400px] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search timezone..." />
+                    <CommandEmpty>No timezone found.</CommandEmpty>
+                    <CommandGroup className="max-h-[300px] overflow-y-auto">
+                      {sortedTimezones.map((timezone) => (
+                        <CommandItem
+                          key={timezone.value}
+                          value={`${timezone.label} ${timezone.offset}`}
+                          onSelect={() => {
+                            setTalentWorkTimezone(timezone.value);
+                            onDataChange({
+                              keyTasks,
+                              talentWorkHours,
+                              talentWorkTimezone: timezone.value
+                            });
+                            setTimezoneOpen(false);
+                          }}
+                          className="flex items-center justify-between"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Check
+                              className={cn(
+                                "h-4 w-4",
+                                talentWorkTimezone === timezone.value
+                                  ? "opacity-100"
+                                  : "opacity-0"
+                              )}
+                            />
+                            <span>{timezone.label}</span>
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {timezone.offset}
+                          </span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+              <p className="text-xs text-gray-500">
+                Auto-detected based on your location. Adjust if needed for coordination.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Navigation */}
+      <div className="flex justify-between pt-6">
+        <Button variant="outline" onClick={onBack}>
+          Back to Objectives
+        </Button>
+        <Button 
+          onClick={handleNext} 
+          disabled={!canProceed || isTransitioning}
+          className={(!canProceed || isTransitioning) ? 'opacity-50 cursor-not-allowed' : ''}
+        >
+          {isTransitioning ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Loading...
+            </>
+          ) : (
+            'Continue to Review'
+          )}
+        </Button>
+      </div>
+
+      {/* Validation Message */}
+      {!canProceed && (
+        <div className="text-center text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
+          Please add at least one key task to continue to the final review.
+        </div>
+      )}
+    </div>
+    </>
+  );
+});

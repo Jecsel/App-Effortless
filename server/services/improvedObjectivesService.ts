@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
-import { EnhancedObjective, ROLE_OBJECTIVE_CATEGORIES, RoleObjectiveCategory } from '../../shared/types/sharedAnalysisWorkflow';
+import { EnhancedObjective } from '../../shared/types/sharedAnalysisWorkflow';
 
 /*
 <important_code_snippet_instructions>
@@ -34,7 +34,7 @@ export class ImprovedObjectivesService {
     confidence: number;
     metadata: any;
   }> {
-    SharedAnalysisLogger.info('🎯 Starting SMART objectives generation', {
+    SharedAnalysisLogger.info('Starting improved objectives generation', {
       meetingId,
       hasPersonalProfile: !!personalProfile,
       hasBusinessCore: !!businessCore,
@@ -93,47 +93,25 @@ export class ImprovedObjectivesService {
 
       const confidence = this.calculateConfidence(formattedObjectives);
 
-      SharedAnalysisLogger.info('🎯 Improved objectives generation completed', {
+      SharedAnalysisLogger.info('Improved objectives generation completed', {
         meetingId,
         totalObjectives: formattedObjectives.length,
-        confidence,
-        sampleEnhancedObjective: formattedObjectives[0] ? {
-          objective: formattedObjectives[0].objective,
-          metric: formattedObjectives[0].metric,
-          timebound: formattedObjectives[0].timebound,
-          hasMetric: !!formattedObjectives[0].metric,
-          hasTimebound: !!formattedObjectives[0].timebound
-        } : null
+        confidence
       });
 
-      const result = {
+      return {
         objectives: formattedObjectives,
         confidence,
         metadata: {
           contextSources: ['personalProfile', 'businessCore', 'operationalInsights', 'transcript'],
           challengesAddressed: operationalInsights?.currentChallenges?.length || 0,
           deduplicationApplied: mergedObjectives.length !== formattedObjectives.length,
-          enhancedObjectives: formattedObjectives, // Return SMART formatted objectives here
+          enhancedObjectives: aiObjectives, // AI-generated objectives with priorityStructure
           rawObjectives: mergedObjectives    // Merged but unformatted objectives
         }
       };
-
-      SharedAnalysisLogger.info('🎯 Final result being returned from ImprovedObjectivesService', {
-        objectivesCount: result.objectives.length,
-        enhancedObjectivesCount: result.metadata.enhancedObjectives.length,
-        validSMARTCount: result.metadata.enhancedObjectives.filter(obj => obj.metric && obj.timebound).length
-      });
-
-      return result;
     } catch (error) {
-      SharedAnalysisLogger.error('🚨 Improved objectives generation failed', { 
-        error: error instanceof Error ? error.message : String(error),
-        meetingId,
-        hasTranscript: transcript?.length > 0,
-        hasPersonalProfile: !!personalProfile,
-        hasBusinessCore: !!businessCore,
-        hasOperationalInsights: !!operationalInsights
-      });
+      SharedAnalysisLogger.error('Improved objectives generation failed', error);
       throw error;
     }
   }
@@ -270,8 +248,7 @@ export class ImprovedObjectivesService {
 
     SharedAnalysisLogger.info('Built contextual prompt', { 
       promptLength: prompt.length,
-      hasTranscript: transcript.length > 0,
-      hasContext: !!contextData
+      promptPreview: prompt.substring(0, 300) + '...'
     });
 
     try {
@@ -344,7 +321,7 @@ export class ImprovedObjectivesService {
 ${transcript.substring(0, 1500)}...
 
 ## Your Task
-Generate EXACTLY 5 role objectives, ONE for each priority area:
+Generate 5-7 SMART role objectives that directly address:
 
 1. Current business challenges identified
 2. Operational efficiency improvements
@@ -352,16 +329,17 @@ Generate EXACTLY 5 role objectives, ONE for each priority area:
 4. Time management and work-life balance
 5. Technology and process optimization
 
-Each objective must:
-- Have the priority area as the keyPriority title
-- Include 5 specific core responsibilities 
-- Include 5 measurable success metrics
-- Be achievable by a virtual assistant
+Each objective must be:
+- Specific: Clearly defined task or outcome
+- Measurable: Include quantifiable metrics (%, time saved, accuracy, etc.)
+- Achievable: Realistic given the context and VA capabilities
+- Relevant: Directly addresses identified challenges or goals
+- Time-bound: Include realistic timeline for completion
 
 ## MANDATORY REQUIREMENTS:
-- Generate EXACTLY 5 objectives (one per category)
-- Each must have EXACTLY 5 coreResponsibilities and 5 successMetrics
-- Use the exact category name as the keyPriority field
+- You MUST generate at least one objective for EACH of the 5 categories above
+- Each category MUST be represented in your final output
+- Objectives should be diverse and cover all aspects of business improvement
 
 ## Response Format:
 Return ONLY valid JSON with this exact structure:
@@ -369,142 +347,84 @@ Return ONLY valid JSON with this exact structure:
 {
   "coreObjectives": [
     {
-      "keyPriority": "Current business challenges identified",
-      "coreResponsibilities": [
-        "Specific responsibility 1",
-        "Specific responsibility 2",
-        "Specific responsibility 3",
-        "Specific responsibility 4",
-        "Specific responsibility 5"
-      ],
-      "successMetrics": [
-        "Measurable metric 1 with specific numbers",
-        "Measurable metric 2 with specific numbers",
-        "Measurable metric 3 with specific numbers",
-        "Measurable metric 4 with specific numbers",
-        "Measurable metric 5 with specific numbers"
-      ],
-      "category": "challenges",
-      "priority": "high"
+      "objective": "Specific VA objective statement",
+      "metric": "Quantifiable success measure (e.g., '80% reduction in response time', '95% accuracy rate')",
+      "timebound": "Realistic completion timeline (e.g., 'Within 30 days', 'By end of Q2', '60-90 days')",
+      "dependencies": ["Required resources or prerequisites"],
+      "priority": "high|medium|low",
+      "category": "challenges|efficiency|growth|work-life|technology"
     }
   ]
 }
 
-## EXAMPLE of a complete 5-objective response:
+## EXAMPLES of well-formed objectives:
 
+1. CHALLENGES Category:
 {
-  "coreObjectives": [
-    {
-      "keyPriority": "Current business challenges identified",
-      "coreResponsibilities": [
-        "Track and follow up on overdue invoices weekly",
-        "Implement automated payment reminder system",
-        "Reconcile accounts receivable daily",
-        "Generate payment status reports for management",
-        "Coordinate with clients on payment schedules"
-      ],
-      "successMetrics": [
-        "Reduce payment delays from 45 to 30 days",
-        "Achieve 95% invoice collection rate within terms",
-        "Zero missed follow-ups on overdue accounts",
-        "100% of invoices tracked in system",
-        "Weekly payment reports delivered by Monday noon"
-      ],
-      "category": "challenges",
-      "priority": "high"
-    },
-    {
-      "keyPriority": "Operational efficiency improvements",
-      "coreResponsibilities": [
-        "Streamline email management and responses",
-        "Organize and maintain digital filing system",
-        "Automate repetitive administrative tasks",
-        "Manage calendar and scheduling efficiently",
-        "Coordinate team communications and updates"
-      ],
-      "successMetrics": [
-        "Reduce email response time to under 4 hours",
-        "Save 15 hours per week on admin tasks",
-        "100% of documents organized and accessible",
-        "Zero scheduling conflicts or missed meetings",
-        "Daily team updates completed by 9 AM"
-      ],
-      "category": "efficiency",
-      "priority": "high"
-    },
-    {
-      "keyPriority": "Growth and scaling opportunities",
-      "coreResponsibilities": [
-        "Research and qualify new business leads",
-        "Manage lead nurturing campaigns",
-        "Track sales pipeline and opportunities",
-        "Prepare proposals and quotes",
-        "Coordinate follow-ups with prospects"
-      ],
-      "successMetrics": [
-        "Generate 20 qualified leads per month",
-        "Achieve 30% lead-to-client conversion rate",
-        "Maintain 100% CRM data accuracy",
-        "Proposals sent within 24 hours of request",
-        "Weekly pipeline reports with 95% accuracy"
-      ],
-      "category": "growth",
-      "priority": "medium"
-    },
-    {
-      "keyPriority": "Time management and work-life balance",
-      "coreResponsibilities": [
-        "Handle all routine administrative tasks",
-        "Filter and prioritize communications",
-        "Manage personal and business calendars",
-        "Coordinate travel and logistics",
-        "Create time-blocking schedules for focus work"
-      ],
-      "successMetrics": [
-        "Free up 20 hours per week for owner",
-        "Reduce after-hours work by 75%",
-        "100% of routine tasks handled without owner input",
-        "Maintain work-life boundaries with set schedules",
-        "Owner satisfaction score of 9/10 or higher"
-      ],
-      "category": "work-life",
-      "priority": "high"
-    },
-    {
-      "keyPriority": "Technology and process optimization",
-      "coreResponsibilities": [
-        "Document all business processes and SOPs",
-        "Implement and maintain digital tools",
-        "Create templates and automation workflows",
-        "Train team on new systems and processes",
-        "Monitor and optimize tool usage"
-      ],
-      "successMetrics": [
-        "100% of core processes documented",
-        "30% reduction in manual data entry",
-        "All team members trained on new systems",
-        "5 new automation workflows implemented",
-        "Monthly process improvement recommendations delivered"
-      ],
-      "category": "technology",
-      "priority": "medium"
-    }
-  ]
+  "objective": "Implement automated invoice tracking system to resolve payment delay challenges",
+  "metric": "Reduce average payment collection time from 45 to 30 days",
+  "timebound": "Within 60 days",
+  "dependencies": ["Access to accounting software", "Client payment history data"],
+  "priority": "high",
+  "category": "challenges"
+}
+
+2. EFFICIENCY Category:
+{
+  "objective": "Streamline client communication through centralized CRM system",
+  "metric": "Reduce email response time by 75% and achieve 100% follow-up rate",
+  "timebound": "Within 30 days",
+  "dependencies": ["CRM access", "Email integration"],
+  "priority": "high",
+  "category": "efficiency"
+}
+
+3. GROWTH Category:
+{
+  "objective": "Develop and execute lead qualification system for business expansion",
+  "metric": "Qualify 50+ new leads monthly with 80% accuracy rate",
+  "timebound": "Within 45 days",
+  "dependencies": ["Lead scoring criteria", "CRM access", "Marketing data"],
+  "priority": "medium",
+  "category": "growth"
+}
+
+4. WORK-LIFE Category:
+{
+  "objective": "Take over daily administrative tasks to free up 15 hours weekly for owner",
+  "metric": "Reduce owner's admin work from 40% to 10% of total time",
+  "timebound": "Within 30 days",
+  "dependencies": ["Task handover documentation", "System access"],
+  "priority": "high",
+  "category": "work-life"
+}
+
+5. TECHNOLOGY Category:
+{
+  "objective": "Document all business processes and create digital SOPs library",
+  "metric": "100% of core processes documented with step-by-step guides",
+  "timebound": "Within 90 days",
+  "dependencies": ["Process observation time", "Documentation platform"],
+  "priority": "medium",
+  "category": "technology"
 }
 
 ## IMPORTANT REMINDERS:
-- Generate EXACTLY 5 objectives (one for each category)
-- Use the exact category names as keyPriority
-- Each objective must have 5 coreResponsibilities and 5 successMetrics
-- Make them specific to the business context provided
-- Ensure metrics are quantifiable and achievable`;
+- Generate 5-7 objectives total
+- MUST include at least one objective for EACH of the 5 categories
+- Categories are: challenges, efficiency, growth, work-life, technology
+- Each objective must have ALL fields populated
+- Metrics must be quantifiable and specific
+- Timelines should be realistic (typically 30-90 days)
+- Dependencies should list actual requirements, not generic items
+- Priority should reflect business urgency and impact`;
   }
 
   private static parseAIResponse(content: string): EnhancedObjective[] {
     try {
       SharedAnalysisLogger.info('AI Response received for parsing SMART objectives', { 
         contentLength: content.length,
-        hasContent: content.length > 0
+        contentPreview: content.substring(0, 500) + '...'
       });
 
       // Look for JSON object with coreObjectives array
@@ -515,102 +435,45 @@ Return ONLY valid JSON with this exact structure:
       }
 
       const parsedResponse = JSON.parse(jsonMatch[0]);
-      const rawObjectives = parsedResponse.coreObjectives || [];
+      const coreObjectives = parsedResponse.coreObjectives || [];
       
       SharedAnalysisLogger.info('Parsed SMART objectives', { 
-        count: rawObjectives.length,
-        objectives: rawObjectives 
+        count: coreObjectives.length,
+        objectives: coreObjectives 
       });
       
-      // Category mapping for enforcement
-      const categoryMapping: Record<string, RoleObjectiveCategory> = {
-        'challenges': 'Current business challenges identified',
-        'efficiency': 'Operational efficiency improvements',
-        'growth': 'Growth and scaling opportunities',
-        'work-life': 'Time management and work-life balance',
-        'technology': 'Technology and process optimization'
-      };
+      // Validate we have all 5 mandatory categories
+      const requiredCategories = ['challenges', 'efficiency', 'growth', 'work-life', 'technology'];
+      const presentCategories = new Set(coreObjectives.map((obj: any) => obj.category));
       
-      const requiredCategories = Object.keys(categoryMapping);
-      
-      // Build a map of category -> first objective for that category
-      const objectivesByCategory = new Map<string, any>();
-      for (const obj of rawObjectives) {
-        const category = obj.category;
-        if (category && requiredCategories.includes(category) && !objectivesByCategory.has(category)) {
-          objectivesByCategory.set(category, obj);
-        }
-      }
-      
-      // Build exactly 5 objectives, one per required category
-      const finalObjectives: any[] = [];
+      // Add missing category objectives if needed
       for (const category of requiredCategories) {
-        const obj = objectivesByCategory.get(category) || this.createDefaultObjective(category);
-        if (!objectivesByCategory.has(category)) {
-          SharedAnalysisLogger.warn(`Missing ${category} category objective, adding default`);
+        if (!presentCategories.has(category)) {
+          SharedAnalysisLogger.warn('Missing ' + category + ' category objective, adding default');
+          coreObjectives.push(this.createDefaultObjective(category));
         }
-        finalObjectives.push(obj);
       }
       
-      // Convert to EnhancedObjective format with priorityStructure
-      const objectives: EnhancedObjective[] = finalObjectives.map((obj: any) => {
-        // Always normalize the category to the full enum value
-        const normalizedKeyPriority = categoryMapping[obj.category] || 'Current business challenges identified';
-        
-        // If the new format with keyPriority is present, use it
-        if (obj.keyPriority && obj.coreResponsibilities && obj.successMetrics) {
-          return {
-            objective: normalizedKeyPriority,
-            text: normalizedKeyPriority,
-            priorityStructure: {
-              keyPriority: normalizedKeyPriority,
-              coreResponsibilities: obj.coreResponsibilities || [],
-              successMetrics: obj.successMetrics || []
-            },
-            priority: (obj.priority || 'medium') as 'high' | 'medium' | 'low',
-            category: (obj.category || 'operational') as any,
-            confidence: 0.85,
-            source: 'ai-generated' as const,
-            // Legacy fields for compatibility
-            metric: obj.successMetrics?.[0] || '',
-            timebound: 'Within 90 days',
-            dependencies: []
-          };
-        } else {
-          // Fallback format - still create priorityStructure for consistency
-          return {
-            objective: obj.objective || normalizedKeyPriority,
-            text: obj.objective || normalizedKeyPriority,
-            priorityStructure: {
-              keyPriority: normalizedKeyPriority,
-              coreResponsibilities: [],
-              successMetrics: []
-            },
-            metric: obj.metric || '',
-            timebound: obj.timebound || 'Within 90 days',
-            dependencies: obj.dependencies || [],
-            priority: (obj.priority || 'medium') as 'high' | 'medium' | 'low',
-            category: (obj.category || 'operational') as any,
-            confidence: 0.85,
-            source: 'ai-generated' as const
-          };
-        }
-      });
+      // Convert to EnhancedObjective format with SMART structure
+      const objectives: EnhancedObjective[] = coreObjectives.map((obj: any) => ({
+        objective: obj.objective || '',
+        metric: obj.metric || '',
+        timebound: obj.timebound || '90 days',
+        dependencies: obj.dependencies || [],
+        priority: obj.priority || 'medium',
+        category: obj.category || 'operational',
+        confidence: 0.85,
+        source: 'ai-generated' as const
+      }));
       
-      SharedAnalysisLogger.info('✅ Generated SMART objectives', { 
+      SharedAnalysisLogger.info('Generated SMART objectives', { 
         objectivesCount: objectives.length,
-        categories: objectives.map(obj => obj.category),
-        hasPriorityStructure: objectives.filter(obj => obj.priorityStructure).length,
-        hasMetricFields: objectives.filter(obj => obj.metric).length
+        categories: objectives.map(obj => obj.category)
       });
       
       return objectives;
     } catch (error) {
-      SharedAnalysisLogger.error('Failed to parse AI response', { 
-        error: error instanceof Error ? error.message : String(error),
-        contentLength: content?.length || 0,
-        hasValidJSON: /\{[\s\S]*\}/.test(content || '')
-      });
+      SharedAnalysisLogger.error('Failed to parse AI response', { error, content });
       return [];
     }
   }
@@ -618,99 +481,44 @@ Return ONLY valid JSON with this exact structure:
   private static createDefaultObjective(category: string): any {
     const defaults: Record<string, any> = {
       'challenges': {
-        keyPriority: 'Current business challenges identified',
-        coreResponsibilities: [
-          'Identify and track all critical business pain points',
-          'Develop action plans for each challenge',
-          'Monitor progress on challenge resolution',
-          'Report weekly on improvement metrics',
-          'Coordinate with team on solution implementation'
-        ],
-        successMetrics: [
-          'Resolve 80% of critical challenges within 60 days',
-          'Weekly progress reports delivered on time',
-          '100% of challenges documented with action plans',
-          'Reduce crisis incidents by 50%',
-          'Achieve 90% team satisfaction with solutions'
-        ],
-        category: 'challenges',
-        priority: 'high'
+        objective: 'Address identified business pain points through systematic improvements',
+        metric: 'Resolve 80% of critical challenges within timeline',
+        timebound: '60 days',
+        dependencies: ['Challenge assessment', 'Resource allocation'],
+        priority: 'high',
+        category: 'challenges'
       },
       'efficiency': {
-        keyPriority: 'Operational efficiency improvements',
-        coreResponsibilities: [
-          'Streamline all administrative processes',
-          'Eliminate redundant tasks and workflows',
-          'Implement automation where possible',
-          'Track time savings and efficiency gains',
-          'Train team on optimized procedures'
-        ],
-        successMetrics: [
-          'Achieve 30% reduction in task completion time',
-          'Save 15 hours per week on admin tasks',
-          '100% of processes documented and optimized',
-          'Zero process-related errors or delays',
-          'Monthly efficiency reports with recommendations'
-        ],
-        category: 'efficiency',
-        priority: 'high'
+        objective: 'Streamline business operations to reduce waste and improve productivity',
+        metric: 'Achieve 30% improvement in operational efficiency',
+        timebound: '45 days',
+        dependencies: ['Process mapping', 'Tool access'],
+        priority: 'high',
+        category: 'efficiency'
       },
       'growth': {
-        keyPriority: 'Growth and scaling opportunities',
-        coreResponsibilities: [
-          'Research and identify growth opportunities',
-          'Qualify and nurture potential leads',
-          'Manage expansion initiatives',
-          'Track growth metrics and KPIs',
-          'Support scaling operations'
-        ],
-        successMetrics: [
-          'Generate 20% increase in qualified leads',
-          'Support 30% business growth targets',
-          'Identify 5 new market opportunities monthly',
-          'Achieve 25% conversion rate improvement',
-          'Complete growth analysis reports weekly'
-        ],
-        category: 'growth',
-        priority: 'medium'
+        objective: 'Support business expansion through lead generation and client management',
+        metric: 'Generate 20% increase in qualified leads',
+        timebound: '90 days',
+        dependencies: ['CRM access', 'Marketing materials'],
+        priority: 'medium',
+        category: 'growth'
       },
       'work-life': {
-        keyPriority: 'Time management and work-life balance',
-        coreResponsibilities: [
-          'Take over routine administrative tasks',
-          'Manage scheduling and calendar optimization',
-          'Filter and prioritize communications',
-          'Create boundaries for work hours',
-          'Handle non-critical decisions independently'
-        ],
-        successMetrics: [
-          'Free up 20 hours per week for owner',
-          'Reduce after-hours work by 75%',
-          'Maintain 100% schedule accuracy',
-          'Achieve work-life satisfaction score of 8/10',
-          'Zero missed personal commitments due to work'
-        ],
-        category: 'work-life',
-        priority: 'high'
+        objective: 'Reduce owner workload to improve work-life balance',
+        metric: 'Free up 15 hours per week for strategic work',
+        timebound: '30 days',
+        dependencies: ['Task handover', 'Training'],
+        priority: 'high',
+        category: 'work-life'
       },
       'technology': {
-        keyPriority: 'Technology and process optimization',
-        coreResponsibilities: [
-          'Document all business processes digitally',
-          'Implement new technology solutions',
-          'Create SOPs and training materials',
-          'Monitor system performance and usage',
-          'Recommend technology improvements'
-        ],
-        successMetrics: [
-          '100% of processes documented digitally',
-          'Implement 5 new automation tools',
-          'Reduce manual data entry by 50%',
-          'Train 100% of team on new systems',
-          'Monthly tech optimization reports delivered'
-        ],
-        category: 'technology',
-        priority: 'medium'
+        objective: 'Document and optimize all business processes with digital tools',
+        metric: '100% of processes documented and digitized',
+        timebound: '90 days',
+        dependencies: ['Documentation platform', 'Process observation'],
+        priority: 'medium',
+        category: 'technology'
       }
     };
     return defaults[category] || defaults['efficiency'];
@@ -721,17 +529,17 @@ Return ONLY valid JSON with this exact structure:
     aiObjectives: EnhancedObjective[],
     salesObjectives: any[]
   ): EnhancedObjective[] {
-    // Convert sales objectives to enhanced SMART format
+    // Convert sales objectives to enhanced format
     const enhancedSalesObjectives = salesObjectives.map(obj => ({
       objective: obj.objective,
-      metric: obj.measurableMetric || obj.metric || '50% improvement in efficiency',
-      timebound: obj.timeline || obj.timebound || 'Within 60 days',
+      metric: obj.measurableMetric || '50% improvement in efficiency',
+      timebound: obj.timeline || 'Within 60 days',
       dependencies: obj.dependencies || [],
-      priority: (obj.priority || 'high') as 'high' | 'medium' | 'low',
-      category: (obj.category || 'operational') as any,
+      priority: 'high' as const,
+      category: 'operational' as const,
       source: 'sales-analysis' as const,
-      confidence: 0.95
-      // Removed priorityStructure to ensure SMART format is used
+      confidence: 0.95,
+      priorityStructure: obj.priorityStructure // Preserve priorityStructure if it exists
     }));
 
     // Combine all objectives
@@ -776,28 +584,17 @@ Return ONLY valid JSON with this exact structure:
   }
 
   private static formatObjectivesForDisplay(objectives: EnhancedObjective[]): EnhancedObjective[] {
-    // Take top 5 objectives (one for each category) and ensure they're well-formatted
+    // Take top 5 objectives and ensure they're well-formatted
     return objectives
       .slice(0, 5)
       .map(obj => ({
-        // Core fields
+        ...obj,
         objective: this.cleanObjectiveText(obj.objective),
-        text: this.cleanObjectiveText(obj.objective),
-        
-        // PRESERVE the priorityStructure if it exists - this is critical for the new UI
-        priorityStructure: obj.priorityStructure,
-        
-        // Legacy SMART fields for backward compatibility
         metric: this.cleanMetricText(obj.metric),
         timebound: this.standardizeTimebound(obj.timebound),
         dependencies: obj.dependencies?.map(dep => this.cleanDependencyText(dep)) || [],
-        
-        // Metadata
-        priority: obj.priority || 'medium',
-        category: obj.category || 'operational',
-        confidence: obj.confidence || 0.85,
-        source: obj.source || 'ai-generated',
-        isApproved: false
+        // Explicitly preserve priorityStructure to ensure it's not lost
+        priorityStructure: obj.priorityStructure
       }));
   }
 

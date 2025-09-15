@@ -17,7 +17,7 @@ import {
 import { WorkflowStepManager } from '../services/workflowStepManager';
 import { GHLContactPrefillingService } from '../services/ghlContactPrefillingService';
 import { AIWorkflowAnalyzer } from '../services/aiWorkflowAnalyzer';
-import { ImprovedObjectivesService } from '../services/improvedObjectivesService';
+import { improvedObjectivesService } from '../services/improvedObjectivesService';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
@@ -258,12 +258,10 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
 
@@ -341,62 +339,6 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
   }
 });
 
-// Clear objectives for step 4
-router.delete('/:token/step/4/objectives', async (req, res) => {
-  try {
-    const { token } = req.params;
-    
-    SharedAnalysisLogger.info('Clearing objectives for analysis', { token });
-    
-    // Clear the objectives by setting to empty array
-    await db
-      .update(sharedAnalysisWorkflowSubmissions)
-      .set({
-        coreObjectives: [],
-        lastModifiedAt: new Date()
-      })
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
-    
-    // Also clear any AI metadata related to objectives
-    const currentSubmission = await db
-      .select()
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
-      .limit(1);
-    
-    if (currentSubmission.length > 0) {
-      const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
-      const updatedAiScores = {
-        ...currentAiScores,
-        enhancedObjectives: undefined,
-        rawObjectives: undefined,
-        analysisMetadata: undefined
-      };
-      
-      await db
-        .update(sharedAnalysisWorkflowSubmissions)
-        .set({
-          aiConfidenceScores: updatedAiScores
-        })
-        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
-    }
-    
-    SharedAnalysisLogger.info('Objectives cleared successfully', { token });
-    
-    res.json({
-      success: true,
-      message: 'Objectives cleared successfully'
-    });
-    
-  } catch (error) {
-    SharedAnalysisLogger.error('Failed to clear objectives', error, { token: req.params.token });
-    res.status(500).json({
-      success: false,
-      message: 'Failed to clear objectives'
-    });
-  }
-});
-
 // Autosave step data
 router.patch('/:token/step/:stepNumber', async (req, res) => {
   try {
@@ -404,12 +346,10 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     const step = parseInt(stepNumber);
     const stepData = req.body;
 
-    // Only allow steps 1, 2, 3 for autosave (Steps 4 and 5 removed, Step 6 has no fields)
-    const validSteps = [1, 2, 3];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, and 3 can be autosaved'
+        message: 'Invalid step number'
       });
     }
 
@@ -423,9 +363,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         validationSchema = businessCoreSchema.partial();
         break;
       case 3:
-        // Temporarily skip validation for Step 3 to allow saving
-        // The schema has conflicts that need to be resolved
-        validationSchema = z.object({}).passthrough();
+        validationSchema = operationalInsightsSchema.partial();
         break;
       case 4:
         validationSchema = roleObjectivesSchema.partial();
@@ -470,24 +408,9 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         errorDetails: validationResult.error.errors.map(err => ({
           path: err.path,
           code: err.code,
-          message: err.message,
-          expected: err.expected,
-          received: err.received
-        })),
-        receivedData: stepData,
-        dataKeys: Object.keys(stepData)
+          message: err.message
+        }))
       });
-      
-      // Log specific fields for Step 3
-      if (step === 3) {
-        SharedAnalysisLogger.error('Step 3 validation details', {
-          currentChallenges: stepData.currentChallenges,
-          busyImpact: stepData.busyImpact,
-          goals12Months: stepData.goals12Months,
-          teamStructure: stepData.teamStructure,
-          timeAllocation: stepData.timeAllocation
-        });
-      }
       
       return res.status(400).json({
         success: false,
@@ -594,12 +517,10 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    // Only allow AI analysis for steps 1, 2, 3 (Steps 4 and 5 removed, Step 6 has no AI analysis)
-    const validSteps = [1, 2, 3];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 5) {
       return res.status(400).json({
         success: false,
-        message: 'AI analysis only available for steps 1, 2, and 3'
+        message: 'AI analysis only available for steps 1-5'
       });
     }
 
@@ -976,26 +897,26 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           // Get existing objectives to preserve approval status
           const existingObjectives = currentSubmission[0].coreObjectives || [];
           
-          // Preserve full SMART format from enhanced objectives while keeping approval status
+          // Extract simplified objectives from enhanced objectives while preserving approval status
           const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any, index: number) => {
             // Check if there's an existing objective with approval status
             const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
             const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
             
-            // Return structure that matches UI expectations with fullObjective nested object
+            // Return object with approval status if it exists, otherwise just the text
+            if (hasApprovalStatus) {
+              return {
+                text: obj.objective,
+                isApproved: existingObj.isApproved,
+                id: existingObj.id || index
+              };
+            }
+            
+            // For new objectives, return the new format with default approval status
             return {
-              text: obj.objective, // Keep for backward compatibility
-              isApproved: hasApprovalStatus ? existingObj.isApproved : false,
-              id: hasApprovalStatus && existingObj.id ? existingObj.id : index,
-              // Nest SMART fields under fullObjective for UI display
-              fullObjective: {
-                objective: obj.objective,
-                metric: obj.metric,
-                timebound: obj.timebound,
-                dependencies: obj.dependencies || [],
-                priority: obj.priority || 'medium',
-                category: obj.category || 'operational'
-              }
+              text: obj.objective,
+              isApproved: false,
+              id: index
             };
           }) || [];
           
@@ -1162,12 +1083,10 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
 
@@ -1306,12 +1225,10 @@ router.post('/:token/step/:stepNumber/complete', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
 
@@ -1439,12 +1356,10 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
 
@@ -1667,91 +1582,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         removedChallenges: data.removedChallenges || [], // Include removed challenges
       };
     } else if (step === 4) {
-      // Check for enhanced objectives in aiConfidenceScores and merge them
-      const enhancedObjectivesData = data.aiConfidenceScores as any;
-      
-      if (enhancedObjectivesData?.enhancedObjectives && enhancedObjectivesData.enhancedObjectives.length > 0) {
-        // Merge enhanced objectives with existing coreObjectives to include SMART format
-        const existingObjectives = data.coreObjectives || [];
-        const mergedObjectives = existingObjectives.map((obj: any, index: number) => {
-          const enhanced = enhancedObjectivesData.enhancedObjectives[index];
-          
-          // If we have an enhanced version, merge it with the existing objective
-          if (enhanced) {
-            // Ensure we have the proper structure for SMART objectives
-            const fullObjective = {
-              objective: enhanced.objective || enhanced.text || obj.text || obj,
-              metric: enhanced.metric,
-              timebound: enhanced.timebound,
-              dependencies: enhanced.dependencies || [],
-              priority: enhanced.priority || 'medium',
-              category: enhanced.category || 'operational',
-              // Preserve any existing fields
-              coreResponsibilities: enhanced.coreResponsibilities || obj.coreResponsibilities || [],
-              successMetrics: enhanced.successMetrics || obj.successMetrics || [],
-              confidence: enhanced.confidence,
-              evidence: enhanced.evidence,
-              source: enhanced.source || 'ai-generated'
-            };
-            
-            return {
-              ...obj,
-              text: typeof obj === 'string' ? obj : (obj.text || enhanced.objective || enhanced.text),
-              fullObjective: fullObjective,
-              isApproved: obj.isApproved !== undefined ? obj.isApproved : false,
-              id: obj.id || index
-            };
-          }
-          
-          // If no enhanced version, return the objective as-is
-          return typeof obj === 'string' ? { 
-            text: obj, 
-            isApproved: false, 
-            id: index 
-          } : {
-            ...obj,
-            id: obj.id || index
-          };
-        });
-        
-        // Include any additional enhanced objectives not in the original list
-        if (enhancedObjectivesData.enhancedObjectives.length > existingObjectives.length) {
-          for (let i = existingObjectives.length; i < enhancedObjectivesData.enhancedObjectives.length; i++) {
-            const enhanced = enhancedObjectivesData.enhancedObjectives[i];
-            const fullObjective = {
-              objective: enhanced.objective || enhanced.text,
-              metric: enhanced.metric,
-              timebound: enhanced.timebound,
-              dependencies: enhanced.dependencies || [],
-              priority: enhanced.priority || 'medium',
-              category: enhanced.category || 'operational',
-              coreResponsibilities: enhanced.coreResponsibilities || [],
-              successMetrics: enhanced.successMetrics || [],
-              confidence: enhanced.confidence,
-              evidence: enhanced.evidence,
-              source: enhanced.source || 'ai-generated'
-            };
-            
-            mergedObjectives.push({
-              text: enhanced.objective || enhanced.text,
-              fullObjective: fullObjective,
-              isApproved: false,
-              id: i
-            });
-          }
-        }
-        
-        stepData = {
-          coreObjectives: mergedObjectives,
-          keyTasks: data.keyTasks || [],
-        };
-      } else {
-        // Fallback: Return the coreObjectives as-is to preserve approval status structure
-        stepData = {
-          coreObjectives: data.coreObjectives || [],
-          keyTasks: data.keyTasks || [],
-        };
-      }
+      // Return the coreObjectives as-is to preserve approval status structure
+      stepData = {
+        coreObjectives: data.coreObjectives || [],
+        keyTasks: data.keyTasks || [],
+      };
     } else if (step === 5) {
       stepData = {
         keyTasks: data.keyTasks,
@@ -2429,22 +2264,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       // Check if we have enhanced objectives in AI confidence scores
       const aiScores = data.aiConfidenceScores as any;
       if (aiScores?.enhancedObjectives && aiScores.enhancedObjectives.length > 0) {
-        // Return SMART format objectives directly - no simplification
-        const smartObjectives = aiScores.enhancedObjectives.map((obj: any) => ({
-          // Core SMART fields
-          objective: obj.objective,
-          metric: obj.metric,
-          timebound: obj.timebound,
-          dependencies: obj.dependencies || [],
-          priority: obj.priority || 'medium',
-          category: obj.category || 'operational',
-          
-          // Additional fields for UI compatibility
-          text: obj.objective,
-          isApproved: false,
-          confidence: obj.confidence || 0.85,
-          source: obj.source || 'ai-generated'
-        }));
+        // Convert enhanced objectives to simple core objectives format
+        const simplifiedObjectives = aiScores.enhancedObjectives.map((obj: any) => obj.objective);
         
         // Generate key tasks from dependencies with impact/effort ratings
         const enhancedTasks = aiScores.enhancedObjectives.flatMap((obj: any) => 
@@ -2467,18 +2288,18 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         ).slice(0, 5);
         
         stepData = {
-          coreObjectives: smartObjectives, // Return SMART format objectives
+          coreObjectives: simplifiedObjectives,
           keyTasks: enhancedTasks.length > 0 ? enhancedTasks : data.keyTasks || []
         };
         
-        // Include enhanced metadata with SMART objectives
+        // Include enhanced metadata
         enhancedMetadata = {
           ...enhancedMetadata,
           autoAnalyzed: aiScores.autoAnalyzed,
           analysisTimestamp: aiScores.analysisTimestamp,
           confidence: aiScores.confidence,
           source: aiScores.source,
-          enhancedObjectives: smartObjectives // Use SMART format here too
+          enhancedObjectives: aiScores.enhancedObjectives
         };
       } else {
         // No enhanced objectives yet - trigger AI analysis automatically
@@ -2505,7 +2326,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await ImprovedObjectivesService.generateImprovedObjectives(
+              const improvedAnalysis = await improvedObjectivesService.ImprovedObjectivesService.generateImprovedObjectives(
                 transcript[0].rawText,
                 {
                   personality: data.personality,
@@ -2553,8 +2374,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   })
                   .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
                 
-                // Return the enhanced objectives with full SMART format
-                const simplifiedObjectives = improvedAnalysis.objectives;
+                // Return the enhanced objectives
+                const simplifiedObjectives = improvedAnalysis.objectives.map((obj: any) => obj.objective);
                 const enhancedTasks = improvedAnalysis.objectives.flatMap((obj: any) => 
                   obj.dependencies?.map((dep: any) => ({
                     title: dep,
@@ -3588,12 +3409,10 @@ router.get('/:token/step/:stepNumber/version-check', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
     
@@ -3626,12 +3445,10 @@ router.post('/:token/step/:stepNumber/update-timestamp', async (req, res) => {
     const step = parseInt(stepNumber);
     // SECURITY FIX: Server controls timestamps - no client input accepted
     
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
     
@@ -3665,12 +3482,10 @@ router.post('/:token/step/:stepNumber/invalidate', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
     
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
     
@@ -3711,12 +3526,10 @@ router.get('/:token/check-step-version/:stepNumber', async (req, res) => {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber);
 
-    // Only allow steps 1, 2, 3, and 6 (Steps 4 and 5 have been removed)
-    const validSteps = [1, 2, 3, 6];
-    if (isNaN(step) || !validSteps.includes(step)) {
+    if (isNaN(step) || step < 1 || step > 6) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid step number - only steps 1, 2, 3, and 6 are valid'
+        message: 'Invalid step number'
       });
     }
 
