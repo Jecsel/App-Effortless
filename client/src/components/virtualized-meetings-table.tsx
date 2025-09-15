@@ -688,6 +688,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
   const handleUpdateGhl = useMemo(() => async (meeting: Meeting) => {
     try {
+      console.log('GHL Manual Trigger');
       console.log('🔗 [GHL Update] Button clicked:', {
         meetingId: meeting.id,
         title: meeting.title,
