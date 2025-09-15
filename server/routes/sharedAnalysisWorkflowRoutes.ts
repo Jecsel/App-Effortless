@@ -24,7 +24,7 @@ import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestr
 import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
 import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
 import { StepVersionService } from '../services/stepVersionService';
-import { GHLService } from '../services/ghlService';
+import { ghlService } from '../services/ghlService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -1506,20 +1506,23 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 email: data.email
               });
               
-              const ghlResult = await GHLService.updateContactWithAnalysisLink(meetingId);
+              // Get the share URL for this workflow
+              const shareUrl = `${process.env.VITE_SITE_URL || 'https://app.eva.bot'}/share/typeform/${token}`;
+              
+              const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
               
               if (ghlResult.success) {
                 SharedAnalysisLogger.info('Successfully updated GHL contact on Step 1 load', {
                   token,
                   meetingId,
-                  contactId: ghlResult.contactId,
-                  source: ghlResult.source
+                  contactName: ghlResult.contactName,
+                  shareUrl
                 });
               } else {
                 SharedAnalysisLogger.warn('Failed to update GHL contact on Step 1 load', {
                   token,
                   meetingId,
-                  error: ghlResult.error
+                  message: ghlResult.message
                 });
               }
             } catch (error) {
