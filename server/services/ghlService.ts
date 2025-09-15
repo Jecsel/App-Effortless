@@ -1127,6 +1127,130 @@ export class GHLService {
     }
   }
 
+  /**
+   * Find GHL contact linked to a meeting
+   */
+  async findGHLContactForMeeting(meetingId: number): Promise<{
+    success: boolean;
+    contact?: any;
+    message: string;
+  }> {
+    try {
+      const { meetingClientLinks, ghlContacts } = await import('../../shared/schema');
+      const { db } = await import('../db');
+
+      // Find the highest confidence GHL contact link for this meeting
+      const contactLink = await db
+        .select({
+          id: meetingClientLinks.id,
+          ghlContactId: meetingClientLinks.ghlContactId,
+          confidenceScore: meetingClientLinks.confidenceScore,
+          matchMethod: meetingClientLinks.matchMethod,
+          contact: {
+            id: ghlContacts.id,
+            ghlContactId: ghlContacts.ghlContactId,
+            firstName: ghlContacts.firstName,
+            lastName: ghlContacts.lastName,
+            email: ghlContacts.email,
+            companyName: ghlContacts.companyName
+          }
+        })
+        .from(meetingClientLinks)
+        .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+        .where(eq(meetingClientLinks.meetingId, meetingId))
+        .orderBy(meetingClientLinks.confidenceScore)
+        .limit(1);
+
+      if (contactLink.length === 0) {
+        return {
+          success: false,
+          message: `No GHL contact found linked to meeting ${meetingId}`
+        };
+      }
+
+      const link = contactLink[0];
+      console.log('[GHL] Found linked contact:', {
+        meetingId,
+        contactName: `${link.contact.firstName} ${link.contact.lastName}`.trim(),
+        ghlContactId: link.contact.ghlContactId,
+        confidenceScore: link.confidenceScore,
+        matchMethod: link.matchMethod
+      });
+
+      return {
+        success: true,
+        contact: link.contact,
+        message: 'GHL contact found successfully'
+      };
+
+    } catch (error) {
+      console.error('[GHL] Failed to find contact for meeting:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to find GHL contact for meeting'
+      };
+    }
+  }
+
+  /**
+   * Update EVA Shared Link URL field for a meeting's linked contact
+   */
+  async updateEVASharedLinkForMeeting(meetingId: number, shareUrl: string): Promise<{
+    success: boolean;
+    message: string;
+    contactName?: string;
+  }> {
+    try {
+      console.log('[GHL] Updating EVA Shared Link URL for meeting:', { meetingId, shareUrl });
+
+      // Find the GHL contact linked to this meeting
+      const contactResult = await this.findGHLContactForMeeting(meetingId);
+      
+      if (!contactResult.success || !contactResult.contact) {
+        return {
+          success: false,
+          message: `No GHL contact found for meeting ${meetingId}: ${contactResult.message}`
+        };
+      }
+
+      const contact = contactResult.contact;
+      const contactName = `${contact.firstName} ${contact.lastName}`.trim() || contact.email || 'Unknown';
+
+      // Update the contact's EVA Shared Link URL custom field
+      const updateResult = await this.updateContactCustomFields(contact.ghlContactId, {
+        'EVA Shared Link URL': shareUrl
+      });
+
+      if (!updateResult.success) {
+        return {
+          success: false,
+          message: `Failed to update GHL contact ${contactName}: ${updateResult.message}`,
+          contactName
+        };
+      }
+
+      console.log('[GHL] Successfully updated EVA Shared Link URL:', {
+        meetingId,
+        contactName,
+        ghlContactId: contact.ghlContactId,
+        shareUrl
+      });
+
+      return {
+        success: true,
+        message: `Successfully updated EVA Shared Link URL for ${contactName}`,
+        contactName
+      };
+
+    } catch (error) {
+      console.error('[GHL] Failed to update EVA Shared Link URL:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to update EVA Shared Link URL'
+      };
+    }
+  }
+
 }
 
 // Export singleton instance
