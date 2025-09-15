@@ -24,6 +24,7 @@ import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestr
 import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
 import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
 import { StepVersionService } from '../services/stepVersionService';
+import { GHLService } from '../services/ghlService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
