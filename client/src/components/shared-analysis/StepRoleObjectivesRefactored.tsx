@@ -47,11 +47,11 @@ interface StepRoleObjectivesRefactoredProps {
 }
 
 const PRIORITY_CATEGORIES = [
-  { key: 'Customer/Sales', icon: '💼', color: 'bg-blue-50 border-blue-200' },
-  { key: 'Operations', icon: '⚙️', color: 'bg-purple-50 border-purple-200' },
-  { key: 'Marketing', icon: '📣', color: 'bg-pink-50 border-pink-200' },
-  { key: 'Systems/Processes', icon: '🔧', color: 'bg-green-50 border-green-200' },
-  { key: 'Finance', icon: '💰', color: 'bg-yellow-50 border-yellow-200' },
+  { key: 'Current business challenges identified', icon: '🎯', color: 'bg-red-50 border-red-200' },
+  { key: 'Operational efficiency improvements', icon: '⚡', color: 'bg-blue-50 border-blue-200' },
+  { key: 'Growth and scaling opportunities', icon: '📈', color: 'bg-green-50 border-green-200' },
+  { key: 'Time management and work-life balance', icon: '⏰', color: 'bg-purple-50 border-purple-200' },
+  { key: 'Technology and process optimization', icon: '🔧', color: 'bg-yellow-50 border-yellow-200' },
 ];
 
 export function StepRoleObjectivesRefactored({
@@ -293,9 +293,9 @@ export function StepRoleObjectivesRefactored({
 
   const getPriorityStyle = (priority: string) => {
     const category = PRIORITY_CATEGORIES.find(cat => 
-      priority.toLowerCase().includes(cat.key.toLowerCase())
+      cat.key === priority || priority.toLowerCase().includes(cat.key.toLowerCase())
     );
-    return category || PRIORITY_CATEGORIES[3]; // Default to Systems/Processes
+    return category || PRIORITY_CATEGORIES[0]; // Default to first category
   };
 
   return (
