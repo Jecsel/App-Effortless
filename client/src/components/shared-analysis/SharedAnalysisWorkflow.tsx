@@ -75,11 +75,42 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
-        // For Step 4, don't load any cached or existing objectives
+        // For Step 4, aggressively clear all cached data and start fresh
         // User must click Generate to create objectives
         if (workflowState.currentStep === 4) {
+          // Clear ALL possible cached data for Step 4
+          sessionStorage.removeItem(`step4-init-${shareToken}`);
+          sessionStorage.removeItem(`step-${shareToken}-4`);
+          localStorage.removeItem(`step4-fetch-${shareToken}`);
+          
+          // Clear cache
+          if (typeof getCachedData === 'function') {
+            const cachedKeys = [`step-${shareToken}-4`, `step4-${shareToken}`, `objectives-${shareToken}`];
+            cachedKeys.forEach(key => {
+              try {
+                sessionStorage.removeItem(key);
+                localStorage.removeItem(key);
+              } catch (e) {
+                console.log('[Workflow] Error clearing cache:', e);
+              }
+            });
+          }
+          
+          // Clear server-side objectives as well
+          try {
+            const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/objectives`, {
+              method: 'DELETE'
+            });
+            if (!response.ok) {
+              console.log('[Workflow] Note: No old objectives to clear on server');
+            }
+          } catch (error) {
+            console.log('[Workflow] Error clearing server objectives:', error);
+          }
+          
+          // Always return empty data for Step 4
           setCurrentStepData({});
-          console.log('[Workflow] Step 4 - Starting with empty objectives, user must click Generate');
+          console.log('[Workflow] Step 4 - Cleared all cached data and server objectives, starting completely empty');
           return;
         }
         
