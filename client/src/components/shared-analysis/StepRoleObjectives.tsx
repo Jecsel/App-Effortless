@@ -1354,75 +1354,159 @@ export function StepRoleObjectives({
                       Objective Information
                     </h3>
                     
-                    {/* Core Responsibilities Section - Always visible */}
-                    <div>
-                      <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
-                        <span className="text-blue-600">📋</span>
-                        Core Responsibilities
-                        {selectedObjective?.isEditing && (
-                          <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
-                        )}
-                      </label>
-                      {(() => {
-                        console.log('🔄 Core Responsibilities render check:', {
-                          isEditing: selectedObjective?.isEditing,
-                          editingResponsibilities: editingResponsibilities.length,
-                          objectiveId: selectedObjective?.id
-                        });
-                        return selectedObjective?.isEditing;
-                      })() ? (
-                        <div className="space-y-2">
-                          {editingResponsibilities.map((responsibility, i) => (
-                            <div key={i} className="flex items-center gap-2">
-                              <Textarea
-                                value={responsibility}
-                                onChange={(e) => updateResponsibility(i, e.target.value)}
-                                placeholder="Enter core responsibility..."
-                                className="flex-1 min-h-32 resize-y"
-                              />
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => removeResponsibility(i)}
-                                className="text-red-600 hover:text-red-700"
-                              >
-                                <X className="w-4 h-4" />
-                              </Button>
+                    {/* Display SMART Objectives if available, otherwise show old format */}
+                    {selectedObjective?.fullObjective?.metric && selectedObjective?.fullObjective?.timebound ? (
+                      // New SMART objectives format
+                      <>
+                        {/* Success Metric */}
+                        <div>
+                          <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                            <span className="text-green-600">📊</span>
+                            Success Metric
+                          </label>
+                          <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                            <p className="text-sm text-gray-800 leading-relaxed">
+                              {selectedObjective?.fullObjective?.metric}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Timeline */}
+                        <div>
+                          <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                            <span className="text-purple-600">⏰</span>
+                            Timeline
+                          </label>
+                          <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                            <p className="text-sm text-gray-800 leading-relaxed">
+                              {selectedObjective?.fullObjective?.timebound}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Dependencies */}
+                        {selectedObjective?.fullObjective?.dependencies && (
+                          <div>
+                            <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                              <span className="text-orange-600">🔗</span>
+                              Dependencies
+                            </label>
+                            <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                              <ul className="space-y-2">
+                                {selectedObjective?.fullObjective?.dependencies?.map((dep: string, i: number) => (
+                                  <li key={i} className="text-sm text-gray-800 flex items-start gap-2">
+                                    <span className="text-orange-600 mt-0.5 flex-shrink-0">•</span>
+                                    <span className="leading-relaxed">{dep}</span>
+                                  </li>
+                                ))}
+                              </ul>
                             </div>
-                          ))}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={addResponsibility}
-                            className="w-full"
-                          >
-                            <Plus className="w-4 h-4 mr-2" />
-                            Add Responsibility
-                          </Button>
+                          </div>
+                        )}
+
+                        {/* Priority & Category */}
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                              <span className="text-red-600">🚨</span>
+                              Priority
+                            </label>
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                              <Badge className={cn(
+                                "capitalize",
+                                selectedObjective?.fullObjective?.priority === 'high' && "bg-red-100 text-red-800 border-red-300",
+                                selectedObjective?.fullObjective?.priority === 'medium' && "bg-yellow-100 text-yellow-800 border-yellow-300",
+                                selectedObjective?.fullObjective?.priority === 'low' && "bg-blue-100 text-blue-800 border-blue-300"
+                              )}>
+                                {selectedObjective?.fullObjective?.priority || 'Not set'}
+                              </Badge>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                              <span className="text-indigo-600">📁</span>
+                              Category
+                            </label>
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                              <Badge variant="outline" className="capitalize">
+                                {selectedObjective?.fullObjective?.category || 'General'}
+                              </Badge>
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                          {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 || 
-                            selectedObjective?.fullObjective?.coreResponsibilities?.length > 0) ? (
-                            <ul className="space-y-3">
-                              {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities || 
-                                selectedObjective?.fullObjective?.coreResponsibilities || []).map((responsibility: string, i: number) => (
-                                <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
-                                  <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
-                                  <span className="flex-1 leading-relaxed">{responsibility}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p className="text-sm text-gray-500 italic">No core responsibilities defined yet</p>
+                      </>
+                    ) : (
+                      // Old format with Core Responsibilities
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
+                          <span className="text-blue-600">📋</span>
+                          Core Responsibilities
+                          {selectedObjective?.isEditing && (
+                            <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">EDITING</span>
                           )}
-                        </div>
-                      )}
-                    </div>
+                        </label>
+                        {(() => {
+                          console.log('🔄 Core Responsibilities render check:', {
+                            isEditing: selectedObjective?.isEditing,
+                            editingResponsibilities: editingResponsibilities.length,
+                            objectiveId: selectedObjective?.id
+                          });
+                          return selectedObjective?.isEditing;
+                        })() ? (
+                          <div className="space-y-2">
+                            {editingResponsibilities.map((responsibility, i) => (
+                              <div key={i} className="flex items-center gap-2">
+                                <Textarea
+                                  value={responsibility}
+                                  onChange={(e) => updateResponsibility(i, e.target.value)}
+                                  placeholder="Enter core responsibility..."
+                                  className="flex-1 min-h-32 resize-y"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => removeResponsibility(i)}
+                                  className="text-red-600 hover:text-red-700"
+                                >
+                                  <X className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            ))}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={addResponsibility}
+                              className="w-full"
+                            >
+                              <Plus className="w-4 h-4 mr-2" />
+                              Add Responsibility
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities?.length > 0 || 
+                              selectedObjective?.fullObjective?.coreResponsibilities?.length > 0) ? (
+                              <ul className="space-y-3">
+                                {(selectedObjective?.fullObjective?.priorityStructure?.coreResponsibilities || 
+                                  selectedObjective?.fullObjective?.coreResponsibilities || []).map((responsibility: string, i: number) => (
+                                  <li key={i} className="text-sm text-gray-800 flex items-start gap-3">
+                                    <span className="text-blue-600 font-bold mt-0.5 flex-shrink-0">•</span>
+                                    <span className="flex-1 leading-relaxed">{responsibility}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-gray-500 italic">No core responsibilities defined yet</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
                     
-                    {/* Success Metrics Section - Always visible */}
+                    {/* Success Metrics Section - Only visible for old format */}
+                    {!selectedObjective?.fullObjective?.metric && (
                     <div>
                       <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                         <span className="text-green-600">📊</span>
@@ -1492,9 +1576,11 @@ export function StepRoleObjectives({
                         </div>
                       )}
                     </div>
+                    )}
                     
-                    {/* Dependencies - Only show if they exist */}
-                    {selectedObjective?.fullObjective?.dependencies && selectedObjective?.fullObjective?.dependencies.length > 0 && (
+                    {/* Dependencies - Only show if they exist and not already shown in SMART format */}
+                    {selectedObjective?.fullObjective?.dependencies && selectedObjective?.fullObjective?.dependencies.length > 0 && 
+                     !selectedObjective?.fullObjective?.metric && (
                       <div>
                         <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
                           <span className="text-orange-600">🔗</span>
@@ -1642,7 +1728,25 @@ export function StepRoleObjectives({
                           )}
                         </div>
                         <p className="text-sm font-medium text-gray-900 mb-2">{objective.text}</p>
-                        {objective.fullObjective?.priorityStructure && (
+                        {/* Display SMART objectives or old format */}
+                        {objective.fullObjective?.metric && objective.fullObjective?.timebound ? (
+                          <div className="space-y-2 text-xs">
+                            <div>
+                              <p className="font-semibold text-gray-700">📊 Metric:</p>
+                              <p className="text-gray-600">{objective.fullObjective.metric}</p>
+                            </div>
+                            <div>
+                              <p className="font-semibold text-gray-700">⏰ Timeline:</p>
+                              <p className="text-gray-600">{objective.fullObjective.timebound}</p>
+                            </div>
+                            {objective.fullObjective.priority && (
+                              <div>
+                                <p className="font-semibold text-gray-700">🚨 Priority:</p>
+                                <p className="text-gray-600 capitalize">{objective.fullObjective.priority}</p>
+                              </div>
+                            )}
+                          </div>
+                        ) : objective.fullObjective?.priorityStructure && (
                           <div className="space-y-3">
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📋 Core Responsibilities:</p>
@@ -1687,7 +1791,25 @@ export function StepRoleObjectives({
                           )}
                         </div>
                         <p className="text-sm font-medium text-gray-900 mb-2">{altObjective.text}</p>
-                        {altObjective.priorityStructure && (
+                        {/* Display SMART objectives or old format for improved version */}
+                        {altObjective.metric && altObjective.timebound ? (
+                          <div className="space-y-2 text-xs">
+                            <div>
+                              <p className="font-semibold text-gray-700">📊 Metric:</p>
+                              <p className="text-gray-600">{altObjective.metric}</p>
+                            </div>
+                            <div>
+                              <p className="font-semibold text-gray-700">⏰ Timeline:</p>
+                              <p className="text-gray-600">{altObjective.timebound}</p>
+                            </div>
+                            {altObjective.priority && (
+                              <div>
+                                <p className="font-semibold text-gray-700">🚨 Priority:</p>
+                                <p className="text-gray-600 capitalize">{altObjective.priority}</p>
+                              </div>
+                            )}
+                          </div>
+                        ) : altObjective.priorityStructure && (
                           <div className="space-y-3">
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📋 Improved Core Responsibilities:</p>
