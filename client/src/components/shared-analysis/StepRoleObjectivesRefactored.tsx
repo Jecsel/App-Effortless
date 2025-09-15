@@ -78,79 +78,19 @@ export function StepRoleObjectivesRefactored({
   const [isRefinementOpen, setIsRefinementOpen] = useState(false);
   const [expandedObjectives, setExpandedObjectives] = useState<Set<number>>(new Set());
 
-  // Initialize objectives from initial data
-  useEffect(() => {
-    if (initialData?.coreObjectives && Array.isArray(initialData.coreObjectives)) {
-      const parsedObjectives: ObjectivePriority[] = [];
-      
-      initialData.coreObjectives.forEach((obj, index) => {
-        // Handle string format
-        if (typeof obj === 'string') {
-          // Skip string-only objectives as they don't have structure
-          return;
-        }
-        
-        // Handle object with text and priorityStructure
-        if (typeof obj === 'object' && 'text' in obj) {
-          const textObj = obj as any;
-          if (textObj.priorityStructure) {
-            parsedObjectives.push({
-              id: index,
-              keyPriority: textObj.priorityStructure.keyPriority || '',
-              coreResponsibilities: textObj.priorityStructure.coreResponsibilities || [],
-              successMetrics: textObj.priorityStructure.successMetrics || [],
-              isApproved: textObj.isApproved || false,
-              isExpanded: false,
-              confidence: textObj.confidence,
-              source: textObj.source
-            });
-          }
-        }
-        // Handle legacy object format with objective, metric, timebound
-        else if (typeof obj === 'object' && 'objective' in obj) {
-          const legacyObj = obj as any;
-          if (legacyObj.priorityStructure) {
-            parsedObjectives.push({
-              id: index,
-              keyPriority: legacyObj.priorityStructure.keyPriority || legacyObj.objective || '',
-              coreResponsibilities: legacyObj.priorityStructure.coreResponsibilities || [],
-              successMetrics: legacyObj.priorityStructure.successMetrics || [],
-              isApproved: false,
-              isExpanded: false,
-              confidence: legacyObj.confidence,
-              source: legacyObj.source
-            });
-          }
-        }
-        // Handle direct structure format
-        else if (typeof obj === 'object' && 'keyPriority' in obj) {
-          const directObj = obj as any;
-          parsedObjectives.push({
-            id: index,
-            keyPriority: directObj.keyPriority || '',
-            coreResponsibilities: directObj.coreResponsibilities || [],
-            successMetrics: directObj.successMetrics || [],
-            isApproved: false,
-            isExpanded: false,
-            confidence: directObj.confidence,
-            source: directObj.source
-          });
-        }
-      });
-      
-      setObjectives(parsedObjectives);
-    }
-  }, [initialData]);
+  // DISABLED: Don't load initial objectives - Step 4 should always start fresh
+  // useEffect(() => {
+  //   if (initialData?.coreObjectives && Array.isArray(initialData.coreObjectives)) {
+  //     // ... objective parsing logic removed ...
+  //   }
+  // }, [initialData]);
 
-  // Auto-trigger analysis if no objectives exist
-  useEffect(() => {
-    if (objectives.length === 0 && !isLoading && onAiAnalyze) {
-      const timer = setTimeout(() => {
-        handleRegenerate();
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [objectives.length, isLoading, onAiAnalyze]);
+  // DISABLED: Don't auto-trigger analysis - user must click Generate
+  // useEffect(() => {
+  //   if (objectives.length === 0 && !isLoading && onAiAnalyze) {
+  //     // ... auto-trigger logic removed ...
+  //   }
+  // }, [objectives.length, isLoading, onAiAnalyze]);
 
   // Handle analysis progress
   useEffect(() => {
@@ -225,23 +165,41 @@ export function StepRoleObjectivesRefactored({
     onDataChange({ coreObjectives: formattedObjectives });
   }, [onDataChange]);
 
-  const handleRegenerate = useCallback(() => {
+  const handleGenerateObjectives = useCallback(async () => {
+    // First, clear any old objectives from the database
+    try {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/objectives`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) {
+        console.error('Failed to clear old objectives');
+      }
+    } catch (error) {
+      console.error('Error clearing objectives:', error);
+    }
+    
+    // Then generate new ones
     setIsAnalysisModalOpen(true);
     setAnalysisStage('initializing');
     setAnalysisProgress(0);
     
-    Sentry.captureMessage('[REFACTORED] Role Objectives - Regenerate triggered', {
+    Sentry.captureMessage('[REFACTORED] Role Objectives - Generate triggered', {
       level: 'info',
       tags: {
         component: 'StepRoleObjectivesRefactored',
-        action: 'regenerate_analysis'
+        action: 'generate_objectives'
       }
     });
     
     if (onAiAnalyze) {
       onAiAnalyze();
     }
-  }, [onAiAnalyze]);
+  }, [onAiAnalyze, shareToken]);
+
+  const handleRegenerate = useCallback(() => {
+    handleGenerateObjectives();
+  }, [handleGenerateObjectives]);
 
   const toggleObjectiveExpansion = useCallback((id: number) => {
     setExpandedObjectives(prev => {
@@ -346,96 +304,80 @@ export function StepRoleObjectivesRefactored({
           </p>
         </div>
 
-        {/* Progress Indicator */}
-        <Card className="border-0 shadow-sm bg-gradient-to-r from-blue-50 to-purple-50">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white rounded-lg shadow-sm">
-                  <Target className="w-5 h-5 text-blue-600" />
+        {/* Show progress only when objectives exist */}
+        {objectives.length > 0 && (
+          <Card className="border-0 shadow-sm bg-gradient-to-r from-blue-50 to-purple-50">
+            <CardContent className="p-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-white rounded-lg shadow-sm">
+                    <Target className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-900">Approval Progress</p>
+                    <p className="text-sm text-gray-600">
+                      {approvedCount} of {Math.max(objectives.length, 5)} objectives approved
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-semibold text-gray-900">Approval Progress</p>
-                  <p className="text-sm text-gray-600">
-                    {approvedCount} of {Math.max(objectives.length, 5)} objectives approved
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-2">
-                {/* Clear button - only show if there are objectives that don't match the 5 categories */}
-                {objectives.length > 0 && !hasAllCategories && (
+                
+                <div className="flex items-center gap-2">
                   <Button
-                    onClick={async () => {
-                      try {
-                        const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/objectives`, {
-                          method: 'DELETE'
-                        });
-                        
-                        if (response.ok) {
-                          // Clear local state
-                          setObjectives([]);
-                          // Force refresh of data
-                          queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/4`] });
-                          toast({
-                            title: "Objectives Cleared",
-                            description: "Old objectives have been removed. Click 'Regenerate Analysis' to create new ones.",
-                          });
-                        } else {
-                          throw new Error('Failed to clear objectives');
-                        }
-                      } catch (error) {
-                        console.error('Error clearing objectives:', error);
-                        toast({
-                          title: "Error",
-                          description: "Failed to clear objectives. Please try again.",
-                          variant: "destructive"
-                        });
-                      }
-                    }}
-                    variant="destructive"
-                    className="bg-red-500 hover:bg-red-600"
+                    variant="outline"
+                    onClick={handleRegenerate}
                     disabled={isLoading}
+                    className="bg-white"
                   >
-                    <X className="w-4 h-4 mr-2" />
-                    Clear Old Objectives
+                    <RefreshCw className={cn("w-4 h-4 mr-2", isLoading && "animate-spin")} />
+                    Regenerate Analysis
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  onClick={handleRegenerate}
-                  disabled={isLoading}
-                  className="bg-white"
-                >
-                  <RefreshCw className={cn("w-4 h-4 mr-2", isLoading && "animate-spin")} />
-                  Regenerate Analysis
-                </Button>
+                </div>
               </div>
-            </div>
 
-            {/* Progress Bar */}
-            <div className="mt-4 w-full bg-white rounded-full h-2 shadow-inner">
-              <div 
-                className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${(approvedCount / Math.max(objectives.length, 1)) * 100}%` }}
-              />
-            </div>
-          </CardContent>
-        </Card>
+              {/* Progress Bar */}
+              <div className="mt-4 w-full bg-white rounded-full h-2 shadow-inner">
+                <div 
+                  className="bg-gradient-to-r from-blue-500 to-purple-500 h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${(approvedCount / Math.max(objectives.length, 1)) * 100}%` }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
-        {/* Objectives Grid */}
+        {/* Objectives Grid or Generate Button */}
         <div className="grid gap-4">
           {objectives.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="p-12 text-center">
-                <div className="flex flex-col items-center gap-4">
-                  <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
-                  <div>
-                    <p className="text-lg font-medium text-gray-900">Analyzing your requirements...</p>
-                    <p className="text-sm text-gray-600 mt-1">
-                      AI is generating personalized objectives based on your business context
+                <div className="flex flex-col items-center gap-6">
+                  <div className="p-4 bg-blue-50 rounded-full">
+                    <Sparkles className="w-8 h-8 text-blue-600" />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-lg font-medium text-gray-900">Ready to Generate Objectives</p>
+                    <p className="text-sm text-gray-600 max-w-md mx-auto">
+                      Click the button below to generate 5 strategic objectives based on your business context and previous analysis
                     </p>
                   </div>
+                  <Button
+                    onClick={handleGenerateObjectives}
+                    disabled={isLoading}
+                    size="lg"
+                    className="min-w-[250px]"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-5 h-5 mr-2" />
+                        Generate Improved Versions
+                      </>
+                    )}
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -574,7 +516,7 @@ export function StepRoleObjectivesRefactored({
           </Alert>
         )}
 
-        {/* Navigation */}
+        {/* Navigation - only show Continue when objectives exist */}
         <div className="flex justify-between pt-4">
           <Button 
             variant="outline" 
@@ -584,20 +526,22 @@ export function StepRoleObjectivesRefactored({
             Back
           </Button>
           
-          <Button 
-            onClick={onNext}
-            disabled={!canProceed || isLoading}
-            className="min-w-[120px]"
-          >
-            {isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <>
-                Continue
-                <ChevronRight className="w-4 h-4 ml-2" />
-              </>
-            )}
-          </Button>
+          {objectives.length > 0 && (
+            <Button 
+              onClick={onNext}
+              disabled={!canProceed || isLoading}
+              className="min-w-[120px]"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <>
+                  Continue
+                  <ChevronRight className="w-4 h-4 ml-2" />
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </>
