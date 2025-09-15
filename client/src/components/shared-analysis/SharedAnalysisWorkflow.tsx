@@ -15,9 +15,10 @@ import { JobInviteModal } from '../job-invite/JobInviteModal';
 import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
-import { StepRoleObjectives } from './StepRoleObjectives';
-import { StepKeyTasks } from './StepKeyTasks';
-import { StepFinalReview } from './StepFinalReview';
+// Use refactored versions for Steps 4, 5, and 6
+import { StepRoleObjectivesRefactored as StepRoleObjectives } from './StepRoleObjectivesRefactored';
+import { StepKeyTasksRefactored as StepKeyTasks } from './StepKeyTasksRefactored';
+import { StepFinalReviewRefactored as StepFinalReview } from './StepFinalReviewRefactored';
 
 interface SharedAnalysisWorkflowProps {
   shareToken?: string;
