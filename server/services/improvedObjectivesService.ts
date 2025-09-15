@@ -34,7 +34,7 @@ export class ImprovedObjectivesService {
     confidence: number;
     metadata: any;
   }> {
-    SharedAnalysisLogger.info('Starting improved objectives generation', {
+    SharedAnalysisLogger.info('🎯 Starting SMART objectives generation', {
       meetingId,
       hasPersonalProfile: !!personalProfile,
       hasBusinessCore: !!businessCore,
@@ -93,13 +93,20 @@ export class ImprovedObjectivesService {
 
       const confidence = this.calculateConfidence(formattedObjectives);
 
-      SharedAnalysisLogger.info('Improved objectives generation completed', {
+      SharedAnalysisLogger.info('🎯 Improved objectives generation completed', {
         meetingId,
         totalObjectives: formattedObjectives.length,
-        confidence
+        confidence,
+        sampleEnhancedObjective: formattedObjectives[0] ? {
+          objective: formattedObjectives[0].objective,
+          metric: formattedObjectives[0].metric,
+          timebound: formattedObjectives[0].timebound,
+          hasMetric: !!formattedObjectives[0].metric,
+          hasTimebound: !!formattedObjectives[0].timebound
+        } : null
       });
 
-      return {
+      const result = {
         objectives: formattedObjectives,
         confidence,
         metadata: {
@@ -110,6 +117,15 @@ export class ImprovedObjectivesService {
           rawObjectives: mergedObjectives    // Merged but unformatted objectives
         }
       };
+
+      SharedAnalysisLogger.info('🎯 Final result being returned from ImprovedObjectivesService', {
+        objectivesCount: result.objectives.length,
+        enhancedObjectivesCount: result.metadata.enhancedObjectives.length,
+        hasMetric: result.metadata.enhancedObjectives[0]?.metric ? true : false,
+        hasTimebound: result.metadata.enhancedObjectives[0]?.timebound ? true : false
+      });
+
+      return result;
     } catch (error) {
       SharedAnalysisLogger.error('Improved objectives generation failed', error);
       throw error;
@@ -468,9 +484,16 @@ Return ONLY valid JSON with this exact structure:
         text: obj.objective || ''
       }));
       
-      SharedAnalysisLogger.info('Generated SMART objectives', { 
+      SharedAnalysisLogger.info('✅ Generated SMART objectives', { 
         objectivesCount: objectives.length,
-        categories: objectives.map(obj => obj.category)
+        categories: objectives.map(obj => obj.category),
+        sampleObjective: objectives[0] ? {
+          objective: objectives[0].objective,
+          metric: objectives[0].metric,
+          timebound: objectives[0].timebound,
+          hasMetric: !!objectives[0].metric,
+          hasTimebound: !!objectives[0].timebound
+        } : null
       });
       
       return objectives;
