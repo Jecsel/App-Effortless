@@ -121,13 +121,19 @@ export class ImprovedObjectivesService {
       SharedAnalysisLogger.info('🎯 Final result being returned from ImprovedObjectivesService', {
         objectivesCount: result.objectives.length,
         enhancedObjectivesCount: result.metadata.enhancedObjectives.length,
-        hasMetric: result.metadata.enhancedObjectives[0]?.metric ? true : false,
-        hasTimebound: result.metadata.enhancedObjectives[0]?.timebound ? true : false
+        validSMARTCount: result.metadata.enhancedObjectives.filter(obj => obj.metric && obj.timebound).length
       });
 
       return result;
     } catch (error) {
-      SharedAnalysisLogger.error('Improved objectives generation failed', error);
+      SharedAnalysisLogger.error('🚨 Improved objectives generation failed', { 
+        error: error.message,
+        meetingId,
+        hasTranscript: transcript?.length > 0,
+        hasPersonalProfile: !!personalProfile,
+        hasBusinessCore: !!businessCore,
+        hasOperationalInsights: !!operationalInsights
+      });
       throw error;
     }
   }
@@ -264,7 +270,8 @@ export class ImprovedObjectivesService {
 
     SharedAnalysisLogger.info('Built contextual prompt', { 
       promptLength: prompt.length,
-      promptPreview: prompt.substring(0, 300) + '...'
+      hasTranscript: transcript.length > 0,
+      hasContext: !!contextData
     });
 
     try {
@@ -440,7 +447,7 @@ Return ONLY valid JSON with this exact structure:
     try {
       SharedAnalysisLogger.info('AI Response received for parsing SMART objectives', { 
         contentLength: content.length,
-        contentPreview: content.substring(0, 500) + '...'
+        hasContent: content.length > 0
       });
 
       // Look for JSON object with coreObjectives array
@@ -487,18 +494,17 @@ Return ONLY valid JSON with this exact structure:
       SharedAnalysisLogger.info('✅ Generated SMART objectives', { 
         objectivesCount: objectives.length,
         categories: objectives.map(obj => obj.category),
-        sampleObjective: objectives[0] ? {
-          objective: objectives[0].objective,
-          metric: objectives[0].metric,
-          timebound: objectives[0].timebound,
-          hasMetric: !!objectives[0].metric,
-          hasTimebound: !!objectives[0].timebound
-        } : null
+        hasMetricFields: objectives.filter(obj => obj.metric).length,
+        hasTimeboundFields: objectives.filter(obj => obj.timebound).length
       });
       
       return objectives;
     } catch (error) {
-      SharedAnalysisLogger.error('Failed to parse AI response', { error, content });
+      SharedAnalysisLogger.error('Failed to parse AI response', { 
+        error: error.message,
+        contentLength: content?.length || 0,
+        hasValidJSON: /\{[\s\S]*\}/.test(content || '')
+      });
       return [];
     }
   }
