@@ -1362,7 +1362,7 @@ Return your response as valid JSON in this exact format:
 }
 
 REQUIREMENTS:
-- Provide exactly 5 items for each array
+- Provide exactly 6 items for each array
 - Use confidence scores from 0-100 (not 0-1 decimals)
 - For tools, specify both the tool name AND its purpose/use case
 - Base recommendations on transcript analysis, challenges, role specs, and industry standards
@@ -1525,10 +1525,10 @@ Title: ${meeting.title}
 Transcript excerpt: ${transcript?.rawText ? transcript.rawText.substring(0, 2000) : 'No transcript available'}
 
 INSTRUCTIONS:
-1. Generate EXACTLY 5 alternative objectives that correspond to the current 5
+1. Generate EXACTLY 6 alternative objectives that correspond to the current 6
 2. Each alternative should:
    - Address the same core business need but with a different approach
-   - Have EXACTLY 5 core responsibilities and EXACTLY 5 success metrics
+   - Have EXACTLY 6 core responsibilities and EXACTLY 6 success metrics
    - Be equally valid and valuable
    - NOT be just a rewording - provide meaningful alternatives
 3. Maintain the "Systems/Processes" objective as one of the 5
@@ -2002,8 +2002,8 @@ Transcript excerpt: ${transcript.rawText ? transcript.rawText.substring(0, 1500)
 INSTRUCTIONS:
 1. Maintain the core intent and business goal of the original objective
 2. Apply the user's refinement request precisely
-3. Generate EXACTLY 5 core responsibilities (no more, no less)
-4. Generate EXACTLY 5 success metrics (no more, no less)
+3. Generate EXACTLY 6 core responsibilities (no more, no less)
+4. Generate EXACTLY 6 success metrics (no more, no less)
 5. Make meaningful improvements based on the user's prompt, not just rewording
 6. Keep the same professional tone and style
 
@@ -2034,25 +2034,25 @@ Return ONLY a JSON object with this exact structure:
     try {
       refinedObjective = JSON.parse(content);
       
-      // Ensure exactly 5 responsibilities and metrics
+      // Ensure exactly 6 responsibilities and metrics
       if (!refinedObjective.priorityStructure?.coreResponsibilities || 
-          refinedObjective.priorityStructure.coreResponsibilities.length !== 5) {
-        // Pad or trim to exactly 5
+          refinedObjective.priorityStructure.coreResponsibilities.length !== 6) {
+        // Pad or trim to exactly 6
         const responsibilities = refinedObjective.priorityStructure?.coreResponsibilities || [];
-        while (responsibilities.length < 5) {
+        while (responsibilities.length < 6) {
           responsibilities.push(`Responsibility ${responsibilities.length + 1}`);
         }
-        refinedObjective.priorityStructure.coreResponsibilities = responsibilities.slice(0, 5);
+        refinedObjective.priorityStructure.coreResponsibilities = responsibilities.slice(0, 6);
       }
       
       if (!refinedObjective.priorityStructure?.successMetrics || 
-          refinedObjective.priorityStructure.successMetrics.length !== 5) {
-        // Pad or trim to exactly 5
+          refinedObjective.priorityStructure.successMetrics.length !== 6) {
+        // Pad or trim to exactly 6
         const metrics = refinedObjective.priorityStructure?.successMetrics || [];
-        while (metrics.length < 5) {
+        while (metrics.length < 6) {
           metrics.push(`Metric ${metrics.length + 1}`);
         }
-        refinedObjective.priorityStructure.successMetrics = metrics.slice(0, 5);
+        refinedObjective.priorityStructure.successMetrics = metrics.slice(0, 6);
       }
       
     } catch (parseError) {

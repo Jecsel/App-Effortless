@@ -122,13 +122,13 @@ export default function RefinementDialog({
     if (refinedObjective) {
       // Validate structure before accepting
       const hasValidStructure = 
-        refinedObjective.priorityStructure?.coreResponsibilities?.length === 5 &&
-        refinedObjective.priorityStructure?.successMetrics?.length === 5;
+        refinedObjective.priorityStructure?.coreResponsibilities?.length === 6 &&
+        refinedObjective.priorityStructure?.successMetrics?.length === 6;
       
       if (!hasValidStructure) {
         toast({
           title: 'Invalid Structure',
-          description: 'The refined objective must have exactly 5 responsibilities and 5 metrics.',
+          description: 'The refined objective must have exactly 6 responsibilities and 6 metrics.',
           variant: 'destructive',
         });
         return;

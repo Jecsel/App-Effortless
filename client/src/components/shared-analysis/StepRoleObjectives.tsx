@@ -1647,7 +1647,7 @@ export function StepRoleObjectives({
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📋 Core Responsibilities:</p>
                               <ul className="text-xs text-gray-600 space-y-1">
-                                {objective.fullObjective.priorityStructure.coreResponsibilities?.slice(0, 5).map((resp: string, idx: number) => (
+                                {objective.fullObjective.priorityStructure.coreResponsibilities?.slice(0, 6).map((resp: string, idx: number) => (
                                   <li key={idx} className="flex items-start">
                                     <span className="text-gray-400 mr-1">{idx + 1}.</span>
                                     <span className="flex-1">{resp}</span>
@@ -1658,7 +1658,7 @@ export function StepRoleObjectives({
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📊 Success Metrics:</p>
                               <ul className="text-xs text-gray-600 space-y-1">
-                                {objective.fullObjective.priorityStructure.successMetrics?.slice(0, 5).map((metric: string, idx: number) => (
+                                {objective.fullObjective.priorityStructure.successMetrics?.slice(0, 6).map((metric: string, idx: number) => (
                                   <li key={idx} className="flex items-start">
                                     <span className="text-gray-400 mr-1">{idx + 1}.</span>
                                     <span className="flex-1">{metric}</span>
@@ -1692,7 +1692,7 @@ export function StepRoleObjectives({
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📋 Improved Core Responsibilities:</p>
                               <ul className="text-xs text-gray-600 space-y-1">
-                                {altObjective.priorityStructure.coreResponsibilities?.slice(0, 5).map((resp: string, idx: number) => (
+                                {altObjective.priorityStructure.coreResponsibilities?.slice(0, 6).map((resp: string, idx: number) => (
                                   <li key={idx} className="flex items-start">
                                     <span className="text-gray-400 mr-1">{idx + 1}.</span>
                                     <span className="flex-1">{resp}</span>
@@ -1703,7 +1703,7 @@ export function StepRoleObjectives({
                             <div>
                               <p className="text-xs font-semibold text-gray-700 mb-1">📊 Improved Success Metrics:</p>
                               <ul className="text-xs text-gray-600 space-y-1">
-                                {altObjective.priorityStructure.successMetrics?.slice(0, 5).map((metric: string, idx: number) => (
+                                {altObjective.priorityStructure.successMetrics?.slice(0, 6).map((metric: string, idx: number) => (
                                   <li key={idx} className="flex items-start">
                                     <span className="text-gray-400 mr-1">{idx + 1}.</span>
                                     <span className="flex-1">{metric}</span>

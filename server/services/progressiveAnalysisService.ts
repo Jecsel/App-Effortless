@@ -211,12 +211,12 @@ ${phase1Data.goalsAndChallenges.twelveMonthGoals?.map(g =>
 ORIGINAL TRANSCRIPT FOR CONTEXT:
 ${transcriptText}
 
-Generate EXACTLY 5 priority areas with specific responsibilities and measurable success metrics.
-One priority MUST be "Systems/Processes" and the other 4 should directly address the identified challenges and goals.
+Generate EXACTLY 6 priority areas with specific responsibilities and measurable success metrics.
+One priority MUST be "Systems/Processes" and the other 5 should directly address the identified challenges and goals.
 
 Each priority should have:
-- EXACTLY 5 specific, actionable responsibilities
-- EXACTLY 5 measurable success metrics (with numbers where possible)
+- EXACTLY 6 specific, actionable responsibilities
+- EXACTLY 6 measurable success metrics (with numbers where possible)
 
 Return ONLY valid JSON in this structure:
 {
