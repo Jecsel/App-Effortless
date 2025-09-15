@@ -339,6 +339,62 @@ router.post('/:token/step/:stepNumber', async (req, res) => {
   }
 });
 
+// Clear objectives for step 4
+router.delete('/:token/step/4/objectives', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Clearing objectives for analysis', { token });
+    
+    // Clear the objectives by setting to empty array
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        coreObjectives: [],
+        lastModifiedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    
+    // Also clear any AI metadata related to objectives
+    const currentSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (currentSubmission.length > 0) {
+      const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+      const updatedAiScores = {
+        ...currentAiScores,
+        enhancedObjectives: undefined,
+        rawObjectives: undefined,
+        analysisMetadata: undefined
+      };
+      
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          aiConfidenceScores: updatedAiScores
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    }
+    
+    SharedAnalysisLogger.info('Objectives cleared successfully', { token });
+    
+    res.json({
+      success: true,
+      message: 'Objectives cleared successfully'
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to clear objectives', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to clear objectives'
+    });
+  }
+});
+
 // Autosave step data
 router.patch('/:token/step/:stepNumber', async (req, res) => {
   try {

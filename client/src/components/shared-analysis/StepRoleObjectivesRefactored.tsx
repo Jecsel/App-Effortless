@@ -14,13 +14,16 @@ import {
   AlertCircle,
   Loader2,
   Edit,
-  CheckCircle2
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import { RoleObjectives, ROLE_OBJECTIVE_CATEGORIES, RoleObjectiveCategory } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import RefinementDialog from './RefinementDialog';
 import { cn } from '@/lib/utils';
 import * as Sentry from '@sentry/react';
+import { queryClient } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 
 interface ObjectivePriority {
   id: number;
@@ -66,6 +69,7 @@ export function StepRoleObjectivesRefactored({
   aiSuggestions,
   analysisStatus = 'idle',
 }: StepRoleObjectivesRefactoredProps) {
+  const { toast } = useToast();
   const [objectives, setObjectives] = useState<ObjectivePriority[]>([]);
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
@@ -359,6 +363,44 @@ export function StepRoleObjectivesRefactored({
               </div>
               
               <div className="flex items-center gap-2">
+                {/* Clear button - only show if there are objectives that don't match the 5 categories */}
+                {objectives.length > 0 && !hasAllCategories && (
+                  <Button
+                    onClick={async () => {
+                      try {
+                        const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/objectives`, {
+                          method: 'DELETE'
+                        });
+                        
+                        if (response.ok) {
+                          // Clear local state
+                          setObjectives([]);
+                          // Force refresh of data
+                          queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/4`] });
+                          toast({
+                            title: "Objectives Cleared",
+                            description: "Old objectives have been removed. Click 'Regenerate Analysis' to create new ones.",
+                          });
+                        } else {
+                          throw new Error('Failed to clear objectives');
+                        }
+                      } catch (error) {
+                        console.error('Error clearing objectives:', error);
+                        toast({
+                          title: "Error",
+                          description: "Failed to clear objectives. Please try again.",
+                          variant: "destructive"
+                        });
+                      }
+                    }}
+                    variant="destructive"
+                    className="bg-red-500 hover:bg-red-600"
+                    disabled={isLoading}
+                  >
+                    <X className="w-4 h-4 mr-2" />
+                    Clear Old Objectives
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={handleRegenerate}
