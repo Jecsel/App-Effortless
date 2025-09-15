@@ -87,6 +87,7 @@ export function registerGHLOAuthRoutes(app: Express) {
       "opportunities.readonly",
       "opportunities.write", 
       "contacts.readonly",
+      "contacts.write",  // Added write permission for updating custom fields
       "locations.readonly",
       "users.readonly",
       "calendars.readonly"
