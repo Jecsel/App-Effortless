@@ -897,26 +897,23 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           // Get existing objectives to preserve approval status
           const existingObjectives = currentSubmission[0].coreObjectives || [];
           
-          // Extract simplified objectives from enhanced objectives while preserving approval status
+          // Preserve full SMART format from enhanced objectives while keeping approval status
           const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any, index: number) => {
             // Check if there's an existing objective with approval status
             const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
             const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
             
-            // Return object with approval status if it exists, otherwise just the text
-            if (hasApprovalStatus) {
-              return {
-                text: obj.objective,
-                isApproved: existingObj.isApproved,
-                id: existingObj.id || index
-              };
-            }
-            
-            // For new objectives, return the new format with default approval status
+            // Return full SMART format with approval status
             return {
-              text: obj.objective,
-              isApproved: false,
-              id: index
+              text: obj.objective, // Keep for backward compatibility
+              objective: obj.objective,
+              metric: obj.metric,
+              timebound: obj.timebound,
+              dependencies: obj.dependencies,
+              priority: obj.priority,
+              category: obj.category,
+              isApproved: hasApprovalStatus ? existingObj.isApproved : false,
+              id: hasApprovalStatus && existingObj.id ? existingObj.id : index
             };
           }) || [];
           
@@ -2388,8 +2385,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                   })
                   .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
                 
-                // Return the enhanced objectives
-                const simplifiedObjectives = improvedAnalysis.objectives.map((obj: any) => obj.objective);
+                // Return the enhanced objectives with full SMART format
+                const simplifiedObjectives = improvedAnalysis.objectives;
                 const enhancedTasks = improvedAnalysis.objectives.flatMap((obj: any) => 
                   obj.dependencies?.map((dep: any) => ({
                     title: dep,
