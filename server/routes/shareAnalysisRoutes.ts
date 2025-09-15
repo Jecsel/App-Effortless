@@ -1544,8 +1544,8 @@ Return as JSON array with this structure:
     "text": "Alternative objective text",
     "priorityStructure": {
       "keyPriority": "Priority name",
-      "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5"],
-      "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5"]
+      "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5", "resp 6"],
+      "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5", "metric 6"]
     },
     "confidence": 85,
     "source": "re-analysis"
@@ -2012,8 +2012,8 @@ Return ONLY a JSON object with this exact structure:
   "text": "Refined objective text",
   "priorityStructure": {
     "keyPriority": "Priority name",
-    "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5"],
-    "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5"]
+    "coreResponsibilities": ["resp 1", "resp 2", "resp 3", "resp 4", "resp 5", "resp 6"],
+    "successMetrics": ["metric 1", "metric 2", "metric 3", "metric 4", "metric 5", "metric 6"]
   },
   "confidence": 85,
   "source": "user-refined"
