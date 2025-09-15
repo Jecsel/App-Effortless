@@ -748,10 +748,11 @@ export class UnifiedAnalysisOrchestrator {
 
       // Industry Detection
       phase1Promises.push(
-        this.detectIndustry(transcriptText).then(industry => {
-          if (industry) {
-            phase1Results.industryType = industry;
-            phase1Results.confidence.industryType = 0.8;
+        this.detectIndustry(transcriptText).then(result => {
+          if (result.industry) {
+            phase1Results.industryType = result.industry;
+            phase1Results.confidence.industryType = result.confidence;
+            phase1Results.evidence.industryType = result.evidence;
             sourcesUsed.push('transcript');
           }
         })
@@ -766,7 +767,7 @@ export class UnifiedAnalysisOrchestrator {
             if (result?.teamStructure && result.teamStructure.confidence > 0.3) {
               phase1Results.teamStructure = {
                 totalEmployees: result.teamStructure.totalEmployees,
-                contractors: result.teamStructure.numberOfContractors,
+                contractors: 0, // Not available in current schema
                 others: result.teamStructure.otherTeamDetails,
                 remoteWorkArrangement: 'flexible'
               };
@@ -833,13 +834,13 @@ export class UnifiedAnalysisOrchestrator {
             if (phase1Results.website) {
               const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(
                 phase1Results.website,
-                phase1Results.businessName,
+                phase1Results.businessCore?.businessDescription,
                 phase1Results.industryType
               );
               if (result?.socialPages) {
-                phase1Results.socialMediaPages = result.socialPages;
-                phase1Results.confidence.socialMediaPages = result.confidence || 0.7;
-                phase1Results.evidence.socialMediaPages = result.evidence || [];
+                phase1Results.socialPages = result.socialPages;
+                phase1Results.confidence.socialPages = result.confidence || 0.7;
+                phase1Results.evidence.socialPages = [];
                 sourcesUsed.push('social');
               }
             }
