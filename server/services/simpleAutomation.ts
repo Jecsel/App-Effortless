@@ -182,10 +182,10 @@ export class SimpleAutomationService {
         .set({
           currentStep: 2,
           website: businessOverview.website || '',
-          industryType: businessOverview.industryType || '',
+          industryType: Array.isArray(businessOverview.industryType) ? businessOverview.industryType.join(', ') : (businessOverview.industryType || ''),
           businessDescription: businessOverview.businessDescription || '',
-          primaryClientTypes: businessOverview.primaryClientTypes || [],
-          coreCompanyValues: businessOverview.coreCompanyValues || []
+          primaryClientTypes: Array.isArray(businessOverview.primaryClientTypes) ? businessOverview.primaryClientTypes : [],
+          coreCompanyValues: Array.isArray(businessOverview.coreCompanyValues) ? businessOverview.coreCompanyValues : []
         })
         .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
 
@@ -214,31 +214,9 @@ export class SimpleAutomationService {
         })
         .where(eq(analysisShareLinks.shareToken, shareToken));
 
-      // Auto-update GHL contact with share URL
-      try {
-        const { ghlService } = await import('./ghlService');
-        const appUrl = process.env.FRONTEND_URL;
-        
-        // Guard against localhost/invalid URLs in production
-        if (!appUrl || appUrl.includes('localhost')) {
-          console.log('⚠️ GHL contact update skipped: FRONTEND_URL not set or contains localhost');
-          console.log('  Set FRONTEND_URL environment variable to enable GHL integration');
-        } else {
-          const shareUrl = `${appUrl}/share/${shareToken}`;
-          
-          console.log('🔗 Updating GHL contact with EVA Shared Link URL...');
-          const ghlResult = await ghlService.updateEVASharedLinkForMeeting(meetingId, shareUrl);
-          
-          if (ghlResult.success) {
-            console.log(`✅ GHL contact updated successfully: ${ghlResult.message}`);
-          } else {
-            console.log(`⚠️ GHL contact update failed: ${ghlResult.message}`);
-          }
-        }
-      } catch (ghlError) {
-        console.error('Failed to update GHL contact:', ghlError);
-        // Don't fail the entire process if GHL update fails
-      }
+      // NOTE: Automatic GHL update now happens earlier when step 1 first appears
+      // This ensures immediate client notification when the shared analysis starts,
+      // rather than waiting for the full analysis to complete
 
       // Send notification if email or phone is available
       try {
