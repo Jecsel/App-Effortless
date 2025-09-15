@@ -75,6 +75,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
+        // For Step 4, don't load any cached or existing objectives
+        // User must click Generate to create objectives
+        if (workflowState.currentStep === 4) {
+          setCurrentStepData({});
+          console.log('[Workflow] Step 4 - Starting with empty objectives, user must click Generate');
+          return;
+        }
+        
         // Check cache first
         const cachedData = getCachedData(cacheKey);
         if (cachedData) {
@@ -225,59 +233,23 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     console.log('[Workflow] Step 4 pre-fetching disabled - will analyze when user navigates to Step 4');
   }, [workflowState?.progress?.[2]?.isComplete]);
 
-  // Auto-trigger Step 4 analysis when user navigates to Step 4
-  useEffect(() => {
-    const shouldTriggerStep4Analysis = 
-      workflowState?.currentStep === 4 && 
-      workflowState?.progress?.[2]?.isComplete && 
-      !workflowState?.progress?.[3]?.isComplete && // Only if Step 4 not already complete
-      meetingId && 
-      isInitialized &&
-      !isAnalyzing && // Don't trigger if already analyzing
-      analysisStatuses[4] !== 'complete' && // Don't re-trigger if complete
-      analysisStatuses[4] !== 'analyzing' && // Don't re-trigger if analyzing
-      analysisStatuses[4] !== 'triggered'; // Don't re-trigger if already triggered
-
-    if (shouldTriggerStep4Analysis) {
-      console.log('[Workflow] Checking Step 3 data before triggering Step 4 analysis');
-      
-      // First check if Step 3 has the required challenges filled in
-      const checkStep3Data = async () => {
-        try {
-          const step3Data = await getStepData(3);
-          const hasChallenges = step3Data?.currentChallenges && 
-                                step3Data.currentChallenges.length > 0;
-          
-          if (!hasChallenges) {
-            console.log('[Workflow] Step 3 missing challenges, skipping Step 4 analysis');
-            setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-            return;
-          }
-          
-          // Step 3 has challenges, proceed with Step 4 analysis
-          console.log('[Workflow] Step 3 has challenges, triggering Step 4 analysis');
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'triggered' }));
-          
-          setTimeout(async () => {
-            setAnalysisStatuses(prev => ({ ...prev, 4: 'analyzing' }));
-            try {
-              await analyzeStep(4);
-              setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
-              console.log('[Workflow] Step 4 analysis completed successfully');
-            } catch (error) {
-              console.error('[Workflow] Step 4 analysis failed:', error);
-              setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-            }
-          }, 1500); // Delay to ensure Step 4 component is fully rendered
-        } catch (error) {
-          console.error('[Workflow] Failed to check Step 3 data:', error);
-          setAnalysisStatuses(prev => ({ ...prev, 4: 'idle' }));
-        }
-      };
-      
-      checkStep3Data();
-    }
-  }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, getStepData]);
+  // DISABLED: Auto-trigger Step 4 analysis - User must manually click Generate
+  // useEffect(() => {
+  //   const shouldTriggerStep4Analysis = 
+  //     workflowState?.currentStep === 4 && 
+  //     workflowState?.progress?.[2]?.isComplete && 
+  //     !workflowState?.progress?.[3]?.isComplete && // Only if Step 4 not already complete
+  //     meetingId && 
+  //     isInitialized &&
+  //     !isAnalyzing && // Don't trigger if already analyzing
+  //     analysisStatuses[4] !== 'complete' && // Don't re-trigger if complete
+  //     analysisStatuses[4] !== 'analyzing' && // Don't re-trigger if analyzing
+  //     analysisStatuses[4] !== 'triggered'; // Don't re-trigger if already triggered
+  //
+  //   if (shouldTriggerStep4Analysis) {
+  //     // ... auto-trigger logic removed - user must click Generate button
+  //   }
+  // }, [workflowState?.progress?.[2]?.isComplete, workflowState?.progress?.[3]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, getStepData]);
 
   // Auto-advance workflow after objectives completion
   useEffect(() => {

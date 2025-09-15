@@ -121,9 +121,12 @@ export function StepRoleObjectivesRefactored({
     }
   }, [isLoading, isAnalysisModalOpen, analysisProgress]);
 
-  // Apply AI suggestions when they arrive
+  // DISABLED: Don't automatically apply AI suggestions - user must click Generate
+  // Apply AI suggestions only when explicitly requested via Generate button
   useEffect(() => {
-    if (aiSuggestions?.coreObjectives && Array.isArray(aiSuggestions.coreObjectives)) {
+    // Only apply AI suggestions if we have an open analysis modal
+    // This ensures suggestions only apply after user clicks Generate
+    if (isAnalysisModalOpen && aiSuggestions?.coreObjectives && Array.isArray(aiSuggestions.coreObjectives)) {
       const newObjectives: ObjectivePriority[] = [];
       
       aiSuggestions.coreObjectives.forEach((obj, index) => {
@@ -147,7 +150,7 @@ export function StepRoleObjectivesRefactored({
         saveObjectives(newObjectives);
       }
     }
-  }, [aiSuggestions]);
+  }, [aiSuggestions, isAnalysisModalOpen]);
 
   const saveObjectives = useCallback((objectivesToSave: ObjectivePriority[]) => {
     const formattedObjectives = objectivesToSave.map(obj => ({
