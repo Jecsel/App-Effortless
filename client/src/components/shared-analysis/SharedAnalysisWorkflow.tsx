@@ -93,6 +93,44 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData]);
 
+  // Refresh step data when analysis completes to ensure UI shows latest data
+  useEffect(() => {
+    const refreshStepData = async (stepNumber: number) => {
+      const cacheKey = `step-${shareToken}-${stepNumber}`;
+      
+      // Invalidate the cache for this step
+      invalidateKey(cacheKey);
+      
+      // Fetch fresh data from API
+      const data = await getStepData(stepNumber);
+      if (data) {
+        // Update current step data if it's the current step
+        if (workflowState?.currentStep === stepNumber) {
+          setCurrentStepData(data);
+        }
+        // Update cache with fresh data
+        setCachedData(cacheKey, data, 120000);
+      }
+    };
+    
+    // Check each step's analysis status and refresh when complete
+    Object.entries(analysisStatuses).forEach(([step, status]) => {
+      if (status === 'complete') {
+        // Only refresh if we haven't already refreshed this step
+        const stepNum = parseInt(step);
+        const cacheKey = `step-${shareToken}-${stepNum}`;
+        const cachedData = getCachedData(cacheKey);
+        
+        // Check if cached data is recent (less than 5 seconds old)
+        // This prevents repeated refreshes
+        const cacheAge = cachedData ? Date.now() - (cachedData._cacheTime || 0) : Infinity;
+        if (cacheAge > 5000) {
+          refreshStepData(stepNum);
+        }
+      }
+    });
+  }, [analysisStatuses, workflowState?.currentStep, shareToken, getStepData, invalidateKey, getCachedData, setCachedData]);
+
   // Step 6 no longer needs data loading - just shows thank you message
 
 
@@ -133,13 +171,26 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           await analyzeStep(2);
           setAnalysisStatuses(prev => ({ ...prev, 2: 'complete' }));
           console.log('[Workflow] Step 2 analysis completed successfully in background');
+          
+          // Invalidate cache and refresh Step 2 data immediately
+          const cacheKey = `step-${shareToken}-2`;
+          invalidateKey(cacheKey);
+          const updatedData = await getStepData(2);
+          if (updatedData) {
+            // Update cache with fresh data
+            setCachedData(cacheKey, updatedData, 120000);
+            // If user is already on Step 2, update the current data
+            if (workflowState?.currentStep === 2) {
+              setCurrentStepData(updatedData);
+            }
+          }
         } catch (error) {
           console.log('[Workflow] Step 2 background analysis failed, will retry when user navigates', error);
           setAnalysisStatuses(prev => ({ ...prev, 2: 'idle' }));
         }
       }, 3000); // 3 second delay to ensure Step 1 completion is fully processed and avoid rate limits
     }
-  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses]);
+  }, [workflowState?.progress?.[0]?.isComplete, workflowState?.progress?.[1]?.isComplete, workflowState?.currentStep, meetingId, isInitialized, isAnalyzing, analyzeStep, analysisStatuses, shareToken, invalidateKey, getStepData, setCachedData, workflowState]);
 
   // Check if Step 3 is already complete and set status accordingly
   useEffect(() => {
