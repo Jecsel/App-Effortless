@@ -222,16 +222,9 @@ export class BusinessOverviewOrchestrator {
     // Business Running Length - primarily from transcript analysis
     result.businessRunningLength = transcriptAnalysis?.businessRunningLength;
 
-    // Primary Client Types - prioritize enhanced analysis, then website, then transcript, then industry defaults
+    // Primary Client Types - prioritize enhanced analysis, then website, then transcript
     result.primaryClientTypes = enhancedArrayAnalysis?.primaryClientTypes || 
                                (websiteAnalysis?.targetMarket ? [websiteAnalysis.targetMarket] : []);
-    
-    // If still no primary client types, use industry-based defaults
-    if (!result.primaryClientTypes || result.primaryClientTypes.length === 0) {
-      const industryType = result.industryType || ghlData.industryType || '';
-      result.primaryClientTypes = this.getDefaultClientTypesForIndustry(industryType);
-      console.log('[BusinessOverviewOrchestrator] Using industry-based default client types:', result.primaryClientTypes);
-    }
 
     // Core Company Values - from enhanced analysis
     result.coreCompanyValues = enhancedArrayAnalysis?.coreCompanyValues || [];

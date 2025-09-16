@@ -76,17 +76,9 @@ export class EnhancedBusinessAnalysisService {
       
       const clientTypesAnalysis = await this.analyzeClientTypes(transcriptText, industryTemplate);
       
-      // Ensure we always have client types - use industry defaults if extraction failed
+      // Log if no client types were extracted for debugging
       if (!clientTypesAnalysis.extractedTypes || clientTypesAnalysis.extractedTypes.length === 0) {
-        console.log('[EnhancedBusinessAnalysisService] No client types extracted, using industry defaults');
-        clientTypesAnalysis.extractedTypes = industryTemplate.suggestedClientTypes.slice(0, 2);
-        clientTypesAnalysis.confidence = 0.5;
-        clientTypesAnalysis.evidenceQuotes = [{
-          quote: 'No specific client types mentioned in transcript',
-          speaker: 'System',
-          reason: 'Using industry-standard client types based on business type',
-          confidence: 0.5
-        }];
+        console.log('[EnhancedBusinessAnalysisService] No client types extracted from transcript');
       }
       
       // Minimal delay between analyses with increased rate limits
@@ -95,17 +87,9 @@ export class EnhancedBusinessAnalysisService {
       
       const companyValuesAnalysis = await this.analyzeCompanyValues(transcriptText, industryTemplate);
       
-      // Ensure we always have company values - use industry defaults if extraction failed
+      // Log if no company values were extracted for debugging
       if (!companyValuesAnalysis.extractedValues || companyValuesAnalysis.extractedValues.length === 0) {
-        console.log('[EnhancedBusinessAnalysisService] No company values extracted, using industry defaults');
-        companyValuesAnalysis.extractedValues = industryTemplate.suggestedValues.slice(0, 2);
-        companyValuesAnalysis.confidence = 0.5;
-        companyValuesAnalysis.evidenceQuotes = [{
-          quote: 'No specific company values mentioned in transcript',
-          speaker: 'System',
-          reason: 'Using industry-standard values based on business type',
-          confidence: 0.5
-        }];
+        console.log('[EnhancedBusinessAnalysisService] No company values extracted from transcript');
       }
       
       // Minimal delay between analyses with increased rate limits
@@ -114,17 +98,9 @@ export class EnhancedBusinessAnalysisService {
       
       const softwareToolsAnalysis = await this.analyzeSoftwareTools(transcriptText, industryTemplate);
 
-      // Ensure we always have software tools - use industry defaults if extraction failed
+      // Log if no software tools were extracted for debugging
       if (!softwareToolsAnalysis.extractedTools || softwareToolsAnalysis.extractedTools.length === 0) {
-        console.log('[EnhancedBusinessAnalysisService] No software tools extracted, using industry defaults');
-        softwareToolsAnalysis.extractedTools = industryTemplate.suggestedTools.slice(0, 2);
-        softwareToolsAnalysis.confidence = 0.5;
-        softwareToolsAnalysis.evidenceQuotes = [{
-          quote: 'No specific software tools mentioned in transcript',
-          speaker: 'System',
-          reason: 'Using industry-standard tools based on business type',
-          confidence: 0.5
-        }];
+        console.log('[EnhancedBusinessAnalysisService] No software tools extracted from transcript');
       }
 
       // Minimal delay for business running length analysis
@@ -151,24 +127,24 @@ export class EnhancedBusinessAnalysisService {
       // Return industry-based fallbacks
       const industryTemplate = this.getIndustryTemplate(industryType);
       return {
-        primaryClientTypes: industryTemplate.suggestedClientTypes.slice(0, 2),
-        coreCompanyValues: industryTemplate.suggestedValues.slice(0, 2),
-        currentSoftwareTools: industryTemplate.suggestedTools.slice(0, 2),
+        primaryClientTypes: [],
+        coreCompanyValues: [],
+        currentSoftwareTools: [],
         metadata: {
           clientTypesAnalysis: {
             confidence: 0.6,
             evidenceQuotes: [],
-            extractedTypes: industryTemplate.suggestedClientTypes.slice(0, 2)
+            extractedTypes: []
           },
           companyValuesAnalysis: {
             confidence: 0.6,
             evidenceQuotes: [],
-            extractedValues: industryTemplate.suggestedValues.slice(0, 2)
+            extractedValues: []
           },
           softwareToolsAnalysis: {
             confidence: 0.6,
             evidenceQuotes: [],
-            extractedTools: industryTemplate.suggestedTools.slice(0, 2)
+            extractedTools: []
           },
           industryTemplate
         }
