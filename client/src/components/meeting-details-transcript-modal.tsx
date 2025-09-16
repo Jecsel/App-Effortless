@@ -63,6 +63,7 @@ export default function MeetingDetailsTranscriptModal({
   const [activeTab, setActiveTab] = useState("details");
   const [searchTerm, setSearchTerm] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [currentSearchMatchIndex, setCurrentSearchMatchIndex] = useState(0);
   const [contextSections, setContextSections] = useState<{
     start: number;
     key_moments: number[];
@@ -179,9 +180,22 @@ export default function MeetingDetailsTranscriptModal({
   // Search navigation
   const jumpToNextSearchResult = () => {
     if (!searchMatches.length) return;
-    const currentIndex = searchMatches.findIndex(index => index > highlightedIndex);
-    const targetIndex = currentIndex >= 0 ? searchMatches[currentIndex] : searchMatches[0];
-    scrollToEntry(targetIndex);
+    
+    // Cycle through all matches
+    const nextMatchIndex = (currentSearchMatchIndex + 1) % searchMatches.length;
+    setCurrentSearchMatchIndex(nextMatchIndex);
+    scrollToEntry(searchMatches[nextMatchIndex]);
+  };
+  
+  const jumpToPreviousSearchResult = () => {
+    if (!searchMatches.length) return;
+    
+    // Cycle through all matches backwards
+    const prevMatchIndex = currentSearchMatchIndex - 1 < 0 
+      ? searchMatches.length - 1 
+      : currentSearchMatchIndex - 1;
+    setCurrentSearchMatchIndex(prevMatchIndex);
+    scrollToEntry(searchMatches[prevMatchIndex]);
   };
 
   // Detect context sections when transcript loads
@@ -190,6 +204,11 @@ export default function MeetingDetailsTranscriptModal({
       detectContextSections(transcript);
     }
   }, [transcript, detectContextSections]);
+  
+  // Reset search match index when search term changes
+  useEffect(() => {
+    setCurrentSearchMatchIndex(0);
+  }, [searchTerm]);
 
   // Fetch GHL links for additional meeting context
   const { data: ghlLinks, isLoading: ghlLoading } = useQuery({
@@ -323,7 +342,7 @@ export default function MeetingDetailsTranscriptModal({
                           size="sm"
                           onClick={() => {
                             // Remove any non-numeric characters from the meeting ID
-                            const cleanMeetingId = meeting.zoomMeetingId.replace(/\D/g, '');
+                            const cleanMeetingId = meeting.zoomMeetingId!.replace(/\D/g, '');
                             // Open Zoom web portal with the meeting ID
                             window.open(`https://zoom.us/recording/management/detail?meeting_id=${cleanMeetingId}`, '_blank');
                           }}
@@ -464,10 +483,27 @@ export default function MeetingDetailsTranscriptModal({
                       />
                     </div>
                     {searchMatches.length > 0 && (
-                      <Button variant="outline" size="sm" onClick={jumpToNextSearchResult}>
-                        <ArrowDown className="h-4 w-4 mr-1" />
-                        {searchMatches.length} matches
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={jumpToPreviousSearchResult}
+                          className="px-2"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <div className="px-2 text-sm text-gray-600">
+                          {currentSearchMatchIndex + 1} of {searchMatches.length}
+                        </div>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={jumpToNextSearchResult}
+                          className="px-2"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                      </div>
                     )}
                   </div>
 
