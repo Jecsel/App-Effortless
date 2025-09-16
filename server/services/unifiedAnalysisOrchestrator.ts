@@ -761,10 +761,10 @@ export class UnifiedAnalysisOrchestrator {
 
       // Industry Detection
       phase1Promises.push(
-        this.detectIndustry(transcriptText).then(industry => {
-          if (industry) {
-            phase1Results.industryType = industry;
-            phase1Results.confidence.industryType = 0.8;
+        this.detectIndustry(transcriptText).then(result => {
+          if (result && result.industry) {
+            phase1Results.industryType = result.industry;
+            phase1Results.confidence.industryType = result.confidence || 0.8;
             sourcesUsed.push('transcript');
           }
         })
