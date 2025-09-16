@@ -160,15 +160,29 @@ export class EnhancedBusinessAnalysisService {
     const evidenceQuotes: any[] = [];
     const lowerText = transcriptText.toLowerCase();
     
-    // Define patterns and their corresponding client types
+    // Define patterns and their corresponding client types - more comprehensive patterns
     const patterns = [
-      { pattern: /residential|homeowner|home owner/i, type: 'Residential Homeowners', confidence: 0.9 },
-      { pattern: /commercial|business|businesses|corporate/i, type: 'Commercial Properties', confidence: 0.85 },
-      { pattern: /government|council|municipal|federal|state/i, type: 'Government Authorities', confidence: 0.9 },
-      { pattern: /contractor|builder|construction company/i, type: 'Construction Contractors', confidence: 0.85 },
-      { pattern: /industrial|factory|manufacturing/i, type: 'Industrial Facilities', confidence: 0.85 },
-      { pattern: /retail|shop|store/i, type: 'Retail Businesses', confidence: 0.8 },
-      { pattern: /developer|development/i, type: 'Property Developers', confidence: 0.8 }
+      { pattern: /residential|homeowner|home owner|house owner|property owner/i, type: 'Residential Homeowners', confidence: 0.9 },
+      { pattern: /commercial|business|businesses|corporate|company|companies/i, type: 'Commercial Properties', confidence: 0.85 },
+      { pattern: /government|council|municipal|federal|state|public sector/i, type: 'Government Authorities', confidence: 0.9 },
+      { pattern: /contractor|builder|construction company|tradies?|subcontractor/i, type: 'Construction Contractors', confidence: 0.85 },
+      { pattern: /industrial|factory|manufacturing|warehouse/i, type: 'Industrial Facilities', confidence: 0.85 },
+      { pattern: /retail|shop|store|restaurant|hospitality/i, type: 'Retail Businesses', confidence: 0.8 },
+      { pattern: /developer|development|real estate/i, type: 'Property Developers', confidence: 0.8 },
+      { pattern: /school|education|university|college/i, type: 'Educational Institutions', confidence: 0.85 },
+      { pattern: /hospital|medical|healthcare|clinic/i, type: 'Healthcare Facilities', confidence: 0.85 },
+      { pattern: /strata|body corporate|apartment|unit/i, type: 'Strata Management', confidence: 0.85 }
+    ];
+    
+    // Also check for contextual patterns like "we work with..." or "our clients are..."
+    const contextPatterns = [
+      /we work with\s+(\w+)/gi,
+      /our clients are\s+(\w+)/gi,
+      /we serve\s+(\w+)/gi,
+      /our customers are\s+(\w+)/gi,
+      /we do\s+(\w+)/gi,
+      /mainly\s+(\w+)/gi,
+      /mostly\s+(\w+)/gi
     ];
     
     // Search for each pattern
@@ -195,6 +209,9 @@ export class EnhancedBusinessAnalysisService {
         }
       }
     });
+    
+    // Log what we found for debugging
+    console.log('[EnhancedBusinessAnalysisService] Quick extraction found:', extractedTypes.length, 'client types:', extractedTypes);
     
     // If no client types found, return empty (will use AI analysis)
     if (extractedTypes.length === 0) {
