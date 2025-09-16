@@ -178,30 +178,6 @@ export function StepBusinessCore({
     });
   }, []);
   
-  // Update state when initialData changes
-  useEffect(() => {
-    if (initialData) {
-      console.log('🔄 [StepBusinessCore] Updating from changed initialData:', initialData);
-      
-      // Update state variables if they have values in initialData
-      if (initialData.primaryClientTypes && initialData.primaryClientTypes.length > 0) {
-        setPrimaryClientTypes(initialData.primaryClientTypes);
-        form.setValue('primaryClientTypes', initialData.primaryClientTypes);
-      }
-      if (initialData.coreCompanyValues && initialData.coreCompanyValues.length > 0) {
-        setCoreCompanyValues(initialData.coreCompanyValues);
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
-      }
-      if (initialData.currentSoftwareTools && initialData.currentSoftwareTools.length > 0) {
-        setCurrentSoftwareTools(initialData.currentSoftwareTools);
-        form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
-      }
-      if (initialData.socialPages && initialData.socialPages.length > 0) {
-        setSocialPages(initialData.socialPages);
-        form.setValue('socialPages', initialData.socialPages);
-      }
-    }
-  }, [initialData, form]);
 
   // Sync form and state when initialData changes (from background analysis)
   useEffect(() => {
@@ -250,7 +226,9 @@ export function StepBusinessCore({
         form.setValue('website', initialData.website);
         dataUpdated = true;
       }
-      if (!currentValues.industryType && initialData.industryType) {
+      if ((!currentValues.industryType || (Array.isArray(currentValues.industryType) && currentValues.industryType.length === 0)) && 
+          initialData.industryType && 
+          (Array.isArray(initialData.industryType) ? initialData.industryType.length > 0 : initialData.industryType)) {
         console.log('[StepBusinessCore] Syncing industryType:', initialData.industryType);
         form.setValue('industryType', Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType]);
         dataUpdated = true;

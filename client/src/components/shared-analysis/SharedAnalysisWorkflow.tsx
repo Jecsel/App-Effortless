@@ -97,8 +97,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   useEffect(() => {
     if (
       workflowState?.currentStep === 2 && 
-      isInitialized && 
-      meetingId
+      isInitialized
     ) {
       // Check if Step 2 arrays are empty
       const hasEmptyArrays = 
@@ -134,14 +133,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               setCachedData(cacheKey, freshData, 120000);
               setCurrentStepData(freshData);
               
-              // Check if arrays are now populated
-              const arraysNowPopulated = 
-                (freshData.primaryClientTypes && freshData.primaryClientTypes.length > 0) ||
-                (freshData.coreCompanyValues && freshData.coreCompanyValues.length > 0) ||
+              // Check if ALL key arrays are now populated
+              const allArraysPopulated = 
+                (freshData.primaryClientTypes && freshData.primaryClientTypes.length > 0) &&
+                (freshData.coreCompanyValues && freshData.coreCompanyValues.length > 0) &&
                 (freshData.currentSoftwareTools && freshData.currentSoftwareTools.length > 0);
               
-              if (arraysNowPopulated) {
-                console.log('[Workflow] Step 2 data populated! Stopping polling');
+              if (allArraysPopulated) {
+                console.log('[Workflow] Step 2 all data populated! Stopping polling');
                 clearInterval(pollInterval);
               }
             }
@@ -163,7 +162,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         };
       }
     }
-  }, [workflowState?.currentStep, isInitialized, meetingId, currentStepData, shareToken, invalidateKey, getStepData, setCachedData]);
+  }, [workflowState?.currentStep, isInitialized, currentStepData, shareToken, invalidateKey, getStepData, setCachedData]);
 
   // Refresh step data when analysis completes to ensure UI shows latest data
   useEffect(() => {
