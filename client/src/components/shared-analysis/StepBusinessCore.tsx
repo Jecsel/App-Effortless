@@ -206,47 +206,73 @@ export function StepBusinessCore({
   // Sync form and state when initialData changes (from background analysis)
   useEffect(() => {
     // Don't override user edits, only update if fields are empty
-    if (initialData && !hasAutoTriggered) {
-      console.log('📥 [StepBusinessCore] New initialData received, syncing form fields');
+    if (initialData) {
+      console.log('📥 [StepBusinessCore] Checking initialData for updates');
+      let dataUpdated = false;
       
       // Update array fields if they're empty
       if ((!primaryClientTypes || primaryClientTypes.length === 0) && 
           initialData.primaryClientTypes && initialData.primaryClientTypes.length > 0) {
+        console.log('[StepBusinessCore] Syncing primaryClientTypes:', initialData.primaryClientTypes);
         setPrimaryClientTypes(initialData.primaryClientTypes);
         form.setValue('primaryClientTypes', initialData.primaryClientTypes);
+        dataUpdated = true;
       }
       
       if ((!coreCompanyValues || coreCompanyValues.length === 0) && 
           initialData.coreCompanyValues && initialData.coreCompanyValues.length > 0) {
+        console.log('[StepBusinessCore] Syncing coreCompanyValues:', initialData.coreCompanyValues);
         setCoreCompanyValues(initialData.coreCompanyValues);
         form.setValue('coreCompanyValues', initialData.coreCompanyValues);
+        dataUpdated = true;
       }
       
       if ((!currentSoftwareTools || currentSoftwareTools.length === 0) && 
           initialData.currentSoftwareTools && initialData.currentSoftwareTools.length > 0) {
+        console.log('[StepBusinessCore] Syncing currentSoftwareTools:', initialData.currentSoftwareTools);
         setCurrentSoftwareTools(initialData.currentSoftwareTools);
         form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
+        dataUpdated = true;
       }
       
       if ((!socialPages || socialPages.length === 0) && 
           initialData.socialPages && initialData.socialPages.length > 0) {
+        console.log('[StepBusinessCore] Syncing socialPages:', initialData.socialPages);
         setSocialPages(initialData.socialPages);
         form.setValue('socialPages', initialData.socialPages);
+        dataUpdated = true;
       }
       
       // Update other fields if they're empty
       const currentValues = form.getValues();
+      if (!currentValues.website && initialData.website) {
+        console.log('[StepBusinessCore] Syncing website:', initialData.website);
+        form.setValue('website', initialData.website);
+        dataUpdated = true;
+      }
       if (!currentValues.industryType && initialData.industryType) {
+        console.log('[StepBusinessCore] Syncing industryType:', initialData.industryType);
         form.setValue('industryType', Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType]);
+        dataUpdated = true;
       }
       if (!currentValues.businessDescription && initialData.businessDescription) {
+        console.log('[StepBusinessCore] Syncing businessDescription');
         form.setValue('businessDescription', initialData.businessDescription);
+        dataUpdated = true;
       }
       if (!currentValues.businessRunningLength && initialData.businessRunningLength) {
+        console.log('[StepBusinessCore] Syncing businessRunningLength:', initialData.businessRunningLength);
         form.setValue('businessRunningLength', initialData.businessRunningLength);
+        dataUpdated = true;
+      }
+      
+      // Mark that auto-trigger has happened if we updated any data
+      if (dataUpdated && !hasAutoTriggered) {
+        console.log('[StepBusinessCore] Data synchronized from initialData');
+        setHasAutoTriggered(true);
       }
     }
-  }, [initialData, hasAutoTriggered, form, primaryClientTypes, coreCompanyValues, currentSoftwareTools, socialPages]);
+  }, [initialData, form, primaryClientTypes, coreCompanyValues, currentSoftwareTools, socialPages, hasAutoTriggered]);
 
   // Removed polling - data now syncs via initialData prop from parent component
   // The parent component (SharedAnalysisWorkflow) handles refreshing data when analysis completes

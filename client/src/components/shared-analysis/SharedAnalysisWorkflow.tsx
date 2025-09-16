@@ -93,6 +93,78 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData]);
 
+  // Scoped refetching for Step 2 when waiting for AI-extracted data
+  useEffect(() => {
+    if (
+      workflowState?.currentStep === 2 && 
+      isInitialized && 
+      meetingId
+    ) {
+      // Check if Step 2 arrays are empty
+      const hasEmptyArrays = 
+        (!currentStepData?.primaryClientTypes || currentStepData.primaryClientTypes.length === 0) ||
+        (!currentStepData?.coreCompanyValues || currentStepData.coreCompanyValues.length === 0) ||
+        (!currentStepData?.currentSoftwareTools || currentStepData.currentSoftwareTools.length === 0);
+
+      if (hasEmptyArrays) {
+        console.log('[Workflow] Starting Step 2 data polling - arrays are empty');
+        
+        // Set up polling interval
+        let pollCount = 0;
+        const maxPolls = 20; // Max 60 seconds (20 * 3s)
+        
+        const pollInterval = setInterval(async () => {
+          pollCount++;
+          
+          try {
+            // Invalidate cache and fetch fresh data
+            const cacheKey = `step-${shareToken}-2`;
+            invalidateKey(cacheKey);
+            
+            const freshData = await getStepData(2);
+            console.log('[Workflow] Step 2 poll result:', {
+              pollCount,
+              hasClientTypes: freshData?.primaryClientTypes?.length > 0,
+              hasValues: freshData?.coreCompanyValues?.length > 0,
+              hasTools: freshData?.currentSoftwareTools?.length > 0
+            });
+            
+            if (freshData) {
+              // Update cache and current data
+              setCachedData(cacheKey, freshData, 120000);
+              setCurrentStepData(freshData);
+              
+              // Check if arrays are now populated
+              const arraysNowPopulated = 
+                (freshData.primaryClientTypes && freshData.primaryClientTypes.length > 0) ||
+                (freshData.coreCompanyValues && freshData.coreCompanyValues.length > 0) ||
+                (freshData.currentSoftwareTools && freshData.currentSoftwareTools.length > 0);
+              
+              if (arraysNowPopulated) {
+                console.log('[Workflow] Step 2 data populated! Stopping polling');
+                clearInterval(pollInterval);
+              }
+            }
+          } catch (error) {
+            console.error('[Workflow] Step 2 poll error:', error);
+          }
+          
+          // Stop polling after max attempts
+          if (pollCount >= maxPolls) {
+            console.log('[Workflow] Step 2 polling timeout reached');
+            clearInterval(pollInterval);
+          }
+        }, 3000); // Poll every 3 seconds
+        
+        // Clean up on unmount or step change
+        return () => {
+          console.log('[Workflow] Cleaning up Step 2 polling');
+          clearInterval(pollInterval);
+        };
+      }
+    }
+  }, [workflowState?.currentStep, isInitialized, meetingId, currentStepData, shareToken, invalidateKey, getStepData, setCachedData]);
+
   // Refresh step data when analysis completes to ensure UI shows latest data
   useEffect(() => {
     const refreshStepData = async (stepNumber: number) => {

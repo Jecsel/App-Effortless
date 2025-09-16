@@ -79,7 +79,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     staleTime: 30000, // Cache for 30 seconds for better performance
     gcTime: 300000, // Keep in cache for 5 minutes
     retry: 3,
-    refetchOnWindowFocus: false, // Prevent unnecessary refetches on window focus
+    refetchOnWindowFocus: true, // Enable refetch when window regains focus
   });
 
   // Transition to step
