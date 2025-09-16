@@ -144,26 +144,45 @@ export class BusinessFieldsAnalysisService {
           temperature: 0.2,
           messages: [{
             role: 'user',
-            content: `Let's figure out what this business is all about from their conversation:
+            content: `Let's analyze this business conversation and extract key information about their business:
 
 TRANSCRIPT:
 ${transcriptText}
 
-I need you to pull out these details (just leave blank if you can't find them):
+Extract the following business details from the conversation. Return JSON with these fields (use null for missing info):
+
 {
-  "industryType": "What kind of business is this? Be specific - like 'Plumbing Services' or 'Marketing Agency'",
-  "businessDescription": "What do they actually do? Keep it short - 2-3 sentences tops",
-  "businessRunningLength": "How long have they been at this? Like '5 years' or 'Started in 2019'",
+  "industryType": "Specific industry like 'Electrical Services', 'Plumbing Services', 'Marketing Agency', etc",
+  "businessDescription": "What the business actually does - 2-3 sentences max",
+  "businessRunningLength": "How long in business - like '5 years' or 'Since 2019'",
+  "primaryClientTypes": ["array of who they work with - like 'residential homeowners', 'commercial properties', 'government', 'small businesses', etc"],
+  "coreCompanyValues": ["array of values they mention - like 'quality work', 'customer service', 'reliability', 'honesty', etc"],
+  "currentSoftwareTools": ["array of any tools/software they mention using - like 'QuickBooks', 'Xero', 'ServiceTitan', 'Slack', etc"],
   "confidence": 0.8
 }
 
-Look for when they actually say things like:
-- "been in business for X years"
-- "started the company in"
-- "we've been doing this for"
-- "X years of experience"
+Look specifically for:
 
-Don't guess - only go high confidence (over 0.7) if they actually said it.`
+CLIENT TYPES (primaryClientTypes):
+- "residential", "commercial", "government", "councils"
+- "homeowners", "businesses", "contractors" 
+- "pre-quote work", "quoted jobs"
+- Any discussion about who they serve or work with
+- Client percentages or breakdowns mentioned
+
+VALUES (coreCompanyValues):
+- What they emphasize as important
+- Quality standards they mention
+- Service philosophies
+- Things they're proud of
+
+SOFTWARE/TOOLS (currentSoftwareTools):
+- Any software names mentioned
+- Tools they use for business
+- Systems they have in place
+- Apps or platforms discussed
+
+Set confidence 0.7+ only if you found clear mentions. Extract actual phrases from the transcript, don't make assumptions.`
           }]
         })
       });
@@ -175,8 +194,8 @@ Don't guess - only go high confidence (over 0.7) if they actually said it.`
       const data = await response.json();
       const content = data.content[0]?.text || '';
       
-      // Extract JSON from response
-      const jsonMatch = content.match(/\{[^}]*\}/);
+      // Extract JSON from response - handle larger JSON objects
+      const jsonMatch = content.match(/\{[\s\S]*?\n\}/);
       if (!jsonMatch) {
         return null;
       }
