@@ -158,16 +158,50 @@ export function StepBusinessCore({
   const form = useForm<BusinessCore>({
     resolver: zodResolver(businessCoreSchema),
     defaultValues: {
-      website: '',
-      socialPages: [],
-      industryType: [],
-      businessDescription: '',
-      primaryClientTypes: [],
-      coreCompanyValues: [],
-      businessRunningLength: '',
-      currentSoftwareTools: [],
+      website: initialData?.website || '',
+      socialPages: initialData?.socialPages || [],
+      industryType: initialData?.industryType || [],
+      businessDescription: initialData?.businessDescription || '',
+      primaryClientTypes: initialData?.primaryClientTypes || [],
+      coreCompanyValues: initialData?.coreCompanyValues || [],
+      businessRunningLength: initialData?.businessRunningLength || '',
+      currentSoftwareTools: initialData?.currentSoftwareTools || [],
     },
   });
+  
+  // Log initial mount
+  useEffect(() => {
+    console.log('🌐 [StepBusinessCore] Component mounted with:', {
+      initialData,
+      shareToken,
+      meetingId
+    });
+  }, []);
+  
+  // Update state when initialData changes
+  useEffect(() => {
+    if (initialData) {
+      console.log('🔄 [StepBusinessCore] Updating from changed initialData:', initialData);
+      
+      // Update state variables if they have values in initialData
+      if (initialData.primaryClientTypes && initialData.primaryClientTypes.length > 0) {
+        setPrimaryClientTypes(initialData.primaryClientTypes);
+        form.setValue('primaryClientTypes', initialData.primaryClientTypes);
+      }
+      if (initialData.coreCompanyValues && initialData.coreCompanyValues.length > 0) {
+        setCoreCompanyValues(initialData.coreCompanyValues);
+        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
+      }
+      if (initialData.currentSoftwareTools && initialData.currentSoftwareTools.length > 0) {
+        setCurrentSoftwareTools(initialData.currentSoftwareTools);
+        form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
+      }
+      if (initialData.socialPages && initialData.socialPages.length > 0) {
+        setSocialPages(initialData.socialPages);
+        form.setValue('socialPages', initialData.socialPages);
+      }
+    }
+  }, [initialData, form]);
 
   // Fetch step data and metadata on mount and after AI analysis completes
   useEffect(() => {
@@ -185,6 +219,7 @@ export function StepBusinessCore({
         });
         
         log.debug('Step 2 data response received', response);
+        console.log('🔍 [StepBusinessCore] Full step data response:', response);
         
         // Store AI analysis metadata for tooltip display
         if (response.metadata) {
@@ -298,22 +333,32 @@ export function StepBusinessCore({
             log.debug('Set businessRunningLength from step data', { businessRunningLength: stepData.businessRunningLength });
           }
           
-          // Set array fields
-          if (stepData.socialPages) {
+          // Set array fields - ensure both state and form are updated
+          if (stepData.socialPages && Array.isArray(stepData.socialPages)) {
             setSocialPages(stepData.socialPages);
-            log.debug('Set socialPages from step data', { socialPages: stepData.socialPages });
+            form.setValue('socialPages', stepData.socialPages, { shouldValidate: true, shouldDirty: false });
+            log.info('Set socialPages from step data', { socialPages: stepData.socialPages });
           }
-          if (stepData.primaryClientTypes) {
-            setPrimaryClientTypes(stepData.primaryClientTypes);
-            form.setValue('primaryClientTypes', stepData.primaryClientTypes);
+          if (stepData.primaryClientTypes && Array.isArray(stepData.primaryClientTypes)) {
+            const clientTypes = stepData.primaryClientTypes;
+            setPrimaryClientTypes(clientTypes);
+            form.setValue('primaryClientTypes', clientTypes, { shouldValidate: true, shouldDirty: false });
+            console.log('✅ [StepBusinessCore] Set primaryClientTypes:', clientTypes);
+            log.info('Set primaryClientTypes from step data', { primaryClientTypes: clientTypes });
           }
-          if (stepData.coreCompanyValues) {
-            setCoreCompanyValues(stepData.coreCompanyValues);
-            form.setValue('coreCompanyValues', stepData.coreCompanyValues);
+          if (stepData.coreCompanyValues && Array.isArray(stepData.coreCompanyValues)) {
+            const values = stepData.coreCompanyValues;
+            setCoreCompanyValues(values);
+            form.setValue('coreCompanyValues', values, { shouldValidate: true, shouldDirty: false });
+            console.log('✅ [StepBusinessCore] Set coreCompanyValues:', values);
+            log.info('Set coreCompanyValues from step data', { coreCompanyValues: values });
           }
-          if (stepData.currentSoftwareTools) {
-            setCurrentSoftwareTools(stepData.currentSoftwareTools);
-            form.setValue('currentSoftwareTools', stepData.currentSoftwareTools);
+          if (stepData.currentSoftwareTools && Array.isArray(stepData.currentSoftwareTools)) {
+            const tools = stepData.currentSoftwareTools;
+            setCurrentSoftwareTools(tools);
+            form.setValue('currentSoftwareTools', tools, { shouldValidate: true, shouldDirty: false });
+            console.log('✅ [StepBusinessCore] Set currentSoftwareTools:', tools);
+            log.info('Set currentSoftwareTools from step data', { currentSoftwareTools: tools });
           }
         }
         
@@ -337,7 +382,7 @@ export function StepBusinessCore({
     };
 
     fetchStepData();
-  }, [shareToken, form, meetingId, contactData]);
+  }, [shareToken, form, meetingId, contactData, queryClient]);
   
   // Re-fetch step data after AI analysis completes
   useEffect(() => {
