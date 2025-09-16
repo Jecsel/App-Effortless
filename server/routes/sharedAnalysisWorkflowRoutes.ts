@@ -1627,6 +1627,26 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     let stepData: any = {};
     let enhancedMetadata: any = {};
 
+    // Safe array coercion function to handle Drizzle's auto-parsed JSON columns
+    const safeArrayCoercion = (value: any): any[] | null => {
+      // If already an array, return as-is (Drizzle already parsed it)
+      if (Array.isArray(value)) {
+        return value;
+      }
+      // If it's a string that looks like JSON array, parse it
+      if (typeof value === 'string' && value.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed : null;
+        } catch (e) {
+          SharedAnalysisLogger.warn('Failed to parse array field', { value, error: e });
+          return null;
+        }
+      }
+      // Otherwise, return null for consistency
+      return null;
+    };
+
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
       // Check if we need to fetch GHL contact data
@@ -1951,32 +1971,32 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     } else if (step === 2) {
       stepData = {
         website: data.website,
-        socialPages: data.socialPages,
+        socialPages: safeArrayCoercion(data.socialPages) || [],
         industryType: data.industryType,
         businessDescription: data.businessDescription,
-        primaryClientTypes: data.primaryClientTypes,
-        coreCompanyValues: data.coreCompanyValues,
+        primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
+        coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
         businessRunningLength: data.businessRunningLength,
-        currentSoftwareTools: data.currentSoftwareTools,
+        currentSoftwareTools: safeArrayCoercion(data.currentSoftwareTools) || [],
       };
     } else if (step === 3) {
       stepData = {
-        currentChallenges: data.currentChallenges || [],
+        currentChallenges: safeArrayCoercion(data.currentChallenges) || [],
         busyImpact: data.busyImpactData,
         timeAllocation: data.timeAllocationData,
         teamStructure: data.teamStructureData,
         goals12Months: data.goals12Months,
-        removedChallenges: data.removedChallenges || [], // Include removed challenges
+        removedChallenges: safeArrayCoercion(data.removedChallenges) || [],
       };
     } else if (step === 4) {
       // Return the coreObjectives as-is to preserve approval status structure
       stepData = {
-        coreObjectives: data.coreObjectives || [],
-        keyTasks: data.keyTasks || [],
+        coreObjectives: safeArrayCoercion(data.coreObjectives) || [],
+        keyTasks: safeArrayCoercion(data.keyTasks) || [],
       };
     } else if (step === 5) {
       stepData = {
-        keyTasks: data.keyTasks,
+        keyTasks: safeArrayCoercion(data.keyTasks) || [],
         talentWorkHours: data.talentWorkHours,
         talentWorkTimezone: data.talentWorkTimezone,
       };
@@ -1998,30 +2018,30 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         // Step 2 data
         businessCore: {
           website: data.website,
-          socialPages: data.socialPages,
+          socialPages: safeArrayCoercion(data.socialPages) || [],
           industryType: data.industryType,
           businessDescription: data.businessDescription,
-          primaryClientTypes: data.primaryClientTypes,
-          coreCompanyValues: data.coreCompanyValues,
+          primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
+          coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
           businessRunningLength: data.businessRunningLength,
-          currentSoftwareTools: data.currentSoftwareTools,
+          currentSoftwareTools: safeArrayCoercion(data.currentSoftwareTools) || [],
         },
         // Step 3 data
         operationalInsights: {
-          currentChallenges: data.currentChallenges || [],
+          currentChallenges: safeArrayCoercion(data.currentChallenges) || [],
           busyImpact: data.busyImpactData,
           timeAllocation: data.timeAllocationData,
           teamStructure: data.teamStructureData,
           goals12Months: data.goals12Months,
-          removedChallenges: data.removedChallenges || [],
+          removedChallenges: safeArrayCoercion(data.removedChallenges) || [],
         },
         // Step 4 data
         roleObjectives: {
-          coreObjectives: data.coreObjectives,
+          coreObjectives: safeArrayCoercion(data.coreObjectives) || [],
         },
         // Step 5 data
         keyTasks: {
-          keyTasks: data.keyTasks,
+          keyTasks: safeArrayCoercion(data.keyTasks) || [],
           talentWorkHours: data.talentWorkHours,
           talentWorkTimezone: data.talentWorkTimezone,
         }
