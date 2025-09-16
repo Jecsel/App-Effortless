@@ -938,22 +938,102 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
           // Update both the actual data fields AND aiConfidenceScores in database
           const stepData = analysisResult.data as any;
+          
+          // Log what we're about to save for debugging
+          SharedAnalysisLogger.info('Step 2 AI extraction results before saving', { 
+            token,
+            primaryClientTypes: stepData.primaryClientTypes,
+            coreCompanyValues: stepData.coreCompanyValues,
+            currentSoftwareTools: stepData.currentSoftwareTools,
+            hasWebsite: !!stepData.website,
+            hasIndustry: !!stepData.industryType
+          });
+          
+          // Only save fields with actual meaningful data to avoid overwriting existing data
+          const updateData: any = {
+            // Always update metadata
+            aiConfidenceScores: updatedAiScores,
+            lastModifiedAt: new Date()
+          };
+          
+          // Only update string fields that have actual content
+          if (typeof stepData.website === 'string' && stepData.website.trim().length > 0) {
+            updateData.website = stepData.website;
+          } else if (stepData.website !== undefined && stepData.website !== null) {
+            SharedAnalysisLogger.info('Skipping website update due to empty or invalid value', { 
+              token, 
+              value: stepData.website 
+            });
+          }
+          
+          // Only update arrays that have actual items
+          if (Array.isArray(stepData.socialPages) && stepData.socialPages.length > 0) {
+            updateData.socialPages = stepData.socialPages;
+          } else if (stepData.socialPages !== undefined && stepData.socialPages !== null) {
+            SharedAnalysisLogger.info('Skipping socialPages update due to empty array', { 
+              token, 
+              length: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not an array' 
+            });
+          }
+          
+          if (typeof stepData.industryType === 'string' && stepData.industryType.trim().length > 0) {
+            updateData.industryType = stepData.industryType;
+          } else if (stepData.industryType !== undefined && stepData.industryType !== null) {
+            SharedAnalysisLogger.info('Skipping industryType update due to empty or invalid value', { 
+              token, 
+              value: stepData.industryType 
+            });
+          }
+          
+          if (typeof stepData.businessDescription === 'string' && stepData.businessDescription.trim().length > 0) {
+            updateData.businessDescription = stepData.businessDescription;
+          } else if (stepData.businessDescription !== undefined && stepData.businessDescription !== null) {
+            SharedAnalysisLogger.info('Skipping businessDescription update due to empty or invalid value', { 
+              token, 
+              value: stepData.businessDescription 
+            });
+          }
+          
+          // Critical array fields - only update if they have actual data
+          if (Array.isArray(stepData.primaryClientTypes) && stepData.primaryClientTypes.length > 0) {
+            updateData.primaryClientTypes = stepData.primaryClientTypes;
+          } else if (stepData.primaryClientTypes !== undefined && stepData.primaryClientTypes !== null) {
+            SharedAnalysisLogger.info('Skipping primaryClientTypes update due to empty array', { 
+              token, 
+              length: Array.isArray(stepData.primaryClientTypes) ? stepData.primaryClientTypes.length : 'not an array' 
+            });
+          }
+          
+          if (Array.isArray(stepData.coreCompanyValues) && stepData.coreCompanyValues.length > 0) {
+            updateData.coreCompanyValues = stepData.coreCompanyValues;
+          } else if (stepData.coreCompanyValues !== undefined && stepData.coreCompanyValues !== null) {
+            SharedAnalysisLogger.info('Skipping coreCompanyValues update due to empty array', { 
+              token, 
+              length: Array.isArray(stepData.coreCompanyValues) ? stepData.coreCompanyValues.length : 'not an array' 
+            });
+          }
+          
+          if (typeof stepData.businessRunningLength === 'string' && stepData.businessRunningLength.trim().length > 0) {
+            updateData.businessRunningLength = stepData.businessRunningLength;
+          } else if (stepData.businessRunningLength !== undefined && stepData.businessRunningLength !== null) {
+            SharedAnalysisLogger.info('Skipping businessRunningLength update due to empty or invalid value', { 
+              token, 
+              value: stepData.businessRunningLength 
+            });
+          }
+          
+          if (Array.isArray(stepData.currentSoftwareTools) && stepData.currentSoftwareTools.length > 0) {
+            updateData.currentSoftwareTools = stepData.currentSoftwareTools;
+          } else if (stepData.currentSoftwareTools !== undefined && stepData.currentSoftwareTools !== null) {
+            SharedAnalysisLogger.info('Skipping currentSoftwareTools update due to empty array', { 
+              token, 
+              length: Array.isArray(stepData.currentSoftwareTools) ? stepData.currentSoftwareTools.length : 'not an array' 
+            });
+          }
+          
           await db
             .update(sharedAnalysisWorkflowSubmissions)
-            .set({
-              // Save the actual extracted data from Step 2
-              website: stepData.website || currentSubmission[0].website,
-              socialPages: stepData.socialPages || currentSubmission[0].socialPages,
-              industryType: stepData.industryType || currentSubmission[0].industryType,
-              businessDescription: stepData.businessDescription || currentSubmission[0].businessDescription,
-              primaryClientTypes: stepData.primaryClientTypes || [],
-              coreCompanyValues: stepData.coreCompanyValues || [],
-              businessRunningLength: stepData.businessRunningLength || currentSubmission[0].businessRunningLength,
-              currentSoftwareTools: stepData.currentSoftwareTools || [],
-              // Also save the metadata/confidence scores
-              aiConfidenceScores: updatedAiScores,
-              lastModifiedAt: new Date()
-            })
+            .set(updateData)
             .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
           SharedAnalysisLogger.info('Step 2 AI analysis data and metadata saved', { 
@@ -962,7 +1042,8 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             fieldsAnalyzed: Object.keys(analysisResult.metadata || {}).length,
             primaryClientTypes: stepData.primaryClientTypes?.length || 0,
             coreCompanyValues: stepData.coreCompanyValues?.length || 0,
-            currentSoftwareTools: stepData.currentSoftwareTools?.length || 0
+            currentSoftwareTools: stepData.currentSoftwareTools?.length || 0,
+            savedFields: Object.keys(updateData)
           });
         }
 
