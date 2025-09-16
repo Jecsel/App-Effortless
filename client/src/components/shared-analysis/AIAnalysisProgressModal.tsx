@@ -198,12 +198,14 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
               We're doing some awesome analysis to make sure we get the best talent for you
             </span>
           </DialogTitle>
-          <DialogDescription className="text-base mt-2">
-            {error ? (
-              <span className="text-red-600">An error occurred. Please try again.</span>
-            ) : (
-              STAGE_MESSAGES[analysisStage]
-            )}
+          <DialogDescription asChild>
+            <div className="text-base mt-2 text-sm text-muted-foreground">
+              {error ? (
+                <span className="text-red-600">An error occurred. Please try again.</span>
+              ) : (
+                STAGE_MESSAGES[analysisStage]
+              )}
+            </div>
           </DialogDescription>
         </DialogHeader>
 
