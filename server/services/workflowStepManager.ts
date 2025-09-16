@@ -98,6 +98,26 @@ export class WorkflowStepManager {
           }
         }
         
+        // Check if array fields need to be populated
+        const needsArrayExtraction = 
+          (!submission.primaryClientTypes || submission.primaryClientTypes.length === 0) ||
+          (!submission.coreCompanyValues || submission.coreCompanyValues.length === 0) ||
+          (!submission.currentSoftwareTools || submission.currentSoftwareTools.length === 0);
+        
+        if (needsArrayExtraction) {
+          SharedAnalysisLogger.info('Existing workflow has empty array fields - triggering background analysis', {
+            token: shareToken,
+            hasClientTypes: submission.primaryClientTypes?.length || 0,
+            hasValues: submission.coreCompanyValues?.length || 0,
+            hasTools: submission.currentSoftwareTools?.length || 0
+          });
+          
+          // Trigger background analysis to extract array fields
+          // We need GHL contact data for the background analysis
+          const contactDataForAnalysis = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+          this.triggerBackgroundBusinessAnalysis(shareToken, meetingId, contactDataForAnalysis);
+        }
+        
         return this.buildWorkflowState(submission);
       }
 
