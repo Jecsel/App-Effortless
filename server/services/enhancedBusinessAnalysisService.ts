@@ -76,17 +76,56 @@ export class EnhancedBusinessAnalysisService {
       
       const clientTypesAnalysis = await this.analyzeClientTypes(transcriptText, industryTemplate);
       
+      // Ensure we always have client types - use industry defaults if extraction failed
+      if (!clientTypesAnalysis.extractedTypes || clientTypesAnalysis.extractedTypes.length === 0) {
+        console.log('[EnhancedBusinessAnalysisService] No client types extracted, using industry defaults');
+        clientTypesAnalysis.extractedTypes = industryTemplate.suggestedClientTypes.slice(0, 2);
+        clientTypesAnalysis.confidence = 0.5;
+        clientTypesAnalysis.evidenceQuotes = [{
+          quote: 'No specific client types mentioned in transcript',
+          speaker: 'System',
+          reason: 'Using industry-standard client types based on business type',
+          confidence: 0.5
+        }];
+      }
+      
       // Minimal delay between analyses with increased rate limits
       await new Promise(resolve => setTimeout(resolve, 800));
       
       
       const companyValuesAnalysis = await this.analyzeCompanyValues(transcriptText, industryTemplate);
       
+      // Ensure we always have company values - use industry defaults if extraction failed
+      if (!companyValuesAnalysis.extractedValues || companyValuesAnalysis.extractedValues.length === 0) {
+        console.log('[EnhancedBusinessAnalysisService] No company values extracted, using industry defaults');
+        companyValuesAnalysis.extractedValues = industryTemplate.suggestedValues.slice(0, 2);
+        companyValuesAnalysis.confidence = 0.5;
+        companyValuesAnalysis.evidenceQuotes = [{
+          quote: 'No specific company values mentioned in transcript',
+          speaker: 'System',
+          reason: 'Using industry-standard values based on business type',
+          confidence: 0.5
+        }];
+      }
+      
       // Minimal delay between analyses with increased rate limits
       await new Promise(resolve => setTimeout(resolve, 800));
       
       
       const softwareToolsAnalysis = await this.analyzeSoftwareTools(transcriptText, industryTemplate);
+
+      // Ensure we always have software tools - use industry defaults if extraction failed
+      if (!softwareToolsAnalysis.extractedTools || softwareToolsAnalysis.extractedTools.length === 0) {
+        console.log('[EnhancedBusinessAnalysisService] No software tools extracted, using industry defaults');
+        softwareToolsAnalysis.extractedTools = industryTemplate.suggestedTools.slice(0, 2);
+        softwareToolsAnalysis.confidence = 0.5;
+        softwareToolsAnalysis.evidenceQuotes = [{
+          quote: 'No specific software tools mentioned in transcript',
+          speaker: 'System',
+          reason: 'Using industry-standard tools based on business type',
+          confidence: 0.5
+        }];
+      }
 
       // Minimal delay for business running length analysis
       await new Promise(resolve => setTimeout(resolve, 800));
