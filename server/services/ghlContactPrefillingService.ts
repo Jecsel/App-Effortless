@@ -169,48 +169,98 @@ export class GHLContactPrefillingService {
     
     // Common patterns in meeting titles:
     // "TradieVA Strategy Session - CL Charlotte Liaris"
+    // "Strategy Session with Dion"
     // "Meeting with John Smith"
     // "Call - Sarah Johnson"
     
-    // Remove common meeting prefixes and suffixes
-    let cleanTitle = title
-      .replace(/^(TradieVA|Meeting|Call|Session|Strategy|Interview|Discussion)\s*(with|-)?\s*/i, '')
-      .replace(/\s*-\s*(Meeting|Call|Session|Strategy|Interview|Discussion).*$/i, '')
-      .replace(/\s*\(.*\)$/g, '') // Remove parentheses content
-      .trim();
-
-    // Split by common separators and extract potential names
-    const segments = cleanTitle.split(/[-–|,;&]/);
+    // First, try to extract names using specific patterns
     
-    for (const segment of segments) {
-      let trimmed = segment.trim();
-      
-      // Handle initials format like "CL Charlotte Liaris"
-      const initialsMatch = trimmed.match(/^[A-Z]{1,3}\s+(.+)$/);
-      if (initialsMatch) {
-        trimmed = initialsMatch[1]; // Use the part after initials
+    // Pattern 1: "... with [Name]" - Works for "Strategy Session with Dion", "Meeting with John", etc.
+    const withPattern = /\bwith\s+([A-Z][a-zA-Z]*(?:\s+[A-Z][a-zA-Z]*)*)/i;
+    const withMatch = title.match(withPattern);
+    if (withMatch && withMatch[1]) {
+      const extractedName = withMatch[1].trim();
+      // Handle initials before the name (e.g., "with CL Charlotte")
+      const nameWithoutInitials = extractedName.replace(/^[A-Z]{1,3}\s+/, '');
+      if (nameWithoutInitials) {
+        names.push(nameWithoutInitials);
       }
+    }
+    
+    // Pattern 2: "... - [Name]" - Works for "TradieVA Strategy Session - Charlotte", "Call - Sarah"
+    const dashPattern = /[-–]\s*([A-Z]{1,3}\s+)?([A-Z][a-zA-Z]*(?:\s+[A-Z][a-zA-Z]*)*)/;
+    const dashMatch = title.match(dashPattern);
+    if (dashMatch && dashMatch[2]) {
+      const extractedName = dashMatch[2].trim();
+      if (!names.includes(extractedName)) {
+        names.push(extractedName);
+      }
+    }
+    
+    // If no names found with specific patterns, try the general approach
+    if (names.length === 0) {
+      // Remove common meeting prefixes but preserve the structure for further analysis
+      let cleanTitle = title
+        .replace(/^(TradieVA|TradeVA)\s+/i, '') // Remove TradieVA prefix
+        .replace(/\s*\(.*\)$/g, '') // Remove parentheses content
+        .trim();
       
-      // Look for name patterns (1-3 words that could be names)
-      // More flexible pattern to catch various name formats
-      const words = trimmed.split(/\s+/);
+      // Skip common meeting-only terms that don't contain names
+      const meetingOnlyTerms = [
+        'Strategy Session', 'Strategy Meeting', 'Team Meeting', 
+        'Staff Meeting', 'Board Meeting', 'Planning Session'
+      ];
       
-      // Check if this could be a person's name (1-3 words, starts with capital)
-      if (words.length >= 1 && words.length <= 3) {
-        const isLikelyName = words.every(word => 
-          /^[A-Z][a-z]*$/.test(word) || // Capitalized word
-          /^[A-Z]{2,}$/.test(word) // All caps (like surnames sometimes)
-        );
+      const isMeetingOnlyTerm = meetingOnlyTerms.some(term => 
+        cleanTitle.toLowerCase() === term.toLowerCase()
+      );
+      
+      if (!isMeetingOnlyTerm) {
+        // Remove meeting-related prefixes only if they're not followed by "with"
+        cleanTitle = cleanTitle
+          .replace(/^(Meeting|Call|Session|Interview|Discussion)\s+(?!with)/i, '')
+          .replace(/^Strategy\s+Session\s+(?!with)/i, '') // Handle "Strategy Session" specifically
+          .trim();
         
-        if (isLikelyName) {
-          const possibleName = words.join(' ');
+        // Split by separators and extract potential names
+        const segments = cleanTitle.split(/[|,;&]/);
+        
+        for (const segment of segments) {
+          let trimmed = segment.trim();
           
-          // Exclude common meeting terms
-          const excludeTerms = ['Strategy Session', 'Meeting Call', 'Discussion Session', 'Interview Call', 'Training Session'];
-          const isExcluded = excludeTerms.some(term => possibleName.toLowerCase().includes(term.toLowerCase()));
+          // Skip if this segment is just meeting terminology
+          if (/^(Strategy|Session|Meeting|Call|Discussion|Interview)$/i.test(trimmed)) {
+            continue;
+          }
           
-          if (!isExcluded) {
-            names.push(possibleName);
+          // Handle initials format like "CL Charlotte Liaris"
+          const initialsMatch = trimmed.match(/^[A-Z]{1,3}\s+(.+)$/);
+          if (initialsMatch) {
+            trimmed = initialsMatch[1];
+          }
+          
+          // Look for name patterns (1-3 words that could be names)
+          const words = trimmed.split(/\s+/);
+          
+          if (words.length >= 1 && words.length <= 3) {
+            const isLikelyName = words.every(word => 
+              /^[A-Z][a-z]*$/.test(word) || // Capitalized word
+              /^[A-Z]{2,}$/.test(word) // All caps
+            );
+            
+            if (isLikelyName) {
+              const possibleName = words.join(' ');
+              
+              // Exclude common meeting terms
+              const excludeTerms = ['Strategy Session', 'Meeting Call', 'Discussion Session'];
+              const isExcluded = excludeTerms.some(term => 
+                possibleName.toLowerCase() === term.toLowerCase()
+              );
+              
+              if (!isExcluded && !names.includes(possibleName)) {
+                names.push(possibleName);
+              }
+            }
           }
         }
       }
