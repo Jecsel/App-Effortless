@@ -686,8 +686,79 @@ export class WorkflowStepManager {
           }
         }
         
-        // 4. Update submission with pre-analyzed data if we found anything
-        if (industryType || businessDescription) {
+        // 4. Extract array fields (primaryClientTypes, coreCompanyValues, currentSoftwareTools)
+        let primaryClientTypes: string[] = [];
+        let coreCompanyValues: string[] = [];
+        let currentSoftwareTools: string[] = [];
+        
+        if (transcript[0]) {
+          try {
+            SharedAnalysisLogger.info('Starting enhanced business array fields analysis', { shareToken, meetingId });
+            
+            // Use BusinessOverviewOrchestrator for comprehensive analysis including array fields
+            const { BusinessOverviewOrchestrator } = await import('./businessOverviewOrchestrator');
+            const overviewAnalysis = await BusinessOverviewOrchestrator.analyzeBusinessOverview(meetingId);
+            
+            // Extract the array fields from the analysis
+            if (overviewAnalysis) {
+              primaryClientTypes = overviewAnalysis.primaryClientTypes || [];
+              coreCompanyValues = overviewAnalysis.coreCompanyValues || [];
+              currentSoftwareTools = overviewAnalysis.currentSoftwareTools || [];
+              
+              // Update industry type and business description if better data is found
+              if (overviewAnalysis.industryType && !industryType) {
+                industryType = overviewAnalysis.industryType;
+              }
+              if (overviewAnalysis.businessDescription && !businessDescription) {
+                businessDescription = overviewAnalysis.businessDescription;
+              }
+              
+              analysisMetadata.enhancedAnalysis = {
+                primaryClientTypes: primaryClientTypes.length,
+                coreCompanyValues: coreCompanyValues.length,
+                currentSoftwareTools: currentSoftwareTools.length,
+                confidence: overviewAnalysis.analysisMetadata?.combinedConfidence || 0.75
+              };
+              
+              SharedAnalysisLogger.info('Enhanced array fields extracted successfully', {
+                shareToken,
+                primaryClientTypes: primaryClientTypes.length,
+                coreCompanyValues: coreCompanyValues.length,
+                currentSoftwareTools: currentSoftwareTools.length
+              });
+            }
+          } catch (error) {
+            SharedAnalysisLogger.warn('Enhanced business array fields analysis failed', { error, shareToken });
+            
+            // Try fallback to just enhanced array analysis if full orchestrator fails
+            try {
+              const { EnhancedBusinessAnalysisService } = await import('./enhancedBusinessAnalysisService');
+              const enhancedAnalysis = await EnhancedBusinessAnalysisService.analyzeBusinessArrayFields(
+                meetingId,
+                industryType || 'Professional Services'
+              );
+              
+              if (enhancedAnalysis) {
+                primaryClientTypes = enhancedAnalysis.primaryClientTypes || [];
+                coreCompanyValues = enhancedAnalysis.coreCompanyValues || [];
+                currentSoftwareTools = enhancedAnalysis.currentSoftwareTools || [];
+                
+                SharedAnalysisLogger.info('Fallback enhanced analysis completed', {
+                  shareToken,
+                  primaryClientTypes: primaryClientTypes.length,
+                  coreCompanyValues: coreCompanyValues.length,
+                  currentSoftwareTools: currentSoftwareTools.length
+                });
+              }
+            } catch (fallbackError) {
+              SharedAnalysisLogger.warn('Fallback enhanced analysis also failed', { error: fallbackError, shareToken });
+            }
+          }
+        }
+        
+        // 5. Update submission with pre-analyzed data if we found anything
+        if (industryType || businessDescription || primaryClientTypes.length > 0 || 
+            coreCompanyValues.length > 0 || currentSoftwareTools.length > 0) {
           // Get current submission to merge aiConfidenceScores
           const currentSubmission = await db
             .select()
@@ -708,6 +779,15 @@ export class WorkflowStepManager {
           if (businessDescription) {
             updates.businessDescription = businessDescription;
           }
+          if (primaryClientTypes.length > 0) {
+            updates.primaryClientTypes = primaryClientTypes;
+          }
+          if (coreCompanyValues.length > 0) {
+            updates.coreCompanyValues = coreCompanyValues;
+          }
+          if (currentSoftwareTools.length > 0) {
+            updates.currentSoftwareTools = currentSoftwareTools;
+          }
           
           await db
             .update(sharedAnalysisWorkflowSubmissions)
@@ -718,6 +798,9 @@ export class WorkflowStepManager {
             shareToken,
             industryType: !!industryType,
             businessDescription: !!businessDescription,
+            primaryClientTypes: primaryClientTypes.length,
+            coreCompanyValues: coreCompanyValues.length,
+            currentSoftwareTools: currentSoftwareTools.length,
             sources: analysisMetadata.sources
           });
         }
