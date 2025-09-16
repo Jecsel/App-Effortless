@@ -302,17 +302,38 @@ export default function MeetingDetailsTranscriptModal({
                       </div>
                     </div>
                     
-                    {/* Status Badge */}
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm font-medium">Status:</span>
-                      <Badge className={
-                        meeting.status === 'completed' ? 'bg-green-100 text-green-800' :
-                        meeting.status === 'analyzing' ? 'bg-yellow-100 text-yellow-800' :
-                        meeting.status === 'failed' ? 'bg-red-100 text-red-800' :
-                        'bg-gray-100 text-gray-600'
-                      }>
-                        {meeting.status || 'pending'}
-                      </Badge>
+                    {/* Status Badge and Zoom Link */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm font-medium">Status:</span>
+                        <Badge className={
+                          meeting.status === 'completed' ? 'bg-green-100 text-green-800' :
+                          meeting.status === 'analyzing' ? 'bg-yellow-100 text-yellow-800' :
+                          meeting.status === 'failed' ? 'bg-red-100 text-red-800' :
+                          'bg-gray-100 text-gray-600'
+                        }>
+                          {meeting.status || 'pending'}
+                        </Badge>
+                      </div>
+                      
+                      {/* View in Zoom Button */}
+                      {meeting.zoomMeetingId && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            // Remove any non-numeric characters from the meeting ID
+                            const cleanMeetingId = meeting.zoomMeetingId.replace(/\D/g, '');
+                            // Open Zoom web portal with the meeting ID
+                            window.open(`https://zoom.us/recording/management/detail?meeting_id=${cleanMeetingId}`, '_blank');
+                          }}
+                          className="flex items-center space-x-1"
+                        >
+                          <Video className="h-4 w-4" />
+                          <span>View in Zoom</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
