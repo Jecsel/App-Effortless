@@ -87,12 +87,20 @@ export class BusinessOverviewOrchestrator {
         await new Promise(resolve => setTimeout(resolve, 1000));
         const industryType = transcriptAnalysis?.industryType || ghlData.industryType || 'Professional Services';
         
+        console.log('[BusinessOverviewOrchestrator] Starting enhanced array analysis for industry:', industryType);
         enhancedArrayAnalysis = await EnhancedBusinessAnalysisService.analyzeBusinessArrayFields(meetingId, industryType);
+        console.log('[BusinessOverviewOrchestrator] Enhanced array analysis result:', {
+          primaryClientTypes: enhancedArrayAnalysis?.primaryClientTypes,
+          coreCompanyValues: enhancedArrayAnalysis?.coreCompanyValues?.length,
+          currentSoftwareTools: enhancedArrayAnalysis?.currentSoftwareTools?.length,
+          metadata: enhancedArrayAnalysis?.metadata
+        });
         if (enhancedArrayAnalysis) {
           sources.push('Enhanced Array Fields Analysis');
         }
       } catch (error: any) {
-        console.warn('Enhanced array analysis failed:', error.message);
+        console.error('[BusinessOverviewOrchestrator] Enhanced array analysis failed:', error.message);
+        console.error('[BusinessOverviewOrchestrator] Full error:', error);
         // Continue without enhanced analysis
       }
 

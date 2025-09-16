@@ -151,6 +151,9 @@ WHAT THEY ACTUALLY SAY:
 - Different customer groups they talk about
 - Types of projects that show who they work for
 - Where their clients are located or what industries
+- Mentions of "residential", "commercial", "government", "contractors", "homeowners"
+- Any percentages like "80% residential" or "mostly commercial"
+- Pre-quote work vs quoted jobs discussions
 
 FOR ${industryTemplate.industryType} BUSINESSES:
 - They might work with: ${industryTemplate.suggestedClientTypes.join(', ')}
@@ -162,26 +165,36 @@ ${transcriptText}
 
 Return ONLY valid JSON:
 {
-  "extractedTypes": ["Government Authorities", "Municipal Councils"],
+  "extractedTypes": ["Residential Homeowners", "Commercial Properties"],
   "confidence": 0.85,
   "evidenceQuotes": [
     {
-      "quote": "we primarily work with government water authorities",
-      "speaker": "Nathan",
-      "reason": "explicitly states primary client type",
+      "quote": "actual quote from the transcript about who they work with",
+      "speaker": "Speaker Name",
+      "reason": "why this shows their client type",
       "confidence": 0.95
     }
   ]
 }
 
-Keep it real:
-- Only 1-4 client types that they actually talk about
-- Don't guess - only include what you can back up with evidence
-- Use proper business terms
-- High confidence (0.7+) if they say it outright, medium (0.5+) if it's implied
-- If you can't find clear client types, just return empty`;
+Important: Look for ANY mention of client types including:
+- "residential" or "residential clients" = "Residential Homeowners"
+- "commercial" or "commercial side" = "Commercial Properties"  
+- "government" or "councils" = "Government Authorities"
+- Pre-quote work vs quoted jobs indicates different client segments
+- Client percentages or breakdowns
 
-    return await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
+Keep it real:
+- Extract 1-4 client types that they actually mention
+- Include what you find even if it's brief mentions
+- Use proper business terms from the industry template
+- High confidence (0.7+) if they say it directly
+- Medium confidence (0.5+) if it's implied or mentioned briefly`;
+
+    console.log('[EnhancedBusinessAnalysisService] Analyzing client types for industry:', industryTemplate.industryType);
+    const result = await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
+    console.log('[EnhancedBusinessAnalysisService] Client types analysis result:', JSON.stringify(result, null, 2));
+    return result;
   }
 
   /**
