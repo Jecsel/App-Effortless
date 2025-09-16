@@ -52,6 +52,7 @@ export function StepBusinessCore({
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
   const queryClient = useQueryClient();
+  const [isPollingForData, setIsPollingForData] = useState(false);
   
   // AI Analysis Progress Modal state
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
@@ -202,6 +203,86 @@ export function StepBusinessCore({
       }
     }
   }, [initialData, form]);
+
+  // Polling for background analysis completion
+  useEffect(() => {
+    // Check if we should start polling (arrays are empty)
+    const needsPolling = 
+      (!primaryClientTypes || primaryClientTypes.length === 0) ||
+      (!coreCompanyValues || coreCompanyValues.length === 0) ||
+      (!currentSoftwareTools || currentSoftwareTools.length === 0);
+    
+    if (!needsPolling || isPollingForData) {
+      return; // Don't poll if data is already loaded or already polling
+    }
+    
+    console.log('🔄 [StepBusinessCore] Starting polling for background analysis data');
+    setIsPollingForData(true);
+    
+    const pollInterval = setInterval(async () => {
+      try {
+        // Fetch fresh data
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data?t=${Date.now()}`, {
+          method: 'GET'
+        });
+        
+        if (response.stepData) {
+          const hasArrayData = 
+            (response.stepData.primaryClientTypes && response.stepData.primaryClientTypes.length > 0) ||
+            (response.stepData.coreCompanyValues && response.stepData.coreCompanyValues.length > 0) ||
+            (response.stepData.currentSoftwareTools && response.stepData.currentSoftwareTools.length > 0);
+          
+          if (hasArrayData) {
+            console.log('✅ [StepBusinessCore] Background analysis complete, updating data');
+            
+            // Update state with new data
+            if (response.stepData.primaryClientTypes?.length > 0) {
+              setPrimaryClientTypes(response.stepData.primaryClientTypes);
+              form.setValue('primaryClientTypes', response.stepData.primaryClientTypes);
+            }
+            if (response.stepData.coreCompanyValues?.length > 0) {
+              setCoreCompanyValues(response.stepData.coreCompanyValues);
+              form.setValue('coreCompanyValues', response.stepData.coreCompanyValues);
+            }
+            if (response.stepData.currentSoftwareTools?.length > 0) {
+              setCurrentSoftwareTools(response.stepData.currentSoftwareTools);
+              form.setValue('currentSoftwareTools', response.stepData.currentSoftwareTools);
+            }
+            
+            // Update other fields if present
+            if (response.stepData.industryType) {
+              form.setValue('industryType', Array.isArray(response.stepData.industryType) ? response.stepData.industryType : [response.stepData.industryType]);
+            }
+            if (response.stepData.businessDescription) {
+              form.setValue('businessDescription', response.stepData.businessDescription);
+            }
+            
+            // Update metadata
+            if (response.metadata) {
+              setAiAnalysisMetadata(response.metadata);
+            }
+            
+            // Stop polling
+            clearInterval(pollInterval);
+            setIsPollingForData(false);
+            
+            // Invalidate cache to ensure fresh data everywhere
+            queryClient.invalidateQueries({
+              queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`]
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Polling error:', error);
+      }
+    }, 3000); // Poll every 3 seconds
+    
+    // Cleanup on unmount or when data is loaded
+    return () => {
+      clearInterval(pollInterval);
+      setIsPollingForData(false);
+    };
+  }, [shareToken, primaryClientTypes, coreCompanyValues, currentSoftwareTools, isPollingForData, form, queryClient]);
 
   // Fetch step data and metadata on mount and after AI analysis completes
   useEffect(() => {
@@ -1304,6 +1385,12 @@ export function StepBusinessCore({
                 <h4 className="font-medium text-gray-900 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-blue-600" />
                   Business Details
+                  {isPollingForData && (
+                    <span className="text-sm font-normal text-blue-600 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Loading AI-extracted data...
+                    </span>
+                  )}
                 </h4>
 
                 {/* Primary Client Types */}

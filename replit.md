@@ -46,11 +46,12 @@ This AI-powered business intelligence platform enhances professional communicati
 ### System Design Choices
 - **Performance Optimization**: Comprehensive lazy loading, split Dashboard API with caching, and reduced bundle size.
 - **Scalability**: Designed for serverless deployment and efficient handling of large datasets.
-- **Real-time Updates**: WebSocket-based communication for AI analysis progress.
+- **Real-time Updates**: WebSocket-based communication for AI analysis progress. Automatic polling for background analysis completion in shared workflows.
 - **Security**: Production-grade session management, secure cookie handling, sensitive data redaction.
 - **Role-Based Access Control**: 'admin' and 'manager' roles with dynamic navigation and route protection.
 - **Production Error Handling**: Enhanced JavaScript error prevention, Zoom API rate limiting, robust error message handling.
 - **Enhanced Sentry.io Error Monitoring (APP.EVA)**: Advanced error tracking across frontend and backend with comprehensive tagging, severity-based logging, component-specific loggers, user feedback widget, PII data collection, console logging integration, session replay, breadcrumb tracking, and performance monitoring.
+- **Background Analysis**: Automatic extraction of business array fields (client types, company values, software tools) for shared workflows with empty data, ensuring real transcript data is always displayed.
 
 ## External Dependencies
 
