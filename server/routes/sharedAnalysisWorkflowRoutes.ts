@@ -936,19 +936,33 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             currentSoftwareToolsConfidence: analysisResult.metadata?.softwareToolsAnalysis?.confidence
           };
 
-          // Update aiConfidenceScores in database
+          // Update both the actual data fields AND aiConfidenceScores in database
+          const stepData = analysisResult.data as any;
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
+              // Save the actual extracted data from Step 2
+              website: stepData.website || currentSubmission[0].website,
+              socialPages: stepData.socialPages || currentSubmission[0].socialPages,
+              industryType: stepData.industryType || currentSubmission[0].industryType,
+              businessDescription: stepData.businessDescription || currentSubmission[0].businessDescription,
+              primaryClientTypes: stepData.primaryClientTypes || [],
+              coreCompanyValues: stepData.coreCompanyValues || [],
+              businessRunningLength: stepData.businessRunningLength || currentSubmission[0].businessRunningLength,
+              currentSoftwareTools: stepData.currentSoftwareTools || [],
+              // Also save the metadata/confidence scores
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date()
             })
             .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
 
-          SharedAnalysisLogger.info('Step 2 AI analysis metadata saved', { 
+          SharedAnalysisLogger.info('Step 2 AI analysis data and metadata saved', { 
             token, 
             confidence,
-            fieldsAnalyzed: Object.keys(analysisResult.metadata || {}).length 
+            fieldsAnalyzed: Object.keys(analysisResult.metadata || {}).length,
+            primaryClientTypes: stepData.primaryClientTypes?.length || 0,
+            coreCompanyValues: stepData.coreCompanyValues?.length || 0,
+            currentSoftwareTools: stepData.currentSoftwareTools?.length || 0
           });
         }
 
