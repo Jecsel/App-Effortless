@@ -461,9 +461,11 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
   }
 
   /**
-   * Call Claude API for analysis
+   * Call Claude API for analysis with improved error handling
    */
   private static async callClaudeAnalysis(prompt: string, analysisType: string) {
+    console.log(`[EnhancedBusinessAnalysisService] Starting AI analysis for: ${analysisType}`);
+    
     try {
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -481,35 +483,85 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
       });
 
       if (!response.ok) {
-        throw new Error(`Anthropic API error: ${response.status}`);
+        console.error(`[EnhancedBusinessAnalysisService] Claude API error: ${response.status}`);
+        const errorText = await response.text();
+        console.error(`[EnhancedBusinessAnalysisService] Error details:`, errorText);
+        throw new Error(`Anthropic API error: ${response.status} - ${errorText}`);
       }
 
       const data = await response.json();
       const content = data.content[0]?.text || '';
       
-      // Parse JSON response with error handling
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('No JSON found in response');
-      }
-
-      const parsed = JSON.parse(jsonMatch[0]);
+      // Log the raw response for debugging
+      console.log(`[EnhancedBusinessAnalysisService] Raw AI response for ${analysisType}:`, content.substring(0, 500));
       
-      return {
+      // Improved JSON extraction with multiple patterns
+      let parsed: any = null;
+      
+      // Try to find JSON in the response (handles various formats)
+      const jsonPatterns = [
+        /\{[\s\S]*\}/,  // Standard JSON object
+        /```json\s*(\{[\s\S]*?\})\s*```/,  // JSON in code block
+        /```\s*(\{[\s\S]*?\})\s*```/,  // JSON in generic code block
+      ];
+      
+      for (const pattern of jsonPatterns) {
+        const match = content.match(pattern);
+        if (match) {
+          try {
+            const jsonStr = match[1] || match[0];
+            parsed = JSON.parse(jsonStr);
+            console.log(`[EnhancedBusinessAnalysisService] Successfully parsed JSON for ${analysisType}`);
+            break;
+          } catch (parseError) {
+            console.warn(`[EnhancedBusinessAnalysisService] Failed to parse with pattern:`, pattern);
+          }
+        }
+      }
+      
+      if (!parsed) {
+        // Try direct parsing as last resort
+        try {
+          parsed = JSON.parse(content);
+          console.log(`[EnhancedBusinessAnalysisService] Direct JSON parsing successful for ${analysisType}`);
+        } catch (error) {
+          console.error(`[EnhancedBusinessAnalysisService] All JSON parsing attempts failed for ${analysisType}`);
+          console.error(`[EnhancedBusinessAnalysisService] Content that failed to parse:`, content);
+          throw new Error(`Failed to parse JSON from AI response for ${analysisType}`);
+        }
+      }
+      
+      // Extract and validate the relevant fields based on analysis type
+      const result = {
         extractedTypes: parsed.extractedTypes || [],
         extractedValues: parsed.extractedValues || [],
         extractedTools: parsed.extractedTools || [],
-        confidence: parsed.confidence || 0.6,
+        confidence: parsed.confidence || 0.5, // Lower default confidence
         evidenceQuotes: parsed.evidenceQuotes || []
       };
-
-    } catch (error) {
       
+      // Log what we extracted
+      console.log(`[EnhancedBusinessAnalysisService] Extracted for ${analysisType}:`, {
+        typesCount: result.extractedTypes.length,
+        valuesCount: result.extractedValues.length,
+        toolsCount: result.extractedTools.length,
+        confidence: result.confidence,
+        hasEvidence: result.evidenceQuotes.length > 0
+      });
+      
+      return result;
+
+    } catch (error: any) {
+      console.error(`[EnhancedBusinessAnalysisService] Error in ${analysisType} analysis:`, error.message);
+      console.error(`[EnhancedBusinessAnalysisService] Full error:`, error);
+      
+      // Return empty arrays but log that we're doing so
+      console.warn(`[EnhancedBusinessAnalysisService] Returning empty results for ${analysisType} due to error`);
       return {
         extractedTypes: [],
         extractedValues: [],
         extractedTools: [],
-        confidence: 0.5,
+        confidence: 0.3, // Very low confidence for error cases
         evidenceQuotes: []
       };
     }
