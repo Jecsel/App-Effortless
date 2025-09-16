@@ -153,6 +153,143 @@ export class EnhancedBusinessAnalysisService {
   }
 
   /**
+   * Quick pattern-based extraction of company values from transcript
+   */
+  private static quickExtractCompanyValues(transcriptText: string, industryTemplate: any) {
+    const extractedValues: string[] = [];
+    const evidenceQuotes: any[] = [];
+    const lowerText = transcriptText.toLowerCase();
+    
+    // Common value indicators with improved descriptions
+    const valuePatterns = [
+      { pattern: /quality\s*(work|service|craftsmanship|job)/i, value: 'Quality workmanship with attention to detail and pride in every project', confidence: 0.7 },
+      { pattern: /customer\s*(service|satisfaction|first|focus)/i, value: 'Customer-focused approach with responsive communication and service', confidence: 0.7 },
+      { pattern: /safety\s*(first|standards|compliance|culture)/i, value: 'Safety-first culture with comprehensive training and compliance', confidence: 0.8 },
+      { pattern: /honest|integrity|transparent|transparency/i, value: 'Transparency and integrity in all business dealings and pricing', confidence: 0.7 },
+      { pattern: /reliable|reliability|dependable|on\s*time/i, value: 'Reliable service delivery with on-time completion and consistency', confidence: 0.6 },
+      { pattern: /team\s*(work|collaboration|culture)|family\s*business/i, value: 'Collaborative team culture with strong internal relationships', confidence: 0.6 },
+      { pattern: /professional|professionalism/i, value: 'Professional standards in communication and project execution', confidence: 0.6 },
+      { pattern: /innovation|innovative|cutting\s*edge/i, value: 'Innovative solutions using modern techniques and technology', confidence: 0.7 },
+      { pattern: /environmental|sustainable|green/i, value: 'Environmental responsibility with sustainable business practices', confidence: 0.7 },
+      { pattern: /community|local/i, value: 'Community engagement and support for local businesses', confidence: 0.6 }
+    ];
+    
+    // Search for value patterns
+    valuePatterns.forEach(({ pattern, value, confidence }) => {
+      if (pattern.test(transcriptText) && extractedValues.length < 5) {
+        extractedValues.push(value);
+        
+        // Find evidence
+        const lines = transcriptText.split('\n');
+        for (const line of lines) {
+          if (pattern.test(line)) {
+            const colonIndex = line.indexOf(':');
+            const speaker = colonIndex > -1 ? line.substring(0, colonIndex).trim() : 'Unknown';
+            const text = colonIndex > -1 ? line.substring(colonIndex + 1).trim() : line.trim();
+            
+            evidenceQuotes.push({
+              quote: text.substring(0, 150),
+              speaker: speaker,
+              reason: 'Indicates company value',
+              confidence: confidence
+            });
+            break;
+          }
+        }
+      }
+    });
+    
+    console.log('[EnhancedBusinessAnalysisService] Quick extraction found:', extractedValues.length, 'company values');
+    
+    if (extractedValues.length === 0) {
+      return {
+        extractedValues: [],
+        confidence: 0,
+        evidenceQuotes: []
+      };
+    }
+    
+    return {
+      extractedValues: extractedValues.slice(0, 5),
+      confidence: 0.6,
+      evidenceQuotes: evidenceQuotes.slice(0, 3)
+    };
+  }
+
+  /**
+   * Quick pattern-based extraction of software tools from transcript
+   */
+  private static quickExtractSoftwareTools(transcriptText: string, industryTemplate: any) {
+    const extractedTools: string[] = [];
+    const evidenceQuotes: any[] = [];
+    
+    // Common software tools and platforms
+    const toolPatterns = [
+      { pattern: /quickbooks?/i, tool: 'QuickBooks', confidence: 0.9 },
+      { pattern: /xero/i, tool: 'Xero', confidence: 0.9 },
+      { pattern: /myob/i, tool: 'MYOB', confidence: 0.9 },
+      { pattern: /microsoft\s*(office|365|teams|outlook)/i, tool: 'Microsoft Office', confidence: 0.8 },
+      { pattern: /google\s*(workspace|docs|sheets|drive)/i, tool: 'Google Workspace', confidence: 0.8 },
+      { pattern: /slack/i, tool: 'Slack', confidence: 0.9 },
+      { pattern: /zoom/i, tool: 'Zoom', confidence: 0.9 },
+      { pattern: /salesforce/i, tool: 'Salesforce', confidence: 0.9 },
+      { pattern: /hubspot/i, tool: 'HubSpot', confidence: 0.9 },
+      { pattern: /mailchimp/i, tool: 'Mailchimp', confidence: 0.9 },
+      { pattern: /service\s*titan/i, tool: 'ServiceTitan', confidence: 0.9 },
+      { pattern: /safety\s*culture/i, tool: 'SafetyCulture', confidence: 0.9 },
+      { pattern: /procore/i, tool: 'Procore', confidence: 0.9 },
+      { pattern: /buildkite/i, tool: 'BuildKite', confidence: 0.9 },
+      { pattern: /autocad/i, tool: 'AutoCAD', confidence: 0.9 },
+      { pattern: /excel|spreadsheet/i, tool: 'Microsoft Excel', confidence: 0.7 },
+      { pattern: /crm\s*system/i, tool: 'CRM Software', confidence: 0.6 },
+      { pattern: /project\s*management\s*(software|tool|system)/i, tool: 'Project Management Software', confidence: 0.6 },
+      { pattern: /accounting\s*(software|system)/i, tool: 'Accounting Software', confidence: 0.6 },
+      { pattern: /scheduling\s*(software|tool|system)/i, tool: 'Scheduling Software', confidence: 0.6 }
+    ];
+    
+    // Search for tool mentions
+    toolPatterns.forEach(({ pattern, tool, confidence }) => {
+      if (pattern.test(transcriptText) && !extractedTools.includes(tool)) {
+        extractedTools.push(tool);
+        
+        // Find evidence
+        const lines = transcriptText.split('\n');
+        for (const line of lines) {
+          if (pattern.test(line)) {
+            const colonIndex = line.indexOf(':');
+            const speaker = colonIndex > -1 ? line.substring(0, colonIndex).trim() : 'Unknown';
+            const text = colonIndex > -1 ? line.substring(colonIndex + 1).trim() : line.trim();
+            
+            evidenceQuotes.push({
+              quote: text.substring(0, 150),
+              speaker: speaker,
+              reason: `Mentions ${tool}`,
+              confidence: confidence
+            });
+            break;
+          }
+        }
+      }
+    });
+    
+    console.log('[EnhancedBusinessAnalysisService] Quick extraction found:', extractedTools.length, 'software tools:', extractedTools);
+    
+    if (extractedTools.length === 0) {
+      return {
+        extractedTools: [],
+        confidence: 0,
+        evidenceQuotes: []
+      };
+    }
+    
+    return {
+      extractedTools: extractedTools.slice(0, 5),
+      confidence: 0.7,
+      evidenceQuotes: evidenceQuotes.slice(0, 3)
+    };
+  }
+
+  /**
    * Quick pattern-based extraction of client types from transcript
    */
   private static quickExtractClientTypes(transcriptText: string, industryTemplate: any) {
@@ -296,12 +433,26 @@ Keep it real:
 - Extract 1-4 client types that they actually mention or strongly imply
 - Include what you find even if it's brief mentions
 - Use proper business terms from the industry template
-- High confidence (0.7+) if they say it directly
-- Medium confidence (0.5+) if it's implied or mentioned briefly
+- Medium confidence (0.4+) if it's implied or mentioned briefly
+- Higher confidence (0.6+) if they say it directly
 - If NO client types are mentioned at all, return empty array`;
 
     console.log('[EnhancedBusinessAnalysisService] Analyzing client types for industry:', industryTemplate.industryType);
     const result = await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
+    
+    // If AI extraction failed but we have industry templates, use them as fallback
+    if ((!result.extractedTypes || result.extractedTypes.length === 0) && industryTemplate.suggestedClientTypes) {
+      console.log('[EnhancedBusinessAnalysisService] Using industry template fallback for client types');
+      result.extractedTypes = industryTemplate.suggestedClientTypes.slice(0, 3);
+      result.confidence = 0.4;
+      result.evidenceQuotes = [{
+        quote: "Based on industry standards",
+        speaker: "System",
+        reason: "Industry template fallback",
+        confidence: 0.4
+      }];
+    }
+    
     console.log('[EnhancedBusinessAnalysisService] Client types analysis result:', JSON.stringify(result, null, 2));
     return result;
   }
@@ -310,6 +461,14 @@ Keep it real:
    * Analyze core company values with enhanced prompts matching AI Sales Analysis format
    */
   private static async analyzeCompanyValues(transcriptText: string, industryTemplate: any) {
+    // First try quick extraction
+    const quickExtraction = this.quickExtractCompanyValues(transcriptText, industryTemplate);
+    
+    if (quickExtraction.extractedValues.length > 0) {
+      console.log('[EnhancedBusinessAnalysisService] Quick extraction found company values:', quickExtraction.extractedValues);
+      return quickExtraction;
+    }
+
     const prompt = `I need you to figure out what this company is really about - their values, culture, and how they like to work.
 
 Listen for:
@@ -354,16 +513,39 @@ REQUIREMENTS:
 - Focus on work style, leadership approach, business philosophy
 - Use natural descriptive language that captures company culture
 - Each value should be a complete descriptive phrase (not just keywords)
-- Confidence: 0.7+ for explicit mentions, 0.6+ for demonstrated behaviors
+- Confidence: 0.4+ for demonstrated behaviors, 0.5+ for explicit mentions
 - Return empty array if no clear values found`;
 
-    return await this.callClaudeAnalysis(prompt, 'coreCompanyValues');
+    const result = await this.callClaudeAnalysis(prompt, 'coreCompanyValues');
+    
+    // If AI extraction failed but we have industry templates, use them as fallback
+    if ((!result.extractedValues || result.extractedValues.length === 0) && industryTemplate.suggestedValues) {
+      console.log('[EnhancedBusinessAnalysisService] Using industry template fallback for company values');
+      result.extractedValues = industryTemplate.suggestedValues.slice(0, 3);
+      result.confidence = 0.4;
+      result.evidenceQuotes = [{
+        quote: "Based on industry standards",
+        speaker: "System",
+        reason: "Industry template fallback",
+        confidence: 0.4
+      }];
+    }
+    
+    return result;
   }
 
   /**
    * Analyze current software tools with enhanced prompts
    */
   private static async analyzeSoftwareTools(transcriptText: string, industryTemplate: any) {
+    // First try quick extraction
+    const quickExtraction = this.quickExtractSoftwareTools(transcriptText, industryTemplate);
+    
+    if (quickExtraction.extractedTools.length > 0) {
+      console.log('[EnhancedBusinessAnalysisService] Quick extraction found software tools:', quickExtraction.extractedTools);
+      return quickExtraction;
+    }
+
     const prompt = `Analyze this sales call transcript to identify CURRENT SOFTWARE TOOLS & SYSTEMS. Look for:
 
 DIRECT MENTIONS:
@@ -404,10 +586,25 @@ REQUIREMENTS:
 - Extract 1-5 specific software tools mentioned or implied
 - Include both explicitly named tools and system types
 - Use proper software names when mentioned specifically
-- Confidence: 0.8+ for named tools, 0.6+ for system types
+- Confidence: 0.5+ for named tools, 0.4+ for system types
 - Return empty array if no clear tools found`;
 
-    return await this.callClaudeAnalysis(prompt, 'currentSoftwareTools');
+    const result = await this.callClaudeAnalysis(prompt, 'currentSoftwareTools');
+    
+    // If AI extraction failed but we have industry templates, use them as fallback
+    if ((!result.extractedTools || result.extractedTools.length === 0) && industryTemplate.suggestedTools) {
+      console.log('[EnhancedBusinessAnalysisService] Using industry template fallback for software tools');
+      result.extractedTools = industryTemplate.suggestedTools.slice(0, 3);
+      result.confidence = 0.4;
+      result.evidenceQuotes = [{
+        quote: "Based on industry standards",
+        speaker: "System",
+        reason: "Industry template fallback",
+        confidence: 0.4
+      }];
+    }
+    
+    return result;
   }
 
   /**
