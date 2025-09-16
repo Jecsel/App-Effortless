@@ -448,34 +448,47 @@ export class UnifiedAnalysisOrchestrator {
       hasTranscript: transcriptAvailable
     };
 
-    // Business Fields Analysis (uses industry context)
+    // Business Fields Analysis using comprehensive BusinessOverviewOrchestrator
     if (transcriptAvailable || phase1Results.website) {
       phase2Promises.push(
-        BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId).then(result => {
+        BusinessOverviewOrchestrator.analyzeBusinessOverview(meetingId).then(result => {
           if (result) {
+            // Extract business description
             if (result.businessDescription) {
               phase2Results.businessDescription = result.businessDescription;
-              phase2Results.confidence.businessDescription = result.confidence || 0;
+              phase2Results.confidence.businessDescription = result.analysisMetadata?.transcriptConfidence || 0.7;
             }
-            if ((result as any).primaryClientTypes) {
-              phase2Results.primaryClientTypes = (result as any).primaryClientTypes;
-              phase2Results.confidence.primaryClientTypes = result.confidence || 0;
+            // Extract primary client types from enhanced analysis
+            if (result.primaryClientTypes && result.primaryClientTypes.length > 0) {
+              phase2Results.primaryClientTypes = result.primaryClientTypes;
+              phase2Results.confidence.primaryClientTypes = result.analysisMetadata?.transcriptConfidence || 0.7;
+              SharedAnalysisLogger.info('Primary client types extracted', {
+                clientTypes: result.primaryClientTypes,
+                confidence: phase2Results.confidence.primaryClientTypes
+              });
             }
-            if ((result as any).coreCompanyValues) {
-              phase2Results.coreCompanyValues = (result as any).coreCompanyValues;
-              phase2Results.confidence.coreCompanyValues = result.confidence || 0;
+            // Extract core company values
+            if (result.coreCompanyValues && result.coreCompanyValues.length > 0) {
+              phase2Results.coreCompanyValues = result.coreCompanyValues;
+              phase2Results.confidence.coreCompanyValues = result.analysisMetadata?.transcriptConfidence || 0.7;
             }
-            // Also get software tools from Phase 1 service
-            if ((result as any).currentSoftwareTools) {
-              phase1Results.currentSoftwareTools = (result as any).currentSoftwareTools;
-              phase1Results.confidence.currentSoftwareTools = result.confidence || 0;
+            // Extract software tools
+            if (result.currentSoftwareTools && result.currentSoftwareTools.length > 0) {
+              phase1Results.currentSoftwareTools = result.currentSoftwareTools;
+              phase1Results.confidence.currentSoftwareTools = result.analysisMetadata?.transcriptConfidence || 0.7;
             }
+            // Extract business running length
             if (result.businessRunningLength) {
               phase1Results.businessRunningLength = result.businessRunningLength;
-              phase1Results.confidence.businessRunningLength = result.confidence || 0;
+              phase1Results.confidence.businessRunningLength = result.analysisMetadata?.transcriptConfidence || 0.7;
+            }
+            // Also extract website if found
+            if (result.website && !phase1Results.website) {
+              phase1Results.website = result.website;
+              phase1Results.confidence.website = result.analysisMetadata?.websiteConfidence || 0.8;
             }
           }
-        }).catch(err => SharedAnalysisLogger.error('Business fields analysis failed', err))
+        }).catch(err => SharedAnalysisLogger.error('Business overview orchestration failed', err))
       );
     }
 
@@ -759,12 +772,20 @@ export class UnifiedAnalysisOrchestrator {
 
       // Team Structure
       phase1Promises.push(
-        this.analyzeTeamStructure(transcriptText).then(teamStructure => {
-          if (teamStructure) {
-            phase1Results.teamStructure = teamStructure;
-            phase1Results.confidence.teamStructure = 0.7;
+        (async () => {
+          try {
+            const service = new TeamStructureAnalysisService(transcriptText);
+            const result = await service.analyzeTeamStructureAndImpact();
+            if (result?.teamStructure) {
+              phase1Results.teamStructure = result.teamStructure;
+              phase1Results.busyImpact = result.busyImpact;
+              phase1Results.confidence.teamStructure = result.confidence || 0.7;
+              phase1Results.evidence.teamStructure = result.evidence;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Team structure analysis failed', err);
           }
-        })
+        })()
       );
 
       // Work Hours
