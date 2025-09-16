@@ -1624,6 +1624,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     }
 
     const data = submission[0];
+    
     let stepData: any = {};
     let enhancedMetadata: any = {};
 
