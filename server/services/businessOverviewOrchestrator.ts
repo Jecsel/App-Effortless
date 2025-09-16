@@ -170,17 +170,17 @@ export class BusinessOverviewOrchestrator {
     } catch (error) {
       
       
-      // Return fallback result
+      // Return empty result - no synthetic defaults
       return {
-        industryType: 'Professional Services',
-        businessDescription: 'Professional business services',
+        industryType: '',
+        businessDescription: '',
         analysisMetadata: {
           ghlConfidence: 0,
           transcriptConfidence: 0,
           websiteConfidence: 0,
           socialConfidence: 0,
-          combinedConfidence: 0.3,
-          sources: ['Fallback Data'],
+          combinedConfidence: 0,
+          sources: ['Error - No Data Available'],
           analysisDate: new Date().toISOString(),
           processingTime: Date.now() - startTime,
         }

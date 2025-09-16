@@ -298,7 +298,7 @@ Keep it real:
 - Use proper business terms from the industry template
 - High confidence (0.7+) if they say it directly
 - Medium confidence (0.5+) if it's implied or mentioned briefly
-- If NO client types are mentioned, use industry defaults: ${industryTemplate.suggestedClientTypes.slice(0, 2).join(', ')}`;
+- If NO client types are mentioned at all, return empty array`;
 
     console.log('[EnhancedBusinessAnalysisService] Analyzing client types for industry:', industryTemplate.industryType);
     const result = await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
