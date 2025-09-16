@@ -222,9 +222,16 @@ export class BusinessOverviewOrchestrator {
     // Business Running Length - primarily from transcript analysis
     result.businessRunningLength = transcriptAnalysis?.businessRunningLength;
 
-    // Primary Client Types - prioritize enhanced analysis, then website, then transcript
+    // Primary Client Types - prioritize enhanced analysis, then website, then transcript, then industry defaults
     result.primaryClientTypes = enhancedArrayAnalysis?.primaryClientTypes || 
                                (websiteAnalysis?.targetMarket ? [websiteAnalysis.targetMarket] : []);
+    
+    // If still no primary client types, use industry-based defaults
+    if (!result.primaryClientTypes || result.primaryClientTypes.length === 0) {
+      const industryType = result.industryType || ghlData.industryType || '';
+      result.primaryClientTypes = this.getDefaultClientTypesForIndustry(industryType);
+      console.log('[BusinessOverviewOrchestrator] Using industry-based default client types:', result.primaryClientTypes);
+    }
 
     // Core Company Values - from enhanced analysis
     result.coreCompanyValues = enhancedArrayAnalysis?.coreCompanyValues || [];
@@ -238,6 +245,41 @@ export class BusinessOverviewOrchestrator {
     }
 
     return result;
+  }
+
+  /**
+   * Get default client types based on industry
+   */
+  private static getDefaultClientTypesForIndustry(industryType: string | string[]): string[] {
+    const industry = Array.isArray(industryType) ? industryType[0] : industryType;
+    const normalized = industry?.toLowerCase() || '';
+    
+    if (normalized.includes('water') || normalized.includes('infrastructure')) {
+      return ['Government Authorities', 'Municipal Councils'];
+    } else if (normalized.includes('plumb')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('electric')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('build') || normalized.includes('construction')) {
+      return ['Residential Developers', 'Commercial Clients'];
+    } else if (normalized.includes('roof')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('solar')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('hvac')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('paint')) {
+      return ['Residential Homeowners', 'Commercial Properties'];
+    } else if (normalized.includes('marketing') || normalized.includes('agency')) {
+      return ['Small Businesses', 'E-commerce Companies'];
+    } else if (normalized.includes('consult')) {
+      return ['Small Businesses', 'Professional Services'];
+    } else if (normalized.includes('ndis') || normalized.includes('allied health')) {
+      return ['NDIS Participants', 'Healthcare Providers'];
+    } else {
+      // Generic defaults
+      return ['Small Businesses', 'Professional Services'];
+    }
   }
 
   /**

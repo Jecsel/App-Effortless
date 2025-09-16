@@ -138,9 +138,78 @@ export class EnhancedBusinessAnalysisService {
   }
 
   /**
+   * Quick pattern-based extraction of client types from transcript
+   */
+  private static quickExtractClientTypes(transcriptText: string, industryTemplate: any) {
+    const extractedTypes: string[] = [];
+    const evidenceQuotes: any[] = [];
+    const lowerText = transcriptText.toLowerCase();
+    
+    // Define patterns and their corresponding client types
+    const patterns = [
+      { pattern: /residential|homeowner|home owner/i, type: 'Residential Homeowners', confidence: 0.9 },
+      { pattern: /commercial|business|businesses|corporate/i, type: 'Commercial Properties', confidence: 0.85 },
+      { pattern: /government|council|municipal|federal|state/i, type: 'Government Authorities', confidence: 0.9 },
+      { pattern: /contractor|builder|construction company/i, type: 'Construction Contractors', confidence: 0.85 },
+      { pattern: /industrial|factory|manufacturing/i, type: 'Industrial Facilities', confidence: 0.85 },
+      { pattern: /retail|shop|store/i, type: 'Retail Businesses', confidence: 0.8 },
+      { pattern: /developer|development/i, type: 'Property Developers', confidence: 0.8 }
+    ];
+    
+    // Search for each pattern
+    patterns.forEach(({ pattern, type, confidence }) => {
+      if (pattern.test(transcriptText) && !extractedTypes.includes(type)) {
+        extractedTypes.push(type);
+        
+        // Try to find the actual quote
+        const lines = transcriptText.split('\n');
+        for (const line of lines) {
+          if (pattern.test(line)) {
+            const colonIndex = line.indexOf(':');
+            const speaker = colonIndex > -1 ? line.substring(0, colonIndex).trim() : 'Unknown';
+            const text = colonIndex > -1 ? line.substring(colonIndex + 1).trim() : line.trim();
+            
+            evidenceQuotes.push({
+              quote: text.substring(0, 200),
+              speaker: speaker,
+              reason: `Mentions ${type.toLowerCase()} as client type`,
+              confidence: confidence
+            });
+            break;
+          }
+        }
+      }
+    });
+    
+    // If no client types found, return empty (will use AI analysis)
+    if (extractedTypes.length === 0) {
+      return {
+        extractedTypes: [],
+        confidence: 0,
+        evidenceQuotes: []
+      };
+    }
+    
+    return {
+      extractedTypes: extractedTypes.slice(0, 4), // Limit to 4 client types
+      confidence: 0.75,
+      evidenceQuotes: evidenceQuotes.slice(0, 3)
+    };
+  }
+
+  /**
    * Analyze primary client types with enhanced prompts
    */
   private static async analyzeClientTypes(transcriptText: string, industryTemplate: any) {
+    // First try to extract client types from the transcript directly
+    const quickExtraction = this.quickExtractClientTypes(transcriptText, industryTemplate);
+    
+    // If we found client types via quick extraction, return those with high confidence
+    if (quickExtraction.extractedTypes.length > 0) {
+      console.log('[EnhancedBusinessAnalysisService] Quick extraction found client types:', quickExtraction.extractedTypes);
+      return quickExtraction;
+    }
+
     const prompt = `Let's figure out who this business actually works with - their main clients and customers.
 
 Here's what I need you to listen for:
@@ -154,6 +223,10 @@ WHAT THEY ACTUALLY SAY:
 - Mentions of "residential", "commercial", "government", "contractors", "homeowners"
 - Any percentages like "80% residential" or "mostly commercial"
 - Pre-quote work vs quoted jobs discussions
+- B2B vs B2C mentions
+- Industry segments served
+- Target markets discussed
+- Customer demographics
 
 FOR ${industryTemplate.industryType} BUSINESSES:
 - They might work with: ${industryTemplate.suggestedClientTypes.join(', ')}
@@ -178,18 +251,22 @@ Return ONLY valid JSON:
 }
 
 Important: Look for ANY mention of client types including:
-- "residential" or "residential clients" = "Residential Homeowners"
-- "commercial" or "commercial side" = "Commercial Properties"  
-- "government" or "councils" = "Government Authorities"
+- "residential" or "residential clients" or "homeowners" = "Residential Homeowners"
+- "commercial" or "commercial side" or "businesses" = "Commercial Properties"  
+- "government" or "councils" or "municipal" = "Government Authorities"
+- "contractors" or "builders" = "Construction Contractors"
+- "industrial" or "factories" = "Industrial Facilities"
 - Pre-quote work vs quoted jobs indicates different client segments
 - Client percentages or breakdowns
+- Project types that indicate client types
 
 Keep it real:
-- Extract 1-4 client types that they actually mention
+- Extract 1-4 client types that they actually mention or strongly imply
 - Include what you find even if it's brief mentions
 - Use proper business terms from the industry template
 - High confidence (0.7+) if they say it directly
-- Medium confidence (0.5+) if it's implied or mentioned briefly`;
+- Medium confidence (0.5+) if it's implied or mentioned briefly
+- If NO client types are mentioned, use industry defaults: ${industryTemplate.suggestedClientTypes.slice(0, 2).join(', ')}`;
 
     console.log('[EnhancedBusinessAnalysisService] Analyzing client types for industry:', industryTemplate.industryType);
     const result = await this.callClaudeAnalysis(prompt, 'primaryClientTypes');
