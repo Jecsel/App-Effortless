@@ -109,10 +109,38 @@ export class EnhancedBusinessAnalysisService {
       
       const businessRunningLength = await this.analyzeBusinessRunningLength(transcriptText);
 
+      // Apply fallbacks if AI extraction returned empty arrays
+      let finalClientTypes = clientTypesAnalysis.extractedTypes || [];
+      let finalCompanyValues = companyValuesAnalysis.extractedValues || [];
+      let finalSoftwareTools = softwareToolsAnalysis.extractedTools || [];
+      
+      // Additional fallback check at the main level
+      if (finalClientTypes.length === 0 && industryTemplate?.suggestedClientTypes) {
+        console.log('[EnhancedBusinessAnalysisService] Main level fallback for client types');
+        finalClientTypes = industryTemplate.suggestedClientTypes.slice(0, 3);
+      }
+      
+      if (finalCompanyValues.length === 0 && industryTemplate?.suggestedValues) {
+        console.log('[EnhancedBusinessAnalysisService] Main level fallback for company values');
+        finalCompanyValues = industryTemplate.suggestedValues.slice(0, 5);
+      }
+      
+      if (finalSoftwareTools.length === 0 && industryTemplate?.suggestedTools) {
+        console.log('[EnhancedBusinessAnalysisService] Main level fallback for software tools');
+        finalSoftwareTools = industryTemplate.suggestedTools.slice(0, 5);
+      }
+      
+      console.log('[EnhancedBusinessAnalysisService] Final analysis results:', {
+        clientTypes: finalClientTypes.length,
+        values: finalCompanyValues.length,
+        tools: finalSoftwareTools.length,
+        hasIndustryTemplate: !!industryTemplate
+      });
+
       return {
-        primaryClientTypes: clientTypesAnalysis.extractedTypes,
-        coreCompanyValues: companyValuesAnalysis.extractedValues,
-        currentSoftwareTools: softwareToolsAnalysis.extractedTools,
+        primaryClientTypes: finalClientTypes,
+        coreCompanyValues: finalCompanyValues,
+        currentSoftwareTools: finalSoftwareTools,
         businessRunningLength,
         metadata: {
           clientTypesAnalysis,
@@ -123,30 +151,46 @@ export class EnhancedBusinessAnalysisService {
       };
 
     } catch (error) {
+      console.error('[EnhancedBusinessAnalysisService] Error in analyzeBusinessArrayFields:', error);
       
       // Return industry-based fallbacks
       const industryTemplate = this.getIndustryTemplate(industryType);
+      
+      // Use industry template fallbacks when available
+      const fallbackClientTypes = industryTemplate?.suggestedClientTypes?.slice(0, 3) || [];
+      const fallbackCompanyValues = industryTemplate?.suggestedValues?.slice(0, 5) || [];
+      const fallbackSoftwareTools = industryTemplate?.suggestedTools?.slice(0, 5) || [];
+      
+      console.log('[EnhancedBusinessAnalysisService] Using error fallback with industry template:', {
+        clientTypes: fallbackClientTypes.length,
+        values: fallbackCompanyValues.length,
+        tools: fallbackSoftwareTools.length,
+        industryType: industryTemplate?.industryType
+      });
+      
       return {
-        primaryClientTypes: [],
-        coreCompanyValues: [],
-        currentSoftwareTools: [],
+        primaryClientTypes: fallbackClientTypes,
+        coreCompanyValues: fallbackCompanyValues,
+        currentSoftwareTools: fallbackSoftwareTools,
         metadata: {
           clientTypesAnalysis: {
-            confidence: 0.6,
+            confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedTypes: []
+            extractedTypes: fallbackClientTypes
           },
           companyValuesAnalysis: {
-            confidence: 0.6,
+            confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedValues: []
+            extractedValues: fallbackCompanyValues
           },
           softwareToolsAnalysis: {
-            confidence: 0.6,
+            confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedTools: []
+            extractedTools: fallbackSoftwareTools
           },
-          industryTemplate
+          industryTemplate,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          fallbackUsed: true
         }
       };
     }
