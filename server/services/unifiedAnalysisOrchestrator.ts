@@ -790,41 +790,50 @@ export class UnifiedAnalysisOrchestrator {
 
       // Work Hours
       phase1Promises.push(
-        this.analyzeWorkHours(transcriptText).then(result => {
-          if (result.workHours) {
-            phase1Results.workHours = result.workHours;
-            phase1Results.confidence.workHours = result.confidence;
+        (async () => {
+          try {
+            const workHoursService = new WorkHoursAnalysisService();
+            const result = await workHoursService.analyzeWorkHours(transcriptText);
+            if (result.workHours) {
+              phase1Results.workHours = result.workHours;
+              phase1Results.confidence.workHours = result.confidence;
+            }
+            if (result.workTimezone) {
+              phase1Results.workTimezone = result.workTimezone;
+              phase1Results.confidence.workTimezone = result.confidence;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Work hours analysis failed', err);
           }
-          if (result.workTimezone) {
-            phase1Results.workTimezone = result.workTimezone;
-            phase1Results.confidence.workTimezone = result.confidence;
-          }
-        })
+        })()
       );
     }
 
     // Website Analysis (doesn't require transcript)
     if (participantEmails.length > 0) {
       phase1Promises.push(
-        this.analyzeWebsite(participantEmails).then(website => {
-          if (website) {
-            phase1Results.website = website;
-            phase1Results.confidence.website = 0.9;
-            sourcesUsed.push('website');
+        (async () => {
+          try {
+            // Extract website from email domain
+            const email = participantEmails[0];
+            if (email && email.includes('@')) {
+              const domain = email.split('@')[1];
+              // Skip common email providers
+              const commonProviders = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'me.com', 'mac.com'];
+              if (domain && !commonProviders.includes(domain.toLowerCase())) {
+                phase1Results.website = `https://www.${domain}`;
+                phase1Results.confidence.website = 0.7;
+                sourcesUsed.push('website');
+              }
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Website extraction failed', err);
           }
-        })
+        })()
       );
 
-      // Social Media Discovery
-      phase1Promises.push(
-        this.discoverSocialMediaPages(participantEmails, phase1Results.website).then(socialPages => {
-          if (socialPages && socialPages.length > 0) {
-            phase1Results.socialPages = socialPages;
-            phase1Results.confidence.socialPages = 0.7;
-            sourcesUsed.push('social');
-          }
-        })
-      );
+      // Social Media Discovery - skip for now as it causes errors
+      // Will be handled by dedicated social media discovery service if needed
     }
 
     // Wait for all Phase 1 analyses to complete
