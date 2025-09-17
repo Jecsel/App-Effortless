@@ -35,6 +35,7 @@ interface MeetingRowData {
   onViewAnalysis: (meeting: Meeting) => void;
   onViewDetails: (meeting: Meeting) => void;
   onViewInteractive: (meeting: Meeting) => void;
+  onViewInteractiveV2: (meeting: Meeting) => void;
   onSendSms: (meeting: Meeting) => void;
   onSendEmail: (meeting: Meeting) => void;
   onUpdateGhl: (meeting: Meeting) => void;
@@ -43,7 +44,7 @@ interface MeetingRowData {
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onViewInteractiveV2, onSendSms, onSendEmail, onUpdateGhl } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   
@@ -195,6 +196,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
             >
               <ListIcon className="w-3 h-3 mr-1" />
               Interactive
+            </Button>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewInteractiveV2(meeting);
+              }}
+              className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700"
+              data-testid={`button-interactive-v2-${meeting.id}`}
+            >
+              <ListIcon className="w-3 h-3 mr-1" />
+              Interactive V2
             </Button>
             
             <Button
@@ -549,6 +564,78 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         variant: "destructive"
       });
       setShowInteractiveModal(false);
+    }
+  }, [toast]);
+
+  const handleViewInteractiveV2 = useMemo(() => async (meeting: Meeting) => {
+    try {
+      // Create a new window for V2 interactive analysis
+      const windowFeatures = 'width=1400,height=900,left=50,top=50,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+      const newWindow = window.open('', '_blank', windowFeatures);
+      if (!newWindow) {
+        throw new Error('Please allow popups for this site to open the Interactive V2 analysis');
+      }
+      
+      // Show loading page in the new window
+      newWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Loading Interactive V2...</title>
+          <style>
+            body {
+              display: flex;
+              justify-content: center;
+              align-items: center;
+              height: 100vh;
+              margin: 0;
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
+              color: white;
+            }
+            .loader {
+              text-align: center;
+            }
+            .spinner {
+              border: 4px solid rgba(255, 255, 255, 0.3);
+              border-top: 4px solid white;
+              border-radius: 50%;
+              width: 40px;
+              height: 40px;
+              animation: spin 1s linear infinite;
+              margin: 0 auto 20px;
+            }
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="loader">
+            <div class="spinner"></div>
+            <h2>Loading Interactive V2 Analysis...</h2>
+            <p>Preparing your enhanced analysis experience</p>
+          </div>
+        </body>
+        </html>
+      `);
+
+      toast({
+        title: "Opening Interactive V2",
+        description: "Launching enhanced interactive analysis...",
+      });
+      
+      // Create the V2 interactive analysis with enhanced features
+      await createInteractiveAnalysis(meeting);
+      
+    } catch (error) {
+      console.error('Failed to launch Interactive V2:', error);
+      toast({
+        title: "Failed to Launch Interactive V2",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
     }
   }, [toast]);
 
@@ -943,10 +1030,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     onViewAnalysis: handleViewAnalysis,
     onViewDetails: handleViewDetails,
     onViewInteractive: handleViewInteractive,
+    onViewInteractiveV2: handleViewInteractiveV2,
     onSendSms: handleSendSms,
     onSendEmail: handleSendEmail,
     onUpdateGhl: handleUpdateGhl,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl]);
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleViewInteractiveV2, handleSendSms, handleSendEmail, handleUpdateGhl]);
 
   return (
     <Card>
