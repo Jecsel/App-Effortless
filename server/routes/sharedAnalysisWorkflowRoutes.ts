@@ -64,6 +64,34 @@ function normalizeGoals12Months(input: any): Goals12Months | null {
   return null;
 }
 
+// Normalize current challenges from string array to object array
+function normalizeCurrentChallenges(input: any): any[] | undefined {
+  if (!input) return undefined;
+  
+  // If it's already an array of objects with challenge property, return it
+  if (Array.isArray(input) && input.length > 0 && typeof input[0] === 'object' && 'challenge' in input[0]) {
+    return input;
+  }
+  
+  // If it's an array of strings, convert to array of objects
+  if (Array.isArray(input)) {
+    return input.map(challenge => {
+      if (typeof challenge === 'string') {
+        return {
+          challenge: challenge,
+          impact: undefined,
+          urgency: undefined,
+          category: undefined,
+          source: 'transcript' as const
+        };
+      }
+      return challenge;
+    });
+  }
+  
+  return undefined;
+}
+
 function mapSourceLiteral(source: string | undefined): 'transcript' | 'industry' | 'ai' | undefined {
   if (!source) return undefined;
   
@@ -354,6 +382,16 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
+    // Normalize Step 3 data before validation
+    let normalizedStepData = stepData;
+    if (step === 3) {
+      normalizedStepData = {
+        ...stepData,
+        currentChallenges: normalizeCurrentChallenges(stepData.currentChallenges),
+        goals12Months: normalizeGoals12Months(stepData.goals12Months)
+      };
+    }
+
     // Validate step data based on step number
     let validationSchema;
     switch (step) {
@@ -398,8 +436,8 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       keyTasksFirst: Array.isArray(stepData.keyTasks) && stepData.keyTasks.length > 0 ? stepData.keyTasks[0] : 'none'
     });
 
-    // Validate the data
-    const validationResult = validationSchema.safeParse(stepData);
+    // Validate the data (use normalized data for Step 3)
+    const validationResult = validationSchema.safeParse(normalizedStepData);
     if (!validationResult.success) {
       // DEBUG: Log detailed validation errors
       SharedAnalysisLogger.error('DEBUG: PATCH validation failed', {
@@ -426,8 +464,8 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       validatedDataKeys: Object.keys(validationResult.data)
     });
 
-    // Autosave the data
-    await WorkflowStepManager.autosaveStepData(token, step, stepData);
+    // Autosave the data (use normalized data for Step 3)
+    await WorkflowStepManager.autosaveStepData(token, step, normalizedStepData);
 
     // ATOMIC VERSION TRACKING: Update step timestamp after successful save
     try {
@@ -438,7 +476,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       SharedAnalysisLogger.error('Failed to update step version timestamp', versionError, { token, step });
     }
 
-    SharedAnalysisLogger.autosave(step, Object.keys(stepData).length, { token });
+    SharedAnalysisLogger.autosave(step, Object.keys(normalizedStepData).length, { token });
 
     // Debug logging for automatic GHL trigger
     SharedAnalysisLogger.info('DEBUG: Checking automatic GHL trigger conditions', {
