@@ -2664,40 +2664,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       stepData = {
         currentChallenges: data.currentChallenges,
         goals12Months: data.goals12Months,
-        timeAllocation: data.timeAllocationData,
-        teamStructure: data.teamStructureData ? {
-          totalEmployees: data.teamStructureData.totalEmployees || 1,
-          roles: [],  // roles is not in the database schema, just returning empty array for compatibility
-          others: data.teamStructureData.otherTeamDetails || '',
-          confidence: data.teamStructureData.confidence,
-          evidence: data.teamStructureData.evidence
-        } : undefined,
-        busyImpact: data.busyImpactData ? {
-          quoteResponseTimes: data.busyImpactData.quoteResponseTime || '',
-          jobUpdateFrequency: data.busyImpactData.jobUpdateFrequency || '',
-          customerCommunication: data.busyImpactData.customerCommunicationQuality || '',
-          // Include score fields
-          quoteResponseScore: data.busyImpactData.quoteResponseScore,
-          jobUpdateScore: data.busyImpactData.jobUpdateScore,
-          communicationScore: data.busyImpactData.communicationScore,
-          projectCompletionScore: data.busyImpactData.projectCompletionScore,
-          resourceUtilizationScore: data.busyImpactData.resourceUtilizationScore,
-          customerSatisfactionScore: data.busyImpactData.customerSatisfactionScore,
-          revenueImpactScore: data.busyImpactData.revenueImpactScore,
-          teamStressScore: data.busyImpactData.teamStressScore,
-          // Include notes fields
-          quoteResponseNotes: data.busyImpactData.quoteResponseNotes,
-          jobUpdateNotes: data.busyImpactData.jobUpdateNotes,
-          communicationNotes: data.busyImpactData.communicationNotes,
-          projectCompletionNotes: data.busyImpactData.projectCompletionNotes,
-          resourceUtilizationNotes: data.busyImpactData.resourceUtilizationNotes,
-          customerSatisfactionNotes: data.busyImpactData.customerSatisfactionNotes,
-          revenueImpactNotes: data.busyImpactData.revenueImpactNotes,
-          teamStressNotes: data.busyImpactData.teamStressNotes,
-          // AI metadata
-          confidence: data.busyImpactData.confidence,
-          evidence: data.busyImpactData.evidence
-        } : undefined
+        timeAllocation: data.timeAllocationData
       };
       
 
