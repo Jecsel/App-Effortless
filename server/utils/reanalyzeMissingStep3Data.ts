@@ -154,7 +154,7 @@ export async function reanalyzeSingleMeetingStep3(meetingId: number) {
     // Use the OperationalInsightsAnalysisService to analyze
     const result = await OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId);
     
-    if (result && result.data) {
+    if (result && (result.timeAllocation || result.teamStructure || result.busyImpact || result.goals12Months)) {
       const currentAiScores = submission[0].aiConfidenceScores || {};
       
       await db
