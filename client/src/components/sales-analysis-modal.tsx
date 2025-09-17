@@ -81,32 +81,21 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Query for existing analysis
+  // Query for existing analysis with polling for background updates
   const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery<SalesAnalysisResult>({
-    queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
+    queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
     enabled: isOpen && isTradieVA,
+    // Poll every 3 seconds if no analysis exists yet (waiting for background processing)
+    refetchInterval: analysis ? false : 3000,
+    refetchOnWindowFocus: false,
   });
 
-  // Reload page when analysis data is loaded for the first time
+  // Log when analysis data is available
   useEffect(() => {
     if (analysis && isOpen) {
       console.log('SalesAnalysisModal initialized with analysis data:', analysis);
-      
-      // Check if we've already reloaded for this meeting
-      const reloadKey = `sales_modal_reloaded_${meetingId}`;
-      const hasReloaded = localStorage.getItem(reloadKey);
-      
-      if (!hasReloaded) {
-        localStorage.setItem(reloadKey, 'true');
-        // Clear after 5 minutes to allow reload if user returns later
-        setTimeout(() => localStorage.removeItem(reloadKey), 5 * 60 * 1000);
-        
-        setTimeout(() => {
-          window.location.reload();
-        }, 100);
-      }
     }
-  }, [analysis, isOpen, meetingId]);
+  }, [analysis, isOpen]);
 
   // Mutation to create share link
   const createShareLinkMutation = useMutation({
@@ -248,9 +237,20 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
         setIsStreaming(false);
         setStreamingProgress(null);
         
-        // Refresh the analysis query
+        // Update React Query cache with the new analysis data
+        if (result.analysis) {
+          queryClient.setQueryData(
+            ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
+            result.analysis
+          );
+        }
+        
+        // Refresh the analysis query and related queries
         queryClient.invalidateQueries({ 
-          queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`] 
+          queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'] 
+        });
+        queryClient.invalidateQueries({ 
+          queryKey: ['/api/sales-analysis'] 
         });
         
         eventSource.close();
@@ -313,7 +313,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`]
+        queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis']
       });
     },
   });
