@@ -54,6 +54,18 @@ export function StepBusinessCore({
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
   const queryClient = useQueryClient();
   
+  // Generate a unique key based on the data content to force form re-render
+  const [formKey, setFormKey] = useState(() => {
+    // Create initial key based on whether we have significant data
+    const hasSignificantData = 
+      (initialData?.primaryClientTypes?.length ?? 0) > 0 ||
+      (initialData?.coreCompanyValues?.length ?? 0) > 0 ||
+      (initialData?.currentSoftwareTools?.length ?? 0) > 0 ||
+      initialData?.website ||
+      initialData?.businessDescription;
+    return hasSignificantData ? `form-${Date.now()}` : 'form-initial';
+  });
+  
   // AI Analysis Progress Modal state
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
@@ -187,10 +199,20 @@ export function StepBusinessCore({
   useEffect(() => {
     if (!initialData) return;
     
+    // Check if we have significant new data that should trigger a form re-render
+    const hasSignificantNewData = 
+      (initialData.primaryClientTypes?.length ?? 0) > 0 ||
+      (initialData.coreCompanyValues?.length ?? 0) > 0 ||
+      (initialData.currentSoftwareTools?.length ?? 0) > 0 ||
+      initialData.website ||
+      initialData.businessDescription ||
+      (initialData.industryType?.length ?? 0) > 0;
+    
     console.log('📥 [StepBusinessCore] Resetting form with new initialData:', {
       hasClientTypes: (initialData.primaryClientTypes?.length ?? 0) > 0,
       hasValues: (initialData.coreCompanyValues?.length ?? 0) > 0,
-      hasTools: (initialData.currentSoftwareTools?.length ?? 0) > 0
+      hasTools: (initialData.currentSoftwareTools?.length ?? 0) > 0,
+      hasSignificantNewData
     });
     
     // Prepare the complete form data
@@ -204,6 +226,13 @@ export function StepBusinessCore({
       businessRunningLength: initialData.businessRunningLength ?? '',
       currentSoftwareTools: initialData.currentSoftwareTools ?? []
     };
+    
+    // If we have significant new data, update the form key to force a complete re-render
+    if (hasSignificantNewData) {
+      const newKey = `form-${Date.now()}`;
+      console.log('🔄 [StepBusinessCore] Updating form key to force re-render:', newKey);
+      setFormKey(newKey);
+    }
     
     // Reset the form with new data - keepDirtyValues preserves user edits
     form.reset(formData, { keepDirtyValues: true });
@@ -1044,7 +1073,7 @@ export function StepBusinessCore({
         </CardHeader>
         
         <CardContent>
-          <Form {...form}>
+          <Form {...form} key={formKey}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Core Business Fields */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
