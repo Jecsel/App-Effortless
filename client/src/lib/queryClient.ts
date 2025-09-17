@@ -90,9 +90,9 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: 5 * 60 * 1000, // 5 minutes instead of Infinity
+      staleTime: 1000, // 1 second stale time for shared workflow data freshness
       gcTime: 10 * 60 * 1000, // 10 minutes garbage collection
-      retry: false,
+      retry: 1, // Retry once for better reliability
     },
     mutations: {
       retry: false,
