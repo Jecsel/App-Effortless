@@ -549,6 +549,42 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   const currentStep = workflowState.currentStep;
 
+  // Render guard for Step 2 - check synchronously if we need loading state
+  const getStep2RenderState = () => {
+    if (currentStep !== 2) return { shouldShowLoading: false, shouldShowForm: false };
+    
+    const cacheKey = `step-${shareToken}-2`;
+    const cached = getCachedData(cacheKey);
+    
+    // Check if we have populated arrays in cache
+    const hasCachedArrays = Boolean(cached && (
+      (cached.primaryClientTypes && cached.primaryClientTypes.length > 0) ||
+      (cached.coreCompanyValues && cached.coreCompanyValues.length > 0) ||
+      (cached.currentSoftwareTools && cached.currentSoftwareTools.length > 0)
+    ));
+    
+    // Check if current step data has populated arrays  
+    const hasCurrentArrays = Boolean(currentStepData && (
+      (currentStepData.primaryClientTypes && currentStepData.primaryClientTypes.length > 0) ||
+      (currentStepData.coreCompanyValues && currentStepData.coreCompanyValues.length > 0) ||
+      (currentStepData.currentSoftwareTools && currentStepData.currentSoftwareTools.length > 0)
+    ));
+    
+    // Show loading if we don't have populated arrays and we're either actively loading or haven't tried yet
+    const shouldShowLoading = isStep2Loading || (!hasCachedArrays && !hasCurrentArrays);
+    const shouldShowForm = !shouldShowLoading;
+    
+    console.log('[Workflow] Step 2 render state:', {
+      hasCachedArrays,
+      hasCurrentArrays,
+      isStep2Loading,
+      shouldShowLoading,
+      shouldShowForm
+    });
+    
+    return { shouldShowLoading, shouldShowForm };
+  };
+
   const renderCurrentStep = () => {
     const commonProps = {
       shareToken,
@@ -577,8 +613,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 2:
-        // Show loading state while fetching fresh data
-        if (isStep2Loading) {
+        const { shouldShowLoading, shouldShowForm } = getStep2RenderState();
+        
+        // Show loading state while waiting for data
+        if (shouldShowLoading) {
           return (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -590,21 +628,37 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           );
         }
         
-        return (
-          <div>
-            <StepBusinessCore
-              {...commonProps}
-              meetingId={workflowData?.meetingId}
-              initialData={currentStepData}
-              onDataChange={(data) => handleStepDataChange(2, data)}
-              onAiAnalyze={() => handleAiAnalyze(2)}
-            />
-            <AnalysisStatusIndicator 
-              nextStepNumber={3} 
-              status={analysisStatuses[3]} 
-            />
-          </div>
-        );
+        // Only show form when we have data or polling is complete
+        if (shouldShowForm) {
+          // Create a unique key based on array lengths to force remount when data changes
+          const arrayLengths = [
+            currentStepData?.primaryClientTypes?.length || 0,
+            currentStepData?.coreCompanyValues?.length || 0,
+            currentStepData?.currentSoftwareTools?.length || 0
+          ].join('-');
+          
+          const formKey = `step2-${arrayLengths}`;
+          
+          return (
+            <div>
+              <StepBusinessCore
+                key={formKey}
+                {...commonProps}
+                meetingId={workflowData?.meetingId}
+                initialData={currentStepData}
+                onDataChange={(data) => handleStepDataChange(2, data)}
+                onAiAnalyze={() => handleAiAnalyze(2)}
+              />
+              <AnalysisStatusIndicator 
+                nextStepNumber={3} 
+                status={analysisStatuses[3]} 
+              />
+            </div>
+          );
+        }
+        
+        // Fallback - should not reach here
+        return null;
       
       case 3:
         return (
