@@ -87,26 +87,32 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           );
           
           if (hasCachedArrays) {
-            // We have cached data with arrays, use it
+            // We have cached data with arrays, use it and stop loading
             console.log('[Workflow] Step 2 - using cached data with arrays');
             setCurrentStepData(cachedData);
+            setIsStep2Loading(false);  // Stop loading since we have data
             return;
           }
           
-          // No cached data or arrays are empty, start polling
-          setIsStep2Loading(true);
+          // No cached data or arrays are empty, continue with polling
           console.log('[Workflow] Step 2 - starting data fetch with polling');
           
           // Invalidate cache to ensure fresh fetch
           invalidateKey(cacheKey);
+          
+          // Set up cancellation for cleanup
+          let cancelled = false;
+          const cleanup = () => { cancelled = true; };
           
           // Poll for up to 30 seconds to get populated data
           let attempts = 0;
           const maxAttempts = 10; // 10 attempts * 3 seconds = 30 seconds max
           let dataLoaded = false;
           
-          while (attempts < maxAttempts && !dataLoaded) {
+          while (attempts < maxAttempts && !dataLoaded && !cancelled) {
             const data = await getStepData(workflowState.currentStep);
+            
+            if (cancelled) break; // Exit if component unmounted
             
             if (data) {
               // Check if arrays are populated
@@ -124,14 +130,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               
               if (hasData || attempts === maxAttempts - 1) {
                 // Data is populated or we've reached max attempts
-                setCurrentStepData(data);
-                setCachedData(cacheKey, data, 120000);
-                dataLoaded = true;
-                console.log('[Workflow] Step 2 data loaded successfully');
+                if (!cancelled) {
+                  setCurrentStepData(data);
+                  setCachedData(cacheKey, data, 120000);
+                  dataLoaded = true;
+                  console.log('[Workflow] Step 2 data loaded successfully');
+                }
               } else {
                 // Wait 3 seconds before next attempt
                 attempts++;
-                if (attempts < maxAttempts) {
+                if (attempts < maxAttempts && !cancelled) {
                   await new Promise(resolve => setTimeout(resolve, 3000));
                   // Invalidate cache for next attempt
                   invalidateKey(cacheKey);
@@ -143,9 +151,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             }
           }
           
-          setIsStep2Loading(false);
-          setStep2DonePolling(true);
-          return;
+          if (!cancelled) {
+            setIsStep2Loading(false);
+            setStep2DonePolling(true);
+          }
+          
+          return cleanup; // Return cleanup function for useEffect
         }
         
         // For other steps, use cache
@@ -167,7 +178,17 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey]);
 
-  // Reset Step 2 polling state when step changes
+  // Immediate entry-reset effect for Step 2 to prevent race conditions
+  useEffect(() => {
+    if (workflowState?.currentStep === 2) {
+      console.log('[Workflow] Step 2 ENTRY - resetting states for fresh start');
+      setStep2DonePolling(false);     // Ensure initial render treats as not done
+      setIsStep2Loading(true);        // Force loader from the first paint
+      setCurrentStepData({});         // Clear stale arrays that can trip readyData
+    }
+  }, [workflowState?.currentStep]);
+
+  // Reset Step 2 polling state when leaving step
   useEffect(() => {
     if (workflowState?.currentStep !== 2) {
       setIsStep2Loading(false);
@@ -588,13 +609,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     const shouldShowForm = !shouldShowLoading;
     
     console.log('[Workflow] Step 2 render state:', {
+      currentStep,
       hasCurrentArrays,
       hasCachedArrays,
       hasReadyData: !!readyData,
       isStep2Loading,
       step2DonePolling,
       shouldShowLoading,
-      shouldShowForm
+      shouldShowForm,
+      currentStepDataKeys: currentStepData ? Object.keys(currentStepData) : 'null',
+      cachedDataKeys: cached ? Object.keys(cached) : 'null'
     });
     
     return { shouldShowLoading, shouldShowForm, readyData };
