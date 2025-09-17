@@ -35,6 +35,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [step4PreFetched, setStep4PreFetched] = useState(false);
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
+  const [isStep2Loading, setIsStep2Loading] = useState(false);
   // Step 6 no longer needs these state variables - it just shows a thank you message
   // const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
   // const [step6Loading, setStep6Loading] = useState(false);
@@ -68,13 +69,38 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
 
 
-  // Load step data when step changes - with caching
+  // Load step data when step changes - with caching (except Step 2)
   useEffect(() => {
     if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
-        // Check cache first
+        // For Step 2, always fetch fresh data with loading state
+        if (workflowState.currentStep === 2) {
+          setIsStep2Loading(true);
+          console.log('[Workflow] Step 2 - forcing fresh data fetch');
+          
+          // Invalidate cache to ensure fresh fetch
+          invalidateKey(cacheKey);
+          
+          // Fetch fresh data from API
+          const data = await getStepData(workflowState.currentStep);
+          if (data) {
+            setCurrentStepData(data);
+            // Cache the fresh data
+            setCachedData(cacheKey, data, 120000);
+            console.log('[Workflow] Step 2 fresh data loaded:', {
+              hasClientTypes: data.primaryClientTypes?.length > 0,
+              hasValues: data.coreCompanyValues?.length > 0, 
+              hasTools: data.currentSoftwareTools?.length > 0
+            });
+          }
+          
+          setIsStep2Loading(false);
+          return;
+        }
+        
+        // For other steps, use cache
         const cachedData = getCachedData(cacheKey);
         if (cachedData) {
           setCurrentStepData(cachedData);
@@ -91,13 +117,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       };
       loadStepData();
     }
-  }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData]);
+  }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey]);
 
   // Scoped refetching for Step 2 when waiting for AI-extracted data
   useEffect(() => {
     if (
       workflowState?.currentStep === 2 && 
-      isInitialized
+      isInitialized &&
+      !isStep2Loading // Don't poll while initial load is happening
     ) {
       // Check if Step 2 arrays are empty
       const hasEmptyArrays = 
@@ -162,7 +189,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         };
       }
     }
-  }, [workflowState?.currentStep, isInitialized, currentStepData, shareToken, invalidateKey, getStepData, setCachedData]);
+  }, [workflowState?.currentStep, isInitialized, currentStepData, shareToken, invalidateKey, getStepData, setCachedData, isStep2Loading]);
 
   // Refresh step data when analysis completes to ensure UI shows latest data
   useEffect(() => {
@@ -573,6 +600,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 2:
+        // Show loading state while fetching fresh data
+        if (isStep2Loading) {
+          return (
+            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <p className="text-gray-600">Loading business information...</p>
+            </div>
+          );
+        }
+        
         return (
           <div>
             <StepBusinessCore
