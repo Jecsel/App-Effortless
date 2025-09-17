@@ -27,7 +27,7 @@ interface EvidenceQuote {
 interface AIFieldIndicatorProps {
   confidence?: number;
   evidence?: (string | EvidenceQuote)[];
-  analysisType?: 'sales' | 'passion' | 'personality' | 'techComfort' | 'operational' | 'businessCore';
+  analysisType?: 'sales' | 'passion' | 'personality' | 'techComfort' | 'operational' | 'businessCore' | 'freeTime' | 'currentReading';
   summary?: string;
   className?: string;
   fieldName: string;
@@ -42,6 +42,7 @@ interface AIFieldIndicatorProps {
   currentValue?: string; // Current field value for version control
   onVersionRestored?: () => void; // Callback when version is restored
   notAnalyzedReason?: string; // Reason why field wasn't analyzed
+  dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown'; // Data source
 }
 
 export function AIFieldIndicator({ 
@@ -61,7 +62,8 @@ export function AIFieldIndicator({
   fieldPath,
   currentValue,
   onVersionRestored,
-  notAnalyzedReason
+  notAnalyzedReason,
+  dataSource = 'unknown'
 }: AIFieldIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -77,11 +79,26 @@ export function AIFieldIndicator({
   };
   
   const getStatusBadge = () => {
-    if (!hasAnalysis) return { text: 'Not Analyzed', variant: 'secondary' as const };
-    if (confidence >= 90) return { text: 'High Confidence', variant: 'default' as const };
-    if (confidence > 70) return { text: 'Good Confidence', variant: 'default' as const };
-    if (confidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const };
-    return { text: 'Low Confidence', variant: 'outline' as const };
+    // If data came from a specific source, show that
+    if (dataSource === 'ghl_crm') {
+      return { text: 'Pre-filled from CRM', variant: 'secondary' as const, icon: '📋' };
+    }
+    if (dataSource === 'manual_entry') {
+      return { text: 'Manually Entered', variant: 'outline' as const, icon: '✏️' };
+    }
+    if (dataSource === 'ai_transcript') {
+      if (confidence >= 90) return { text: 'AI Analyzed - High Confidence', variant: 'default' as const, icon: '🤖' };
+      if (confidence > 70) return { text: 'AI Analyzed - Good Confidence', variant: 'default' as const, icon: '🤖' };
+      if (confidence >= 50) return { text: 'AI Analyzed - Medium Confidence', variant: 'secondary' as const, icon: '🤖' };
+      return { text: 'AI Analyzed - Low Confidence', variant: 'outline' as const, icon: '🤖' };
+    }
+    
+    // Default case
+    if (!hasAnalysis) return { text: 'Not Analyzed', variant: 'secondary' as const, icon: '❔' };
+    if (confidence >= 90) return { text: 'High Confidence', variant: 'default' as const, icon: '✅' };
+    if (confidence > 70) return { text: 'Good Confidence', variant: 'default' as const, icon: '👍' };
+    if (confidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const, icon: '⚠️' };
+    return { text: 'Low Confidence', variant: 'outline' as const, icon: '⚠️' };
   };
 
   // Helper to check if evidence is structured or simple string
@@ -144,10 +161,11 @@ export function AIFieldIndicator({
               {/* Status Badge */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600">Status:</span>
-                <Badge variant={getStatusBadge().variant}>
+                <Badge variant={getStatusBadge().variant} className="flex items-center gap-1">
+                  {getStatusBadge().icon && <span>{getStatusBadge().icon}</span>}
                   {getStatusBadge().text}
                 </Badge>
-                {hasAnalysis && confidence > 0 && (
+                {hasAnalysis && confidence > 0 && dataSource === 'ai_transcript' && (
                   <span className="text-xs text-gray-500 ml-2">
                     {Math.round(confidence)}% confidence
                   </span>
@@ -286,8 +304,53 @@ export function AIFieldIndicator({
                 </div>
               )}
               
+              {/* Data Source Information */}
+              {dataSource === 'ghl_crm' && (
+                <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                  <div className="flex items-start gap-3">
+                    <Info className="w-5 h-5 text-blue-600 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-800">
+                        Data Pre-filled from GoHighLevel CRM
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        <p className="text-sm text-gray-600">
+                          {notAnalyzedReason || 
+                           'This information was imported from your GoHighLevel contact record.'}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          This data was not extracted from the meeting transcript. It was automatically populated from your CRM system.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {dataSource === 'manual_entry' && (
+                <div className="p-4 bg-gray-50 rounded-lg border border-gray-300">
+                  <div className="flex items-start gap-3">
+                    <Info className="w-5 h-5 text-gray-600 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-800">
+                        Manually Entered Data
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        <p className="text-sm text-gray-600">
+                          {notAnalyzedReason || 
+                           'This value was entered manually, not extracted from the meeting transcript.'}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          You or someone else typed this information directly into the form.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               {/* No Analysis Message - Enhanced */}
-              {!hasAnalysis && (
+              {!hasAnalysis && dataSource === 'unknown' && (
                 <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                   <div className="flex items-start gap-3">
                     <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
@@ -306,7 +369,6 @@ export function AIFieldIndicator({
                             <li>• Topic wasn't covered in the conversation</li>
                             <li>• Information was too vague to extract</li>
                             <li>• Field requires manual input</li>
-                            <li>• Data came from another source (e.g., CRM)</li>
                           </ul>
                         </div>
                         <p className="text-sm text-blue-600 font-medium mt-2">

@@ -136,7 +136,7 @@ export function StepPersonalProfile({
   const [prefilledMetadata, setPrefilledMetadata] = useState<PrefilledMetadata>({});
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [hasPrefilledData, setHasPrefilledData] = useState(false);
-  const [prefilledFields, setPrefilledFields] = useState<Set<keyof PersonalProfile>>(new Set());
+  const [prefilledFields, setPrefilledFields] = useState<Set<string>>(new Set());
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<{
     analysisStatus?: 'idle' | 'analyzing' | 'completed' | 'failed';
     analysisTimestamp?: string;
@@ -476,6 +476,85 @@ export function StepPersonalProfile({
     }
   }, [shareToken, aiAnalysisMetadata?.analysisStatus, form, aiAnalysisMetadata]);
 
+  // Helper function to determine data source
+  const getDataSource = (fieldName: string): 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown' => {
+    // Check if field was filled by AI from transcript
+    const analysisKey = `${fieldName}Analysis` as keyof PrefilledMetadata;
+    const fieldAnalysis = prefilledMetadata[analysisKey] as any;
+    if (fieldAnalysis?.sourceQuotes?.length > 0) {
+      return 'ai_transcript';
+    }
+    
+    // Check if field was prefilled from GHL
+    if (prefilledMetadata.prefilledFrom && prefilledMetadata.prefilledFrom !== 'none' && 
+        prefilledMetadata.prefilledFields?.includes(fieldName)) {
+      return 'ghl_crm';
+    }
+    
+    // Check if field has value but no clear source
+    const value = form.watch(fieldName as keyof PersonalProfile);
+    if (value && (typeof value === 'string' ? value.length > 0 : true)) {
+      return 'manual_entry';
+    }
+    
+    return 'unknown';
+  };
+
+  // Helper function to get AI field data for passion field
+  const getPassionFieldData = () => {
+    const hasValue = (watchedPassions?.length || 0) > 5;
+    const hasAnalysis = prefilledMetadata.passionAnalysis?.sourceQuotes && 
+                       prefilledMetadata.passionAnalysis.sourceQuotes.length > 0;
+    const dataSource = getDataSource('passions');
+    
+    if (hasAnalysis) {
+      return {
+        hasAnalysis: true,
+        confidence: (prefilledMetadata.passionAnalysis as any)?.confidence || 85,
+        evidence: prefilledMetadata.passionAnalysis?.sourceQuotes,
+        analysisType: 'passion' as const,
+        summary: prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion',
+        analysisPrompt: prefilledMetadata.passionAnalysis?.analysisPrompt,
+        aiModel: prefilledMetadata.passionAnalysis?.aiModel,
+        aiProvider: prefilledMetadata.passionAnalysis?.aiProvider,
+        analysisTimestamp: prefilledMetadata.passionAnalysis?.analysisTimestamp,
+        shareToken,
+        fieldPath: 'personalProfile.passions',
+        fieldName: 'Passions & Interests',
+        fieldValue: watchedPassions || '',
+        currentValue: watchedPassions || '',
+        dataSource: 'ai_transcript' as const,
+      };
+    }
+    
+    // Data from another source
+    let notAnalyzedReason = '';
+    if (dataSource === 'ghl_crm') {
+      notAnalyzedReason = `This data was pre-filled from your GoHighLevel contact record (${
+        prefilledMetadata.prefilledFrom === 'ghl_linked' ? 'linked account' : 'auto-matched'
+      }). It was not extracted from the meeting transcript.`;
+    } else if (dataSource === 'manual_entry') {
+      notAnalyzedReason = 'This value was manually entered and was not extracted from the meeting transcript.';
+    } else if (!hasValue) {
+      notAnalyzedReason = 'This topic was not discussed in the meeting transcript. You can manually add this information.';
+    }
+    
+    return {
+      hasAnalysis: false,
+      confidence: 0,
+      evidence: [],
+      analysisType: 'passion' as const,
+      summary: '',
+      shareToken,
+      fieldPath: 'personalProfile.passions',
+      fieldName: 'Passions & Interests',
+      fieldValue: watchedPassions || '',
+      currentValue: watchedPassions || '',
+      dataSource,
+      notAnalyzedReason,
+    };
+  };
+
   const handleAiAnalyze = () => {
     if (onAiAnalyze) {
       onAiAnalyze();
@@ -781,19 +860,7 @@ export function StepPersonalProfile({
                         </FormItem>
                         <div className="pt-6">
                           <AIFieldIndicator
-                            hasAnalysis={(watchedPassions?.length || 0) > 5}
-                            confidence={prefilledMetadata.confidence || 85}
-                            evidence={prefilledMetadata.passionAnalysis?.sourceQuotes}
-                            analysisType="passion"
-                            summary={prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion'}
-                            analysisPrompt={prefilledMetadata.passionAnalysis?.analysisPrompt}
-                            aiModel={prefilledMetadata.passionAnalysis?.aiModel}
-                            aiProvider={prefilledMetadata.passionAnalysis?.aiProvider}
-                            analysisTimestamp={prefilledMetadata.passionAnalysis?.analysisTimestamp}
-                            shareToken={shareToken}
-                            fieldPath="personalProfile.passions"
-                            fieldName="Passions & Interests"
-                            currentValue={watchedPassions || ''}
+                            {...getPassionFieldData()}
                             onVersionRestored={() => {
                               // Invalidate queries to refresh form data
                               queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
@@ -945,9 +1012,9 @@ export function StepPersonalProfile({
                         <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={(watchedFreeTime?.length || 0) > 5}
-                            confidence={prefilledMetadata.freeTimeAnalysis?.confidence || 45}
+                            confidence={(prefilledMetadata.freeTimeAnalysis as any)?.confidence || 45}
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
-                            analysisType="freeTime"
+                            analysisType="freeTime" as const
                             summary={prefilledMetadata.freeTimeAnalysis?.summary || "No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."}
                             shareToken={shareToken}
                             fieldPath="personalProfile.freeTimeActivities"
