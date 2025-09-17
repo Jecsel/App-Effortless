@@ -136,33 +136,16 @@ export function StepOperationalInsights({
     roles: initialData?.teamStructure?.roles || [],
     others: initialData?.teamStructure?.others || '',
   });
-  const [busyImpact, setBusyImpact] = useState<any>({
-    // Text fields matching database schema (handle both old and new field names)
-    quoteResponseTime: (initialData?.busyImpact as any)?.quoteResponseTime || 
-                       (typeof (initialData?.busyImpact as any)?.quoteResponseTimes === 'string' 
-                         ? (initialData?.busyImpact as any)?.quoteResponseTimes 
-                         : (initialData?.busyImpact as any)?.quoteResponseTimes?.current) || '',
-    jobUpdateFrequency: (initialData?.busyImpact as any)?.jobUpdateFrequency || '',
-    customerCommunicationQuality: (initialData?.busyImpact as any)?.customerCommunicationQuality || 
-                                   (typeof (initialData?.busyImpact as any)?.customerCommunication === 'string'
-                                     ? (initialData?.busyImpact as any)?.customerCommunication
-                                     : (initialData?.busyImpact as any)?.customerCommunication?.current) || '',
-    // Score fields (1-10)
-    quoteResponseScore: (initialData?.busyImpact as any)?.quoteResponseScore || 5,
-    jobUpdateScore: (initialData?.busyImpact as any)?.jobUpdateScore || 5,
-    communicationScore: (initialData?.busyImpact as any)?.communicationScore || 5,
-    projectCompletionScore: (initialData?.busyImpact as any)?.projectCompletionScore || 5,
-    customerSatisfactionScore: (initialData?.busyImpact as any)?.customerSatisfactionScore || 5,
-    revenueImpactScore: (initialData?.busyImpact as any)?.revenueImpactScore || 5,
-    teamStressScore: (initialData?.busyImpact as any)?.teamStressScore || 5,
-    // Notes fields
-    quoteResponseNotes: (initialData?.busyImpact as any)?.quoteResponseNotes || '',
-    jobUpdateNotes: (initialData?.busyImpact as any)?.jobUpdateNotes || '',
-    communicationNotes: (initialData?.busyImpact as any)?.communicationNotes || '',
-    projectCompletionNotes: (initialData?.busyImpact as any)?.projectCompletionNotes || '',
-    customerSatisfactionNotes: (initialData?.busyImpact as any)?.customerSatisfactionNotes || '',
-    revenueImpactNotes: (initialData?.busyImpact as any)?.revenueImpactNotes || '',
-    teamStressNotes: (initialData?.busyImpact as any)?.teamStressNotes || '',
+  const [busyImpact, setBusyImpact] = useState({
+    quoteResponseTimes: typeof initialData?.busyImpact?.quoteResponseTimes === 'string' 
+      ? initialData.busyImpact.quoteResponseTimes 
+      : initialData?.busyImpact?.quoteResponseTimes?.current || '',
+    jobUpdateFrequency: typeof initialData?.busyImpact?.jobUpdateFrequency === 'string'
+      ? initialData.busyImpact.jobUpdateFrequency
+      : initialData?.busyImpact?.jobUpdateFrequency?.current || '',
+    customerCommunication: typeof initialData?.busyImpact?.customerCommunication === 'string'
+      ? initialData.busyImpact.customerCommunication
+      : initialData?.busyImpact?.customerCommunication?.current || '',
   });
 
   const form = useForm<OperationalInsights>({
@@ -187,7 +170,11 @@ export function StepOperationalInsights({
     if (!isLoadingData) {
       const formData = {
         currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
-        busyImpact: busyImpact, // Pass complete busyImpact state with all fields
+        busyImpact: {
+          quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+          jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+          customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+        },
         timeAllocation,
         teamStructure,
         goals12Months: { transcriptGoals: goals12Months },
@@ -525,17 +512,15 @@ export function StepOperationalInsights({
       }
       if (aiSuggestions.busyImpact) {
         const busyImpactUpdate = {
-          quoteResponseTime: typeof (aiSuggestions.busyImpact as any).quoteResponseTimes === 'string' 
-            ? (aiSuggestions.busyImpact as any).quoteResponseTimes 
-            : (aiSuggestions.busyImpact as any).quoteResponseTimes?.current || 
-              (aiSuggestions.busyImpact as any).quoteResponseTime || '',
+          quoteResponseTimes: typeof aiSuggestions.busyImpact.quoteResponseTimes === 'string' 
+            ? aiSuggestions.busyImpact.quoteResponseTimes 
+            : aiSuggestions.busyImpact.quoteResponseTimes?.current || '',
           jobUpdateFrequency: typeof aiSuggestions.busyImpact.jobUpdateFrequency === 'string'
             ? aiSuggestions.busyImpact.jobUpdateFrequency
             : aiSuggestions.busyImpact.jobUpdateFrequency?.current || '',
-          customerCommunicationQuality: typeof (aiSuggestions.busyImpact as any).customerCommunication === 'string'
-            ? (aiSuggestions.busyImpact as any).customerCommunication
-            : (aiSuggestions.busyImpact as any).customerCommunication?.current || 
-              (aiSuggestions.busyImpact as any).customerCommunicationQuality || '',
+          customerCommunication: typeof aiSuggestions.busyImpact.customerCommunication === 'string'
+            ? aiSuggestions.busyImpact.customerCommunication
+            : aiSuggestions.busyImpact.customerCommunication?.current || '',
         };
         setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
       }
@@ -762,17 +747,15 @@ export function StepOperationalInsights({
         if (responseData.busyImpact) {
           console.log('🔍 Auto-populating busy impact from AI:', responseData.busyImpact);
           const busyImpactUpdate = {
-            quoteResponseTime: typeof (responseData.busyImpact as any).quoteResponseTimes === 'string' 
-              ? (responseData.busyImpact as any).quoteResponseTimes 
-              : (responseData.busyImpact as any).quoteResponseTimes?.current || 
-                (responseData.busyImpact as any).quoteResponseTime || '',
+            quoteResponseTimes: typeof responseData.busyImpact.quoteResponseTimes === 'string' 
+              ? responseData.busyImpact.quoteResponseTimes 
+              : responseData.busyImpact.quoteResponseTimes?.current || '',
             jobUpdateFrequency: typeof responseData.busyImpact.jobUpdateFrequency === 'string'
               ? responseData.busyImpact.jobUpdateFrequency
               : responseData.busyImpact.jobUpdateFrequency?.current || '',
-            customerCommunicationQuality: typeof (responseData.busyImpact as any).customerCommunication === 'string'
-              ? (responseData.busyImpact as any).customerCommunication
-              : (responseData.busyImpact as any).customerCommunication?.current || 
-                (responseData.busyImpact as any).customerCommunicationQuality || '',
+            customerCommunication: typeof responseData.busyImpact.customerCommunication === 'string'
+              ? responseData.busyImpact.customerCommunication
+              : responseData.busyImpact.customerCommunication?.current || '',
           };
           setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
         }
@@ -856,7 +839,11 @@ export function StepOperationalInsights({
     
     const completeData = {
       currentChallenges: allChallenges,
-      busyImpact: busyImpact, // Pass the complete busyImpact state with all fields
+      busyImpact: {
+        quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+        jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+        customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+      },
       timeAllocation,
       teamStructure,
       goals12Months: { transcriptGoals: goals12Months },
@@ -1086,9 +1073,37 @@ export function StepOperationalInsights({
         {/* Business Impact Analysis - Beside Current Challenges */}
         <div>
           <BusyImpactSection
-            data={busyImpact}
+            data={{
+              quoteResponseTime: busyImpact.quoteResponseTimes,
+              jobUpdateFrequency: busyImpact.jobUpdateFrequency,
+              customerCommunicationQuality: busyImpact.customerCommunication,
+              // Include all new fields if they exist in busyImpact
+              ...(busyImpact as any)
+            }}
             shareToken={shareToken}
-            onChange={(data) => setBusyImpact(data)}
+            onChange={(data) => setBusyImpact(prev => ({
+              ...prev,
+              quoteResponseTimes: data.quoteResponseTime || '',
+              jobUpdateFrequency: data.jobUpdateFrequency || '',
+              customerCommunication: data.customerCommunicationQuality || '',
+              // Store the simplified fields
+              quoteResponseScore: data.quoteResponseScore,
+              jobUpdateScore: data.jobUpdateScore,
+              communicationScore: data.communicationScore,
+              projectCompletionScore: data.projectCompletionScore,
+              resourceUtilizationScore: data.resourceUtilizationScore,
+              customerSatisfactionScore: data.customerSatisfactionScore,
+              revenueImpactScore: data.revenueImpactScore,
+              teamStressScore: data.teamStressScore,
+              quoteResponseNotes: data.quoteResponseNotes,
+              jobUpdateNotes: data.jobUpdateNotes,
+              communicationNotes: data.communicationNotes,
+              projectCompletionNotes: data.projectCompletionNotes,
+              resourceUtilizationNotes: data.resourceUtilizationNotes,
+              customerSatisfactionNotes: data.customerSatisfactionNotes,
+              revenueImpactNotes: data.revenueImpactNotes,
+              teamStressNotes: data.teamStressNotes
+            }))}
             isLoading={isLoading}
             aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
               quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
