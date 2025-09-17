@@ -1,9 +1,9 @@
 import { db } from '../db';
-import { meetingsTable, sharedWorkflowSubmissionsTable } from '../../shared/schema';
+import { meetings as meetingsTable, sharedAnalysisWorkflowSubmissions as sharedWorkflowSubmissionsTable } from '../../shared/schema';
 import { eq, and, or, isNull, lt, sql } from 'drizzle-orm';
-import { createLogger } from '../utils/logger';
+import { SharedAnalysisLogger as log } from '../utils/logger';
 
-const log = createLogger('AIExtractionErrorRecovery');
+// Logger is already imported above as SharedAnalysisLogger
 
 export interface RecoveryOptions {
   maxRetries?: number;
@@ -251,7 +251,7 @@ export class AIExtractionErrorRecovery {
       try {
         await db.update(meetingsTable)
           .set({
-            syncStatus: 'extraction_failed',
+            status: 'extraction_failed',
             lastError: `AI extraction failed for ${unrecoveredErrors.length} fields`
           })
           .where(eq(meetingsTable.id, meetingId));
@@ -275,8 +275,8 @@ export class AIExtractionErrorRecovery {
     const cutoffTime = new Date(Date.now() - hoursToKeep * 60 * 60 * 1000);
     let cleanedCount = 0;
     
-    for (const [key, errors] of this.errorLog.entries()) {
-      const recentErrors = errors.filter(e => e.timestamp > cutoffTime);
+    for (const [key, errors] of Array.from(this.errorLog.entries())) {
+      const recentErrors = errors.filter((e: ExtractionError) => e.timestamp > cutoffTime);
       
       if (recentErrors.length === 0) {
         this.errorLog.delete(key);
@@ -307,9 +307,9 @@ export class AIExtractionErrorRecovery {
     let recoveredErrors = 0;
     const errorsByType: Record<string, number> = {};
     
-    for (const errors of this.errorLog.values()) {
+    for (const errors of Array.from(this.errorLog.values())) {
       totalErrors += errors.length;
-      recoveredErrors += errors.filter(e => e.recovered).length;
+      recoveredErrors += errors.filter((e: ExtractionError) => e.recovered).length;
       
       for (const error of errors) {
         errorsByType[error.errorType] = (errorsByType[error.errorType] || 0) + 1;
