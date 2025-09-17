@@ -109,6 +109,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           };
           
           // Try immediate fetch first (0ms delay)
+          // Force cache bypass before immediate fetch
+          await queryClient.invalidateQueries({ 
+            queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${workflowState.currentStep}/data` : `/api/shared-workflow/meeting/${meetingId}/step/${workflowState.currentStep}/data`] 
+          });
+          await queryClient.invalidateQueries({ 
+            queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${workflowState.currentStep}` : `/api/shared-workflow/meeting/${meetingId}/step/${workflowState.currentStep}`] 
+          });
+          
           const immediateData = await getStepData(workflowState.currentStep);
           if (immediateData) {
             const hasImmediateData = 
