@@ -170,50 +170,7 @@ export function StepBusinessCore({
     },
   });
   
-  // Update state when initialData changes (for when background extraction completes)
-  useEffect(() => {
-    if (initialData) {
-      // Update arrays if they have data
-      if (initialData.primaryClientTypes && initialData.primaryClientTypes.length > 0) {
-        setPrimaryClientTypes(initialData.primaryClientTypes);
-        form.setValue('primaryClientTypes', initialData.primaryClientTypes);
-      }
-      if (initialData.coreCompanyValues && initialData.coreCompanyValues.length > 0) {
-        setCoreCompanyValues(initialData.coreCompanyValues);
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
-      }
-      if (initialData.currentSoftwareTools && initialData.currentSoftwareTools.length > 0) {
-        setCurrentSoftwareTools(initialData.currentSoftwareTools);
-        form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
-      }
-      
-      // Update other fields if they have values
-      if (initialData.website) {
-        form.setValue('website', initialData.website);
-      }
-      if (initialData.industryType && initialData.industryType.length > 0) {
-        form.setValue('industryType', initialData.industryType);
-      }
-      if (initialData.businessDescription) {
-        form.setValue('businessDescription', initialData.businessDescription);
-      }
-      if (initialData.businessRunningLength) {
-        form.setValue('businessRunningLength', initialData.businessRunningLength);
-      }
-      if (initialData.socialPages && initialData.socialPages.length > 0) {
-        setSocialPages(initialData.socialPages);
-        form.setValue('socialPages', initialData.socialPages);
-      }
-      
-      log.debug('StepBusinessCore: Updated fields from initialData', {
-        hasClientTypes: initialData.primaryClientTypes?.length > 0,
-        hasValues: initialData.coreCompanyValues?.length > 0,
-        hasTools: initialData.currentSoftwareTools?.length > 0,
-        website: !!initialData.website,
-        industry: initialData.industryType?.length > 0
-      });
-    }
-  }, [initialData, form]);
+  // Removed duplicate useEffect - using form.reset() method below instead
   
   // Log initial mount
   useEffect(() => {
@@ -231,9 +188,9 @@ export function StepBusinessCore({
     if (!initialData) return;
     
     console.log('📥 [StepBusinessCore] Resetting form with new initialData:', {
-      hasClientTypes: initialData.primaryClientTypes?.length > 0,
-      hasValues: initialData.coreCompanyValues?.length > 0,
-      hasTools: initialData.currentSoftwareTools?.length > 0
+      hasClientTypes: (initialData.primaryClientTypes?.length ?? 0) > 0,
+      hasValues: (initialData.coreCompanyValues?.length ?? 0) > 0,
+      hasTools: (initialData.currentSoftwareTools?.length ?? 0) > 0
     });
     
     // Prepare the complete form data
