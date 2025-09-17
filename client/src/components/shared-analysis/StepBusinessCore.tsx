@@ -78,7 +78,12 @@ export function StepBusinessCore({
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
     if (!aiAnalysisMetadata) {
-      return { confidence: 0, evidence: [], summary: '' };
+      return { 
+        confidence: 0, 
+        evidence: [], 
+        summary: '', 
+        notAnalyzedReason: 'Analysis metadata not available yet. Please wait for AI processing to complete.'
+      };
     }
     
     // Get the actual field value for display in modal
@@ -98,13 +103,32 @@ export function StepBusinessCore({
     // Check for field-specific evidence from EnhancedBusinessAnalysisService
     const evidenceKey = `${fieldName}Evidence`;
     const confidenceKey = `${fieldName}Confidence`;
+    const reasonKey = `${fieldName}NotAnalyzedReason`;
     
+    // Handle specific evidence from enhanced services
     if (aiAnalysisMetadata[evidenceKey] && aiAnalysisMetadata[evidenceKey].length > 0) {
+      // Format evidence to include structured data if available
+      const formattedEvidence = aiAnalysisMetadata[evidenceKey].map((item: any) => {
+        if (typeof item === 'object' && item.quote) {
+          return {
+            quote: item.quote,
+            speaker: item.speaker || 'Participant',
+            timestamp: item.timestamp,
+            reasoning: item.reasoning || item.reason,
+            confidence: item.confidence
+          };
+        }
+        return item; // Return as-is if it's a simple string
+      });
+      
       return {
         confidence: (aiAnalysisMetadata[confidenceKey] || 0.75) * 100,
-        evidence: aiAnalysisMetadata[evidenceKey],
-        summary: `AI-analyzed from meeting transcript`,
-        fieldValue
+        evidence: formattedEvidence,
+        summary: `AI extracted this information from the meeting transcript with ${Math.round((aiAnalysisMetadata[confidenceKey] || 0.75) * 100)}% confidence`,
+        fieldValue,
+        aiProvider: aiAnalysisMetadata.aiProvider || 'claude',
+        aiModel: aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+        analysisTimestamp: aiAnalysisMetadata.analysisTimestamp
       };
     }
     
@@ -112,12 +136,41 @@ export function StepBusinessCore({
     const analysisKey = `${fieldName}Analysis`;
     const fieldData = aiAnalysisMetadata[analysisKey];
     
-    if (fieldData && (fieldData.sourceQuotes || fieldData.confidence)) {
+    if (fieldData && (fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.confidence)) {
+      // Format evidence quotes if available
+      const quotes = fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.evidence || [];
+      const formattedEvidence = quotes.map((item: any) => {
+        if (typeof item === 'object' && (item.quote || item.text)) {
+          return {
+            quote: item.quote || item.text,
+            speaker: item.speaker || 'Participant',
+            timestamp: item.timestamp,
+            reasoning: item.reasoning || item.reason || item.analysis,
+            confidence: item.confidence
+          };
+        }
+        return item;
+      });
+      
       return {
         confidence: fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75,
-        evidence: fieldData.sourceQuotes || fieldData.evidence || [],
-        summary: fieldData.summary || fieldData.analysis || `AI-analyzed from business discussion`,
-        fieldValue
+        evidence: formattedEvidence,
+        summary: fieldData.summary || fieldData.analysis || `AI analyzed this field from the meeting discussion`,
+        fieldValue,
+        aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
+        aiModel: fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+        analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp
+      };
+    }
+    
+    // Check if there's a reason why field wasn't analyzed
+    if (aiAnalysisMetadata[reasonKey]) {
+      return {
+        confidence: 0,
+        evidence: [],
+        summary: '',
+        fieldValue,
+        notAnalyzedReason: aiAnalysisMetadata[reasonKey]
       };
     }
     
@@ -126,20 +179,22 @@ export function StepBusinessCore({
     
     if (hasValue) {
       // For arrays with multiple items or substantial text, show medium confidence
-      if (Array.isArray(fieldValue) && fieldValue.length >= 3) {
+      if (Array.isArray(fieldValue) && fieldValue.length >= 2) {
         return {
-          confidence: 75,
+          confidence: 65,
           evidence: [],
-          summary: `Content likely from AI analysis`,
-          fieldValue
+          summary: `Values present but specific transcript evidence not available. This may have been extracted from general discussion or pre-filled from other sources.`,
+          fieldValue,
+          notAnalyzedReason: 'Specific evidence quotes not captured during extraction, but values were identified in the conversation.'
         };
       }
-      if (typeof fieldValue === 'string' && fieldValue.length > 50) {
+      if (typeof fieldValue === 'string' && fieldValue.length > 30) {
         return {
-          confidence: 70,
+          confidence: 60,
           evidence: [],
-          summary: `Content likely from AI analysis`,
-          fieldValue
+          summary: `Content present but specific evidence not tracked. May be from general discussion or other sources.`,
+          fieldValue,
+          notAnalyzedReason: 'Value exists but detailed evidence tracking was not captured for this field.'
         };
       }
     }
@@ -149,7 +204,8 @@ export function StepBusinessCore({
       confidence: 0,
       evidence: [],
       summary: '',
-      fieldValue
+      fieldValue,
+      notAnalyzedReason: `This field was not discussed in the meeting transcript or the AI couldn't extract relevant information. You can manually add this information if needed.`
     };
   };
 

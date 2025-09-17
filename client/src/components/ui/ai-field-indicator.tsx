@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Brain, X, Clock, Cpu, FileText, AlertCircle } from 'lucide-react';
+import { Brain, X, Clock, Cpu, FileText, AlertCircle, User, MessageSquare, Target, Info } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -13,9 +13,20 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
+// Enhanced evidence structure to match backend data
+interface EvidenceQuote {
+  quote: string;
+  speaker?: string;
+  timestamp?: string;
+  reasoning?: string;
+  confidence?: number;
+  // Legacy support for simple string evidence
+  [key: string]: any;
+}
+
 interface AIFieldIndicatorProps {
   confidence?: number;
-  evidence?: string[];
+  evidence?: (string | EvidenceQuote)[];
   analysisType?: 'sales' | 'passion' | 'personality' | 'techComfort' | 'operational' | 'businessCore';
   summary?: string;
   className?: string;
@@ -30,6 +41,7 @@ interface AIFieldIndicatorProps {
   fieldPath?: string; // Path to the field for version control
   currentValue?: string; // Current field value for version control
   onVersionRestored?: () => void; // Callback when version is restored
+  notAnalyzedReason?: string; // Reason why field wasn't analyzed
 }
 
 export function AIFieldIndicator({ 
@@ -48,7 +60,8 @@ export function AIFieldIndicator({
   shareToken,
   fieldPath,
   currentValue,
-  onVersionRestored
+  onVersionRestored,
+  notAnalyzedReason
 }: AIFieldIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -59,7 +72,7 @@ export function AIFieldIndicator({
   // Determine icon color based on analysis status and confidence
   const getIconColor = () => {
     if (!hasAnalysis) return 'text-gray-400'; // No analysis
-    if (!isHighConfidence) return 'text-gray-500'; // Low confidence  
+    if (!isHighConfidence) return 'text-amber-500'; // Low confidence  
     return 'text-blue-500'; // High confidence (71% or more)
   };
   
@@ -69,6 +82,26 @@ export function AIFieldIndicator({
     if (confidence > 70) return { text: 'Good Confidence', variant: 'default' as const };
     if (confidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const };
     return { text: 'Low Confidence', variant: 'outline' as const };
+  };
+
+  // Helper to check if evidence is structured or simple string
+  const isStructuredEvidence = (item: string | EvidenceQuote): item is EvidenceQuote => {
+    return typeof item === 'object' && 'quote' in item;
+  };
+
+  // Format timestamp for display
+  const formatTimestamp = (timestamp: string) => {
+    if (!timestamp) return '';
+    // If it's in seconds format (like "00:15:32"), return as is
+    if (/^\d{2}:\d{2}:\d{2}$/.test(timestamp)) {
+      return timestamp;
+    }
+    // Otherwise try to parse as date
+    try {
+      return format(new Date(timestamp), 'h:mm:ss a');
+    } catch {
+      return timestamp;
+    }
   };
 
   return (
@@ -81,14 +114,14 @@ export function AIFieldIndicator({
           setIsModalOpen(true);
         }}
         className={`inline-flex items-center justify-center p-1 rounded hover:bg-gray-100 transition-colors ${className}`}
-        title={hasAnalysis ? `AI Analysis: ${Math.round(confidence)}% confidence` : 'No AI analysis available'}
+        title={hasAnalysis ? `AI Analysis: ${Math.round(confidence)}% confidence` : 'AI analysis details'}
       >
         <Brain className={`w-4 h-4 ${getIconColor()}`} />
       </button>
 
       {/* Analysis Details Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh]">
+        <DialogContent className="max-w-3xl max-h-[85vh]">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -106,7 +139,7 @@ export function AIFieldIndicator({
             </DialogTitle>
           </DialogHeader>
           
-          <ScrollArea className="max-h-[60vh]">
+          <ScrollArea className="max-h-[65vh]">
             <div className="space-y-4 pr-4">
               {/* Status Badge */}
               <div className="flex items-center gap-2">
@@ -114,25 +147,38 @@ export function AIFieldIndicator({
                 <Badge variant={getStatusBadge().variant}>
                   {getStatusBadge().text}
                 </Badge>
+                {hasAnalysis && confidence > 0 && (
+                  <span className="text-xs text-gray-500 ml-2">
+                    {Math.round(confidence)}% confidence
+                  </span>
+                )}
               </div>
 
-              {/* Confidence Score */}
-              {hasAnalysis && (
+              {/* Confidence Score Visual */}
+              {hasAnalysis && confidence > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm text-gray-600">Confidence Level</span>
                     <span className="text-sm font-bold">
-                      {confidence ? `${Math.round(confidence)}%` : 'N/A'}
+                      {Math.round(confidence)}%
                     </span>
                   </div>
-                  {confidence > 0 && (
-                    <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                      <div 
-                        className={`absolute inset-y-0 left-0 ${isHighConfidence ? 'bg-blue-500' : 'bg-gray-400'} rounded-full transition-all`}
-                        style={{ width: `${confidence}%` }}
-                      />
-                    </div>
-                  )}
+                  <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                    <div 
+                      className={`absolute inset-y-0 left-0 ${
+                        confidence >= 90 ? 'bg-green-500' :
+                        confidence >= 70 ? 'bg-blue-500' :
+                        confidence >= 50 ? 'bg-amber-500' :
+                        'bg-gray-400'
+                      } rounded-full transition-all`}
+                      style={{ width: `${confidence}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between mt-1">
+                    <span className="text-xs text-gray-500">0%</span>
+                    <span className="text-xs text-gray-500">50%</span>
+                    <span className="text-xs text-gray-500">100%</span>
+                  </div>
                 </div>
               )}
               
@@ -142,13 +188,20 @@ export function AIFieldIndicator({
                   <h4 className="text-sm font-medium text-gray-700 mb-2">Current Value</h4>
                   <Card className="p-3 bg-gray-50">
                     {Array.isArray(fieldValue) ? (
-                      <ul className="space-y-1">
-                        {fieldValue.map((item, idx) => (
-                          <li key={idx} className="text-sm text-gray-600">• {item}</li>
-                        ))}
-                      </ul>
+                      fieldValue.length > 0 ? (
+                        <ul className="space-y-1">
+                          {fieldValue.map((item, idx) => (
+                            <li key={idx} className="text-sm text-gray-700 flex items-start">
+                              <span className="text-blue-500 mr-2">•</span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-gray-500 italic">No values set</p>
+                      )
                     ) : (
-                      <p className="text-sm text-gray-600">{fieldValue || 'No value set'}</p>
+                      <p className="text-sm text-gray-700">{fieldValue || 'No value set'}</p>
                     )}
                   </Card>
                 </div>
@@ -157,32 +210,119 @@ export function AIFieldIndicator({
               {/* Analysis Summary */}
               {summary && (
                 <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Analysis Summary</h4>
-                  <p className="text-sm text-gray-600">{summary}</p>
+                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                    <Info className="w-4 h-4" />
+                    Analysis Summary
+                  </h4>
+                  <Card className="p-3 bg-blue-50 border-blue-200">
+                    <p className="text-sm text-gray-700">{summary}</p>
+                  </Card>
                 </div>
               )}
               
               {/* Evidence from Transcript */}
               {evidence && evidence.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">
+                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                    <MessageSquare className="w-4 h-4" />
                     Evidence from Transcript ({evidence.length} quote{evidence.length !== 1 ? 's' : ''})
                   </h4>
-                  <div className="space-y-2">
-                    {evidence.map((quote, idx) => (
-                      <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
-                        <p className="text-sm text-gray-700 italic">"{quote}"</p>
-                      </Card>
-                    ))}
+                  <div className="space-y-3">
+                    {evidence.map((item, idx) => {
+                      if (isStructuredEvidence(item)) {
+                        // Structured evidence with speaker, timestamp, etc.
+                        return (
+                          <Card key={idx} className="p-4 bg-blue-50 border-blue-200">
+                            <div className="space-y-2">
+                              {/* Quote */}
+                              <p className="text-sm text-gray-800 italic">
+                                "{item.quote}"
+                              </p>
+                              
+                              {/* Metadata */}
+                              <div className="flex flex-wrap gap-3 text-xs">
+                                {item.speaker && (
+                                  <div className="flex items-center gap-1 text-gray-600">
+                                    <User className="w-3 h-3" />
+                                    <span>{item.speaker}</span>
+                                  </div>
+                                )}
+                                {item.timestamp && (
+                                  <div className="flex items-center gap-1 text-gray-600">
+                                    <Clock className="w-3 h-3" />
+                                    <span>{formatTimestamp(item.timestamp)}</span>
+                                  </div>
+                                )}
+                                {item.confidence && (
+                                  <div className="flex items-center gap-1 text-gray-600">
+                                    <Target className="w-3 h-3" />
+                                    <span>{Math.round(item.confidence * 100)}% match</span>
+                                  </div>
+                                )}
+                              </div>
+                              
+                              {/* Reasoning */}
+                              {item.reasoning && (
+                                <div className="mt-2 pt-2 border-t border-blue-200">
+                                  <p className="text-xs text-gray-600">
+                                    <span className="font-semibold">Why this matters: </span>
+                                    {item.reasoning}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          </Card>
+                        );
+                      } else {
+                        // Simple string evidence (legacy support)
+                        return (
+                          <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
+                            <p className="text-sm text-gray-700 italic">"{item}"</p>
+                          </Card>
+                        );
+                      }
+                    })}
                   </div>
                 </div>
               )}
               
-              {/* Analysis Details */}
+              {/* No Analysis Message - Enhanced */}
+              {!hasAnalysis && (
+                <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-800">
+                        No AI analysis available for this field
+                      </p>
+                      <div className="mt-2 space-y-2">
+                        <p className="text-sm text-gray-600">
+                          {notAnalyzedReason || 
+                           'This topic was not discussed in the meeting transcript.'}
+                        </p>
+                        <div className="text-xs text-gray-500 space-y-1">
+                          <p>Possible reasons:</p>
+                          <ul className="ml-4 space-y-1">
+                            <li>• Topic wasn't covered in the conversation</li>
+                            <li>• Information was too vague to extract</li>
+                            <li>• Field requires manual input</li>
+                            <li>• Data came from another source (e.g., CRM)</li>
+                          </ul>
+                        </div>
+                        <p className="text-sm text-blue-600 font-medium mt-2">
+                          ℹ️ You can manually add or edit this information
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {/* Technical Details */}
               {(analysisPrompt || aiModel || analysisTimestamp) && (
                 <div>
                   <h4 className="text-sm font-medium text-gray-700 mb-2">Technical Details</h4>
-                  <Card className="p-3 space-y-2">
+                  <Card className="p-3 space-y-2 bg-gray-50">
                     {aiModel && (
                       <div className="flex items-center gap-2 text-sm">
                         <Cpu className="w-4 h-4 text-gray-500" />
@@ -203,27 +343,14 @@ export function AIFieldIndicator({
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-sm">
                           <FileText className="w-4 h-4 text-gray-500" />
-                          <span className="text-gray-600">Prompt Used:</span>
+                          <span className="text-gray-600">Analysis Method:</span>
                         </div>
-                        <div className="bg-gray-100 p-2 rounded text-xs font-mono text-gray-700 max-h-32 overflow-y-auto">
-                          {analysisPrompt}
+                        <div className="bg-gray-100 p-2 rounded text-xs text-gray-600">
+                          AI analyzed the meeting transcript to extract relevant information for this field
                         </div>
                       </div>
                     )}
                   </Card>
-                </div>
-              )}
-              
-              {/* No Analysis Message */}
-              {!hasAnalysis && (
-                <div className="flex items-center gap-2 p-4 bg-gray-50 rounded-lg">
-                  <AlertCircle className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-600">No AI analysis available for this field</p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      This field has not been analyzed by AI or was manually entered.
-                    </p>
-                  </div>
                 </div>
               )}
             </div>
