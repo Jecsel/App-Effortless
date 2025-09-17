@@ -95,18 +95,49 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           setIsStep2Loading(true);
           setCurrentStepData({}); // Clear any stale data
           
-          // Adaptive polling until we get populated data
+          // Ultra-fast adaptive polling to get data instantly
           let attempts = 0;
-          const maxAttempts = 15; // Increased for better coverage
+          const maxAttempts = 12; // Reduced since we poll faster
           const getPollingInterval = (attempt: number) => {
-            // Adaptive polling: start fast, gradually slow down
-            if (attempt < 3) return 1000;  // First 3 attempts: 1 second
-            if (attempt < 6) return 1500;  // Next 3 attempts: 1.5 seconds
-            if (attempt < 10) return 2000; // Next 4 attempts: 2 seconds
-            return 3000;                   // Remaining: 3 seconds
+            // Ultra-fast initial polling, then adaptive
+            if (attempt === 0) return 0;     // First attempt: immediate (0ms)
+            if (attempt === 1) return 100;   // Second: 100ms
+            if (attempt === 2) return 200;   // Third: 200ms
+            if (attempt < 5) return 500;     // Next 2: 500ms
+            if (attempt < 8) return 1000;    // Next 3: 1 second
+            return 1500;                     // Remaining: 1.5 seconds
           };
           
+          // Try immediate fetch first (0ms delay)
+          const immediateData = await getStepData(workflowState.currentStep);
+          if (immediateData) {
+            const hasImmediateData = 
+              (immediateData.primaryClientTypes && immediateData.primaryClientTypes.length > 0) ||
+              (immediateData.coreCompanyValues && immediateData.coreCompanyValues.length > 0) ||
+              (immediateData.currentSoftwareTools && immediateData.currentSoftwareTools.length > 0);
+            
+            if (hasImmediateData) {
+              console.log('[Workflow] Step 2 immediate fetch successful with data!');
+              setCurrentStepData(immediateData);
+              setIsStep2Loading(false);
+              setStep2DonePolling(true);
+              setCachedData(cacheKey, immediateData, 120000);
+              return;
+            } else {
+              // Set partial data immediately even if arrays are empty
+              setCurrentStepData(immediateData);
+            }
+          }
+          
           while (attempts < maxAttempts && !step2CancelledRef.current) {
+            // Wait with ultra-fast adaptive interval
+            const pollingInterval = getPollingInterval(attempts);
+            if (pollingInterval > 0) {
+              await new Promise(resolve => setTimeout(resolve, pollingInterval));
+            }
+            
+            if (step2CancelledRef.current) break;
+            
             // Force cache bypass by invalidating all related queries before fetch
             await queryClient.invalidateQueries({ 
               queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${workflowState.currentStep}/data` : `/api/shared-workflow/meeting/${meetingId}/step/${workflowState.currentStep}/data`] 
@@ -145,14 +176,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 }
                 break;
               } else {
-                // No data yet, wait and try again with adaptive interval
-                attempts++;
-                if (attempts < maxAttempts && !step2CancelledRef.current) {
-                  const pollingInterval = getPollingInterval(attempts);
-                  console.log(`[Workflow] Step 2 waiting ${pollingInterval}ms before attempt ${attempts + 1}`);
-                  await new Promise(resolve => setTimeout(resolve, pollingInterval));
-                  invalidateKey(cacheKey); // Ensure fresh fetch next time
+                // No complete data yet, but update UI with partial data
+                if (data && !step2CancelledRef.current) {
+                  setCurrentStepData(data); // Update UI immediately with partial data
                 }
+                attempts++;
+                console.log(`[Workflow] Step 2 continuing ultra-fast polling (attempt ${attempts + 1}/${maxAttempts})`);
               }
             } else {
               // No data returned from API, stop trying
@@ -168,14 +197,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             console.log('[Workflow] Step 2 polling completed');
           }
         } else {
-          // For other steps, use normal caching
+          // For other steps, set cached data immediately if available
           const cachedData = getCachedData(cacheKey);
           if (cachedData) {
             setCurrentStepData(cachedData);
-            return;
           }
           
-          // If not cached, fetch from API
+          // Always fetch fresh data immediately (parallel with cache)
           const data = await getStepData(workflowState.currentStep);
           if (data) {
             setCurrentStepData(data);
