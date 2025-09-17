@@ -1,5 +1,6 @@
 // Main 6-step shared analysis workflow component
-import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { useEffect, useState, useCallback, useRef, lazy, Suspense } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   
   // Use caching for step data
   const { getCachedData, setCachedData, invalidateKey } = useStepDataCache();
+  
+  // Use ref for cancellation to ensure proper cleanup
+  const step2CancelledRef = useRef(false);
 
 
   
@@ -67,124 +71,128 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     isCompleting,
     error
   } = useSharedWorkflow({ shareToken: shareToken || undefined, meetingId });
+  
+  // Get query client for cache invalidation
+  const queryClient = useQueryClient();
 
 
 
-  // Load step data when step changes - with caching (except Step 2)
+  // Load step data when step changes - with fixed Step 2 handling
   useEffect(() => {
     if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
-        // For Step 2, always check if data needs polling
+        // For Step 2, always force fresh data fetch (no cache checking)
         if (workflowState.currentStep === 2) {
-          // First check if we have cached data with populated arrays
-          const cachedData = getCachedData(cacheKey);
-          const hasCachedArrays = cachedData && (
-            (cachedData.primaryClientTypes && cachedData.primaryClientTypes.length > 0) ||
-            (cachedData.coreCompanyValues && cachedData.coreCompanyValues.length > 0) ||
-            (cachedData.currentSoftwareTools && cachedData.currentSoftwareTools.length > 0)
-          );
+          console.log('[Workflow] Step 2 - forcing fresh data fetch (bypassing cache)');
           
-          if (hasCachedArrays) {
-            // We have cached data with arrays, use it and stop loading
-            console.log('[Workflow] Step 2 - using cached data with arrays');
-            setCurrentStepData(cachedData);
-            setIsStep2Loading(false);  // Stop loading since we have data
-            return;
-          }
+          // Reset cancellation flag for this step
+          step2CancelledRef.current = false;
           
-          // No cached data or arrays are empty, continue with polling
-          console.log('[Workflow] Step 2 - starting data fetch with polling');
-          
-          // Invalidate cache to ensure fresh fetch
+          // Always clear cache and force fresh fetch
           invalidateKey(cacheKey);
+          setIsStep2Loading(true);
+          setCurrentStepData({}); // Clear any stale data
           
-          // Set up cancellation for cleanup
-          let cancelled = false;
-          const cleanup = () => { cancelled = true; };
-          
-          // Poll for up to 30 seconds to get populated data
+          // Simple polling until we get populated data
           let attempts = 0;
           const maxAttempts = 10; // 10 attempts * 3 seconds = 30 seconds max
-          let dataLoaded = false;
           
-          while (attempts < maxAttempts && !dataLoaded && !cancelled) {
+          while (attempts < maxAttempts && !step2CancelledRef.current) {
+            // Force cache bypass by invalidating all related queries before fetch
+            await queryClient.invalidateQueries({ 
+              queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/${workflowState.currentStep}/data` : `/api/shared-workflow/meeting/${meetingId}/step/${workflowState.currentStep}/data`] 
+            });
+            
             const data = await getStepData(workflowState.currentStep);
             
-            if (cancelled) break; // Exit if component unmounted
+            if (step2CancelledRef.current) {
+              console.log('[Workflow] Step 2 fetch cancelled');
+              break;
+            }
             
             if (data) {
-              // Check if arrays are populated
+              // Check if we have any populated arrays
               const hasData = 
                 (data.primaryClientTypes && data.primaryClientTypes.length > 0) ||
                 (data.coreCompanyValues && data.coreCompanyValues.length > 0) ||
                 (data.currentSoftwareTools && data.currentSoftwareTools.length > 0);
               
-              console.log(`[Workflow] Step 2 poll attempt ${attempts + 1}:`, {
+              console.log(`[Workflow] Step 2 fetch attempt ${attempts + 1}:`, {
                 hasClientTypes: data.primaryClientTypes?.length > 0,
                 hasValues: data.coreCompanyValues?.length > 0, 
                 hasTools: data.currentSoftwareTools?.length > 0,
-                hasData
+                totalArrayItems: (data.primaryClientTypes?.length || 0) + (data.coreCompanyValues?.length || 0) + (data.currentSoftwareTools?.length || 0)
               });
               
               if (hasData || attempts === maxAttempts - 1) {
-                // Data is populated or we've reached max attempts
-                if (!cancelled) {
+                // We have data or reached max attempts - use what we have
+                if (!step2CancelledRef.current) {
                   setCurrentStepData(data);
+                  setIsStep2Loading(false);
+                  setStep2DonePolling(true);
+                  // Cache the result for potential future use
                   setCachedData(cacheKey, data, 120000);
-                  dataLoaded = true;
                   console.log('[Workflow] Step 2 data loaded successfully');
                 }
+                break;
               } else {
-                // Wait 3 seconds before next attempt
+                // No data yet, wait and try again
                 attempts++;
-                if (attempts < maxAttempts && !cancelled) {
+                if (attempts < maxAttempts && !step2CancelledRef.current) {
                   await new Promise(resolve => setTimeout(resolve, 3000));
-                  // Invalidate cache for next attempt
-                  invalidateKey(cacheKey);
+                  invalidateKey(cacheKey); // Ensure fresh fetch next time
                 }
               }
             } else {
-              // No data returned, stop trying
+              // No data returned from API, stop trying
+              console.log('[Workflow] Step 2 - no data returned from API, stopping polling');
               break;
             }
           }
           
-          if (!cancelled) {
+          // Ensure loading states are always cleared on all exit paths
+          if (!step2CancelledRef.current) {
             setIsStep2Loading(false);
             setStep2DonePolling(true);
+            console.log('[Workflow] Step 2 polling completed');
+          }
+        } else {
+          // For other steps, use normal caching
+          const cachedData = getCachedData(cacheKey);
+          if (cachedData) {
+            setCurrentStepData(cachedData);
+            return;
           }
           
-          return cleanup; // Return cleanup function for useEffect
-        }
-        
-        // For other steps, use cache
-        const cachedData = getCachedData(cacheKey);
-        if (cachedData) {
-          setCurrentStepData(cachedData);
-          return;
-        }
-        
-        // If not cached, fetch from API
-        const data = await getStepData(workflowState.currentStep);
-        if (data) {
-          setCurrentStepData(data);
-          // Cache for 2 minutes
-          setCachedData(cacheKey, data, 120000);
+          // If not cached, fetch from API
+          const data = await getStepData(workflowState.currentStep);
+          if (data) {
+            setCurrentStepData(data);
+            // Cache for 2 minutes
+            setCachedData(cacheKey, data, 120000);
+          }
         }
       };
+      
       loadStepData();
     }
+    
+    // Return cleanup function that sets cancellation flag
+    return () => {
+      if (workflowState?.currentStep === 2) {
+        step2CancelledRef.current = true;
+        console.log('[Workflow] Step 2 cleanup - cancelling any ongoing polling');
+      }
+    };
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey]);
 
-  // Immediate entry-reset effect for Step 2 to prevent race conditions
+  // Entry effect for Step 2 - ensure clean state for loading
   useEffect(() => {
     if (workflowState?.currentStep === 2) {
-      console.log('[Workflow] Step 2 ENTRY - resetting states for fresh start');
-      setStep2DonePolling(false);     // Ensure initial render treats as not done
-      setIsStep2Loading(true);        // Force loader from the first paint
-      setCurrentStepData({});         // Clear stale arrays that can trip readyData
+      console.log('[Workflow] Step 2 ENTRY - preparing for fresh data fetch');
+      setStep2DonePolling(false);     // Reset polling completion flag
     }
   }, [workflowState?.currentStep]);
 
