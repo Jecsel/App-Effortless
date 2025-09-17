@@ -879,6 +879,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 dataSource: 'ai_transcript',
                 hasAnalysis: true
               };
+              
+              // Map individual time allocation fields for brain icons
+              loadedMetadata.adminWork = {
+                confidence: step3Response.aiMetadata.timeAllocationAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-analyzed admin work percentage',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.clientWork = {
+                confidence: step3Response.aiMetadata.timeAllocationAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-analyzed client work percentage',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.businessDevelopment = {
+                confidence: step3Response.aiMetadata.timeAllocationAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-analyzed business development percentage',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.other = {
+                confidence: step3Response.aiMetadata.timeAllocationAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-analyzed other work percentage',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
             }
             
             if (step3Response.aiMetadata.teamStructureAnalysis) {
@@ -886,6 +919,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
                 evidence: [],
                 summary: 'AI-analyzed team structure from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              // Map individual team structure fields for brain icons
+              loadedMetadata.totalEmployees = {
+                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
+                evidence: [],
+                summary: 'AI-extracted total employees count',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.teamDescription = {
+                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
+                evidence: [],
+                summary: 'AI-analyzed team structure description',
                 dataSource: 'ai_transcript',
                 hasAnalysis: true
               };
@@ -900,10 +950,54 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 hasAnalysis: true
               };
               
-              // Also map individual busy impact fields
-              loadedMetadata.quoteResponseScore = loadedMetadata.busyImpact;
-              loadedMetadata.jobUpdateScore = loadedMetadata.busyImpact;
-              loadedMetadata.communicationScore = loadedMetadata.busyImpact;
+              // Map all individual busy impact score fields for brain icons
+              loadedMetadata.quoteResponseScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed quote response time impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.jobUpdateScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed job update frequency impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.communicationScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed communication quality impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.projectCompletionScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed project completion impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.customerSatisfactionScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed customer satisfaction impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              loadedMetadata.revenueImpactScore = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed revenue impact',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
             }
             
             // Also load any other metadata fields that exist
