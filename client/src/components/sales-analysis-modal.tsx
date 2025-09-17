@@ -81,12 +81,24 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Helper function to check if Step 3 data is incomplete
+  const isStep3Incomplete = (data: any) => {
+    if (!data) return true;
+    // Check for missing Step 3 fields
+    return !data.teamStructure || !data.busyImpact || !data.timeAllocation;
+  };
+
   // Query for existing analysis with polling for background updates
-  const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery<SalesAnalysisResult>({
+  const { data: analysis, isLoading: isLoadingAnalysis, error, refetch } = useQuery<SalesAnalysisResult>({
     queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
     enabled: isOpen && isTradieVA,
-    // Poll every 3 seconds if no analysis exists yet (waiting for background processing)
-    refetchInterval: (data) => (!data ? 3000 : false),
+    staleTime: 0, // Always consider data stale to force refetch
+    refetchOnMount: 'always', // Always refetch when query mounts
+    // Poll every 3 seconds if analysis is incomplete (TanStack Query v5 syntax)
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return isStep3Incomplete(data) ? 3000 : false;
+    },
     refetchOnWindowFocus: false,
   });
 
@@ -229,7 +241,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
       }
     };
 
-    eventSource.addEventListener('complete', (event) => {
+    eventSource.addEventListener('complete', async (event) => {
       try {
         const result = JSON.parse(event.data);
 
@@ -245,12 +257,16 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           );
         }
         
-        // Refresh the analysis query and related queries
-        queryClient.invalidateQueries({ 
+        // Force cache invalidation and refetch after streaming completes
+        await queryClient.invalidateQueries({ 
           queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'] 
         });
-        queryClient.invalidateQueries({ 
+        await queryClient.invalidateQueries({ 
           queryKey: ['/api/sales-analysis'] 
+        });
+        // Also trigger a refetch to ensure fresh data
+        await queryClient.refetchQueries({
+          queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis']
         });
         
         eventSource.close();
@@ -341,7 +357,18 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={async (newOpen) => {
+      // Force refetch when opening the modal
+      if (newOpen && meetingId) {
+        await queryClient.invalidateQueries({ 
+          queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'] 
+        });
+        if (refetch) {
+          await refetch();
+        }
+      }
+      setIsOpen(newOpen);
+    }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Brain className="w-4 h-4 mr-2" />
