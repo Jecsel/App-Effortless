@@ -2682,6 +2682,27 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           error={errors[currentQuestion.id]}
           hint={currentQuestion.hint}
           aiInsight={aiInsights[currentQuestion.id]}
+          fieldName={currentQuestion.question}
+          fieldValue={responses[currentQuestion.id]}
+          aiMetadata={
+            currentQuestion.aiAnalysisField && aiMetadata[currentQuestion.aiAnalysisField]
+              ? {
+                  confidence: aiMetadata[currentQuestion.aiAnalysisField].confidence || 0,
+                  evidence: aiMetadata[currentQuestion.aiAnalysisField].evidence || [],
+                  summary: aiMetadata[currentQuestion.aiAnalysisField].summary,
+                  dataSource: aiMetadata[currentQuestion.aiAnalysisField].dataSource || 'unknown',
+                  analysisTimestamp: aiMetadata[currentQuestion.aiAnalysisField].analysisTimestamp,
+                  hasAnalysis: aiMetadata[currentQuestion.aiAnalysisField].hasAnalysis || 
+                              (aiMetadata[currentQuestion.aiAnalysisField].confidence > 0)
+                }
+              : {
+                  confidence: 0,
+                  evidence: [],
+                  dataSource: responses[currentQuestion.id] ? 'manual_entry' : 'unknown',
+                  hasAnalysis: false
+                }
+          }
+          shareToken={shareToken}
         >
           {renderInput()}
         </TypeformStepWrapper>

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { ChevronUp, ChevronDown, Check, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 
 interface TypeformStepWrapperProps {
   questionNumber: number;
@@ -22,6 +23,17 @@ interface TypeformStepWrapperProps {
     suggestion?: string;
     evidence?: string[];
   };
+  fieldName?: string;
+  fieldValue?: string | string[];
+  aiMetadata?: {
+    confidence?: number;
+    evidence?: any[];
+    summary?: string;
+    dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown';
+    analysisTimestamp?: string;
+    hasAnalysis?: boolean;
+  };
+  shareToken?: string;
 }
 
 export function TypeformStepWrapper({
@@ -37,7 +49,11 @@ export function TypeformStepWrapper({
   isRequired = false,
   error,
   hint,
-  aiInsight
+  aiInsight,
+  fieldName,
+  fieldValue,
+  aiMetadata,
+  shareToken
 }: TypeformStepWrapperProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -125,10 +141,25 @@ export function TypeformStepWrapper({
                     {questionNumber}
                   </div>
                   <div className="flex-1">
-                    <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
-                      {question}
-                      {isRequired && <span className="text-red-500 ml-1">*</span>}
-                    </h2>
+                    <div className="flex items-start gap-2">
+                      <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 flex-1">
+                        {question}
+                        {isRequired && <span className="text-red-500 ml-1">*</span>}
+                      </h2>
+                      {/* AI Field Indicator - Always visible */}
+                      <AIFieldIndicator
+                        fieldName={fieldName || question}
+                        fieldValue={fieldValue}
+                        confidence={aiMetadata?.confidence || 0}
+                        evidence={aiMetadata?.evidence || []}
+                        summary={aiMetadata?.summary}
+                        dataSource={aiMetadata?.dataSource || 'unknown'}
+                        analysisTimestamp={aiMetadata?.analysisTimestamp}
+                        hasAnalysis={aiMetadata?.hasAnalysis}
+                        shareToken={shareToken}
+                        className="mt-1"
+                      />
+                    </div>
                     {description && (
                       <p className="mt-2 text-gray-600">{description}</p>
                     )}
