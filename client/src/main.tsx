@@ -25,7 +25,19 @@ Sentry.init({
   enableLogs: true,
   
   integrations: [
-    Sentry.browserTracingIntegration(),
+    Sentry.browserTracingIntegration({
+      // Don't create spans for shared workflow requests
+      shouldCreateSpanForRequest: (url: string) => {
+        // Don't create spans for shared workflow API calls
+        if (url.includes('/api/shared-workflow') || 
+            url.includes('/api/typeform-workflow') ||
+            url.includes('/step/') ||
+            url.includes('/initialize')) {
+          return false;
+        }
+        return true;
+      }
+    }),
     Sentry.replayIntegration(),
     // Console logging integration - captures console.log, console.warn, and console.error
     Sentry.consoleLoggingIntegration({
@@ -69,11 +81,13 @@ Sentry.init({
   replaysOnErrorSampleRate: 1.0,
   
   // Control distributed tracing targets
+  // Exclude shared-workflow endpoints from tracing to prevent Sentry interference
   tracePropagationTargets: [
     "localhost",
     /^https?:\/\/.*\.replit\.app/,
     /^https?:\/\/.*\.replit\.dev/,
-    /\/api\//
+    // Only trace API endpoints that are NOT shared-workflow related
+    /\/api\/(?!shared-workflow|typeform-workflow).*/
   ],
   
   // Additional options for better error context
