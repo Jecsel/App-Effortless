@@ -774,13 +774,13 @@ export class UnifiedAnalysisOrchestrator {
       phase1Promises.push(
         (async () => {
           try {
-            const service = new TeamStructureAnalysisService(transcriptText);
+            const service = new TeamStructureAnalysisService(meetingId, transcriptText);
             const result = await service.analyzeTeamStructureAndImpact();
             if (result?.teamStructure) {
               phase1Results.teamStructure = result.teamStructure;
               phase1Results.busyImpact = result.busyImpact;
-              phase1Results.confidence.teamStructure = result.confidence || 0.7;
-              phase1Results.evidence.teamStructure = result.evidence;
+              phase1Results.confidence.teamStructure = result.teamStructure.confidence || 0.7;
+              phase1Results.evidence.teamStructure = result.teamStructure.evidence;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Team structure analysis failed', err);
