@@ -903,6 +903,7 @@ export function StepPersonalProfile({
                             fieldPath="personalProfile.personality"
                             fieldName="Personality & Communication Style"
                             currentValue={watchedPersonality || ''}
+                            dataSource={getDataSource('personality')}
                             onVersionRestored={() => {
                               queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
                             }}
@@ -950,6 +951,7 @@ export function StepPersonalProfile({
                               shareToken={shareToken}
                               fieldPath="personalProfile.techComfortLevel"
                               currentValue={watchedTechLevel || ''}
+                              dataSource={getDataSource('techComfortLevel')}
                               onVersionRestored={() => {
                                 queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
                               }}
@@ -982,6 +984,7 @@ export function StepPersonalProfile({
                               fieldPath="personalProfile.currentReading"
                               fieldName="Current Reading/Learning"
                               currentValue={watchedReading || ''}
+                              dataSource={getDataSource('currentReading')}
                               onVersionRestored={() => {
                                 queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
                               }}
@@ -1020,6 +1023,7 @@ export function StepPersonalProfile({
                             fieldPath="personalProfile.freeTimeActivities"
                             fieldName="Free Time Activities"
                             currentValue={watchedFreeTime || ''}
+                            dataSource={getDataSource('freeTimeActivities')}
                             onVersionRestored={() => {
                               queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
                             }}
