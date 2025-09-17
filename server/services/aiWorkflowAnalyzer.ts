@@ -1236,6 +1236,7 @@ export class AIWorkflowAnalyzer {
       let teamStructureData: any = {};
       let busyImpactData: any = {};
       let teamStructureMetadata: any = {};
+      let timeAllocationData: any = null;
       
       try {
         SharedAnalysisLogger.info('Running specialized team structure and busy impact analysis');
@@ -1276,6 +1277,16 @@ export class AIWorkflowAnalyzer {
               current: teamAnalysisResult.busyImpact.customerCommunicationQuality,
               challenges: []
             }
+          };
+          
+          // Extract time allocation from busy impact data
+          timeAllocationData = {
+            adminWork: teamAnalysisResult.busyImpact.adminTimePercentage || 30,
+            clientWork: teamAnalysisResult.busyImpact.clientTimePercentage || 40,
+            businessDevelopment: teamAnalysisResult.busyImpact.businessDevPercentage || 20,
+            other: teamAnalysisResult.busyImpact.otherTimePercentage || 10,
+            confidence: teamAnalysisResult.busyImpact.confidence || 0.5,
+            evidence: teamAnalysisResult.busyImpact.evidence || []
           };
           
           teamStructureMetadata.busyImpactAnalysis = {
@@ -1356,10 +1367,17 @@ Transcript: ${transcript}`
           top3PainPoints: analysisData.top3PainPoints || [],
           busyImpact: Object.keys(busyImpactData).length > 0 ? busyImpactData : (analysisData.busyImpact || {}),
           goals12Months: analysisData.goals12Months || {},
-          teamStructure: Object.keys(teamStructureData).length > 0 ? teamStructureData : (analysisData.teamStructure || {})
+          teamStructure: Object.keys(teamStructureData).length > 0 ? teamStructureData : (analysisData.teamStructure || {}),
+          timeAllocation: timeAllocationData
         },
         overallConfidence: analysisData.confidence || 0.7,
-        metadata: Object.keys(teamStructureMetadata).length > 0 ? teamStructureMetadata : undefined
+        metadata: {
+          ...teamStructureMetadata,
+          timeAllocationAnalysis: timeAllocationData ? {
+            confidence: timeAllocationData.confidence,
+            evidence: timeAllocationData.evidence
+          } : undefined
+        }
       };
 
     } catch (error) {
