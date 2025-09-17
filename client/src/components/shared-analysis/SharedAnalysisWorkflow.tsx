@@ -75,8 +75,24 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
-        // For Step 2, implement polling until data is populated
+        // For Step 2, always check if data needs polling
         if (workflowState.currentStep === 2) {
+          // First check if we have cached data with populated arrays
+          const cachedData = getCachedData(cacheKey);
+          const hasCachedArrays = cachedData && (
+            (cachedData.primaryClientTypes && cachedData.primaryClientTypes.length > 0) ||
+            (cachedData.coreCompanyValues && cachedData.coreCompanyValues.length > 0) ||
+            (cachedData.currentSoftwareTools && cachedData.currentSoftwareTools.length > 0)
+          );
+          
+          if (hasCachedArrays) {
+            // We have cached data with arrays, use it
+            console.log('[Workflow] Step 2 - using cached data with arrays');
+            setCurrentStepData(cachedData);
+            return;
+          }
+          
+          // No cached data or arrays are empty, start polling
           setIsStep2Loading(true);
           console.log('[Workflow] Step 2 - starting data fetch with polling');
           
