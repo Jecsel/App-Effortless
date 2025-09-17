@@ -337,7 +337,6 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   if (!isTradieVA) {
     return (
       <Button variant="outline" size="sm" disabled>
-        <Brain className="w-4 h-4 mr-2" />
         Analysis (TradieVA Only)
       </Button>
     );
@@ -346,7 +345,6 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   if (!hasTranscript) {
     return (
       <Button variant="outline" size="sm" disabled className="opacity-50">
-        <Brain className="w-4 h-4 mr-2" />
         Analysis (No Transcript)
       </Button>
     );
@@ -371,14 +369,12 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     }}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
-          <Brain className="w-4 h-4 mr-2" />
           Sales Analysis
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Brain className="w-5 h-5" />
             Sales Call Analysis: {meetingTitle}
           </DialogTitle>
         </DialogHeader>
@@ -446,7 +442,6 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                     </>
                   ) : (
                     <>
-                      <Brain className="w-4 h-4 mr-2" />
                       Analyze Meeting
                     </>
                   )}
