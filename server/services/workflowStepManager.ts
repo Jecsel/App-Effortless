@@ -514,10 +514,11 @@ export class WorkflowStepManager {
         }
       }
 
-      await db
+      const [updatedSubmission] = await db
         .update(sharedAnalysisWorkflowSubmissions)
         .set(updateData)
-        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+        .returning({ id: sharedAnalysisWorkflowSubmissions.id, meetingId: sharedAnalysisWorkflowSubmissions.meetingId });
 
       const duration = Date.now() - startTime;
       SharedAnalysisLogger.autosave(stepNumber, Object.keys(stepData).length, { 
@@ -525,6 +526,49 @@ export class WorkflowStepManager {
         duration,
         isValid 
       });
+
+      // Sync extracted business data to GHL after Step 2 completion
+      if (stepNumber === 2 && isValid && updatedSubmission?.id) {
+        try {
+          SharedAnalysisLogger.info('Triggering GHL business data sync for Step 2', { 
+            submissionId: updatedSubmission.id,
+            meetingId: updatedSubmission.meetingId 
+          });
+          
+          // Import GHL service and trigger sync in background
+          const { ghlService } = await import('./ghlService');
+          
+          // Run GHL sync in background to avoid blocking
+          setTimeout(async () => {
+            try {
+              const syncResult = await ghlService.syncBusinessDataToGHL(updatedSubmission.id);
+              if (syncResult.success) {
+                SharedAnalysisLogger.info('GHL business data sync successful', {
+                  submissionId: updatedSubmission.id,
+                  updatedFields: syncResult.updatedFields,
+                  message: syncResult.message
+                });
+              } else {
+                SharedAnalysisLogger.warn('GHL business data sync failed', {
+                  submissionId: updatedSubmission.id,
+                  message: syncResult.message
+                });
+              }
+            } catch (error) {
+              SharedAnalysisLogger.error('GHL business data sync error', error, {
+                submissionId: updatedSubmission.id
+              });
+            }
+          }, 1000); // Delay slightly to ensure data is committed
+          
+        } catch (error) {
+          // Log but don't fail the autosave if GHL sync fails
+          SharedAnalysisLogger.error('Failed to trigger GHL sync', error, {
+            submissionId: updatedSubmission.id,
+            stepNumber
+          });
+        }
+      }
 
     } catch (error) {
       SharedAnalysisLogger.error(`Autosave failed for step ${stepNumber}`, error, { 
