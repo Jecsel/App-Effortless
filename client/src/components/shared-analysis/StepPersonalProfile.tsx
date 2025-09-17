@@ -469,7 +469,7 @@ export function StepPersonalProfile({
         } catch (error) {
           console.error('Failed to poll analysis status:', error);
         }
-      }, 3000); // Poll every 3 seconds
+      }, 1500); // Poll every 1.5 seconds for faster updates
       
       // Clean up interval on unmount
       return () => clearInterval(pollInterval);

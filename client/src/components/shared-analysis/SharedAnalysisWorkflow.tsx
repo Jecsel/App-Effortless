@@ -95,9 +95,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           setIsStep2Loading(true);
           setCurrentStepData({}); // Clear any stale data
           
-          // Simple polling until we get populated data
+          // Adaptive polling until we get populated data
           let attempts = 0;
-          const maxAttempts = 10; // 10 attempts * 3 seconds = 30 seconds max
+          const maxAttempts = 15; // Increased for better coverage
+          const getPollingInterval = (attempt: number) => {
+            // Adaptive polling: start fast, gradually slow down
+            if (attempt < 3) return 1000;  // First 3 attempts: 1 second
+            if (attempt < 6) return 1500;  // Next 3 attempts: 1.5 seconds
+            if (attempt < 10) return 2000; // Next 4 attempts: 2 seconds
+            return 3000;                   // Remaining: 3 seconds
+          };
           
           while (attempts < maxAttempts && !step2CancelledRef.current) {
             // Force cache bypass by invalidating all related queries before fetch
@@ -138,10 +145,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 }
                 break;
               } else {
-                // No data yet, wait and try again
+                // No data yet, wait and try again with adaptive interval
                 attempts++;
                 if (attempts < maxAttempts && !step2CancelledRef.current) {
-                  await new Promise(resolve => setTimeout(resolve, 3000));
+                  const pollingInterval = getPollingInterval(attempts);
+                  console.log(`[Workflow] Step 2 waiting ${pollingInterval}ms before attempt ${attempts + 1}`);
+                  await new Promise(resolve => setTimeout(resolve, pollingInterval));
                   invalidateKey(cacheKey); // Ensure fresh fetch next time
                 }
               }
