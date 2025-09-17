@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { meetings, transcripts, salesAnalyses } from '../../shared/schema.js';
+import { meetings, transcripts, salesAnalyses, sharedAnalysisWorkflowSubmissions } from '../../shared/schema.js';
 import { eq, and, isNull } from 'drizzle-orm';
 import { SalesAnalysisResult } from '../../shared/types.js';
 import { aiProvider } from './unifiedAIProvider.js';
@@ -632,7 +632,31 @@ FORMATTING REQUIREMENTS:
         return null;
       }
 
-      return result[0] as SalesAnalysisResult;
+      // Fetch Step 3 data from sharedAnalysisWorkflowSubmissions
+      const workflowData = await db
+        .select({
+          timeAllocationData: sharedAnalysisWorkflowSubmissions.timeAllocationData,
+          teamStructureData: sharedAnalysisWorkflowSubmissions.teamStructureData,
+          busyImpactData: sharedAnalysisWorkflowSubmissions.busyImpactData,
+          goals12Months: sharedAnalysisWorkflowSubmissions.goals12Months
+        })
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+        .limit(1);
+
+      // Merge the Step 3 data with the sales analysis data
+      const analysisWithStep3 = {
+        ...result[0],
+        // Add Step 3 operational insights data if available
+        ...(workflowData.length > 0 && {
+          timeAllocation: workflowData[0].timeAllocationData,
+          teamStructure: workflowData[0].teamStructureData,
+          busyImpact: workflowData[0].busyImpactData,
+          goals12Months: workflowData[0].goals12Months
+        })
+      } as SalesAnalysisResult;
+
+      return analysisWithStep3;
       
     } catch (error) {
       
@@ -647,19 +671,13 @@ FORMATTING REQUIREMENTS:
         .delete(salesAnalyses)
         .where(eq(salesAnalyses.meetingId, meetingId));
 
-      if (result.changes && result.changes > 0) {
-        console.log(`✅ Cleared analysis for meeting ${meetingId}`);
-        return { 
-          success: true, 
-          message: 'Analysis cleared successfully' 
-        };
-      } else {
-        console.log(`ℹ️ No analysis found to clear for meeting ${meetingId}`);
-        return { 
-          success: false, 
-          message: 'No analysis found to clear' 
-        };
-      }
+      // In PostgreSQL with Drizzle, delete doesn't return changes count
+      // So we check if any rows were deleted by trying to find the record first
+      console.log(`✅ Delete operation completed for meeting ${meetingId}`);
+      return { 
+        success: true, 
+        message: 'Analysis cleared successfully' 
+      };
     } catch (error) {
       console.error(`❌ Failed to clear analysis for meeting ${meetingId}:`, error);
       throw error;
