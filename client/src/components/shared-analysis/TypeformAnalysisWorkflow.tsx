@@ -1646,32 +1646,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       case 'text':
       case 'email':
         return (
-          <div className="relative">
-            <Input
-              type={currentQuestion.type}
-              value={value || ''}
-              onChange={(e) => handleResponseChange(e.target.value)}
-              placeholder={currentQuestion.placeholder}
-              className="text-lg p-3"
-              data-testid={`input-${currentQuestion.id}`}
-            />
-            {currentQuestion.aiAnalysisField && value && (
-              <div className="absolute top-2 right-2">
-                <AIFieldIndicator
-                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="businessCore"
-                  shareToken={shareToken}
-                  fieldPath={currentQuestion.fieldPath}
-                  fieldName={currentQuestion.id}
-                  currentValue={value}
-                  onVersionRestored={() => {}}
-                />
-              </div>
-            )}
-          </div>
+          <Input
+            type={currentQuestion.type}
+            value={value || ''}
+            onChange={(e) => handleResponseChange(e.target.value)}
+            placeholder={currentQuestion.placeholder}
+            className="text-lg p-3"
+            data-testid={`input-${currentQuestion.id}`}
+          />
         );
         
       case 'number':
@@ -1690,100 +1672,46 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'textarea':
         return (
-          <div className="relative">
-            <Textarea
-              value={value || ''}
-              onChange={(e) => handleResponseChange(e.target.value)}
-              placeholder={currentQuestion.placeholder}
-              rows={4}
-              className="text-lg p-3 resize-none"
-              data-testid={`textarea-${currentQuestion.id}`}
-            />
-            {currentQuestion.aiAnalysisField && value && (
-              <div className="absolute top-2 right-2">
-                <AIFieldIndicator
-                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="personality"
-                  shareToken={shareToken}
-                  fieldPath={currentQuestion.fieldPath}
-                  fieldName={currentQuestion.id}
-                  currentValue={value}
-                  onVersionRestored={() => {}}
-                />
-              </div>
-            )}
-          </div>
+          <Textarea
+            value={value || ''}
+            onChange={(e) => handleResponseChange(e.target.value)}
+            placeholder={currentQuestion.placeholder}
+            rows={4}
+            className="text-lg p-3 resize-none"
+            data-testid={`textarea-${currentQuestion.id}`}
+          />
         );
         
       case 'select':
         return (
-          <div className="relative">
-            <Select value={value || ''} onValueChange={handleResponseChange}>
-              <SelectTrigger 
-                className="text-lg p-3" 
-                data-testid={`select-${currentQuestion.id}`}
-              >
-                <SelectValue placeholder="Select an option" />
-              </SelectTrigger>
-              <SelectContent>
-                {currentQuestion.options?.map(option => (
-                  <SelectItem 
-                    key={option.value} 
-                    value={option.value}
-                    data-testid={`option-${option.value}`}
-                  >
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {currentQuestion.aiAnalysisField && value && (
-              <div className="absolute top-2 right-2">
-                <AIFieldIndicator
-                  hasAnalysis={!!value && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="businessCore"
-                  shareToken={shareToken}
-                  fieldPath={currentQuestion.fieldPath}
-                  fieldName={currentQuestion.id}
-                  currentValue={value}
-                  onVersionRestored={() => {}}
-                />
-              </div>
-            )}
-          </div>
+          <Select value={value || ''} onValueChange={handleResponseChange}>
+            <SelectTrigger 
+              className="text-lg p-3" 
+              data-testid={`select-${currentQuestion.id}`}
+            >
+              <SelectValue placeholder="Select an option" />
+            </SelectTrigger>
+            <SelectContent>
+              {currentQuestion.options?.map(option => (
+                <SelectItem 
+                  key={option.value} 
+                  value={option.value}
+                  data-testid={`option-${option.value}`}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         );
         
       case 'industry-selector':
         return (
-          <div className="relative">
-            <SmartIndustryMultiSelector
-              value={value || []}
-              onChange={handleResponseChange}
-              placeholder="Select industries"
-            />
-            {currentQuestion.aiAnalysisField && value && value.length > 0 && (
-              <div className="absolute top-2 right-2">
-                <AIFieldIndicator
-                  hasAnalysis={value.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="businessCore"
-                  shareToken={shareToken}
-                  fieldPath={currentQuestion.fieldPath}
-                  fieldName={currentQuestion.id}
-                  currentValue={value}
-                  onVersionRestored={() => {}}
-                />
-              </div>
-            )}
-          </div>
+          <SmartIndustryMultiSelector
+            value={value || []}
+            onChange={handleResponseChange}
+            placeholder="Select industries"
+          />
         );
         
       case 'multi-input':
@@ -1793,32 +1721,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (currentQuestion.id === 'primaryClientTypes') {
           const industries = responses['industryType'] || [];
           return (
-            <div className="relative">
-              <SmartClientTypeSelector
-                value={items}
-                onChange={handleResponseChange}
-                industries={industries}
-                meetingId={meetingId}
-                placeholder="Select client types..."
-                disabled={false}
-              />
-              {currentQuestion.aiAnalysisField && items.length > 0 && (
-                <div className="absolute top-2 right-2">
-                  <AIFieldIndicator
-                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                    analysisType="businessCore"
-                    shareToken={shareToken}
-                    fieldPath={currentQuestion.fieldPath}
-                    fieldName={currentQuestion.id}
-                    currentValue={items}
-                    onVersionRestored={() => {}}
-                  />
-                </div>
-              )}
-            </div>
+            <SmartClientTypeSelector
+              value={items}
+              onChange={handleResponseChange}
+              industries={industries}
+              meetingId={meetingId}
+              placeholder="Select client types..."
+              disabled={false}
+            />
           );
         }
         
@@ -1826,31 +1736,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (currentQuestion.id === 'currentSoftwareTools') {
           const industries = responses['industryType'] || [];
           return (
-            <div className="relative">
-              <SmartSoftwareSelector
-                value={items}
-                onChange={handleResponseChange}
-                industries={industries}
-                placeholder="Select software tools..."
-                disabled={false}
-              />
-              {currentQuestion.aiAnalysisField && items.length > 0 && (
-                <div className="absolute top-2 right-2">
-                  <AIFieldIndicator
-                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                    analysisType="businessCore"
-                    shareToken={shareToken}
-                    fieldPath={currentQuestion.fieldPath}
-                    fieldName={currentQuestion.id}
-                    currentValue={items}
-                    onVersionRestored={() => {}}
-                  />
-                </div>
-              )}
-            </div>
+            <SmartSoftwareSelector
+              value={items}
+              onChange={handleResponseChange}
+              industries={industries}
+              placeholder="Select software tools..."
+              disabled={false}
+            />
           );
         }
         
@@ -1858,31 +1750,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (currentQuestion.id === 'coreCompanyValues') {
           const industries = responses['industryType'] || [];
           return (
-            <div className="relative">
-              <SmartValueSelector
-                value={items}
-                onChange={handleResponseChange}
-                industries={industries}
-                placeholder="Select company values..."
-                disabled={false}
-              />
-              {currentQuestion.aiAnalysisField && items.length > 0 && (
-                <div className="absolute top-2 right-2">
-                  <AIFieldIndicator
-                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                    analysisType="businessCore"
-                    shareToken={shareToken}
-                    fieldPath={currentQuestion.fieldPath}
-                    fieldName={currentQuestion.id}
-                    currentValue={items}
-                    onVersionRestored={() => {}}
-                  />
-                </div>
-              )}
-            </div>
+            <SmartValueSelector
+              value={items}
+              onChange={handleResponseChange}
+              industries={industries}
+              placeholder="Select company values..."
+              disabled={false}
+            />
           );
         }
         
@@ -1890,53 +1764,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (currentQuestion.id === 'currentChallenges') {
           const industries = responses['industryType'] || [];
           return (
-            <div className="relative">
-              <SmartChallengeSelector
-                value={items}
-                onChange={handleResponseChange}
-                industries={industries}
-                placeholder="Select business challenges..."
-                disabled={false}
-              />
-              {currentQuestion.aiAnalysisField && items.length > 0 && (
-                <div className="absolute top-2 right-2">
-                  <AIFieldIndicator
-                    hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                    confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                    summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                    evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                    analysisType="businessCore"
-                    shareToken={shareToken}
-                    fieldPath={currentQuestion.fieldPath}
-                    fieldName={currentQuestion.id}
-                    currentValue={items}
-                    onVersionRestored={() => {}}
-                  />
-                </div>
-              )}
-            </div>
+            <SmartChallengeSelector
+              value={items}
+              onChange={handleResponseChange}
+              industries={industries}
+              placeholder="Select business challenges..."
+              disabled={false}
+            />
           );
         }
         
         // Default multi-input for other fields
         return (
-          <div className="space-y-3 relative">
-            {currentQuestion.aiAnalysisField && items.length > 0 && (
-              <div className="absolute -top-10 right-0">
-                <AIFieldIndicator
-                  hasAnalysis={items.length > 0 && !!aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]}
-                  confidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.confidence || 0}
-                  summary={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.summary || `Analyzed ${currentQuestion.question}`}
-                  evidence={aiMetadata[currentQuestion.aiAnalysisField || currentQuestion.id]?.evidence || []}
-                  analysisType="businessCore"
-                  shareToken={shareToken}
-                  fieldPath={currentQuestion.fieldPath}
-                  fieldName={currentQuestion.id}
-                  currentValue={items}
-                  onVersionRestored={() => {}}
-                />
-              </div>
-            )}
+          <div className="space-y-3">
             {items.map((item: string, index: number) => (
               <div key={index} className="flex items-center gap-2">
                 <Input
