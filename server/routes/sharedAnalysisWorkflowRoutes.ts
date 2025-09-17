@@ -1397,10 +1397,10 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               .update(sharedAnalysisWorkflowSubmissions)
               .set({
                 goals12Months: normalizedGoals, // Save the 12-month goals
-                currentChallenges: result.currentChallenges || [],
-                busyImpactData: result.busyImpact,
-                timeAllocationData: result.timeAllocation || null,
-                teamStructureData: result.teamStructure,
+                currentChallenges: result.data?.currentChallenges || [],
+                busyImpactData: result.data?.busyImpact || null,
+                timeAllocationData: result.data?.timeAllocation || null,
+                teamStructureData: result.data?.teamStructure || null,
                 aiConfidenceScores: updatedAiScores,
                 lastModifiedAt: new Date(),
               })
