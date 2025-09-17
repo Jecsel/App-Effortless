@@ -4312,4 +4312,43 @@ router.get('/meeting/:meetingId/step-versions', async (req, res) => {
   }
 });
 
+// Admin endpoint to re-analyze missing Step 3 data
+router.post('/admin/reanalyze-step3', async (req, res) => {
+  try {
+    // Check if user is authorized (admin only)
+    if (!req.session.userId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized'
+      });
+    }
+    
+    const { meetingId } = req.body;
+    
+    if (meetingId) {
+      // Re-analyze a single meeting
+      const { reanalyzeSingleMeetingStep3 } = await import('../utils/reanalyzeMissingStep3Data');
+      const result = await reanalyzeSingleMeetingStep3(meetingId);
+      
+      res.json(result);
+    } else {
+      // Re-analyze all meetings with missing data
+      const { reanalyzeMissingStep3Data } = await import('../utils/reanalyzeMissingStep3Data');
+      const result = await reanalyzeMissingStep3Data();
+      
+      res.json({
+        success: true,
+        message: 'Re-analysis complete',
+        ...result
+      });
+    }
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to re-analyze Step 3 data', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to re-analyze Step 3 data'
+    });
+  }
+});
+
 export default router;
