@@ -54,8 +54,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         }));
       }
       
-      // Immediately refetch state after initialization
-      setTimeout(() => refetchState(), 100);
+      // Immediately refetch state after initialization with no delay
+      refetchState();
     },
     onError: (error: any) => {
       // Workflow initialization failed
@@ -76,10 +76,11 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       return response.workflowState || response;
     },
     enabled: isInitialized,
-    staleTime: 30000, // Cache for 30 seconds for better performance
+    staleTime: 0, // Always consider data stale to ensure fresh data
     gcTime: 300000, // Keep in cache for 5 minutes
     retry: 3,
-    refetchOnWindowFocus: true, // Enable refetch when window regains focus
+    refetchInterval: false, // Disable automatic refetching
+    refetchOnWindowFocus: false // Disable refetch on window focus to prevent unexpected data changes
   });
 
   // Transition to step
@@ -151,16 +152,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         description: `Step ${stepNumber} analysis completed with suggestions`
       });
       
-      // Refresh workflow state to detect step completion for auto-triggers (reduced delay)
-      setTimeout(() => {
-        refetchState();
-        // Also trigger a refetch of step data
-        if (stepNumber === 5) {
-          queryClient.refetchQueries({ 
-            queryKey: [`${apiPath}/step/5`] 
-          });
-        }
-      }, 200);
+      // Immediately refresh workflow state to detect step completion
+      refetchState();
+      // Also trigger immediate refetch of step data
+      if (stepNumber === 5) {
+        queryClient.refetchQueries({ 
+          queryKey: [`${apiPath}/step/5`] 
+        });
+      }
     },
     onError: (error: any) => {
       toast({

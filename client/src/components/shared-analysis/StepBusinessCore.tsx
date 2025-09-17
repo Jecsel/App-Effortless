@@ -180,11 +180,11 @@ export function StepBusinessCore({
   }, []);
   
 
-  // Sync form and state when initialData changes (from background analysis)
+  // Sync form and state immediately when initialData changes
   useEffect(() => {
-    // Don't override user edits, only update if fields are empty
+    // Immediately update form with any available data
     if (initialData) {
-      console.log('📥 [StepBusinessCore] Checking initialData for updates');
+      console.log('📥 [StepBusinessCore] Immediately syncing initialData to form');
       let dataUpdated = false;
       
       // Update array fields if they're empty
@@ -256,18 +256,12 @@ export function StepBusinessCore({
   // Removed polling - data now syncs via initialData prop from parent component
   // The parent component (SharedAnalysisWorkflow) handles refreshing data when analysis completes
 
-  // Fetch step data and metadata on mount and after AI analysis completes
+  // Fetch step data immediately on mount with zero delay
   useEffect(() => {
     const fetchStepData = async () => {
       try {
-        // Force invalidate any cached data for this step first
-        queryClient.invalidateQueries({ 
-          queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] 
-        });
-        
-        // Add cache-busting parameter to force fresh data
-        const cacheBuster = Date.now();
-        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data?t=${cacheBuster}`, {
+        // Immediate fetch without any delay - fetch data as soon as component mounts
+        const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
           method: 'GET'
         });
         
@@ -434,8 +428,9 @@ export function StepBusinessCore({
       }
     };
 
+    // Call immediately without any delay
     fetchStepData();
-  }, [shareToken, form, meetingId, contactData, queryClient]);
+  }, [shareToken, form, meetingId, contactData]);
   
   // Re-fetch step data after AI analysis completes
   useEffect(() => {
@@ -445,8 +440,8 @@ export function StepBusinessCore({
         try {
           log.info('Re-fetching step data after AI analysis completion');
           
-          // Small delay to ensure backend has processed the analysis results
-          await new Promise(resolve => setTimeout(resolve, 1500));
+          // Minimal delay to ensure backend has processed the analysis results
+          await new Promise(resolve => setTimeout(resolve, 200));
           
           // Force invalidate any cached data for this step
           queryClient.invalidateQueries({ 
