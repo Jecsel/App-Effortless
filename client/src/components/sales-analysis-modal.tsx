@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
-import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink, List } from 'lucide-react';
+import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink, List, Clock, Sparkles } from 'lucide-react';
 import { EditAnalysisModal } from './edit-analysis-modal';
 
 import { SalesAnalysisResult } from '@shared/types';
@@ -513,6 +513,276 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
                   <KeyQuotes quotes={analysis?.currentChallenges?.keyQuotes || []} />
                 </CardContent>
               </Card>
+
+              {/* Time Allocation - Step 3 Field */}
+              {analysis?.timeAllocation && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Clock className="w-5 h-5 text-blue-500" />
+                        Time Allocation
+                      </span>
+                      <Badge variant="outline" className="text-xs">
+                        <Sparkles className="w-3 h-3 mr-1" />
+                        AI Analyzed
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {analysis.timeAllocation.adminWork !== undefined && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Admin Work</span>
+                          <Badge variant="secondary">{analysis.timeAllocation.adminWork}%</Badge>
+                        </div>
+                      )}
+                      {analysis.timeAllocation.clientWork !== undefined && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Client Work</span>
+                          <Badge variant="secondary">{analysis.timeAllocation.clientWork}%</Badge>
+                        </div>
+                      )}
+                      {analysis.timeAllocation.businessDevelopment !== undefined && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Business Development</span>
+                          <Badge variant="secondary">{analysis.timeAllocation.businessDevelopment}%</Badge>
+                        </div>
+                      )}
+                      {analysis.timeAllocation.other !== undefined && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm">Other</span>
+                          <Badge variant="secondary">{analysis.timeAllocation.other}%</Badge>
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Team Structure - Step 3 Field */}
+              {analysis?.teamStructure && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Users className="w-5 h-5 text-purple-500" />
+                        Team Structure
+                      </span>
+                      <Badge variant="outline" className="text-xs">
+                        <Sparkles className="w-3 h-3 mr-1" />
+                        AI Analyzed
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {analysis.teamStructure.totalEmployees !== undefined && (
+                      <div>
+                        <span className="text-sm font-medium">Total Employees: </span>
+                        <Badge variant="secondary">{analysis.teamStructure.totalEmployees}</Badge>
+                      </div>
+                    )}
+                    {analysis.teamStructure.roles && analysis.teamStructure.roles.length > 0 && (
+                      <div>
+                        <span className="text-sm font-medium block mb-2">Team Roles:</span>
+                        <div className="flex flex-wrap gap-1">
+                          {analysis.teamStructure.roles.map((role: string, index: number) => (
+                            <Badge key={index} variant="outline">{role}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {analysis.teamStructure.others && (
+                      <div>
+                        <span className="text-sm font-medium">Additional Info: </span>
+                        <span className="text-sm text-gray-600">{analysis.teamStructure.others}</span>
+                      </div>
+                    )}
+                    {analysis.teamStructure.remoteWorkArrangement && (
+                      <div>
+                        <span className="text-sm font-medium">Work Arrangement: </span>
+                        <Badge>{analysis.teamStructure.remoteWorkArrangement}</Badge>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Busy Impact - Step 3 Field */}
+              {analysis?.busyImpact && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5 text-orange-500" />
+                        Business Impact
+                      </span>
+                      <Badge variant="outline" className="text-xs">
+                        <Sparkles className="w-3 h-3 mr-1" />
+                        AI Analyzed
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {analysis.busyImpact.quoteResponseTimes && (
+                      <div>
+                        <h4 className="text-sm font-medium mb-2">Quote Response Times:</h4>
+                        <div className="pl-4 space-y-1">
+                          {analysis.busyImpact.quoteResponseTimes.current && (
+                            <div className="text-sm">
+                              <span className="font-medium">Current:</span> {analysis.busyImpact.quoteResponseTimes.current}
+                            </div>
+                          )}
+                          {analysis.busyImpact.quoteResponseTimes.desired && (
+                            <div className="text-sm">
+                              <span className="font-medium">Desired:</span> {analysis.busyImpact.quoteResponseTimes.desired}
+                            </div>
+                          )}
+                          {analysis.busyImpact.quoteResponseTimes.impactLevel && (
+                            <Badge 
+                              variant={analysis.busyImpact.quoteResponseTimes.impactLevel === 'high' ? 'destructive' : 
+                                      analysis.busyImpact.quoteResponseTimes.impactLevel === 'medium' ? 'default' : 'secondary'}
+                            >
+                              {analysis.busyImpact.quoteResponseTimes.impactLevel} impact
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {analysis.busyImpact.jobUpdateFrequency && (
+                      <>
+                        <Separator />
+                        <div>
+                          <h4 className="text-sm font-medium mb-2">Job Update Frequency:</h4>
+                          <div className="pl-4 space-y-1">
+                            {analysis.busyImpact.jobUpdateFrequency.current && (
+                              <div className="text-sm">
+                                <span className="font-medium">Current:</span> {analysis.busyImpact.jobUpdateFrequency.current}
+                              </div>
+                            )}
+                            {analysis.busyImpact.jobUpdateFrequency.desired && (
+                              <div className="text-sm">
+                                <span className="font-medium">Desired:</span> {analysis.busyImpact.jobUpdateFrequency.desired}
+                              </div>
+                            )}
+                            {analysis.busyImpact.jobUpdateFrequency.communicationMethod && (
+                              <div className="text-sm">
+                                <span className="font-medium">Method:</span> {analysis.busyImpact.jobUpdateFrequency.communicationMethod}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                    
+                    {analysis.busyImpact.customerCommunication && (
+                      <>
+                        <Separator />
+                        <div>
+                          <h4 className="text-sm font-medium mb-2">Customer Communication:</h4>
+                          <div className="pl-4 space-y-2">
+                            {analysis.busyImpact.customerCommunication.current && (
+                              <div className="text-sm">
+                                <span className="font-medium">Current:</span> {analysis.busyImpact.customerCommunication.current}
+                              </div>
+                            )}
+                            {analysis.busyImpact.customerCommunication.challenges && analysis.busyImpact.customerCommunication.challenges.length > 0 && (
+                              <div>
+                                <span className="text-sm font-medium">Challenges:</span>
+                                <ul className="list-disc list-inside text-sm ml-2 mt-1">
+                                  {analysis.busyImpact.customerCommunication.challenges.map((challenge: string, index: number) => (
+                                    <li key={index}>{challenge}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {analysis.busyImpact.customerCommunication.preferredMethods && analysis.busyImpact.customerCommunication.preferredMethods.length > 0 && (
+                              <div>
+                                <span className="text-sm font-medium">Preferred Methods:</span>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {analysis.busyImpact.customerCommunication.preferredMethods.map((method: string, index: number) => (
+                                    <Badge key={index} variant="outline" className="text-xs">{method}</Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* 12-Month Goals - Step 3 Field */}
+              {analysis?.goals12Months && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Target className="w-5 h-5 text-green-500" />
+                        12-Month Goals
+                      </span>
+                      <Badge variant="outline" className="text-xs">
+                        <Sparkles className="w-3 h-3 mr-1" />
+                        AI Analyzed
+                      </Badge>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {analysis.goals12Months.transcriptGoals && analysis.goals12Months.transcriptGoals.length > 0 && (
+                      <div>
+                        <h4 className="text-sm font-medium mb-2">Goals from Transcript:</h4>
+                        <ul className="list-disc list-inside space-y-1 text-sm">
+                          {analysis.goals12Months.transcriptGoals.map((goal: string, index: number) => (
+                            <li key={index}>{goal}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {analysis.goals12Months.industryBenchmarkGoals && analysis.goals12Months.industryBenchmarkGoals.length > 0 && (
+                      <>
+                        <Separator />
+                        <div>
+                          <h4 className="text-sm font-medium mb-2">Industry Benchmarks:</h4>
+                          <ul className="list-disc list-inside space-y-1 text-sm">
+                            {analysis.goals12Months.industryBenchmarkGoals.map((goal: string, index: number) => (
+                              <li key={index}>{goal}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </>
+                    )}
+                    {analysis.goals12Months.suggestedGoals && analysis.goals12Months.suggestedGoals.length > 0 && (
+                      <>
+                        <Separator />
+                        <div>
+                          <h4 className="text-sm font-medium mb-2">Suggested Goals:</h4>
+                          <div className="space-y-2">
+                            {analysis.goals12Months.suggestedGoals.map((goalObj: any, index: number) => (
+                              <div key={index} className="border-l-2 border-gray-200 pl-3">
+                                <div className="text-sm">{goalObj.goal}</div>
+                                <div className="flex gap-2 mt-1">
+                                  <Badge variant="outline" className="text-xs">{goalObj.category}</Badge>
+                                  <Badge 
+                                    variant={goalObj.priority === 'high' ? 'destructive' : 
+                                            goalObj.priority === 'medium' ? 'default' : 'secondary'}
+                                    className="text-xs"
+                                  >
+                                    {goalObj.priority}
+                                  </Badge>
+                                  <Badge variant="outline" className="text-xs">{goalObj.timeframe}</Badge>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Company Values */}
               <Card>

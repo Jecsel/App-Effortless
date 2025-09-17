@@ -49,6 +49,48 @@ export interface SalesAnalysisResult {
     confidenceScore: number;
     keyQuotes: string[];
   };
+  // Step 3 Operational Insights fields
+  timeAllocation?: {
+    adminWork?: number;
+    clientWork?: number;
+    businessDevelopment?: number;
+    other?: number;
+  };
+  teamStructure?: {
+    totalEmployees?: number;
+    roles?: string[];
+    others?: string;
+    organizationChart?: string;
+    remoteWorkArrangement?: 'remote' | 'hybrid' | 'onsite' | 'flexible';
+  };
+  busyImpact?: {
+    quoteResponseTimes?: {
+      current?: string | null;
+      desired?: string | null;
+      impactLevel?: 'high' | 'medium' | 'low';
+    };
+    jobUpdateFrequency?: {
+      current?: string | null;
+      desired?: string | null;
+      communicationMethod?: string | null;
+    };
+    customerCommunication?: {
+      current?: string | null;
+      challenges?: string[];
+      preferredMethods?: string[];
+    };
+  };
+  goals12Months?: {
+    transcriptGoals?: string[];
+    industryBenchmarkGoals?: string[];
+    suggestedGoals?: Array<{
+      goal: string;
+      category: 'growth' | 'efficiency' | 'technology' | 'team' | 'revenue';
+      priority: 'high' | 'medium' | 'low';
+      timeframe: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'ongoing';
+      source?: 'transcript' | 'industry' | 'ai';
+    }>;
+  };
   overallConfidence: number;
   missingInformation: string[];
 }
