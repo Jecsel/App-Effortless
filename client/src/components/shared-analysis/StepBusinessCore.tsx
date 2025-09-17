@@ -225,78 +225,49 @@ export function StepBusinessCore({
   }, []);
   
 
-  // Sync form and state immediately when initialData changes
+  // Sync form and state when initialData changes using form.reset()
+  // This ensures the form updates without requiring a page reload
   useEffect(() => {
-    // Immediately update form with any available data
-    if (initialData) {
-      console.log('📥 [StepBusinessCore] Immediately syncing initialData to form');
-      let dataUpdated = false;
-      
-      // Update array fields if they're empty
-      if ((!primaryClientTypes || primaryClientTypes.length === 0) && 
-          initialData.primaryClientTypes && initialData.primaryClientTypes.length > 0) {
-        console.log('[StepBusinessCore] Syncing primaryClientTypes:', initialData.primaryClientTypes);
-        setPrimaryClientTypes(initialData.primaryClientTypes);
-        form.setValue('primaryClientTypes', initialData.primaryClientTypes);
-        dataUpdated = true;
-      }
-      
-      if ((!coreCompanyValues || coreCompanyValues.length === 0) && 
-          initialData.coreCompanyValues && initialData.coreCompanyValues.length > 0) {
-        console.log('[StepBusinessCore] Syncing coreCompanyValues:', initialData.coreCompanyValues);
-        setCoreCompanyValues(initialData.coreCompanyValues);
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
-        dataUpdated = true;
-      }
-      
-      if ((!currentSoftwareTools || currentSoftwareTools.length === 0) && 
-          initialData.currentSoftwareTools && initialData.currentSoftwareTools.length > 0) {
-        console.log('[StepBusinessCore] Syncing currentSoftwareTools:', initialData.currentSoftwareTools);
-        setCurrentSoftwareTools(initialData.currentSoftwareTools);
-        form.setValue('currentSoftwareTools', initialData.currentSoftwareTools);
-        dataUpdated = true;
-      }
-      
-      if ((!socialPages || socialPages.length === 0) && 
-          initialData.socialPages && initialData.socialPages.length > 0) {
-        console.log('[StepBusinessCore] Syncing socialPages:', initialData.socialPages);
-        setSocialPages(initialData.socialPages);
-        form.setValue('socialPages', initialData.socialPages);
-        dataUpdated = true;
-      }
-      
-      // Update other fields if they're empty
-      const currentValues = form.getValues();
-      if (!currentValues.website && initialData.website) {
-        console.log('[StepBusinessCore] Syncing website:', initialData.website);
-        form.setValue('website', initialData.website);
-        dataUpdated = true;
-      }
-      if ((!currentValues.industryType || (Array.isArray(currentValues.industryType) && currentValues.industryType.length === 0)) && 
-          initialData.industryType && 
-          (Array.isArray(initialData.industryType) ? initialData.industryType.length > 0 : initialData.industryType)) {
-        console.log('[StepBusinessCore] Syncing industryType:', initialData.industryType);
-        form.setValue('industryType', Array.isArray(initialData.industryType) ? initialData.industryType : [initialData.industryType]);
-        dataUpdated = true;
-      }
-      if (!currentValues.businessDescription && initialData.businessDescription) {
-        console.log('[StepBusinessCore] Syncing businessDescription');
-        form.setValue('businessDescription', initialData.businessDescription);
-        dataUpdated = true;
-      }
-      if (!currentValues.businessRunningLength && initialData.businessRunningLength) {
-        console.log('[StepBusinessCore] Syncing businessRunningLength:', initialData.businessRunningLength);
-        form.setValue('businessRunningLength', initialData.businessRunningLength);
-        dataUpdated = true;
-      }
-      
-      // Mark that auto-trigger has happened if we updated any data
-      if (dataUpdated && !hasAutoTriggered) {
-        console.log('[StepBusinessCore] Data synchronized from initialData');
-        setHasAutoTriggered(true);
-      }
+    if (!initialData) return;
+    
+    console.log('📥 [StepBusinessCore] Resetting form with new initialData:', {
+      hasClientTypes: initialData.primaryClientTypes?.length > 0,
+      hasValues: initialData.coreCompanyValues?.length > 0,
+      hasTools: initialData.currentSoftwareTools?.length > 0
+    });
+    
+    // Prepare the complete form data
+    const formData = {
+      website: initialData.website ?? '',
+      socialPages: initialData.socialPages ?? [],
+      industryType: initialData.industryType ?? [],
+      businessDescription: initialData.businessDescription ?? '',
+      primaryClientTypes: initialData.primaryClientTypes ?? [],
+      coreCompanyValues: initialData.coreCompanyValues ?? [],
+      businessRunningLength: initialData.businessRunningLength ?? '',
+      currentSoftwareTools: initialData.currentSoftwareTools ?? []
+    };
+    
+    // Reset the form with new data - keepDirtyValues preserves user edits
+    form.reset(formData, { keepDirtyValues: true });
+    
+    // Also sync local state arrays to ensure Smart selectors update
+    setPrimaryClientTypes(formData.primaryClientTypes);
+    setCoreCompanyValues(formData.coreCompanyValues);
+    setCurrentSoftwareTools(formData.currentSoftwareTools);
+    setSocialPages(formData.socialPages);
+    
+    console.log('[StepBusinessCore] Form and state synchronized with initialData');
+    
+    // Mark that auto-trigger has happened if we have data
+    if (!hasAutoTriggered && (
+      formData.primaryClientTypes.length > 0 || 
+      formData.coreCompanyValues.length > 0 || 
+      formData.currentSoftwareTools.length > 0
+    )) {
+      setHasAutoTriggered(true);
     }
-  }, [initialData, form, primaryClientTypes, coreCompanyValues, currentSoftwareTools, socialPages, hasAutoTriggered]);
+  }, [initialData, form, hasAutoTriggered]);
 
   // Removed polling - data now syncs via initialData prop from parent component
   // The parent component (SharedAnalysisWorkflow) handles refreshing data when analysis completes
