@@ -90,6 +90,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // Reset cancellation flag for this step
           step2CancelledRef.current = false;
           
+          // Even if we have existing data from background analysis, always fetch fresh to ensure we have latest
+          // This prevents stale data issues when transitioning to Step 2
+          
           // Always clear cache and force fresh fetch
           invalidateKey(cacheKey);
           setIsStep2Loading(true);
@@ -108,6 +111,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             return 1500;                     // Remaining: 1.5 seconds
           };
           
+          // Check if Step 2 analysis was already completed in background
+          if (analysisStatuses[2] === 'complete') {
+            console.log('[Workflow] Step 2 - Analysis already complete, fetching immediately');
+          }
+          
           // Try immediate fetch first (0ms delay)
           // Force cache bypass before immediate fetch
           await queryClient.invalidateQueries({ 
@@ -124,8 +132,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               (immediateData.coreCompanyValues && immediateData.coreCompanyValues.length > 0) ||
               (immediateData.currentSoftwareTools && immediateData.currentSoftwareTools.length > 0);
             
-            if (hasImmediateData) {
-              console.log('[Workflow] Step 2 immediate fetch successful with data!');
+            if (hasImmediateData || analysisStatuses[2] === 'complete') {
+              // If we have data OR analysis is complete, use what we have
+              console.log('[Workflow] Step 2 immediate fetch successful with data!', {
+                hasImmediateData,
+                analysisComplete: analysisStatuses[2] === 'complete'
+              });
               setCurrentStepData(immediateData);
               setIsStep2Loading(false);
               setStep2DonePolling(true);
@@ -334,14 +346,36 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // Invalidate cache and refresh Step 2 data immediately
           const cacheKey = `step-${shareToken}-2`;
           invalidateKey(cacheKey);
+          
+          // Force React Query cache invalidation for Step 2 data
+          await queryClient.invalidateQueries({ 
+            queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/2/data` : `/api/shared-workflow/meeting/${meetingId}/step/2/data`] 
+          });
+          await queryClient.invalidateQueries({ 
+            queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/2` : `/api/shared-workflow/meeting/${meetingId}/step/2`] 
+          });
+          
+          // Wait a moment for database to be updated after analysis
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
           const updatedData = await getStepData(2);
           if (updatedData) {
             // Update cache with fresh data
             setCachedData(cacheKey, updatedData, 120000);
-            // If user is already on Step 2, update the current data
+            // Store Step 2 data in a dedicated state variable for immediate use when user navigates
+            setCurrentStepData(updatedData);
+            
+            // Also force Step 2 to stop loading if it's already visible
             if (workflowState?.currentStep === 2) {
-              setCurrentStepData(updatedData);
+              setIsStep2Loading(false);
+              setStep2DonePolling(true);
             }
+            
+            console.log('[Workflow] Step 2 data updated after analysis:', {
+              hasClientTypes: updatedData.primaryClientTypes?.length > 0,
+              hasValues: updatedData.coreCompanyValues?.length > 0,
+              hasTools: updatedData.currentSoftwareTools?.length > 0
+            });
           }
         } catch (error) {
           console.log('[Workflow] Step 2 background analysis failed, will retry when user navigates', error);

@@ -227,16 +227,26 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
-  // Get step data
+  // Get step data - with force refresh for Step 2
   const getStepData = useCallback(async (stepNumber: number) => {
     try {
-      const data = await apiRequest(`${apiPath}/step/${stepNumber}/data`);
+      // For Step 2, always invalidate cache before fetching to ensure fresh data
+      if (stepNumber === 2) {
+        await queryClient.invalidateQueries({ 
+          queryKey: [`${apiPath}/step/2/data`],
+          exact: false
+        });
+      }
+      
+      // Add cache buster to URL to ensure fresh data
+      const cacheBuster = stepNumber === 2 ? `?t=${Date.now()}` : '';
+      const data = await apiRequest(`${apiPath}/step/${stepNumber}/data${cacheBuster}`);
       return data.stepData;
     } catch (error) {
       // Failed to get step data
       return null;
     }
-  }, [apiPath]);
+  }, [apiPath, queryClient]);
 
   // Autosave with debouncing
   const [autosaveTimeouts, setAutosaveTimeouts] = useState<Record<number, NodeJS.Timeout>>({});
