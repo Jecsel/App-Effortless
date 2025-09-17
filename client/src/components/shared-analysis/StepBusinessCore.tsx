@@ -1224,7 +1224,7 @@ export function StepBusinessCore({
                           shareToken={shareToken}
                           fieldPath="businessCore.industryType"
                           fieldName="Industry Type"
-                          currentValue={form.watch('industryType')?.join(', ') || ''}
+                          currentValue={Array.isArray(form.watch('industryType')) ? form.watch('industryType').join(', ') : (form.watch('industryType') || '')}
                           onVersionRestored={() => {
                             queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
                           }}

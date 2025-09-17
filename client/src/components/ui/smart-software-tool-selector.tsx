@@ -63,10 +63,12 @@ export function SmartSoftwareToolSelector({
 
   // Get recommended tools based on selected industries
   const recommendedTools = useMemo(() => {
-    if (!industries || industries.length === 0) return getPopularSoftwareTools();
+    // Ensure industries is an array
+    const industriesArray = Array.isArray(industries) ? industries : [];
+    if (industriesArray.length === 0) return getPopularSoftwareTools();
     
     const toolSet = new Set<string>();
-    industries.forEach(industry => {
+    industriesArray.forEach(industry => {
       getSoftwareToolsForIndustry(industry).forEach(tool => toolSet.add(tool));
     });
     
