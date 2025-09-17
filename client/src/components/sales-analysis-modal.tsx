@@ -81,16 +81,6 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Reload page when modal opens
-  useEffect(() => {
-    if (isOpen) {
-      // Small delay to ensure modal is rendered before reload
-      setTimeout(() => {
-        window.location.reload();
-      }, 100);
-    }
-  }, [isOpen]);
-
   // Query for existing analysis
   const { data: analysis, isLoading: isLoadingAnalysis, error } = useQuery<SalesAnalysisResult>({
     queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
