@@ -766,9 +766,20 @@ export function StepPersonalProfile({
                     control={form.control}
                     name="passions"
                     render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-start gap-2">
+                        <FormItem className="flex-1">
                           <FormLabel>Passions & Interests</FormLabel>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="What are you passionate about? What drives you?"
+                              className="min-h-[80px]"
+                              {...field}
+                              value={field.value || ''}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                        <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={(watchedPassions?.length || 0) > 5}
                             confidence={prefilledMetadata.confidence || 85}
@@ -789,17 +800,7 @@ export function StepPersonalProfile({
                             }}
                           />
                         </div>
-                        <FormControl>
-                          <Textarea 
-                            placeholder="What are you passionate about? What drives you?"
-                            className="min-h-[80px]"
-                            {...field}
-                            value={field.value || ''}
-                          />
-                        </FormControl>
-
-                        <FormMessage />
-                      </FormItem>
+                      </div>
                     )}
                   />
 
@@ -807,9 +808,20 @@ export function StepPersonalProfile({
                     control={form.control}
                     name="personality"
                     render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-start gap-2">
+                        <FormItem className="flex-1">
                           <FormLabel>Personality & Communication Style</FormLabel>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="How would you describe your personality and communication style?"
+                              className="min-h-[80px]"
+                              {...field}
+                              value={field.value || ''}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                        <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={(watchedPersonality?.length || 0) > 5}
                             confidence={prefilledMetadata.confidence || 88}
@@ -829,16 +841,7 @@ export function StepPersonalProfile({
                             }}
                           />
                         </div>
-                        <FormControl>
-                          <Textarea 
-                            placeholder="How would you describe your personality and communication style?"
-                            className="min-h-[80px]"
-                            {...field}
-                            value={field.value || ''}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      </div>
                     )}
                   />
 
@@ -847,9 +850,25 @@ export function StepPersonalProfile({
                       control={form.control}
                       name="techComfortLevel"
                       render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-start gap-2">
+                          <FormItem className="flex-1">
                             <FormLabel>Technology Comfort Level</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select your tech comfort level" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="beginner">Beginner - Need help with basics</SelectItem>
+                                <SelectItem value="intermediate">Intermediate - Comfortable with most tools</SelectItem>
+                                <SelectItem value="advanced">Advanced - Tech savvy and quick learner</SelectItem>
+                                <SelectItem value="expert">Expert - Love learning new tech</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                          <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={!!watchedTechLevel}
                               confidence={prefilledMetadata.confidence || 82}
@@ -860,23 +879,16 @@ export function StepPersonalProfile({
                               aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
                               aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
                               analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
+                              fieldName="Technology Comfort Level"
+                              shareToken={shareToken}
+                              fieldPath="personalProfile.techComfortLevel"
+                              currentValue={watchedTechLevel || ''}
+                              onVersionRestored={() => {
+                                queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                              }}
                             />
                           </div>
-                          <Select onValueChange={field.onChange} value={field.value || ''}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select your tech comfort level" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="beginner">Beginner - Need help with basics</SelectItem>
-                              <SelectItem value="intermediate">Intermediate - Comfortable with most tools</SelectItem>
-                              <SelectItem value="advanced">Advanced - Tech savvy and quick learner</SelectItem>
-                              <SelectItem value="expert">Expert - Love learning new tech</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
+                        </div>
                       )}
                     />
 
@@ -884,9 +896,15 @@ export function StepPersonalProfile({
                       control={form.control}
                       name="currentReading"
                       render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-start gap-2">
+                          <FormItem className="flex-1">
                             <FormLabel>Current Reading/Learning</FormLabel>
+                            <FormControl>
+                              <Input placeholder="What are you currently reading or learning?" {...field} value={field.value || ''} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                          <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={(watchedReading?.length || 0) > 3}
                               confidence={prefilledMetadata.confidence || 80}
@@ -902,11 +920,7 @@ export function StepPersonalProfile({
                               }}
                             />
                           </div>
-                          <FormControl>
-                            <Input placeholder="What are you currently reading or learning?" {...field} value={field.value || ''} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
+                        </div>
                       )}
                     />
                   </div>
@@ -915,9 +929,20 @@ export function StepPersonalProfile({
                     control={form.control}
                     name="freeTimeActivities"
                     render={({ field }) => (
-                      <FormItem>
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-start gap-2">
+                        <FormItem className="flex-1">
                           <FormLabel>Free Time Activities</FormLabel>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="What do you enjoy doing in your free time?"
+                              className="min-h-[60px]"
+                              {...field}
+                              value={field.value || ''}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                        <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={(watchedFreeTime?.length || 0) > 5}
                             confidence={prefilledMetadata.freeTimeAnalysis?.confidence || 45}
@@ -933,16 +958,7 @@ export function StepPersonalProfile({
                             }}
                           />
                         </div>
-                        <FormControl>
-                          <Textarea 
-                            placeholder="What do you enjoy doing in your free time?"
-                            className="min-h-[60px]"
-                            {...field}
-                            value={field.value || ''}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      </div>
                     )}
                   />
                 </div>
