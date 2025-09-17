@@ -36,6 +36,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
   const [isStep2Loading, setIsStep2Loading] = useState(false);
+  const [step2DonePolling, setStep2DonePolling] = useState(false);
   // Step 6 no longer needs these state variables - it just shows a thank you message
   // const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
   // const [step6Loading, setStep6Loading] = useState(false);
@@ -143,6 +144,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           }
           
           setIsStep2Loading(false);
+          setStep2DonePolling(true);
           return;
         }
         
@@ -164,6 +166,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       loadStepData();
     }
   }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey]);
+
+  // Reset Step 2 polling state when step changes
+  useEffect(() => {
+    if (workflowState?.currentStep !== 2) {
+      setIsStep2Loading(false);
+      setStep2DonePolling(false);
+    }
+  }, [workflowState?.currentStep]);
 
   // Note: Polling for Step 2 is now handled in the main data loading effect above
   // This ensures a smoother user experience with a persistent loading state
@@ -549,19 +559,12 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   const currentStep = workflowState.currentStep;
 
-  // Render guard for Step 2 - check synchronously if we need loading state
+  // Render guard for Step 2 - compute aligned data source and loading state
   const getStep2RenderState = () => {
-    if (currentStep !== 2) return { shouldShowLoading: false, shouldShowForm: false };
+    if (currentStep !== 2) return { shouldShowLoading: false, shouldShowForm: false, readyData: null };
     
     const cacheKey = `step-${shareToken}-2`;
     const cached = getCachedData(cacheKey);
-    
-    // Check if we have populated arrays in cache
-    const hasCachedArrays = Boolean(cached && (
-      (cached.primaryClientTypes && cached.primaryClientTypes.length > 0) ||
-      (cached.coreCompanyValues && cached.coreCompanyValues.length > 0) ||
-      (cached.currentSoftwareTools && cached.currentSoftwareTools.length > 0)
-    ));
     
     // Check if current step data has populated arrays  
     const hasCurrentArrays = Boolean(currentStepData && (
@@ -570,19 +573,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       (currentStepData.currentSoftwareTools && currentStepData.currentSoftwareTools.length > 0)
     ));
     
-    // Show loading if we don't have populated arrays and we're either actively loading or haven't tried yet
-    const shouldShowLoading = isStep2Loading || (!hasCachedArrays && !hasCurrentArrays);
+    // Check if cached data has populated arrays
+    const hasCachedArrays = Boolean(cached && (
+      (cached.primaryClientTypes && cached.primaryClientTypes.length > 0) ||
+      (cached.coreCompanyValues && cached.coreCompanyValues.length > 0) ||
+      (cached.currentSoftwareTools && cached.currentSoftwareTools.length > 0)
+    ));
+    
+    // Compute ready data - prioritize current, fallback to cache, then null
+    const readyData = hasCurrentArrays ? currentStepData : hasCachedArrays ? cached : null;
+    
+    // Show loading if we don't have data and polling isn't complete
+    const shouldShowLoading = isStep2Loading || (!readyData && !step2DonePolling);
     const shouldShowForm = !shouldShowLoading;
     
     console.log('[Workflow] Step 2 render state:', {
-      hasCachedArrays,
       hasCurrentArrays,
+      hasCachedArrays,
+      hasReadyData: !!readyData,
       isStep2Loading,
+      step2DonePolling,
       shouldShowLoading,
       shouldShowForm
     });
     
-    return { shouldShowLoading, shouldShowForm };
+    return { shouldShowLoading, shouldShowForm, readyData };
   };
 
   const renderCurrentStep = () => {
@@ -613,7 +628,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 2:
-        const { shouldShowLoading, shouldShowForm } = getStep2RenderState();
+        const { shouldShowLoading, shouldShowForm, readyData } = getStep2RenderState();
         
         // Show loading state while waiting for data
         if (shouldShowLoading) {
@@ -630,11 +645,14 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         
         // Only show form when we have data or polling is complete
         if (shouldShowForm) {
+          // Use readyData for both the form and key computation to ensure alignment
+          const formData = readyData || currentStepData || {};
+          
           // Create a unique key based on array lengths to force remount when data changes
           const arrayLengths = [
-            currentStepData?.primaryClientTypes?.length || 0,
-            currentStepData?.coreCompanyValues?.length || 0,
-            currentStepData?.currentSoftwareTools?.length || 0
+            formData?.primaryClientTypes?.length || 0,
+            formData?.coreCompanyValues?.length || 0,
+            formData?.currentSoftwareTools?.length || 0
           ].join('-');
           
           const formKey = `step2-${arrayLengths}`;
@@ -645,7 +663,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 key={formKey}
                 {...commonProps}
                 meetingId={workflowData?.meetingId}
-                initialData={currentStepData}
+                initialData={formData}
                 onDataChange={(data) => handleStepDataChange(2, data)}
                 onAiAnalyze={() => handleAiAnalyze(2)}
               />
