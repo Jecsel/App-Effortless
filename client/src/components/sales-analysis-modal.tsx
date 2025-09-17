@@ -87,6 +87,27 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     enabled: isOpen && isTradieVA,
   });
 
+  // Reload page when analysis data is loaded for the first time
+  useEffect(() => {
+    if (analysis && isOpen) {
+      console.log('SalesAnalysisModal initialized with analysis data:', analysis);
+      
+      // Check if we've already reloaded for this meeting
+      const reloadKey = `sales_modal_reloaded_${meetingId}`;
+      const hasReloaded = localStorage.getItem(reloadKey);
+      
+      if (!hasReloaded) {
+        localStorage.setItem(reloadKey, 'true');
+        // Clear after 5 minutes to allow reload if user returns later
+        setTimeout(() => localStorage.removeItem(reloadKey), 5 * 60 * 1000);
+        
+        setTimeout(() => {
+          window.location.reload();
+        }, 100);
+      }
+    }
+  }, [analysis, isOpen, meetingId]);
+
   // Mutation to create share link
   const createShareLinkMutation = useMutation({
     mutationFn: async () => {
