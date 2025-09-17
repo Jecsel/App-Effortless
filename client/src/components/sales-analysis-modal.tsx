@@ -86,7 +86,7 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
     queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
     enabled: isOpen && isTradieVA,
     // Poll every 3 seconds if no analysis exists yet (waiting for background processing)
-    refetchInterval: analysis ? false : 3000,
+    refetchInterval: (data) => (!data ? 3000 : false),
     refetchOnWindowFocus: false,
   });
 

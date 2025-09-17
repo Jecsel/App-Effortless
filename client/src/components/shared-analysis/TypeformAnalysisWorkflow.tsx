@@ -1123,19 +1123,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         console.log('Typeform initialized with all step data:', loadedResponses);
         console.log('AI metadata loaded:', loadedMetadata);
         
-        // Reload page when data is initialized for the first time to ensure correct data
-        const reloadKey = `typeform_reloaded_${shareToken}`;
-        const hasReloaded = localStorage.getItem(reloadKey);
-        
-        if (!hasReloaded && Object.keys(loadedResponses).length > 0) {
-          localStorage.setItem(reloadKey, 'true');
-          // Clear after 5 minutes to allow reload if user returns later
-          setTimeout(() => localStorage.removeItem(reloadKey), 5 * 60 * 1000);
-          
-          setTimeout(() => {
-            window.location.reload();
-          }, 100);
-          return; // Exit early to prevent further processing before reload
+        // Log when data is initialized
+        if (Object.keys(loadedResponses).length > 0) {
+          console.log('TypeformAnalysisWorkflow data initialized successfully');
         }
         
         // Check for localStorage backup and restore if needed
