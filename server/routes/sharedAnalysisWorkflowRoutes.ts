@@ -1970,16 +1970,58 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         };
       }
     } else if (step === 2) {
-      stepData = {
-        website: data.website,
-        socialPages: safeArrayCoercion(data.socialPages) || [],
-        industryType: data.industryType,
-        businessDescription: data.businessDescription,
-        primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
-        coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
-        businessRunningLength: data.businessRunningLength,
-        currentSoftwareTools: safeArrayCoercion(data.currentSoftwareTools) || [],
-      };
+      // Check if we have AI-analyzed business data stored in the metadata
+      const aiScores = data.aiConfidenceScores as any;
+      const businessAnalysis = aiScores?.businessAnalysis;
+      const enhancedAnalysis = aiScores?.enhancedAnalysis;
+      
+      // Use AI-analyzed data if available, otherwise fall back to stored column data
+      if (businessAnalysis) {
+        SharedAnalysisLogger.info('Using AI-analyzed business data from metadata', { 
+          token, 
+          hasIndustry: !!businessAnalysis.industryType,
+          hasClients: !!businessAnalysis.primaryClientTypes,
+          hasValues: !!businessAnalysis.coreCompanyValues,
+          hasTools: !!businessAnalysis.currentSoftwareTools
+        });
+        
+        stepData = {
+          website: data.website || businessAnalysis.website || '',
+          socialPages: safeArrayCoercion(data.socialPages) || [],
+          industryType: businessAnalysis.industryType || data.industryType || '',
+          businessDescription: businessAnalysis.businessDescription || data.businessDescription || '',
+          primaryClientTypes: businessAnalysis.primaryClientTypes || safeArrayCoercion(data.primaryClientTypes) || [],
+          coreCompanyValues: businessAnalysis.coreCompanyValues || safeArrayCoercion(data.coreCompanyValues) || [],
+          businessRunningLength: businessAnalysis.businessRunningLength || data.businessRunningLength || '',
+          currentSoftwareTools: businessAnalysis.currentSoftwareTools || safeArrayCoercion(data.currentSoftwareTools) || [],
+        };
+        
+        // Also include the enhanced analysis metadata if available
+        if (enhancedAnalysis) {
+          enhancedMetadata = {
+            ...enhancedMetadata,
+            businessAnalysis,
+            enhancedAnalysis,
+            aiProvider: businessAnalysis.aiProvider || aiScores.aiProvider,
+            aiModel: businessAnalysis.aiModel || aiScores.aiModel,
+            analysisTimestamp: businessAnalysis.analysisTimestamp || aiScores.analysisTimestamp
+          };
+        }
+      } else {
+        // Fall back to stored column data (original behavior)
+        SharedAnalysisLogger.info('No AI business analysis found, using stored column data', { token });
+        
+        stepData = {
+          website: data.website,
+          socialPages: safeArrayCoercion(data.socialPages) || [],
+          industryType: data.industryType,
+          businessDescription: data.businessDescription,
+          primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
+          coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
+          businessRunningLength: data.businessRunningLength,
+          currentSoftwareTools: safeArrayCoercion(data.currentSoftwareTools) || [],
+        };
+      }
     } else if (step === 3) {
       stepData = {
         currentChallenges: safeArrayCoercion(data.currentChallenges) || [],
@@ -2145,7 +2187,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         if (aiScores.currentSoftwareToolsConfidence) {
           metadata.currentSoftwareToolsConfidence = aiScores.currentSoftwareToolsConfidence;
         }
+        
+        // Include the business analysis if we used it for data
+        if (aiScores.businessAnalysis) {
+          metadata.businessAnalysis = aiScores.businessAnalysis;
+        }
+        if (aiScores.enhancedAnalysis) {
+          metadata.enhancedAnalysis = aiScores.enhancedAnalysis;
+        }
       }
+      
+      // Merge enhanced metadata from analysis (if available)
+      metadata = { ...metadata, ...enhancedMetadata };
     } else if (step === 3) {
       // Include stored AI analysis metadata for Step 3
       const aiScores = data.aiConfidenceScores as any;
