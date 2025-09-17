@@ -1260,6 +1260,150 @@ export class GHLService {
   }
 
   /**
+   * Sync extracted business data from shared workflow back to GHL contact
+   */
+  async syncBusinessDataToGHL(submissionId: number): Promise<{
+    success: boolean;
+    message: string;
+    updatedFields?: string[];
+  }> {
+    try {
+      const { sharedAnalysisWorkflowSubmissions, meetingClientLinks, ghlContacts } = await import('../../shared/schema');
+      const { db } = await import('../db');
+      const { eq } = await import('drizzle-orm');
+
+      // Get the submission with extracted business data
+      const submission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.id, submissionId))
+        .limit(1);
+
+      if (submission.length === 0) {
+        return {
+          success: false,
+          message: `Submission ${submissionId} not found`
+        };
+      }
+
+      const sub = submission[0];
+      
+      // Check if we have business data to sync
+      const hasBusinessData = 
+        (sub.primaryClientTypes && sub.primaryClientTypes.length > 0) ||
+        (sub.coreCompanyValues && sub.coreCompanyValues.length > 0) ||
+        (sub.currentSoftwareTools && sub.currentSoftwareTools.length > 0) ||
+        sub.website || sub.industryType || sub.businessDescription;
+
+      if (!hasBusinessData) {
+        return {
+          success: false,
+          message: 'No business data to sync'
+        };
+      }
+
+      // Find the linked GHL contact for this meeting
+      const contactLink = await db
+        .select({
+          ghlContactId: ghlContacts.ghlContactId,
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+        })
+        .from(meetingClientLinks)
+        .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+        .where(eq(meetingClientLinks.meetingId, sub.meetingId!))
+        .orderBy(meetingClientLinks.confidenceScore)
+        .limit(1);
+
+      if (contactLink.length === 0) {
+        console.log('[GHL] No GHL contact linked to meeting:', sub.meetingId);
+        return {
+          success: false,
+          message: `No GHL contact linked to meeting ${sub.meetingId}`
+        };
+      }
+
+      const contact = contactLink[0];
+      console.log('[GHL] Syncing business data for contact:', {
+        name: `${contact.firstName} ${contact.lastName}`.trim(),
+        ghlContactId: contact.ghlContactId
+      });
+
+      // Build custom fields object with extracted business data
+      const customFields: Record<string, any> = {};
+      const updatedFields: string[] = [];
+
+      // Add website if available
+      if (sub.website) {
+        customFields['website'] = sub.website;
+        updatedFields.push('website');
+      }
+
+      // Add industry type
+      if (sub.industryType) {
+        customFields['industry'] = Array.isArray(sub.industryType) ? 
+          sub.industryType.join(', ') : sub.industryType;
+        updatedFields.push('industry');
+      }
+
+      // Add business description
+      if (sub.businessDescription) {
+        customFields['businessDescription'] = sub.businessDescription;
+        updatedFields.push('businessDescription');
+      }
+
+      // Add primary client types as comma-separated string
+      if (sub.primaryClientTypes && sub.primaryClientTypes.length > 0) {
+        customFields['primaryClientTypes'] = sub.primaryClientTypes.join(', ');
+        updatedFields.push('primaryClientTypes');
+      }
+
+      // Add core company values
+      if (sub.coreCompanyValues && sub.coreCompanyValues.length > 0) {
+        customFields['companyValues'] = sub.coreCompanyValues.join('; ');
+        updatedFields.push('companyValues');
+      }
+
+      // Add software tools
+      if (sub.currentSoftwareTools && sub.currentSoftwareTools.length > 0) {
+        customFields['softwareTools'] = sub.currentSoftwareTools.join(', ');
+        updatedFields.push('softwareTools');
+      }
+
+      // Add business running length
+      if (sub.businessRunningLength) {
+        customFields['businessAge'] = sub.businessRunningLength;
+        updatedFields.push('businessAge');
+      }
+
+      // Update the contact in GHL
+      const updateResult = await this.updateContactCustomFields(contact.ghlContactId!, customFields);
+
+      if (updateResult.success) {
+        console.log('[GHL] ✅ Successfully synced business data:', updatedFields);
+        return {
+          success: true,
+          message: `Synced ${updatedFields.length} business fields to GHL contact`,
+          updatedFields
+        };
+      } else {
+        console.error('[GHL] Failed to update contact:', updateResult.message);
+        return {
+          success: false,
+          message: updateResult.message
+        };
+      }
+
+    } catch (error) {
+      console.error('[GHL] Failed to sync business data:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to sync business data to GHL'
+      };
+    }
+  }
+
+  /**
    * Backfill GHL contacts for existing completed analyses
    */
   async backfillGHLLinksForCompletedAnalyses(): Promise<{
@@ -1282,13 +1426,13 @@ export class GHLService {
       // Get completed analyses that haven't been processed for GHL
       const completedAnalyses = await db
         .select({
-          meetingId: analysisShareLinks.meeting_id,
-          shareToken: analysisShareLinks.share_token,
+          meetingId: analysisShareLinks.meetingId,
+          shareToken: analysisShareLinks.shareToken,
           title: meetings.title
         })
         .from(analysisShareLinks)
-        .innerJoin(meetings, eq(analysisShareLinks.meeting_id, meetings.id))
-        .where(eq(analysisShareLinks.analysis_status, 'complete'))
+        .innerJoin(meetings, eq(analysisShareLinks.meetingId, meetings.id))
+        .where(eq(analysisShareLinks.analysisStatus, 'complete'))
         .limit(50); // Process in batches
 
       if (completedAnalyses.length === 0) {
