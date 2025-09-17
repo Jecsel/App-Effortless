@@ -687,8 +687,64 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           
           // Load AI metadata from response
           if (step1Response?.aiMetadata) {
+            console.log('Step 1 AI metadata received:', step1Response.aiMetadata);
+            
+            // Map Step 1 metadata fields for personal profile
+            if (step1Response.aiMetadata.passionsAnalysis) {
+              loadedMetadata.passions = {
+                confidence: step1Response.aiMetadata.passionsAnalysis.confidence || 0.8,
+                evidence: step1Response.aiMetadata.passionsEvidence || [],
+                summary: 'AI-analyzed personal passions from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step1Response.aiMetadata.personalityAnalysis) {
+              loadedMetadata.personality = {
+                confidence: step1Response.aiMetadata.personalityAnalysis.confidence || 0.8,
+                evidence: step1Response.aiMetadata.personalityEvidence || [],
+                summary: 'AI-analyzed personality traits',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step1Response.aiMetadata.techComfortAnalysis) {
+              loadedMetadata.techComfortLevel = {
+                confidence: step1Response.aiMetadata.techComfortAnalysis.confidence || 0.8,
+                evidence: [],
+                summary: 'AI-assessed technology comfort level',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step1Response.aiMetadata.freeTimeAnalysis) {
+              loadedMetadata.freeTime = {
+                confidence: step1Response.aiMetadata.freeTimeAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-extracted free time activities',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step1Response.aiMetadata.currentReadingAnalysis) {
+              loadedMetadata.currentReading = {
+                confidence: step1Response.aiMetadata.currentReadingAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-extracted reading habits',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            // Load other metadata fields
             Object.keys(step1Response.aiMetadata).forEach(field => {
-              loadedMetadata[field] = step1Response.aiMetadata[field];
+              if (!loadedMetadata[field]) {
+                loadedMetadata[field] = step1Response.aiMetadata[field];
+              }
             });
           }
         }
@@ -703,8 +759,64 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           
           // Load AI metadata from response
           if (step2Response?.aiMetadata) {
+            console.log('Step 2 AI metadata received:', step2Response.aiMetadata);
+            
+            // Map Step 2 metadata fields
+            if (step2Response.aiMetadata.industryTypeAnalysis) {
+              loadedMetadata.industryType = {
+                confidence: step2Response.aiMetadata.industryTypeAnalysis.confidence || 0.9,
+                evidence: step2Response.aiMetadata.industryTypeEvidence || [],
+                summary: 'AI-analyzed industry classification',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.businessDescriptionAnalysis) {
+              loadedMetadata.businessDescription = {
+                confidence: step2Response.aiMetadata.businessDescriptionAnalysis.confidence || 0.9,
+                evidence: [],
+                summary: 'AI-generated business description',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.primaryClientTypesAnalysis || step2Response.aiMetadata.primaryClientTypesConfidence) {
+              loadedMetadata.primaryClientTypes = {
+                confidence: step2Response.aiMetadata.primaryClientTypesConfidence || 0.8,
+                evidence: step2Response.aiMetadata.primaryClientTypesEvidence || [],
+                summary: 'AI-extracted client types from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.coreCompanyValuesAnalysis || step2Response.aiMetadata.coreCompanyValuesConfidence) {
+              loadedMetadata.coreCompanyValues = {
+                confidence: step2Response.aiMetadata.coreCompanyValuesConfidence || 0.8,
+                evidence: step2Response.aiMetadata.coreCompanyValuesEvidence || [],
+                summary: 'AI-analyzed company values',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.currentSoftwareToolsAnalysis || step2Response.aiMetadata.currentSoftwareToolsConfidence) {
+              loadedMetadata.currentSoftwareTools = {
+                confidence: step2Response.aiMetadata.currentSoftwareToolsConfidence || 0.8,
+                evidence: step2Response.aiMetadata.currentSoftwareToolsEvidence || [],
+                summary: 'AI-extracted software tools from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            // Load other metadata fields
             Object.keys(step2Response.aiMetadata).forEach(field => {
-              loadedMetadata[field] = step2Response.aiMetadata[field];
+              if (!loadedMetadata[field]) {
+                loadedMetadata[field] = step2Response.aiMetadata[field];
+              }
             });
           }
           // Ensure industryType is always an array
@@ -736,8 +848,69 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           
           // Load AI metadata from response
           if (step3Response?.aiMetadata) {
+            console.log('Step 3 AI metadata received:', step3Response.aiMetadata);
+            
+            // Map backend metadata fields to frontend expected field names
+            if (step3Response.aiMetadata.currentChallengesAnalysis) {
+              loadedMetadata.currentChallenges = {
+                confidence: step3Response.aiMetadata.currentChallengesAnalysis.confidence || 0.8,
+                evidence: step3Response.aiMetadata.currentChallengesEvidence || [],
+                summary: 'AI-analyzed business challenges from meeting discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step3Response.aiMetadata.goals12MonthsAnalysis) {
+              loadedMetadata.goals12Months = {
+                confidence: step3Response.aiMetadata.goals12MonthsAnalysis.confidence || 0.8,
+                evidence: step3Response.aiMetadata.goals12MonthsEvidence || [],
+                summary: 'AI-extracted goals from meeting discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step3Response.aiMetadata.timeAllocationAnalysis) {
+              loadedMetadata.timeAllocation = {
+                confidence: step3Response.aiMetadata.timeAllocationAnalysis.confidence || 0.7,
+                evidence: [],
+                summary: 'AI-inferred time allocation from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step3Response.aiMetadata.teamStructureAnalysis) {
+              loadedMetadata.teamStructure = {
+                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
+                evidence: [],
+                summary: 'AI-analyzed team structure from discussion',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step3Response.aiMetadata.busyImpactAnalysis) {
+              loadedMetadata.busyImpact = {
+                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
+                evidence: [],
+                summary: 'AI-analyzed operational impact from being busy',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              
+              // Also map individual busy impact fields
+              loadedMetadata.quoteResponseScore = loadedMetadata.busyImpact;
+              loadedMetadata.jobUpdateScore = loadedMetadata.busyImpact;
+              loadedMetadata.communicationScore = loadedMetadata.busyImpact;
+            }
+            
+            // Also load any other metadata fields that exist
             Object.keys(step3Response.aiMetadata).forEach(field => {
-              loadedMetadata[field] = step3Response.aiMetadata[field];
+              if (!loadedMetadata[field]) {
+                loadedMetadata[field] = step3Response.aiMetadata[field];
+              }
             });
           }
           // Ensure array fields are actually arrays
@@ -793,8 +966,35 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           
           // Load AI metadata from response
           if (step4Response?.aiMetadata) {
+            console.log('Step 4 AI metadata received:', step4Response.aiMetadata);
+            
+            // Map Step 4 metadata for objectives and tasks
+            if (step4Response.aiMetadata.enhancedObjectives || step4Response.aiMetadata.rawObjectives) {
+              loadedMetadata.objectives = {
+                confidence: step4Response.aiMetadata.confidence || 0.85,
+                evidence: [],
+                summary: 'AI-generated core role objectives based on challenges and goals',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+              loadedMetadata.coreObjectives = loadedMetadata.objectives;
+            }
+            
+            if (step4Response.aiMetadata.keyTasksAnalysis) {
+              loadedMetadata.keyTasks = {
+                confidence: step4Response.aiMetadata.keyTasksAnalysis.confidence || 0.85,
+                evidence: [],
+                summary: 'AI-generated key tasks based on objectives',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            // Load other metadata fields
             Object.keys(step4Response.aiMetadata).forEach(field => {
-              loadedMetadata[field] = step4Response.aiMetadata[field];
+              if (!loadedMetadata[field]) {
+                loadedMetadata[field] = step4Response.aiMetadata[field];
+              }
             });
           }
           
