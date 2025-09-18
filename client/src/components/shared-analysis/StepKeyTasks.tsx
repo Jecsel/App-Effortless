@@ -1045,9 +1045,9 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           {/* Core Role Outcomes - AI Generated */}
           <div className="mb-8">
             <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes & Critical Tasks</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Objectives & Key Tasks</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Your key business outcomes with the specific tasks that will guarantee success. Each task is grouped under the outcome it directly contributes to achieving.
+                Your primary business objectives, each with specific tasks that directly contribute to achieving them. Tasks are organized by the outcome they support.
               </p>
             </div>
             
