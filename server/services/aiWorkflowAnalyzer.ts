@@ -655,14 +655,14 @@ TRANSCRIPT TO ANALYZE:
 ${transcript.substring(0, 2500)}...
 
 STEP-BY-STEP INSTRUCTIONS:
-Step 1: Identify the 3-4 core role outcomes from the conversation
-Step 2: For each outcome, determine which tasks directly contribute to achieving it
+Step 1: Identify exactly 3 core role outcomes from the conversation
+Step 2: For each outcome, determine 2-3 tasks that directly contribute to achieving it
 Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
 Step 4: Format each task in "Verb Noun Tool Frequency" structure
 Step 5: Organize everything under clear headings following the template
 
 INSTRUCTION:
-Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
+Analyze the conversation to identify critical tasks organized by core role outcomes (exactly 3 main outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
 TASK FORMAT REQUIREMENTS:
 - Start with action verb (Respond, Update, Create, Process, Monitor, etc.)
@@ -720,15 +720,16 @@ JSON RESPONSE FORMAT:
 }
 
 VALIDATION CHECKLIST:
-✓ Identified 3-4 core role outcomes from the conversation
-✓ Each outcome has 2-5 specific tasks
+✓ Identified EXACTLY 3 core role outcomes from the conversation
+✓ Each outcome has EXACTLY 2-3 specific tasks (no more, no less)
 ✓ All tasks follow "Verb Noun Tool Frequency" format exactly
 ✓ Success explanations start with "How these tasks ensure success:"
 ✓ Tasks are grouped under their corresponding outcome
 ✓ Tasks have direct causal relationship to the outcome
 ✓ Tasks are specific to the business context from transcript
+✓ Total task count is between 6-9 tasks
 
-Return ONLY the JSON response with 3-4 outcomes, no additional text.`;
+Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
   }
 
   // Parse AI response for Core Role Outcomes
@@ -745,9 +746,9 @@ Return ONLY the JSON response with 3-4 outcomes, no additional text.`;
       // Validate format compliance with flexible outcome names
       const formatCompliance = this.validateCoreRoleOutcomesFormat(parsed);
       
-      // Check if we have 3-4 outcomes (flexible names now)
+      // Check if we have exactly 3 outcomes (flexible names now)
       const outcomeCount = Object.keys(parsed).length;
-      const hasValidOutcomeCount = outcomeCount >= 3 && outcomeCount <= 4;
+      const hasValidOutcomeCount = outcomeCount === 3;
       
       const confidence = hasValidOutcomeCount && formatCompliance.validTasksPercentage > 80 ? 0.9 : 
                         hasValidOutcomeCount ? 0.7 : 0.5;
@@ -779,9 +780,9 @@ Return ONLY the JSON response with 3-4 outcomes, no additional text.`;
     // Flexible validation for any outcome names (not fixed categories)
     const outcomeKeys = Object.keys(outcomes);
     
-    // Check we have 3-4 outcomes
-    if (outcomeKeys.length < 3 || outcomeKeys.length > 4) {
-      errors.push(`Expected 3-4 outcomes, got ${outcomeKeys.length}`);
+    // Check we have exactly 3 outcomes
+    if (outcomeKeys.length !== 3) {
+      errors.push(`Expected exactly 3 outcomes, got ${outcomeKeys.length}`);
     }
     
     for (const outcomeKey of outcomeKeys) {
@@ -798,8 +799,8 @@ Return ONLY the JSON response with 3-4 outcomes, no additional text.`;
         errors.push(`Success explanation for ${outcomeKey} must start with "How these tasks ensure success:"`);
       }
       
-      if (!Array.isArray(outcomeData.tasks) || outcomeData.tasks.length < 2) {
-        errors.push(`${outcomeKey} must have at least 2 tasks`);
+      if (!Array.isArray(outcomeData.tasks) || outcomeData.tasks.length < 2 || outcomeData.tasks.length > 3) {
+        errors.push(`${outcomeKey} must have exactly 2-3 tasks, got ${outcomeData.tasks?.length || 0}`);
         continue;
       }
       
