@@ -794,6 +794,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 {...commonProps}
                 meetingId={workflowData?.meetingId}
                 initialData={formData}
+                submissionData={submissionData}
                 onDataChange={(data) => handleStepDataChange(2, data)}
                 onAiAnalyze={() => handleAiAnalyze(2)}
               />

@@ -27,6 +27,7 @@ interface StepBusinessCoreProps {
   shareToken: string;
   meetingId?: number;
   initialData?: Partial<BusinessCore>;
+  submissionData?: any;  // Contains aiConfidenceScores for analysis status
   onDataChange: (data: Partial<BusinessCore>) => void;
   onNext: () => void;
   onBack: () => void;
@@ -39,6 +40,7 @@ export function StepBusinessCore({
   shareToken,
   meetingId,
   initialData,
+  submissionData,
   onDataChange,
   onNext,
   onBack,
@@ -77,7 +79,30 @@ export function StepBusinessCore({
 
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
+    // Check if comprehensive analysis has been triggered from submission data
+    const analysisStatus = submissionData?.aiConfidenceScores?.analysisStatus;
+    const comprehensiveAnalysisCompleted = submissionData?.aiConfidenceScores?.comprehensiveAnalysisCompleted;
+    const analysisSource = submissionData?.aiConfidenceScores?.analysisSource;
+    
+    // If no aiAnalysisMetadata yet, check if analysis has been triggered
     if (!aiAnalysisMetadata) {
+      // If analysis is in progress or completed, show as AI-analyzed
+      if (analysisStatus === 'in_progress' || analysisStatus === 'completed' || 
+          comprehensiveAnalysisCompleted || analysisSource === 'comprehensive_init') {
+        return {
+          confidence: 0,
+          evidence: [],
+          summary: analysisStatus === 'in_progress' 
+            ? 'AI analysis in progress. Data will appear shortly...'
+            : 'AI analysis completed. Waiting for evidence data to load...',
+          notAnalyzedReason: analysisStatus === 'in_progress'
+            ? 'Analysis is currently processing in the background.'
+            : 'Analysis completed but evidence details are still loading.',
+          dataSource: 'ai_transcript' as const  // Mark as AI even while loading
+        };
+      }
+      
+      // No analysis has been triggered yet
       return { 
         confidence: 0, 
         evidence: [], 
