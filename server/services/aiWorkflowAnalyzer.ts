@@ -971,15 +971,32 @@ Return ONLY the JSON response, no additional text.`;
       Step 5: Organize everything under clear headings following the template
 
       ## INSTRUCTION:
-      Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). 
-      For each outcome, explain how the listed tasks will ensure success and address key challenges.
+      Analyze the conversation to identify ONLY tasks that will GUARANTEE business success.
+      
+      Focus on extracting:
+      1. The 3-4 most critical business outcomes they need to achieve
+      2. The specific, actionable tasks that DIRECTLY cause each outcome
+      3. Tasks that if done consistently, would solve their actual problems
+      
+      IMPORTANT: Only include tasks that have a clear cause-and-effect relationship with success.
+      Each task must be something a virtual assistant could execute TODAY with the right tools.
+
+      ## VALIDATION BEFORE INCLUDING ANY TASK:
+      Before adding any task, ask these questions:
+      ✓ Does this task DIRECTLY contribute to the outcome? (Not just "nice to have")
+      ✓ Can a virtual assistant execute this task with clear instructions?
+      ✓ Does it include a specific tool/system that exists or can be implemented?
+      ✓ Will doing this task repeatedly lead to measurable business improvement?
+      ✓ Is the timing/frequency realistic and actionable?
+      
+      If ANY answer is "no", do not include the task.
 
       ## STRUCTURE THE OUTPUT AS FOLLOWS:
 
       For each Core Role Outcome:
-      - State the outcome as a clear heading
+      - State the outcome as a clear, measurable business goal
       - Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
-      - List specific tasks in "Verb Noun Tool Frequency" format
+      - List 4-6 specific tasks that TOGETHER guarantee achieving this outcome
 
       ## TASK FORMAT REQUIREMENTS:
       Each task MUST follow "Verb Noun Tool Frequency" format exactly.
@@ -991,14 +1008,28 @@ Return ONLY the JSON response, no additional text.`;
       - "Generate Invoices in QuickBooks After Job Completion"
       - "Post Content on Social Media Weekly"
 
-      ## FOCUS ON TASKS THAT:
-      - Have direct causal relationships to the outcome
-      - Are specific and measurable
-      - Include the tool/system used when applicable
-      - Specify timing or frequency
-      - Would guarantee success if done consistently
-
-      Group related tasks under their corresponding outcome rather than listing all tasks together.
+      ## CRITICAL TASK REQUIREMENTS:
+      Every task MUST meet ALL of these criteria:
+      
+      1. **Direct Causal Relationship**: Each task must directly cause or prevent the outcome.
+         Ask yourself: "If I do this task consistently, will it directly achieve the outcome?"
+         
+      2. **Specific & Measurable**: Tasks must be concrete actions, not vague intentions.
+         ❌ Bad: "Improve communication"
+         ✅ Good: "Send Progress Updates to Clients via Email Weekly"
+      
+      3. **Includes Tool/System**: Every task MUST specify the exact tool or system.
+         ❌ Bad: "Track project timelines"
+         ✅ Good: "Track Project Timelines in Monday.com Daily"
+      
+      4. **Specifies Timing/Frequency**: Every task MUST have clear timing.
+         Options: "Daily", "Weekly", "Within [X] Minutes/Hours", "Real-time", "After [Event]"
+      
+      5. **Guarantees Success**: If done consistently, this task MUST contribute to success.
+         Test: "If I do this task exactly as specified, will it solve a real problem?"
+      
+      6. **Grouped by Outcome**: Tasks MUST be listed under their specific outcome.
+         Each outcome should have 4-6 tasks that together ensure that outcome is achieved.
 
       ## TEMPLATE:
 
