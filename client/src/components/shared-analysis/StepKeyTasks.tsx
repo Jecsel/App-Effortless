@@ -1123,45 +1123,131 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               )}
         </div>
       </div>
-    );
-  };
+      </CardContent>
+    </Card>
 
-  return (
-    <div className="max-w-4xl mx-auto space-y-8"
-         data-testid="step-key-tasks">
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
-        <div className="text-center mb-8">
-          <div className="flex justify-center items-center gap-3 mb-4">
-            <Target className="w-8 h-8 text-blue-600" />
-            <h2 className="text-3xl font-bold text-gray-900">
-              Step 5: Core Objectives & Outcomes
-            </h2>
+    {/* Work Schedule Section */}
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Clock className="w-5 h-5" />
+          Work Schedule
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <Label htmlFor="work-hours">Work Hours per Week</Label>
+            <Input
+              id="work-hours"
+              placeholder="e.g., 20 hours"
+              value={talentWorkHours}
+              onChange={(e) => {
+                setTalentWorkHours(e.target.value);
+                onDataChange({
+                  keyTasks,
+                  coreOutcomes,
+                  talentWorkHours: e.target.value,
+                  talentWorkTimezone
+                });
+              }}
+              data-testid="input-work-hours"
+            />
           </div>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed">
-            These are your AI-analyzed core business outcomes with the specific tasks needed to achieve each objective.
-          </p>
-        
-        {/* Main content area - will be populated by the component logic above */}
-        {renderMainContent()}
+          <div>
+            <Label htmlFor="work-timezone">Work Timezone</Label>
+            <Popover open={timezoneOpen} onOpenChange={setTimezoneOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={timezoneOpen}
+                  className="justify-between"
+                  data-testid="select-timezone"
+                >
+                  {talentWorkTimezone ? (
+                    <span className="flex items-center gap-2">
+                      <Globe className="w-4 h-4" />
+                      {formatTimezoneDisplay(talentWorkTimezone)}
+                      {currentTimeInZone && (
+                        <span className="text-xs text-gray-500 ml-2">
+                          ({currentTimeInZone})
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    "Select timezone..."
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-0">
+                <Command>
+                  <CommandInput placeholder="Search timezone..." />
+                  <CommandEmpty>No timezone found.</CommandEmpty>
+                  <CommandGroup className="max-h-60 overflow-auto">
+                    {sortedTimezones.map((option) => (
+                      <CommandItem
+                        key={option.value}
+                        value={option.searchText}
+                        onSelect={() => {
+                          setTalentWorkTimezone(option.value);
+                          onDataChange({
+                            keyTasks,
+                            coreOutcomes,
+                            talentWorkHours,
+                            talentWorkTimezone: option.value
+                          });
+                          setTimezoneOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            talentWorkTimezone === option.value ? "opacity-100" : "opacity-0"
+                          )}
+                        />
+                        {option.label}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
+      </CardContent>
+    </Card>
+
+    {/* Navigation */}
+    <div className="flex justify-between items-center pt-6">
+      <Button variant="outline" onClick={onBack} data-testid="button-back">
+        Back
+      </Button>
+      <Button 
+        onClick={handleNext} 
+        disabled={!canProceed || isTransitioning}
+        data-testid="button-next"
+      >
+        {isTransitioning ? (
+          <>
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            Processing...
+          </>
+        ) : (
+          'Next: Communication Preferences'
+        )}
+      </Button>
+    </div>
       </div>
-      
+
+      {/* Task Edit Modal */}
       <TaskEditModal
-        open={isModalOpen}
+        isOpen={isModalOpen}
         task={selectedTask}
         onClose={closeModal}
         onSave={handleSaveTask}
         onDelete={handleDeleteTask}
       />
-      
-      <AIAnalysisProgressModal
-        open={isAnalysisModalOpen}
-        progress={analysisProgress}
-        stage={analysisStage}
-        error={analysisError}
-        onClose={() => setIsAnalysisModalOpen(false)}
-      />
-    </div>
+    </>
   );
-
 });
