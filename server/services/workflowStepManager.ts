@@ -649,6 +649,36 @@ export class WorkflowStepManager {
     contactData?: any
   ): Promise<void> {
     try {
+      // Validate meetingId
+      if (!meetingId || isNaN(meetingId)) {
+        SharedAnalysisLogger.warn('Invalid or missing meetingId for comprehensive analysis', { shareToken, meetingId });
+        
+        // Mark analysis as failed due to missing meeting ID
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+          .limit(1);
+        
+        if (currentSubmission.length) {
+          const existingScores = currentSubmission[0]?.aiConfidenceScores || {};
+          await db
+            .update(sharedAnalysisWorkflowSubmissions)
+            .set({
+              aiConfidenceScores: {
+                ...existingScores,
+                analysisStatus: 'failed',
+                analysisError: 'Meeting ID is required for AI analysis',
+                analysisFailedAt: new Date().toISOString(),
+                analysisSource: 'comprehensive_init'
+              },
+              lastModifiedAt: new Date()
+            })
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+        }
+        return;
+      }
+      
       // First, immediately mark that analysis has been triggered to prevent race conditions
       const currentSubmission = await db
         .select()
@@ -674,15 +704,20 @@ export class WorkflowStepManager {
         return;
       }
 
-      // Mark analysis as in progress immediately
+      // Generate a unique run ID for idempotency
+      const analysisRunId = `run_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+      
+      // Mark analysis as in progress immediately with run ID for idempotency
       await db
         .update(sharedAnalysisWorkflowSubmissions)
         .set({
           aiConfidenceScores: {
             ...existingScores,
             analysisStatus: 'in_progress',
+            analysisRunId,
             analysisStartedAt: new Date().toISOString(),
-            analysisSource: 'comprehensive_init'
+            analysisSource: 'comprehensive_init',
+            meetingId  // Store meetingId for reference
           },
           lastModifiedAt: new Date()
         })
@@ -704,6 +739,28 @@ export class WorkflowStepManager {
         
         if (!transcript.length || !transcript[0].rawText) {
           SharedAnalysisLogger.warn('No transcript available for comprehensive analysis', { shareToken, meetingId });
+          // Mark analysis as failed
+          const failedSubmission = await db
+            .select()
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+            .limit(1);
+          
+          if (failedSubmission.length) {
+            const failedScores = failedSubmission[0]?.aiConfidenceScores || {};
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                aiConfidenceScores: {
+                  ...failedScores,
+                  analysisStatus: 'failed',
+                  analysisError: 'No transcript available for analysis',
+                  analysisFailedAt: new Date().toISOString()
+                },
+                lastModifiedAt: new Date()
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+          }
           return;
         }
 
@@ -716,6 +773,28 @@ export class WorkflowStepManager {
         
         if (!meeting.length) {
           SharedAnalysisLogger.warn('Meeting not found for analysis', { shareToken, meetingId });
+          // Mark analysis as failed
+          const failedSubmission = await db
+            .select()
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+            .limit(1);
+          
+          if (failedSubmission.length) {
+            const failedScores = failedSubmission[0]?.aiConfidenceScores || {};
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                aiConfidenceScores: {
+                  ...failedScores,
+                  analysisStatus: 'failed',
+                  analysisError: 'Meeting not found for analysis',
+                  analysisFailedAt: new Date().toISOString()
+                },
+                lastModifiedAt: new Date()
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+          }
           return;
         }
 
