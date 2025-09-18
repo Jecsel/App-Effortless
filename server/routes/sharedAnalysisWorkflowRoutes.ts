@@ -2916,7 +2916,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               // Trigger AI analysis for improved objectives
               PerformanceMonitor.start('ai_improved_objectives_analysis');
               
-              const improvedAnalysis = await improvedObjectivesService.ImprovedObjectivesService.generateImprovedObjectives(
+              const { ImprovedObjectivesService } = await import('../services/improvedObjectivesService');
+              const improvedAnalysis = await ImprovedObjectivesService.generateImprovedObjectives(
                 transcript[0].rawText,
                 {
                   personality: data.personality,
@@ -2946,7 +2947,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               const performanceResult = PerformanceMonitor.end('ai_improved_objectives_analysis');
               
               // Save enhanced objectives
-              if (improvedAnalysis.success && improvedAnalysis.objectives.length > 0) {
+              if (improvedAnalysis.objectives && improvedAnalysis.objectives.length > 0) {
                 const updatedConfidenceScores = {
                   ...(data.aiConfidenceScores || {}),
                   enhancedObjectives: improvedAnalysis.objectives,
@@ -3556,8 +3557,20 @@ router.post('/:token/analyze-objectives', async (req, res) => {
         keyQuotes: []
       },
       goalsAndChallenges: {
-        currentChallenges: data.currentChallenges,
-        goals12Months: data.goals12Months,
+        currentChallenges: Array.isArray(data.currentChallenges) 
+          ? data.currentChallenges.map((challenge: any) => ({
+              challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge.text || '',
+              impact: challenge.impact || 'medium',
+              category: challenge.category || 'operational'
+            }))
+          : [],
+        goals12Months: Array.isArray(data.goals12Months) 
+          ? data.goals12Months.map((goal: any) => ({
+              goal: typeof goal === 'string' ? goal : goal.goal || goal.text || '',
+              priority: goal.priority || 'high',
+              source: goal.source || 'transcript'
+            }))
+          : [],
         confidenceScore: 80,
         keyQuotes: []
       },
@@ -3867,7 +3880,10 @@ router.post('/:token/generate-tasks', async (req, res) => {
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreObjectives: coreOutcomesResult?.data?.keyTasks || coreOutcomesResult?.keyTasks || [],
+        coreObjectives: (coreOutcomesResult?.data?.keyTasks || []).map((task: any) => ({
+          text: task.title || task.description || 'Untitled Task',
+          isApproved: false
+        })),
         lastModifiedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
