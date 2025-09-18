@@ -158,7 +158,13 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setKeyTasks(convertedTasks);
     }
     if (initialData.coreOutcomes) {
-      setCoreOutcomes(initialData.coreOutcomes);
+      // Check if coreOutcomes is an array (AI-generated) or object (manual categories)
+      if (Array.isArray(initialData.coreOutcomes)) {
+        // Keep the array format for rendering - don't convert to default structure
+        // The component will render this as AI-generated outcomes
+      } else {
+        setCoreOutcomes(initialData.coreOutcomes);
+      }
     } else {
       // Always ensure we have the default structure
       setCoreOutcomes(createDefaultCoreOutcomes());
@@ -919,7 +925,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             
             {/* Render AI-generated outcomes */}
             <div className="space-y-6">
-              {initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes) ? 
+              {(initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes) && initialData.coreOutcomes.length > 0) ? 
                 initialData.coreOutcomes.map((outcome: any, index: number) => (
                   <Card key={index} className="mb-6">
                     <CardHeader>
