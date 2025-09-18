@@ -622,12 +622,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       `);
 
       toast({
-        title: "Opening Interactive V2",
-        description: "Launching enhanced interactive analysis...",
+        title: "Interactive V2 Not Yet Available",
+        description: "This feature is coming soon. Please use the main Interactive V2 from the dashboard.",
+        variant: "default"
       });
       
-      // Create the V2 interactive analysis with enhanced features
-      await createInteractiveAnalysis(meeting);
+      // Close the loading window since V2 isn't available from meetings table yet
+      newWindow.close();
       
     } catch (error) {
       console.error('Failed to launch Interactive V2:', error);
