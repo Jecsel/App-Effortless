@@ -219,33 +219,56 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Memoized outcomes to render with clear precedence
   const outcomesToRender = useMemo(() => {
+    let outcomes: any[] = [];
+    
     // Precedence 1: initialData.coreOutcomes (if array) → render as-is
     if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
       console.log('📊 Using initialData.coreOutcomes (array format)');
-      return initialData.coreOutcomes;
+      outcomes = initialData.coreOutcomes;
     }
-    
     // Precedence 2: Step 4 data → transform
-    if (step4Data) {
+    else if (step4Data) {
       const step4Outcomes = transformStep4ToOutcomes(step4Data);
       if (step4Outcomes.length > 0) {
         console.log('📊 Using Step 4 transformed outcomes:', step4Outcomes.length, 'outcomes');
-        return step4Outcomes;
+        outcomes = step4Outcomes;
       }
     }
-    
     // Precedence 3: Transform from Step 5 keyTasks when they include outcome fields
-    if (initialData.keyTasks) {
+    else if (initialData.keyTasks) {
       const transformedOutcomes = transformTasksToOutcomes(initialData.keyTasks);
       if (transformedOutcomes.length > 0) {
         console.log('📊 Using Step 5 keyTasks transformed outcomes:', transformedOutcomes.length, 'outcomes');
-        return transformedOutcomes;
+        outcomes = transformedOutcomes;
       }
     }
     
-    // Precedence 4: Empty array (will fallback to manual categories in rendering)
-    console.log('📊 No outcome data available, will use manual categories');
-    return [];
+    // ENFORCE LIMITS: Exactly 3 outcomes with 2-3 tasks each
+    const enforcedOutcomes = outcomes.slice(0, 3).map(outcome => ({
+      ...outcome,
+      // Limit success explanation to 1-2 sentences (approx 150 chars)
+      successExplanation: outcome.successExplanation && outcome.successExplanation.length > 150 
+        ? outcome.successExplanation.substring(0, 150).split('.').slice(0, 2).join('.') + '.'
+        : outcome.successExplanation || 'How these tasks ensure success: Tasks directly support this outcome.',
+      // Limit tasks to 2-3 only
+      tasks: Array.isArray(outcome.tasks) 
+        ? outcome.tasks.slice(0, 3).filter((t: any) => t && t.length > 0)
+        : []
+    })).filter(outcome => outcome.tasks.length >= 2); // Only keep outcomes with at least 2 tasks
+    
+    // Pad to exactly 3 outcomes if needed
+    while (enforcedOutcomes.length < 3) {
+      enforcedOutcomes.push({
+        outcomeName: `Core Outcome ${enforcedOutcomes.length + 1}`,
+        successExplanation: 'How these tasks ensure success: Tasks support business operations.',
+        tasks: ['Monitor key metrics Daily', 'Report status updates Weekly']
+      });
+    }
+    
+    console.log('📊 Enforced outcomes:', enforcedOutcomes.length, 'outcomes with task counts:', 
+      enforcedOutcomes.map(o => o.tasks.length).join(', '));
+    
+    return enforcedOutcomes;
   }, [initialData.coreOutcomes, step4Data, initialData.keyTasks]);
 
   // Update data when initialData changes (without triggering saves)

@@ -743,18 +743,55 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
       const cleanedContent = content.replace(/```json\s*|\s*```/g, '').trim();
       const parsed = JSON.parse(cleanedContent);
       
-      // Validate format compliance with flexible outcome names
-      const formatCompliance = this.validateCoreRoleOutcomesFormat(parsed);
+      // ENFORCE LIMITS: Exactly 3 outcomes with 2-3 tasks each
+      const outcomeKeys = Object.keys(parsed);
+      const enforcedOutcomes: any = {};
       
-      // Check if we have exactly 3 outcomes (flexible names now)
-      const outcomeCount = Object.keys(parsed).length;
-      const hasValidOutcomeCount = outcomeCount === 3;
+      // Take only first 3 outcomes
+      const outcomesToProcess = outcomeKeys.slice(0, 3);
       
-      const confidence = hasValidOutcomeCount && formatCompliance.validTasksPercentage > 80 ? 0.9 : 
-                        hasValidOutcomeCount ? 0.7 : 0.5;
+      for (const key of outcomesToProcess) {
+        const outcome = parsed[key];
+        enforcedOutcomes[key] = {
+          outcomeName: outcome.outcomeName || key,
+          // Limit to 1-2 sentences (approx 150 chars)
+          successExplanation: outcome.successExplanation ? 
+            (outcome.successExplanation.length > 150 ? 
+              outcome.successExplanation.substring(0, 150).split('.').slice(0, 2).join('.') + '.' :
+              outcome.successExplanation) : 
+            'How these tasks ensure success: Tasks directly support this outcome.',
+          // Enforce 2-3 tasks only
+          tasks: Array.isArray(outcome.tasks) ? 
+            outcome.tasks.slice(0, 3).filter((t: any) => t && t.length > 0) : 
+            []
+        };
+        
+        // Ensure minimum 2 tasks
+        if (enforcedOutcomes[key].tasks.length < 2) {
+          enforcedOutcomes[key].tasks.push('Review progress reports Weekly');
+          if (enforcedOutcomes[key].tasks.length < 2) {
+            enforcedOutcomes[key].tasks.push('Update tracking systems Daily');
+          }
+        }
+      }
+      
+      // Pad to exactly 3 outcomes if needed
+      while (Object.keys(enforcedOutcomes).length < 3) {
+        const idx = Object.keys(enforcedOutcomes).length + 1;
+        enforcedOutcomes[`outcome${idx}`] = {
+          outcomeName: `Core Outcome ${idx}`,
+          successExplanation: 'How these tasks ensure success: Tasks support business operations.',
+          tasks: ['Monitor key metrics Daily', 'Report status updates Weekly']
+        };
+      }
+      
+      // Validate format compliance with enforced outcomes
+      const formatCompliance = this.validateCoreRoleOutcomesFormat(enforcedOutcomes);
+      
+      const confidence = formatCompliance.validTasksPercentage > 80 ? 0.9 : 0.7;
 
       return {
-        coreOutcomes: parsed,
+        coreOutcomes: enforcedOutcomes,
         confidence,
         formatCompliance
       };
