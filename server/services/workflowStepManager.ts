@@ -104,18 +104,31 @@ export class WorkflowStepManager {
           (!submission.coreCompanyValues || submission.coreCompanyValues.length === 0) ||
           (!submission.currentSoftwareTools || submission.currentSoftwareTools.length === 0);
         
-        if (needsArrayExtraction) {
-          SharedAnalysisLogger.info('Existing workflow has empty array fields - triggering background analysis', {
+        // Check if any step needs comprehensive AI analysis
+        const needsComprehensiveAnalysis = 
+          // Step 1 fields missing or no AI metadata
+          (!submission.passions || !submission.personality || !submission.techComfortLevel || 
+           !submission.aiConfidenceScores?.passionAnalysis) ||
+          // Step 2 fields missing or no AI metadata  
+          (!submission.primaryClientTypes || submission.primaryClientTypes.length === 0 ||
+           !submission.coreCompanyValues || submission.coreCompanyValues.length === 0 ||
+           !submission.currentSoftwareTools || submission.currentSoftwareTools.length === 0 ||
+           !submission.aiConfidenceScores?.industryAnalysis);
+        
+        if (needsComprehensiveAnalysis) {
+          SharedAnalysisLogger.info('Existing workflow needs comprehensive AI analysis', {
             token: shareToken,
+            hasPassions: !!submission.passions,
             hasClientTypes: submission.primaryClientTypes?.length || 0,
             hasValues: submission.coreCompanyValues?.length || 0,
-            hasTools: submission.currentSoftwareTools?.length || 0
+            hasTools: submission.currentSoftwareTools?.length || 0,
+            hasAIMetadata: !!submission.aiConfidenceScores?.passionAnalysis
           });
           
-          // Trigger background analysis to extract array fields
-          // We need GHL contact data for the background analysis
+          // Get GHL contact data for the comprehensive analysis
           const contactDataForAnalysis = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
-          this.triggerBackgroundBusinessAnalysis(shareToken, meetingId, contactDataForAnalysis);
+          // Trigger comprehensive AI analysis for all steps
+          this.triggerComprehensiveAIAnalysis(shareToken, meetingId, contactDataForAnalysis);
         }
         
         return this.buildWorkflowState(submission);
@@ -185,8 +198,8 @@ export class WorkflowStepManager {
         submissionId: newSubmission[0].id 
       });
 
-      // Trigger background pre-analysis for business fields (industry detection)
-      this.triggerBackgroundBusinessAnalysis(shareToken, meetingId, contactData);
+      // Trigger comprehensive background AI analysis for all steps
+      this.triggerComprehensiveAIAnalysis(shareToken, meetingId, contactData);
 
       return this.buildWorkflowState(newSubmission[0]);
 
@@ -627,6 +640,206 @@ export class WorkflowStepManager {
       .limit(1);
 
     return submissions.length > 0 ? submissions[0] : null;
+  }
+
+  // Comprehensive AI analysis for all workflow steps
+  private static async triggerComprehensiveAIAnalysis(
+    shareToken: string,
+    meetingId: number,
+    contactData?: any
+  ): Promise<void> {
+    // Run comprehensive analysis in background - don't block initialization
+    setTimeout(async () => {
+      try {
+        SharedAnalysisLogger.info('Starting comprehensive AI analysis for all steps', { shareToken, meetingId });
+        
+        // Get transcript for analysis
+        const transcript = await db
+          .select()
+          .from(transcripts)
+          .where(eq(transcripts.meetingId, meetingId))
+          .limit(1);
+        
+        if (!transcript.length || !transcript[0].rawText) {
+          SharedAnalysisLogger.warn('No transcript available for comprehensive analysis', { shareToken, meetingId });
+          return;
+        }
+
+        // Get meeting details for context
+        const meeting = await db
+          .select()
+          .from(meetings)
+          .where(eq(meetings.id, meetingId))
+          .limit(1);
+        
+        if (!meeting.length) {
+          SharedAnalysisLogger.warn('Meeting not found for analysis', { shareToken, meetingId });
+          return;
+        }
+
+        // Build context for AI analysis
+        const context = {
+          meetingId,
+          meetingTranscript: transcript[0].rawText,
+          participantEmails: contactData?.email ? [contactData.email] : [],
+          meetingDuration: meeting[0].duration || 60,
+          confidenceThreshold: 0.3  // Lower threshold to capture more evidence
+        };
+
+        const updates: any = {
+          lastModifiedAt: new Date()
+        };
+        const aiMetadata: any = {};
+
+        // Step 1: Personal Profile Analysis
+        try {
+          SharedAnalysisLogger.info('Running Step 1 Personal Profile AI analysis', { shareToken });
+          const { AIWorkflowAnalyzer } = await import('./aiWorkflowAnalyzer');
+          const personalAnalysis = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+          
+          if (personalAnalysis?.data) {
+            // Save the analyzed data
+            if (personalAnalysis.data.passions) updates.passions = personalAnalysis.data.passions;
+            if (personalAnalysis.data.personality) updates.personality = personalAnalysis.data.personality;
+            if (personalAnalysis.data.techComfortLevel) updates.techComfortLevel = personalAnalysis.data.techComfortLevel;
+            if (personalAnalysis.data.freeTimeActivities) updates.freeTimeActivities = personalAnalysis.data.freeTimeActivities;
+            if (personalAnalysis.data.currentReading) updates.currentReading = personalAnalysis.data.currentReading;
+            
+            // Store metadata with evidence quotes
+            if (personalAnalysis.metadata?.passionAnalysis) {
+              aiMetadata.passionAnalysis = personalAnalysis.metadata.passionAnalysis;
+            }
+            if (personalAnalysis.metadata?.personalityAnalysis) {
+              aiMetadata.personalityAnalysis = personalAnalysis.metadata.personalityAnalysis;
+            }
+            if (personalAnalysis.metadata?.techComfortAnalysis) {
+              aiMetadata.techComfortAnalysis = personalAnalysis.metadata.techComfortAnalysis;
+            }
+            if (personalAnalysis.metadata?.freeTimeAnalysis) {
+              aiMetadata.freeTimeAnalysis = personalAnalysis.metadata.freeTimeAnalysis;
+            }
+            
+            SharedAnalysisLogger.info('Step 1 analysis completed', {
+              shareToken,
+              fieldsAnalyzed: Object.keys(personalAnalysis.data).length,
+              confidence: personalAnalysis.overallConfidence
+            });
+          }
+        } catch (error) {
+          SharedAnalysisLogger.error('Step 1 analysis failed', error, { shareToken });
+        }
+
+        // Step 2: Business Core Analysis
+        try {
+          SharedAnalysisLogger.info('Running Step 2 Business Core AI analysis', { shareToken });
+          const { AIWorkflowAnalyzer } = await import('./aiWorkflowAnalyzer');
+          
+          // Pass personal profile data for better context
+          const personalProfile = {
+            fullName: updates.fullName || contactData?.fullName,
+            email: updates.email || contactData?.email,
+            passions: updates.passions,
+            personality: updates.personality
+          };
+          
+          const businessAnalysis = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
+          
+          if (businessAnalysis?.data) {
+            // Save the analyzed data
+            if (businessAnalysis.data.website) updates.website = businessAnalysis.data.website;
+            if (businessAnalysis.data.industryType) updates.industryType = businessAnalysis.data.industryType;
+            if (businessAnalysis.data.businessDescription) updates.businessDescription = businessAnalysis.data.businessDescription;
+            if (businessAnalysis.data.businessRunningLength) updates.businessRunningLength = businessAnalysis.data.businessRunningLength;
+            if (businessAnalysis.data.primaryClientTypes) updates.primaryClientTypes = businessAnalysis.data.primaryClientTypes;
+            if (businessAnalysis.data.coreCompanyValues) updates.coreCompanyValues = businessAnalysis.data.coreCompanyValues;
+            if (businessAnalysis.data.currentSoftwareTools) updates.currentSoftwareTools = businessAnalysis.data.currentSoftwareTools;
+            if (businessAnalysis.data.socialPages) updates.socialPages = businessAnalysis.data.socialPages;
+            
+            // Store metadata with evidence quotes
+            if (businessAnalysis.metadata?.websiteAnalysis) {
+              aiMetadata.websiteAnalysis = businessAnalysis.metadata.websiteAnalysis;
+            }
+            if (businessAnalysis.metadata?.industryAnalysis) {
+              aiMetadata.industryAnalysis = businessAnalysis.metadata.industryAnalysis;
+            }
+            if (businessAnalysis.metadata?.businessDescriptionAnalysis) {
+              aiMetadata.businessDescriptionAnalysis = businessAnalysis.metadata.businessDescriptionAnalysis;
+            }
+            if (businessAnalysis.metadata?.businessRunningLengthAnalysis) {
+              aiMetadata.businessRunningLengthAnalysis = businessAnalysis.metadata.businessRunningLengthAnalysis;
+            }
+            if (businessAnalysis.metadata?.primaryClientTypesAnalysis) {
+              aiMetadata.primaryClientTypesAnalysis = businessAnalysis.metadata.primaryClientTypesAnalysis;
+            }
+            if (businessAnalysis.metadata?.coreCompanyValuesAnalysis) {
+              aiMetadata.coreCompanyValuesAnalysis = businessAnalysis.metadata.coreCompanyValuesAnalysis;
+            }
+            if (businessAnalysis.metadata?.currentSoftwareToolsAnalysis) {
+              aiMetadata.currentSoftwareToolsAnalysis = businessAnalysis.metadata.currentSoftwareToolsAnalysis;
+            }
+            if (businessAnalysis.metadata?.socialPagesAnalysis) {
+              aiMetadata.socialPagesAnalysis = businessAnalysis.metadata.socialPagesAnalysis;
+            }
+            
+            // Store field-specific evidence from enhanced services
+            if (businessAnalysis.metadata?.clientTypesAnalysis?.evidenceQuotes) {
+              aiMetadata.primaryClientTypesEvidence = businessAnalysis.metadata.clientTypesAnalysis.evidenceQuotes;
+              aiMetadata.primaryClientTypesConfidence = businessAnalysis.metadata.clientTypesAnalysis.confidence;
+            }
+            if (businessAnalysis.metadata?.companyValuesAnalysis?.evidenceQuotes) {
+              aiMetadata.coreCompanyValuesEvidence = businessAnalysis.metadata.companyValuesAnalysis.evidenceQuotes;
+              aiMetadata.coreCompanyValuesConfidence = businessAnalysis.metadata.companyValuesAnalysis.confidence;
+            }
+            if (businessAnalysis.metadata?.softwareToolsAnalysis?.evidenceQuotes) {
+              aiMetadata.currentSoftwareToolsEvidence = businessAnalysis.metadata.softwareToolsAnalysis.evidenceQuotes;
+              aiMetadata.currentSoftwareToolsConfidence = businessAnalysis.metadata.softwareToolsAnalysis.confidence;
+            }
+            
+            SharedAnalysisLogger.info('Step 2 analysis completed', {
+              shareToken,
+              fieldsAnalyzed: Object.keys(businessAnalysis.data).length,
+              confidence: businessAnalysis.overallConfidence
+            });
+          }
+        } catch (error) {
+          SharedAnalysisLogger.error('Step 2 analysis failed', error, { shareToken });
+        }
+
+        // Get current submission to merge AI confidence scores
+        const currentSubmission = await db
+          .select()
+          .from(sharedAnalysisWorkflowSubmissions)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+          .limit(1);
+        
+        const existingScores = currentSubmission[0]?.aiConfidenceScores || {};
+        
+        // Merge all AI metadata
+        updates.aiConfidenceScores = {
+          ...existingScores,
+          ...aiMetadata,
+          comprehensiveAnalysisCompleted: true,
+          comprehensiveAnalysisTimestamp: new Date().toISOString(),
+          analysisSource: 'comprehensive_init',  // Mark that this came from initialization
+          autoAnalyzed: true
+        };
+
+        // Save all updates to database
+        await db
+          .update(sharedAnalysisWorkflowSubmissions)
+          .set(updates)
+          .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+        
+        SharedAnalysisLogger.info('Comprehensive AI analysis completed and saved', {
+          shareToken,
+          fieldsUpdated: Object.keys(updates).filter(k => k !== 'aiConfidenceScores' && k !== 'lastModifiedAt').length,
+          metadataFields: Object.keys(aiMetadata).length
+        });
+        
+      } catch (error) {
+        SharedAnalysisLogger.error('Comprehensive AI analysis failed', error, { shareToken });
+      }
+    }, 2000); // Start after 2 seconds to not block initialization
   }
 
   // Background pre-analysis for business fields

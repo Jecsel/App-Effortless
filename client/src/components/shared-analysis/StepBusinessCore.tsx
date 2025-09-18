@@ -82,7 +82,8 @@ export function StepBusinessCore({
         confidence: 0, 
         evidence: [], 
         summary: '', 
-        notAnalyzedReason: 'Analysis metadata not available yet. Please wait for AI processing to complete.'
+        notAnalyzedReason: 'Analysis metadata not available yet. Please wait for AI processing to complete.',
+        dataSource: 'manual_entry' as const
       };
     }
     
@@ -128,7 +129,8 @@ export function StepBusinessCore({
         fieldValue,
         aiProvider: aiAnalysisMetadata.aiProvider || 'claude',
         aiModel: aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-        analysisTimestamp: aiAnalysisMetadata.analysisTimestamp
+        analysisTimestamp: aiAnalysisMetadata.analysisTimestamp,
+        dataSource: 'ai_transcript' as const  // Mark as analyzed from transcript
       };
     }
     
@@ -159,7 +161,8 @@ export function StepBusinessCore({
         fieldValue,
         aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
         aiModel: fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-        analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp
+        analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
+        dataSource: 'ai_transcript' as const  // Mark as analyzed from transcript
       };
     }
     
@@ -170,7 +173,8 @@ export function StepBusinessCore({
         evidence: [],
         summary: '',
         fieldValue,
-        notAnalyzedReason: aiAnalysisMetadata[reasonKey]
+        notAnalyzedReason: aiAnalysisMetadata[reasonKey],
+        dataSource: 'manual_entry' as const  // No AI analysis, mark as manual
       };
     }
     
@@ -185,7 +189,8 @@ export function StepBusinessCore({
           evidence: [],
           summary: `Values present but specific transcript evidence not available. This may have been extracted from general discussion or pre-filled from other sources.`,
           fieldValue,
-          notAnalyzedReason: 'Specific evidence quotes not captured during extraction, but values were identified in the conversation.'
+          notAnalyzedReason: 'Specific evidence quotes not captured during extraction, but values were identified in the conversation.',
+          dataSource: 'ai_transcript' as const  // AI analyzed but evidence not captured
         };
       }
       if (typeof fieldValue === 'string' && fieldValue.length > 30) {
@@ -194,18 +199,27 @@ export function StepBusinessCore({
           evidence: [],
           summary: `Content present but specific evidence not tracked. May be from general discussion or other sources.`,
           fieldValue,
-          notAnalyzedReason: 'Value exists but detailed evidence tracking was not captured for this field.'
+          notAnalyzedReason: 'Value exists but detailed evidence tracking was not captured for this field.',
+          dataSource: 'ai_transcript' as const  // AI analyzed but evidence not captured
         };
       }
     }
     
     // Return with no confidence for fields without AI analysis
+    // Check if comprehensive analysis was run
+    const hasComprehensiveAnalysis = aiAnalysisMetadata.comprehensiveAnalysisCompleted || 
+                                      aiAnalysisMetadata.autoAnalyzed ||
+                                      aiAnalysisMetadata.analysisSource === 'comprehensive_init';
+    
     return {
       confidence: 0,
       evidence: [],
       summary: '',
       fieldValue,
-      notAnalyzedReason: `This field was not discussed in the meeting transcript or the AI couldn't extract relevant information. You can manually add this information if needed.`
+      notAnalyzedReason: hasComprehensiveAnalysis 
+        ? `This field was not discussed in the meeting transcript or the AI couldn't extract relevant information. You can manually add this information if needed.`
+        : 'This field has not been analyzed yet. AI analysis will run automatically.',
+      dataSource: hasComprehensiveAnalysis ? 'ai_transcript' as const : 'manual_entry' as const
     };
   };
 
