@@ -1023,9 +1023,9 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
 
       ## STEP-BY-STEP INSTRUCTIONS:
       
-      Step 1: Identify the 3-4 core role outcomes from the conversation
-      Step 2: For each outcome, determine which tasks directly contribute to achieving it
-      Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
+      Step 1: Identify EXACTLY 3 core role outcomes from the conversation
+      Step 2: For each outcome, determine EXACTLY 2-3 tasks that directly contribute to achieving it
+      Step 3: Write a BRIEF explanation (1-2 sentences) of how these tasks ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
 
@@ -1033,8 +1033,8 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
       Analyze the conversation to identify ONLY tasks that will GUARANTEE business success.
       
       Focus on extracting:
-      1. The 3-4 most critical business outcomes they need to achieve
-      2. The specific, actionable tasks that DIRECTLY cause each outcome
+      1. EXACTLY 3 most critical business outcomes they need to achieve
+      2. EXACTLY 2-3 specific, actionable tasks that DIRECTLY cause each outcome
       3. Tasks that if done consistently, would solve their actual problems
       
       IMPORTANT: Only include tasks that have a clear cause-and-effect relationship with success.
@@ -1055,7 +1055,7 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
       For each Core Role Outcome:
       - State the outcome as a clear, measurable business goal
       - Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
-      - List 4-6 specific tasks that TOGETHER guarantee achieving this outcome
+      - List EXACTLY 2-3 specific tasks that TOGETHER guarantee achieving this outcome
 
       ## TASK FORMAT REQUIREMENTS:
       Each task MUST follow "Verb Noun Tool Frequency" format exactly.
@@ -1088,7 +1088,7 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
          Test: "If I do this task exactly as specified, will it solve a real problem?"
       
       6. **Grouped by Outcome**: Tasks MUST be listed under their specific outcome.
-         Each outcome should have 4-6 tasks that together ensure that outcome is achieved.
+         Each outcome should have EXACTLY 2-3 tasks that together ensure that outcome is achieved.
 
       ## TEMPLATE:
 
@@ -1101,11 +1101,11 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
       [Task 3 in Verb Noun Tool Frequency format]
 
       ## OUTPUT STRUCTURE (JSON):
-      Return ONLY the following JSON structure with exactly 3-4 core outcomes.
+      Return ONLY the following JSON structure with EXACTLY 3 core outcomes.
       Each outcome MUST have these exact property names:
       - outcomeName: string (the outcome title)
       - successExplanation: string (1-2 sentences explaining how tasks ensure success)
-      - tasks: string[] (array of 4-6 tasks, each MUST follow "Verb Noun Tool Frequency" format)
+      - tasks: string[] (array of EXACTLY 2-3 tasks, each MUST follow "Verb Noun Tool Frequency" format)
 
       {
         "coreOutcomes": [
@@ -1114,10 +1114,8 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
             "successExplanation": "These tasks will ensure timely customer engagement and systematic follow-up, addressing the challenge of lost opportunities due to slow response times and lack of consistent communication.",
             "tasks": [
               "Respond to Leads in Facebook Messenger Within 5 Minutes",
-              "Update Quote Status in Simpro Daily",
               "Send Follow-up Emails in CRM System Within 24 Hours",
-              "Schedule Sales Appointments in Calendar System Real-time",
-              "Generate Personalized Quotes in Simpro Within 2 Hours"
+              "Update Quote Status in Simpro Daily"
             ]
           },
           {
@@ -1126,9 +1124,7 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
             "tasks": [
               "Process Invoices in QuickBooks Daily",
               "Update Project Status in Spreadsheet Every Morning",
-              "Organize Documents in Google Drive Weekly",
-              "Manage Email Inbox in Outlook Twice Daily",
-              "Create Reports in Excel Weekly"
+              "Manage Email Inbox in Outlook Twice Daily"
             ]
           },
           {
@@ -1136,14 +1132,12 @@ Return ONLY the JSON response with EXACTLY 3 outcomes, no additional text.`;
             "successExplanation": "These customer-focused tasks ensure proactive communication and timely support, directly addressing complaints about poor responsiveness and lack of updates.",
             "tasks": [
               "Send Job Updates via SMS After Each Milestone",
-              "Monitor Reviews on Google Business Every Morning",
               "Respond to Support Tickets in Zendesk Within 2 Hours",
-              "Schedule Check-in Calls in Calendar System Weekly",
-              "Update Customer Portal in CRM System Daily"
+              "Monitor Reviews on Google Business Every Morning"
             ]
           }
         ],
-        "totalTaskCount": 15,
+        "totalTaskCount": 9,
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
