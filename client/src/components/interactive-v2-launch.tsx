@@ -38,14 +38,19 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
   const createWorkflowMutation = useCreateWorkflowV2();
 
   const handleLaunchV2 = useCallback(async () => {
+    console.log('[V2Launch] Button clicked! Starting handler...');
+    
     // Robust idempotency check to prevent React StrictMode double-execution
     if (executionRef.current) {
       console.log('[V2Launch] Preventing duplicate execution');
       return;
     }
     
+    console.log('[V2Launch] User check:', { userId: user?.id, username: user?.username });
+    
     // Authentication check
     if (!user?.id) {
+      console.log('[V2Launch] Authentication failed - no user ID');
       toast({
         title: 'Authentication Required',
         description: 'Please log in to start your interactive analysis.',
@@ -56,12 +61,13 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
 
     // State checks
     if (isLaunching || createWorkflowMutation.isPending) {
-      console.log('[V2Launch] Already in progress');
+      console.log('[V2Launch] Already in progress', { isLaunching, isPending: createWorkflowMutation.isPending });
       return;
     }
 
     // Mark execution as started
     executionRef.current = true;
+    console.log('[V2Launch] Execution marked as started');
     
     try {
       setIsLaunching(true);
