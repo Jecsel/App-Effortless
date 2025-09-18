@@ -668,8 +668,7 @@ export class WorkflowStepManager {
               aiConfidenceScores: {
                 ...existingScores,
                 analysisStatus: 'failed',
-                analysisError: 'Meeting ID is required for AI analysis',
-                analysisSource: 'comprehensive_init'
+                analysisError: 'Meeting ID is required for AI analysis'
               },
               lastModifiedAt: new Date()
             })
@@ -710,8 +709,7 @@ export class WorkflowStepManager {
           aiConfidenceScores: {
             ...existingScores,
             analysisStatus: 'in_progress',
-            analysisStartedAt: new Date().toISOString(),
-            analysisSource: 'comprehensive_init'
+            analysisStartedAt: new Date().toISOString()
           },
           lastModifiedAt: new Date()
         })
@@ -1262,8 +1260,9 @@ export class WorkflowStepManager {
       submissionData: {
         shareToken: submission.shareToken,
         aiConfidenceScores: submission.aiConfidenceScores,
-        prefilledFrom: submission.prefilledFrom,
-        prefilledFields: submission.prefilledFields,
+        // Mirror prefilled data at top level for easier access
+        prefilledFrom: submission.aiConfidenceScores?.prefilledFrom || submission.prefilledFrom,
+        prefilledFields: submission.aiConfidenceScores?.prefilledFields || submission.prefilledFields || [],
         fullName: submission.fullName,
         email: submission.email,
         mobile: submission.mobile

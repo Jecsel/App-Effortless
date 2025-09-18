@@ -102,9 +102,9 @@ export function StepBusinessCore({
             return false;
         }
       }
-      // Also check submission data for prefilled info
-      if (submissionData?.prefilledFrom && submissionData.prefilledFrom !== 'none') {
-        const prefilledFields = submissionData.prefilledFields || [];
+      // Also check submission data for prefilled info (stored under aiConfidenceScores)
+      if (submissionData?.aiConfidenceScores?.prefilledFrom && submissionData.aiConfidenceScores.prefilledFrom !== 'none') {
+        const prefilledFields = submissionData.aiConfidenceScores.prefilledFields || [];
         return prefilledFields.includes(field);
       }
       return false;
@@ -112,7 +112,7 @@ export function StepBusinessCore({
     
     // If field was prefilled from GHL and no AI analysis exists yet
     if (isGHLPrefilled(fieldName) && !aiAnalysisMetadata) {
-      const ghlSource = submissionData?.prefilledFrom || 'ghl';
+      const ghlSource = submissionData?.aiConfidenceScores?.prefilledFrom || 'ghl';
       return {
         confidence: 0,
         evidence: [],
@@ -142,7 +142,7 @@ export function StepBusinessCore({
       
       // Check again for GHL prefilling when no analysis
       if (isGHLPrefilled(fieldName)) {
-        const ghlSource = submissionData?.prefilledFrom || 'ghl';
+        const ghlSource = submissionData?.aiConfidenceScores?.prefilledFrom || 'ghl';
         return {
           confidence: 0,
           evidence: [],
