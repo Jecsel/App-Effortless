@@ -46,6 +46,7 @@ const ApiTest = lazy(() => import("@/pages/api-test"));
 const ApiDocs = lazy(() => import("@/pages/api-docs"));
 const ContactDetail = lazy(() => import("@/pages/contact-detail"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
+const InteractiveV2App = lazy(() => import("@/features/interactive-v2/pages/InteractiveV2App").then(module => ({ default: module.InteractiveV2App })));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -110,6 +111,16 @@ function ProtectedRouter() {
       <Route path="/setup" component={Setup} />
       <Route path="/account" component={AccountPage} />
       <Route path="/email-management" component={EmailManagement} />
+      {/* Interactive V2 Workflow Routes */}
+      <Route path="/interactive-v2/:token">
+        {(params) => {
+          const [, navigate] = useLocation();
+          // Redirect base route to step 1 using SPA navigation
+          navigate(`/interactive-v2/${params.token}/step/1`, { replace: true });
+          return null;
+        }}
+      </Route>
+      <Route path="/interactive-v2/:token/step/:stepNumber" component={InteractiveV2App} />
       <Route path="/login">
         {/* Redirect logged-in users away from login page */}
         <Dashboard />

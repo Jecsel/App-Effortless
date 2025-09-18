@@ -24,10 +24,10 @@ import {
 
 // V2 Components (direct imports)
 import FlowLayoutV2 from '../components/FlowLayoutV2';
-import StepperV2, { CompactStepperV2 } from '../components/StepperV2';
-import Step1PersonalProfileV2 from '../components/Step1PersonalProfileV2';
-import Step2BusinessCoreV2 from '../components/Step2BusinessCoreV2';
-import Step3OperationalInsightsV2 from '../components/Step3OperationalInsightsV2';
+import StepperNavigationV2, { CompactStepperNavigationV2 } from '../components/StepperNavigationV2';
+import { PersonalProfileStepV2 } from '../components/PersonalProfileStepV2';
+import { BusinessCoreStepV2 } from '../components/BusinessCoreStepV2';
+import { OperationalInsightsStepV2 } from '../components/OperationalInsightsStepV2';
 
 // V2 Hooks and API
 import { useInteractiveV2 } from '../hooks/useInteractiveV2';
@@ -46,13 +46,9 @@ import { DEFAULT_WORKFLOW_V2 } from '@shared/types/interactiveV2';
 // COMPONENT INTERFACES
 // =============================================================================
 
-interface InteractiveV2AppParams {
-  token: string;
-}
-
 interface StepRouteParams {
   token: string;
-  step?: WorkflowStepV2;
+  stepNumber: string;
 }
 
 // =============================================================================
@@ -62,10 +58,13 @@ interface StepRouteParams {
 function WorkflowStepComponent({
   currentStep,
   workflowId,
+  onStepChange,
 }: {
   currentStep: WorkflowStepV2;
   workflowId: string;
+  onStepChange?: (step: WorkflowStepV2) => void;
 }) {
+  const [, navigate] = useLocation();
   const {
     workflow,
     workflowState,
@@ -75,12 +74,17 @@ function WorkflowStepComponent({
     validateCurrentStep,
     goNext,
     goPrevious,
+    goToStep,
     completeWorkflow,
     isLoading,
     isSaving,
     isDirty,
     lastSaved,
-  } = useInteractiveV2({ workflowId, autoSave: true });
+  } = useInteractiveV2({ 
+    workflowId, 
+    currentStep, // Pass URL-driven current step
+    autoSave: true 
+  });
 
   const { toast } = useToast();
 
@@ -108,7 +112,12 @@ function WorkflowStepComponent({
       return;
     }
     
-    goNext();
+    const nextStep = navigation.getNextStep();
+    if (nextStep) {
+      onStepChange?.(nextStep);
+    } else {
+      goNext();
+    }
   };
 
   const handleCompleteWorkflow = async () => {
@@ -127,30 +136,36 @@ function WorkflowStepComponent({
     switch (currentStep) {
       case 'step1':
         return (
-          <Step1PersonalProfileV2
+          <PersonalProfileStepV2
             data={workflow.step1}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
+            autoSave={true}
+            workflowId={workflowId}
             data-testid="step1-content-v2"
           />
         );
       
       case 'step2':
         return (
-          <Step2BusinessCoreV2
+          <BusinessCoreStepV2
             data={workflow.step2}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
+            autoSave={true}
+            workflowId={workflowId}
             data-testid="step2-content-v2"
           />
         );
       
       case 'step3':
         return (
-          <Step3OperationalInsightsV2
+          <OperationalInsightsStepV2
             data={workflow.step3}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
+            autoSave={true}
+            workflowId={workflowId}
             data-testid="step3-content-v2"
           />
         );
@@ -190,7 +205,7 @@ function WorkflowStepComponent({
                   Your Interactive V2 business analysis has been completed successfully.
                 </p>
                 <Button
-                  onClick={() => window.location.href = '/dashboard'}
+                  onClick={() => navigate('/dashboard')}
                   className="mt-4"
                   data-testid="button-return-dashboard-v2"
                 >
@@ -216,15 +231,23 @@ function WorkflowStepComponent({
   return (
     <div className="space-y-6" data-testid="workflow-step-container-v2">
       {/* Step Navigation */}
-      <StepperV2
+      <StepperNavigationV2
         currentStep={currentStep}
         workflowState={workflowState}
         navigation={navigation}
         progress={progress}
         onNext={handleNextStep}
-        onPrevious={goPrevious}
+        onPrevious={() => {
+          const prevStep = navigation.getPreviousStep();
+          if (prevStep) {
+            onStepChange?.(prevStep);
+          } else {
+            goPrevious();
+          }
+        }}
+        onStepClick={(step) => navigation.canNavigateToStep(step) && goToStep(step)}
         showNavButtons={currentStep !== 'complete'}
-        data-testid="stepper-v2"
+        data-testid="stepper-navigation-v2"
       />
 
       {/* Step Content */}
@@ -255,10 +278,13 @@ function WorkflowStepComponent({
                   </div>
                 )}
                 
-                <CompactStepperV2
+                <CompactStepperNavigationV2
                   currentStep={currentStep}
                   workflowState={workflowState}
-                  data-testid="compact-stepper-v2"
+                  navigation={navigation}
+                  progress={progress}
+                  onStepClick={(step) => navigation.canNavigateToStep(step) && goToStep(step)}
+                  data-testid="compact-stepper-navigation-v2"
                 />
               </div>
 
@@ -321,21 +347,49 @@ function InteractiveV2Loading() {
 }
 
 // =============================================================================
-// INTERACTIVE V2 ROUTER
+// HELPER FUNCTIONS
 // =============================================================================
 
-function InteractiveV2Router() {
-  const params = useParams<InteractiveV2AppParams>();
-  const [location, navigate] = useLocation();
+// Helper function to convert step number to step key
+function getStepFromNumber(stepNumber: string): WorkflowStepV2 | null {
+  switch (stepNumber) {
+    case '1': return 'step1';
+    case '2': return 'step2';
+    case '3': return 'step3';
+    case 'review': return 'review';
+    case 'complete': return 'complete';
+    default: return null;
+  }
+}
+
+// Helper function to get step number from step key
+function getStepNumber(step: WorkflowStepV2): string {
+  switch (step) {
+    case 'step1': return '1';
+    case 'step2': return '2';
+    case 'step3': return '3';
+    case 'review': return 'review';
+    case 'complete': return 'complete';
+    default: return '1';
+  }
+}
+
+// =============================================================================
+// MAIN APP COMPONENT
+// =============================================================================
+
+export function InteractiveV2App() {
+  const params = useParams<StepRouteParams>();
+  const [, navigate] = useLocation();
   const { toast } = useToast();
-  
+
   const workflowId = params.token;
+  const stepNumber = params.stepNumber;
   const createWorkflowMutation = useCreateWorkflowV2();
 
-  // Extract step from URL query params
-  const urlParams = new URLSearchParams(window.location.search);
-  const stepFromUrl = urlParams.get('step') as WorkflowStepV2 || 'step1';
-
+  // Validate and get current step from URL
+  const currentStepFromUrl = getStepFromNumber(stepNumber);
+  
   // Initialize workflow if needed
   useEffect(() => {
     if (workflowId && !workflowId.startsWith('temp-')) {
@@ -367,85 +421,68 @@ function InteractiveV2Router() {
     initializeWorkflow();
   }, [workflowId, createWorkflowMutation, toast]);
 
+  // Handle invalid step numbers by redirecting to step 1
+  useEffect(() => {
+    if (!currentStepFromUrl && stepNumber !== '1') {
+      console.warn(`Invalid step number: ${stepNumber}, redirecting to step 1`);
+      navigate(`/interactive-v2/${workflowId}/step/1`, { replace: true });
+      return;
+    }
+  }, [currentStepFromUrl, stepNumber, workflowId, navigate]);
+
+  // Validation checks
   if (!workflowId) {
     return (
-      <Alert variant="destructive" data-testid="error-no-token-v2">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription>
-          No workflow token provided. Please access this page through a valid workflow link.
-        </AlertDescription>
-      </Alert>
+      <div data-testid="interactive-v2-app">
+        <FlowLayoutV2
+          title="Interactive Business Analysis V2"
+          subtitle="Comprehensive business insights powered by AI"
+          className="interactive-v2-layout"
+        >
+          <Alert variant="destructive" data-testid="error-no-token-v2">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              No workflow token provided. Please access this page through a valid workflow link.
+            </AlertDescription>
+          </Alert>
+        </FlowLayoutV2>
+      </div>
+    );
+  }
+
+  if (!currentStepFromUrl) {
+    // Loading state while redirecting for invalid step
+    return (
+      <div data-testid="interactive-v2-app">
+        <FlowLayoutV2
+          title="Interactive Business Analysis V2"
+          subtitle="Comprehensive business insights powered by AI"
+          className="interactive-v2-layout"
+        >
+          <InteractiveV2Loading />
+        </FlowLayoutV2>
+      </div>
     );
   }
 
   return (
-    <Suspense fallback={<InteractiveV2Loading />}>
-      <Switch>
-        <Route path="/interactive/v2/:token">
-          <WorkflowStepComponent
-            currentStep={stepFromUrl}
-            workflowId={workflowId}
-          />
-        </Route>
-        
-        <Route path="/interactive/v2/:token/:step">
-          {(params) => (
-            <WorkflowStepComponent
-              currentStep={(params.step as WorkflowStepV2) || 'step1'}
-              workflowId={params.token}
-            />
-          )}
-        </Route>
-        
-        <Route>
-          <Alert variant="destructive" data-testid="error-invalid-route-v2">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>
-              Invalid workflow route. Please check your URL.
-            </AlertDescription>
-          </Alert>
-        </Route>
-      </Switch>
-    </Suspense>
-  );
-}
-
-// =============================================================================
-// MAIN APP COMPONENT
-// =============================================================================
-
-export function InteractiveV2App() {
-  const [location] = useLocation();
-
-  return (
     <div data-testid="interactive-v2-app">
       <FlowLayoutV2
-        progress={{
-          totalSteps: 3,
-          currentStepNumber: 1,
-          completionPercentage: 0,
-          estimatedTimeRemaining: 15,
-          stepLabels: {
-            step1: 'Personal Profile',
-            step2: 'Business Core',
-            step3: 'Operational Insights',
-            review: 'Review',
-            complete: 'Complete',
-          },
-        }}
-        workflowState={{
-          currentStep: 'step1',
-          completedSteps: [],
-          isLoading: false,
-          hasErrors: false,
-          lastSaved: null,
-          isDirty: false,
-        }}
         title="Interactive Business Analysis V2"
         subtitle="Comprehensive business insights powered by AI"
         className="interactive-v2-layout"
       >
-        <InteractiveV2Router />
+        <Suspense fallback={<InteractiveV2Loading />}>
+          <WorkflowStepComponent
+            currentStep={currentStepFromUrl}
+            workflowId={workflowId}
+            onStepChange={(newStep) => {
+              // Update URL when step changes programmatically
+              const newStepNumber = getStepNumber(newStep);
+              navigate(`/interactive-v2/${workflowId}/step/${newStepNumber}`);
+            }}
+          />
+        </Suspense>
       </FlowLayoutV2>
     </div>
   );
