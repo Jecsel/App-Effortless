@@ -250,12 +250,65 @@ export function StepBusinessCore({
   }, []);
   
 
-  // Sync form and state when initialData changes using form.reset()
-  // This ensures the form updates without requiring a page reload
+  // Sync primaryClientTypes when initialData changes
+  useEffect(() => {
+    if (initialData?.primaryClientTypes && 
+        JSON.stringify(initialData.primaryClientTypes) !== JSON.stringify(primaryClientTypes)) {
+      console.log('🔄 [StepBusinessCore] Updating primaryClientTypes from initialData:', initialData.primaryClientTypes);
+      setPrimaryClientTypes(initialData.primaryClientTypes);
+      form.setValue('primaryClientTypes', initialData.primaryClientTypes, { shouldValidate: false, shouldDirty: false });
+    }
+  }, [initialData?.primaryClientTypes]);
+
+  // Sync coreCompanyValues when initialData changes
+  useEffect(() => {
+    if (initialData?.coreCompanyValues && 
+        JSON.stringify(initialData.coreCompanyValues) !== JSON.stringify(coreCompanyValues)) {
+      console.log('🔄 [StepBusinessCore] Updating coreCompanyValues from initialData:', initialData.coreCompanyValues);
+      setCoreCompanyValues(initialData.coreCompanyValues);
+      form.setValue('coreCompanyValues', initialData.coreCompanyValues, { shouldValidate: false, shouldDirty: false });
+    }
+  }, [initialData?.coreCompanyValues]);
+
+  // Sync currentSoftwareTools when initialData changes
+  useEffect(() => {
+    if (initialData?.currentSoftwareTools && 
+        JSON.stringify(initialData.currentSoftwareTools) !== JSON.stringify(currentSoftwareTools)) {
+      console.log('🔄 [StepBusinessCore] Updating currentSoftwareTools from initialData:', initialData.currentSoftwareTools);
+      setCurrentSoftwareTools(initialData.currentSoftwareTools);
+      form.setValue('currentSoftwareTools', initialData.currentSoftwareTools, { shouldValidate: false, shouldDirty: false });
+    }
+  }, [initialData?.currentSoftwareTools]);
+
+  // Sync socialPages when initialData changes
+  useEffect(() => {
+    if (initialData?.socialPages && 
+        JSON.stringify(initialData.socialPages) !== JSON.stringify(socialPages)) {
+      console.log('🔄 [StepBusinessCore] Updating socialPages from initialData:', initialData.socialPages);
+      setSocialPages(initialData.socialPages);
+      form.setValue('socialPages', initialData.socialPages, { shouldValidate: false, shouldDirty: false });
+    }
+  }, [initialData?.socialPages]);
+
+  // Sync other form fields when initialData changes
   useEffect(() => {
     if (!initialData) return;
     
-    // Check if we have significant new data that should trigger a form re-render
+    // Update non-array fields
+    if (initialData.website && form.getValues('website') !== initialData.website) {
+      form.setValue('website', initialData.website, { shouldValidate: false, shouldDirty: false });
+    }
+    if (initialData.businessDescription && form.getValues('businessDescription') !== initialData.businessDescription) {
+      form.setValue('businessDescription', initialData.businessDescription, { shouldValidate: false, shouldDirty: false });
+    }
+    if (initialData.businessRunningLength && form.getValues('businessRunningLength') !== initialData.businessRunningLength) {
+      form.setValue('businessRunningLength', initialData.businessRunningLength, { shouldValidate: false, shouldDirty: false });
+    }
+    if (initialData.industryType && JSON.stringify(form.getValues('industryType')) !== JSON.stringify(initialData.industryType)) {
+      form.setValue('industryType', initialData.industryType, { shouldValidate: false, shouldDirty: false });
+    }
+    
+    // Check if we have significant new data
     const hasSignificantNewData = 
       (initialData.primaryClientTypes?.length ?? 0) > 0 ||
       (initialData.coreCompanyValues?.length ?? 0) > 0 ||
@@ -264,52 +317,26 @@ export function StepBusinessCore({
       initialData.businessDescription ||
       (initialData.industryType?.length ?? 0) > 0;
     
-    console.log('📥 [StepBusinessCore] Resetting form with new initialData:', {
-      hasClientTypes: (initialData.primaryClientTypes?.length ?? 0) > 0,
-      hasValues: (initialData.coreCompanyValues?.length ?? 0) > 0,
-      hasTools: (initialData.currentSoftwareTools?.length ?? 0) > 0,
-      hasSignificantNewData
-    });
-    
-    // Prepare the complete form data
-    const formData = {
-      website: initialData.website ?? '',
-      socialPages: initialData.socialPages ?? [],
-      industryType: initialData.industryType ?? [],
-      businessDescription: initialData.businessDescription ?? '',
-      primaryClientTypes: initialData.primaryClientTypes ?? [],
-      coreCompanyValues: initialData.coreCompanyValues ?? [],
-      businessRunningLength: initialData.businessRunningLength ?? '',
-      currentSoftwareTools: initialData.currentSoftwareTools ?? []
-    };
-    
     // If we have significant new data, update the form key to force a complete re-render
     if (hasSignificantNewData) {
-      const newKey = `form-${Date.now()}`;
-      console.log('🔄 [StepBusinessCore] Updating form key to force re-render:', newKey);
-      setFormKey(newKey);
+      const currentKey = formKey;
+      const shouldUpdateKey = !currentKey.includes('form-') || currentKey === 'form-initial';
+      if (shouldUpdateKey) {
+        const newKey = `form-${Date.now()}`;
+        console.log('🔄 [StepBusinessCore] Updating form key to force re-render:', newKey);
+        setFormKey(newKey);
+      }
     }
-    
-    // Reset the form with new data - keepDirtyValues preserves user edits
-    form.reset(formData, { keepDirtyValues: true });
-    
-    // Also sync local state arrays to ensure Smart selectors update
-    setPrimaryClientTypes(formData.primaryClientTypes);
-    setCoreCompanyValues(formData.coreCompanyValues);
-    setCurrentSoftwareTools(formData.currentSoftwareTools);
-    setSocialPages(formData.socialPages);
-    
-    console.log('[StepBusinessCore] Form and state synchronized with initialData');
     
     // Mark that auto-trigger has happened if we have data
     if (!hasAutoTriggered && (
-      formData.primaryClientTypes.length > 0 || 
-      formData.coreCompanyValues.length > 0 || 
-      formData.currentSoftwareTools.length > 0
+      (initialData.primaryClientTypes?.length ?? 0) > 0 || 
+      (initialData.coreCompanyValues?.length ?? 0) > 0 || 
+      (initialData.currentSoftwareTools?.length ?? 0) > 0
     )) {
       setHasAutoTriggered(true);
     }
-  }, [initialData, form, hasAutoTriggered]);
+  }, [initialData]);
 
   // Removed polling - data now syncs via initialData prop from parent component
   // The parent component (SharedAnalysisWorkflow) handles refreshing data when analysis completes
@@ -1224,7 +1251,13 @@ export function StepBusinessCore({
                           shareToken={shareToken}
                           fieldPath="businessCore.industryType"
                           fieldName="Industry Type"
-                          currentValue={Array.isArray(form.watch('industryType')) ? form.watch('industryType').join(', ') : (form.watch('industryType') || '')}
+                          currentValue={(() => {
+                            const value = form.watch('industryType');
+                            if (Array.isArray(value) && value.length > 0) {
+                              return value.join(', ');
+                            }
+                            return '';
+                          })()}
                           onVersionRestored={() => {
                             queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
                           }}
