@@ -669,7 +669,6 @@ export class WorkflowStepManager {
                 ...existingScores,
                 analysisStatus: 'failed',
                 analysisError: 'Meeting ID is required for AI analysis',
-                analysisFailedAt: new Date().toISOString(),
                 analysisSource: 'comprehensive_init'
               },
               lastModifiedAt: new Date()
@@ -699,25 +698,20 @@ export class WorkflowStepManager {
         return;
       }
       
-      if (existingScores.comprehensiveAnalysisCompleted) {
+      if (existingScores.analysisStatus === 'completed') {
         SharedAnalysisLogger.info('Comprehensive analysis already completed, skipping', { shareToken });
         return;
       }
 
-      // Generate a unique run ID for idempotency
-      const analysisRunId = `run_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-      
-      // Mark analysis as in progress immediately with run ID for idempotency
+      // Mark analysis as in progress immediately for idempotency
       await db
         .update(sharedAnalysisWorkflowSubmissions)
         .set({
           aiConfidenceScores: {
             ...existingScores,
             analysisStatus: 'in_progress',
-            analysisRunId,
             analysisStartedAt: new Date().toISOString(),
-            analysisSource: 'comprehensive_init',
-            meetingId  // Store meetingId for reference
+            analysisSource: 'comprehensive_init'
           },
           lastModifiedAt: new Date()
         })
@@ -754,8 +748,7 @@ export class WorkflowStepManager {
                 aiConfidenceScores: {
                   ...failedScores,
                   analysisStatus: 'failed',
-                  analysisError: 'No transcript available for analysis',
-                  analysisFailedAt: new Date().toISOString()
+                  analysisError: 'No transcript available for analysis'
                 },
                 lastModifiedAt: new Date()
               })
@@ -788,8 +781,7 @@ export class WorkflowStepManager {
                 aiConfidenceScores: {
                   ...failedScores,
                   analysisStatus: 'failed',
-                  analysisError: 'Meeting not found for analysis',
-                  analysisFailedAt: new Date().toISOString()
+                  analysisError: 'Meeting not found for analysis'
                 },
                 lastModifiedAt: new Date()
               })
@@ -978,8 +970,7 @@ export class WorkflowStepManager {
                 aiConfidenceScores: {
                   ...failedScores,
                   analysisStatus: 'failed',
-                  analysisError: error instanceof Error ? error.message : 'Unknown error',
-                  analysisFailedAt: new Date().toISOString()
+                  analysisError: error instanceof Error ? error.message : 'Unknown error'
                 },
                 lastModifiedAt: new Date()
               })
@@ -1241,7 +1232,7 @@ export class WorkflowStepManager {
     }, 2000); // Start after 2 seconds to not block initialization
   }
 
-  private static buildWorkflowState(submission: any): WorkflowState {
+  private static buildWorkflowState(submission: any): WorkflowState & { submissionData?: any } {
     const progress: StepProgress[] = [];
     
     for (let step = 1; step <= 6; step++) {
@@ -1267,6 +1258,16 @@ export class WorkflowStepManager {
       progress,
       lastSavedAt: submission.lastModifiedAt,
       sessionId: submission.sessionId,
+      // Include submission data for immediate frontend access
+      submissionData: {
+        shareToken: submission.shareToken,
+        aiConfidenceScores: submission.aiConfidenceScores,
+        prefilledFrom: submission.prefilledFrom,
+        prefilledFields: submission.prefilledFields,
+        fullName: submission.fullName,
+        email: submission.email,
+        mobile: submission.mobile
+      }
     };
   }
 
