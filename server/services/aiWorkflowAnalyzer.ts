@@ -1931,11 +1931,119 @@ Transcript: ${transcript}`
 
   private static inferIndustryFromTranscript(transcript: string): string {
     const text = transcript.toLowerCase();
-    if (text.includes('construct') || text.includes('build')) return 'Construction';
-    if (text.includes('plumb') || text.includes('pipe')) return 'Plumbing';
-    if (text.includes('electric') || text.includes('wire')) return 'Electrical Services';
-    if (text.includes('market') || text.includes('advertis')) return 'Marketing';
-    return 'General Business';
+    
+    // Look for explicit business type declarations with priority
+    const explicitPatterns = [
+      // Higher priority - explicit business/company declarations
+      { pattern: /i (?:have|run|own) (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, index: 1, priority: 1 },
+      { pattern: /we're (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, index: 1, priority: 1 },
+      // Lower priority - work type descriptions
+      { pattern: /i do (?:mainly )?([\w\s&-]+?)\s+type work/i, index: 1, priority: 2 },
+      { pattern: /we do ([\w\s&-]+?)\s+work/i, index: 1, priority: 2 }
+    ];
+    
+    // Sort by priority to process high priority patterns first
+    explicitPatterns.sort((a, b) => a.priority - b.priority);
+    
+    for (const { pattern, index } of explicitPatterns) {
+      const match = transcript.match(pattern);
+      if (match && match[index]) {
+        const businessType = match[index].toLowerCase().trim();
+        
+        // Expanded mappings including noun forms and multi-word types
+        const typeMap: { [key: string]: string } = {
+          // Noun forms
+          'handyman': 'Handyman Services',
+          'plumber': 'Plumbing Services',
+          'electrician': 'Electrical Services',
+          'contractor': 'Construction Services',
+          'builder': 'Construction Services',
+          'roofer': 'Roofing Services',
+          'painter': 'Painting Services',
+          'landscaper': 'Landscaping Services',
+          'hvac tech': 'HVAC Services',
+          'hvac technician': 'HVAC Services',
+          // Gerund/activity forms
+          'plumbing': 'Plumbing Services',
+          'electrical': 'Electrical Services',
+          'construction': 'Construction Services',
+          'building': 'Construction Services',
+          'roofing': 'Roofing Services',
+          'painting': 'Painting Services',
+          'landscaping': 'Landscaping Services',
+          'hvac': 'HVAC Services',
+          'heating and cooling': 'HVAC Services',
+          'air conditioning': 'HVAC Services',
+          // Business types
+          'marketing': 'Marketing Agency',
+          'consulting': 'Consulting Services',
+          'real estate': 'Real Estate Services',
+          'property management': 'Property Management',
+          'garage door': 'Garage Door Services'
+        };
+        
+        if (typeMap[businessType]) {
+          return typeMap[businessType]; // Return immediately on first high-confidence match
+        }
+      }
+    }
+    
+    // Keyword-based classification with better context checking
+    const industryKeywords = [
+      { 
+        keywords: ['handyman', 'repair', 'maintenance', 'fix'],
+        industry: 'Handyman Services'
+      },
+      { 
+        keywords: ['plumb', 'pipe', 'drain', 'toilet', 'tap', 'sink', 'water system'],
+        industry: 'Plumbing Services'
+      },
+      { 
+        keywords: ['electric', 'wire', 'power', 'circuit', 'outlet', 'voltage'],
+        industry: 'Electrical Services'
+      },
+      { 
+        keywords: ['construct', 'build', 'contractor', 'renovation', 'remodel'],
+        industry: 'Construction Services'
+      },
+      { 
+        keywords: ['roof', 'shingle', 'gutter', 'flashing'],
+        industry: 'Roofing Services'
+      },
+      { 
+        keywords: ['hvac', 'heating', 'cooling', 'air condition', 'furnace'],
+        industry: 'HVAC Services'
+      },
+      { 
+        keywords: ['paint', 'decorator', 'coating'],
+        industry: 'Painting Services'
+      },
+      { 
+        keywords: ['landscape', 'lawn', 'garden', 'tree service'],
+        industry: 'Landscaping Services'
+      },
+      { 
+        keywords: ['market', 'advertis', 'brand', 'campaign', 'social media marketing'],
+        industry: 'Marketing Agency'
+      },
+      { 
+        keywords: ['consult', 'advisory', 'strategy', 'business advice'],
+        industry: 'Consulting Services'
+      }
+    ];
+    
+    // Count keyword matches for each industry
+    let bestMatch = { industry: 'General Business', count: 0 };
+    
+    for (const { keywords, industry } of industryKeywords) {
+      const matchCount = keywords.filter(keyword => text.includes(keyword)).length;
+      if (matchCount > bestMatch.count) {
+        bestMatch = { industry, count: matchCount };
+      }
+    }
+    
+    // Return best match if we found keywords, otherwise default
+    return bestMatch.count > 0 ? bestMatch.industry : 'General Business';
   }
 
   private static simpleHash(str: string): string {

@@ -161,6 +161,16 @@ Extract the following business details from the conversation. Return JSON with t
   "confidence": 0.8
 }
 
+⚠️ CRITICAL INDUSTRY CLASSIFICATION RULES:
+1. Base industry on WHAT THE BUSINESS DOES, not the tools they use
+2. Look for explicit business descriptions like "I have a [TYPE] business" or "We do [SERVICE]"
+3. NEVER classify based on software mentions alone (e.g., QuickBooks doesn't mean Accounting)
+4. Common misclassification patterns to AVOID:
+   - Plumber using QuickBooks → Still "Plumbing Services", NOT "Accounting"
+   - Builder using scheduling software → Still "Construction", NOT "Software"
+   - Any trades business using admin tools → Still their trade, NOT the tool's category
+5. If they explicitly say their business type, ALWAYS use that over any inferred category
+
 Look specifically for:
 
 CLIENT TYPES (primaryClientTypes):
@@ -201,10 +211,41 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
       }
 
       const parsed = JSON.parse(jsonMatch[0]);
+      
+      // Validate and correct industry classification
+      let industryConfidence = parsed.confidence || 0.7;
+      let industryEvidence: string[] = [];
+      
+      if (parsed.industryType && parsed.businessDescription) {
+        const validationResult = this.validateIndustryClassificationWithConfidence(
+          parsed.industryType,
+          parsed.businessDescription,
+          transcriptText
+        );
+        
+        if (validationResult.correctedIndustry !== parsed.industryType) {
+          console.log(`[Industry Validation] Corrected industry from "${parsed.industryType}" to "${validationResult.correctedIndustry}"`);
+          parsed.industryType = validationResult.correctedIndustry;
+          industryConfidence = validationResult.confidence;
+          industryEvidence = validationResult.evidence;
+        } else {
+          industryConfidence = validationResult.confidence;
+          industryEvidence = validationResult.evidence;
+        }
+      }
+      
       return {
         ...parsed,
         source: 'transcript' as const,
-        sourceDetails: { method: 'claude_analysis' }
+        sourceDetails: { method: 'claude_analysis' },
+        metadata: {
+          ...parsed.metadata,
+          industryAnalysis: {
+            confidence: industryConfidence,
+            evidence: industryEvidence,
+            validationPerformed: true
+          }
+        }
       };
 
     } catch (error) {
@@ -213,6 +254,250 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
     }
   }
 
+  /**
+   * Validate industry classification with confidence scoring
+   */
+  private static validateIndustryClassificationWithConfidence(
+    industryType: string,
+    businessDescription: string,
+    transcriptText: string
+  ): { correctedIndustry: string; confidence: number; evidence: string[] } {
+    const result = {
+      correctedIndustry: industryType,
+      confidence: 0.7, // Default confidence
+      evidence: [] as string[]
+    };
+    
+    const industry = industryType.toLowerCase();
+    const description = businessDescription.toLowerCase();
+    const transcript = transcriptText.toLowerCase();
+    
+    // Look for explicit business declarations with priority tiers
+    const explicitMatchTiers = [
+      // Tier 1: Highest priority - explicit business/company declarations
+      {
+        priority: 1,
+        patterns: [
+          { pattern: /i (?:have|run|own) (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, label: 'Explicit business declaration' },
+          { pattern: /we're (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, label: 'Company type declaration' }
+        ]
+      },
+      // Tier 2: Lower priority - work type descriptions
+      {
+        priority: 2,
+        patterns: [
+          { pattern: /i do (?:mainly )?([\w\s&-]+?)\s+type work/i, label: 'Work type description' },
+          { pattern: /we do ([\w\s&-]+?)\s+work/i, label: 'Service description' }
+        ]
+      }
+    ];
+    
+    let businessTypeFound = false;
+    
+    // Process by priority tier - stop after finding match in higher tier
+    for (const tier of explicitMatchTiers) {
+      if (businessTypeFound && tier.priority > 1) {
+        break; // Don't process lower priority tiers if we found a business declaration
+      }
+      
+      for (const { pattern, label } of tier.patterns) {
+        const match = transcript.match(pattern);
+        if (match && !businessTypeFound) {
+          result.evidence.push(`${label}: "${match[0]}"`);
+          result.confidence = Math.max(result.confidence, 0.95);
+          
+          // Map to proper industry if found
+          const businessType = match[1]?.toLowerCase().trim();
+          if (businessType) {
+            const typeMap: { [key: string]: string } = {
+              // Noun forms
+              'handyman': 'Handyman Services',
+              'plumber': 'Plumbing Services',
+              'electrician': 'Electrical Services',
+              'contractor': 'Construction Services',
+              'builder': 'Construction Services',
+              'roofer': 'Roofing Services',
+              'painter': 'Painting Services',
+              'landscaper': 'Landscaping Services',
+              'hvac tech': 'HVAC Services',
+              'hvac technician': 'HVAC Services',
+              // Gerund/activity forms
+              'plumbing': 'Plumbing Services',
+              'electrical': 'Electrical Services',
+              'construction': 'Construction Services',
+              'building': 'Construction Services',
+              'roofing': 'Roofing Services',
+              'painting': 'Painting Services',
+              'landscaping': 'Landscaping Services',
+              'hvac': 'HVAC Services',
+              'heating and cooling': 'HVAC Services',
+              'air conditioning': 'HVAC Services',
+              // Business types
+              'marketing': 'Marketing Agency',
+              'consulting': 'Consulting Services',
+              'real estate': 'Real Estate Services',
+              'property management': 'Property Management'
+            };
+            
+            if (typeMap[businessType]) {
+              result.correctedIndustry = typeMap[businessType];
+              result.evidence.push(`Industry mapped from: ${businessType} (Priority: ${tier.priority})`);
+              businessTypeFound = true; // Mark that we found a match
+              break; // Stop processing more patterns in this tier
+            }
+          }
+        }
+      }
+    }
+    
+    // Check for misclassification (especially Accounting misclass)
+    if (industry.includes('accounting') || industry.includes('bookkeeping')) {
+      // Check if it's really a trades business
+      const tradesKeywords = ['plumb', 'electric', 'handyman', 'construct', 'build', 'roof', 'hvac', 'paint'];
+      const foundTrades = tradesKeywords.filter(keyword => 
+        description.includes(keyword) || transcript.includes(keyword)
+      );
+      
+      if (foundTrades.length > 0 && 
+          !transcript.includes('accounting firm') && 
+          !transcript.includes('bookkeeping business')) {
+        result.confidence = 0.9;
+        result.evidence.push(`Misclassification detected: Found trades keywords (${foundTrades.join(', ')})`);
+        result.evidence.push('No accounting firm indicators found');
+        
+        // Find the correct industry
+        result.correctedIndustry = this.validateIndustryClassification(industryType, businessDescription, transcriptText);
+      }
+    }
+    
+    // Add evidence for confidence
+    if (description.includes(industryType.toLowerCase())) {
+      result.evidence.push(`Business description matches industry: "${industryType}"`);
+      result.confidence = Math.min(result.confidence + 0.1, 1.0);
+    }
+    
+    return result;
+  }
+  
+  /**
+   * Validate industry classification against business description
+   */
+  private static validateIndustryClassification(
+    industryType: string,
+    businessDescription: string,
+    transcriptText: string
+  ): string {
+    const industry = industryType.toLowerCase();
+    const description = businessDescription.toLowerCase();
+    const transcript = transcriptText.toLowerCase();
+    
+    // Define industry patterns and their keywords
+    const industryPatterns = [
+      {
+        keywords: ['plumb', 'pipe', 'water system', 'drainage', 'toilet', 'tap', 'sink'],
+        correctIndustry: 'Plumbing Services',
+        incorrectPatterns: ['accounting', 'bookkeeping', 'finance']
+      },
+      {
+        keywords: ['electric', 'wire', 'power', 'circuit', 'outlet', 'lighting'],
+        correctIndustry: 'Electrical Services',
+        incorrectPatterns: ['accounting', 'bookkeeping', 'software']
+      },
+      {
+        keywords: ['handyman', 'repair', 'maintenance', 'fix', 'general contractor'],
+        correctIndustry: 'Handyman Services',
+        incorrectPatterns: ['accounting', 'consulting', 'marketing']
+      },
+      {
+        keywords: ['build', 'construction', 'contractor', 'renovation', 'remodel'],
+        correctIndustry: 'Construction Services',
+        incorrectPatterns: ['accounting', 'software', 'consulting']
+      },
+      {
+        keywords: ['roof', 'shingle', 'gutter', 'flashing'],
+        correctIndustry: 'Roofing Services',
+        incorrectPatterns: ['accounting', 'marketing']
+      },
+      {
+        keywords: ['hvac', 'air condition', 'heating', 'cooling', 'furnace'],
+        correctIndustry: 'HVAC Services',
+        incorrectPatterns: ['accounting', 'software']
+      },
+      {
+        keywords: ['paint', 'decorator', 'wall finish'],
+        correctIndustry: 'Painting Services',
+        incorrectPatterns: ['accounting', 'design']
+      }
+    ];
+    
+    // Check for misclassification patterns
+    for (const pattern of industryPatterns) {
+      const hasKeywords = pattern.keywords.some(keyword => 
+        description.includes(keyword) || transcript.includes(keyword)
+      );
+      
+      const isMisclassified = pattern.incorrectPatterns.some(incorrect =>
+        industry.includes(incorrect)
+      );
+      
+      if (hasKeywords && isMisclassified) {
+        // Found a misclassification - correct it
+        return pattern.correctIndustry;
+      }
+    }
+    
+    // Special check: If "Accounting" is mentioned but it's clearly a trades business
+    if (industry.includes('accounting') || industry.includes('bookkeeping')) {
+      // Look for explicit business type declarations
+      const businessTypePatterns = [
+        { pattern: /i have a (\w+) business/i, index: 1 },
+        { pattern: /i run a (\w+) business/i, index: 1 },
+        { pattern: /we're a (\w+) company/i, index: 1 },
+        { pattern: /we do (\w+) work/i, index: 1 },
+        { pattern: /i do (\w+) type work/i, index: 1 }
+      ];
+      
+      for (const { pattern, index } of businessTypePatterns) {
+        const match = transcript.match(pattern);
+        if (match && match[index]) {
+          const businessType = match[index].toLowerCase();
+          
+          // Map common business types to proper industries
+          const typeToIndustry: { [key: string]: string } = {
+            'handyman': 'Handyman Services',
+            'plumbing': 'Plumbing Services',
+            'electrical': 'Electrical Services',
+            'construction': 'Construction Services',
+            'building': 'Construction Services',
+            'roofing': 'Roofing Services',
+            'painting': 'Painting Services',
+            'landscaping': 'Landscaping Services',
+            'hvac': 'HVAC Services'
+          };
+          
+          if (typeToIndustry[businessType]) {
+            return typeToIndustry[businessType];
+          }
+        }
+      }
+      
+      // If QuickBooks or similar is just mentioned as a tool, not the business
+      if ((transcript.includes('quickbooks') || transcript.includes('xero')) &&
+          !transcript.includes('accounting firm') &&
+          !transcript.includes('bookkeeping business')) {
+        // Look for the actual business type
+        for (const pattern of industryPatterns) {
+          if (pattern.keywords.some(keyword => description.includes(keyword))) {
+            return pattern.correctIndustry;
+          }
+        }
+      }
+    }
+    
+    // Return original if no correction needed
+    return industryType;
+  }
+  
   /**
    * Combine analysis from multiple sources
    */
