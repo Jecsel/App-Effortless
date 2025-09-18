@@ -2537,129 +2537,90 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     <>
                       {/* Skip header display for 'Other' category */}
                       {category !== 'Other' && (
-                        <div className={`flex items-center gap-3 p-3 rounded-lg ${config.bgColor}`}>
-                          <span className="text-2xl">{config.icon}</span>
-                          <div>
-                            <h3 className="font-semibold text-lg text-gray-800">{category}</h3>
-                            <p className="text-sm text-gray-600">{config.description}</p>
-                          </div>
+                        <div className="mb-3">
+                          <h3 className="font-semibold text-lg text-gray-900 flex items-center gap-2">
+                            <span className="text-xl">{config.icon}</span>
+                            {category}
+                          </h3>
+                          <p className="text-sm text-gray-600 mt-1 ml-7">{config.description}</p>
                         </div>
                       )}
                       
-                      <div className="space-y-3">
-                        {categoryTasks.map((task: any, taskIndex: number) => {
-                          const taskTitle = task.title || task.task || '';
-                          const taskDescription = task.description || '';
-                          
-                          return (
-                            <div key={`${category}-${taskIndex}`} 
-                                 className={`${config.borderColor} border-l-4 bg-white rounded-lg shadow-sm hover:shadow-md transition-all overflow-hidden`}>
-                              <div className="space-y-0">
-                                <div className="w-full bg-purple-50 p-4">
-                                  <div className="flex items-center justify-between gap-3">
-                                    <p className="flex-1 text-base text-gray-800 leading-relaxed">
-                                      {taskTitle}
-                                    </p>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => handleRefineTask(task, task.originalIndex)}
-                                      disabled={isRefining}
-                                      className="border-purple-200 text-purple-600 hover:bg-purple-100 hover:text-purple-700 flex-shrink-0"
-                                      data-testid={`button-refine-task-${task.originalIndex}`}
-                                    >
-                                      <Sparkles className="w-4 h-4 mr-1.5" />
-                                      Refine
-                                    </Button>
+                      <div className="ml-4 space-y-2">
+                        <ul className="space-y-2">
+                          {categoryTasks.map((task: any, taskIndex: number) => {
+                            const taskTitle = task.title || task.task || '';
+                            const taskDescription = task.description || '';
+                            
+                            return (
+                              <li key={`${category}-${taskIndex}`} className="flex items-start gap-2">
+                                <span className="text-gray-400 mt-1">•</span>
+                                <div className="flex-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="flex-1">
+                                      <p className="text-base text-gray-800 leading-relaxed">
+                                        {taskTitle}
+                                        {taskDescription && (
+                                          <span className="text-sm text-gray-600 ml-1">
+                                            - {taskDescription}
+                                          </span>
+                                        )}
+                                      </p>
+                                      {(task.priority || task.impactRating || task.impact || task.effortRating || task.effort || task.estimatedHours) && (
+                                        <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                                          {task.priority && (
+                                            <span className={`${
+                                              task.priority === 'high' 
+                                                ? 'text-red-600' 
+                                                : task.priority === 'medium'
+                                                ? 'text-yellow-600'
+                                                : 'text-green-600'
+                                            }`}>
+                                              {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)} priority
+                                            </span>
+                                          )}
+                                          {(task.impactRating || task.impact) && (
+                                            <span>Impact: {task.impactRating || task.impact}/10</span>
+                                          )}
+                                          {(task.effortRating || task.effort) && (
+                                            <span>Effort: {task.effortRating || task.effort}/10</span>
+                                          )}
+                                          {task.estimatedHours && (
+                                            <span>{task.estimatedHours}h</span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleRefineTask(task, task.originalIndex)}
+                                        disabled={isRefining}
+                                        className="text-purple-600 hover:text-purple-700 hover:bg-purple-50 h-7 px-2"
+                                        data-testid={`button-refine-task-${task.originalIndex}`}
+                                      >
+                                        <Sparkles className="w-3 h-3" />
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                          const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
+                                          handleResponseChange(newTasks);
+                                        }}
+                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 px-2"
+                                      >
+                                        ×
+                                      </Button>
+                                    </div>
                                   </div>
                                 </div>
-                                {taskDescription && (
-                                  <div className="px-4 pt-3">
-                                    <p className="text-sm text-gray-700 leading-relaxed">{taskDescription}</p>
-                                  </div>
-                                )}
-                                <div className="px-4 pb-4 pt-3">
-                                  <div className="flex items-center justify-between flex-wrap gap-3">
-                                  <div className="flex items-center gap-4 flex-wrap">
-                                    {task.priority && (
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-medium text-gray-600 text-sm">Priority:</span>
-                                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                          task.priority === 'high' 
-                                            ? 'bg-red-100 text-red-700 border border-red-200' 
-                                            : task.priority === 'medium'
-                                            ? 'bg-yellow-100 text-yellow-700 border border-yellow-200'
-                                            : 'bg-green-100 text-green-700 border border-green-200'
-                                        }`}>
-                                          {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
-                                        </span>
-                                      </div>
-                                    )}
-                                    
-                                    {(task.impactRating || task.impact) && (
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-medium text-gray-600 text-sm">Impact:</span>
-                                        <div className="flex items-center gap-0.5">
-                                          {[...Array(10)].map((_, i) => (
-                                            <div key={i} 
-                                                 className={`w-2 h-2 rounded-full transition-colors ${
-                                                   i < (task.impactRating || task.impact) 
-                                                     ? 'bg-yellow-400' 
-                                                     : 'bg-gray-200'
-                                                 }`} />
-                                          ))}
-                                          <span className="text-xs text-gray-500 ml-1">
-                                            {task.impactRating || task.impact}/10
-                                          </span>
-                                        </div>
-                                      </div>
-                                    )}
-                                    
-                                    {(task.effortRating || task.effort) && (
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-medium text-gray-600 text-sm">Effort:</span>
-                                        <div className="flex items-center gap-0.5">
-                                          {[...Array(10)].map((_, i) => (
-                                            <div key={i} 
-                                                 className={`w-2 h-2 rounded-full transition-colors ${
-                                                   i < (task.effortRating || task.effort) 
-                                                     ? 'bg-blue-400' 
-                                                     : 'bg-gray-200'
-                                                 }`} />
-                                          ))}
-                                          <span className="text-xs text-gray-500 ml-1">
-                                            {task.effortRating || task.effort}/10
-                                          </span>
-                                        </div>
-                                      </div>
-                                    )}
-                                    
-                                    {task.estimatedHours && (
-                                      <div className="flex items-center gap-1 text-sm text-gray-600">
-                                        <span className="text-base">⏱️</span>
-                                        <span>{task.estimatedHours}h</span>
-                                      </div>
-                                    )}
-                                  </div>
-                                  
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => {
-                                        const newTasks = tasks.filter((_: any, i: number) => i !== task.originalIndex);
-                                        handleResponseChange(newTasks);
-                                      }}
-                                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
-                                    >
-                                      Remove
-                                    </Button>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
+                              </li>
+                            );
+                          })}
+                        </ul>
                       </div>
                     </>
                   )}
