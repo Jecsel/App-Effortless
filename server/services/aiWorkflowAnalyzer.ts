@@ -1164,12 +1164,47 @@ export class AIWorkflowAnalyzer {
     } catch (error) {
       SharedAnalysisLogger.error('Enhanced passion analysis failed, falling back to basic', error);
       
-      // Fallback to basic keyword analysis for passions
-      const passionKeywords = ['love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to'];
+      // Fallback to improved keyword analysis for passions
+      const passionKeywords = [
+        'love', 'enjoy', 'passionate', 'hobby', 'interest', 
+        'like to', 'excited about', 'care about', 'important to me',
+        'spend time', 'free time', 'fun', 'favorite'
+      ];
+      
       if (passionKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-        data.passions = this.extractSentencesWithKeywords(transcript, passionKeywords).join('. ');
-        confidenceSum += 0.5;
-        fieldCount++;
+        const extractedPassions = this.extractSentencesWithKeywords(transcript, passionKeywords);
+        
+        // Only set passions if we actually extracted meaningful sentences
+        if (extractedPassions.length > 0) {
+          // Join with proper punctuation and clean up
+          let passionsText = extractedPassions
+            .map(sentence => {
+              // Remove redundant phrases and clean up
+              return sentence
+                .replace(/^(I |We |You |They |He |She |It )?/i, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            })
+            .filter(s => s.length > 0)
+            .join('. ');
+          
+          // Add period at end if missing
+          if (passionsText && !passionsText.endsWith('.')) {
+            passionsText += '.';
+          }
+          
+          // Only set if we have meaningful content
+          if (passionsText && passionsText.length > 10) {
+            data.passions = passionsText;
+            confidenceSum += 0.5;
+            fieldCount++;
+            SharedAnalysisLogger.info('Fallback passion extraction succeeded', {
+              extractedLength: passionsText.length
+            });
+          } else {
+            SharedAnalysisLogger.warn('Fallback passion extraction produced no meaningful content');
+          }
+        }
       }
     }
 
@@ -1832,16 +1867,58 @@ Transcript: ${transcript}`
   }
   
   private static extractSentencesWithKeywords(text: string, keywords: string[]): string[] {
-    const sentences = text.split(/[.!?]+/);
-    return sentences
+    // Clean up transcript formatting issues first
+    let cleanedText = text
+      // Remove timestamps like "00:08:25. 540" or "00:08:25.540"
+      .replace(/\d{2}:\d{2}:\d{2}[\s.]*\d{0,3}/g, '')
+      // Remove fragment numbers at the start of lines (e.g., "390 ", "599 ")
+      .replace(/^\d+\s+/gm, '')
+      // Remove speaker tags like "=lee:", "Ed Dimaschke:", "Speaker 1:", etc.
+      .replace(/^[=]?[a-zA-Z\s]+\d?:/gm, '')
+      .replace(/^[a-zA-Z\s]+\s[a-zA-Z]+:/gm, '')
+      // Remove extra whitespace and normalize
+      .replace(/\s+/g, ' ')
+      .trim();
+    
+    // Split into sentences more intelligently
+    const sentences = cleanedText.match(/[^.!?]+[.!?]+/g) || [];
+    
+    // Extract and clean sentences containing keywords
+    const extractedSentences = sentences
       .filter(sentence => 
         keywords.some(keyword => 
           sentence.toLowerCase().includes(keyword.toLowerCase())
         )
       )
-      .map(s => s.trim())
-      .filter(s => s.length > 10)
+      .map(s => {
+        // Clean up each sentence
+        let cleaned = s.trim();
+        // Remove leading dashes, asterisks, or numbers
+        cleaned = cleaned.replace(/^[-*\d]+\s*/, '');
+        // Remove trailing whitespace and normalize
+        cleaned = cleaned.replace(/\s+/g, ' ').trim();
+        // Capitalize first letter if needed
+        if (cleaned.length > 0 && /[a-z]/.test(cleaned[0])) {
+          cleaned = cleaned[0].toUpperCase() + cleaned.slice(1);
+        }
+        return cleaned;
+      })
+      .filter(s => {
+        // Filter out sentences that are too short or just fragments
+        return s.length > 20 && 
+               !s.startsWith('...') && 
+               !s.endsWith('...') &&
+               s.split(' ').length > 3; // At least 4 words
+      })
       .slice(0, 3);
+    
+    // If we found meaningful sentences, return them
+    if (extractedSentences.length > 0) {
+      return extractedSentences;
+    }
+    
+    // If no good sentences found, return empty array rather than garbage
+    return [];
   }
 
   private static inferTechComfortLevel(transcript: string): 'beginner' | 'intermediate' | 'advanced' | 'expert' {
