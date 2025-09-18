@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import * as Sentry from '@sentry/react';
 import { CoreOutcome } from '@shared/types';
+import { useQuery } from '@tanstack/react-query';
 
 // Core Role Outcomes types and validation (temporary until shared types are available)
 interface CoreRoleOutcomes {
@@ -150,18 +151,124 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     };
   }, []);
 
+
+  // Fetch Step 4 data to get outcome-grouped information
+  const { data: step4Data, isLoading: step4Loading } = useQuery({
+    queryKey: shareToken 
+      ? [`/api/shared-workflow/${shareToken}/step/4/data`]
+      : [`/api/shared-workflow/meeting/${meetingId}/step/4/data`],
+    enabled: !!(shareToken || meetingId),
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
+  // Transform Step 4 data to outcomes array
+  const transformStep4ToOutcomes = (step4: any) => {
+    if (!step4?.stepData) return [];
+    
+    const stepData = step4.stepData;
+    
+    // Check for coreObjectives array (from Step 4 API)
+    if (stepData.coreObjectives && Array.isArray(stepData.coreObjectives)) {
+      const grouped = stepData.coreObjectives.reduce((acc: any, task: any) => {
+        if (!task.outcome) return acc;
+        
+        if (!acc[task.outcome]) {
+          acc[task.outcome] = {
+            outcomeName: task.outcome,
+            successExplanation: task.outcomeExplanation || '',
+            tasks: []
+          };
+        }
+        
+        acc[task.outcome].tasks.push(task.title);
+        return acc;
+      }, {});
+      
+      return Object.values(grouped);
+    }
+    
+    return [];
+  };
+
+  // Transform keyTasks with outcome information into coreOutcomes array
+  const transformTasksToOutcomes = (tasks: any[]) => {
+    if (!tasks || tasks.length === 0) return [];
+    
+    // Check if tasks have outcome information
+    const tasksWithOutcomes = tasks.filter(task => task.outcome && task.outcomeExplanation);
+    if (tasksWithOutcomes.length === 0) return [];
+    
+    // Group tasks by outcome
+    const outcomeGroups: Record<string, any> = {};
+    tasksWithOutcomes.forEach(task => {
+      const outcomeName = task.outcome;
+      if (!outcomeGroups[outcomeName]) {
+        outcomeGroups[outcomeName] = {
+          outcomeName: outcomeName,
+          successExplanation: task.outcomeExplanation,
+          tasks: []
+        };
+      }
+      outcomeGroups[outcomeName].tasks.push(task.title);
+    });
+    
+    return Object.values(outcomeGroups);
+  };
+
+  // Memoized outcomes to render with clear precedence
+  const outcomesToRender = useMemo(() => {
+    // Precedence 1: initialData.coreOutcomes (if array) → render as-is
+    if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
+      console.log('📊 Using initialData.coreOutcomes (array format)');
+      return initialData.coreOutcomes;
+    }
+    
+    // Precedence 2: Step 4 data → transform
+    if (step4Data) {
+      const step4Outcomes = transformStep4ToOutcomes(step4Data);
+      if (step4Outcomes.length > 0) {
+        console.log('📊 Using Step 4 transformed outcomes:', step4Outcomes.length, 'outcomes');
+        return step4Outcomes;
+      }
+    }
+    
+    // Precedence 3: Transform from Step 5 keyTasks when they include outcome fields
+    if (initialData.keyTasks) {
+      const transformedOutcomes = transformTasksToOutcomes(initialData.keyTasks);
+      if (transformedOutcomes.length > 0) {
+        console.log('📊 Using Step 5 keyTasks transformed outcomes:', transformedOutcomes.length, 'outcomes');
+        return transformedOutcomes;
+      }
+    }
+    
+    // Precedence 4: Empty array (will fallback to manual categories in rendering)
+    console.log('📊 No outcome data available, will use manual categories');
+    return [];
+  }, [initialData.coreOutcomes, step4Data, initialData.keyTasks]);
+
   // Update data when initialData changes (without triggering saves)
   useEffect(() => {
+    console.log('🔍 StepKeyTasks Debug:', {
+      hasKeyTasks: !!initialData.keyTasks,
+      keyTasksCount: initialData.keyTasks?.length,
+      firstTask: initialData.keyTasks?.[0],
+      hasCoreOutcomes: !!initialData.coreOutcomes,
+      coreOutcomesType: typeof initialData.coreOutcomes,
+      isArrayCoreOutcomes: Array.isArray(initialData.coreOutcomes)
+    });
+    
     if (initialData.keyTasks) {
       // Convert any legacy tasks to new format
       const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
       setKeyTasks(convertedTasks);
     }
+    
     if (initialData.coreOutcomes) {
       // Check if coreOutcomes is an array (AI-generated) or object (manual categories)
       if (Array.isArray(initialData.coreOutcomes)) {
         // Keep the array format for rendering - don't convert to default structure
         // The component will render this as AI-generated outcomes
+        setAiGeneratedOutcomes(initialData.coreOutcomes);
       } else {
         setCoreOutcomes(initialData.coreOutcomes);
       }
@@ -617,15 +724,16 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Check if we have tasks in any category for proceed validation
   const canProceed = useMemo(() => {
-    // Check AI-generated outcomes first
-    if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
-      return initialData.coreOutcomes.some((outcome: any) => outcome.tasks && outcome.tasks.length > 0);
+    // Check grouped outcomes from memoized data first
+    if (outcomesToRender.length > 0) {
+      return outcomesToRender.some((outcome: any) => outcome.tasks && outcome.tasks.length > 0);
     }
-    // Fallback to predefined categories
+    
+    // Fallback to predefined categories when no grouped outcomes available
     return CORE_ROLE_CATEGORIES.some(category => 
       coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length > 0
     );
-  }, [coreOutcomes, initialData.coreOutcomes]);
+  }, [outcomesToRender, coreOutcomes]);
 
   // Optimistic navigation with loading state
   const handleNext = useCallback(() => {
@@ -923,322 +1031,123 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               </p>
             </div>
             
-            {/* Render AI-generated outcomes */}
+            {/* Render grouped outcomes with loading state */}
             <div className="space-y-8">
-              {(initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes) && initialData.coreOutcomes.length > 0) ? 
-                initialData.coreOutcomes.map((outcome: any, index: number) => (
-                  <div key={index} className="space-y-4">
-                    {/* Outcome Header */}
-                    <div className="border-b border-gray-200 pb-2">
-                      <h4 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                        <span>Outcome {index + 1}:</span>
-                        <span className="text-blue-600">{outcome.outcomeName}</span>
-                      </h4>
-                      {outcome.successExplanation && (
-                        <p className="text-sm text-gray-600 mt-1">{outcome.successExplanation}</p>
-                      )}
+              {step4Loading && outcomesToRender.length === 0 && (
+                <div className="flex items-center justify-center py-8" data-testid="loading-outcomes">
+                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
+                  <span className="ml-2 text-gray-600">Loading outcome data...</span>
+                </div>
+              )}
+              {outcomesToRender.length > 0 ? (
+                <div className="space-y-6" data-testid="group-outcomes-container">
+                  {outcomesToRender.map((outcome: any, index: number) => (
+                    <div key={index} className="bg-gray-50 rounded-lg p-6" data-testid={`group-outcome-${index}`}>
+                      {/* Outcome Header */}
+                      <div className="mb-4">
+                        <h4 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+                          <Target className="w-5 h-5 text-blue-600" />
+                          Outcome {index + 1}: {outcome.outcomeName || outcome.title}
+                        </h4>
+                        {outcome.successExplanation && (
+                          <p className="text-gray-600 mt-2 text-sm leading-relaxed">
+                            {outcome.successExplanation}
+                          </p>
+                        )}
+                      </div>
+                      
+                      {/* Tasks List - Inline Format */}
+                      <div className="space-y-2">
+                        <h5 className="font-medium text-gray-700 text-sm uppercase tracking-wide">Tasks:</h5>
+                        <div className="text-gray-800 leading-relaxed">
+                          {outcome.tasks && outcome.tasks.length > 0 ? 
+                            outcome.tasks.map((task: string, taskIndex: number) => (
+                              <span key={taskIndex} data-testid={`group-outcome-task-${index}-${taskIndex}`}>
+                                {task}
+                                {taskIndex < outcome.tasks.length - 1 ? ', ' : ''}
+                              </span>
+                            ))
+                            : 'No tasks defined for this outcome'
+                          }
+                        </div>
+                      </div>
                     </div>
-                    
-                    {/* Tasks List */}
-                    <div className="space-y-3 pl-4">
-                      {outcome.tasks?.map((task: string, taskIndex: number) => (
-                        <div key={taskIndex} className="border border-gray-200 rounded-lg p-4 bg-white">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1">
-                              <h5 className="font-medium text-gray-900 mb-2">{task}</h5>
-                              <p className="text-sm text-gray-600 mb-3">
-                                Part of outcome: {outcome.outcomeName}. This task supports the overall goal of achieving this business outcome.
-                              </p>
-                              <div className="flex items-center gap-4 text-xs text-gray-500">
-                                <div className="flex items-center gap-1">
-                                  <span className="font-medium">Impact:</span>
-                                  <div className="flex">
-                                    {[...Array(5)].map((_, i) => (
-                                      <div key={i} className="w-2 h-2 rounded-full bg-yellow-400 mr-0.5"></div>
-                                    ))}
-                                  </div>
-                                  <span className="ml-1">10/10</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <span className="font-medium">Effort:</span>
-                                  <div className="flex">
-                                    {[...Array(3)].map((_, i) => (
-                                      <div key={i} className="w-2 h-2 rounded-full bg-blue-400 mr-0.5"></div>
-                                    ))}
-                                    {[...Array(2)].map((_, i) => (
-                                      <div key={i} className="w-2 h-2 rounded-full bg-gray-300 mr-0.5"></div>
-                                    ))}
-                                  </div>
-                                  <span className="ml-1">3/10</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <span>🕐 3h</span>
-                                </div>
-                              </div>
-                            </div>
-                            <button className="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1">
-                              Remove
-                            </button>
+                  ))}
+                </div>
+              ) : (
+                // Fallback to individual task cards when no grouped outcomes available
+                <>
+                  {keyTasks.length > 0 ? (
+                    <>
+                      {/* Task filtering and search */}
+                      <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                        <div className="flex-1">
+                          <div className="relative">
+                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                            <Input
+                              placeholder="Search tasks..."
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              className="pl-10"
+                              data-testid="search-tasks"
+                            />
                           </div>
                         </div>
-                      )) || (
-                        <div className="text-sm text-gray-500 italic pl-4">No tasks defined for this outcome</div>
-                      )}
-                    </div>
-                  </div>
-                )) : 
-                CORE_ROLE_CATEGORIES.map(category => 
-                  renderCategorySection(category as keyof CoreRoleOutcomes)
-                )
-              }
-            </div>
-            
-            <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="flex items-start gap-2">
-                <Target className="w-5 h-5 text-blue-600 mt-0.5" />
-                <div>
-                  <h4 className="font-medium text-blue-800 mb-1">Task Format Requirements</h4>
-                  <p className="text-sm text-blue-700 mb-2">
-                    All tasks must follow the "Verb Noun Tool Frequency" format for consistency and clarity.
-                  </p>
-                  <div className="text-xs text-blue-600 space-y-1">
-                    <div><strong>Examples:</strong></div>
-                    <div>• "Respond to Leads in Facebook Messenger Within 5 Minutes"</div>
-                    <div>• "Update Invoices in QuickBooks Every Tuesday"</div>
-                    <div>• "Schedule Appointments using Google Calendar Within 2 Hours"</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          {/* Migration button for legacy tasks */}
-          {keyTasks.length > 0 && !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0) && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-medium text-blue-800 mb-1">Organize Tasks into Categories</h4>
-                  <p className="text-sm text-blue-700">
-                    You have {keyTasks.length} tasks that need to be organized under the Core Role Outcomes categories.
-                  </p>
-                </div>
-                <Button 
-                  onClick={migrateLegacyTasks}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
-                >
-                  Organize Tasks
-                </Button>
-              </div>
-            </div>
-          )}
-          
-          {/* Show empty state when no tasks exist */}
-          {keyTasks.length === 0 && (!initialData.coreOutcomes || !(Array.isArray(initialData.coreOutcomes) && initialData.coreOutcomes.some((outcome: any) => outcome.tasks && outcome.tasks.length > 0))) && (!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes]?.tasks?.length > 0)) && (
-            <div className="text-center py-12 text-gray-500">
-              <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              <>
-                <p className="font-medium">
-                  {isLoading 
-                    ? 'AI is analyzing your role to generate key tasks...' 
-                    : 'Key tasks will be generated automatically in a moment...'}
-                </p>
-                <p className="text-sm mt-1">
-                  {isLoading 
-                    ? 'This will help identify tasks to delegate' 
-                    : 'Click "Add Task" to manually add tasks or wait for AI analysis'}
-                </p>
-              </>
-            </div>
-          )}
-          
-          {/* Show filtered results empty state */}
-          {(debouncedSearchQuery || filterType !== 'all') && filteredAndSortedTasks.length === 0 && (
-            <div className="text-center py-12 text-gray-500">
-              <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              <>
-                <p className="font-medium">No tasks match your criteria</p>
-                <p className="text-sm mt-1">Try adjusting your search or filters</p>
-              </>
-            </div>
-          )}
-          
-          {/* Task Summary Stats - Updated for Core Role Outcomes */}
-          {CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0) && (
-            <div className="mt-6 pt-4 border-t">
-              <div className="text-sm text-gray-600">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {CORE_ROLE_CATEGORIES.map(category => {
-                    const taskCount = coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length;
-                    return (
-                      <div key={category} className="text-center">
-                        <div className="font-medium text-gray-900">{taskCount}</div>
-                        <div className="text-xs">{category} tasks</div>
+                        <Select value={filterType} onValueChange={(value: 'all' | 'delegate' | 'keep') => setFilterType(value)}>
+                          <SelectTrigger className="w-full sm:w-48" data-testid="filter-tasks">
+                            <SelectValue placeholder="Filter tasks" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all" data-testid="filter-all">All Tasks</SelectItem>
+                            <SelectItem value="delegate" data-testid="filter-delegate">Good to Delegate</SelectItem>
+                            <SelectItem value="keep" data-testid="filter-keep">Keep Yourself</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="text-center mt-3 text-xs text-gray-500">
-                  Total: {CORE_ROLE_CATEGORIES.reduce((sum, cat) => sum + coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length, 0)} tasks organized
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      
-      {/* Task Edit Modal */}
-      <TaskEditModal
-        isOpen={isModalOpen}
-        onClose={closeModal}
-        task={selectedTask}
-        onSave={handleSaveTask}
-        onDelete={selectedTaskIndex !== null ? handleDeleteTask : undefined}
-        isNew={selectedTaskIndex === null}
-      />
 
-      {/* Work Schedule Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="w-5 h-5" />
-            Work Schedule & Location
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="workHours">Work Hours</Label>
-              <Input
-                id="workHours"
-                placeholder="e.g., 9 AM - 5 PM, 40 hours/week"
-                value={talentWorkHours}
-                onChange={(e) => setTalentWorkHours(e.target.value)}
-              />
-              <p className="text-xs text-gray-500">
-                Specify expected working hours or total hours per week
-              </p>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="timezone" className="flex items-center gap-2">
-                <Globe className="w-4 h-4" />
-                Timezone
-              </Label>
-              <Popover open={timezoneOpen} onOpenChange={setTimezoneOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={timezoneOpen}
-                    className="w-full justify-between text-left font-normal"
-                  >
-                    {talentWorkTimezone ? (
-                      <span className="flex items-center justify-between w-full">
-                        <span>
-                          {(() => {
-                            const option = getTimezoneOption(talentWorkTimezone);
-                            if (option) {
-                              return formatTimezoneDisplay(option);
-                            }
-                            // If no match found, format the timezone ID nicely
-                            if (talentWorkTimezone.includes('/')) {
-                              const parts = talentWorkTimezone.split('/');
-                              const city = parts[parts.length - 1].replace(/_/g, ' ');
-                              const region = parts[0];
-                              return `${city} (${region})`;
-                            }
-                            return talentWorkTimezone;
-                          })()}
-                        </span>
-                        {currentTimeInZone && (
-                          <span className="text-xs text-muted-foreground ml-2">
-                            {currentTimeInZone}
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">Select timezone...</span>
-                    )}
-                    <ChevronRight className="ml-2 h-4 w-4 shrink-0 opacity-50 rotate-90" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[400px] p-0" align="start">
-                  <Command>
-                    <CommandInput placeholder="Search timezone..." />
-                    <CommandEmpty>No timezone found.</CommandEmpty>
-                    <CommandGroup className="max-h-[300px] overflow-y-auto">
-                      {sortedTimezones.map((timezone) => (
-                        <CommandItem
-                          key={timezone.value}
-                          value={`${timezone.label} ${timezone.offset}`}
-                          onSelect={() => {
-                            setTalentWorkTimezone(timezone.value);
-                            onDataChange({
-                              keyTasks,
-                              coreOutcomes,
-                              talentWorkHours,
-                              talentWorkTimezone: timezone.value
-                            });
-                            setTimezoneOpen(false);
-                          }}
-                          className="flex items-center justify-between"
-                        >
-                          <span className="flex items-center gap-2">
-                            <Check
-                              className={cn(
-                                "h-4 w-4",
-                                talentWorkTimezone === timezone.value
-                                  ? "opacity-100"
-                                  : "opacity-0"
-                              )}
-                            />
-                            <span>{timezone.label}</span>
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {timezone.offset}
-                          </span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-              <p className="text-xs text-gray-500">
-                Auto-detected based on your location. Adjust if needed for coordination.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Navigation */}
-      <div className="flex justify-between pt-6">
-        <Button variant="outline" onClick={onBack}>
-          Back to Objectives
-        </Button>
-        <Button 
-          onClick={handleNext} 
-          disabled={!canProceed || isTransitioning}
-          className={(!canProceed || isTransitioning) ? 'opacity-50 cursor-not-allowed' : ''}
-        >
-          {isTransitioning ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Loading...
-            </>
-          ) : (
-            'Continue to Review'
-          )}
-        </Button>
-      </div>
-
-      {/* Validation Message */}
-      {!canProceed && (
-        <div className="text-center text-sm text-amber-600 bg-amber-50 p-3 rounded-lg">
-          Please add at least one key task to continue to the final review.
+                      {/* Individual Task Cards */}
+                      <div className="grid gap-4">
+                        {filteredAndSortedTasks.map((task, index) => (
+                          <div key={index}>
+                            {renderTaskCard(task, index)}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-center py-12 text-gray-500">
+                      <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                      <p className="text-lg font-medium mb-2">No Tasks Added Yet</p>
+                      <p className="text-sm max-w-md mx-auto">
+                        Start building your role by adding key tasks and responsibilities. Use AI analysis to automatically extract tasks from your meeting data.
+                      </p>
+                    </div>
+                  )}
+              )}
         </div>
-      )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8"
+         data-testid="step-key-tasks">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
+        <div className="text-center mb-8">
+          <div className="flex justify-center items-center gap-3 mb-4">
+            <Target className="w-8 h-8 text-blue-600" />
+            <h2 className="text-3xl font-bold text-gray-900">
+              Step 5: Core Objectives & Outcomes
+            </h2>
+          </div>
+          <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed">
+            These are your AI-analyzed core business outcomes with the specific tasks needed to achieve each objective.
+          </p>
+        
+        {/* Main content area - will be populated by the component logic above */}
+        </div>
+      </div>
     </div>
-    </>
   );
-});
+
+};
