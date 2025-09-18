@@ -228,6 +228,37 @@ export const BusinessCoreSchemaV2 = z.object({
   // Social presence
   socialPages: z.array(SocialPageSchemaV2)
     .max(10, 'Please add no more than 10 social pages')
+    .default([]),
+
+  // Additional V1 Step 2 required fields
+  revenueModel: z.string()
+    .min(10, 'Revenue model must be at least 10 characters')
+    .max(1000, 'Revenue model must be less than 1000 characters')
+    .trim(),
+  
+  currentChallenges: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one current challenge')
+    .max(15, 'Please select no more than 15 current challenges')
+    .default([]),
+  
+  businessGoals: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one business goal')
+    .max(15, 'Please select no more than 15 business goals')
+    .default([]),
+  
+  successMetrics: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one success metric')
+    .max(15, 'Please select no more than 15 success metrics')
+    .default([]),
+  
+  valueProposition: z.string()
+    .min(10, 'Value proposition must be at least 10 characters')
+    .max(1000, 'Value proposition must be less than 1000 characters')
+    .trim(),
+  
+  competitiveAdvantages: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one competitive advantage')
+    .max(15, 'Please select no more than 15 competitive advantages')
     .default([])
 });
 
@@ -243,7 +274,13 @@ export const DEFAULT_BUSINESS_CORE_V2: BusinessCoreV2 = {
   primaryClientTypes: [],
   coreCompanyValues: [],
   currentSoftwareTools: [],
-  socialPages: []
+  socialPages: [],
+  revenueModel: '',
+  currentChallenges: [],
+  businessGoals: [],
+  successMetrics: [],
+  valueProposition: '',
+  competitiveAdvantages: []
 };
 
 // =============================================================================
