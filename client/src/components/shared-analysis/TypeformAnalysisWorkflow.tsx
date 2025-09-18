@@ -1448,16 +1448,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const result = await response.json();
       
       if (result.success && result.data) {
-        // Update responses with generated tasks
+        // Update responses with generated tasks and outcomes
         const generatedTasks = result.data.keyTasks || [];
+        const coreOutcomes = result.data.coreOutcomes || [];
+        
         setResponses(prev => ({
           ...prev,
-          keyTasks: generatedTasks
+          keyTasks: generatedTasks,
+          coreOutcomes: coreOutcomes // Store the structured outcomes
         }));
         
         // Log for debugging
         console.log('Generated key tasks set in responses:', {
-          keyTasks: generatedTasks
+          keyTasks: generatedTasks,
+          coreOutcomes: coreOutcomes
         });
         
         toast({
@@ -2429,8 +2433,137 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'tasks':
-        // Use generated keyTasks if available, otherwise use the value
-        const tasks = responses.keyTasks || value || [];
+        // Check if we have coreOutcomes structure from AI
+        const coreOutcomes = responses.coreOutcomes || [];
+        const keyTasks = responses.keyTasks || value || [];
+        
+        // If we have coreOutcomes, use that structure
+        if (coreOutcomes.length > 0 && coreOutcomes[0].outcomeName) {
+          return (
+            <div className="space-y-6">
+              {/* Add re-analyze button for tasks */}
+              {coreOutcomes.length > 0 && (
+                <Button
+                  onClick={handleReAnalyzeTasks}
+                  disabled={isReAnalyzing}
+                  variant="outline"
+                  size="sm"
+                  className="w-full mb-4"
+                >
+                  {isReAnalyzing ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Re-analyzing Key Tasks...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Re-analyze Key Tasks
+                    </>
+                  )}
+                </Button>
+              )}
+              
+              {coreOutcomes.map((outcome: any, outcomeIndex: number) => {
+                const icon = outcomeIndex === 0 ? '🎯' : outcomeIndex === 1 ? '📈' : outcomeIndex === 2 ? '⚡' : '🔄';
+                
+                return (
+                  <div key={`outcome-${outcomeIndex}`} className="space-y-3">
+                    <div className="mb-3">
+                      <h3 className="font-semibold text-lg text-gray-900 flex items-center gap-2">
+                        <span className="text-xl">{icon}</span>
+                        {outcome.outcomeName}
+                      </h3>
+                      <p className="text-sm text-gray-600 mt-1 ml-7">{outcome.successExplanation}</p>
+                    </div>
+                    
+                    <div className="ml-4 space-y-2">
+                      <ul className="space-y-2">
+                        {(outcome.tasks || []).map((task: string, taskIndex: number) => {
+                          const globalIndex = coreOutcomes.slice(0, outcomeIndex).reduce((acc: number, o: any) => 
+                            acc + (o.tasks?.length || 0), 0) + taskIndex;
+                          
+                          return (
+                            <li key={`task-${globalIndex}`} className="flex items-start gap-2">
+                              <span className="text-gray-400 mt-1">•</span>
+                              <div className="flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1">
+                                    <p className="text-base text-gray-800 leading-relaxed">
+                                      {task}
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        // Handle refine task for coreOutcomes structure
+                                        const taskObj = { title: task, originalIndex: globalIndex };
+                                        handleRefineTask(taskObj, globalIndex);
+                                      }}
+                                      disabled={isRefining}
+                                      className="text-purple-600 hover:text-purple-700 hover:bg-purple-50 h-7 px-2"
+                                      data-testid={`button-refine-task-${globalIndex}`}
+                                    >
+                                      <Sparkles className="w-3 h-3" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        // Remove task from coreOutcomes structure
+                                        const newOutcomes = coreOutcomes.map((o: any, idx: number) => {
+                                          if (idx === outcomeIndex) {
+                                            return {
+                                              ...o,
+                                              tasks: o.tasks.filter((_: string, i: number) => i !== taskIndex)
+                                            };
+                                          }
+                                          return o;
+                                        });
+                                        setResponses(prev => ({ ...prev, coreOutcomes: newOutcomes }));
+                                      }}
+                                      className="text-red-500 hover:text-red-700 hover:bg-red-50 h-7 px-2"
+                                    >
+                                      ×
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })}
+              
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const newOutcome = {
+                    outcomeName: 'New Outcome',
+                    successExplanation: 'How these tasks ensure success',
+                    tasks: ['New Task Daily']
+                  };
+                  setResponses(prev => ({ ...prev, coreOutcomes: [...coreOutcomes, newOutcome] }));
+                }}
+                className="w-full mt-4"
+                data-testid="add-task"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Add Outcome
+              </Button>
+            </div>
+          );
+        }
+        
+        // Fallback to old task display format if coreOutcomes not available
+        const tasks = keyTasks;
         // Limit to first 16 tasks for display
         const displayTasks = tasks.slice(0, 16);
         

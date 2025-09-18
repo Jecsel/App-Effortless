@@ -642,119 +642,101 @@ export class AIWorkflowAnalyzer {
       TRANSCRIPT TO ANALYZE:
       ${context.meetingTranscript}
 
-      ## STEP-BY-STEP INSTRUCTIONS:
-      
-      Step 1: Identify EXACTLY 3 core role outcomes from the conversation
-      Step 2: For each outcome, determine EXACTLY 2-3 tasks that directly contribute to achieving it
-      Step 3: Write a BRIEF explanation (1-2 lines) of how these tasks ensure success
+      ## Step by step instruction:
+      Step 1: Identify the 3-4 core role outcomes from the conversation
+      Step 2: For each outcome, determine which tasks directly contribute to achieving it
+      Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
 
-      ## INSTRUCTION:
-      Analyze the conversation to identify ONLY tasks that will GUARANTEE business success.
-      
-      Focus on extracting:
-      1. EXACTLY 3 most critical business outcomes they need to achieve
-      2. EXACTLY 2-3 specific, actionable tasks that DIRECTLY cause each outcome
-      3. Tasks that if done consistently, would solve their actual problems
-      
-      IMPORTANT: Only include tasks that have a clear cause-and-effect relationship with success.
-      Each task must be something a virtual assistant could execute TODAY with the right tools.
+      ## Instruction:
+      Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
-      ## VALIDATION BEFORE INCLUDING ANY TASK:
-      Before adding any task, ask these questions:
-      ✓ Does this task DIRECTLY contribute to the outcome? (Not just "nice to have")
-      ✓ Can a virtual assistant execute this task with clear instructions?
-      ✓ Does it include a specific tool/system that exists or can be implemented?
-      ✓ Will doing this task repeatedly lead to measurable business improvement?
-      ✓ Is the timing/frequency realistic and actionable?
-      
-      If ANY answer is "no", do not include the task.
-
-      ## STRUCTURE THE OUTPUT AS FOLLOWS:
+      Structure the output as follows:
 
       For each Core Role Outcome:
-      - State the outcome as a clear, measurable business goal
-      - Provide a brief explanation (1-2 lines) of how the tasks below will achieve this outcome and overcome typical challenges
-      - List EXACTLY 2-3 specific tasks that TOGETHER guarantee achieving this outcome
+      - State the outcome as a clear heading
+      - Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
+      - List specific tasks in "Verb Noun Tool Frequency" format
 
-      ## TASK FORMAT REQUIREMENTS:
-      Each task MUST follow "Verb Noun Tool Frequency" format exactly.
-      
-      Valid Examples (MUST follow this pattern):
+      ## Task Format Examples:
       - "Respond to Leads in Facebook Messenger Within 5 Minutes"
       - "Update Job Status in Spreadsheet Daily"
       - "Schedule Appointments in Calendar System Real-time"
       - "Generate Invoices in QuickBooks After Job Completion"
       - "Post Content on Social Media Weekly"
 
-      ## CRITICAL TASK REQUIREMENTS:
-      Every task MUST meet ALL of these criteria:
-      
-      1. **Direct Causal Relationship**: Each task must directly cause or prevent the outcome.
-         Ask yourself: "If I do this task consistently, will it directly achieve the outcome?"
-         
-      2. **Specific & Measurable**: Tasks must be concrete actions, not vague intentions.
-         ❌ Bad: "Improve communication"
-         ✅ Good: "Send Progress Updates to Clients via Email Weekly"
-      
-      3. **Includes Tool/System**: Every task MUST specify the exact tool or system.
-         ❌ Bad: "Track project timelines"
-         ✅ Good: "Track Project Timelines in Monday.com Daily"
-      
-      4. **Specifies Timing/Frequency**: Every task MUST have clear timing.
-         Options: "Daily", "Weekly", "Within [X] Minutes/Hours", "Real-time", "After [Event]"
-      
-      5. **Guarantees Success**: If done consistently, this task MUST contribute to success.
-         Test: "If I do this task exactly as specified, will it solve a real problem?"
-      
-      6. **Grouped by Outcome**: Tasks MUST be listed under their specific outcome.
-         Each outcome should have EXACTLY 2-3 tasks that together ensure that outcome is achieved.
+      ## Focus on tasks that:
+      - Have direct causal relationships to the outcome
+      - Are specific and measurable
+      - Include the tool/system used when applicable
+      - Specify timing or frequency
+      - Would guarantee success if done consistently
 
-      ## TEMPLATE:
+      Group related tasks under their corresponding outcome rather than listing all tasks together.
+
+      ## Template:
 
       Core Role Outcomes & Critical Tasks
 
       [Outcome 1 Name]
       How these tasks ensure success: [Brief explanation of how consistent execution of these tasks achieves the outcome and addresses challenges]
-      [Task 1 in Verb Noun Tool Frequency format]
-      [Task 2 in Verb Noun Tool Frequency format]
-      [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 1 in Verb Noun Tool Frequency format]
+      - [Task 2 in Verb Noun Tool Frequency format]
+      - [Task 3 in Verb Noun Tool Frequency format]
+
+      [Outcome 2 Name]
+      How these tasks ensure success: [Brief explanation]
+      - [Task 1 in Verb Noun Tool Frequency format]
+      - [Task 2 in Verb Noun Tool Frequency format]
+      - [Task 3 in Verb Noun Tool Frequency format]
+
+      [Outcome 3 Name]
+      How these tasks ensure success: [Brief explanation]
+      - [Task 1 in Verb Noun Tool Frequency format]
+      - [Task 2 in Verb Noun Tool Frequency format]
+      - [Task 3 in Verb Noun Tool Frequency format]
+
+      [Outcome 4 Name] (if applicable)
+      How these tasks ensure success: [Brief explanation]
+      - [Task 1 in Verb Noun Tool Frequency format]
+      - [Task 2 in Verb Noun Tool Frequency format]
+      - [Task 3 in Verb Noun Tool Frequency format]
 
       ## OUTPUT STRUCTURE (JSON):
-      Return ONLY the following JSON structure with EXACTLY 3 core outcomes.
+      Return ONLY the following JSON structure with 3-4 core outcomes.
       Each outcome MUST have these exact property names:
       - outcomeName: string (the outcome title)
-      - successExplanation: string (1-2 lines explaining how tasks ensure success)
-      - tasks: string[] (array of EXACTLY 2-3 tasks, each MUST follow "Verb Noun Tool Frequency" format)
+      - successExplanation: string (1-2 sentences explaining how tasks ensure success)
+      - tasks: string[] (array of tasks, each MUST follow "Verb Noun Tool Frequency" format)
 
       {
         "coreOutcomes": [
           {
-            "outcomeName": "Increase Sales Conversion Rate",
-            "successExplanation": "These tasks will ensure timely customer engagement and systematic follow-up, addressing the challenge of lost opportunities due to slow response times and lack of consistent communication.",
+            "outcomeName": "[Clear, action-oriented outcome name]",
+            "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
-              "Respond to Leads in Facebook Messenger Within 5 Minutes",
-              "Send Follow-up Emails in CRM System Within 24 Hours",
-              "Update Quote Status in Simpro Daily"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]"
             ]
           },
           {
-            "outcomeName": "Improve Operational Efficiency",
-            "successExplanation": "Consistent execution of these administrative tasks will free up 15+ hours weekly for strategic work, solving the current challenge of business owner burnout and reactive management.",
+            "outcomeName": "[Clear, action-oriented outcome name]",
+            "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
-              "Process Invoices in QuickBooks Daily",
-              "Update Project Status in Spreadsheet Every Morning",
-              "Manage Email Inbox in Outlook Twice Daily"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]"
             ]
           },
           {
-            "outcomeName": "Enhance Customer Satisfaction",
-            "successExplanation": "These customer-focused tasks ensure proactive communication and timely support, directly addressing complaints about poor responsiveness and lack of updates.",
+            "outcomeName": "[Clear, action-oriented outcome name]",
+            "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
-              "Send Job Updates via SMS After Each Milestone",
-              "Respond to Support Tickets in Zendesk Within 2 Hours",
-              "Monitor Reviews on Google Business Every Morning"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]"
             ]
           }
         ],
@@ -765,8 +747,8 @@ export class AIWorkflowAnalyzer {
       }
 
       ## CRITICAL REQUIREMENTS:
-      1. Identify EXACTLY 3-4 core role outcomes based on the conversation
-      2. Each outcome MUST have 4-6 tasks (total of 12-18 tasks across all outcomes)
+      1. Identify 3-4 core role outcomes based on the conversation
+      2. Each outcome should have 3-5 tasks that directly contribute to achieving it
       3. Every task MUST follow "Verb Noun Tool Frequency" format
       4. Success explanations must reference specific challenges from the conversation
       5. Group related tasks under their corresponding outcome

@@ -3914,11 +3914,29 @@ router.post('/:token/generate-tasks', async (req, res) => {
       confidence: coreOutcomesResult?.overallConfidence || 0.75
     });
 
+    // Check if AI returned the new coreOutcomes structure
+    const coreOutcomes = coreOutcomesResult?.data?.coreOutcomes || [];
+    const keyTasks = coreOutcomesResult?.data?.keyTasks || [];
+    
+    // If we have coreOutcomes, flatten them into keyTasks for compatibility
+    let flattenedTasks = keyTasks;
+    if (coreOutcomes.length > 0) {
+      flattenedTasks = coreOutcomes.flatMap((outcome: any) => 
+        (outcome.tasks || []).map((task: string) => ({
+          title: task,
+          description: `Part of ${outcome.outcomeName}`,
+          outcome: outcome.outcomeName,
+          outcomeExplanation: outcome.successExplanation
+        }))
+      );
+    }
+
     res.json({
       success: true,
       message: 'Core Role Outcomes generated successfully',
       data: {
-        keyTasks: coreOutcomesResult?.data?.keyTasks || [],
+        coreOutcomes: coreOutcomes, // Send the structured outcomes
+        keyTasks: flattenedTasks, // Also send flattened tasks for compatibility
         confidence: coreOutcomesResult?.overallConfidence || 0.75,
         formatCompliance: true
       }
