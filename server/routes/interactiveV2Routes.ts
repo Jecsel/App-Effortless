@@ -465,6 +465,55 @@ router.delete('/workflow/:id', requireAuthOrApiKey('interactive-v2:workflow:dele
 });
 
 /**
+ * GET /api/v2/interactive/user/:userId/completed
+ * Get completed workflows for a specific user
+ */
+router.get('/user/:userId/completed', requireAuthOrApiKey('interactive-v2:workflow:read'), async (req: HybridAuthRequest, res: Response) => {
+  try {
+    const requestedUserId = req.params.userId;
+    const authenticatedUserId = req.user?.id?.toString();
+    
+    console.log('[V2API] Getting completed workflows - Requested:', requestedUserId, 'Authenticated:', authenticatedUserId);
+    
+    // SECURITY: Prevent IDOR - regular users can only access their own data
+    if (req.auth === 'user') {
+      // Regular user authentication - must match their own ID
+      if (requestedUserId !== authenticatedUserId) {
+        return res.status(403).json(createApiResponse(
+          false,
+          null,
+          'Access denied',
+          'You can only access your own workflows'
+        ));
+      }
+    }
+    // API key authentication allows access to any user's data (admin/system access)
+    
+    // Get completed workflows for the user (using string userId)
+    const completedWorkflows = await interactiveV2Storage.getCompletedWorkflowsForUser(requestedUserId);
+    
+    res.json(createApiResponse(
+      true, 
+      { 
+        workflows: completedWorkflows,
+        count: completedWorkflows.length
+      }, 
+      undefined, 
+      'Completed workflows retrieved successfully'
+    ));
+    
+  } catch (error) {
+    console.error('[V2API] Error getting completed workflows:', error);
+    res.status(500).json(createApiResponse(
+      false,
+      null,
+      'Internal server error',
+      'Failed to retrieve completed workflows'
+    ));
+  }
+});
+
+/**
  * GET /api/v2/interactive/stats
  * Get storage statistics
  */

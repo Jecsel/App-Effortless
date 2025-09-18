@@ -48,7 +48,7 @@ export interface WorkflowStorageEntryV2 {
   workflow: InteractiveV2WorkflowV2;
   state: WorkflowStateV2;
   metadata: {
-    userId?: number;
+    userId?: string;
     sessionId?: string;
     shareToken?: string | null;
     createdAt: string;
@@ -91,7 +91,7 @@ export class InteractiveV2MemStorage {
   async createWorkflow(
     sessionId: string, 
     initialData?: Partial<InteractiveV2WorkflowV2>,
-    userId?: number
+    userId?: number | string
   ): Promise<WorkflowStorageEntryV2> {
     const now = new Date().toISOString();
     
@@ -127,7 +127,7 @@ export class InteractiveV2MemStorage {
         isDirty: false
       },
       metadata: {
-        userId,
+        userId: userId?.toString(),
         sessionId,
         shareToken: null,
         createdAt: now,
@@ -371,6 +371,31 @@ export class InteractiveV2MemStorage {
     }
     
     return deleted;
+  }
+
+  /**
+   * Get completed workflows for a specific user
+   */
+  async getCompletedWorkflowsForUser(userId: string): Promise<WorkflowStorageEntryV2[]> {
+    const workflows = Array.from(this.workflows.values());
+    
+    // Filter for completed workflows belonging to the user
+    // Convert both to strings for comparison to handle type mismatches
+    const userCompletedWorkflows = workflows.filter(workflow => 
+      workflow.metadata.userId?.toString() === userId.toString() && 
+      workflow.state.currentStep === 'complete' &&
+      workflow.metadata.completedAt !== null
+    );
+    
+    // Sort by completion date (most recent first)
+    userCompletedWorkflows.sort((a, b) => {
+      const dateA = new Date(a.metadata.completedAt || '').getTime();
+      const dateB = new Date(b.metadata.completedAt || '').getTime();
+      return dateB - dateA;
+    });
+    
+    console.log(`[V2Storage] Found ${userCompletedWorkflows.length} completed workflows for user ${userId}`);
+    return userCompletedWorkflows;
   }
 
   /**

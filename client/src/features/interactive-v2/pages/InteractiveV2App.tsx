@@ -2,7 +2,7 @@
  * Interactive V2 App - Main Application Component
  * 
  * Main app wrapper for Interactive V2 workflow with wouter routing.
- * Handles routing for /interactive/v2/:token with nested routes for steps.
+ * Handles routing for /interactive-v2/:token with nested routes for steps.
  * Completely independent from V1 interactive application.
  */
 
@@ -19,7 +19,13 @@ import {
   Save, 
   CheckCircle2, 
   AlertTriangle,
-  Loader2
+  Loader2,
+  Target,
+  Users,
+  TrendingUp,
+  Sparkles,
+  Zap,
+  Info
 } from 'lucide-react';
 
 // V2 Components (direct imports)
@@ -31,7 +37,8 @@ import { OperationalInsightsStepV2 } from '../components/OperationalInsightsStep
 
 // V2 Hooks and API
 import { useInteractiveV2 } from '../hooks/useInteractiveV2';
-import { useCreateWorkflowV2 } from '../api';
+import { useCreateWorkflowV2, queryClient } from '../api';
+import { useAuth } from '@/hooks/use-auth';
 
 // V2 Types
 import type {
@@ -65,6 +72,7 @@ function WorkflowStepComponent({
   onStepChange?: (step: WorkflowStepV2) => void;
 }) {
   const [, navigate] = useLocation();
+  const { user } = useAuth();
   const {
     workflow,
     workflowState,
@@ -123,6 +131,21 @@ function WorkflowStepComponent({
   const handleCompleteWorkflow = async () => {
     try {
       await completeWorkflow();
+      
+      // Invalidate dashboard queries to refresh data
+      if (user?.id) {
+        await queryClient.invalidateQueries({
+          queryKey: ['/api/v2/interactive/user', user.id.toString(), 'completed']
+        });
+        // Also invalidate any dashboard analytics queries
+        await queryClient.invalidateQueries({
+          queryKey: ['dashboard']
+        });
+        await queryClient.invalidateQueries({
+          queryKey: ['/api/dashboard']
+        });
+      }
+      
       toast({
         title: 'Workflow Completed!',
         description: 'Your Interactive V2 analysis has been completed successfully.',
@@ -196,24 +219,150 @@ function WorkflowStepComponent({
       
       case 'complete':
         return (
-          <Card data-testid="complete-content-v2">
-            <CardContent className="p-6">
-              <div className="text-center space-y-4">
-                <CheckCircle2 className="h-16 w-16 text-green-500 mx-auto" />
-                <h3 className="text-3xl font-bold text-green-600">Congratulations!</h3>
-                <p className="text-lg text-muted-foreground">
-                  Your Interactive V2 business analysis has been completed successfully.
-                </p>
-                <Button
-                  onClick={() => navigate('/dashboard')}
-                  className="mt-4"
-                  data-testid="button-return-dashboard-v2"
-                >
-                  Return to Dashboard
-                </Button>
+          <div className="space-y-6" data-testid="complete-content-v2">
+            {/* Main Success Card */}
+            <Card className="relative overflow-hidden border-success/20 bg-gradient-to-br from-success/5 to-success/10">
+              <div className="absolute top-0 right-0 w-32 h-32 opacity-20">
+                <div className="absolute inset-0 bg-success/30 rounded-full blur-xl"></div>
               </div>
-            </CardContent>
-          </Card>
+              
+              <CardContent className="p-8 relative">
+                <div className="text-center space-y-6">
+                  <div className="flex items-center justify-center space-x-2">
+                    <CheckCircle2 className="h-16 w-16 text-success animate-pulse" />
+                    <div className="text-4xl">🎉</div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <h2 className="text-4xl font-bold text-success mb-2">Analysis Complete!</h2>
+                    <p className="text-xl text-gray-700 max-w-2xl mx-auto">
+                      Your Interactive V2 business analysis has been successfully completed and saved.
+                    </p>
+                  </div>
+
+                  {/* Completion Summary */}
+                  <div className="bg-white/70 rounded-lg p-6 max-w-2xl mx-auto">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="text-center p-4 bg-primary/5 rounded-lg">
+                        <Target className="h-8 w-8 text-primary mx-auto mb-2" />
+                        <h4 className="font-semibold text-gray-900">Personal Profile</h4>
+                        <p className="text-sm text-gray-600">Completed</p>
+                      </div>
+                      <div className="text-center p-4 bg-primary/5 rounded-lg">
+                        <Users className="h-8 w-8 text-primary mx-auto mb-2" />
+                        <h4 className="font-semibold text-gray-900">Business Core</h4>
+                        <p className="text-sm text-gray-600">Completed</p>
+                      </div>
+                      <div className="text-center p-4 bg-primary/5 rounded-lg">
+                        <TrendingUp className="h-8 w-8 text-primary mx-auto mb-2" />
+                        <h4 className="font-semibold text-gray-900">Operational Insights</h4>
+                        <p className="text-sm text-gray-600">Completed</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* What's Next Card */}
+            <Card>
+              <CardContent className="p-6">
+                <div className="space-y-4">
+                  <h3 className="text-xl font-semibold text-gray-900 flex items-center">
+                    <Sparkles className="h-5 w-5 text-primary mr-2" />
+                    What Happens Next?
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-lg">
+                      <div className="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <Save className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-gray-900">Data Integration</h4>
+                        <p className="text-sm text-gray-600">
+                          Your responses have been securely saved and will be integrated with your dashboard analytics.
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-lg">
+                      <div className="flex-shrink-0 w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                        <Zap className="w-4 h-4 text-green-600" />
+                      </div>
+                      <div>
+                        <h4 className="font-medium text-gray-900">Smart Insights</h4>
+                        <p className="text-sm text-gray-600">
+                          AI-powered recommendations will be generated based on your analysis results.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Alert className="border-info/20 bg-info/5">
+                    <Info className="h-4 w-4 text-info" />
+                    <AlertDescription>
+                      <strong>Your analysis is complete and saved!</strong> You can view detailed insights 
+                      and recommendations in your dashboard. The data will also help improve future analysis 
+                      suggestions and business recommendations.
+                    </AlertDescription>
+                  </Alert>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Action Buttons Card */}
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
+                  <Button
+                    onClick={async () => {
+                      // Comprehensive cache invalidation for dashboard refresh
+                      if (user?.id) {
+                        await queryClient.invalidateQueries({
+                          queryKey: ['/api/v2/interactive/user', user.id.toString(), 'completed']
+                        });
+                        await queryClient.invalidateQueries({
+                          queryKey: ['dashboard']
+                        });
+                        await queryClient.invalidateQueries({
+                          queryKey: ['/api/dashboard']
+                        });
+                      }
+                      navigate('/dashboard');
+                    }}
+                    size="lg"
+                    className="min-w-[200px]"
+                    data-testid="button-return-dashboard-v2"
+                  >
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Return to Dashboard
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      // Start a new V2 analysis
+                      handleCompleteWorkflow();
+                    }}
+                    size="lg"
+                    className="min-w-[200px]"
+                    data-testid="button-start-new-analysis-v2"
+                  >
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Start New Analysis
+                  </Button>
+                </div>
+
+                <div className="text-center mt-4">
+                  <p className="text-sm text-gray-500">
+                    Thank you for completing your Interactive V2 business analysis! 
+                    Your insights will help drive better business decisions.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         );
       
       default:
