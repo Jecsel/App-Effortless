@@ -190,7 +190,7 @@ Return ONLY valid JSON in this exact structure:
    */
   async analyzePhase2(phase1Data: Phase1Analysis, transcriptText: string): Promise<Phase2Analysis> {
     const prompt = `You are an expert business strategist creating role objectives for a virtual assistant.
-Based on the confirmed business information and challenges, generate 5 specific role objective priorities.
+Based on the confirmed business information and challenges, generate the core role outcome priorities.
 
 CONFIRMED BUSINESS CONTEXT:
 Industry: ${phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified'}
@@ -211,48 +211,92 @@ ${phase1Data.goalsAndChallenges.twelveMonthGoals?.map(g =>
 ORIGINAL TRANSCRIPT FOR CONTEXT:
 ${transcriptText}
 
-Generate EXACTLY 6 priority areas with specific responsibilities and measurable success metrics.
-One priority MUST be "Systems/Processes" and the other 5 should directly address the identified challenges and goals.
+Generate EXACTLY 4 Key Priorities/Outcomes with the following MANDATORY categories:
+
+1. Communication: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes.
+2. Bookkeeping: Matching invoices to jobs, generating invoices, ensuring timely payments.
+3. Operations/Compliance: Organizing documents, scheduling jobs, maintaining compliance records.
+4. Systems/Processes: Documenting and updating SOPs for all tasks.
 
 Each priority should have:
-- EXACTLY 6 specific, actionable responsibilities
-- EXACTLY 6 measurable success metrics (with numbers where possible)
+- EXACTLY 5 specific, actionable responsibilities that align with the category
+- EXACTLY 5 measurable success metrics that demonstrate clear outcomes
+
+Success metrics should follow these examples:
+- Clients not asking for job status updates and no delays in responses
+- Accurate job costing and reporting
+- Passing random audits on job requirement checklists
+- All core processes documented with step-by-step guides
 
 Return ONLY valid JSON in this structure:
 {
   "coreRoleObjectives": [
     {
-      "keyPriority": "Customer/Sales",
+      "keyPriority": "Communication",
       "coreResponsibilities": [
-        "Respond to all customer inquiries within 4 hours",
-        "Follow up on quotes within 48 hours",
-        "Schedule appointments and manage calendar",
-        "Maintain CRM with updated customer information",
-        "Generate weekly sales pipeline reports"
+        "Respond to all customer inquiries within 4 hours during business days",
+        "Follow up on quotes within 48 hours of initial request",
+        "Keep clients informed with weekly project status updates",
+        "Qualify leads through structured discovery calls",
+        "Provide accurate and professional quotes using company templates"
       ],
       "successMetrics": [
-        "90% of inquiries answered within 4-hour SLA",
+        "Clients not asking for job status updates and no delays in responses",
+        "95% of inquiries answered within 4-hour SLA",
         "50% increase in quote-to-job conversion rate",
-        "Zero missed appointments due to scheduling errors",
-        "100% of customer interactions logged in CRM",
-        "Weekly reports delivered by Monday noon"
+        "Zero communication-related complaints from clients",
+        "100% of leads properly qualified within 24 hours"
       ]
     },
     {
-      "keyPriority": "Systems/Processes",
+      "keyPriority": "Bookkeeping",
       "coreResponsibilities": [
-        "Document SOPs in knowledge base weekly",
-        "Update process documentation monthly",
-        "Create checklists and templates",
-        "Review and improve workflows quarterly",
-        "Train team members on documented processes"
+        "Match all invoices to completed jobs within 48 hours",
+        "Generate accurate invoices using project specifications",
+        "Follow up on overdue payments with structured collection process",
+        "Reconcile accounts and maintain financial records",
+        "Process expense claims and maintain receipt documentation"
       ],
       "successMetrics": [
-        "All core processes documented with current SOPs",
+        "Accurate job costing and reporting with 99% accuracy",
+        "Invoice processing time reduced by 60%",
+        "Average payment collection time under 30 days",
+        "Zero discrepancies in monthly financial reconciliation",
+        "100% of expenses properly categorized and documented"
+      ]
+    },
+    {
+      "keyPriority": "Operations/Compliance",
+      "coreResponsibilities": [
+        "Organize and maintain all project documents in digital filing system",
+        "Schedule jobs and coordinate with team members and clients",
+        "Maintain compliance records and ensure certifications are current",
+        "Conduct quality control checks on completed work",
+        "Monitor and report on operational metrics and KPIs"
+      ],
+      "successMetrics": [
+        "Passing random audits on job requirement checklists",
+        "Zero scheduling conflicts or missed appointments",
+        "100% compliance with industry regulations and standards",
+        "All project documents filed within 24 hours of completion",
+        "Operational efficiency improved by 40% through better coordination"
+      ]
+    },
+    {
+      "keyPriority": "Systems/Processes", 
+      "coreResponsibilities": [
+        "Document all business processes and create digital SOPs library",
+        "Update process documentation monthly based on workflow changes",
+        "Create checklists and templates for recurring tasks",
+        "Review and improve workflows quarterly with team input",
+        "Train team members on documented processes and systems"
+      ],
+      "successMetrics": [
+        "All core processes documented with step-by-step guides",
         "New staff operational within 2 weeks using documentation",
-        "30% reduction in process-related errors",
+        "30% reduction in process-related errors through standardization",
         "Quarterly process improvement recommendations implemented",
-        "100% team adoption of standardized processes"
+        "100% team adoption of standardized processes and procedures"
       ]
     }
   ]
