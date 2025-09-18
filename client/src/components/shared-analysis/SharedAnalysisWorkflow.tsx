@@ -54,6 +54,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const {
     workflowState,
     workflowData,
+    submissionData,
     isInitialized,
     isInitializing,
     isStateLoading,
@@ -220,15 +221,33 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // For other steps, set cached data immediately if available
           const cachedData = getCachedData(cacheKey);
           if (cachedData) {
-            setCurrentStepData(cachedData);
+            // For Step 5 (Core Role Outcomes), merge in structured coreObjectives from submissionData even for cached data
+            let enhancedCachedData = cachedData;
+            if (workflowState.currentStep === 5 && submissionData?.coreObjectives) {
+              enhancedCachedData = {
+                ...cachedData,
+                coreObjectives: submissionData.coreObjectives // Include structured Core Role Outcomes
+              };
+            }
+            
+            setCurrentStepData(enhancedCachedData);
           }
           
           // Always fetch fresh data immediately (parallel with cache)
           const data = await getStepData(workflowState.currentStep);
           if (data) {
-            setCurrentStepData(data);
+            // For Step 5 (Core Role Outcomes), merge in structured coreObjectives from submissionData
+            let enhancedData = data;
+            if (workflowState.currentStep === 5 && submissionData?.coreObjectives) {
+              enhancedData = {
+                ...data,
+                coreObjectives: submissionData.coreObjectives // Include structured Core Role Outcomes
+              };
+            }
+            
+            setCurrentStepData(enhancedData);
             // Cache for 2 minutes
-            setCachedData(cacheKey, data, 120000);
+            setCachedData(cacheKey, enhancedData, 120000);
           }
         }
       };

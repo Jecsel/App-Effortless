@@ -67,13 +67,12 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
-  // Get workflow state
-  const { data: workflowState, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
+  // Get workflow state and submission data
+  const { data: workflowResponse, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
       const response = await apiRequest(`${apiPath}/state`);
-      // Extract workflowState from the response structure
-      return response.workflowState || response;
+      return response; // Return full response to access both workflowState and submissionData
     },
     enabled: isInitialized,
     staleTime: 0, // Always consider data stale to ensure fresh data
@@ -82,6 +81,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     refetchInterval: false, // Disable automatic refetching
     refetchOnWindowFocus: false // Disable refetch on window focus to prevent unexpected data changes
   });
+
+  // Extract workflowState and submissionData from response
+  const workflowState = workflowResponse?.workflowState;
+  const submissionData = workflowResponse?.submissionData;
 
   // Transition to step
   const transitionMutation = useMutation({
@@ -388,6 +391,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     // State
     workflowState: workflowState as WorkflowState,
     workflowData,
+    submissionData, // Include structured data like coreObjectives
     isInitialized,
     
     // Loading states

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db';
-import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts, analyses } from '../../shared/schema';
+import { analysisShareLinks, salesAnalyses, meetings, meetingClientLinks, ghlContacts, transcripts, analyses, sharedAnalysisWorkflowSubmissions } from '../../shared/schema';
 import { eq, and, gt, desc, lt, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { AnalysisCacheService } from '../services/analysisCacheService';
@@ -965,6 +965,12 @@ router.get('/share/:token', async (req, res) => {
       .where(eq(salesAnalyses.meetingId, link.meetingId))
       .limit(1);
 
+    // Get structured workflow data (includes coreObjectives with structured format)
+    const workflowSubmission = await db.select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
     // Get GHL contact data for pre-filling contact form
     const ghlContactData = await getGHLContactForMeeting(link.meetingId);
 
@@ -981,6 +987,7 @@ router.get('/share/:token', async (req, res) => {
       success: true,
       meeting: link.meeting,
       analysis: analysis.length > 0 ? analysis[0] : null,
+      workflowData: workflowSubmission.length > 0 ? workflowSubmission[0] : null,
       ghlContact: ghlContactData,
       accessCount: (link.accessCount || 0) + 1,
       expiresAt: link.expiresAt,

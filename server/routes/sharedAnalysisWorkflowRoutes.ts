@@ -267,9 +267,19 @@ router.get('/:token/state', async (req, res) => {
       });
     }
 
+    // Also get the submission data that contains coreObjectives for StepKeyTasks
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    const submissionData = submission.length > 0 ? submission[0] : null;
+
     res.json({
       success: true,
-      workflowState
+      workflowState,
+      submissionData // Include structured data like coreObjectives
     });
 
   } catch (error) {
