@@ -20,8 +20,8 @@ import type { WorkflowProgressV2, WorkflowStateV2 } from '@shared/types/interact
 
 interface FlowLayoutV2Props {
   children: React.ReactNode;
-  progress: WorkflowProgressV2;
-  workflowState: WorkflowStateV2;
+  progress?: WorkflowProgressV2;
+  workflowState?: WorkflowStateV2;
   title?: string;
   subtitle?: string;
   className?: string;
@@ -74,7 +74,7 @@ export function FlowLayoutV2({
   const getSaveStatusIcon = () => {
     if (isSaving) return <Save className="h-4 w-4 animate-spin" />;
     if (isAutoSaving) return <Clock className="h-4 w-4 animate-pulse text-blue-500" />;
-    if (workflowState.hasErrors) return <AlertTriangle className="h-4 w-4 text-destructive" />;
+    if (workflowState?.hasErrors) return <AlertTriangle className="h-4 w-4 text-destructive" />;
     if (lastSaved) return <CheckCircle2 className="h-4 w-4 text-green-500" />;
     return <Save className="h-4 w-4 text-muted-foreground" />;
   };
@@ -82,8 +82,8 @@ export function FlowLayoutV2({
   const getSaveStatusText = () => {
     if (isSaving) return 'Saving...';
     if (isAutoSaving) return 'Auto-saving...';
-    if (workflowState.hasErrors) return 'Has errors';
-    if (workflowState.isDirty) return 'Unsaved changes';
+    if (workflowState?.hasErrors) return 'Has errors';
+    if (workflowState?.isDirty) return 'Unsaved changes';
     return formatLastSaved(lastSaved);
   };
 
@@ -122,7 +122,7 @@ export function FlowLayoutV2({
                 >
                   {getSaveStatusIcon()}
                   <span>{getSaveStatusText()}</span>
-                  {onSave && workflowState.isDirty && (
+                  {onSave && workflowState?.isDirty && (
                     <Button
                       size="sm"
                       variant="outline"
@@ -150,30 +150,30 @@ export function FlowLayoutV2({
                     variant="outline"
                     data-testid="current-step-badge-v2"
                   >
-                    Step {progress.currentStepNumber} of {progress.totalSteps}
+                    Step {progress?.currentStepNumber || 1} of {progress?.totalSteps || 1}
                   </Badge>
                   <span 
                     className="text-sm font-medium"
                     data-testid="current-step-label-v2"
                   >
-                    {progress.stepLabels[workflowState.currentStep]}
+                    {progress?.stepLabels?.[workflowState?.currentStep || 0]}
                   </span>
                 </div>
                 
                 <div className="flex items-center space-x-3 text-sm text-muted-foreground">
                   <span data-testid="completion-percentage-v2">
-                    {progress.completionPercentage}% Complete
+                    {progress?.completionPercentage || 0}% Complete
                   </span>
-                  {progress.estimatedTimeRemaining > 0 && (
+                  {progress && progress.estimatedTimeRemaining > 0 && (
                     <span data-testid="time-remaining-v2">
-                      ~{progress.estimatedTimeRemaining} min remaining
+                      ~{progress?.estimatedTimeRemaining} min remaining
                     </span>
                   )}
                 </div>
               </div>
               
               <Progress 
-                value={progress.completionPercentage} 
+                value={progress?.completionPercentage || 0} 
                 className="h-2"
                 data-testid="progress-bar-v2"
               />
@@ -201,11 +201,11 @@ export function FlowLayoutV2({
             </div>
             <div className="flex items-center space-x-4">
               <span>
-                Completed: {workflowState.completedSteps.length}/{progress.totalSteps} steps
+                Completed: {workflowState?.completedSteps?.length || 0}/{progress?.totalSteps || 0} steps
               </span>
-              {workflowState.lastSaved && (
+              {workflowState?.lastSaved && (
                 <span>
-                  Last saved: {formatLastSaved(workflowState.lastSaved)}
+                  Last saved: {formatLastSaved(workflowState?.lastSaved)}
                 </span>
               )}
             </div>
