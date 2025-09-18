@@ -2,7 +2,7 @@
  * Interactive V2 App - Main Application Component
  * 
  * Main app wrapper for Interactive V2 workflow with wouter routing.
- * Handles routing for /interactive-v2/:token with nested routes for steps.
+ * Handles routing for /interactive/v2/:token with nested routes for steps.
  * Completely independent from V1 interactive application.
  */
 
@@ -19,26 +19,19 @@ import {
   Save, 
   CheckCircle2, 
   AlertTriangle,
-  Loader2,
-  Target,
-  Users,
-  TrendingUp,
-  Sparkles,
-  Zap,
-  Info
+  Loader2
 } from 'lucide-react';
 
 // V2 Components (direct imports)
 import FlowLayoutV2 from '../components/FlowLayoutV2';
-import StepperNavigationV2, { CompactStepperNavigationV2 } from '../components/StepperNavigationV2';
-import { PersonalProfileStepV2 } from '../components/PersonalProfileStepV2';
-import { BusinessCoreStepV2 } from '../components/BusinessCoreStepV2';
-import { OperationalInsightsStepV2 } from '../components/OperationalInsightsStepV2';
+import StepperV2, { CompactStepperV2 } from '../components/StepperV2';
+import Step1PersonalProfileV2 from '../components/Step1PersonalProfileV2';
+import Step2BusinessCoreV2 from '../components/Step2BusinessCoreV2';
+import Step3OperationalInsightsV2 from '../components/Step3OperationalInsightsV2';
 
 // V2 Hooks and API
 import { useInteractiveV2 } from '../hooks/useInteractiveV2';
-import { useCreateWorkflowV2, queryClient } from '../api';
-import { useAuth } from '@/hooks/use-auth';
+import { useCreateWorkflowV2 } from '../api';
 
 // V2 Types
 import type {
@@ -53,9 +46,13 @@ import { DEFAULT_WORKFLOW_V2 } from '@shared/types/interactiveV2';
 // COMPONENT INTERFACES
 // =============================================================================
 
+interface InteractiveV2AppParams {
+  token: string;
+}
+
 interface StepRouteParams {
   token: string;
-  stepNumber: string;
+  step?: WorkflowStepV2;
 }
 
 // =============================================================================
@@ -65,14 +62,10 @@ interface StepRouteParams {
 function WorkflowStepComponent({
   currentStep,
   workflowId,
-  onStepChange,
 }: {
   currentStep: WorkflowStepV2;
   workflowId: string;
-  onStepChange?: (step: WorkflowStepV2) => void;
 }) {
-  const [, navigate] = useLocation();
-  const { user } = useAuth();
   const {
     workflow,
     workflowState,
@@ -82,17 +75,12 @@ function WorkflowStepComponent({
     validateCurrentStep,
     goNext,
     goPrevious,
-    goToStep,
     completeWorkflow,
     isLoading,
     isSaving,
     isDirty,
     lastSaved,
-  } = useInteractiveV2({ 
-    workflowId, 
-    currentStep, // Pass URL-driven current step
-    autoSave: true 
-  });
+  } = useInteractiveV2({ workflowId, autoSave: true });
 
   const { toast } = useToast();
 
@@ -120,32 +108,12 @@ function WorkflowStepComponent({
       return;
     }
     
-    const nextStep = navigation.getNextStep();
-    if (nextStep) {
-      onStepChange?.(nextStep);
-    } else {
-      goNext();
-    }
+    goNext();
   };
 
   const handleCompleteWorkflow = async () => {
     try {
       await completeWorkflow();
-      
-      // Invalidate dashboard queries to refresh data
-      if (user?.id) {
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v2/interactive/user', user.id.toString(), 'completed']
-        });
-        // Also invalidate any dashboard analytics queries
-        await queryClient.invalidateQueries({
-          queryKey: ['dashboard']
-        });
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/dashboard']
-        });
-      }
-      
       toast({
         title: 'Workflow Completed!',
         description: 'Your Interactive V2 analysis has been completed successfully.',
@@ -159,36 +127,30 @@ function WorkflowStepComponent({
     switch (currentStep) {
       case 'step1':
         return (
-          <PersonalProfileStepV2
+          <Step1PersonalProfileV2
             data={workflow.step1}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
-            autoSave={true}
-            workflowId={workflowId}
             data-testid="step1-content-v2"
           />
         );
       
       case 'step2':
         return (
-          <BusinessCoreStepV2
+          <Step2BusinessCoreV2
             data={workflow.step2}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
-            autoSave={true}
-            workflowId={workflowId}
             data-testid="step2-content-v2"
           />
         );
       
       case 'step3':
         return (
-          <OperationalInsightsStepV2
+          <Step3OperationalInsightsV2
             data={workflow.step3}
             onUpdate={handleStepUpdate}
             isLoading={isLoading || isSaving}
-            autoSave={true}
-            workflowId={workflowId}
             data-testid="step3-content-v2"
           />
         );
@@ -219,150 +181,24 @@ function WorkflowStepComponent({
       
       case 'complete':
         return (
-          <div className="space-y-6" data-testid="complete-content-v2">
-            {/* Main Success Card */}
-            <Card className="relative overflow-hidden border-success/20 bg-gradient-to-br from-success/5 to-success/10">
-              <div className="absolute top-0 right-0 w-32 h-32 opacity-20">
-                <div className="absolute inset-0 bg-success/30 rounded-full blur-xl"></div>
+          <Card data-testid="complete-content-v2">
+            <CardContent className="p-6">
+              <div className="text-center space-y-4">
+                <CheckCircle2 className="h-16 w-16 text-green-500 mx-auto" />
+                <h3 className="text-3xl font-bold text-green-600">Congratulations!</h3>
+                <p className="text-lg text-muted-foreground">
+                  Your Interactive V2 business analysis has been completed successfully.
+                </p>
+                <Button
+                  onClick={() => window.location.href = '/dashboard'}
+                  className="mt-4"
+                  data-testid="button-return-dashboard-v2"
+                >
+                  Return to Dashboard
+                </Button>
               </div>
-              
-              <CardContent className="p-8 relative">
-                <div className="text-center space-y-6">
-                  <div className="flex items-center justify-center space-x-2">
-                    <CheckCircle2 className="h-16 w-16 text-success animate-pulse" />
-                    <div className="text-4xl">🎉</div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <h2 className="text-4xl font-bold text-success mb-2">Analysis Complete!</h2>
-                    <p className="text-xl text-gray-700 max-w-2xl mx-auto">
-                      Your Interactive V2 business analysis has been successfully completed and saved.
-                    </p>
-                  </div>
-
-                  {/* Completion Summary */}
-                  <div className="bg-white/70 rounded-lg p-6 max-w-2xl mx-auto">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div className="text-center p-4 bg-primary/5 rounded-lg">
-                        <Target className="h-8 w-8 text-primary mx-auto mb-2" />
-                        <h4 className="font-semibold text-gray-900">Personal Profile</h4>
-                        <p className="text-sm text-gray-600">Completed</p>
-                      </div>
-                      <div className="text-center p-4 bg-primary/5 rounded-lg">
-                        <Users className="h-8 w-8 text-primary mx-auto mb-2" />
-                        <h4 className="font-semibold text-gray-900">Business Core</h4>
-                        <p className="text-sm text-gray-600">Completed</p>
-                      </div>
-                      <div className="text-center p-4 bg-primary/5 rounded-lg">
-                        <TrendingUp className="h-8 w-8 text-primary mx-auto mb-2" />
-                        <h4 className="font-semibold text-gray-900">Operational Insights</h4>
-                        <p className="text-sm text-gray-600">Completed</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* What's Next Card */}
-            <Card>
-              <CardContent className="p-6">
-                <div className="space-y-4">
-                  <h3 className="text-xl font-semibold text-gray-900 flex items-center">
-                    <Sparkles className="h-5 w-5 text-primary mr-2" />
-                    What Happens Next?
-                  </h3>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-lg">
-                      <div className="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                        <Save className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-gray-900">Data Integration</h4>
-                        <p className="text-sm text-gray-600">
-                          Your responses have been securely saved and will be integrated with your dashboard analytics.
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-start space-x-3 p-4 bg-gray-50 rounded-lg">
-                      <div className="flex-shrink-0 w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                        <Zap className="w-4 h-4 text-green-600" />
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-gray-900">Smart Insights</h4>
-                        <p className="text-sm text-gray-600">
-                          AI-powered recommendations will be generated based on your analysis results.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Alert className="border-info/20 bg-info/5">
-                    <Info className="h-4 w-4 text-info" />
-                    <AlertDescription>
-                      <strong>Your analysis is complete and saved!</strong> You can view detailed insights 
-                      and recommendations in your dashboard. The data will also help improve future analysis 
-                      suggestions and business recommendations.
-                    </AlertDescription>
-                  </Alert>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Action Buttons Card */}
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
-                  <Button
-                    onClick={async () => {
-                      // Comprehensive cache invalidation for dashboard refresh
-                      if (user?.id) {
-                        await queryClient.invalidateQueries({
-                          queryKey: ['/api/v2/interactive/user', user.id.toString(), 'completed']
-                        });
-                        await queryClient.invalidateQueries({
-                          queryKey: ['dashboard']
-                        });
-                        await queryClient.invalidateQueries({
-                          queryKey: ['/api/dashboard']
-                        });
-                      }
-                      navigate('/dashboard');
-                    }}
-                    size="lg"
-                    className="min-w-[200px]"
-                    data-testid="button-return-dashboard-v2"
-                  >
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Return to Dashboard
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      // Start a new V2 analysis
-                      handleCompleteWorkflow();
-                    }}
-                    size="lg"
-                    className="min-w-[200px]"
-                    data-testid="button-start-new-analysis-v2"
-                  >
-                    <Sparkles className="mr-2 h-4 w-4" />
-                    Start New Analysis
-                  </Button>
-                </div>
-
-                <div className="text-center mt-4">
-                  <p className="text-sm text-gray-500">
-                    Thank you for completing your Interactive V2 business analysis! 
-                    Your insights will help drive better business decisions.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+            </CardContent>
+          </Card>
         );
       
       default:
@@ -380,23 +216,15 @@ function WorkflowStepComponent({
   return (
     <div className="space-y-6" data-testid="workflow-step-container-v2">
       {/* Step Navigation */}
-      <StepperNavigationV2
+      <StepperV2
         currentStep={currentStep}
         workflowState={workflowState}
         navigation={navigation}
         progress={progress}
         onNext={handleNextStep}
-        onPrevious={() => {
-          const prevStep = navigation.getPreviousStep();
-          if (prevStep) {
-            onStepChange?.(prevStep);
-          } else {
-            goPrevious();
-          }
-        }}
-        onStepClick={(step) => navigation.canNavigateToStep(step) && goToStep(step)}
+        onPrevious={goPrevious}
         showNavButtons={currentStep !== 'complete'}
-        data-testid="stepper-navigation-v2"
+        data-testid="stepper-v2"
       />
 
       {/* Step Content */}
@@ -427,13 +255,10 @@ function WorkflowStepComponent({
                   </div>
                 )}
                 
-                <CompactStepperNavigationV2
+                <CompactStepperV2
                   currentStep={currentStep}
                   workflowState={workflowState}
-                  navigation={navigation}
-                  progress={progress}
-                  onStepClick={(step) => navigation.canNavigateToStep(step) && goToStep(step)}
-                  data-testid="compact-stepper-navigation-v2"
+                  data-testid="compact-stepper-v2"
                 />
               </div>
 
@@ -496,49 +321,21 @@ function InteractiveV2Loading() {
 }
 
 // =============================================================================
-// HELPER FUNCTIONS
+// INTERACTIVE V2 ROUTER
 // =============================================================================
 
-// Helper function to convert step number to step key
-function getStepFromNumber(stepNumber: string): WorkflowStepV2 | null {
-  switch (stepNumber) {
-    case '1': return 'step1';
-    case '2': return 'step2';
-    case '3': return 'step3';
-    case 'review': return 'review';
-    case 'complete': return 'complete';
-    default: return null;
-  }
-}
-
-// Helper function to get step number from step key
-function getStepNumber(step: WorkflowStepV2): string {
-  switch (step) {
-    case 'step1': return '1';
-    case 'step2': return '2';
-    case 'step3': return '3';
-    case 'review': return 'review';
-    case 'complete': return 'complete';
-    default: return '1';
-  }
-}
-
-// =============================================================================
-// MAIN APP COMPONENT
-// =============================================================================
-
-export function InteractiveV2App() {
-  const params = useParams<StepRouteParams>();
-  const [, navigate] = useLocation();
+function InteractiveV2Router() {
+  const params = useParams<InteractiveV2AppParams>();
+  const [location, navigate] = useLocation();
   const { toast } = useToast();
-
+  
   const workflowId = params.token;
-  const stepNumber = params.stepNumber;
   const createWorkflowMutation = useCreateWorkflowV2();
 
-  // Validate and get current step from URL
-  const currentStepFromUrl = getStepFromNumber(stepNumber);
-  
+  // Extract step from URL query params
+  const urlParams = new URLSearchParams(window.location.search);
+  const stepFromUrl = urlParams.get('step') as WorkflowStepV2 || 'step1';
+
   // Initialize workflow if needed
   useEffect(() => {
     if (workflowId && !workflowId.startsWith('temp-')) {
@@ -570,68 +367,85 @@ export function InteractiveV2App() {
     initializeWorkflow();
   }, [workflowId, createWorkflowMutation, toast]);
 
-  // Handle invalid step numbers by redirecting to step 1
-  useEffect(() => {
-    if (!currentStepFromUrl && stepNumber !== '1') {
-      console.warn(`Invalid step number: ${stepNumber}, redirecting to step 1`);
-      navigate(`/interactive-v2/${workflowId}/step/1`, { replace: true });
-      return;
-    }
-  }, [currentStepFromUrl, stepNumber, workflowId, navigate]);
-
-  // Validation checks
   if (!workflowId) {
     return (
-      <div data-testid="interactive-v2-app">
-        <FlowLayoutV2
-          title="Interactive Business Analysis V2"
-          subtitle="Comprehensive business insights powered by AI"
-          className="interactive-v2-layout"
-        >
-          <Alert variant="destructive" data-testid="error-no-token-v2">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>
-              No workflow token provided. Please access this page through a valid workflow link.
-            </AlertDescription>
-          </Alert>
-        </FlowLayoutV2>
-      </div>
-    );
-  }
-
-  if (!currentStepFromUrl) {
-    // Loading state while redirecting for invalid step
-    return (
-      <div data-testid="interactive-v2-app">
-        <FlowLayoutV2
-          title="Interactive Business Analysis V2"
-          subtitle="Comprehensive business insights powered by AI"
-          className="interactive-v2-layout"
-        >
-          <InteractiveV2Loading />
-        </FlowLayoutV2>
-      </div>
+      <Alert variant="destructive" data-testid="error-no-token-v2">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertDescription>
+          No workflow token provided. Please access this page through a valid workflow link.
+        </AlertDescription>
+      </Alert>
     );
   }
 
   return (
+    <Suspense fallback={<InteractiveV2Loading />}>
+      <Switch>
+        <Route path="/interactive/v2/:token">
+          <WorkflowStepComponent
+            currentStep={stepFromUrl}
+            workflowId={workflowId}
+          />
+        </Route>
+        
+        <Route path="/interactive/v2/:token/:step">
+          {(params) => (
+            <WorkflowStepComponent
+              currentStep={(params.step as WorkflowStepV2) || 'step1'}
+              workflowId={params.token}
+            />
+          )}
+        </Route>
+        
+        <Route>
+          <Alert variant="destructive" data-testid="error-invalid-route-v2">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              Invalid workflow route. Please check your URL.
+            </AlertDescription>
+          </Alert>
+        </Route>
+      </Switch>
+    </Suspense>
+  );
+}
+
+// =============================================================================
+// MAIN APP COMPONENT
+// =============================================================================
+
+export function InteractiveV2App() {
+  const [location] = useLocation();
+
+  return (
     <div data-testid="interactive-v2-app">
       <FlowLayoutV2
+        progress={{
+          totalSteps: 3,
+          currentStepNumber: 1,
+          completionPercentage: 0,
+          estimatedTimeRemaining: 15,
+          stepLabels: {
+            step1: 'Personal Profile',
+            step2: 'Business Core',
+            step3: 'Operational Insights',
+            review: 'Review',
+            complete: 'Complete',
+          },
+        }}
+        workflowState={{
+          currentStep: 'step1',
+          completedSteps: [],
+          isLoading: false,
+          hasErrors: false,
+          lastSaved: null,
+          isDirty: false,
+        }}
         title="Interactive Business Analysis V2"
         subtitle="Comprehensive business insights powered by AI"
         className="interactive-v2-layout"
       >
-        <Suspense fallback={<InteractiveV2Loading />}>
-          <WorkflowStepComponent
-            currentStep={currentStepFromUrl}
-            workflowId={workflowId}
-            onStepChange={(newStep) => {
-              // Update URL when step changes programmatically
-              const newStepNumber = getStepNumber(newStep);
-              navigate(`/interactive-v2/${workflowId}/step/${newStepNumber}`);
-            }}
-          />
-        </Suspense>
+        <InteractiveV2Router />
       </FlowLayoutV2>
     </div>
   );

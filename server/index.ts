@@ -217,21 +217,6 @@ const PgSession = ConnectPgSimple(session);
 
 const app = express();
 
-// DEBUG: Add debugging IMMEDIATELY after creating Express app - OUTSIDE async function
-app.use((req, res, next) => {
-  const url = req.originalUrl || req.url;
-  
-  // Log ALL requests to see what's happening at the very beginning
-  console.log('🐛 [IMMEDIATE DEBUG] Express app entry:', {
-    originalUrl: req.originalUrl,
-    url: req.url,
-    method: req.method,
-    timestamp: new Date().toISOString()
-  });
-  
-  next();
-});
-
 // Trust proxy in production (important for secure cookies behind reverse proxy)
 if (config.isProduction) {
   app.set('trust proxy', 1);
@@ -273,76 +258,9 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// DEBUG: Add URL tracking middleware VERY EARLY - BEFORE any other middleware
-app.use((req, res, next) => {
-  const url = req.originalUrl || req.url;
-  
-  // Log ALL requests, not just V2, to see what's happening
-  console.log('🐛 [EARLY DEBUG] ALL REQUESTS:', {
-    originalUrl: req.originalUrl,
-    url: req.url,
-    method: req.method,
-    path: req.path
-  });
-  
-  next();
-});
-
-// DEBUG: Add URL tracking middleware BEFORE Auth0
-app.use((req, res, next) => {
-  const url = req.originalUrl || req.url;
-  
-  // Only log V2 routes for debugging
-  if (url.startsWith('/interactive-v2/')) {
-    console.log('🐛 [V2 DEBUG] BEFORE Auth0:', {
-      originalUrl: req.originalUrl,
-      url: req.url,
-      method: req.method,
-      headers: req.headers
-    });
-  }
-  
-  next();
-});
-
-// Add Auth0 authentication middleware - but skip for V2 routes
-app.use((req, res, next) => {
-  const url = req.originalUrl || req.url;
-  
-  // Skip Auth0 entirely for V2 public routes and shared analysis
-  if (url.startsWith('/interactive-v2/') || 
-      url.startsWith('/share/') || 
-      (url.startsWith('/shared-analysis/') && !/^\/shared-analysis\/\d+$/.test(url))) {
-    // Provide minimal auth context for these routes
-    (req as any).isAuthenticated = () => false;
-    
-    // DEBUG: Log Auth0 bypass for V2 routes
-    console.log('🐛 [V2 DEBUG] BYPASSING Auth0 for:', {
-      originalUrl: req.originalUrl,
-      url: req.url,
-      method: req.method
-    });
-    
-    return next();
-  }
-  
-  // Apply Auth0 middleware for all other routes
-  return auth(auth0Config)(req, res, next);
-});
-
-app.use((req, res, next) => {
-  const url = req.originalUrl || req.url;
-  
-  // Skip syncAuth0User for V2 public routes
-  if (url.startsWith('/interactive-v2/') || 
-      url.startsWith('/share/') || 
-      (url.startsWith('/shared-analysis/') && !/^\/shared-analysis\/\d+$/.test(url))) {
-    return next();
-  }
-  
-  // Apply syncAuth0User for all other routes
-  return syncAuth0User(req, res, next);
-});
+// Add Auth0 authentication middleware
+app.use(auth(auth0Config));
+app.use(syncAuth0User);
 
 // Session configuration using environment config
 app.use(session({
@@ -499,69 +417,6 @@ app.use((req, res, next) => {
     next();
   });
 
-  // SOLUTION: Add specific handler for V2 routes BEFORE Vite setup
-  // This prevents Vite's catch-all from intercepting V2 routes
-  app.get('/interactive-v2/*', async (req, res) => {
-    const url = req.originalUrl || req.url;
-    
-    console.log('🐛 [V2 FIX] Handling V2 route directly:', {
-      originalUrl: req.originalUrl,
-      url: req.url,
-      method: req.method
-    });
-
-    try {
-      // Serve the main index.html for V2 routes
-      const path = await import('path');
-      const fs = await import('fs');
-      
-      const clientTemplate = path.resolve(
-        import.meta.dirname,
-        "..",
-        "client",
-        "index.html"
-      );
-
-      let template = await fs.promises.readFile(clientTemplate, "utf-8");
-      
-      // If in development, transform through Vite
-      if (app.get("env") === "development") {
-        const { createServer } = await import("vite");
-        const vite = await createServer({
-          server: { middlewareMode: true },
-          appType: "custom"
-        });
-        template = await vite.transformIndexHtml(url, template);
-      }
-      
-      console.log('🐛 [V2 FIX] Successfully serving V2 HTML:', {
-        url: url,
-        htmlLength: template.length
-      });
-      
-      res.status(200).set({ "Content-Type": "text/html" }).send(template);
-    } catch (error) {
-      console.error('❌ [V2 FIX] Error serving V2 route:', error);
-      res.status(500).send('Error loading V2 page');
-    }
-  });
-
-  // DEBUG: Add more debugging before Vite setup
-  app.use((req, res, next) => {
-    const url = req.originalUrl || req.url;
-    
-    // Only log V2 routes for debugging
-    if (url.startsWith('/interactive-v2/')) {
-      console.log('🐛 [V2 DEBUG] BEFORE Vite setup:', {
-        originalUrl: req.originalUrl,
-        url: req.url,
-        method: req.method
-      });
-    }
-    
-    next();
-  });
-
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
@@ -570,22 +425,6 @@ app.use((req, res, next) => {
   } else {
     serveStatic(app);
   }
-
-  // DEBUG: Add debugging after Vite setup
-  app.use((req, res, next) => {
-    const url = req.originalUrl || req.url;
-    
-    // Only log V2 routes for debugging
-    if (url.startsWith('/interactive-v2/')) {
-      console.log('🐛 [V2 DEBUG] AFTER Vite setup:', {
-        originalUrl: req.originalUrl,
-        url: req.url,
-        method: req.method
-      });
-    }
-    
-    next();
-  });
 
   // Add Sentry middleware for request tracking
   app.use((req, res, next) => {

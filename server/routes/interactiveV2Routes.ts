@@ -33,7 +33,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requireAuthOrApiKey, HybridAuthRequest } from '../hybridAuth';
-import { requireAuth } from '../auth';
 import crypto from 'crypto';
 import { interactiveV2Storage } from '../storage/interactiveV2Mem';
 import {
@@ -77,11 +76,7 @@ const router = Router();
 // Request validation schemas
 const CreateWorkflowSchema = z.object({
   userId: z.number().optional(),
-  initialData: z.object({
-    step1: PersonalProfileSchemaV2.partial().optional(),
-    step2: BusinessCoreSchemaV2.partial().optional(),
-    step3: OperationalInsightsSchemaV2.partial().optional()
-  }).partial().optional()
+  initialData: InteractiveV2WorkflowSchemaV2.partial().optional()
 });
 
 const UpdateStepSchema = z.object({
@@ -160,7 +155,7 @@ function calculateProgress(workflow: InteractiveV2WorkflowV2, state: WorkflowSta
  * POST /api/v2/interactive/workflow
  * Create new workflow
  */
-router.post('/workflow', requireAuth, async (req: HybridAuthRequest, res: Response) => {
+router.post('/workflow', requireAuthOrApiKey('interactive-v2:workflow:write'), async (req: HybridAuthRequest, res: Response) => {
   try {
     console.log('[V2API] Creating new workflow:', req.body);
     
@@ -180,8 +175,8 @@ router.post('/workflow', requireAuth, async (req: HybridAuthRequest, res: Respon
     // Generate unique session ID using crypto.randomUUID()
     const sessionId = `session_${crypto.randomUUID()}`;
     
-    // Create workflow in storage (ensure initialData is properly typed)
-    const entry = await interactiveV2Storage.createWorkflow(sessionId, initialData || {}, userId);
+    // Create workflow in storage
+    const entry = await interactiveV2Storage.createWorkflow(sessionId, initialData, userId);
     
     // Prepare response
     const response: CreateWorkflowResponseV2 = {
@@ -465,56 +460,6 @@ router.delete('/workflow/:id', requireAuthOrApiKey('interactive-v2:workflow:dele
       null,
       'Internal server error',
       'Failed to delete workflow'
-    ));
-  }
-});
-
-/**
- * GET /api/v2/interactive/user/:userId/completed
- * Get completed workflows for a specific user
- */
-router.get('/user/:userId/completed', requireAuthOrApiKey('interactive-v2:workflow:read'), async (req: HybridAuthRequest, res: Response) => {
-  try {
-    const requestedUserId = req.params.userId;
-    const authenticatedUserId = req.user?.id?.toString();
-    
-    console.log('[V2API] Getting completed workflows - Requested:', requestedUserId, 'Authenticated:', authenticatedUserId);
-    
-    // SECURITY: Prevent IDOR - regular users can only access their own data  
-    // Note: We'll verify user access based on authenticated user ID
-    if (authenticatedUserId) {
-      // Regular user authentication - must match their own ID
-      if (requestedUserId !== authenticatedUserId) {
-        return res.status(403).json(createApiResponse(
-          false,
-          null,
-          'Access denied',
-          'You can only access your own workflows'
-        ));
-      }
-    }
-    // API key authentication allows access to any user's data (admin/system access)
-    
-    // Get completed workflows for the user (using string userId)
-    const completedWorkflows = await interactiveV2Storage.getCompletedWorkflowsForUser(requestedUserId);
-    
-    res.json(createApiResponse(
-      true, 
-      { 
-        workflows: completedWorkflows,
-        count: completedWorkflows.length
-      }, 
-      undefined, 
-      'Completed workflows retrieved successfully'
-    ));
-    
-  } catch (error) {
-    console.error('[V2API] Error getting completed workflows:', error);
-    res.status(500).json(createApiResponse(
-      false,
-      null,
-      'Internal server error',
-      'Failed to retrieve completed workflows'
     ));
   }
 });

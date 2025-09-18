@@ -6,8 +6,6 @@ import type { Meeting, Analysis } from "@shared/schema";
 
 // Lazy load dashboard components for better performance
 const DashboardStats = lazy(() => import("@/components/dashboard-stats"));
-const InteractiveV2Launch = lazy(() => import("@/components/interactive-v2-launch"));
-const InteractiveV2Results = lazy(() => import("@/components/interactive-v2-results"));
 const RecentMeetings = lazy(() => import("@/components/recent-meetings"));
 const CallAnalytics = lazy(() => import("@/components/call-analytics"));
 const KeyInsights = lazy(() => import("@/components/key-insights"));
@@ -105,16 +103,6 @@ export default function Dashboard() {
         ) : (
           <DashboardStats stats={stats} />
         )}
-      </Suspense>
-
-      {/* Interactive V2 Launch - Prominent placement after stats */}
-      <Suspense fallback={<ComponentSkeleton className="h-48" />}>
-        <InteractiveV2Launch />
-      </Suspense>
-
-      {/* Interactive V2 Results - Show completed analyses */}
-      <Suspense fallback={<ComponentSkeleton className="h-64" />}>
-        <InteractiveV2Results />
       </Suspense>
 
       {/* Zoom accounts can load independently */}

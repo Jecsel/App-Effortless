@@ -39,7 +39,6 @@ import {
 
 interface UseInteractiveV2Options {
   workflowId?: string;
-  currentStep?: WorkflowStepV2; // URL-driven current step
   autoSave?: boolean;
   autoSaveDelay?: number;
   enableNavigation?: boolean;
@@ -95,7 +94,6 @@ interface UseInteractiveV2Result {
 
 export function useInteractiveV2({
   workflowId,
-  currentStep: urlCurrentStep = 'step1',
   autoSave = true,
   autoSaveDelay = 2000,
   enableNavigation = true,
@@ -128,30 +126,13 @@ export function useInteractiveV2({
   const isAutoSaving = autoSaveMutation.isPending;
   const isCompleting = completeWorkflowMutation.isPending;
 
-  // URL-driven current step (URL is source of truth)
-  const currentStep = urlCurrentStep;
-
-  // =============================================================================
-  // SYNC WORKFLOW STATE WITH URL
-  // =============================================================================
-  
-  // Sync workflowState.currentStep with URL-driven currentStep when it changes
-  useEffect(() => {
-    if (currentStep && workflowState.currentStep !== currentStep) {
-      setLocalState(prev => ({
-        ...prev,
-        currentStep: currentStep,
-      }));
-    }
-  }, [currentStep, workflowState.currentStep]);
-
   // =============================================================================
   // PROGRESS CALCULATION
   // =============================================================================
 
   const progress = useMemo((): WorkflowProgressV2 => {
     const stepOrder: WorkflowStepV2[] = ['step1', 'step2', 'step3'];
-    const currentStepIndex = stepOrder.indexOf(currentStep);
+    const currentStepIndex = stepOrder.indexOf(workflowState.currentStep);
     const completedCount = workflowState.completedSteps.length;
     
     return {
@@ -167,7 +148,7 @@ export function useInteractiveV2({
         complete: 'Complete',
       },
     };
-  }, [currentStep, workflowState.completedSteps]);
+  }, [workflowState.currentStep, workflowState.completedSteps]);
 
   // =============================================================================
   // NAVIGATION LOGIC
@@ -175,7 +156,7 @@ export function useInteractiveV2({
 
   const navigation = useMemo((): WorkflowNavigationV2 => {
     const stepOrder: WorkflowStepV2[] = ['step1', 'step2', 'step3', 'review', 'complete'];
-    const currentIndex = stepOrder.indexOf(currentStep);
+    const currentIndex = stepOrder.indexOf(workflowState.currentStep);
 
     const canNavigateToStep = (targetStep: WorkflowStepV2): boolean => {
       if (!enableNavigation) return false;
@@ -211,13 +192,14 @@ export function useInteractiveV2({
       getNextStep,
       getPreviousStep,
     };
-  }, [currentStep, workflowState.completedSteps, workflowState.hasErrors, enableNavigation]);
+  }, [workflowState.currentStep, workflowState.completedSteps, workflowState.hasErrors, enableNavigation]);
 
   // =============================================================================
   // VALIDATION
   // =============================================================================
 
   const validateCurrentStep = useCallback((): WorkflowValidationResultV2 => {
+    const currentStep = workflowState.currentStep;
     let stepData: PersonalProfileV2 | BusinessCoreV2 | OperationalInsightsV2;
 
     switch (currentStep) {
@@ -242,23 +224,11 @@ export function useInteractiveV2({
     const validationResult = validateStepV2(currentStep, stepData);
     setValidation(validationResult);
     return validationResult;
-  }, [workflow, currentStep]);
+  }, [workflow, workflowState.currentStep]);
 
   // =============================================================================
   // NAVIGATION ACTIONS
   // =============================================================================
-
-  // Helper function to convert step key to step number
-  const getStepNumber = useCallback((step: WorkflowStepV2): string => {
-    switch (step) {
-      case 'step1': return '1';
-      case 'step2': return '2';
-      case 'step3': return '3';
-      case 'review': return 'review';
-      case 'complete': return 'complete';
-      default: return '1';
-    }
-  }, []);
 
   const goToStep = useCallback((step: WorkflowStepV2) => {
     if (!navigation.canNavigateToStep(step)) {
@@ -276,10 +246,9 @@ export function useInteractiveV2({
     }));
 
     if (enableNavigation && workflowId) {
-      const stepNumber = getStepNumber(step);
-      navigate(`/interactive-v2/${workflowId}/step/${stepNumber}`);
+      navigate(`/interactive/v2/${workflowId}?step=${step}`);
     }
-  }, [navigation, toast, enableNavigation, workflowId, navigate, getStepNumber]);
+  }, [navigation, toast, enableNavigation, workflowId, navigate]);
 
   const goNext = useCallback(() => {
     const nextStep = navigation.getNextStep();
@@ -376,7 +345,7 @@ export function useInteractiveV2({
       });
 
       if (enableNavigation) {
-        navigate(`/interactive-v2/${workflowId}/step/complete`);
+        navigate(`/interactive/v2/${workflowId}?step=complete`);
       }
     } catch (error) {
       toast({
@@ -450,7 +419,7 @@ export function useInteractiveV2({
 
     // Navigation
     navigation,
-    currentStep: currentStep,
+    currentStep: workflowState.currentStep,
     canNavigateNext: navigation.canNavigateNext(),
     canNavigatePrevious: navigation.canNavigatePrevious(),
 
