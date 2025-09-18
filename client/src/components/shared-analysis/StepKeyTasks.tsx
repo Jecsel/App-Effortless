@@ -24,7 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import * as Sentry from '@sentry/react';
-import { CoreOutcome } from '@/shared/types';
+import { CoreOutcome } from '@shared/types';
 
 // Core Role Outcomes types and validation (temporary until shared types are available)
 interface CoreRoleOutcomes {
@@ -927,43 +927,33 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             </div>
           ) : null}
           
-          {/* Legacy task list - hidden since we now use Core Role Outcomes */}
-          {false && filteredAndSortedTasks.length > 0 && (
-            <div className="space-y-3">
-              {filterType === 'all' && debouncedSearchQuery === '' && (
-                <div className="space-y-4">
-                  {/* Legacy grouped display */}
-                </div>
-              )}
-              
-              {(filterType !== 'all' || debouncedSearchQuery !== '') && (
-                <div className="space-y-2">
-                  {filteredAndSortedTasks.map((task, index) => renderTaskCard(task, index))}
-                </div>
-              )}
-            </div>
-          ) : (
+          {/* Show empty state when no tasks exist */}
+          {keyTasks.length === 0 && (!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes]?.tasks?.length > 0)) && (
             <div className="text-center py-12 text-gray-500">
               <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              {keyTasks.length === 0 && (!coreOutcomes || coreOutcomes.length === 0) ? (
-                <>
-                  <p className="font-medium">
-                    {isLoading 
-                      ? 'AI is analyzing your role to generate key tasks...' 
-                      : 'Key tasks will be generated automatically in a moment...'}
-                  </p>
-                  <p className="text-sm mt-1">
-                    {isLoading 
-                      ? 'This will help identify tasks to delegate' 
-                      : 'Click "Add Task" to manually add tasks or wait for AI analysis'}
-                  </p>
-                </>
-              ) : debouncedSearchQuery || filterType !== 'all' ? (
-                <>
-                  <p className="font-medium">No tasks match your criteria</p>
-                  <p className="text-sm mt-1">Try adjusting your search or filters</p>
-                </>
-              ) : null}
+              <>
+                <p className="font-medium">
+                  {isLoading 
+                    ? 'AI is analyzing your role to generate key tasks...' 
+                    : 'Key tasks will be generated automatically in a moment...'}
+                </p>
+                <p className="text-sm mt-1">
+                  {isLoading 
+                    ? 'This will help identify tasks to delegate' 
+                    : 'Click "Add Task" to manually add tasks or wait for AI analysis'}
+                </p>
+              </>
+            </div>
+          )}
+          
+          {/* Show filtered results empty state */}
+          {(debouncedSearchQuery || filterType !== 'all') && filteredAndSortedTasks.length === 0 && (
+            <div className="text-center py-12 text-gray-500">
+              <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <>
+                <p className="font-medium">No tasks match your criteria</p>
+                <p className="text-sm mt-1">Try adjusting your search or filters</p>
+              </>
             </div>
           )}
           
