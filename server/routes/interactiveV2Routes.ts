@@ -76,7 +76,11 @@ const router = Router();
 // Request validation schemas
 const CreateWorkflowSchema = z.object({
   userId: z.number().optional(),
-  initialData: InteractiveV2WorkflowSchemaV2.partial().optional()
+  initialData: z.object({
+    step1: PersonalProfileSchemaV2.partial().optional(),
+    step2: BusinessCoreSchemaV2.partial().optional(),
+    step3: OperationalInsightsSchemaV2.partial().optional()
+  }).partial().optional()
 });
 
 const UpdateStepSchema = z.object({
