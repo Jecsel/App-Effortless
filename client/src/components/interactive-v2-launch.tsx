@@ -73,21 +73,11 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
       setIsLaunching(true);
       console.log('[V2Launch] Creating V2 workflow for user:', user.id);
       
-      // Create new V2 workflow
+      // Create new V2 workflow (send minimal data that passes validation)
       const result = await createWorkflowMutation.mutateAsync({
         userId: user.id,
         initialData: {
-          step1: {
-            fullName: user.username || '',
-            email: user.username || '',
-            mobile: '',
-            birthday: '',
-            passions: [],
-            personality: [],
-            techComfortLevel: 'basic',
-            freeTimeActivities: [],
-            currentReading: ''
-          }
+          // Send empty initialData - user will fill forms in V2 workflow
         }
       });
 

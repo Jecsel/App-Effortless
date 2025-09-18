@@ -180,8 +180,8 @@ router.post('/workflow', requireAuth, async (req: HybridAuthRequest, res: Respon
     // Generate unique session ID using crypto.randomUUID()
     const sessionId = `session_${crypto.randomUUID()}`;
     
-    // Create workflow in storage
-    const entry = await interactiveV2Storage.createWorkflow(sessionId, initialData, userId);
+    // Create workflow in storage (ensure initialData is properly typed)
+    const entry = await interactiveV2Storage.createWorkflow(sessionId, initialData || {}, userId);
     
     // Prepare response
     const response: CreateWorkflowResponseV2 = {
@@ -480,8 +480,9 @@ router.get('/user/:userId/completed', requireAuthOrApiKey('interactive-v2:workfl
     
     console.log('[V2API] Getting completed workflows - Requested:', requestedUserId, 'Authenticated:', authenticatedUserId);
     
-    // SECURITY: Prevent IDOR - regular users can only access their own data
-    if (req.auth === 'user') {
+    // SECURITY: Prevent IDOR - regular users can only access their own data  
+    // Note: We'll verify user access based on authenticated user ID
+    if (authenticatedUserId) {
       // Regular user authentication - must match their own ID
       if (requestedUserId !== authenticatedUserId) {
         return res.status(403).json(createApiResponse(

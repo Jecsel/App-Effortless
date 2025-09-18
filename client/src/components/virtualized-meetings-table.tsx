@@ -18,6 +18,7 @@ import type { Meeting, AnalysisVersion } from "@shared/schema";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -262,6 +263,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
 
 export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
@@ -621,14 +623,49 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         </html>
       `);
 
+      console.log('[MeetingsV2] Creating V2 workflow for meeting:', meeting.id, meeting.title);
+      
       toast({
-        title: "Interactive V2 Not Yet Available",
-        description: "This feature is coming soon. Please use the main Interactive V2 from the dashboard.",
-        variant: "default"
+        title: "Starting Interactive V2",
+        description: "Creating your enhanced business analysis workflow...",
       });
       
-      // Close the loading window since V2 isn't available from meetings table yet
+      // Create V2 workflow via API (same logic as dashboard V2 button)
+      const response = await fetch('/api/v2/interactive/workflow', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          userId: user?.id,
+          initialData: {
+            // Send empty initialData - user will fill forms in V2 workflow
+          }
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to create workflow: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      const workflowId = result.data?.workflowId;
+
+      if (!workflowId) {
+        throw new Error('No workflow ID received');
+      }
+
+      console.log('[MeetingsV2] V2 workflow created successfully:', workflowId);
+      
+      // Close the loading window
       newWindow.close();
+
+      toast({
+        title: 'Analysis Started!',
+        description: 'Your Interactive V2 business analysis has been initialized.',
+      });
+
+      // Navigate to V2 workflow (same window, not popup)
+      window.location.href = `/interactive-v2/${workflowId}/step/1`;
       
     } catch (error) {
       console.error('Failed to launch Interactive V2:', error);
