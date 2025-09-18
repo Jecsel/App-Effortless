@@ -719,16 +719,33 @@ export function StepPersonalProfile({
                   name="fullName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        Full Name
-                        <Badge variant="destructive" className="text-xs">Required</Badge>
-                        {prefilledFields.has('fullName') && (
-                          <span className="flex items-center gap-1 text-xs text-blue-600">
-                            <CheckCircle className="w-3 h-3" />
-                            Pre-filled
-                          </span>
-                        )}
-                      </FormLabel>
+                      <div className="flex items-center justify-between">
+                        <FormLabel className="flex items-center gap-2">
+                          Full Name
+                          <Badge variant="destructive" className="text-xs">Required</Badge>
+                          {prefilledFields.has('fullName') && (
+                            <span className="flex items-center gap-1 text-xs text-blue-600">
+                              <CheckCircle className="w-3 h-3" />
+                              Pre-filled
+                            </span>
+                          )}
+                        </FormLabel>
+                        <AIFieldIndicator
+                          fieldName="Full Name"
+                          confidence={0}
+                          evidence={[]}
+                          dataSource={getDataSource('fullName')}
+                          notAnalyzedReason={getDataSource('fullName') === 'ghl_crm' ? 
+                            `Pre-filled from GoHighLevel contact record (${prefilledMetadata.prefilledFrom === 'ghl_linked' ? 'linked account' : 'auto-matched'})` : 
+                            getDataSource('fullName') === 'manual_entry' ? 'Manually entered' : undefined}
+                          currentValue={field.value || ''}
+                          shareToken={shareToken}
+                          fieldPath="personalProfile.fullName"
+                          onVersionRestored={() => {
+                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                          }}
+                        />
+                      </div>
                       <FormControl>
                         <div className="relative">
                           <Input 
@@ -754,16 +771,33 @@ export function StepPersonalProfile({
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          Email Address
-                          <Badge variant="destructive" className="text-xs">Required</Badge>
-                          {prefilledFields.has('email') && (
-                            <span className="flex items-center gap-1 text-xs text-blue-600">
-                              <CheckCircle className="w-3 h-3" />
-                              Pre-filled
-                            </span>
-                          )}
-                        </FormLabel>
+                        <div className="flex items-center justify-between">
+                          <FormLabel className="flex items-center gap-2">
+                            Email Address
+                            <Badge variant="destructive" className="text-xs">Required</Badge>
+                            {prefilledFields.has('email') && (
+                              <span className="flex items-center gap-1 text-xs text-blue-600">
+                                <CheckCircle className="w-3 h-3" />
+                                Pre-filled
+                              </span>
+                            )}
+                          </FormLabel>
+                          <AIFieldIndicator
+                            fieldName="Email Address"
+                            confidence={0}
+                            evidence={[]}
+                            dataSource={getDataSource('email')}
+                            notAnalyzedReason={getDataSource('email') === 'ghl_crm' ? 
+                              `Pre-filled from GoHighLevel contact record (${prefilledMetadata.prefilledFrom === 'ghl_linked' ? 'linked account' : 'auto-matched'})` : 
+                              getDataSource('email') === 'manual_entry' ? 'Manually entered' : undefined}
+                            currentValue={field.value || ''}
+                            shareToken={shareToken}
+                            fieldPath="personalProfile.email"
+                            onVersionRestored={() => {
+                              queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                            }}
+                          />
+                        </div>
                         <FormControl>
                           <Input 
                             type="email" 
@@ -782,16 +816,33 @@ export function StepPersonalProfile({
                     name="mobile"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          Mobile Phone
-                          <Badge variant="destructive" className="text-xs">Required</Badge>
-                          {prefilledFields.has('mobile') && (
-                            <span className="flex items-center gap-1 text-xs text-blue-600">
-                              <CheckCircle className="w-3 h-3" />
-                              Pre-filled
-                            </span>
-                          )}
-                        </FormLabel>
+                        <div className="flex items-center justify-between">
+                          <FormLabel className="flex items-center gap-2">
+                            Mobile Phone
+                            <Badge variant="destructive" className="text-xs">Required</Badge>
+                            {prefilledFields.has('mobile') && (
+                              <span className="flex items-center gap-1 text-xs text-blue-600">
+                                <CheckCircle className="w-3 h-3" />
+                                Pre-filled
+                              </span>
+                            )}
+                          </FormLabel>
+                          <AIFieldIndicator
+                            fieldName="Mobile Phone"
+                            confidence={0}
+                            evidence={[]}
+                            dataSource={getDataSource('mobile')}
+                            notAnalyzedReason={getDataSource('mobile') === 'ghl_crm' ? 
+                              `Pre-filled from GoHighLevel contact record (${prefilledMetadata.prefilledFrom === 'ghl_linked' ? 'linked account' : 'auto-matched'})` : 
+                              getDataSource('mobile') === 'manual_entry' ? 'Manually entered' : undefined}
+                            currentValue={field.value || ''}
+                            shareToken={shareToken}
+                            fieldPath="personalProfile.mobile"
+                            onVersionRestored={() => {
+                              queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/1/data`] });
+                            }}
+                          />
+                        </div>
                         <FormControl>
                           <Input 
                             placeholder="+61 xxx xxx xxx" 
