@@ -37,6 +37,7 @@ This AI-powered business intelligence platform enhances professional communicati
 - **Analytics Engine**: Calculates talk time, sentiment analysis, keywords, action items, personality traits, passions, tech comfort, free time activities, reading habits, and comprehensive business overviews. Includes SMART core role objectives.
 - **AI Analysis Features**: Confidence-based AI filtering, auto-filling, re-analysis, JSON parsing recovery, intelligent auto-population with evidence tooltips. Enhanced 12-month goals and Current Challenges analysis.
 - **Improved Core Role Objectives (Step 4)**: Enhanced generation using comprehensive context, SMART objectives with hidden timebound targets, deduplication, and prioritization.
+- **Core Role Outcomes Format (Step 5)**: Key Tasks analysis restructured to generate exactly 4 mandatory categories (Communication, Bookkeeping, Operations/Compliance, Systems/Processes) with detailed success explanations and tasks following "Verb Noun Tool Frequency" format. Includes category-based UI display with success explanations that connect tasks to business outcomes.
 - **Delegation Readiness System**: Tasks rated by impact and effort, generating a delegation score.
 - **Field-Level Version Control**: Tracks individual field history with revert options.
 - **TradieVA Strategy Session Automation**: Automatic detection and processing of TradieVA Strategy Session transcripts, triggering AI analysis and generating shared analysis links.
