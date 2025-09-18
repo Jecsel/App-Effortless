@@ -446,6 +446,43 @@ export const OperationalInsightsSchemaV2 = z.object({
     .max(25, 'Please select no more than 25 current challenges')
     .default([]),
   
+  // Current tools and systems
+  currentTools: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one tool or system')
+    .max(20, 'Please select no more than 20 tools and systems')
+    .default([]),
+  
+  // Process improvements needed
+  processImprovements: z.array(z.string().trim().min(1))
+    .min(1, 'Please select at least one process improvement')
+    .max(15, 'Please select no more than 15 process improvements')
+    .default([]),
+  
+  // Efficiency metrics
+  efficiencyMetrics: z.array(z.string().trim().min(1))
+    .max(15, 'Please select no more than 15 efficiency metrics')
+    .default([]),
+  
+  // Workflow optimization areas
+  workflowOptimization: z.array(z.string().trim().min(1))
+    .max(20, 'Please select no more than 20 workflow optimization areas')
+    .default([]),
+  
+  // Technology gaps
+  technologyGaps: z.array(z.string().trim().min(1))
+    .max(15, 'Please select no more than 15 technology gaps')
+    .default([]),
+  
+  // Resource constraints
+  resourceConstraints: z.array(z.string().trim().min(1))
+    .max(15, 'Please select no more than 15 resource constraints')
+    .default([]),
+  
+  // Performance bottlenecks
+  performanceBottlenecks: z.array(z.string().trim().min(1))
+    .max(20, 'Please select no more than 20 performance bottlenecks')
+    .default([]),
+  
   // 12-month goals
   goals12Months: Goals12MonthsSchemaV2.default({
     transcriptGoals: [],
@@ -487,6 +524,13 @@ export type OperationalInsightsV2 = z.infer<typeof OperationalInsightsSchemaV2>;
 // Default values for Step 3
 export const DEFAULT_OPERATIONAL_INSIGHTS_V2: OperationalInsightsV2 = {
   currentChallenges: [],
+  currentTools: [],
+  processImprovements: [],
+  efficiencyMetrics: [],
+  workflowOptimization: [],
+  technologyGaps: [],
+  resourceConstraints: [],
+  performanceBottlenecks: [],
   goals12Months: {
     transcriptGoals: [],
     industryBenchmarkGoals: [],
