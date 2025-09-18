@@ -1082,80 +1082,64 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               {outcomesToRender.length > 0 ? (
                 <div className="space-y-6" data-testid="group-outcomes-container">
                   {outcomesToRender.map((outcome: any, index: number) => (
-                    <div key={index} className="border rounded-lg overflow-hidden" data-testid={`group-outcome-${index}`}>
-                      {/* Outcome Header */}
-                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 border-b">
-                        <h4 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
-                          <Target className="w-5 h-5 text-blue-600" />
-                          {outcome.outcomeName || outcome.title}
+                    <div key={index} className="bg-white border rounded-lg p-6" data-testid={`group-outcome-${index}`}>
+                      {/* Core Role Objective Header */}
+                      <div className="mb-4">
+                        <h4 className="text-lg font-semibold text-gray-900 flex items-start gap-2 mb-2">
+                          <Target className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                          <span>{outcome.outcomeName || outcome.title}</span>
                         </h4>
                         {outcome.successExplanation && (
-                          <p className="text-gray-600 mt-2 text-sm leading-relaxed">
+                          <p className="text-sm text-gray-600 ml-7 leading-relaxed">
                             {outcome.successExplanation}
                           </p>
                         )}
                       </div>
                       
-                      {/* Tasks List - Individual Cards */}
-                      <div className="p-4 space-y-3 bg-white">
+                      {/* Tasks as Bulleted List */}
+                      <div className="ml-7">
                         {outcome.tasks && outcome.tasks.length > 0 ? (
-                          outcome.tasks.map((task: string, taskIndex: number) => (
-                            <div 
-                              key={taskIndex} 
-                              className="border rounded-lg p-4 hover:shadow-md transition-all bg-gray-50"
-                              data-testid={`group-outcome-task-${index}-${taskIndex}`}
-                            >
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1">
-                                  <h5 className="font-semibold text-gray-900 mb-2">
+                          <ul className="space-y-2">
+                            {outcome.tasks.map((task: string, taskIndex: number) => (
+                              <li 
+                                key={taskIndex}
+                                className="flex items-start gap-2 group"
+                                data-testid={`group-outcome-task-${index}-${taskIndex}`}
+                              >
+                                <span className="text-blue-600 mt-1.5 flex-shrink-0">•</span>
+                                <div className="flex-1 flex items-start justify-between">
+                                  <span className="text-gray-700 leading-relaxed">
                                     {task}
-                                  </h5>
-                                  <p className="text-sm text-gray-600">
-                                    <span className="font-medium">Part of outcome: {outcome.outcomeName || outcome.title}.</span> {outcome.successExplanation}
-                                  </p>
-                                  
-                                  {/* Task Impact/Effort Indicators */}
-                                  <div className="flex items-center gap-4 mt-3">
-                                    <div className="text-xs text-gray-500">
-                                      Impact: <span className="font-medium text-blue-600">10/10</span>
-                                    </div>
-                                    <div className="text-xs text-gray-500">
-                                      Effort: <span className="font-medium text-orange-600">3/10</span>
-                                    </div>
-                                    <Badge className="text-xs" variant="outline">
-                                      <Zap className="w-3 h-3 mr-1" />
-                                      Refine
-                                    </Badge>
+                                  </span>
+                                  {/* Subtle edit/remove buttons on hover */}
+                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 w-6 p-0 text-gray-400 hover:text-gray-600"
+                                      onClick={() => {
+                                        // Edit functionality
+                                      }}
+                                    >
+                                      <Edit className="w-3 h-3" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 w-6 p-0 text-gray-400 hover:text-red-600"
+                                      onClick={() => {
+                                        // Remove functionality
+                                      }}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </Button>
                                   </div>
                                 </div>
-                                
-                                <div className="flex flex-col items-end gap-2">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-gray-400 hover:text-gray-600"
-                                    onClick={() => {
-                                      // Could add edit functionality here
-                                    }}
-                                  >
-                                    <Edit className="w-4 h-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-red-400 hover:text-red-600"
-                                    onClick={() => {
-                                      // Could add remove functionality here
-                                    }}
-                                  >
-                                    Remove
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          ))
+                              </li>
+                            ))}
+                          </ul>
                         ) : (
-                          <p className="text-gray-500 text-center py-4">
+                          <p className="text-gray-500 italic">
                             No tasks defined for this outcome
                           </p>
                         )}
