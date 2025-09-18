@@ -1122,7 +1122,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                   )}
               )}
             </div>
-        </div>
+          </div>
       </CardContent>
     </Card>
 
