@@ -452,38 +452,70 @@ export class AIWorkflowAnalyzer {
         // Build context-aware prompt for task analysis
         const prompt = this.buildKeyTasksPrompt(context, allPreviousData);
         
-        // Analyze transcript to extract key tasks
+        // Analyze transcript to extract key tasks organized by outcomes
         const analysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, prompt);
         
-        // Enhance tasks with delegation scoring based on impact/effort
-        const enhancedTasks = analysis.keyTasks.map((task: any) => ({
-          ...task,
-          // Calculate delegation score: high impact + low effort = best delegation candidates
-          delegationScore: task.impactRating - task.effortRating
-        }));
+        // Transform the outcome-based structure into enhanced tasks with all necessary fields
+        let allTasks: any[] = [];
+        const coreOutcomes = analysis.coreOutcomes || [];
+        
+        // Process each outcome and its tasks
+        coreOutcomes.forEach((outcome: any, outcomeIndex: number) => {
+          const tasks = outcome.tasks || [];
+          tasks.forEach((taskTitle: string, taskIndex: number) => {
+            // Parse the task title to extract components
+            // Format: "Verb Noun Tool Frequency" e.g., "Respond to Leads in Facebook Messenger Within 5 Minutes"
+            const task = {
+              title: taskTitle,
+              description: `Part of outcome: ${outcome.outcomeName}. ${outcome.successExplanation}`,
+              outcome: outcome.outcomeName,
+              outcomeExplanation: outcome.successExplanation,
+              // Assign impact based on outcome priority (first outcome = highest priority)
+              impactRating: Math.max(10 - outcomeIndex * 2, 5),
+              // Effort rating based on task complexity (inferred from frequency)
+              effortRating: taskTitle.includes('Within 5 Minutes') || taskTitle.includes('Real-time') ? 6 : 
+                           taskTitle.includes('Daily') ? 4 : 
+                           taskTitle.includes('Weekly') ? 3 : 5,
+              // Estimated hours based on frequency
+              estimatedHours: taskTitle.includes('Daily') || taskTitle.includes('Twice Daily') ? 10 :
+                             taskTitle.includes('Weekly') ? 3 :
+                             taskTitle.includes('Real-time') || taskTitle.includes('Within') ? 15 : 5,
+              frequency: this.extractFrequency(taskTitle),
+              tool: this.extractTool(taskTitle)
+            };
+            
+            // Calculate delegation score
+            task['delegationScore'] = task.impactRating - task.effortRating;
+            
+            allTasks.push(task);
+          });
+        });
 
         // Sort by delegation readiness (highest score first)
-        enhancedTasks.sort((a: any, b: any) => b.delegationScore - a.delegationScore);
+        allTasks.sort((a: any, b: any) => b.delegationScore - a.delegationScore);
         
-        SharedAnalysisLogger.aiAnalysis(5, Date.now(), analysis.overallConfidence, {
-          tasksExtracted: enhancedTasks.length,
-          averageImpact: enhancedTasks.reduce((sum: number, t: any) => sum + t.impactRating, 0) / enhancedTasks.length,
-          averageEffort: enhancedTasks.reduce((sum: number, t: any) => sum + t.effortRating, 0) / enhancedTasks.length
+        SharedAnalysisLogger.aiAnalysis(5, Date.now(), analysis.overallConfidence || 0.8, {
+          outcomesIdentified: coreOutcomes.length,
+          totalTasksExtracted: allTasks.length,
+          averageImpact: allTasks.length > 0 ? allTasks.reduce((sum: number, t: any) => sum + t.impactRating, 0) / allTasks.length : 0,
+          averageEffort: allTasks.length > 0 ? allTasks.reduce((sum: number, t: any) => sum + t.effortRating, 0) / allTasks.length : 0
         });
 
         return {
           data: {
-            keyTasks: enhancedTasks,
+            keyTasks: allTasks,
+            coreOutcomes: coreOutcomes, // Include the full outcome structure for reference
             talentWorkHours: analysis.workHours,
             talentWorkTimezone: analysis.workTimezone
           },
           metadata: {
-            source: 'AI Task Analysis',
-            tasksFound: enhancedTasks.length,
-            delegationReadiness: enhancedTasks.filter((t: any) => t.delegationScore > 3).length,
+            source: 'AI Outcome-Based Task Analysis',
+            outcomesIdentified: coreOutcomes.length,
+            tasksFound: allTasks.length,
+            delegationReadiness: allTasks.filter((t: any) => t.delegationScore > 3).length,
             contextSources: allPreviousData ? Object.keys(allPreviousData).length : 0
           },
-          overallConfidence: analysis.overallConfidence
+          overallConfidence: analysis.overallConfidence || 0.8
         };
       } catch (error) {
         SharedAnalysisLogger.error('AI key tasks analysis failed', { 
@@ -600,7 +632,7 @@ export class AIWorkflowAnalyzer {
     ` : '';
 
     return `
-      You are analyzing a business consultation transcript to extract specific, actionable tasks that can be delegated to a virtual assistant.
+      You are analyzing a business consultation transcript to identify critical tasks organized by core role outcomes.
 
       ${personalContext}
       ${businessContext}
@@ -610,68 +642,97 @@ export class AIWorkflowAnalyzer {
       TRANSCRIPT TO ANALYZE:
       ${context.meetingTranscript}
 
-      Extract EXACTLY 16 specific tasks mentioned or implied in the conversation. Ensure you provide diverse tasks across these categories:
-      - Administrative tasks (scheduling, data entry, invoicing, documentation)
-      - Communication tasks (follow-ups, client updates, email management)
-      - Research tasks (market research, competitor analysis, vendor research)
-      - Content tasks (social media, documentation, report writing)
-      - Process tasks (workflow setup, system management, data processing)
-      - Operations tasks (quality control, reporting, monitoring)
-      - Customer service tasks (support, onboarding, feedback management)
-      - Financial tasks (expense tracking, payment processing, reconciliation)
-      - Marketing tasks (campaign management, lead generation, analytics)
-      - Technical tasks (system maintenance, backup management, integrations)
+      ## STEP-BY-STEP INSTRUCTIONS:
       
-      CRITICAL: You must provide exactly 16 tasks. If the transcript doesn't mention enough tasks explicitly, infer logical tasks based on the business context and industry requirements.
+      Step 1: Identify the 3-4 core role outcomes from the conversation
+      Step 2: For each outcome, determine which tasks directly contribute to achieving it
+      Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
+      Step 4: Format each task in "Verb Noun Tool Frequency" structure
+      Step 5: Organize everything under clear headings following the template
 
-      For each task, provide COMPREHENSIVE details:
-      
-      1. title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
-      
-      2. description: A DETAILED 3-4 sentence description that includes:
-         - The primary purpose and business impact of this task
-         - Specific responsibilities and activities involved
-         - Key deliverables or outcomes expected
-         - Tools, systems, or processes that will be used
-         - How this task connects to other business operations
-         - Any specific requirements, deadlines, or quality standards
-         
-         Example: "Manage and process all incoming customer quotes through the Simpro system, ensuring accurate data entry and timely follow-up. This involves reviewing quote requests, inputting detailed specifications, calculating pricing based on current rates, and tracking quote status through to approval or rejection. The role requires coordinating with the sales team for clarifications, maintaining the quote pipeline dashboard, and generating weekly reports on quote conversion rates. Success metrics include maintaining 24-hour turnaround times and achieving 98% data accuracy."
-      
-      3. impactRating: 1-10 scale (how important is this task for business success)
-      4. effortRating: 1-10 scale (how difficult is this to train someone to do)
-      5. estimatedHours: Weekly hours needed for this task
+      ## INSTRUCTION:
+      Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). 
+      For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
-      Return JSON with this structure containing EXACTLY 16 tasks:
+      ## TASK FORMAT REQUIREMENTS:
+      Each task MUST follow "Verb Noun Tool Frequency" format.
+      
+      Examples:
+      - "Respond to Leads in Facebook Messenger Within 5 Minutes"
+      - "Update Job Status in Spreadsheet Daily"
+      - "Schedule Appointments in Calendar System Real-time"
+      - "Generate Invoices in QuickBooks After Job Completion"
+      - "Post Content on Social Media Weekly"
+      - "Process Quotes in Simpro Within 2 Hours"
+      - "Send Follow-up Emails in CRM System Within 24 Hours"
+      - "Upload Documents to Google Drive Immediately"
+      - "Monitor Reviews on Google Business Every Morning"
+      - "Reconcile Payments in Xero Weekly"
+
+      ## FOCUS ON TASKS THAT:
+      - Have direct causal relationships to the outcome
+      - Are specific and measurable
+      - Include the tool/system used when applicable
+      - Specify timing or frequency
+      - Would guarantee success if done consistently
+
+      ## OUTPUT STRUCTURE:
+      Return a JSON object with exactly 3-4 core outcomes. Each outcome should have:
+      1. A clear outcome name
+      2. An explanation of how tasks ensure success
+      3. 4-6 specific tasks in the correct format
+
       {
-        "keyTasks": [
+        "coreOutcomes": [
           {
-            "title": "Process Quotes in Simpro",
-            "description": "Comprehensive multi-sentence description with specific responsibilities, tools, processes, and success metrics as shown in the example above",
-            "impactRating": 8,
-            "effortRating": 3,
-            "estimatedHours": 5
+            "outcomeName": "Increase Sales Conversion Rate",
+            "successExplanation": "These tasks will ensure timely customer engagement and systematic follow-up, addressing the challenge of lost opportunities due to slow response times and lack of consistent communication.",
+            "tasks": [
+              "Respond to Leads in Facebook Messenger Within 5 Minutes",
+              "Update Quote Status in Simpro Daily",
+              "Send Follow-up Emails in CRM System Within 24 Hours",
+              "Schedule Sales Appointments in Calendar System Real-time",
+              "Generate Personalized Quotes in Simpro Within 2 Hours"
+            ]
           },
           {
-            "title": "Manage Email Communications",
-            "description": "Handle all customer email communications including inquiries, follow-ups, and support requests. Maintain professional tone and response times under 2 hours during business hours.",
-            "impactRating": 7,
-            "effortRating": 4,
-            "estimatedHours": 6
+            "outcomeName": "Improve Operational Efficiency",
+            "successExplanation": "Consistent execution of these administrative tasks will free up 15+ hours weekly for strategic work, solving the current challenge of business owner burnout and reactive management.",
+            "tasks": [
+              "Process Invoices in QuickBooks Daily",
+              "Update Project Status in Spreadsheet Every Morning",
+              "Organize Documents in Google Drive Weekly",
+              "Manage Email Inbox in Outlook Twice Daily",
+              "Create Reports in Excel Weekly"
+            ]
+          },
+          {
+            "outcomeName": "Enhance Customer Satisfaction",
+            "successExplanation": "These customer-focused tasks ensure proactive communication and timely support, directly addressing complaints about poor responsiveness and lack of updates.",
+            "tasks": [
+              "Send Job Updates via SMS After Each Milestone",
+              "Monitor Reviews on Google Business Every Morning",
+              "Respond to Support Tickets in Zendesk Within 2 Hours",
+              "Schedule Check-in Calls in Calendar System Weekly",
+              "Update Customer Portal in CRM System Daily"
+            ]
           }
-          // ... continue for exactly 16 total tasks
         ],
+        "totalTaskCount": 15,
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
       }
-      
-      CRITICAL REQUIREMENTS:
-      1. Generate EXACTLY 16 tasks - no more, no less
-      2. Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes
-      3. Ensure diversity across task categories (administrative, communication, research, content, process, operations, customer service, financial, marketing, technical)
-      4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 16 tasks
-      5. Do not provide single-line descriptions
+
+      ## CRITICAL REQUIREMENTS:
+      1. Identify EXACTLY 3-4 core role outcomes based on the conversation
+      2. Each outcome MUST have 4-6 tasks (total of 12-18 tasks across all outcomes)
+      3. Every task MUST follow "Verb Noun Tool Frequency" format
+      4. Success explanations must reference specific challenges from the conversation
+      5. Group related tasks under their corresponding outcome
+      6. Ensure tasks have direct causal relationships to their outcome
+      7. Include timing/frequency for EVERY task (Within X Minutes/Hours, Daily, Weekly, Real-time, etc.)
+      8. Base outcomes and tasks on transcript content, supplemented with industry standards if needed
     `;
   }
 
@@ -1638,6 +1699,72 @@ Transcript: ${transcript}`
   }
 
   // Utility methods
+  private static extractFrequency(taskTitle: string): string {
+    // Extract frequency from task title
+    // Examples: "Within 5 Minutes", "Daily", "Weekly", "Real-time", "After Job Completion"
+    const frequencyPatterns = [
+      /Within \d+ (Minutes?|Hours?|Days?)/i,
+      /Daily/i,
+      /Weekly/i,
+      /Monthly/i,
+      /Real-time/i,
+      /Immediately/i,
+      /Every (Morning|Evening|Day|Week|Month)/i,
+      /Twice (Daily|Weekly|Monthly)/i,
+      /After (Each|Every) \w+/i
+    ];
+    
+    for (const pattern of frequencyPatterns) {
+      const match = taskTitle.match(pattern);
+      if (match) {
+        return match[0];
+      }
+    }
+    
+    return 'As Needed';
+  }
+  
+  private static extractTool(taskTitle: string): string {
+    // Extract tool/system from task title
+    // Examples: "in Facebook Messenger", "in Spreadsheet", "in QuickBooks", "on Social Media"
+    const toolPatterns = [
+      /in ([A-Z]\w+(?:\s+\w+)*)/g,  // "in Simpro", "in Google Drive"
+      /via ([A-Z]\w+(?:\s+\w+)*)/g, // "via SMS", "via Email"
+      /on ([A-Z]\w+(?:\s+\w+)*)/g,  // "on Social Media", "on Google Business"
+      /using ([A-Z]\w+(?:\s+\w+)*)/g // "using CRM System"
+    ];
+    
+    for (const pattern of toolPatterns) {
+      const matches = taskTitle.matchAll(pattern);
+      for (const match of matches) {
+        if (match[1]) {
+          return match[1];
+        }
+      }
+    }
+    
+    // Look for common tool names even without prepositions
+    const commonTools = [
+      'Facebook Messenger', 'WhatsApp', 'SMS', 'Email',
+      'Spreadsheet', 'Excel', 'Google Sheets',
+      'QuickBooks', 'Xero', 'MYOB',
+      'CRM System', 'HubSpot', 'Salesforce', 'Pipedrive',
+      'Calendar System', 'Google Calendar', 'Outlook',
+      'Social Media', 'Instagram', 'Facebook', 'LinkedIn',
+      'Google Drive', 'Dropbox', 'OneDrive',
+      'Simpro', 'ServiceM8', 'Tradify',
+      'Zendesk', 'Freshdesk', 'Help Scout'
+    ];
+    
+    for (const tool of commonTools) {
+      if (taskTitle.includes(tool)) {
+        return tool;
+      }
+    }
+    
+    return 'Business System';
+  }
+  
   private static extractSentencesWithKeywords(text: string, keywords: string[]): string[] {
     const sentences = text.split(/[.!?]+/);
     return sentences
