@@ -1120,6 +1120,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                       </p>
                     </div>
                   )}
+                </>
               )}
             </div>
           </div>
