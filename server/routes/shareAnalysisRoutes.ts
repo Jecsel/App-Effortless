@@ -116,6 +116,67 @@ router.post('/meetings/:meetingId/share', async (req, res) => {
   }
 });
 
+// Get current domain information
+router.get('/current-domain', async (req, res) => {
+  try {
+    const detectedDomain = {
+      // What the Express request detects
+      requestProtocol: req.protocol,
+      requestHost: req.get('host'),
+      requestHostname: req.hostname,
+      requestHeaders: {
+        host: req.headers.host,
+        'x-forwarded-host': req.headers['x-forwarded-host'],
+        'x-forwarded-proto': req.headers['x-forwarded-proto'],
+        origin: req.headers.origin,
+        referer: req.headers.referer
+      },
+      
+      // Environment variables
+      environment: {
+        FRONTEND_URL: process.env.FRONTEND_URL || 'not set',
+        BASE_URL: process.env.BASE_URL || 'not set', 
+        APP_URL: process.env.APP_URL || 'not set',
+        REPLIT_DEV_DOMAIN: process.env.REPLIT_DEV_DOMAIN || 'not set',
+        REPLIT_DOMAINS: process.env.REPLIT_DOMAINS || 'not set',
+        AUTH0_PROD_CALLBACK_URL: process.env.AUTH0_PROD_CALLBACK_URL || 'not set'
+      },
+      
+      // What would be used for share URLs
+      standardShareUrl: `${req.protocol}://${req.get('host')}/share/{shareToken}`,
+      typeformShareUrl: `${req.protocol}://${req.get('host')}/share/typeform/{shareToken}`,
+      
+      // Alternative constructions if FRONTEND_URL was set
+      withFrontendUrl: process.env.FRONTEND_URL 
+        ? `${process.env.FRONTEND_URL}/share/{shareToken}` 
+        : 'FRONTEND_URL not configured',
+        
+      // Production vs Development detection
+      isProduction: req.get('host')?.includes('effortlessva.ai') || false,
+      isDevelopment: req.get('host')?.includes('replit.dev') || req.get('host')?.includes('localhost') || false,
+      
+      // Recommended domain
+      recommendedDomain: req.get('host')?.includes('effortlessva.ai') 
+        ? 'https://app.effortlessva.ai' 
+        : `${req.protocol}://${req.get('host')}`
+    };
+
+    res.json({
+      success: true,
+      message: 'Domain detection successful',
+      currentDomain: `${req.protocol}://${req.get('host')}`,
+      domainDetails: detectedDomain
+    });
+  } catch (error) {
+    console.error('Error detecting domain:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to detect domain',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Test SMS endpoint
 router.post('/test-sms', async (req, res) => {
   try {
