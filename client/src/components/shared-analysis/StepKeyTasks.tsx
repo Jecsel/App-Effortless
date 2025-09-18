@@ -1121,8 +1121,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                     </div>
                   )}
               )}
+            </div>
         </div>
-      </div>
       </CardContent>
     </Card>
 
@@ -1168,7 +1168,10 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                   {talentWorkTimezone ? (
                     <span className="flex items-center gap-2">
                       <Globe className="w-4 h-4" />
-                      {formatTimezoneDisplay(talentWorkTimezone)}
+                      {(() => {
+                        const option = getTimezoneOption(talentWorkTimezone);
+                        return option ? formatTimezoneDisplay(option) : talentWorkTimezone;
+                      })()}
                       {currentTimeInZone && (
                         <span className="text-xs text-gray-500 ml-2">
                           ({currentTimeInZone})
@@ -1188,7 +1191,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                     {sortedTimezones.map((option) => (
                       <CommandItem
                         key={option.value}
-                        value={option.searchText}
+                        value={option.label}
                         onSelect={() => {
                           setTalentWorkTimezone(option.value);
                           onDataChange({
