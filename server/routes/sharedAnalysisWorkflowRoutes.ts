@@ -2092,9 +2092,83 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         keyTasks: safeArrayCoercion(data.keyTasks) || [],
       };
     } else if (step === 5) {
+      const keyTasks = safeArrayCoercion(data.keyTasks) || [];
+      
+      // Transform keyTasks into grouped coreOutcomes structure
+      // Since tasks don't have outcome property, create intelligent groupings based on task content
+      const transformedCoreOutcomes: any[] = [];
+      const outcomeGroups = new Map<string, { outcomeName: string; successExplanation: string; tasks: any[] }>();
+      
+      // Helper function to determine outcome category based on task content
+      const determineOutcome = (task: any): string => {
+        const title = task.title?.toLowerCase() || '';
+        const description = task.description?.toLowerCase() || '';
+        const content = `${title} ${description}`;
+        
+        if (content.includes('quote') || content.includes('estimat') || content.includes('pricing') || content.includes('propos')) {
+          return 'Streamline Quote Management';
+        } else if (content.includes('account') || content.includes('financial') || content.includes('bookkeep') || content.includes('invoic')) {
+          return 'Optimize Financial Operations';
+        } else if (content.includes('project') || content.includes('coordinat') || content.includes('manage') || content.includes('oversee')) {
+          return 'Enhance Project Management';
+        } else if (content.includes('client') || content.includes('customer') || content.includes('communication') || content.includes('relationship')) {
+          return 'Strengthen Client Relations';
+        } else {
+          return 'Scale Business Operations';
+        }
+      };
+
+      // Helper function to generate success explanation based on outcome
+      const getSuccessExplanation = (outcomeName: string): string => {
+        switch (outcomeName) {
+          case 'Streamline Quote Management':
+            return 'Efficient quoting processes that reduce turnaround time, improve accuracy, and increase conversion rates through systematic quote management and follow-up procedures.';
+          case 'Optimize Financial Operations':
+            return 'Well-organized financial systems that ensure accurate bookkeeping, timely invoice processing, and comprehensive financial reporting for better business decision-making.';
+          case 'Enhance Project Management':
+            return 'Structured project coordination that ensures timely delivery, efficient resource allocation, and clear communication across all project stakeholders.';
+          case 'Strengthen Client Relations':
+            return 'Improved client communication and relationship management that leads to higher satisfaction, increased retention, and more referral opportunities.';
+          case 'Scale Business Operations':
+            return 'Streamlined operational processes that support business growth, improve efficiency, and create scalable systems for future expansion.';
+          default:
+            return 'Improved operational efficiency and business outcomes through systematic task management and process optimization.';
+        }
+      };
+      
+      // Group tasks by their determined outcome
+      keyTasks.forEach((task: any) => {
+        if (task.title) {
+          const outcomeName = determineOutcome(task);
+          
+          if (!outcomeGroups.has(outcomeName)) {
+            outcomeGroups.set(outcomeName, {
+              outcomeName,
+              successExplanation: getSuccessExplanation(outcomeName),
+              tasks: []
+            });
+          }
+          
+          // Add full task object instead of just title
+          outcomeGroups.get(outcomeName)!.tasks.push({
+            title: task.title,
+            description: task.description,
+            priority: task.priority,
+            estimatedHours: task.estimatedHours,
+            impactRating: task.impactRating,
+            effortRating: task.effortRating,
+            delegationScore: task.delegationScore,
+            isApproved: task.isApproved
+          });
+        }
+      });
+      
+      // Convert to array
+      transformedCoreOutcomes.push(...Array.from(outcomeGroups.values()));
+      
       stepData = {
-        keyTasks: safeArrayCoercion(data.keyTasks) || [],
-        coreOutcomes: data.coreObjectives || [],  // Use direct access instead of safeArrayCoercion since Drizzle auto-parses JSON
+        keyTasks: keyTasks,
+        coreOutcomes: transformedCoreOutcomes,
         talentWorkHours: data.talentWorkHours,
         talentWorkTimezone: data.talentWorkTimezone,
       };

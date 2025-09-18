@@ -611,10 +611,15 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Check if we have tasks in any category for proceed validation
   const canProceed = useMemo(() => {
+    // Check AI-generated outcomes first
+    if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
+      return initialData.coreOutcomes.some((outcome: any) => outcome.tasks && outcome.tasks.length > 0);
+    }
+    // Fallback to predefined categories
     return CORE_ROLE_CATEGORIES.some(category => 
       coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length > 0
     );
-  }, [coreOutcomes]);
+  }, [coreOutcomes, initialData.coreOutcomes]);
 
   // Optimistic navigation with loading state
   const handleNext = useCallback(() => {
@@ -903,39 +908,64 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         </CardHeader>
         
         <CardContent>
-          {/* Core Role Outcomes - 4 Mandatory Categories */}
+          {/* Core Role Outcomes - AI Generated */}
           <div className="mb-8">
             <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes & Critical Tasks</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes</h3>
               <p className="text-sm text-gray-600 mb-4">
-                Define tasks organized into exactly 4 mandatory categories. All tasks must follow the "Verb Noun Tool Frequency" format 
-                (e.g., "Respond to Leads in Facebook Messenger Within 5 Minutes").
+                These are your AI-analyzed core business outcomes with the specific tasks needed to achieve each objective.
               </p>
-              
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
-                {CORE_ROLE_CATEGORIES.map(category => {
-                  const taskCount = coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length;
-                  return (
-                    <div key={category} className="text-center p-2 bg-gray-50 rounded-lg">
-                      <div className={`w-3 h-3 rounded mx-auto mb-1 ${
-                        category === 'Communication' ? 'bg-blue-500' :
-                        category === 'Bookkeeping' ? 'bg-green-500' :
-                        category === 'Operations/Compliance' ? 'bg-orange-500' :
-                        'bg-purple-500'
-                      }`} />
-                      <div className="text-xs font-medium text-gray-700">{category}</div>
-                      <div className="text-xs text-gray-500">{taskCount} task{taskCount !== 1 ? 's' : ''}</div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
             
-            {/* Render each category */}
+            {/* Render AI-generated outcomes */}
             <div className="space-y-6">
-              {CORE_ROLE_CATEGORIES.map(category => 
-                renderCategorySection(category as keyof CoreRoleOutcomes)
-              )}
+              {initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes) ? 
+                initialData.coreOutcomes.map((outcome: any, index: number) => (
+                  <Card key={index} className="mb-6">
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded ${
+                          index === 0 ? 'bg-blue-500' :
+                          index === 1 ? 'bg-green-500' :
+                          'bg-orange-500'
+                        }`} />
+                        {outcome.outcomeName}
+                        <Badge variant="outline" className="ml-auto">
+                          {outcome.tasks?.length || 0} task{(outcome.tasks?.length || 0) !== 1 ? 's' : ''}
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Success Explanation */}
+                      <div>
+                        <Label className="text-sm font-medium">Success Definition</Label>
+                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">
+                          <p className="text-sm text-gray-900">{outcome.successExplanation}</p>
+                        </div>
+                      </div>
+
+                      {/* Tasks List */}
+                      <div>
+                        <Label className="text-sm font-medium">Tasks</Label>
+                        <div className="space-y-2 mt-2">
+                          {outcome.tasks?.map((task: string, taskIndex: number) => (
+                            <div key={taskIndex} className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg">
+                              <div className="flex-1">
+                                <span className="text-sm text-gray-900">{task}</span>
+                              </div>
+                            </div>
+                          )) || (
+                            <div className="text-sm text-gray-500 italic">No tasks defined for this outcome</div>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )) : 
+                CORE_ROLE_CATEGORIES.map(category => 
+                  renderCategorySection(category as keyof CoreRoleOutcomes)
+                )
+              }
             </div>
             
             <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
@@ -978,7 +1008,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           )}
           
           {/* Show empty state when no tasks exist */}
-          {keyTasks.length === 0 && (!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes]?.tasks?.length > 0)) && (
+          {keyTasks.length === 0 && (!initialData.coreOutcomes || !(Array.isArray(initialData.coreOutcomes) && initialData.coreOutcomes.some((outcome: any) => outcome.tasks && outcome.tasks.length > 0))) && (!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes]?.tasks?.length > 0)) && (
             <div className="text-center py-12 text-gray-500">
               <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
               <>
