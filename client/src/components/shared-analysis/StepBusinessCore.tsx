@@ -84,6 +84,44 @@ export function StepBusinessCore({
     const comprehensiveAnalysisCompleted = submissionData?.aiConfidenceScores?.comprehensiveAnalysisCompleted;
     const analysisSource = submissionData?.aiConfidenceScores?.analysisSource;
     
+    // Helper to check if field was prefilled from GHL
+    const isGHLPrefilled = (field: string): boolean => {
+      // Check if we have GHL contact data and it includes this field
+      if (contactData?.success && (contactData as any)?.data) {
+        const data = (contactData as any).data;
+        switch(field) {
+          case 'website':
+            return !!data.website;
+          case 'businessDescription':
+            return !!(data.businessDescription || data.companyName);
+          case 'industryType':
+            return !!data.industryType;
+          case 'businessRunningLength':
+            return !!data.businessRunningLength;
+          default:
+            return false;
+        }
+      }
+      // Also check submission data for prefilled info
+      if (submissionData?.prefilledFrom && submissionData.prefilledFrom !== 'none') {
+        const prefilledFields = submissionData.prefilledFields || [];
+        return prefilledFields.includes(field);
+      }
+      return false;
+    };
+    
+    // If field was prefilled from GHL and no AI analysis exists yet
+    if (isGHLPrefilled(fieldName) && !aiAnalysisMetadata) {
+      const ghlSource = submissionData?.prefilledFrom || 'ghl';
+      return {
+        confidence: 0,
+        evidence: [],
+        summary: '',
+        notAnalyzedReason: `Pre-filled from GoHighLevel contact record${ghlSource === 'ghl_linked' ? ' (linked account)' : ghlSource === 'ghl_matched' ? ' (auto-matched)' : ''}`,
+        dataSource: 'ghl_crm' as const
+      };
+    }
+    
     // If no aiAnalysisMetadata yet, check if analysis has been triggered
     if (!aiAnalysisMetadata) {
       // If analysis is in progress or completed, show as AI-analyzed
@@ -99,6 +137,18 @@ export function StepBusinessCore({
             ? 'Analysis is currently processing in the background.'
             : 'Analysis completed but evidence details are still loading.',
           dataSource: 'ai_transcript' as const  // Mark as AI even while loading
+        };
+      }
+      
+      // Check again for GHL prefilling when no analysis
+      if (isGHLPrefilled(fieldName)) {
+        const ghlSource = submissionData?.prefilledFrom || 'ghl';
+        return {
+          confidence: 0,
+          evidence: [],
+          summary: '',
+          notAnalyzedReason: `Pre-filled from GoHighLevel contact record${ghlSource === 'ghl_linked' ? ' (linked account)' : ghlSource === 'ghl_matched' ? ' (auto-matched)' : ''}`,
+          dataSource: 'ghl_crm' as const
         };
       }
       

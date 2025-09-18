@@ -1068,7 +1068,7 @@ export function StepPersonalProfile({
                             hasAnalysis={(watchedFreeTime?.length || 0) > 5}
                             confidence={(prefilledMetadata.freeTimeAnalysis as any)?.confidence || 45}
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
-                            analysisType="freeTime" as const
+                            analysisType="freeTime"
                             summary={prefilledMetadata.freeTimeAnalysis?.summary || "No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."}
                             shareToken={shareToken}
                             fieldPath="personalProfile.freeTimeActivities"
