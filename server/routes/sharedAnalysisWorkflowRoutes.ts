@@ -1241,11 +1241,12 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           ).slice(0, 5) || [];
           
           // Save enhanced objectives data to database
+          // Note: Step 4 should NOT save keyTasks - that's Step 5's responsibility
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
               coreObjectives: simplifiedObjectives,
-              keyTasks: simplifiedTasks,
+              // REMOVED keyTasks from Step 4 - only Step 5 manages keyTasks
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
             })

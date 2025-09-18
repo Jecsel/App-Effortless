@@ -444,7 +444,7 @@ export function StepRoleObjectives({
     
     const formData = {
       coreObjectives: coreObjectivesData,
-      keyTasks: initialData?.keyTasks || [], // Keep existing key tasks unchanged
+      // Step 4 should NOT manage keyTasks - that's Step 5's responsibility
       talentWorkHours: initialData?.talentWorkHours || '',
       talentWorkTimezone: initialData?.talentWorkTimezone || '',
     };
@@ -836,7 +836,7 @@ export function StepRoleObjectives({
     
     const formData = {
       coreObjectives: objectivesWithRefinement,
-      keyTasks: initialData?.keyTasks || [],
+      // Step 4 should NOT manage keyTasks - that's Step 5's responsibility
       talentWorkHours: initialData?.talentWorkHours || '',
       talentWorkTimezone: initialData?.talentWorkTimezone || '',
     };
@@ -879,7 +879,7 @@ export function StepRoleObjectives({
     
     const formData = {
       coreObjectives: objectivesWithApproval,
-      keyTasks: initialData?.keyTasks || [],
+      // Step 4 should NOT manage keyTasks - that's Step 5's responsibility
       talentWorkHours: initialData?.talentWorkHours || '',
       talentWorkTimezone: initialData?.talentWorkTimezone || '',
     };
@@ -894,7 +894,7 @@ export function StepRoleObjectives({
   const handleProceed = () => {
     const completeData = {
       coreObjectives: objectives.map(obj => obj.text),
-      keyTasks: initialData?.keyTasks || [],
+      // Step 4 should NOT manage keyTasks - that's Step 5's responsibility
       talentWorkHours: initialData?.talentWorkHours || '',
       talentWorkTimezone: initialData?.talentWorkTimezone || '',
     };
