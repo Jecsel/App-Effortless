@@ -924,49 +924,68 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             </div>
             
             {/* Render AI-generated outcomes */}
-            <div className="space-y-6">
+            <div className="space-y-8">
               {(initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes) && initialData.coreOutcomes.length > 0) ? 
                 initialData.coreOutcomes.map((outcome: any, index: number) => (
-                  <Card key={index} className="mb-6">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <div className={`w-4 h-4 rounded ${
-                          index === 0 ? 'bg-blue-500' :
-                          index === 1 ? 'bg-green-500' :
-                          'bg-orange-500'
-                        }`} />
-                        {outcome.outcomeName}
-                        <Badge variant="outline" className="ml-auto">
-                          {outcome.tasks?.length || 0} task{(outcome.tasks?.length || 0) !== 1 ? 's' : ''}
-                        </Badge>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      {/* Success Explanation */}
-                      <div>
-                        <Label className="text-sm font-medium">Success Definition</Label>
-                        <div className="mt-1 p-3 bg-gray-50 rounded-lg">
-                          <p className="text-sm text-gray-900">{outcome.successExplanation}</p>
-                        </div>
-                      </div>
-
-                      {/* Tasks List */}
-                      <div>
-                        <Label className="text-sm font-medium">Tasks</Label>
-                        <div className="space-y-2 mt-2">
-                          {outcome.tasks?.map((task: string, taskIndex: number) => (
-                            <div key={taskIndex} className="flex items-center gap-2 p-3 bg-gray-50 rounded-lg">
-                              <div className="flex-1">
-                                <span className="text-sm text-gray-900">{task}</span>
+                  <div key={index} className="space-y-4">
+                    {/* Outcome Header */}
+                    <div className="border-b border-gray-200 pb-2">
+                      <h4 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                        <span>Outcome {index + 1}:</span>
+                        <span className="text-blue-600">{outcome.outcomeName}</span>
+                      </h4>
+                      {outcome.successExplanation && (
+                        <p className="text-sm text-gray-600 mt-1">{outcome.successExplanation}</p>
+                      )}
+                    </div>
+                    
+                    {/* Tasks List */}
+                    <div className="space-y-3 pl-4">
+                      {outcome.tasks?.map((task: string, taskIndex: number) => (
+                        <div key={taskIndex} className="border border-gray-200 rounded-lg p-4 bg-white">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <h5 className="font-medium text-gray-900 mb-2">{task}</h5>
+                              <p className="text-sm text-gray-600 mb-3">
+                                Part of outcome: {outcome.outcomeName}. This task supports the overall goal of achieving this business outcome.
+                              </p>
+                              <div className="flex items-center gap-4 text-xs text-gray-500">
+                                <div className="flex items-center gap-1">
+                                  <span className="font-medium">Impact:</span>
+                                  <div className="flex">
+                                    {[...Array(5)].map((_, i) => (
+                                      <div key={i} className="w-2 h-2 rounded-full bg-yellow-400 mr-0.5"></div>
+                                    ))}
+                                  </div>
+                                  <span className="ml-1">10/10</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <span className="font-medium">Effort:</span>
+                                  <div className="flex">
+                                    {[...Array(3)].map((_, i) => (
+                                      <div key={i} className="w-2 h-2 rounded-full bg-blue-400 mr-0.5"></div>
+                                    ))}
+                                    {[...Array(2)].map((_, i) => (
+                                      <div key={i} className="w-2 h-2 rounded-full bg-gray-300 mr-0.5"></div>
+                                    ))}
+                                  </div>
+                                  <span className="ml-1">3/10</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <span>🕐 3h</span>
+                                </div>
                               </div>
                             </div>
-                          )) || (
-                            <div className="text-sm text-gray-500 italic">No tasks defined for this outcome</div>
-                          )}
+                            <button className="text-red-500 hover:text-red-700 text-sm font-medium px-2 py-1">
+                              Remove
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                      )) || (
+                        <div className="text-sm text-gray-500 italic pl-4">No tasks defined for this outcome</div>
+                      )}
+                    </div>
+                  </div>
                 )) : 
                 CORE_ROLE_CATEGORIES.map(category => 
                   renderCategorySection(category as keyof CoreRoleOutcomes)
