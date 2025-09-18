@@ -534,7 +534,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'keyTasks',
       section: 'Key Tasks',
       fieldPath: 'step4.keyTasks',
-      question: 'What are the 16 key tasks to achieve these objectives?',
+      question: 'Key Tasks',
       description: 'These are the comprehensive tasks and activities that will be delegated to your virtual assistant',
       type: 'tasks',
       required: false,
