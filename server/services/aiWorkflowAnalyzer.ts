@@ -647,79 +647,88 @@ PREVIOUS ANALYSIS CONTEXT:
 - Business Description: ${allPreviousData.businessDescription || 'Not specified'}
 ` : '';
 
-    return `You are a Virtual Assistant Role Outcomes Specialist. Generate Core Role Outcomes organized into EXACTLY 4 mandatory categories.
+    return `You are a Virtual Assistant Role Outcomes Specialist. Analyze the conversation to identify critical tasks organized by core role outcomes.
 
 ${contextInfo}
 
 TRANSCRIPT TO ANALYZE:
-${transcript.substring(0, 2000)}...
+${transcript.substring(0, 2500)}...
 
-CRITICAL REQUIREMENTS:
-1. Generate EXACTLY 4 categories: Communication, Bookkeeping, Operations/Compliance, Systems/Processes
-2. Each task must follow "Verb Noun Tool Frequency" format exactly
-3. Group related tasks under their corresponding outcome rather than listing all tasks together
-4. SUCCESS EXPLANATIONS must start with "How these tasks ensure success:" and explain how the tasks in this category address specific business needs
-5. Examples of correct format:
-   - "Respond to Leads in Facebook Messenger Within 5 Minutes"
-   - "Update Invoices in QuickBooks Every Tuesday"
-   - "Schedule Appointments using Google Calendar Within 2 Hours"
-   - "Process Orders through Shopify Within 1 Business Day"
+STEP-BY-STEP INSTRUCTIONS:
+Step 1: Identify the 3-4 core role outcomes from the conversation
+Step 2: For each outcome, determine which tasks directly contribute to achieving it
+Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
+Step 4: Format each task in "Verb Noun Tool Frequency" structure
+Step 5: Organize everything under clear headings following the template
 
-TASK FORMAT RULES:
+INSTRUCTION:
+Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
+
+TASK FORMAT REQUIREMENTS:
 - Start with action verb (Respond, Update, Create, Process, Monitor, etc.)
 - Include specific noun/object (Leads, Invoices, Appointments, etc.)
-- Specify tool/platform (in/using/via/through + Tool Name)
-- End with frequency/timing (Within X time, Every X, By X, etc.)
+- Specify tool/platform when applicable (in/using/via/through + Tool Name)
+- End with frequency/timing (Within X time, Every X, By X, At X, etc.)
 
-SUCCESS EXPLANATION FORMAT:
-- MUST start with "How these tasks ensure success:"
-- Explain how completing these tasks addresses specific business needs
-- Connect the tasks to business outcomes and efficiency improvements
-- Be specific about the impact on the business operation
+TASK FORMAT EXAMPLES:
+- "Respond to Leads in Facebook Messenger Within 5 Minutes"
+- "Update Job Status in Spreadsheet Daily"
+- "Schedule Appointments in Calendar System Real-time"
+- "Generate Invoices in QuickBooks After Job Completion"
+- "Post Content on Social Media Weekly"
 
-MANDATORY JSON RESPONSE FORMAT:
+FOCUS ON TASKS THAT:
+- Have direct causal relationships to the outcome
+- Are specific and measurable
+- Include the tool/system used when applicable
+- Specify timing or frequency
+- Would guarantee success if done consistently
+
+CRITICAL RULE: Group related tasks under their corresponding outcome rather than listing all tasks together.
+
+OUTPUT STRUCTURE:
+For each Core Role Outcome:
+1. State the outcome as a clear heading
+2. Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
+3. List specific tasks in "Verb Noun Tool Frequency" format
+
+JSON RESPONSE FORMAT:
 {
-  "Communication": {
-    "outcomeName": "Communication",
-    "successExplanation": "How these tasks ensure success: By maintaining consistent and timely communication with clients and prospects, the business builds trust, reduces misunderstandings, and captures opportunities before they are lost to competitors.",
+  "[Outcome 1 Name]": {
+    "outcomeName": "[Clear outcome name based on business needs]",
+    "successExplanation": "How these tasks ensure success: [Brief explanation of how consistent execution of these tasks achieves the outcome and addresses challenges]",
     "tasks": [
-      "Respond to Client Inquiries via Email Within 4 Hours",
-      "Follow up with Prospects using CRM System Every Friday"
+      "[Task 1 in Verb Noun Tool Frequency format]",
+      "[Task 2 in Verb Noun Tool Frequency format]",
+      "[Task 3 in Verb Noun Tool Frequency format]"
     ]
   },
-  "Bookkeeping": {
-    "outcomeName": "Bookkeeping", 
-    "successExplanation": "How these tasks ensure success: Regular financial record maintenance ensures accurate cash flow tracking, timely invoicing, and compliance with tax requirements, preventing costly errors and missed payments.",
+  "[Outcome 2 Name]": {
+    "outcomeName": "[Clear outcome name]",
+    "successExplanation": "How these tasks ensure success: [Explanation]",
     "tasks": [
-      "Update Financial Records in QuickBooks Every Monday",
-      "Process Invoices through Accounting System Within 24 Hours"
+      "[Tasks in proper format]"
     ]
   },
-  "Operations/Compliance": {
-    "outcomeName": "Operations/Compliance",
-    "successExplanation": "How these tasks ensure success: Systematic monitoring and compliance management prevents operational bottlenecks, ensures regulatory adherence, and maintains quality standards that protect business reputation.",
+  "[Outcome 3 Name]": {
+    "outcomeName": "[Clear outcome name]",
+    "successExplanation": "How these tasks ensure success: [Explanation]",
     "tasks": [
-      "Monitor Project Status using Project Management Tool Daily",
-      "Update Compliance Documents in Document System Monthly"
-    ]
-  },
-  "Systems/Processes": {
-    "outcomeName": "Systems/Processes",
-    "successExplanation": "How these tasks ensure success: Regular system maintenance and process documentation ensures business continuity, knowledge preservation, and scalable operations that support growth without increasing chaos.",
-    "tasks": [
-      "Backup Data to Cloud Storage Every Sunday",
-      "Update Process Documentation in Knowledge Base Weekly"
+      "[Tasks in proper format]"
     ]
   }
 }
 
-VALIDATION REQUIREMENTS:
-- Each category MUST have at least 2 tasks
-- ALL tasks MUST follow the exact "Verb Noun Tool Frequency" format
-- Success explanations MUST start with "How these tasks ensure success:" and be at least 50 characters
-- Tasks must be specific to the business context from the transcript
+VALIDATION CHECKLIST:
+✓ Identified 3-4 core role outcomes from the conversation
+✓ Each outcome has 2-5 specific tasks
+✓ All tasks follow "Verb Noun Tool Frequency" format exactly
+✓ Success explanations start with "How these tasks ensure success:"
+✓ Tasks are grouped under their corresponding outcome
+✓ Tasks have direct causal relationship to the outcome
+✓ Tasks are specific to the business context from transcript
 
-Return ONLY the JSON response, no additional text.`;
+Return ONLY the JSON response with 3-4 outcomes, no additional text.`;
   }
 
   // Parse AI response for Core Role Outcomes
@@ -733,14 +742,15 @@ Return ONLY the JSON response, no additional text.`;
       const cleanedContent = content.replace(/```json\s*|\s*```/g, '').trim();
       const parsed = JSON.parse(cleanedContent);
       
-      // Validate format compliance
+      // Validate format compliance with flexible outcome names
       const formatCompliance = this.validateCoreRoleOutcomesFormat(parsed);
       
-      const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
-      const hasAllCategories = requiredCategories.every(cat => parsed[cat]);
+      // Check if we have 3-4 outcomes (flexible names now)
+      const outcomeCount = Object.keys(parsed).length;
+      const hasValidOutcomeCount = outcomeCount >= 3 && outcomeCount <= 4;
       
-      const confidence = hasAllCategories && formatCompliance.validTasksPercentage > 80 ? 0.9 : 
-                        hasAllCategories ? 0.7 : 0.5;
+      const confidence = hasValidOutcomeCount && formatCompliance.validTasksPercentage > 80 ? 0.9 : 
+                        hasValidOutcomeCount ? 0.7 : 0.5;
 
       return {
         coreOutcomes: parsed,
@@ -759,41 +769,55 @@ Return ONLY the JSON response, no additional text.`;
 
   // Validate Core Role Outcomes format compliance
   private static validateCoreRoleOutcomesFormat(outcomes: any): any {
-    const TASK_FORMAT_PATTERN = /^[A-Z][a-z]+\s+[A-Z][a-zA-Z\s]*\s+(in|using|with|via|through)\s+[A-Z][a-zA-Z\s]*\s+(within|every|by|at)\s+[A-Za-z0-9\s]+$/;
+    // More flexible pattern that allows for variations in task format
+    const TASK_FORMAT_PATTERN = /^[A-Z][a-zA-Z]+(\s+[A-Za-z]+)*(\s+(in|using|with|via|through|on|to)\s+[A-Za-z][A-Za-z\s/]*)?(\s+(Within|Every|Daily|Weekly|Monthly|After|Before|At|By|Real-time)[A-Za-z0-9\s-]*)$/;
     
     const errors: string[] = [];
     let totalTasks = 0;
     let validTasks = 0;
     
-    const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+    // Flexible validation for any outcome names (not fixed categories)
+    const outcomeKeys = Object.keys(outcomes);
     
-    for (const category of requiredCategories) {
-      if (!outcomes[category]) {
-        errors.push(`Missing required category: ${category}`);
+    // Check we have 3-4 outcomes
+    if (outcomeKeys.length < 3 || outcomeKeys.length > 4) {
+      errors.push(`Expected 3-4 outcomes, got ${outcomeKeys.length}`);
+    }
+    
+    for (const outcomeKey of outcomeKeys) {
+      const outcomeData = outcomes[outcomeKey];
+      
+      // Check structure
+      if (!outcomeData.outcomeName || typeof outcomeData.outcomeName !== 'string') {
+        errors.push(`Missing or invalid outcomeName for ${outcomeKey}`);
+      }
+      
+      // Check success explanation starts with required text
+      if (!outcomeData.successExplanation || 
+          !outcomeData.successExplanation.startsWith('How these tasks ensure success:')) {
+        errors.push(`Success explanation for ${outcomeKey} must start with "How these tasks ensure success:"`);
+      }
+      
+      if (!Array.isArray(outcomeData.tasks) || outcomeData.tasks.length < 2) {
+        errors.push(`${outcomeKey} must have at least 2 tasks`);
         continue;
       }
       
-      const categoryData = outcomes[category];
-      
-      if (!categoryData.outcomeName || categoryData.outcomeName !== category) {
-        errors.push(`Invalid outcomeName for ${category}`);
-      }
-      
-      if (!categoryData.successExplanation || categoryData.successExplanation.length < 10) {
-        errors.push(`Invalid or missing successExplanation for ${category}`);
-      }
-      
-      if (!Array.isArray(categoryData.tasks) || categoryData.tasks.length === 0) {
-        errors.push(`Missing or empty tasks array for ${category}`);
-        continue;
-      }
-      
-      for (const task of categoryData.tasks) {
+      // Validate each task format
+      for (const task of outcomeData.tasks) {
         totalTasks++;
-        if (typeof task === 'string' && TASK_FORMAT_PATTERN.test(task)) {
-          validTasks++;
+        if (typeof task === 'string' && task.length > 10) {
+          // Check if task follows the general pattern
+          const hasVerb = /^[A-Z][a-zA-Z]+\s/.test(task);
+          const hasFrequency = /(Within|Every|Daily|Weekly|Monthly|After|Before|At|By|Real-time)/i.test(task);
+          
+          if (hasVerb && hasFrequency) {
+            validTasks++;
+          } else {
+            errors.push(`Task format issue in ${outcomeKey}: "${task}" - must start with verb and include frequency`);
+          }
         } else {
-          errors.push(`Invalid task format in ${category}: "${task}"`);
+          errors.push(`Invalid task in ${outcomeKey}: "${task}"`);
         }
       }
     }
@@ -805,43 +829,39 @@ Return ONLY the JSON response, no additional text.`;
       totalTasks,
       validTasks,
       errors,
-      isValid: errors.length === 0 && validTasksPercentage >= 90
+      outcomeCount: outcomeKeys.length,
+      isValid: errors.length === 0 && validTasksPercentage >= 80
     };
   }
 
   // Create default Core Role Outcomes structure
   private static createDefaultCoreOutcomes(): any {
     return {
-      Communication: {
-        outcomeName: 'Communication',
-        successExplanation: 'Clear and timely communication with clients and prospects, maintaining professional relationships and quick response times.',
+      'Streamline Client Communication': {
+        outcomeName: 'Streamline Client Communication',
+        successExplanation: 'How these tasks ensure success: By maintaining consistent and timely communication with clients and prospects, the business builds trust, reduces misunderstandings, and captures opportunities before they are lost to competitors.',
         tasks: [
-          'Respond to Client Emails using Email System Within 4 Hours',
-          'Follow up with Prospects via CRM Platform Every Week'
+          'Respond to Client Inquiries via Email Within 4 Hours',
+          'Follow up with Prospects using CRM System Weekly',
+          'Update Client Records in Database After Each Interaction'
         ]
       },
-      Bookkeeping: {
-        outcomeName: 'Bookkeeping',
-        successExplanation: 'Accurate and up-to-date financial records with timely processing of invoices and expense tracking.',
+      'Optimize Sales Process': {
+        outcomeName: 'Optimize Sales Process',
+        successExplanation: 'How these tasks ensure success: Systematic lead management and quote generation ensures no opportunities are missed, speeds up the sales cycle, and maintains professional credibility with prospects.',
         tasks: [
-          'Update Financial Records in Accounting Software Weekly',
-          'Process Invoices through QuickBooks Within 24 Hours'
+          'Update Quote Status in Spreadsheet Daily',
+          'Generate Invoices in QuickBooks After Job Completion',
+          'Document Client Communications in CRM System Real-time'
         ]
       },
-      'Operations/Compliance': {
-        outcomeName: 'Operations/Compliance',
-        successExplanation: 'Smooth daily operations with compliance requirements met and processes followed consistently.',
+      'Maintain Business Operations': {
+        outcomeName: 'Maintain Business Operations',
+        successExplanation: 'How these tasks ensure success: Regular monitoring and documentation of business processes prevents operational bottlenecks, ensures quality standards, and enables smooth scaling of the business.',
         tasks: [
           'Monitor Project Progress using Management Tool Daily',
-          'Update Compliance Files in Document System Monthly'
-        ]
-      },
-      'Systems/Processes': {
-        outcomeName: 'Systems/Processes',
-        successExplanation: 'Well-maintained systems and documented processes that support business efficiency and scalability.',
-        tasks: [
-          'Backup Important Data to Cloud Storage Weekly',
-          'Update Process Documentation in Knowledge Base Monthly'
+          'Process Paperwork through System Within 24 Hours',
+          'Update Compliance Documents in Cloud Storage Monthly'
         ]
       }
     };
