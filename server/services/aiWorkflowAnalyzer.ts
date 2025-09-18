@@ -974,20 +974,22 @@ Return ONLY the JSON response, no additional text.`;
       Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). 
       For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
+      ## STRUCTURE THE OUTPUT AS FOLLOWS:
+
+      For each Core Role Outcome:
+      - State the outcome as a clear heading
+      - Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
+      - List specific tasks in "Verb Noun Tool Frequency" format
+
       ## TASK FORMAT REQUIREMENTS:
-      Each task MUST follow "Verb Noun Tool Frequency" format.
+      Each task MUST follow "Verb Noun Tool Frequency" format exactly.
       
-      Examples:
+      Valid Examples (MUST follow this pattern):
       - "Respond to Leads in Facebook Messenger Within 5 Minutes"
       - "Update Job Status in Spreadsheet Daily"
       - "Schedule Appointments in Calendar System Real-time"
       - "Generate Invoices in QuickBooks After Job Completion"
       - "Post Content on Social Media Weekly"
-      - "Process Quotes in Simpro Within 2 Hours"
-      - "Send Follow-up Emails in CRM System Within 24 Hours"
-      - "Upload Documents to Google Drive Immediately"
-      - "Monitor Reviews on Google Business Every Morning"
-      - "Reconcile Payments in Xero Weekly"
 
       ## FOCUS ON TASKS THAT:
       - Have direct causal relationships to the outcome
@@ -996,11 +998,24 @@ Return ONLY the JSON response, no additional text.`;
       - Specify timing or frequency
       - Would guarantee success if done consistently
 
-      ## OUTPUT STRUCTURE:
-      Return a JSON object with exactly 3-4 core outcomes. Each outcome should have:
-      1. A clear outcome name
-      2. An explanation of how tasks ensure success
-      3. 4-6 specific tasks in the correct format
+      Group related tasks under their corresponding outcome rather than listing all tasks together.
+
+      ## TEMPLATE:
+
+      Core Role Outcomes & Critical Tasks
+
+      [Outcome 1 Name]
+      How these tasks ensure success: [Brief explanation of how consistent execution of these tasks achieves the outcome and addresses challenges]
+      [Task 1 in Verb Noun Tool Frequency format]
+      [Task 2 in Verb Noun Tool Frequency format]
+      [Task 3 in Verb Noun Tool Frequency format]
+
+      ## OUTPUT STRUCTURE (JSON):
+      Return ONLY the following JSON structure with exactly 3-4 core outcomes.
+      Each outcome MUST have these exact property names:
+      - outcomeName: string (the outcome title)
+      - successExplanation: string (1-2 sentences explaining how tasks ensure success)
+      - tasks: string[] (array of 4-6 tasks, each MUST follow "Verb Noun Tool Frequency" format)
 
       {
         "coreOutcomes": [
