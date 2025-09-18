@@ -3731,44 +3731,45 @@ router.post('/:token/generate-tasks', async (req, res) => {
       })
     };
 
-    // Generate tasks using the progressive analysis service
-    const phase3Result = await progressiveAnalysisService.analyzePhase3(
-      phase1Data,
-      phase2Data,
-      transcript[0].rawText || ''
+    // Generate Core Role Outcomes using the aiWorkflowAnalyzer service
+    const coreOutcomesResult = await AIWorkflowAnalyzer.analyzeKeyTasks(
+      {
+        meetingTranscript: transcript[0].rawText || ''
+      },
+      {
+        industryType: phase1Data.businessIntelligence?.industryType || [],
+        currentChallenges: phase1Data.goalsAndChallenges?.currentChallenges?.map((c: any) => c.challenge) || [],
+        coreObjectives: phase2Data.coreRoleObjectives?.map((obj: any) => ({ objective: obj.keyPriority })) || [],
+        businessDescription: phase1Data.businessIntelligence?.businessDescription || '',
+        personalProfile: phase1Data.personalProfile,
+        businessCore: phase1Data.businessIntelligence,
+        operationalInsights: { currentChallenges: phase1Data.goalsAndChallenges?.currentChallenges || [] },
+        roleObjectives: { coreObjectives: phase2Data.coreRoleObjectives || [] }
+      }
     );
 
-    // Transform tasks to the format expected by the frontend
-    const tasks = (phase3Result.keyTasks || []).map((task: any) => ({
-      title: task.title || '',
-      description: task.description || '',
-      priority: task.priority || 'medium',
-      estimatedHours: task.estimatedHours || 5,
-      impactRating: task.impactRating || 5,
-      effortRating: task.effortRating || 5,
-      delegationScore: task.delegationScore || 5,
-      isApproved: false
-    }));
-
-    // Update submission with generated tasks
+    // Update submission with Core Role Outcomes structure
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        keyTasks: tasks,
+        coreObjectives: coreOutcomesResult.coreOutcomes,
         updatedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
-    SharedAnalysisLogger.info('Key tasks generated successfully', {
+    SharedAnalysisLogger.info('Core Role Outcomes generated successfully', {
       token,
-      tasksCount: tasks.length
+      categoriesCount: Object.keys(coreOutcomesResult.coreOutcomes || {}).length,
+      confidence: coreOutcomesResult.confidence
     });
 
     res.json({
       success: true,
-      message: 'Key Tasks generated successfully',
+      message: 'Core Role Outcomes generated successfully',
       data: {
-        keyTasks: tasks
+        coreOutcomes: coreOutcomesResult.coreOutcomes,
+        confidence: coreOutcomesResult.confidence,
+        formatCompliance: coreOutcomesResult.formatCompliance
       }
     });
 
