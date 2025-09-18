@@ -628,6 +628,45 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [newTaskInputs, setNewTaskInputs] = useState<Record<string, string>>({});
   const [addingTaskCategories, setAddingTaskCategories] = useState<Set<string>>(new Set());
 
+  // Migration function to move legacy tasks to Core Role Outcomes
+  const migrateLegacyTasks = useCallback(() => {
+    if (keyTasks.length > 0 && !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0)) {
+      const newCoreOutcomes = { ...coreOutcomes };
+      
+      keyTasks.forEach((task) => {
+        // Categorize tasks based on their content
+        let category: keyof CoreRoleOutcomes;
+        const title = task.title.toLowerCase();
+        const description = task.description.toLowerCase();
+        
+        if (title.includes('quote') || title.includes('estimate') || title.includes('project') || description.includes('project') || title.includes('schedule') || title.includes('timeline')) {
+          category = 'Operations/Compliance';
+        } else if (title.includes('accounting') || title.includes('invoice') || title.includes('financial') || title.includes('expense') || description.includes('financial')) {
+          category = 'Bookkeeping';
+        } else if (title.includes('communication') || title.includes('client') || title.includes('lead') || title.includes('response') || description.includes('communication') || description.includes('client')) {
+          category = 'Communication';
+        } else {
+          category = 'Systems/Processes';
+        }
+        
+        // Convert task to proper format
+        const taskText = task.title;
+        if (!newCoreOutcomes[category].tasks.includes(taskText)) {
+          newCoreOutcomes[category].tasks.push(taskText);
+        }
+      });
+      
+      setCoreOutcomes(newCoreOutcomes);
+      // Clear legacy tasks after migration
+      setKeyTasks([]);
+    }
+  }, [keyTasks, coreOutcomes, setCoreOutcomes, setKeyTasks]);
+
+  // Auto-migrate legacy tasks on component mount
+  useEffect(() => {
+    migrateLegacyTasks();
+  }, [migrateLegacyTasks]);
+
   // Category UI Component
   const renderCategorySection = useCallback((category: keyof CoreRoleOutcomes) => {
     const outcome = coreOutcomes[category];
@@ -918,14 +957,25 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             </div>
           </div>
           
-          {/* Task List - Only show flat cards when no tasks exist in any Core Role Outcomes category */}
-          {(!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0)) && filteredAndSortedTasks.length > 0 ? (
-            <div className="space-y-3 text-center py-8">
-              <p className="text-gray-500">
-                Use the Core Role Outcomes categories above to organize your tasks.
-              </p>
+          {/* Migration button for legacy tasks */}
+          {keyTasks.length > 0 && !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0) && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-medium text-blue-800 mb-1">Organize Tasks into Categories</h4>
+                  <p className="text-sm text-blue-700">
+                    You have {keyTasks.length} tasks that need to be organized under the Core Role Outcomes categories.
+                  </p>
+                </div>
+                <Button 
+                  onClick={migrateLegacyTasks}
+                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                >
+                  Organize Tasks
+                </Button>
+              </div>
             </div>
-          ) : null}
+          )}
           
           {/* Show empty state when no tasks exist */}
           {keyTasks.length === 0 && (!coreOutcomes || !CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes]?.tasks?.length > 0)) && (
@@ -957,19 +1007,24 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             </div>
           )}
           
-          {/* Task Summary Stats */}
-          {keyTasks.length > 0 && (
-            <div className="mt-6 pt-4 border-t flex items-center justify-between text-sm text-gray-600">
-              <div>
-                {filteredAndSortedTasks.length} of {keyTasks.length} tasks
-              </div>
-              <div className="flex items-center gap-4">
-                <span>
-                  Ready to delegate: {keyTasks.filter(t => getDelegationScore(t) >= 1).length}
-                </span>
-                <span>
-                  Total hours: {keyTasks.reduce((sum, t) => sum + (t.estimatedHours || 0), 0)} hrs/week
-                </span>
+          {/* Task Summary Stats - Updated for Core Role Outcomes */}
+          {CORE_ROLE_CATEGORIES.some(cat => coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length > 0) && (
+            <div className="mt-6 pt-4 border-t">
+              <div className="text-sm text-gray-600">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {CORE_ROLE_CATEGORIES.map(category => {
+                    const taskCount = coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length;
+                    return (
+                      <div key={category} className="text-center">
+                        <div className="font-medium text-gray-900">{taskCount}</div>
+                        <div className="text-xs">{category} tasks</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="text-center mt-3 text-xs text-gray-500">
+                  Total: {CORE_ROLE_CATEGORIES.reduce((sum, cat) => sum + coreOutcomes[cat as keyof CoreRoleOutcomes].tasks.length, 0)} tasks organized
+                </div>
               </div>
             </div>
           )}
