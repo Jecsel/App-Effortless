@@ -2437,6 +2437,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const coreOutcomes = responses.coreOutcomes || [];
         const keyTasks = responses.keyTasks || value || [];
         
+        // Get the Core Role Objectives to use as headers
+        const roleObjectives = responses.coreObjectives || responses.objectives || [];
+        
         // If we have coreOutcomes, use that structure
         if (coreOutcomes.length > 0 && coreOutcomes[0].outcomeName) {
           return (
@@ -2467,12 +2470,37 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               {coreOutcomes.map((outcome: any, outcomeIndex: number) => {
                 const icon = outcomeIndex === 0 ? '🎯' : outcomeIndex === 1 ? '📈' : outcomeIndex === 2 ? '⚡' : '🔄';
                 
+                // Get the corresponding Core Role Objective to use as the header
+                const objective = roleObjectives[outcomeIndex];
+                let objectiveTitle = outcome.outcomeName;
+                
+                // Extract the objective text with category if available
+                if (objective) {
+                  if (typeof objective === 'string') {
+                    objectiveTitle = objective;
+                  } else if (objective.category) {
+                    // Prioritize category-based format when available
+                    const description = objective.objective || objective.description || objective.text || '';
+                    objectiveTitle = description ? `${objective.category}: ${description}` : objective.category;
+                  } else if (objective.objective) {
+                    objectiveTitle = objective.objective;
+                  } else if (objective.text) {
+                    objectiveTitle = objective.text;
+                  } else if (objective.title) {
+                    objectiveTitle = objective.title;
+                  } else if (objective.name) {
+                    objectiveTitle = objective.name;
+                  } else if (objective.objectiveTitle) {
+                    objectiveTitle = objective.objectiveTitle;
+                  }
+                }
+                
                 return (
                   <div key={`outcome-${outcomeIndex}`} className="space-y-3">
                     <div className="mb-3">
                       <h3 className="font-semibold text-lg text-gray-900 flex items-center gap-2">
                         <span className="text-xl">{icon}</span>
-                        {outcome.outcomeName}
+                        {objectiveTitle}
                       </h3>
                       <p className="text-sm text-gray-600 mt-1 ml-7">{outcome.successExplanation}</p>
                     </div>
