@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V2 Interactive Workflow Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        .test-urls { list-style-type: none; padding: 0; }
+        .test-urls li { margin: 10px 0; }
+        .test-urls a { display: inline-block; padding: 10px; background: #007bff; color: white; text-decoration: none; border-radius: 3px; }
+        .test-urls a:hover { background: #0056b3; }
+        .checklist { list-style-type: none; padding: 0; }
+        .checklist li { margin: 5px 0; padding: 5px; }
+        .checklist li:before { content: "☐ "; margin-right: 10px; }
+        .checklist li.completed:before { content: "☑ "; color: green; }
+    </style>
+</head>
+<body>
+    <h1>V2 Interactive Workflow - Comprehensive Test Plan</h1>
+    
+    <div class="test-section info">
+        <h2>🔍 Test Environment Setup</h2>
+        <p><strong>Application URL:</strong> <a href="http://localhost:5000" target="_blank">http://localhost:5000</a></p>
+        <p><strong>V2 API Health:</strong> <a href="http://localhost:5000/api/v2/interactive/health" target="_blank">API Health Check</a></p>
+        <p><strong>Date:</strong> <span id="test-date">Loading...</span></p>
+    </div>
+
+    <div class="test-section">
+        <h2>📋 Test Checklist</h2>
+        
+        <h3>1. Complete Workflow Flow Testing</h3>
+        <ul class="checklist">
+            <li>Start new V2 workflow from dashboard</li>
+            <li>Navigate through Step 1: Personal Profile</li>
+            <li>Navigate through Step 2: Business Core</li>
+            <li>Navigate through Step 3: Operational Insights</li>
+            <li>Test form filling and validation at each step</li>
+            <li>Test auto-save functionality</li>
+            <li>Complete entire workflow successfully</li>
+            <li>Verify proper completion redirect</li>
+        </ul>
+
+        <h3>2. Navigation & Routing Testing</h3>
+        <ul class="checklist">
+            <li>Test Next/Back button navigation</li>
+            <li>Test stepper navigation (direct step clicking)</li>
+            <li>Test browser back/forward buttons</li>
+            <li>Test direct URL access to specific steps</li>
+            <li>Verify invalid step numbers redirect correctly</li>
+            <li>Test base route redirect behavior</li>
+        </ul>
+
+        <h3>3. Validation & Flow Control</h3>
+        <ul class="checklist">
+            <li>Test step validation prevents invalid progression</li>
+            <li>Verify error messages display properly</li>
+            <li>Test backward navigation on completed steps</li>
+            <li>Verify progress indicators update correctly</li>
+        </ul>
+
+        <h3>4. Auto-save & State Management</h3>
+        <ul class="checklist">
+            <li>Test auto-save debouncing (500ms)</li>
+            <li>Verify form state persists across navigation</li>
+            <li>Test URL-state synchronization</li>
+            <li>Verify workflow state consistency</li>
+        </ul>
+
+        <h3>5. Integration Testing</h3>
+        <ul class="checklist">
+            <li>Test workflow creation from dashboard</li>
+            <li>Test dashboard return navigation</li>
+            <li>Verify backend API calls work correctly</li>
+            <li>Test authentication and session handling</li>
+        </ul>
+
+        <h3>6. Edge Cases & Error Handling</h3>
+        <ul class="checklist">
+            <li>Test with invalid workflow tokens</li>
+            <li>Test network error scenarios</li>
+            <li>Test concurrent navigation attempts</li>
+            <li>Verify error messages and recovery</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔗 Test URLs</h2>
+        <p><em>Note: These URLs require authentication. Please log into the application first.</em></p>
+        
+        <ul class="test-urls">
+            <li><a href="http://localhost:5000/dashboard" target="_blank">Dashboard (Start Testing Here)</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/test-token-123" target="_blank">V2 Workflow Base (Should redirect to step 1)</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/test-token-123/step/1" target="_blank">Step 1: Personal Profile</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/test-token-123/step/2" target="_blank">Step 2: Business Core</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/test-token-123/step/3" target="_blank">Step 3: Operational Insights</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/invalid-token/step/1" target="_blank">Invalid Token Test</a></li>
+            <li><a href="http://localhost:5000/interactive-v2/test-token-123/step/999" target="_blank">Invalid Step Test</a></li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>📝 Test Data Samples</h2>
+        
+        <h3>Step 1: Personal Profile Sample Data</h3>
+        <pre>
+Full Name: John Smith
+Email: john.smith@example.com
+Mobile: 0412345678
+Age: 35
+Passions: Business Growth, Technology, Team Building
+Personality: Analytical, Leadership, Results-driven
+Free Time: Reading, Exercise, Family Time
+Tech Comfort: intermediate
+        </pre>
+
+        <h3>Step 2: Business Core Sample Data</h3>
+        <pre>
+Business Name: Smith Construction Services
+Industry: Building - Residential
+Website: https://smithconstruction.com.au
+Running Length: 5-10-years
+Client Types: Homeowners, Small Businesses
+Company Values: Quality Workmanship, Customer Service, Reliability
+Social Pages: Facebook, Instagram, LinkedIn
+        </pre>
+
+        <h3>Step 3: Operational Insights Sample Data</h3>
+        <pre>
+Team Size: 8
+Remote Work: hybrid
+Time Allocation:
+- Admin Work: 25%
+- Client Work: 60%
+- Business Development: 15%
+Goals: Increase revenue by 20%, Improve team efficiency
+        </pre>
+    </div>
+
+    <div class="test-section">
+        <h2>🐛 Expected Behaviors</h2>
+        
+        <h3>✅ Success Criteria</h3>
+        <ul>
+            <li>All V2 components render without errors</li>
+            <li>Navigation works smoothly in all directions</li>
+            <li>Form validation prevents invalid progression</li>
+            <li>Auto-save persists data correctly</li>
+            <li>URL synchronization works with browser navigation</li>
+            <li>Integration with dashboard works properly</li>
+            <li>No console errors or runtime issues</li>
+        </ul>
+
+        <h3>❌ Common Issues to Watch For</h3>
+        <ul>
+            <li>Console errors or TypeScript issues</li>
+            <li>Broken navigation or routing</li>
+            <li>Form validation not working</li>
+            <li>Auto-save not functioning</li>
+            <li>State not persisting across navigation</li>
+            <li>API calls failing or timing out</li>
+            <li>Authentication/session issues</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>🔧 Developer Tools Commands</h2>
+        <p>Open browser DevTools (F12) and use these commands to inspect the workflow:</p>
+        
+        <pre>
+// Check current workflow state
+console.log(window.location.pathname);
+
+// Monitor API calls
+fetch('/api/v2/interactive/health').then(r => r.json()).then(console.log);
+
+// Check for React components
+document.querySelector('[data-testid="interactive-v2-app"]');
+
+// Validate step components
+document.querySelector('[data-testid="step1-content-v2"]');
+document.querySelector('[data-testid="step2-content-v2"]');
+document.querySelector('[data-testid="step3-content-v2"]');
+
+// Check navigation elements
+document.querySelector('[data-testid="stepper-navigation-v2"]');
+document.querySelector('[data-testid="button-next-step"]');
+document.querySelector('[data-testid="button-previous-step"]');
+        </pre>
+    </div>
+
+    <script>
+        // Set current date
+        document.getElementById('test-date').textContent = new Date().toLocaleString();
+        
+        // Interactive checklist functionality
+        document.querySelectorAll('.checklist li').forEach(item => {
+            item.addEventListener('click', function() {
+                this.classList.toggle('completed');
+            });
+        });
+        
+        // Auto-refresh health check
+        setInterval(() => {
+            fetch('/api/v2/interactive/health')
+                .then(r => r.json())
+                .then(data => {
+                    console.log('V2 API Health:', data);
+                })
+                .catch(e => console.log('V2 API Health Check Failed:', e));
+        }, 30000);
+    </script>
+</body>
+</html>
