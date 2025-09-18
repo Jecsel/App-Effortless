@@ -648,10 +648,52 @@ export class WorkflowStepManager {
     meetingId: number,
     contactData?: any
   ): Promise<void> {
-    // Run comprehensive analysis in background - don't block initialization
-    setTimeout(async () => {
-      try {
-        SharedAnalysisLogger.info('Starting comprehensive AI analysis for all steps', { shareToken, meetingId });
+    try {
+      // First, immediately mark that analysis has been triggered to prevent race conditions
+      const currentSubmission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+        .limit(1);
+      
+      if (!currentSubmission.length) {
+        SharedAnalysisLogger.warn('No submission found to update analysis status', { shareToken });
+        return;
+      }
+
+      const existingScores = currentSubmission[0]?.aiConfidenceScores || {};
+      
+      // Check if analysis is already in progress or completed
+      if (existingScores.analysisStatus === 'in_progress') {
+        SharedAnalysisLogger.info('Analysis already in progress, skipping duplicate', { shareToken });
+        return;
+      }
+      
+      if (existingScores.comprehensiveAnalysisCompleted) {
+        SharedAnalysisLogger.info('Comprehensive analysis already completed, skipping', { shareToken });
+        return;
+      }
+
+      // Mark analysis as in progress immediately
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          aiConfidenceScores: {
+            ...existingScores,
+            analysisStatus: 'in_progress',
+            analysisStartedAt: new Date().toISOString(),
+            analysisSource: 'comprehensive_init'
+          },
+          lastModifiedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+
+      SharedAnalysisLogger.info('Marked analysis as in progress', { shareToken });
+
+      // Run the actual analysis in background
+      setTimeout(async () => {
+        try {
+          SharedAnalysisLogger.info('Starting comprehensive AI analysis for all steps', { shareToken, meetingId });
         
         // Get transcript for analysis
         const transcript = await db
@@ -814,14 +856,16 @@ export class WorkflowStepManager {
         
         const existingScores = currentSubmission[0]?.aiConfidenceScores || {};
         
-        // Merge all AI metadata
+        // Merge all AI metadata and mark as completed
         updates.aiConfidenceScores = {
           ...existingScores,
           ...aiMetadata,
           comprehensiveAnalysisCompleted: true,
           comprehensiveAnalysisTimestamp: new Date().toISOString(),
           analysisSource: 'comprehensive_init',  // Mark that this came from initialization
-          autoAnalyzed: true
+          autoAnalyzed: true,
+          analysisStatus: 'completed',  // Mark analysis as completed
+          analysisCompletedAt: new Date().toISOString()
         };
 
         // Save all updates to database
@@ -838,8 +882,38 @@ export class WorkflowStepManager {
         
       } catch (error) {
         SharedAnalysisLogger.error('Comprehensive AI analysis failed', error, { shareToken });
+        
+        // Mark analysis as failed
+        try {
+          const failedSubmission = await db
+            .select()
+            .from(sharedAnalysisWorkflowSubmissions)
+            .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+            .limit(1);
+          
+          if (failedSubmission.length) {
+            const failedScores = failedSubmission[0]?.aiConfidenceScores || {};
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set({
+                aiConfidenceScores: {
+                  ...failedScores,
+                  analysisStatus: 'failed',
+                  analysisError: error instanceof Error ? error.message : 'Unknown error',
+                  analysisFailedAt: new Date().toISOString()
+                },
+                lastModifiedAt: new Date()
+              })
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+          }
+        } catch (updateError) {
+          SharedAnalysisLogger.error('Failed to update analysis status after error', updateError, { shareToken });
+        }
       }
     }, 2000); // Start after 2 seconds to not block initialization
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to trigger comprehensive AI analysis', error, { shareToken });
+    }
   }
 
   // Background pre-analysis for business fields
