@@ -128,6 +128,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   const [timezoneOpen, setTimezoneOpen] = useState(false);
   const [currentTimeInZone, setCurrentTimeInZone] = useState<string>('');
+  const [newTaskInputs, setNewTaskInputs] = useState<Record<string, string>>({});
+  const [addingTaskCategories, setAddingTaskCategories] = useState<Set<string>>(new Set());
 
   // Convert legacy task format to new format
   const convertLegacyTask = useCallback((task: any): KeyTask => {
@@ -265,13 +267,10 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     
     if (initialData.coreOutcomes) {
       // Check if coreOutcomes is an array (AI-generated) or object (manual categories)
-      if (Array.isArray(initialData.coreOutcomes)) {
-        // Keep the array format for rendering - don't convert to default structure
-        // The component will render this as AI-generated outcomes
-        setAiGeneratedOutcomes(initialData.coreOutcomes);
-      } else {
+      if (!Array.isArray(initialData.coreOutcomes)) {
         setCoreOutcomes(initialData.coreOutcomes);
       }
+      // For array format, the component uses outcomesToRender computed from initialData
     } else {
       // Always ensure we have the default structure
       setCoreOutcomes(createDefaultCoreOutcomes());
@@ -743,9 +742,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     setTimeout(() => setIsTransitioning(false), 2000);
   }, [onNext]);
 
-  // State for managing new task input per category
-  const [newTaskInputs, setNewTaskInputs] = useState<Record<string, string>>({});
-  const [addingTaskCategories, setAddingTaskCategories] = useState<Set<string>>(new Set());
+  // State moved to top-level declarations above
 
   // Migration function to move legacy tasks to Core Role Outcomes
   const migrateLegacyTasks = useCallback(() => {
@@ -1145,9 +1142,26 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           </p>
         
         {/* Main content area - will be populated by the component logic above */}
+        {renderMainContent()}
         </div>
       </div>
+      
+      <TaskEditModal
+        open={isModalOpen}
+        task={selectedTask}
+        onClose={closeModal}
+        onSave={handleSaveTask}
+        onDelete={handleDeleteTask}
+      />
+      
+      <AIAnalysisProgressModal
+        open={isAnalysisModalOpen}
+        progress={analysisProgress}
+        stage={analysisStage}
+        error={analysisError}
+        onClose={() => setIsAnalysisModalOpen(false)}
+      />
     </div>
   );
 
-};
+});
