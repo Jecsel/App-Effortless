@@ -200,23 +200,59 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     
     // Check if tasks have outcome information
     const tasksWithOutcomes = tasks.filter(task => task.outcome && task.outcomeExplanation);
-    if (tasksWithOutcomes.length === 0) return [];
+    if (tasksWithOutcomes.length > 0) {
+      // Group tasks by outcome
+      const outcomeGroups: Record<string, any> = {};
+      tasksWithOutcomes.forEach(task => {
+        const outcomeName = task.outcome;
+        if (!outcomeGroups[outcomeName]) {
+          outcomeGroups[outcomeName] = {
+            outcomeName: outcomeName,
+            successExplanation: task.outcomeExplanation,
+            tasks: []
+          };
+        }
+        outcomeGroups[outcomeName].tasks.push(task.title);
+      });
+      return Object.values(outcomeGroups);
+    }
     
-    // Group tasks by outcome
-    const outcomeGroups: Record<string, any> = {};
-    tasksWithOutcomes.forEach(task => {
-      const outcomeName = task.outcome;
-      if (!outcomeGroups[outcomeName]) {
-        outcomeGroups[outcomeName] = {
-          outcomeName: outcomeName,
-          successExplanation: task.outcomeExplanation,
-          tasks: []
-        };
+    // If tasks don't have outcome information, create default groupings based on task content
+    const defaultGroups: Record<string, any> = {
+      'Service Delivery': {
+        outcomeName: 'Service Delivery',
+        successExplanation: 'Maximizing lead response efficiency, systematically managing pricing and quoting processes for business growth.',
+        tasks: []
+      },
+      'Client Communication': {
+        outcomeName: 'Client Communication',
+        successExplanation: 'Clear and timely client communication maintaining professional relationships with quick response times.',
+        tasks: []
+      },
+      'Business Operations': {
+        outcomeName: 'Business Operations',
+        successExplanation: 'Streamlined operations with efficient processes that support business scalability and growth.',
+        tasks: []
       }
-      outcomeGroups[outcomeName].tasks.push(task.title);
+    };
+    
+    // Categorize tasks based on keywords
+    tasks.forEach(task => {
+      const title = task.title?.toLowerCase() || '';
+      const description = task.description?.toLowerCase() || '';
+      const combined = title + ' ' + description;
+      
+      if (combined.includes('quote') || combined.includes('price') || combined.includes('sheet') || combined.includes('excel')) {
+        defaultGroups['Service Delivery'].tasks.push(task.title);
+      } else if (combined.includes('lead') || combined.includes('respond') || combined.includes('facebook') || combined.includes('messenger') || combined.includes('communication')) {
+        defaultGroups['Client Communication'].tasks.push(task.title);
+      } else {
+        defaultGroups['Business Operations'].tasks.push(task.title);
+      }
     });
     
-    return Object.values(outcomeGroups);
+    // Filter out empty groups and return
+    return Object.values(defaultGroups).filter(group => group.tasks.length > 0);
   };
 
   // Update local grouped outcomes when initial data changes
@@ -230,30 +266,30 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const outcomesToRender = useMemo(() => {
     let outcomes: any[] = [];
     
-    // Precedence 1: localGroupedOutcomes if available
-    if (localGroupedOutcomes.length > 0) {
+    // Always try to transform keyTasks first if they exist
+    if (initialData.keyTasks && initialData.keyTasks.length > 0) {
+      const transformedOutcomes = transformTasksToOutcomes(initialData.keyTasks);
+      if (transformedOutcomes.length > 0) {
+        console.log('📊 Using Step 5 keyTasks transformed outcomes:', transformedOutcomes.length, 'outcomes');
+        outcomes = transformedOutcomes;
+      }
+    }
+    // Precedence 2: localGroupedOutcomes if available
+    else if (localGroupedOutcomes.length > 0) {
       console.log('📊 Using localGroupedOutcomes (array format)');
       outcomes = localGroupedOutcomes;
     }
-    // Precedence 2: initialData.coreOutcomes (if array) → render as-is
+    // Precedence 3: initialData.coreOutcomes (if array) → render as-is
     else if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
       console.log('📊 Using initialData.coreOutcomes (array format)');
       outcomes = initialData.coreOutcomes;
     }
-    // Precedence 2: Step 4 data → transform
+    // Precedence 4: Step 4 data → transform
     else if (step4Data) {
       const step4Outcomes = transformStep4ToOutcomes(step4Data);
       if (step4Outcomes.length > 0) {
         console.log('📊 Using Step 4 transformed outcomes:', step4Outcomes.length, 'outcomes');
         outcomes = step4Outcomes;
-      }
-    }
-    // Precedence 3: Transform from Step 5 keyTasks when they include outcome fields
-    else if (initialData.keyTasks) {
-      const transformedOutcomes = transformTasksToOutcomes(initialData.keyTasks);
-      if (transformedOutcomes.length > 0) {
-        console.log('📊 Using Step 5 keyTasks transformed outcomes:', transformedOutcomes.length, 'outcomes');
-        outcomes = transformedOutcomes;
       }
     }
     
