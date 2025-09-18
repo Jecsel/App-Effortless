@@ -657,8 +657,9 @@ ${transcript.substring(0, 2000)}...
 CRITICAL REQUIREMENTS:
 1. Generate EXACTLY 4 categories: Communication, Bookkeeping, Operations/Compliance, Systems/Processes
 2. Each task must follow "Verb Noun Tool Frequency" format exactly
-3. SUCCESS EXPLANATIONS must start with "How these tasks ensure success:" and explain how the tasks in this category address specific business needs
-4. Examples of correct format:
+3. Group related tasks under their corresponding outcome rather than listing all tasks together
+4. SUCCESS EXPLANATIONS must start with "How these tasks ensure success:" and explain how the tasks in this category address specific business needs
+5. Examples of correct format:
    - "Respond to Leads in Facebook Messenger Within 5 Minutes"
    - "Update Invoices in QuickBooks Every Tuesday"
    - "Schedule Appointments using Google Calendar Within 2 Hours"
