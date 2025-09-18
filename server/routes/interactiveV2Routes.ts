@@ -33,6 +33,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { requireAuthOrApiKey, HybridAuthRequest } from '../hybridAuth';
+import { requireAuth } from '../auth';
 import crypto from 'crypto';
 import { interactiveV2Storage } from '../storage/interactiveV2Mem';
 import {
@@ -159,7 +160,7 @@ function calculateProgress(workflow: InteractiveV2WorkflowV2, state: WorkflowSta
  * POST /api/v2/interactive/workflow
  * Create new workflow
  */
-router.post('/workflow', requireAuthOrApiKey('interactive-v2:workflow:write'), async (req: HybridAuthRequest, res: Response) => {
+router.post('/workflow', requireAuth, async (req: HybridAuthRequest, res: Response) => {
   try {
     console.log('[V2API] Creating new workflow:', req.body);
     
