@@ -530,18 +530,27 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   };
 
   const handleViewInteractive = useMemo(() => async (meeting: Meeting) => {
+    console.log('🔍 [DEBUG] Interactive button clicked:', {
+      meetingId: meeting.id,
+      title: meeting.title,
+      timestamp: new Date().toISOString()
+    });
+    
     try {
       setSelectedMeetingForInteractive(meeting);
       setCheckingAnalysis(true);
       setShowInteractiveModal(true);
+      console.log('🔍 [DEBUG] Modal state set, checking analysis...');
       
       // Check if meeting has existing analysis data
       const hasAnalysis = await checkExistingAnalysis(meeting);
+      console.log('🔍 [DEBUG] Analysis check complete:', { hasAnalysis });
       setHasExistingAnalysis(hasAnalysis);
       setCheckingAnalysis(false);
+      console.log('🔍 [DEBUG] Interactive modal should now be visible');
       
     } catch (error) {
-      console.error('Failed to check analysis status:', error);
+      console.error('❌ [DEBUG] Failed to check analysis status:', error);
       setCheckingAnalysis(false);
       toast({
         title: "Failed to Load Analysis Options",
@@ -556,6 +565,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const handleAnalyzeAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
+    console.log('🔍 [DEBUG] Analyze button clicked for meeting:', selectedMeetingForInteractive.id);
     setShowInteractiveModal(false);
     toast({
       title: "Creating Interactive Analysis",
@@ -563,9 +573,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
     
     try {
+      console.log('🔍 [DEBUG] Starting createInteractiveAnalysis...');
       await createInteractiveAnalysis(selectedMeetingForInteractive);
+      console.log('✅ [DEBUG] createInteractiveAnalysis completed successfully');
     } catch (error) {
-      console.error('Failed to create analysis:', error);
+      console.error('❌ [DEBUG] Failed to create analysis:', error);
       toast({
         title: "Failed to Create Analysis",
         description: error instanceof Error ? error.message : "Please try again",
