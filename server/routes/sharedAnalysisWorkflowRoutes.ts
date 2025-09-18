@@ -1986,7 +1986,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                         personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
                         techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
                         freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
-                        currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis || null,
+                        // currentReadingAnalysis field removed - not in database schema
                         // Add any missing properties from aiConfidenceScores type definition
                       },
                       lastModifiedAt: new Date(),
@@ -2094,6 +2094,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     } else if (step === 5) {
       stepData = {
         keyTasks: safeArrayCoercion(data.keyTasks) || [],
+        coreOutcomes: data.coreObjectives || [],  // Use direct access instead of safeArrayCoercion since Drizzle auto-parses JSON
         talentWorkHours: data.talentWorkHours,
         talentWorkTimezone: data.talentWorkTimezone,
       };
@@ -3465,22 +3466,26 @@ router.post('/:token/analyze-objectives', async (req, res) => {
     // Build context from confirmed Steps 1-3
     const context = {
       personalProfile: {
-        fullName: data.fullName,
-        passions: data.passions,
-        personality: data.personality,
-        techComfortLevel: data.techComfortLevel,
+        fullName: data.fullName || undefined,
+        passions: data.passions ? [data.passions] : undefined,
+        personality: data.personality || undefined,
+        techComfortLevel: data.techComfortLevel || undefined,
         confidenceScore: 80,
         keyQuotes: []
       },
       businessIntelligence: {
-        industryType: data.industryType,
-        businessDescription: data.businessDescription,
-        primaryClientTypes: data.primaryClientTypes,
-        coreCompanyValues: data.coreCompanyValues,
+        industryType: data.industryType || undefined,
+        businessDescription: data.businessDescription || undefined,
+        primaryClientTypes: data.primaryClientTypes || undefined,
+        coreCompanyValues: data.coreCompanyValues || undefined,
+        confidenceScore: 80,
+        keyQuotes: []
       },
       goalsAndChallenges: {
         currentChallenges: data.currentChallenges,
         goals12Months: data.goals12Months,
+        confidenceScore: 80,
+        keyQuotes: []
       },
       overallConfidence: 0.8
     };
@@ -3493,7 +3498,7 @@ router.post('/:token/analyze-objectives', async (req, res) => {
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
         coreObjectives: Array.isArray(objectives.coreRoleObjectives) ? objectives.coreRoleObjectives.map((obj: any) => typeof obj === 'string' ? obj : obj.text || JSON.stringify(obj)) : [],
-        lastUpdated: new Date()
+        lastModifiedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
@@ -3777,9 +3782,6 @@ router.post('/:token/generate-tasks', async (req, res) => {
         confidenceThreshold: 0.7
       },
       {
-        currentChallenges: phase1Data.goalsAndChallenges?.currentChallenges?.map((c: any) => c.challenge) || [],
-        coreObjectives: phase2Data.coreRoleObjectives?.map((obj: any) => ({ objective: obj.keyPriority })) || [],
-        businessDescription: phase1Data.businessIntelligence?.businessDescription || '',
         personalProfile: phase1Data.personalProfile,
         businessCore: phase1Data.businessIntelligence,
         operationalInsights: { currentChallenges: phase1Data.goalsAndChallenges?.currentChallenges || [] },
@@ -3791,24 +3793,24 @@ router.post('/:token/generate-tasks', async (req, res) => {
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreObjectives: coreOutcomesResult?.data?.coreOutcomes || coreOutcomesResult?.coreOutcomes || [],
-        updatedAt: new Date()
+        coreObjectives: coreOutcomesResult?.data?.keyTasks || coreOutcomesResult?.keyTasks || [],
+        lastModifiedAt: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
     SharedAnalysisLogger.info('Core Role Outcomes generated successfully', {
       token,
-      categoriesCount: Object.keys(coreOutcomesResult?.data?.coreOutcomes || coreOutcomesResult?.coreOutcomes || {}).length,
-      confidence: coreOutcomesResult?.data?.confidence || coreOutcomesResult?.confidence || 0.75
+      tasksCount: (coreOutcomesResult?.data?.keyTasks || []).length,
+      confidence: coreOutcomesResult?.overallConfidence || 0.75
     });
 
     res.json({
       success: true,
       message: 'Core Role Outcomes generated successfully',
       data: {
-        coreOutcomes: coreOutcomesResult?.data?.coreOutcomes || coreOutcomesResult?.coreOutcomes || {},
-        confidence: coreOutcomesResult?.data?.confidence || coreOutcomesResult?.confidence || 0.75,
-        formatCompliance: coreOutcomesResult?.data?.formatCompliance || coreOutcomesResult?.formatCompliance || true
+        keyTasks: coreOutcomesResult?.data?.keyTasks || [],
+        confidence: coreOutcomesResult?.overallConfidence || 0.75,
+        formatCompliance: true
       }
     });
 
@@ -4233,7 +4235,7 @@ router.post('/meeting/:meetingId/update-step-version', async (req, res) => {
 
   } catch (error) {
     SharedAnalysisLogger.error('Failed to update step version manually for meeting', error, { 
-      meetingId: req.params.meetingId,
+      meetingId: parseInt(req.params.meetingId, 10),
       stepNumber: req.body.stepNumber 
     });
     
@@ -4323,7 +4325,7 @@ router.post('/meeting/:meetingId/invalidate-step-version', async (req, res) => {
 
   } catch (error) {
     SharedAnalysisLogger.error('Failed to invalidate step version for meeting', error, { 
-      meetingId: req.params.meetingId,
+      meetingId: parseInt(req.params.meetingId, 10),
       stepNumber: req.body.stepNumber 
     });
     
@@ -4393,7 +4395,7 @@ router.get('/meeting/:meetingId/step-versions', async (req, res) => {
 
   } catch (error) {
     SharedAnalysisLogger.error('Failed to get all step versions for meeting', error, { 
-      meetingId: req.params.meetingId
+      meetingId: parseInt(req.params.meetingId, 10)
     });
     
     res.status(500).json({
@@ -4407,7 +4409,7 @@ router.get('/meeting/:meetingId/step-versions', async (req, res) => {
 router.post('/admin/reanalyze-step3', async (req, res) => {
   try {
     // Check if user is authorized (admin only)
-    if (!req.session.userId) {
+    if (!(req.session as any).userId) {
       return res.status(401).json({
         success: false,
         message: 'Unauthorized'
