@@ -246,7 +246,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     // ENFORCE LIMITS: Exactly 3 outcomes with 2-3 tasks each
     const enforcedOutcomes = outcomes.slice(0, 3).map(outcome => ({
       ...outcome,
-      // Limit success explanation to 1-2 sentences (approx 150 chars)
+      // Limit success explanation to 1-2 lines (approx 150 chars)
       successExplanation: outcome.successExplanation && outcome.successExplanation.length > 150 
         ? outcome.successExplanation.substring(0, 150).split('.').slice(0, 2).join('.') + '.'
         : outcome.successExplanation || 'How these tasks ensure success: Tasks directly support this outcome.',

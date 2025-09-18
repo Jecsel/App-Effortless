@@ -646,7 +646,7 @@ export class AIWorkflowAnalyzer {
       
       Step 1: Identify EXACTLY 3 core role outcomes from the conversation
       Step 2: For each outcome, determine EXACTLY 2-3 tasks that directly contribute to achieving it
-      Step 3: Write a BRIEF explanation (1-2 sentences) of how these tasks ensure success
+      Step 3: Write a BRIEF explanation (1-2 lines) of how these tasks ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
 
@@ -675,7 +675,7 @@ export class AIWorkflowAnalyzer {
 
       For each Core Role Outcome:
       - State the outcome as a clear, measurable business goal
-      - Provide a brief explanation (1-2 sentences) of how the tasks below will achieve this outcome and overcome typical challenges
+      - Provide a brief explanation (1-2 lines) of how the tasks below will achieve this outcome and overcome typical challenges
       - List EXACTLY 2-3 specific tasks that TOGETHER guarantee achieving this outcome
 
       ## TASK FORMAT REQUIREMENTS:
@@ -725,7 +725,7 @@ export class AIWorkflowAnalyzer {
       Return ONLY the following JSON structure with EXACTLY 3 core outcomes.
       Each outcome MUST have these exact property names:
       - outcomeName: string (the outcome title)
-      - successExplanation: string (1-2 sentences explaining how tasks ensure success)
+      - successExplanation: string (1-2 lines explaining how tasks ensure success)
       - tasks: string[] (array of EXACTLY 2-3 tasks, each MUST follow "Verb Noun Tool Frequency" format)
 
       {
