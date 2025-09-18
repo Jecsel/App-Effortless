@@ -5,7 +5,7 @@
  * Includes explanatory content about V2 features and smooth navigation integration.
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useLocation } from 'wouter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,24 +33,39 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
   const { toast } = useToast();
   const { user } = useAuth();
   const [isLaunching, setIsLaunching] = useState(false);
+  const executionRef = useRef<boolean>(false);
   
   const createWorkflowMutation = useCreateWorkflowV2();
 
   const handleLaunchV2 = useCallback(async () => {
-    // Prevent duplicate executions (fixes React StrictMode double-execution)
-    if (!user?.id || isLaunching || createWorkflowMutation.isPending) {
-      if (!user?.id) {
-        toast({
-          title: 'Authentication Required',
-          description: 'Please log in to start your interactive analysis.',
-          variant: 'destructive',
-        });
-      }
+    // Robust idempotency check to prevent React StrictMode double-execution
+    if (executionRef.current) {
+      console.log('[V2Launch] Preventing duplicate execution');
+      return;
+    }
+    
+    // Authentication check
+    if (!user?.id) {
+      toast({
+        title: 'Authentication Required',
+        description: 'Please log in to start your interactive analysis.',
+        variant: 'destructive',
+      });
       return;
     }
 
+    // State checks
+    if (isLaunching || createWorkflowMutation.isPending) {
+      console.log('[V2Launch] Already in progress');
+      return;
+    }
+
+    // Mark execution as started
+    executionRef.current = true;
+    
     try {
       setIsLaunching(true);
+      console.log('[V2Launch] Creating V2 workflow for user:', user.id);
       
       // Create new V2 workflow
       const result = await createWorkflowMutation.mutateAsync({
@@ -70,6 +85,8 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
         }
       });
 
+      console.log('[V2Launch] Workflow created successfully:', result.workflowId);
+
       toast({
         title: 'Analysis Started!',
         description: 'Your Interactive V2 business analysis has been initialized.',
@@ -79,7 +96,7 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
       navigate(`/interactive-v2/${result.workflowId}/step/1`);
       
     } catch (error) {
-      console.error('Failed to launch V2 workflow:', error);
+      console.error('[V2Launch] Failed to launch V2 workflow:', error);
       toast({
         title: 'Launch Failed',
         description: 'Failed to start your analysis. Please try again.',
@@ -87,8 +104,12 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
       });
     } finally {
       setIsLaunching(false);
+      // Reset execution flag after a short delay
+      setTimeout(() => {
+        executionRef.current = false;
+      }, 1000);
     }
-  }, [user?.id, user?.username, isLaunching, createWorkflowMutation.isPending, createWorkflowMutation, toast, navigate]);
+  }, [user?.id, user?.username, isLaunching]);
 
   return (
     <section className={`${className}`} data-testid="interactive-v2-launch">
