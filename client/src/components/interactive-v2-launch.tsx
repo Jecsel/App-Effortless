@@ -5,7 +5,7 @@
  * Includes explanatory content about V2 features and smooth navigation integration.
  */
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useLocation } from 'wouter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -36,13 +36,16 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
   
   const createWorkflowMutation = useCreateWorkflowV2();
 
-  const handleLaunchV2 = async () => {
-    if (!user?.id) {
-      toast({
-        title: 'Authentication Required',
-        description: 'Please log in to start your interactive analysis.',
-        variant: 'destructive',
-      });
+  const handleLaunchV2 = useCallback(async () => {
+    // Prevent duplicate executions (fixes React StrictMode double-execution)
+    if (!user?.id || isLaunching || createWorkflowMutation.isPending) {
+      if (!user?.id) {
+        toast({
+          title: 'Authentication Required',
+          description: 'Please log in to start your interactive analysis.',
+          variant: 'destructive',
+        });
+      }
       return;
     }
 
@@ -54,8 +57,8 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
         userId: user.id,
         initialData: {
           step1: {
-            fullName: user.name || '',
-            email: user.email || '',
+            fullName: user.username || '',
+            email: user.username || '',
             mobile: '',
             birthday: '',
             passions: [],
@@ -85,7 +88,7 @@ export default function InteractiveV2Launch({ className = "" }: InteractiveV2Lau
     } finally {
       setIsLaunching(false);
     }
-  };
+  }, [user?.id, user?.username, isLaunching, createWorkflowMutation.isPending, createWorkflowMutation, toast, navigate]);
 
   return (
     <section className={`${className}`} data-testid="interactive-v2-launch">
