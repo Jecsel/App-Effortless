@@ -657,7 +657,8 @@ ${transcript.substring(0, 2000)}...
 CRITICAL REQUIREMENTS:
 1. Generate EXACTLY 4 categories: Communication, Bookkeeping, Operations/Compliance, Systems/Processes
 2. Each task must follow "Verb Noun Tool Frequency" format exactly
-3. Examples of correct format:
+3. SUCCESS EXPLANATIONS must start with "How these tasks ensure success:" and explain how the tasks in this category address specific business needs
+4. Examples of correct format:
    - "Respond to Leads in Facebook Messenger Within 5 Minutes"
    - "Update Invoices in QuickBooks Every Tuesday"
    - "Schedule Appointments using Google Calendar Within 2 Hours"
@@ -669,11 +670,17 @@ TASK FORMAT RULES:
 - Specify tool/platform (in/using/via/through + Tool Name)
 - End with frequency/timing (Within X time, Every X, By X, etc.)
 
+SUCCESS EXPLANATION FORMAT:
+- MUST start with "How these tasks ensure success:"
+- Explain how completing these tasks addresses specific business needs
+- Connect the tasks to business outcomes and efficiency improvements
+- Be specific about the impact on the business operation
+
 MANDATORY JSON RESPONSE FORMAT:
 {
   "Communication": {
     "outcomeName": "Communication",
-    "successExplanation": "Clear, detailed explanation of what success looks like for communication tasks",
+    "successExplanation": "How these tasks ensure success: By maintaining consistent and timely communication with clients and prospects, the business builds trust, reduces misunderstandings, and captures opportunities before they are lost to competitors.",
     "tasks": [
       "Respond to Client Inquiries via Email Within 4 Hours",
       "Follow up with Prospects using CRM System Every Friday"
@@ -681,7 +688,7 @@ MANDATORY JSON RESPONSE FORMAT:
   },
   "Bookkeeping": {
     "outcomeName": "Bookkeeping", 
-    "successExplanation": "Clear, detailed explanation of what success looks like for bookkeeping tasks",
+    "successExplanation": "How these tasks ensure success: Regular financial record maintenance ensures accurate cash flow tracking, timely invoicing, and compliance with tax requirements, preventing costly errors and missed payments.",
     "tasks": [
       "Update Financial Records in QuickBooks Every Monday",
       "Process Invoices through Accounting System Within 24 Hours"
@@ -689,7 +696,7 @@ MANDATORY JSON RESPONSE FORMAT:
   },
   "Operations/Compliance": {
     "outcomeName": "Operations/Compliance",
-    "successExplanation": "Clear, detailed explanation of what success looks like for operations tasks",
+    "successExplanation": "How these tasks ensure success: Systematic monitoring and compliance management prevents operational bottlenecks, ensures regulatory adherence, and maintains quality standards that protect business reputation.",
     "tasks": [
       "Monitor Project Status using Project Management Tool Daily",
       "Update Compliance Documents in Document System Monthly"
@@ -697,7 +704,7 @@ MANDATORY JSON RESPONSE FORMAT:
   },
   "Systems/Processes": {
     "outcomeName": "Systems/Processes",
-    "successExplanation": "Clear, detailed explanation of what success looks like for systems tasks", 
+    "successExplanation": "How these tasks ensure success: Regular system maintenance and process documentation ensures business continuity, knowledge preservation, and scalable operations that support growth without increasing chaos.",
     "tasks": [
       "Backup Data to Cloud Storage Every Sunday",
       "Update Process Documentation in Knowledge Base Weekly"
@@ -708,7 +715,7 @@ MANDATORY JSON RESPONSE FORMAT:
 VALIDATION REQUIREMENTS:
 - Each category MUST have at least 2 tasks
 - ALL tasks MUST follow the exact "Verb Noun Tool Frequency" format
-- Success explanations must be at least 20 characters
+- Success explanations MUST start with "How these tasks ensure success:" and be at least 50 characters
 - Tasks must be specific to the business context from the transcript
 
 Return ONLY the JSON response, no additional text.`;

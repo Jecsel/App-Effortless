@@ -867,7 +867,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           {/* Core Role Outcomes - 4 Mandatory Categories */}
           <div className="mb-8">
             <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes & Critical Tasks</h3>
               <p className="text-sm text-gray-600 mb-4">
                 Define tasks organized into exactly 4 mandatory categories. All tasks must follow the "Verb Noun Tool Frequency" format 
                 (e.g., "Respond to Leads in Facebook Messenger Within 5 Minutes").
