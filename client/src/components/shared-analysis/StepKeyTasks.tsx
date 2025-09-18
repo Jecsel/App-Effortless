@@ -117,6 +117,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [coreOutcomes, setCoreOutcomes] = useState<CoreRoleOutcomes>(
     initialData.coreOutcomes || createDefaultCoreOutcomes()
   );
+  // Local state for grouped outcomes (when in array format)
+  const [localGroupedOutcomes, setLocalGroupedOutcomes] = useState<any[]>([]);
   const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
   const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -217,12 +219,24 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     return Object.values(outcomeGroups);
   };
 
+  // Update local grouped outcomes when initial data changes
+  useEffect(() => {
+    if (Array.isArray(initialData.coreOutcomes)) {
+      setLocalGroupedOutcomes(initialData.coreOutcomes);
+    }
+  }, [initialData.coreOutcomes]);
+
   // Memoized outcomes to render with clear precedence
   const outcomesToRender = useMemo(() => {
     let outcomes: any[] = [];
     
-    // Precedence 1: initialData.coreOutcomes (if array) → render as-is
-    if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
+    // Precedence 1: localGroupedOutcomes if available
+    if (localGroupedOutcomes.length > 0) {
+      console.log('📊 Using localGroupedOutcomes (array format)');
+      outcomes = localGroupedOutcomes;
+    }
+    // Precedence 2: initialData.coreOutcomes (if array) → render as-is
+    else if (initialData.coreOutcomes && Array.isArray(initialData.coreOutcomes)) {
       console.log('📊 Using initialData.coreOutcomes (array format)');
       outcomes = initialData.coreOutcomes;
     }
@@ -243,33 +257,23 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       }
     }
     
-    // ENFORCE LIMITS: Exactly 3 outcomes with 2-3 tasks each
-    const enforcedOutcomes = outcomes.slice(0, 3).map(outcome => ({
+    // Return outcomes without destructive modifications
+    // Only apply display formatting, not data filtering
+    const displayOutcomes = outcomes.map(outcome => ({
       ...outcome,
-      // Limit success explanation to 1-2 lines (approx 150 chars)
-      successExplanation: outcome.successExplanation && outcome.successExplanation.length > 150 
-        ? outcome.successExplanation.substring(0, 150).split('.').slice(0, 2).join('.') + '.'
-        : outcome.successExplanation || 'How these tasks ensure success: Tasks directly support this outcome.',
-      // Limit tasks to 2-3 only
+      // Keep full success explanation
+      successExplanation: outcome.successExplanation || 'How these tasks ensure success: Tasks directly support this outcome.',
+      // Keep all tasks, don't filter or truncate
       tasks: Array.isArray(outcome.tasks) 
-        ? outcome.tasks.slice(0, 3).filter((t: any) => t && t.length > 0)
+        ? outcome.tasks.filter((t: any) => t && t.length > 0)
         : []
-    })).filter(outcome => outcome.tasks.length >= 2); // Only keep outcomes with at least 2 tasks
+    }));
     
-    // Pad to exactly 3 outcomes if needed
-    while (enforcedOutcomes.length < 3) {
-      enforcedOutcomes.push({
-        outcomeName: `Core Outcome ${enforcedOutcomes.length + 1}`,
-        successExplanation: 'How these tasks ensure success: Tasks support business operations.',
-        tasks: ['Monitor key metrics Daily', 'Report status updates Weekly']
-      });
-    }
+    console.log('📊 Display outcomes:', displayOutcomes.length, 'outcomes with task counts:', 
+      displayOutcomes.map(o => o.tasks.length).join(', '));
     
-    console.log('📊 Enforced outcomes:', enforcedOutcomes.length, 'outcomes with task counts:', 
-      enforcedOutcomes.map(o => o.tasks.length).join(', '));
-    
-    return enforcedOutcomes;
-  }, [initialData.coreOutcomes, step4Data, initialData.keyTasks]);
+    return displayOutcomes;
+  }, [localGroupedOutcomes, initialData.coreOutcomes, step4Data, initialData.keyTasks]);
 
   // Update data when initialData changes (without triggering saves)
   useEffect(() => {
@@ -765,6 +769,67 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     setTimeout(() => setIsTransitioning(false), 2000);
   }, [onNext]);
 
+  // Handlers for grouped outcomes (new hierarchical display)
+  const handleRemoveTaskFromOutcome = useCallback((outcomeIndex: number, taskIndex: number) => {
+    // Create a copy of the outcomes and remove the task
+    const updatedOutcomes = outcomesToRender.map((outcome: any, index: number) => {
+      if (index === outcomeIndex) {
+        return {
+          ...outcome,
+          tasks: outcome.tasks.filter((_: string, tIndex: number) => tIndex !== taskIndex)
+        };
+      }
+      return outcome;
+    });
+
+    // Update local state
+    setLocalGroupedOutcomes(updatedOutcomes);
+
+    // Update the parent component with the modified outcomes
+    // Store as array format for AI-generated outcomes
+    onDataChange({
+      keyTasks,
+      coreOutcomes: updatedOutcomes as any, // Maintain array format for grouped outcomes
+      talentWorkHours,
+      talentWorkTimezone
+    });
+  }, [outcomesToRender, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+
+  const handleEditTaskInOutcome = useCallback((outcomeIndex: number, taskIndex: number) => {
+    // Get the task to edit
+    const outcome = outcomesToRender[outcomeIndex];
+    const taskToEdit = outcome.tasks[taskIndex];
+    
+    // For now, show an alert with the task - in future this could open a modal
+    const newTaskText = prompt('Edit task:', taskToEdit);
+    
+    if (newTaskText && newTaskText !== taskToEdit) {
+      // Create a copy of the outcomes and update the task
+      const updatedOutcomes = outcomesToRender.map((outcome: any, index: number) => {
+        if (index === outcomeIndex) {
+          const updatedTasks = [...outcome.tasks];
+          updatedTasks[taskIndex] = newTaskText;
+          return {
+            ...outcome,
+            tasks: updatedTasks
+          };
+        }
+        return outcome;
+      });
+
+      // Update local state
+      setLocalGroupedOutcomes(updatedOutcomes);
+
+      // Update the parent component
+      onDataChange({
+        keyTasks,
+        coreOutcomes: updatedOutcomes as any, // Maintain array format for grouped outcomes
+        talentWorkHours,
+        talentWorkTimezone
+      });
+    }
+  }, [outcomesToRender, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+
   // State moved to top-level declarations above
 
   // Migration function to move legacy tasks to Core Role Outcomes
@@ -1117,9 +1182,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                                       variant="ghost"
                                       size="sm"
                                       className="h-6 w-6 p-0 text-gray-400 hover:text-gray-600"
-                                      onClick={() => {
-                                        // Edit functionality
-                                      }}
+                                      onClick={() => handleEditTaskInOutcome(index, taskIndex)}
                                     >
                                       <Edit className="w-3 h-3" />
                                     </Button>
@@ -1127,9 +1190,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                                       variant="ghost"
                                       size="sm"
                                       className="h-6 w-6 p-0 text-gray-400 hover:text-red-600"
-                                      onClick={() => {
-                                        // Remove functionality
-                                      }}
+                                      onClick={() => handleRemoveTaskFromOutcome(index, taskIndex)}
                                     >
                                       <X className="w-3 h-3" />
                                     </Button>
