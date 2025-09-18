@@ -526,8 +526,8 @@ app.use((req, res, next) => {
       
       // If in development, transform through Vite
       if (app.get("env") === "development") {
-        const { createViteServer } = await import("vite");
-        const vite = await createViteServer({
+        const { createServer } = await import("vite");
+        const vite = await createServer({
           server: { middlewareMode: true },
           appType: "custom"
         });
