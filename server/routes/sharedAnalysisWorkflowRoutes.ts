@@ -3605,6 +3605,25 @@ router.post('/:token/analyze-objectives', async (req, res) => {
   }
 });
 
+// Helper functions for safely extracting arrays (moved outside to avoid strict mode issues)
+const safeExtractGoalsArray = (goals: any): any[] => {
+  if (!goals) return [];
+  if (Array.isArray(goals)) return goals;
+  if (typeof goals === 'object') {
+    // Handle object format with arrays inside
+    if (goals.transcriptGoals && Array.isArray(goals.transcriptGoals)) {
+      return [...goals.transcriptGoals, ...(goals.industryBenchmarkGoals || []), ...(goals.suggestedGoals || [])];
+    }
+  }
+  return [];
+};
+
+const safeExtractChallengesArray = (challenges: any): any[] => {
+  if (!challenges) return [];
+  if (Array.isArray(challenges)) return challenges;
+  return [];
+};
+
 // Progressive Analysis: Generate Core Role Objectives (Step 4) after Step 3 is complete
 router.post('/:token/generate-objectives', async (req, res) => {
   try {
@@ -3682,14 +3701,14 @@ router.post('/:token/generate-objectives', async (req, res) => {
         keyQuotes: []
       },
       goalsAndChallenges: {
-        twelveMonthGoals: (step3Data?.goals12Months || data.goals12Months || []).map((goal: any) => ({
-          goal: typeof goal === 'string' ? goal : goal.goal,
-          priority: 'high',
-          source: 'transcript'
+        twelveMonthGoals: safeExtractGoalsArray(step3Data?.goals12Months || data.goals12Months).map((goal: any) => ({
+          goal: typeof goal === 'string' ? goal : goal.goal || goal.text || JSON.stringify(goal),
+          priority: 'high' as const,
+          source: 'transcript' as const
         })),
-        currentChallenges: (step3Data?.currentChallenges || data.currentChallenges || []).map((challenge: any) => ({
-          challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge,
-          impact: 'high',
+        currentChallenges: safeExtractChallengesArray(step3Data?.currentChallenges || data.currentChallenges).map((challenge: any) => ({
+          challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge.text || JSON.stringify(challenge),
+          impact: 'high' as const,
           category: 'operational',
           specificExamples: [],
           businessImpact: '',
