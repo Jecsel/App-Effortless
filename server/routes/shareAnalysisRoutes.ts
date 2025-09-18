@@ -1737,14 +1737,13 @@ router.post('/re-analyze-tasks', async (req, res) => {
 
     const transcript = transcriptResults.length > 0 ? transcriptResults[0] : null;
     
-    // Get existing analysis data for context
-    const analysisResults = await db.select()
-      .from(analyses)
-      .where(eq(analyses.meetingId, meeting.id))
-      .orderBy(desc(analyses.createdAt))
+    // Get existing submission data for business context
+    const submissionResults = await db.select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
       .limit(1);
       
-    const analysisData = analysisResults[0]?.data as any || {};
+    const submissionData = submissionResults[0] || {};
     
     // Call Anthropic API for re-analysis
     const aiResponse = await fetch('https://api.anthropic.com/v1/messages', {
@@ -1766,11 +1765,9 @@ CURRENT TASKS (${currentTasks.length} tasks):
 ${JSON.stringify(currentTasks, null, 2)}
 
 BUSINESS CONTEXT:
-${analysisData.businessIntelligence ? `
-Industry: ${analysisData.businessIntelligence.industryType?.join(', ') || 'Not specified'}
-Business: ${analysisData.businessIntelligence.businessDescription || 'Not specified'}
-Tools: ${analysisData.businessIntelligence.currentSoftwareTools?.join(', ') || 'Not specified'}
-` : ''}
+Industry: ${submissionData.industryType?.join?.(', ') || submissionData.industryType || 'Not specified'}
+Business: ${submissionData.businessDescription || 'Not specified'}
+Tools: ${submissionData.currentSoftwareTools?.join?.(', ') || submissionData.currentSoftwareTools || 'Not specified'}
 
 MEETING CONTEXT:
 Title: ${meeting.title}
