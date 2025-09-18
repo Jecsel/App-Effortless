@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import * as Sentry from '@sentry/react';
+import { CoreOutcome } from '@/shared/types';
 
 interface KeyTask {
   title: string;
@@ -35,8 +36,10 @@ interface KeyTask {
   priority?: 'high' | 'medium' | 'low';
 }
 
+
 interface KeyTasksData {
   keyTasks: KeyTask[];
+  coreOutcomes?: CoreOutcome[];
   talentWorkHours: string;
   talentWorkTimezone: string;
 }
@@ -71,6 +74,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   
   const [keyTasks, setKeyTasks] = useState<KeyTask[]>(initialData.keyTasks || []);
+  const [coreOutcomes, setCoreOutcomes] = useState<CoreOutcome[]>(initialData.coreOutcomes || []);
   const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
   const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -112,6 +116,9 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       const convertedTasks = initialData.keyTasks.map(convertLegacyTask);
       setKeyTasks(convertedTasks);
     }
+    if (initialData.coreOutcomes) {
+      setCoreOutcomes(initialData.coreOutcomes);
+    }
     if (initialData.talentWorkHours !== undefined) {
       setTalentWorkHours(initialData.talentWorkHours);
     }
@@ -137,6 +144,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       // Notify parent component of the change
       onDataChange({
         keyTasks,
+        coreOutcomes,
         talentWorkHours,
         talentWorkTimezone: detectedTimezone
       });
@@ -151,6 +159,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       // Update the parent to save the corrected value
       onDataChange({
         keyTasks,
+        coreOutcomes,
         talentWorkHours,
         talentWorkTimezone: correctedTimezone
       });
@@ -248,10 +257,11 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     setKeyTasks(newTasks);
     onDataChange({
       keyTasks: newTasks,
+      coreOutcomes,
       talentWorkHours,
       talentWorkTimezone
     });
-  }, [selectedTaskIndex, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+  }, [selectedTaskIndex, keyTasks, coreOutcomes, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   const handleDeleteTask = useCallback(() => {
     if (selectedTaskIndex !== null) {
@@ -259,11 +269,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setKeyTasks(newTasks);
       onDataChange({
         keyTasks: newTasks,
+        coreOutcomes,
         talentWorkHours,
         talentWorkTimezone
       });
     }
-  }, [selectedTaskIndex, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
+  }, [selectedTaskIndex, keyTasks, coreOutcomes, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   // Memoized calculation functions for better performance
   const getDelegationScore = useCallback((task: KeyTask) => task.impactRating - task.effortRating, []);
@@ -612,8 +623,70 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         </CardHeader>
         
         <CardContent>
-          {/* Task List */}
-          {filteredAndSortedTasks.length > 0 ? (
+          {/* Core Role Outcomes Section */}
+          {coreOutcomes && coreOutcomes.length > 0 && (
+            <div className="mb-8">
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes</h3>
+                <p className="text-sm text-gray-600 mb-4">
+                  These are the key outcomes your virtual assistant will be responsible for achieving. 
+                  Each outcome includes specific tasks designed to ensure success.
+                </p>
+              </div>
+              
+              <div className="space-y-6">
+                {coreOutcomes.map((outcome, outcomeIndex) => (
+                  <div key={`outcome-${outcomeIndex}`} className="border border-gray-200 rounded-lg p-6 bg-gradient-to-r from-blue-50 to-indigo-50">
+                    {/* Outcome Header */}
+                    <div className="mb-4">
+                      <h4 className="text-lg font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                        <Target className="w-5 h-5 text-blue-600" />
+                        {outcome.outcomeName}
+                      </h4>
+                      <p className="text-sm text-gray-700 bg-white/50 p-3 rounded-md border border-blue-100">
+                        <strong>Success Strategy:</strong> {outcome.successExplanation}
+                      </p>
+                    </div>
+                    
+                    {/* Tasks for this outcome */}
+                    <div className="space-y-2">
+                      <h5 className="text-sm font-medium text-gray-800 mb-2">Key Tasks:</h5>
+                      <div className="grid gap-2">
+                        {outcome.tasks.map((task, taskIndex) => (
+                          <div 
+                            key={`outcome-${outcomeIndex}-task-${taskIndex}`}
+                            className="bg-white p-3 rounded-md border border-gray-100 text-sm"
+                          >
+                            <div className="flex items-start gap-2">
+                              <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-100 text-blue-700 rounded-full text-xs font-medium mt-0.5">
+                                {taskIndex + 1}
+                              </span>
+                              <span className="text-gray-800 font-medium">{task}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              <div className="mt-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-start gap-2">
+                  <Zap className="w-5 h-5 text-amber-600 mt-0.5" />
+                  <div>
+                    <h4 className="font-medium text-amber-800 mb-1">Next Step</h4>
+                    <p className="text-sm text-amber-700">
+                      Review each outcome and its tasks below. You can edit, refine, or reorganize tasks to better match your specific needs.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          
+          {/* Task List - Only show flat cards when no Core Role Outcomes exist */}
+          {(!coreOutcomes || coreOutcomes.length === 0) && filteredAndSortedTasks.length > 0 ? (
             <div className="space-y-3">
               {filterType === 'all' && debouncedSearchQuery === '' && (
                 <div className="space-y-4">
@@ -695,7 +768,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           ) : (
             <div className="text-center py-12 text-gray-500">
               <Briefcase className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              {keyTasks.length === 0 ? (
+              {keyTasks.length === 0 && (!coreOutcomes || coreOutcomes.length === 0) ? (
                 <>
                   <p className="font-medium">
                     {isLoading 
@@ -825,6 +898,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                             setTalentWorkTimezone(timezone.value);
                             onDataChange({
                               keyTasks,
+                              coreOutcomes,
                               talentWorkHours,
                               talentWorkTimezone: timezone.value
                             });

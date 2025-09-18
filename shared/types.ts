@@ -1,5 +1,11 @@
 // Shared TypeScript types for the application
 
+export interface CoreOutcome {
+  outcomeName: string;
+  successExplanation: string;
+  tasks: string[];
+}
+
 export interface SalesAnalysisResult {
   currentChallenges: {
     challenges: string[];

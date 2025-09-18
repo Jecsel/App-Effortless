@@ -1505,7 +1505,8 @@ Transcript: ${transcript}`
     transcript: string,
     prompt: string
   ): Promise<{
-    keyTasks: any[];
+    keyTasks?: any[];
+    coreOutcomes?: any[];
     workHours: string;
     workTimezone: string;
     overallConfidence: number;
@@ -1609,21 +1610,46 @@ Transcript: ${transcript}`
         }
       }
       
-      // Validate and clean the response
-      const keyTasks = (parsed.keyTasks || []).map((task: any) => ({
-        title: task.title || 'Untitled Task',
-        description: task.description || 'Task description not provided. This task involves managing and coordinating various business activities to ensure smooth operations. Specific responsibilities and deliverables will be defined based on business requirements.',
-        impactRating: Math.min(Math.max(task.impactRating || 5, 1), 10),
-        effortRating: Math.min(Math.max(task.effortRating || 5, 1), 10),
-        estimatedHours: Math.max(task.estimatedHours || 5, 1)
-      }));
+      // Process the coreOutcomes structure from AI response
+      const coreOutcomes = parsed.coreOutcomes || [];
+      
+      // Also support legacy keyTasks format for backward compatibility
+      const legacyKeyTasks = parsed.keyTasks || [];
+      
+      // If we have coreOutcomes, use them; otherwise fall back to legacy format
+      if (coreOutcomes.length > 0) {
+        return {
+          coreOutcomes: coreOutcomes.map((outcome: any) => ({
+            outcomeName: outcome.outcomeName || 'Unnamed Outcome',
+            successExplanation: outcome.successExplanation || 'This outcome will improve business operations.',
+            tasks: outcome.tasks || []
+          })),
+          workHours: parsed.workHours || '',
+          workTimezone: parsed.workTimezone || '',
+          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
+        };
+      } else {
+        // Legacy fallback - convert flat keyTasks to coreOutcomes structure
+        const keyTasks = legacyKeyTasks.map((task: any) => ({
+          title: task.title || 'Untitled Task',
+          description: task.description || 'Task description not provided. This task involves managing and coordinating various business activities to ensure smooth operations. Specific responsibilities and deliverables will be defined based on business requirements.',
+          impactRating: Math.min(Math.max(task.impactRating || 5, 1), 10),
+          effortRating: Math.min(Math.max(task.effortRating || 5, 1), 10),
+          estimatedHours: Math.max(task.estimatedHours || 5, 1)
+        }));
 
-      return {
-        keyTasks,
-        workHours: parsed.workHours || '',
-        workTimezone: parsed.workTimezone || '',
-        overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
-      };
+        return {
+          keyTasks,
+          coreOutcomes: [{
+            outcomeName: 'General Business Tasks',
+            successExplanation: 'These tasks will help improve overall business operations and efficiency.',
+            tasks: keyTasks.map((task: any) => task.title)
+          }],
+          workHours: parsed.workHours || '',
+          workTimezone: parsed.workTimezone || '',
+          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
+        };
+      }
     } catch (error) {
       SharedAnalysisLogger.error('Failed to extract key tasks from transcript', {
         error: error instanceof Error ? error.message : String(error),
