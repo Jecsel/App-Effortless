@@ -1022,10 +1022,30 @@ export const StepKeyTasks = memo(function StepKeyTasks({
           {/* Core Role Outcomes - AI Generated */}
           <div className="mb-8">
             <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Core Role Outcomes & Critical Tasks</h3>
               <p className="text-sm text-gray-600 mb-4">
-                These are your AI-analyzed core business outcomes with the specific tasks needed to achieve each objective.
+                Your key business outcomes with the specific tasks that will guarantee success. Each task is grouped under the outcome it directly contributes to achieving.
               </p>
+            </div>
+            
+            {/* Re-analyze button */}
+            <div className="flex justify-center mb-4">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => {
+                  setIsAnalysisModalOpen(true);
+                  setAnalysisStage('initializing');
+                  setAnalysisProgress(0);
+                  setAnalysisError(null);
+                  onAiAnalyze();
+                }}
+                disabled={isLoading}
+                className="gap-2"
+              >
+                <Loader2 className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                Re-analyze Key Tasks
+              </Button>
             </div>
             
             {/* Render grouped outcomes with loading state */}
@@ -1039,12 +1059,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               {outcomesToRender.length > 0 ? (
                 <div className="space-y-6" data-testid="group-outcomes-container">
                   {outcomesToRender.map((outcome: any, index: number) => (
-                    <div key={index} className="bg-gray-50 rounded-lg p-6" data-testid={`group-outcome-${index}`}>
+                    <div key={index} className="border rounded-lg overflow-hidden" data-testid={`group-outcome-${index}`}>
                       {/* Outcome Header */}
-                      <div className="mb-4">
+                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 border-b">
                         <h4 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
                           <Target className="w-5 h-5 text-blue-600" />
-                          Outcome {index + 1}: {outcome.outcomeName || outcome.title}
+                          {outcome.outcomeName || outcome.title}
                         </h4>
                         {outcome.successExplanation && (
                           <p className="text-gray-600 mt-2 text-sm leading-relaxed">
@@ -1053,20 +1073,69 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                         )}
                       </div>
                       
-                      {/* Tasks List - Inline Format */}
-                      <div className="space-y-2">
-                        <h5 className="font-medium text-gray-700 text-sm uppercase tracking-wide">Tasks:</h5>
-                        <div className="text-gray-800 leading-relaxed">
-                          {outcome.tasks && outcome.tasks.length > 0 ? 
-                            outcome.tasks.map((task: string, taskIndex: number) => (
-                              <span key={taskIndex} data-testid={`group-outcome-task-${index}-${taskIndex}`}>
-                                {task}
-                                {taskIndex < outcome.tasks.length - 1 ? ', ' : ''}
-                              </span>
-                            ))
-                            : 'No tasks defined for this outcome'
-                          }
-                        </div>
+                      {/* Tasks List - Individual Cards */}
+                      <div className="p-4 space-y-3 bg-white">
+                        {outcome.tasks && outcome.tasks.length > 0 ? (
+                          outcome.tasks.map((task: string, taskIndex: number) => (
+                            <div 
+                              key={taskIndex} 
+                              className="border rounded-lg p-4 hover:shadow-md transition-all bg-gray-50"
+                              data-testid={`group-outcome-task-${index}-${taskIndex}`}
+                            >
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1">
+                                  <h5 className="font-semibold text-gray-900 mb-2">
+                                    {task}
+                                  </h5>
+                                  <p className="text-sm text-gray-600">
+                                    <span className="font-medium">Part of outcome: {outcome.outcomeName || outcome.title}.</span> {outcome.successExplanation}
+                                  </p>
+                                  
+                                  {/* Task Impact/Effort Indicators */}
+                                  <div className="flex items-center gap-4 mt-3">
+                                    <div className="text-xs text-gray-500">
+                                      Impact: <span className="font-medium text-blue-600">10/10</span>
+                                    </div>
+                                    <div className="text-xs text-gray-500">
+                                      Effort: <span className="font-medium text-orange-600">3/10</span>
+                                    </div>
+                                    <Badge className="text-xs" variant="outline">
+                                      <Zap className="w-3 h-3 mr-1" />
+                                      Refine
+                                    </Badge>
+                                  </div>
+                                </div>
+                                
+                                <div className="flex flex-col items-end gap-2">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-gray-400 hover:text-gray-600"
+                                    onClick={() => {
+                                      // Could add edit functionality here
+                                    }}
+                                  >
+                                    <Edit className="w-4 h-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="text-red-400 hover:text-red-600"
+                                    onClick={() => {
+                                      // Could add remove functionality here
+                                    }}
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-gray-500 text-center py-4">
+                            No tasks defined for this outcome
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}
