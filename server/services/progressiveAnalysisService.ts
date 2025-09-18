@@ -372,7 +372,7 @@ For each task, provide COMPREHENSIVE details:
 
 1. title: Clear, action-oriented title using 'Verb + Noun + Tool' format (e.g., "Upload Payroll into Xero")
 
-2. description: A DETAILED 3-4 sentence description that includes:
+2. description: A DETAILED 1-2 line description that includes:
    - The primary purpose and business impact of this task
    - Specific responsibilities and activities involved
    - Key deliverables or outcomes expected
@@ -412,7 +412,7 @@ Return JSON with this structure containing EXACTLY 16 tasks:
 
 CRITICAL REQUIREMENTS:
 1. Generate EXACTLY 16 tasks - no more, no less
-2. Each task description MUST be at least 3-4 sentences long with specific details about responsibilities, processes, and expected outcomes
+2. Each task description MUST be at least 1-2 lines long with specific details about responsibilities, processes, and expected outcomes
 3. Ensure diversity across task categories (administrative, communication, research, content, process, operations, customer service, financial, marketing, technical)
 4. Base tasks on transcript content but supplement with industry-standard requirements to reach exactly 16 tasks
 5. Do not provide single-line descriptions

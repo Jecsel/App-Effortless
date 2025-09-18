@@ -1793,7 +1793,7 @@ INSTRUCTIONS:
    - Other relevant categories
 4. For each task provide:
    - A clear, action-oriented title
-   - A comprehensive 3-4 sentence description
+   - A comprehensive 1-2 line description
    - Impact rating (1-10)
    - Effort rating (1-10)
    - Estimated hours per week
@@ -1803,7 +1803,7 @@ Return as JSON array with this EXACT structure:
 [
   {
     "title": "Specific action-oriented task title",
-    "description": "Detailed 3-4 sentence description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
+    "description": "Detailed 1-2 line description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
     "category": "Communication|Bookkeeping|Operations/Compliance|Administrative Support|Systems/Processes|Other",
     "impactRating": 8,
     "effortRating": 4,
@@ -2217,7 +2217,7 @@ INSTRUCTIONS:
 Return ONLY a JSON object with this exact structure:
 {
   "title": "Refined task title (action-oriented)",
-  "description": "Detailed 3-4 sentence description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
+  "description": "Detailed 1-2 line description explaining exactly what needs to be done, how to do it, what tools to use, and expected outcomes.",
   "category": "Communication|Bookkeeping|Operations/Compliance|Administrative Support|Systems/Processes|Other",
   "impactRating": 8,
   "effortRating": 4,
