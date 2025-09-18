@@ -526,6 +526,319 @@ export class AIWorkflowAnalyzer {
     });
   }
 
+  // NEW: Generate Core Role Outcomes with exactly 4 categories (replaces the above method)
+  static async analyzeKeyTasksWithCoreOutcomes(
+    context: AIAnalysisContext,
+    allPreviousData?: any
+  ): Promise<{
+    data: Partial<KeyTasks>;
+    metadata?: any;
+    overallConfidence: number;
+  }> {
+    if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
+      throw new Error('Rate limit exceeded for AI analysis');
+    }
+
+    return PerformanceMonitor.measure('ai_core_outcomes_analysis', async () => {
+      SharedAnalysisLogger.info('Starting Core Role Outcomes AI analysis with 4-category format', { 
+        hasAllPreviousData: !!allPreviousData,
+        transcriptLength: context.meetingTranscript.length 
+      });
+
+      try {
+        // Generate Core Role Outcomes with exactly 4 categories
+        const coreOutcomesAnalysis = await this.generateCoreRoleOutcomes(context.meetingTranscript, allPreviousData);
+        
+        // Also generate legacy key tasks for backward compatibility
+        const legacyAnalysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, allPreviousData);
+        
+        const data = {
+          coreOutcomes: coreOutcomesAnalysis.coreOutcomes,
+          keyTasks: legacyAnalysis.data?.keyTasks || [], // Keep for backward compatibility
+          talentWorkHours: legacyAnalysis.data?.talentWorkHours,
+          talentWorkTimezone: legacyAnalysis.data?.talentWorkTimezone
+        };
+        
+        const overallConfidence = Math.max(coreOutcomesAnalysis.confidence, legacyAnalysis.overallConfidence || 0.5);
+        
+        SharedAnalysisLogger.aiAnalysis(5, Date.now(), overallConfidence, {
+          format: 'Core Role Outcomes',
+          categoriesGenerated: Object.keys(coreOutcomesAnalysis.coreOutcomes || {}).length,
+          tasksPerCategory: Object.values(coreOutcomesAnalysis.coreOutcomes || {}).map((cat: any) => cat.tasks?.length || 0),
+          verbNounFrequencyCompliant: coreOutcomesAnalysis.formatCompliance?.validTasksPercentage || 0
+        });
+
+        return {
+          data,
+          metadata: {
+            format: 'Core Role Outcomes',
+            categoriesGenerated: Object.keys(coreOutcomesAnalysis.coreOutcomes || {}).length,
+            formatCompliance: coreOutcomesAnalysis.formatCompliance,
+            source: 'AI Core Role Outcomes Analysis'
+          },
+          overallConfidence
+        };
+      } catch (error) {
+        SharedAnalysisLogger.error('Core Role Outcomes AI analysis failed, falling back to legacy format', error);
+        
+        // Fallback to legacy format
+        const fallbackAnalysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, allPreviousData);
+        return {
+          data: fallbackAnalysis.data || {},
+          metadata: { source: 'Legacy Fallback', fallbackUsed: true },
+          overallConfidence: fallbackAnalysis.overallConfidence || 0.5
+        };
+      }
+    });
+  }
+
+  // Generate Core Role Outcomes with exactly 4 categories
+  private static async generateCoreRoleOutcomes(
+    transcript: string, 
+    allPreviousData?: any
+  ): Promise<{
+    coreOutcomes: any;
+    confidence: number;
+    formatCompliance: any;
+  }> {
+    const prompt = this.buildCoreRoleOutcomesPrompt(transcript, allPreviousData);
+    
+    try {
+      const anthropic = new Anthropic({
+        apiKey: process.env.ANTHROPIC_API_KEY
+      });
+
+      const response = await anthropic.messages.create({
+        model: 'claude-3-5-sonnet-20241022',
+        max_tokens: 4000,
+        temperature: 0.2,
+        messages: [{
+          role: 'user',
+          content: prompt
+        }]
+      });
+
+      const content = (response.content[0] as any)?.text || '';
+      const parsedResponse = this.parseCoreRoleOutcomesResponse(content);
+      
+      SharedAnalysisLogger.info('Core Role Outcomes AI response parsed', {
+        categoriesFound: Object.keys(parsedResponse.coreOutcomes || {}).length,
+        formatCompliance: parsedResponse.formatCompliance?.validTasksPercentage || 0
+      });
+      
+      return parsedResponse;
+    } catch (error) {
+      SharedAnalysisLogger.error('Core Role Outcomes AI generation failed', error);
+      return {
+        coreOutcomes: this.createDefaultCoreOutcomes(),
+        confidence: 0.3,
+        formatCompliance: { validTasksPercentage: 0, errors: ['AI generation failed'] }
+      };
+    }
+  }
+
+  // Build prompt for Core Role Outcomes generation
+  private static buildCoreRoleOutcomesPrompt(transcript: string, allPreviousData?: any): string {
+    const contextInfo = allPreviousData ? `
+PREVIOUS ANALYSIS CONTEXT:
+- Business Industry: ${allPreviousData.industryType?.join(', ') || 'Not specified'}
+- Key Challenges: ${allPreviousData.currentChallenges?.map((c: any) => c.challenge || c).join('; ') || 'Not specified'}
+- Core Objectives: ${allPreviousData.coreObjectives?.map((obj: any) => obj.objective || obj.text || obj).join('; ') || 'Not specified'}
+- Business Description: ${allPreviousData.businessDescription || 'Not specified'}
+` : '';
+
+    return `You are a Virtual Assistant Role Outcomes Specialist. Generate Core Role Outcomes organized into EXACTLY 4 mandatory categories.
+
+${contextInfo}
+
+TRANSCRIPT TO ANALYZE:
+${transcript.substring(0, 2000)}...
+
+CRITICAL REQUIREMENTS:
+1. Generate EXACTLY 4 categories: Communication, Bookkeeping, Operations/Compliance, Systems/Processes
+2. Each task must follow "Verb Noun Tool Frequency" format exactly
+3. Examples of correct format:
+   - "Respond to Leads in Facebook Messenger Within 5 Minutes"
+   - "Update Invoices in QuickBooks Every Tuesday"
+   - "Schedule Appointments using Google Calendar Within 2 Hours"
+   - "Process Orders through Shopify Within 1 Business Day"
+
+TASK FORMAT RULES:
+- Start with action verb (Respond, Update, Create, Process, Monitor, etc.)
+- Include specific noun/object (Leads, Invoices, Appointments, etc.)
+- Specify tool/platform (in/using/via/through + Tool Name)
+- End with frequency/timing (Within X time, Every X, By X, etc.)
+
+MANDATORY JSON RESPONSE FORMAT:
+{
+  "Communication": {
+    "outcomeName": "Communication",
+    "successExplanation": "Clear, detailed explanation of what success looks like for communication tasks",
+    "tasks": [
+      "Respond to Client Inquiries via Email Within 4 Hours",
+      "Follow up with Prospects using CRM System Every Friday"
+    ]
+  },
+  "Bookkeeping": {
+    "outcomeName": "Bookkeeping", 
+    "successExplanation": "Clear, detailed explanation of what success looks like for bookkeeping tasks",
+    "tasks": [
+      "Update Financial Records in QuickBooks Every Monday",
+      "Process Invoices through Accounting System Within 24 Hours"
+    ]
+  },
+  "Operations/Compliance": {
+    "outcomeName": "Operations/Compliance",
+    "successExplanation": "Clear, detailed explanation of what success looks like for operations tasks",
+    "tasks": [
+      "Monitor Project Status using Project Management Tool Daily",
+      "Update Compliance Documents in Document System Monthly"
+    ]
+  },
+  "Systems/Processes": {
+    "outcomeName": "Systems/Processes",
+    "successExplanation": "Clear, detailed explanation of what success looks like for systems tasks", 
+    "tasks": [
+      "Backup Data to Cloud Storage Every Sunday",
+      "Update Process Documentation in Knowledge Base Weekly"
+    ]
+  }
+}
+
+VALIDATION REQUIREMENTS:
+- Each category MUST have at least 2 tasks
+- ALL tasks MUST follow the exact "Verb Noun Tool Frequency" format
+- Success explanations must be at least 20 characters
+- Tasks must be specific to the business context from the transcript
+
+Return ONLY the JSON response, no additional text.`;
+  }
+
+  // Parse AI response for Core Role Outcomes
+  private static parseCoreRoleOutcomesResponse(content: string): {
+    coreOutcomes: any;
+    confidence: number;
+    formatCompliance: any;
+  } {
+    try {
+      // Clean and extract JSON
+      const cleanedContent = content.replace(/```json\s*|\s*```/g, '').trim();
+      const parsed = JSON.parse(cleanedContent);
+      
+      // Validate format compliance
+      const formatCompliance = this.validateCoreRoleOutcomesFormat(parsed);
+      
+      const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+      const hasAllCategories = requiredCategories.every(cat => parsed[cat]);
+      
+      const confidence = hasAllCategories && formatCompliance.validTasksPercentage > 80 ? 0.9 : 
+                        hasAllCategories ? 0.7 : 0.5;
+
+      return {
+        coreOutcomes: parsed,
+        confidence,
+        formatCompliance
+      };
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to parse Core Role Outcomes response', error);
+      return {
+        coreOutcomes: this.createDefaultCoreOutcomes(),
+        confidence: 0.3,
+        formatCompliance: { validTasksPercentage: 0, errors: ['JSON parsing failed'] }
+      };
+    }
+  }
+
+  // Validate Core Role Outcomes format compliance
+  private static validateCoreRoleOutcomesFormat(outcomes: any): any {
+    const TASK_FORMAT_PATTERN = /^[A-Z][a-z]+\s+[A-Z][a-zA-Z\s]*\s+(in|using|with|via|through)\s+[A-Z][a-zA-Z\s]*\s+(within|every|by|at)\s+[A-Za-z0-9\s]+$/;
+    
+    const errors: string[] = [];
+    let totalTasks = 0;
+    let validTasks = 0;
+    
+    const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+    
+    for (const category of requiredCategories) {
+      if (!outcomes[category]) {
+        errors.push(`Missing required category: ${category}`);
+        continue;
+      }
+      
+      const categoryData = outcomes[category];
+      
+      if (!categoryData.outcomeName || categoryData.outcomeName !== category) {
+        errors.push(`Invalid outcomeName for ${category}`);
+      }
+      
+      if (!categoryData.successExplanation || categoryData.successExplanation.length < 10) {
+        errors.push(`Invalid or missing successExplanation for ${category}`);
+      }
+      
+      if (!Array.isArray(categoryData.tasks) || categoryData.tasks.length === 0) {
+        errors.push(`Missing or empty tasks array for ${category}`);
+        continue;
+      }
+      
+      for (const task of categoryData.tasks) {
+        totalTasks++;
+        if (typeof task === 'string' && TASK_FORMAT_PATTERN.test(task)) {
+          validTasks++;
+        } else {
+          errors.push(`Invalid task format in ${category}: "${task}"`);
+        }
+      }
+    }
+    
+    const validTasksPercentage = totalTasks > 0 ? Math.round((validTasks / totalTasks) * 100) : 0;
+    
+    return {
+      validTasksPercentage,
+      totalTasks,
+      validTasks,
+      errors,
+      isValid: errors.length === 0 && validTasksPercentage >= 90
+    };
+  }
+
+  // Create default Core Role Outcomes structure
+  private static createDefaultCoreOutcomes(): any {
+    return {
+      Communication: {
+        outcomeName: 'Communication',
+        successExplanation: 'Clear and timely communication with clients and prospects, maintaining professional relationships and quick response times.',
+        tasks: [
+          'Respond to Client Emails using Email System Within 4 Hours',
+          'Follow up with Prospects via CRM Platform Every Week'
+        ]
+      },
+      Bookkeeping: {
+        outcomeName: 'Bookkeeping',
+        successExplanation: 'Accurate and up-to-date financial records with timely processing of invoices and expense tracking.',
+        tasks: [
+          'Update Financial Records in Accounting Software Weekly',
+          'Process Invoices through QuickBooks Within 24 Hours'
+        ]
+      },
+      'Operations/Compliance': {
+        outcomeName: 'Operations/Compliance',
+        successExplanation: 'Smooth daily operations with compliance requirements met and processes followed consistently.',
+        tasks: [
+          'Monitor Project Progress using Management Tool Daily',
+          'Update Compliance Files in Document System Monthly'
+        ]
+      },
+      'Systems/Processes': {
+        outcomeName: 'Systems/Processes',
+        successExplanation: 'Well-maintained systems and documented processes that support business efficiency and scalability.',
+        tasks: [
+          'Backup Important Data to Cloud Storage Weekly',
+          'Update Process Documentation in Knowledge Base Monthly'
+        ]
+      }
+    };
+  }
+
   // Cache management
   static getCachedAnalysis(cacheKey: string): any | null {
     return this.analysisCache.get(cacheKey) || null;

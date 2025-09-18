@@ -1445,10 +1445,10 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               .update(sharedAnalysisWorkflowSubmissions)
               .set({
                 goals12Months: normalizedGoals, // Save the 12-month goals
-                currentChallenges: result.data?.currentChallenges || [],
-                busyImpactData: result.data?.busyImpact || null,
-                timeAllocationData: result.data?.timeAllocation || null,
-                teamStructureData: result.data?.teamStructure || null,
+                currentChallenges: result.currentChallenges || [],
+                busyImpactData: result.busyImpact || null,
+                timeAllocationData: result.timeAllocation || null,
+                teamStructureData: result.teamStructure || null,
                 aiConfidenceScores: updatedAiScores,
                 lastModifiedAt: new Date(),
               })
@@ -2003,7 +2003,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 aiConfidenceScores: {
                   ...data.aiConfidenceScores,
                   analysisStatus: 'failed',
-                  analysisError: error.message
+                  analysisError: (error as Error).message
                 }
               })
               .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
@@ -3450,13 +3450,13 @@ router.post('/:token/analyze-objectives', async (req, res) => {
     };
 
     // Generate objectives using confirmed context
-    const objectives = await progressiveAnalysisService.analyzePhase2(context);
+    const objectives = await progressiveAnalysisService.analyzePhase2(context, transcript[0].rawText);
 
     // Update submission with objectives
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreObjectives: objectives.coreRoleObjectives,
+        coreObjectives: objectives.coreRoleObjectives || [],
         lastUpdated: new Date()
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
@@ -3531,7 +3531,7 @@ router.post('/:token/generate-objectives', async (req, res) => {
 
     // Build Phase1Analysis structure from confirmed data (Steps 1-3)
     const phase1Data = {
-      personalProfile: step1Data || data.personalProfile || {
+      personalProfile: step1Data || {
         fullName: '',
         passions: [],
         personalityTraits: [],
@@ -3541,7 +3541,7 @@ router.post('/:token/generate-objectives', async (req, res) => {
         confidenceScore: 75,
         keyQuotes: []
       },
-      businessIntelligence: step2Data || data.businessIntelligence || {
+      businessIntelligence: step2Data || {
         industryType: [],
         businessDescription: '',
         primaryClientTypes: [],
@@ -3554,12 +3554,12 @@ router.post('/:token/generate-objectives', async (req, res) => {
         keyQuotes: []
       },
       goalsAndChallenges: {
-        twelveMonthGoals: (step3Data?.goals12Months || data.operationalInsights?.goals12Months || []).map((goal: any) => ({
+        twelveMonthGoals: (step3Data?.goals12Months || data.goals12Months || []).map((goal: any) => ({
           goal: typeof goal === 'string' ? goal : goal.goal,
           priority: 'high',
           source: 'transcript'
         })),
-        currentChallenges: (step3Data?.currentChallenges || data.operationalInsights?.currentChallenges || []).map((challenge: any) => ({
+        currentChallenges: (step3Data?.currentChallenges || data.currentChallenges || []).map((challenge: any) => ({
           challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge,
           impact: 'high',
           category: 'operational',
@@ -3682,23 +3682,23 @@ router.post('/:token/generate-tasks', async (req, res) => {
     const phase1Data = {
       personalProfile: step1Data || {
         fullName: data.fullName || '',
-        passions: data.passions ? data.passions.split(',').map(p => p.trim()) : [],
-        personalityTraits: data.personality ? data.personality.split(',').map(p => p.trim()) : [],
+        passions: typeof data.passions === 'string' ? data.passions.split(',').map((p: string) => p.trim()) : [],
+        personalityTraits: typeof data.personality === 'string' ? data.personality.split(',').map((p: string) => p.trim()) : [],
         techComfortLevel: data.techComfortLevel || 'intermediate',
-        freeTimeActivities: data.freeTimeActivities ? data.freeTimeActivities.split(',').map(a => a.trim()) : [],
-        currentReading: data.currentReading ? data.currentReading.split(',').map(r => r.trim()) : [],
+        freeTimeActivities: typeof data.freeTimeActivities === 'string' ? data.freeTimeActivities.split(',').map((a: string) => a.trim()) : [],
+        currentReading: typeof data.currentReading === 'string' ? data.currentReading.split(',').map((r: string) => r.trim()) : [],
         confidenceScore: 80,
         keyQuotes: []
       },
       businessIntelligence: step2Data || {
-        industryType: data.industryType ? data.industryType.split(',').map(i => i.trim()) : [],
+        industryType: Array.isArray(data.industryType) ? data.industryType : data.industryType ? data.industryType.split(',').map((i: string) => i.trim()) : [],
         businessDescription: data.businessDescription || '',
-        primaryClientTypes: data.clientTypes ? data.clientTypes.split(',').map(c => c.trim()) : [],
-        coreCompanyValues: data.coreValues ? data.coreValues.split(',').map(v => v.trim()) : [],
+        primaryClientTypes: Array.isArray(data.primaryClientTypes) ? data.primaryClientTypes : data.primaryClientTypes ? data.primaryClientTypes.split(',').map((c: string) => c.trim()) : [],
+        coreCompanyValues: Array.isArray(data.coreCompanyValues) ? data.coreCompanyValues : data.coreCompanyValues ? data.coreCompanyValues.split(',').map((v: string) => v.trim()) : [],
         businessRunningLength: data.businessRunningLength || '',
-        currentSoftwareTools: data.currentTools ? data.currentTools.split(',').map(t => t.trim()) : [],
+        currentSoftwareTools: Array.isArray(data.currentSoftwareTools) ? data.currentSoftwareTools : data.currentSoftwareTools ? data.currentSoftwareTools.split(',').map((t: string) => t.trim()) : [],
         website: data.website || '',
-        socialPages: data.socialMedia ? data.socialMedia.split(',').map(s => s.trim()) : [],
+        socialPages: Array.isArray(data.socialPages) ? data.socialPages : data.socialPages ? data.socialPages.split(',').map((s: string) => s.trim()) : [],
         confidenceScore: 80,
         keyQuotes: []
       },
@@ -3712,8 +3712,11 @@ router.post('/:token/generate-tasks', async (req, res) => {
           challenge: typeof challenge === 'string' ? challenge : challenge.challenge || challenge.title,
           impact: 'high',
           source: 'transcript'
-        }))
-      }
+        })),
+        confidenceScore: 85,
+        keyQuotes: []
+      },
+      overallConfidence: 80
     };
 
     // Build Phase2 data from confirmed objectives

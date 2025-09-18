@@ -162,21 +162,74 @@ export const coreObjectivesSchema = z.object({
 
 export type CoreObjectives = z.infer<typeof coreObjectivesSchema>;
 
-// Step 5: Key Tasks & Responsibilities (Operational Focus)
+// Core Role Outcomes Categories - EXACTLY 4 mandatory categories
+const CORE_ROLE_CATEGORIES = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'] as const;
+
+// Task format validation - "Verb Noun Tool Frequency"
+const TASK_FORMAT_PATTERN = /^[A-Z][a-z]+\s+[A-Z][a-zA-Z\s]*\s+(in|using|with|via|through)\s+[A-Z][a-zA-Z\s]*\s+(within|every|by|at)\s+[A-Za-z0-9\s]+$/;
+
+// Core Role Outcomes Schema - enforces the 4-category structure
+export const coreRoleOutcomesSchema = z.object({
+  Communication: z.object({
+    outcomeName: z.literal('Communication'),
+    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
+    tasks: z.array(z.string().refine(
+      (task) => TASK_FORMAT_PATTERN.test(task),
+      "Task must follow 'Verb Noun Tool Frequency' format (e.g., 'Respond to Leads in Facebook Messenger Within 5 Minutes')"
+    )).min(1, "Each category must have at least 1 task")
+  }),
+  Bookkeeping: z.object({
+    outcomeName: z.literal('Bookkeeping'),
+    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
+    tasks: z.array(z.string().refine(
+      (task) => TASK_FORMAT_PATTERN.test(task),
+      "Task must follow 'Verb Noun Tool Frequency' format"
+    )).min(1, "Each category must have at least 1 task")
+  }),
+  "Operations/Compliance": z.object({
+    outcomeName: z.literal('Operations/Compliance'),
+    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
+    tasks: z.array(z.string().refine(
+      (task) => TASK_FORMAT_PATTERN.test(task),
+      "Task must follow 'Verb Noun Tool Frequency' format"
+    )).min(1, "Each category must have at least 1 task")
+  }),
+  "Systems/Processes": z.object({
+    outcomeName: z.literal('Systems/Processes'),
+    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
+    tasks: z.array(z.string().refine(
+      (task) => TASK_FORMAT_PATTERN.test(task),
+      "Task must follow 'Verb Noun Tool Frequency' format"
+    )).min(1, "Each category must have at least 1 task")
+  })
+}).strict(); // strict() ensures no additional categories can be added
+
+// Legacy individual task interface (for backward compatibility)
+export const legacyKeyTaskSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  // New delegation readiness fields - optional for backward compatibility
+  impactRating: z.number().min(1).max(10).optional(), // How important for achieving objectives (1-10)
+  effortRating: z.number().min(1).max(10).optional(), // How difficult to train someone (1-10)
+  estimatedHours: z.number().optional(),
+  // Legacy support - will be removed in future versions
+  priority: z.enum(['high', 'medium', 'low']).optional(),
+});
+
+// Step 5: Key Tasks & Responsibilities (Operational Focus) - Updated for Core Role Outcomes
 export const keyTasksSchema = z.object({
-  keyTasks: z.array(z.object({
-    title: z.string(),
-    description: z.string(),
-    // New delegation readiness fields - optional for backward compatibility
-    impactRating: z.number().min(1).max(10).optional(), // How important for achieving objectives (1-10)
-    effortRating: z.number().min(1).max(10).optional(), // How difficult to train someone (1-10)
-    estimatedHours: z.number().optional(),
-    // Legacy support - will be removed in future versions
-    priority: z.enum(['high', 'medium', 'low']).optional(),
-  })).optional(),
+  // New Core Role Outcomes format - MANDATORY for all new analyses
+  coreOutcomes: coreRoleOutcomesSchema.optional(), // Made optional for migration
+  
+  // Legacy format support (will be removed in future versions)
+  keyTasks: z.array(legacyKeyTaskSchema).optional(),
+  
   talentWorkHours: z.string().nullable().optional(), // e.g., "9 AM - 5 PM" or "40 hours/week"
   talentWorkTimezone: z.string().nullable().optional(), // e.g., "America/New_York"
-});
+}).refine(
+  (data) => data.coreOutcomes || data.keyTasks,
+  "Either coreOutcomes (new format) or keyTasks (legacy format) must be provided"
+);
 
 export type KeyTasks = z.infer<typeof keyTasksSchema>;
 

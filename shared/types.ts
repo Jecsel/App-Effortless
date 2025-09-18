@@ -1,9 +1,54 @@
 // Shared TypeScript types for the application
 
+// Core Role Outcomes interface - enforces exactly 4 categories
 export interface CoreOutcome {
-  outcomeName: string;
+  outcomeName: 'Communication' | 'Bookkeeping' | 'Operations/Compliance' | 'Systems/Processes';
   successExplanation: string;
-  tasks: string[];
+  tasks: string[]; // Each task must follow "Verb Noun Tool Frequency" format
+}
+
+// Complete Core Role Outcomes structure
+export interface CoreRoleOutcomes {
+  Communication: CoreOutcome;
+  Bookkeeping: CoreOutcome;
+  'Operations/Compliance': CoreOutcome;
+  'Systems/Processes': CoreOutcome;
+}
+
+// Validation helper for task format: "Verb Noun Tool Frequency"
+export const TASK_FORMAT_PATTERN = /^[A-Z][a-z]+\s+[A-Z][a-zA-Z\s]*\s+(in|using|with|via|through)\s+[A-Z][a-zA-Z\s]*\s+(within|every|by|at)\s+[A-Za-z0-9\s]+$/;
+
+export const CORE_ROLE_CATEGORIES = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'] as const;
+
+// Validation function for task format
+export function validateTaskFormat(task: string): boolean {
+  return TASK_FORMAT_PATTERN.test(task);
+}
+
+// Helper to create a default Core Role Outcomes structure
+export function createDefaultCoreOutcomes(): CoreRoleOutcomes {
+  return {
+    Communication: {
+      outcomeName: 'Communication',
+      successExplanation: '',
+      tasks: []
+    },
+    Bookkeeping: {
+      outcomeName: 'Bookkeeping', 
+      successExplanation: '',
+      tasks: []
+    },
+    'Operations/Compliance': {
+      outcomeName: 'Operations/Compliance',
+      successExplanation: '',
+      tasks: []
+    },
+    'Systems/Processes': {
+      outcomeName: 'Systems/Processes',
+      successExplanation: '',
+      tasks: []
+    }
+  };
 }
 
 export interface SalesAnalysisResult {
