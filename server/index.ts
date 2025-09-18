@@ -367,6 +367,15 @@ app.use((req, res, next) => {
 
   const server = await registerRoutes(app);
 
+  // Mount V2 Interactive Routes (completely independent from V1)
+  try {
+    const interactiveV2Routes = (await import('./routes/interactiveV2Routes')).default;
+    app.use('/api/v2/interactive', interactiveV2Routes);
+    console.log('🆕 V2 Interactive API routes mounted at /api/v2/interactive');
+  } catch (error) {
+    console.error('❌ Failed to mount V2 Interactive routes:', error);
+  }
+
   // Initialize WebSocket service
   try {
     const { registerWebSocketHandlers } = await import('./services/websocketService');

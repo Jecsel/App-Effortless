@@ -32,6 +32,12 @@ export const API_PERMISSIONS = {
   "shared-analysis:read": "Access shared analysis data via share tokens",
   "shared-analysis:create": "Create shareable analysis links",
   
+  // Interactive V2 Workflow Access (V2 API)
+  "interactive-v2:workflow:read": "Read interactive V2 workflow data",
+  "interactive-v2:workflow:write": "Create and modify interactive V2 workflows",
+  "interactive-v2:workflow:share": "Create shareable V2 workflow tokens",
+  "interactive-v2:workflow:delete": "Delete interactive V2 workflows",
+  
   // System Analytics & Statistics (GET /api/ghl/matching-stats)
   "stats:matching:read": "Read matching statistics between meetings and contacts",
   "stats:system:read": "Read system-wide statistics and metrics",

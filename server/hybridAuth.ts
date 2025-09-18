@@ -35,12 +35,12 @@ async function checkApiKeyAuth(req: HybridAuthRequest, requiredPermission: Permi
     const keyHash = hashApiKey(apiKeyValue);
     const apiKey = await storage.getApiKeyByHash(keyHash);
     
-    if (!apiKey || !apiKey.isActive) {
+    if (!apiKey || !apiKey.is_active) {
       return false;
     }
     
     // Check expiration
-    if (apiKey.expiresAt && new Date() > apiKey.expiresAt) {
+    if (apiKey.expires_at && new Date() > apiKey.expires_at) {
       return false;
     }
     
@@ -63,7 +63,7 @@ async function checkApiKeyAuth(req: HybridAuthRequest, requiredPermission: Permi
     // Log API usage for analytics (async, non-blocking)
     setImmediate(async () => {
       try {
-        await storage.createApiUsage({
+        await storage.createApiKeyUsage({
           apiKeyId: apiKey.id,
           endpoint: req.path,
           method: req.method,
