@@ -1,5 +1,9 @@
-// Console filter to suppress browser extension errors
+// Console filter to suppress browser extension errors (dev-only)
 export function setupConsoleFilter() {
+  // Only run in development environment
+  if (import.meta.env.MODE !== 'development') {
+    return;
+  }
   const originalError = console.error;
   const originalWarn = console.warn;
   
@@ -18,6 +22,11 @@ export function setupConsoleFilter() {
     
     // Replit environment WebSocket (if needed)
     /riker\.replit\.com\/ws/i,
+    
+    // Vite HMR WebSocket connection errors
+    /Failed to construct 'WebSocket': The URL 'wss:\/\/localhost:undefined/i,
+    /wss:\/\/localhost:undefined/i,
+    /localhost:undefined/i,
     
     // Other common extension errors
     /Unchecked runtime\.lastError/i,
@@ -48,41 +57,8 @@ export function setupConsoleFilter() {
     }
   };
   
-  // Also filter WebSocket errors specifically
-  const originalWebSocket = window.WebSocket;
-  
-  window.WebSocket = class extends originalWebSocket {
-    constructor(url: string | URL, protocols?: string | string[]) {
-      const urlString = url instanceof URL ? url.toString() : url;
-      
-      // Filter out known problematic WebSocket URLs
-      if (urlString.includes('lastpass.com') || 
-          urlString.includes('riker.replit.com') ||
-          urlString.includes('chrome-extension://') ||
-          urlString.includes('moz-extension://')) {
-        // Create a dummy WebSocket that immediately closes
-        super('data:text/plain;base64,');
-        setTimeout(() => this.close(), 0);
-        return;
-      }
-      
-      // For localhost connections, prevent creation entirely
-      if (urlString.includes('localhost:0') || urlString.includes('localhost:5000')) {
-        // Return a mock WebSocket object
-        const mockSocket = {
-          readyState: WebSocket.CLOSED,
-          close: () => {},
-          send: () => {},
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false
-        };
-        return mockSocket as any;
-      }
-      
-      super(url, protocols);
-    }
-  };
+  // Note: Removed risky global WebSocket override
+  // Console filtering patterns above will handle error suppression safely
 }
 
 // Optional: Function to restore original console methods

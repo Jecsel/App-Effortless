@@ -39,9 +39,9 @@ Sentry.init({
       }
     }),
     Sentry.replayIntegration(),
-    // Console logging integration - captures console.log, console.warn, and console.error
+    // Console logging integration - only capture warnings and errors in development
     Sentry.consoleLoggingIntegration({
-      levels: ["log", "warn", "error"]
+      levels: import.meta.env.MODE === 'development' ? ["warn", "error"] : ["error"]
     }),
     // User feedback widget integration
     Sentry.feedbackIntegration({
@@ -178,8 +178,8 @@ Sentry.init({
       }
     };
     
-    // Log to console in development
-    if (import.meta.env.MODE === 'development') {
+    // Log to console in development (only warnings and errors)
+    if (import.meta.env.MODE === 'development' && event.level && ['warning', 'error', 'fatal'].includes(event.level)) {
       console.log('📊 [APP.EVA] Sentry Event:', {
         message: event.message || event.exception?.values?.[0]?.value,
         level: event.level,

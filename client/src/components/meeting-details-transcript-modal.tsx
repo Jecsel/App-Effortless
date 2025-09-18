@@ -275,9 +275,9 @@ export default function MeetingDetailsTranscriptModal({
           <DialogDescription>
             View comprehensive meeting information, participant details, and transcript analysis
           </DialogDescription>
-          <p className="text-sm text-gray-500 mt-1">
+          <div className="text-sm text-gray-500 mt-1">
             {formatDate(meeting.startTime.toString())}
-          </p>
+          </div>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
