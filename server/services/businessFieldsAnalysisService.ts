@@ -272,6 +272,51 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
     const description = businessDescription.toLowerCase();
     const transcript = transcriptText.toLowerCase();
     
+    // Check for strong construction/building indicators first
+    const constructionKeywords = [
+      'custom home', 'home builder', 'custom build', 'highwater homes',
+      'chippies', 'chippy', 'carpenter', 'tradesman', 'trades',
+      'construction project', 'building project', 'concurrent project',
+      'apb', 'association of professional builders', 'builder association',
+      'job site', 'on site', 'building company', 'construction company',
+      'renovation', 'remodel', 'extension', 'addition'
+    ];
+    
+    const constructionMatches = constructionKeywords.filter(keyword => 
+      transcript.includes(keyword) || description.includes(keyword)
+    );
+    
+    // Strong construction indicators override any misclassification
+    if (constructionMatches.length > 0) {
+      // Check if it's specifically home building
+      const homeBuilderKeywords = ['custom home', 'home builder', 'highwater homes', 'custom build'];
+      const isHomeBuilder = homeBuilderKeywords.some(keyword => 
+        transcript.includes(keyword) || description.includes(keyword)
+      );
+      
+      if (isHomeBuilder) {
+        result.correctedIndustry = 'Custom Home Building';
+        result.confidence = 0.95;
+        result.evidence.push(`Home builder keywords found: ${constructionMatches.join(', ')}`);
+        
+        // If misclassified as Accounting, correct it immediately
+        if (industry.includes('accounting') || industry.includes('bookkeeping')) {
+          result.evidence.push('Corrected misclassification from Accounting to Custom Home Building');
+        }
+        return result;
+      } else {
+        result.correctedIndustry = 'Construction Services';
+        result.confidence = 0.9;
+        result.evidence.push(`Construction keywords found: ${constructionMatches.join(', ')}`);
+        
+        // If misclassified as Accounting, correct it immediately
+        if (industry.includes('accounting') || industry.includes('bookkeeping')) {
+          result.evidence.push('Corrected misclassification from Accounting to Construction Services');
+        }
+        return result;
+      }
+    }
+    
     // Look for explicit business declarations with priority tiers
     const explicitMatchTiers = [
       // Tier 1: Highest priority - explicit business/company declarations
@@ -279,7 +324,8 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
         priority: 1,
         patterns: [
           { pattern: /i (?:have|run|own) (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, label: 'Explicit business declaration' },
-          { pattern: /we're (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, label: 'Company type declaration' }
+          { pattern: /we're (?:an? )?([\w\s&-]+?)\s+(?:business|company)/i, label: 'Company type declaration' },
+          { pattern: /([\w\s]+?)\s+is a custom home builder/i, label: 'Custom home builder declaration' }
         ]
       },
       // Tier 2: Lower priority - work type descriptions
@@ -287,7 +333,8 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
         priority: 2,
         patterns: [
           { pattern: /i do (?:mainly )?([\w\s&-]+?)\s+type work/i, label: 'Work type description' },
-          { pattern: /we do ([\w\s&-]+?)\s+work/i, label: 'Service description' }
+          { pattern: /we do ([\w\s&-]+?)\s+work/i, label: 'Service description' },
+          { pattern: /running (\d+)-(\d+) concurrent ([\w\s]+?) projects/i, label: 'Project description' }
         ]
       }
     ];
@@ -307,7 +354,7 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
           result.confidence = Math.max(result.confidence, 0.95);
           
           // Map to proper industry if found
-          const businessType = match[1]?.toLowerCase().trim();
+          const businessType = match[1]?.toLowerCase().trim() || match[3]?.toLowerCase().trim();
           if (businessType) {
             const typeMap: { [key: string]: string } = {
               // Noun forms
@@ -316,6 +363,9 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
               'electrician': 'Electrical Services',
               'contractor': 'Construction Services',
               'builder': 'Construction Services',
+              'home builder': 'Custom Home Building',
+              'custom home builder': 'Custom Home Building',
+              'custom build': 'Custom Home Building',
               'roofer': 'Roofing Services',
               'painter': 'Painting Services',
               'landscaper': 'Landscaping Services',
@@ -394,6 +444,13 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
     // Define industry patterns and their keywords
     const industryPatterns = [
       {
+        keywords: ['custom home', 'home builder', 'custom build', 'highwater homes', 
+                  'chippies', 'chippy', 'carpenter', 'building company', 
+                  'concurrent project', 'apb', 'association of professional builder'],
+        correctIndustry: 'Custom Home Building',
+        incorrectPatterns: ['accounting', 'bookkeeping', 'finance']
+      },
+      {
         keywords: ['plumb', 'pipe', 'water system', 'drainage', 'toilet', 'tap', 'sink'],
         correctIndustry: 'Plumbing Services',
         incorrectPatterns: ['accounting', 'bookkeeping', 'finance']
@@ -409,7 +466,8 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
         incorrectPatterns: ['accounting', 'consulting', 'marketing']
       },
       {
-        keywords: ['build', 'construction', 'contractor', 'renovation', 'remodel'],
+        keywords: ['build', 'construction', 'contractor', 'renovation', 'remodel', 
+                  'job site', 'on site', 'trades', 'tradesman'],
         correctIndustry: 'Construction Services',
         incorrectPatterns: ['accounting', 'software', 'consulting']
       },
