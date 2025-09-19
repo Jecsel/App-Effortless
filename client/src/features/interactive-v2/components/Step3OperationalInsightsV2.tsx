@@ -617,7 +617,7 @@ export function Step3OperationalInsightsV2({
                   <div className="grid gap-3">
                     {goalFields.map((goal, index) => (
                       <div 
-                        key={goal.id}
+                        key={`goal-${index}-${goal.goal}`}
                         className="flex items-center justify-between p-3 border rounded-lg"
                         data-testid={`goal-item-${index}`}
                       >
