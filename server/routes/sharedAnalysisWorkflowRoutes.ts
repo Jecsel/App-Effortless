@@ -3547,32 +3547,59 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       businessRunningLength: analysisResults.phase1.businessRunningLength,
       currentSoftwareTools: analysisResults.phase1.currentSoftwareTools,
       
-      // Operational Insights (Step 3) - Phase 1 fields
-      // Note: removed teamSize and teamContractors as they don't exist in the schema
-      team_structure_data: analysisResults.phase1.teamStructure,
-      busy_impact_data: analysisResults.phase1.busyImpact,
+      // Operational Insights (Step 3) - Phase 1 fields (using correct camelCase field names)
+      teamStructureData: analysisResults.phase1.teamStructure,
+      busyImpactData: analysisResults.phase1.busyImpact,
       
       // Role Objectives (Step 4) - Phase 1 fields
       talentWorkHours: analysisResults.phase1.workHours,
       talentWorkTimezone: analysisResults.phase1.workTimezone,
     };
 
-    // Map Phase 2 results to database fields
+    // Map Phase 2 results to database fields with proper normalization
     const phase2Data: any = {
       // Business Core (Step 2) - Phase 2 fields
       businessDescription: analysisResults.phase2.businessDescription,
       primaryClientTypes: analysisResults.phase2.primaryClientTypes,
       coreCompanyValues: analysisResults.phase2.coreCompanyValues,
       
-      // Operational Insights (Step 3) - Phase 2 fields
-      currentChallenges: analysisResults.phase2.currentChallenges,
-      goals_12_months: analysisResults.phase2.goals12Months,
-      time_allocation_data: analysisResults.phase2.timeAllocation,
+      // Operational Insights (Step 3) - Phase 2 fields with normalization
+      currentChallenges: normalizeCurrentChallenges(analysisResults.phase2.currentChallenges),
+      goals12Months: normalizeGoals12Months(analysisResults.phase2.goals12Months),
+      timeAllocationData: analysisResults.phase2.timeAllocation,
       
       // Role Objectives (Step 4) - Phase 2 fields
       coreObjectives: analysisResults.phase2.coreObjectives,
       keyTasks: analysisResults.phase2.keyTasks,
     };
+
+    // Log extracted operational data before saving
+    SharedAnalysisLogger.debug('Extracted operational data from AI analysis', {
+      token,
+      teamStructure: {
+        exists: !!phase1Data.teamStructureData,
+        data: phase1Data.teamStructureData
+      },
+      busyImpact: {
+        exists: !!phase1Data.busyImpactData,
+        data: phase1Data.busyImpactData
+      },
+      timeAllocation: {
+        exists: !!phase2Data.timeAllocationData,
+        data: phase2Data.timeAllocationData
+      },
+      goals12Months: {
+        exists: !!phase2Data.goals12Months,
+        normalized: phase2Data.goals12Months,
+        original: analysisResults.phase2.goals12Months
+      },
+      currentChallenges: {
+        exists: !!phase2Data.currentChallenges,
+        count: Array.isArray(phase2Data.currentChallenges) ? phase2Data.currentChallenges.length : 0,
+        normalized: phase2Data.currentChallenges,
+        original: analysisResults.phase2.currentChallenges
+      }
+    });
 
     // Combine all data for saving
     const allData = {
@@ -3580,6 +3607,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       ...phase2Data,
       confidence: analysisResults.overallConfidence,
       lastUpdated: new Date(),
+      updatedAt: new Date(), // Add updatedAt timestamp as specified in requirements
       aiConfidenceScores: {
         autoAnalyzed: true,
         analysisTimestamp: analysisResults.analysisTimestamp,
@@ -3603,10 +3631,33 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         .update(sharedAnalysisWorkflowSubmissions)
         .set(allData)
         .where(eq(sharedAnalysisWorkflowSubmissions.id, submissionId));
+        
+      SharedAnalysisLogger.info('Updated submission with operational data', {
+        token,
+        submissionId,
+        hasTeamStructure: !!allData.teamStructureData,
+        hasBusyImpact: !!allData.busyImpactData,
+        hasTimeAllocation: !!allData.timeAllocationData,
+        hasGoals: !!allData.goals12Months,
+        hasChallenges: Array.isArray(allData.currentChallenges) && allData.currentChallenges.length > 0,
+        fieldsUpdated: Object.keys(allData).filter(k => allData[k] !== undefined && allData[k] !== null).length
+      });
     } else {
-      await db.insert(sharedAnalysisWorkflowSubmissions).values({
+      const result = await db.insert(sharedAnalysisWorkflowSubmissions).values({
         shareToken: token,
+        meetingId,
         ...allData
+      });
+      
+      SharedAnalysisLogger.info('Created new submission with operational data', {
+        token,
+        meetingId,
+        hasTeamStructure: !!allData.teamStructureData,
+        hasBusyImpact: !!allData.busyImpactData,
+        hasTimeAllocation: !!allData.timeAllocationData,
+        hasGoals: !!allData.goals12Months,
+        hasChallenges: Array.isArray(allData.currentChallenges) && allData.currentChallenges.length > 0,
+        fieldsCreated: Object.keys(allData).filter(k => allData[k] !== undefined && allData[k] !== null).length
       });
     }
 

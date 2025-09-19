@@ -104,7 +104,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = meeting.participants
+        participantEmails = (meeting.participants as string)
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -194,7 +194,7 @@ export class UnifiedAnalysisOrchestrator {
           .filter((email: string) => email && email.includes('@'));
       } else if (typeof meeting.participants === 'string') {
         // If it's a string, split and parse
-        participantEmails = meeting.participants
+        participantEmails = (meeting.participants as string)
           .split(',')
           .map((p: string) => p.trim())
           .filter((e: string) => e.includes('@'));
@@ -410,10 +410,10 @@ export class UnifiedAnalysisOrchestrator {
       (async () => {
         try {
           const result = await SocialMediaDiscoveryService.discoverSocialMediaPages(transcriptText);
-          if (result?.platforms && result.platforms.length > 0) {
-            phase1Results.socialPages = result.platforms;
-            phase1Results.confidence.socialPages = result.confidence || 0;
-            phase1Results.evidence.socialPages = result.evidence;
+          if (result && (result as any).platforms && (result as any).platforms.length > 0) {
+            phase1Results.socialPages = (result as any).platforms;
+            phase1Results.confidence.socialPages = (result as any).confidence || 0;
+            phase1Results.evidence.socialPages = (result as any).evidence;
             sourcesUsed.push('social');
           }
         } catch (err) {
@@ -775,13 +775,13 @@ export class UnifiedAnalysisOrchestrator {
       phase1Promises.push(
         (async () => {
           try {
-            const service = new TeamStructureAnalysisService(transcriptText);
+            const service = new TeamStructureAnalysisService(meetingId, transcriptText);
             const result = await service.analyzeTeamStructureAndImpact();
             if (result?.teamStructure) {
               phase1Results.teamStructure = result.teamStructure;
               phase1Results.busyImpact = result.busyImpact;
-              phase1Results.confidence.teamStructure = result.confidence || 0.7;
-              phase1Results.evidence.teamStructure = result.evidence;
+              phase1Results.confidence.teamStructure = (result.teamStructure as any).confidence || 0.7;
+              phase1Results.evidence.teamStructure = (result.teamStructure as any).evidence || [];
             }
           } catch (err) {
             SharedAnalysisLogger.error('Team structure analysis failed', err);
