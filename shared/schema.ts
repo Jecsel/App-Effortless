@@ -259,6 +259,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     prefilledFrom?: string;
     prefilledConfidence?: number;
     passionAnalysis?: {
+      analysisPrompt?: string;
       sourceQuotes: Array<{
         quote: string;
         speaker: string;
@@ -266,9 +267,15 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
         reason: string;
         confidence: number;
       }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
       summary: string;
     };
     personalityAnalysis?: {
+      analysisPrompt?: string;
       sourceQuotes: Array<{
         quote: string;
         speaker: string;
@@ -276,6 +283,11 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
         reason: string;
         confidence: number;
       }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
       summary: string;
     };
     analysisTimestamp?: string;
