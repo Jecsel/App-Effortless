@@ -105,7 +105,7 @@ export function useCreateWorkflowV2() {
  * Get an existing Interactive V2 workflow
  */
 export function useWorkflowV2(workflowId: string, enabled = true) {
-  return useQuery({
+  return useQuery<GetWorkflowResponseV2>({
     queryKey: QUERY_KEYS.workflow(workflowId),
     enabled: enabled && !!workflowId,
     staleTime: 30000, // Consider data fresh for 30 seconds
