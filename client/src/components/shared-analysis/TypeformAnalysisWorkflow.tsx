@@ -675,7 +675,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         analysisTimestamp: aiData.analysisTimestamp || aiData.timestamp,
         aiProvider: aiData.aiProvider || 'unknown',
         aiModel: aiData.aiModel || 'unknown',
-        hasAnalysis: true
+        hasAnalysis: true,
+        // Include the complete details field with sourceQuotes, analysisPrompt, etc.
+        details: aiData.details || null
       };
     }
     

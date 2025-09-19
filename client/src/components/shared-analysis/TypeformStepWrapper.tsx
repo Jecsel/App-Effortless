@@ -32,6 +32,7 @@ interface TypeformStepWrapperProps {
     dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown';
     analysisTimestamp?: string;
     hasAnalysis?: boolean;
+    details?: any;
   };
   shareToken?: string;
 }
@@ -156,6 +157,7 @@ export function TypeformStepWrapper({
                         dataSource={aiMetadata?.dataSource || 'unknown'}
                         analysisTimestamp={aiMetadata?.analysisTimestamp}
                         hasAnalysis={aiMetadata?.hasAnalysis}
+                        details={aiMetadata?.details}
                         shareToken={shareToken}
                         className="mt-1"
                       />
