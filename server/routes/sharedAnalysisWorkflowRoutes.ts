@@ -3548,10 +3548,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       currentSoftwareTools: analysisResults.phase1.currentSoftwareTools,
       
       // Operational Insights (Step 3) - Phase 1 fields
-      teamSize: analysisResults.phase1.teamStructure?.totalEmployees,
-      teamContractors: analysisResults.phase1.teamStructure?.contractors,
-      teamStructure: analysisResults.phase1.teamStructure,
-      busyImpact: analysisResults.phase1.busyImpact,
+      // Note: removed teamSize and teamContractors as they don't exist in the schema
+      team_structure_data: analysisResults.phase1.teamStructure,
+      busy_impact_data: analysisResults.phase1.busyImpact,
       
       // Role Objectives (Step 4) - Phase 1 fields
       talentWorkHours: analysisResults.phase1.workHours,
@@ -3567,8 +3566,8 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       
       // Operational Insights (Step 3) - Phase 2 fields
       currentChallenges: analysisResults.phase2.currentChallenges,
-      goals12Months: analysisResults.phase2.goals12Months,
-      timeAllocation: analysisResults.phase2.timeAllocation,
+      goals_12_months: analysisResults.phase2.goals12Months,
+      time_allocation_data: analysisResults.phase2.timeAllocation,
       
       // Role Objectives (Step 4) - Phase 2 fields
       coreObjectives: analysisResults.phase2.coreObjectives,
