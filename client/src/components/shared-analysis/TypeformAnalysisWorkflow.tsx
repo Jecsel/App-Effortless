@@ -1144,7 +1144,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             });
           }
           // Ensure array fields are actually arrays
-          loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) ? step3Data.currentChallenges : [];
+          // Handle currentChallenges - can be strings or objects with challenge property
+          loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) 
+            ? step3Data.currentChallenges.map((c: any) => 
+                typeof c === 'string' ? c : (c.challenge || c.value || c))
+            : [];
           
           // Handle goals12Months - can be either array or object format
           if (Array.isArray(step3Data.goals12Months)) {
