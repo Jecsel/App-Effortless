@@ -2096,6 +2096,13 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         teamStructure: data.teamStructureData,
         goals12Months: data.goals12Months,
         removedChallenges: safeArrayCoercion(data.removedChallenges) || [],
+        currentTools: safeArrayCoercion(data.currentTools) || [],
+        processImprovements: safeArrayCoercion(data.processImprovements) || [],
+        efficiencyMetrics: safeArrayCoercion(data.efficiencyMetrics) || [],
+        workflowOptimization: safeArrayCoercion(data.workflowOptimization) || [],
+        technologyGaps: safeArrayCoercion(data.technologyGaps) || [],
+        resourceConstraints: safeArrayCoercion(data.resourceConstraints) || [],
+        performanceBottlenecks: safeArrayCoercion(data.performanceBottlenecks) || [],
       };
     } else if (step === 4) {
       // Return the coreObjectives as-is to preserve approval status structure
@@ -2218,6 +2225,13 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           teamStructure: data.teamStructureData,
           goals12Months: data.goals12Months,
           removedChallenges: safeArrayCoercion(data.removedChallenges) || [],
+          currentTools: safeArrayCoercion(data.currentTools) || [],
+          processImprovements: safeArrayCoercion(data.processImprovements) || [],
+          efficiencyMetrics: safeArrayCoercion(data.efficiencyMetrics) || [],
+          workflowOptimization: safeArrayCoercion(data.workflowOptimization) || [],
+          technologyGaps: safeArrayCoercion(data.technologyGaps) || [],
+          resourceConstraints: safeArrayCoercion(data.resourceConstraints) || [],
+          performanceBottlenecks: safeArrayCoercion(data.performanceBottlenecks) || [],
         },
         // Step 4 data
         roleObjectives: {
@@ -3568,6 +3582,15 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       currentChallenges: normalizeCurrentChallenges(analysisResults.phase2.currentChallenges),
       goals12Months: normalizeGoals12Months(analysisResults.phase2.goals12Months),
       timeAllocationData: analysisResults.phase2.timeAllocation,
+      
+      // Additional Step 3 operational fields from phase2 analysis
+      currentTools: analysisResults.phase2.currentTools,
+      processImprovements: analysisResults.phase2.processImprovements,
+      efficiencyMetrics: analysisResults.phase2.efficiencyMetrics,
+      workflowOptimization: analysisResults.phase2.workflowOptimization,
+      technologyGaps: analysisResults.phase2.technologyGaps,
+      resourceConstraints: analysisResults.phase2.resourceConstraints,
+      performanceBottlenecks: analysisResults.phase2.performanceBottlenecks,
       
       // Role Objectives (Step 4) - Phase 2 fields
       coreObjectives: analysisResults.phase2.coreObjectives,

@@ -210,6 +210,13 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     }>;
   }>(),
   removedChallenges: json("removed_challenges").$type<string[]>(), // Track manually removed challenges
+  currentTools: json("current_tools").$type<string[]>(), // Tools and technologies currently in use
+  processImprovements: json("process_improvements").$type<string[]>(), // Suggested process improvements
+  efficiencyMetrics: json("efficiency_metrics").$type<string[]>(), // Efficiency metrics and KPIs
+  workflowOptimization: json("workflow_optimization").$type<string[]>(), // Workflow optimization suggestions
+  technologyGaps: json("technology_gaps").$type<string[]>(), // Technology gaps identified
+  resourceConstraints: json("resource_constraints").$type<string[]>(), // Resource constraint issues
+  performanceBottlenecks: json("performance_bottlenecks").$type<string[]>(), // Performance bottleneck areas
   
   // Step 4: Role Objectives & Tasks
   coreObjectives: json("core_objectives").$type<Array<{
@@ -780,6 +787,14 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   timeAllocationData: true,
   teamStructureData: true,
   goals12Months: true,
+  removedChallenges: true,
+  currentTools: true,
+  processImprovements: true,
+  efficiencyMetrics: true,
+  workflowOptimization: true,
+  technologyGaps: true,
+  resourceConstraints: true,
+  performanceBottlenecks: true,
   coreObjectives: true,
   keyTasks: true,
   talentWorkHours: true,
