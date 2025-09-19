@@ -2600,11 +2600,27 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         
         aiAnalyzedFields.forEach(({ field, analysis }) => {
           if (stepData[field] && analysis) {
-            aiMetadata[field] = {
+            // Build the complete metadata including details
+            const fieldMetadata: any = {
               dataSource: 'ai_analysis',
               confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
-              summary: 'Data analyzed from meeting transcript using AI'
+              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
+            
+            // Include full analysis details if available
+            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
+              fieldMetadata.details = {
+                analysisPrompt: analysis.analysisPrompt,
+                sourceQuotes: analysis.sourceQuotes || [],
+                aiModel: analysis.aiModel,
+                aiProvider: analysis.aiProvider,
+                logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+                analysisTimestamp: analysis.analysisTimestamp,
+                confidence: analysis.confidence
+              };
+            }
+            
+            aiMetadata[field] = fieldMetadata;
           }
         });
       } else {

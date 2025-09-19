@@ -316,30 +316,33 @@ export interface Goals12Months {
   }>;
 }
 
+// Evidence quote structure for transcript analysis
+export interface EvidenceQuote {
+  quote: string;
+  speaker: string;
+  timestamp?: string;
+  reason: string;
+  confidence: number;
+}
+
+// Comprehensive AI analysis trace structure
+export interface AnalysisTrace {
+  analysisPrompt?: string;  // The exact prompt sent to AI
+  sourceQuotes: EvidenceQuote[];  // Evidence quotes from transcript
+  aiModel?: string;  // e.g., "claude-3-5-sonnet-20241022", "gpt-4"
+  aiProvider?: string;  // e.g., "claude", "openai"
+  logicSummary: string;  // Summary of the analysis logic/approach
+  analysisTimestamp?: string;  // When the analysis was performed
+  confidence?: number;  // Overall confidence score (0-1)
+  summary?: string;  // Backward compatibility - summary of analysis
+}
+
 // AI Confidence Scores structure to match schema.ts
 export interface AIConfidenceScores {
   prefilledFrom?: string;
   prefilledConfidence?: number;
-  passionAnalysis?: {
-    sourceQuotes: Array<{
-      quote: string;
-      speaker: string;
-      timestamp: string;
-      reason: string;
-      confidence: number;
-    }>;
-    summary: string;
-  };
-  personalityAnalysis?: {
-    sourceQuotes: Array<{
-      quote: string;
-      speaker: string;
-      timestamp: string;
-      reason: string;
-      confidence: number;
-    }>;
-    summary: string;
-  };
+  passionAnalysis?: AnalysisTrace;
+  personalityAnalysis?: AnalysisTrace;
   analysisTimestamp?: string;
   confidence?: number;
   autoAnalyzed?: boolean;
@@ -349,19 +352,20 @@ export interface AIConfidenceScores {
   autoAnalyzedStep3?: boolean;
   analysisTimestampStep3?: string;
   confidenceStep3?: number;
-  currentChallengesAnalysis?: any;
-  goals12MonthsAnalysis?: any;
-  teamStructureAnalysis?: any;
-  busyImpactAnalysis?: any;
+  currentChallengesAnalysis?: AnalysisTrace;
+  goals12MonthsAnalysis?: AnalysisTrace;
+  teamStructureAnalysis?: AnalysisTrace;
+  busyImpactAnalysis?: AnalysisTrace;
   sources?: any[];
-  websiteAnalysis?: any;
-  industryAnalysis?: any;
-  businessDescriptionAnalysis?: any;
-  businessRunningLengthAnalysis?: any;
-  primaryClientTypesAnalysis?: any;
-  coreCompanyValuesAnalysis?: any;
-  currentSoftwareToolsAnalysis?: any;
-  techComfortAnalysis?: any;
+  websiteAnalysis?: AnalysisTrace;
+  industryAnalysis?: AnalysisTrace;
+  businessDescriptionAnalysis?: AnalysisTrace;
+  businessRunningLengthAnalysis?: AnalysisTrace;
+  primaryClientTypesAnalysis?: AnalysisTrace;
+  coreCompanyValuesAnalysis?: AnalysisTrace;
+  currentSoftwareToolsAnalysis?: AnalysisTrace;
+  techComfortAnalysis?: AnalysisTrace;
+  freeTimeAnalysis?: AnalysisTrace;
 }
 
 // AI Analysis context for each step

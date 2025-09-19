@@ -1172,7 +1172,13 @@ export class AIWorkflowAnalyzer {
         data.passions = passionResult.passions;
         metadata.passionAnalysis = {
           sourceQuotes: passionResult.sourceQuotes,
-          summary: passionResult.summary
+          summary: passionResult.summary,
+          analysisPrompt: passionResult.analysisPrompt,
+          aiModel: passionResult.aiModel,
+          aiProvider: passionResult.aiProvider,
+          logicSummary: passionResult.summary,
+          analysisTimestamp: passionResult.analysisTimestamp,
+          confidence: passionResult.confidence
         };
         confidenceSum += passionResult.confidence;
         fieldCount++;
@@ -1238,7 +1244,13 @@ export class AIWorkflowAnalyzer {
         data.personality = personalityResult.personality;
         metadata.personalityAnalysis = {
           sourceQuotes: personalityResult.sourceQuotes,
-          summary: personalityResult.summary
+          summary: personalityResult.summary,
+          analysisPrompt: personalityResult.analysisPrompt,
+          aiModel: personalityResult.aiModel,
+          aiProvider: personalityResult.aiProvider,
+          logicSummary: personalityResult.summary,
+          analysisTimestamp: personalityResult.analysisTimestamp,
+          confidence: personalityResult.confidence
         };
         confidenceSum += personalityResult.confidence;
         fieldCount++;
@@ -1269,7 +1281,13 @@ export class AIWorkflowAnalyzer {
         data.techComfortLevel = techComfortResult.techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert";
         metadata.techComfortAnalysis = {
           sourceQuotes: techComfortResult.sourceQuotes,
-          summary: techComfortResult.summary
+          summary: techComfortResult.summary,
+          analysisPrompt: (techComfortResult as any).analysisPrompt,
+          aiModel: (techComfortResult as any).aiModel,
+          aiProvider: (techComfortResult as any).aiProvider,
+          logicSummary: techComfortResult.summary,
+          analysisTimestamp: (techComfortResult as any).analysisTimestamp,
+          confidence: techComfortResult.confidence
         };
         confidenceSum += techComfortResult.confidence;
         fieldCount++;
@@ -1301,7 +1319,13 @@ export class AIWorkflowAnalyzer {
         data.freeTimeActivities = freeTimeResult.freeTimeActivities;
         metadata.freeTimeAnalysis = {
           sourceQuotes: freeTimeResult.sourceQuotes,
-          summary: freeTimeResult.summary
+          summary: freeTimeResult.summary,
+          analysisPrompt: (freeTimeResult as any).analysisPrompt,
+          aiModel: (freeTimeResult as any).aiModel,
+          aiProvider: (freeTimeResult as any).aiProvider,
+          logicSummary: freeTimeResult.summary,
+          analysisTimestamp: (freeTimeResult as any).analysisTimestamp,
+          confidence: freeTimeResult.confidence
         };
         confidenceSum += freeTimeResult.confidence;
         fieldCount++;
