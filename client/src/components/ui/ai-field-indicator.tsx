@@ -64,7 +64,7 @@ interface AIFieldIndicatorProps {
   currentValue?: string; // Current field value for version control
   onVersionRestored?: () => void; // Callback when version is restored
   notAnalyzedReason?: string; // Reason why field wasn't analyzed
-  dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown'; // Data source
+  dataSource?: 'ai_transcript' | 'ai_analysis' | 'ghl_crm' | 'manual_entry' | 'unknown'; // Data source
   details?: AnalysisTrace; // New enhanced details field
 }
 
@@ -129,7 +129,7 @@ export function AIFieldIndicator({
     if (dataSource === 'manual_entry') {
       return { text: 'Manually Entered', variant: 'outline' as const, icon: '✏️' };
     }
-    if (dataSource === 'ai_transcript') {
+    if (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') {
       if (confidence >= 90) return { text: 'AI Analyzed - High Confidence', variant: 'default' as const, icon: '🤖' };
       if (confidence > 70) return { text: 'AI Analyzed - Good Confidence', variant: 'default' as const, icon: '🤖' };
       if (confidence >= 50) return { text: 'AI Analyzed - Medium Confidence', variant: 'secondary' as const, icon: '🤖' };
@@ -219,7 +219,7 @@ export function AIFieldIndicator({
                         {getStatusBadge().icon && <span>{getStatusBadge().icon}</span>}
                         {getStatusBadge().text}
                       </Badge>
-                      {hasAnalysis && confidence > 0 && dataSource === 'ai_transcript' && (
+                      {hasAnalysis && confidence > 0 && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
                         <span className="text-xs text-gray-500 ml-2">
                           {Math.round(confidence)}% confidence
                         </span>
@@ -360,7 +360,7 @@ export function AIFieldIndicator({
               </AccordionItem>
               
               {/* Analysis Prompt Section - Only for AI analyzed fields */}
-              {effectiveAnalysisPrompt && dataSource === 'ai_transcript' && (
+              {effectiveAnalysisPrompt && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
                 <AccordionItem value="analysis-prompt" className="border-b">
                   <AccordionTrigger>Analysis Prompt</AccordionTrigger>
                   <AccordionContent>
@@ -486,7 +486,7 @@ export function AIFieldIndicator({
               
               
               {/* AI Model Details Section */}
-              {(effectiveAiModel || effectiveAnalysisTimestamp) && dataSource === 'ai_transcript' && (
+              {(effectiveAiModel || effectiveAnalysisTimestamp) && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
                 <AccordionItem value="ai-model-details" className="border-b">
                   <AccordionTrigger>AI Model Details</AccordionTrigger>
                   <AccordionContent>

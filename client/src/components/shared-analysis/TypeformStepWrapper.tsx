@@ -29,7 +29,7 @@ interface TypeformStepWrapperProps {
     confidence?: number;
     evidence?: any[];
     summary?: string;
-    dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown';
+    dataSource?: 'ai_transcript' | 'ai_analysis' | 'ghl_crm' | 'manual_entry' | 'unknown';
     analysisTimestamp?: string;
     hasAnalysis?: boolean;
     details?: any;
