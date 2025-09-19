@@ -183,19 +183,9 @@ export function AIFieldIndicator({
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-3xl max-h-[85vh]">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Brain className={`w-5 h-5 ${getIconColor()}`} />
-                <span>AI Analysis Details - {fieldName}</span>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsModalOpen(false)}
-                className="h-6 w-6 -mr-2 -mt-2"
-              >
-                <X className="h-4 w-4" />
-              </Button>
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className={`w-5 h-5 ${getIconColor()}`} />
+              <span>AI Analysis Details - {fieldName}</span>
             </DialogTitle>
           </DialogHeader>
           
@@ -204,7 +194,7 @@ export function AIFieldIndicator({
             <Accordion 
               type="single" 
               collapsible 
-              defaultValue={dataSource === 'ghl_crm' ? 'source-status' : 'source-evidence'}
+              defaultValue="source-status"
               className="pr-4"
             >
               {/* Source & Status Section */}
