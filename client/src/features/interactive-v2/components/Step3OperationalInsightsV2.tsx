@@ -103,17 +103,47 @@ export function Step3OperationalInsightsV2({
   readOnly = false,
   showValidation = true,
 }: Step3OperationalInsightsV2Props) {
-  // Initialize form with zodResolver and default values
+  // Ensure data has complete structure with defaults
+  const safeData = {
+    ...DEFAULT_OPERATIONAL_INSIGHTS_V2,
+    ...data,
+    // Ensure nested objects exist
+    goals12Months: {
+      ...DEFAULT_OPERATIONAL_INSIGHTS_V2.goals12Months,
+      ...(data?.goals12Months || {}),
+      // Ensure arrays are always arrays
+      transcriptGoals: data?.goals12Months?.transcriptGoals || [],
+      industryBenchmarkGoals: data?.goals12Months?.industryBenchmarkGoals || [],
+      suggestedGoals: data?.goals12Months?.suggestedGoals || []
+    },
+    timeAllocation: {
+      ...DEFAULT_OPERATIONAL_INSIGHTS_V2.timeAllocation,
+      ...(data?.timeAllocation || {})
+    },
+    teamStructure: {
+      ...DEFAULT_OPERATIONAL_INSIGHTS_V2.teamStructure,
+      ...(data?.teamStructure || {}),
+      roles: data?.teamStructure?.roles || []
+    },
+    // Ensure all arrays are defined
+    currentChallenges: data?.currentChallenges || [],
+    currentTools: data?.currentTools || [],
+    processImprovements: data?.processImprovements || [],
+    efficiencyMetrics: data?.efficiencyMetrics || [],
+    workflowOptimization: data?.workflowOptimization || [],
+    technologyGaps: data?.technologyGaps || [],
+    resourceConstraints: data?.resourceConstraints || [],
+    performanceBottlenecks: data?.performanceBottlenecks || []
+  };
+
+  // Initialize form with zodResolver and safe default values
   const form = useForm<OperationalInsightsV2>({
     resolver: zodResolver(OperationalInsightsSchemaV2),
-    defaultValues: {
-      ...DEFAULT_OPERATIONAL_INSIGHTS_V2,
-      ...data,
-    },
+    defaultValues: safeData,
     mode: 'onChange',
   });
 
-  // UseFieldArray for goals management
+  // UseFieldArray for goals management - now safe because goals12Months.suggestedGoals is guaranteed
   const { fields: goalFields, append: appendGoal, remove: removeGoal } = useFieldArray({
     control: form.control,
     name: 'goals12Months.suggestedGoals',
@@ -143,9 +173,9 @@ export function Step3OperationalInsightsV2({
   // Update form when external data changes
   useEffect(() => {
     if (JSON.stringify(data) !== JSON.stringify(form.getValues())) {
-      form.reset({ ...DEFAULT_OPERATIONAL_INSIGHTS_V2, ...data });
+      form.reset(safeData);
     }
-  }, [data, form]);
+  }, [data, form, safeData]);
 
   // Helper to handle array field toggles
   const handleArrayFieldToggle = useCallback((field: keyof OperationalInsightsV2, item: string) => {
