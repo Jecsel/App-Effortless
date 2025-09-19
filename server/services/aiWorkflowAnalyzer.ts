@@ -451,7 +451,7 @@ export class AIWorkflowAnalyzer {
       try {
         // Count the number of objectives to generate matching outcomes
         const objectives = allPreviousData?.roleObjectives?.coreObjectives || [];
-        const objectivesCount = objectives.length || 3;
+        const objectivesCount = objectives.length > 0 ? objectives.length : 3; // Only default to 3 if no objectives provided
         
         // Build context-aware prompt for task analysis
         const prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
@@ -461,7 +461,31 @@ export class AIWorkflowAnalyzer {
         
         // Transform the outcome-based structure into enhanced tasks with all necessary fields
         let allTasks: any[] = [];
-        const coreOutcomes = analysis.coreOutcomes || [];
+        let coreOutcomes = analysis.coreOutcomes || [];
+        
+        // Enforce that coreOutcomes matches objectives count and names
+        if (objectives.length > 0) {
+          // Ensure we have exactly the right number of outcomes
+          while (coreOutcomes.length < objectives.length) {
+            // Add missing outcomes with empty tasks
+            coreOutcomes.push({
+              outcomeName: objectives[coreOutcomes.length],
+              successExplanation: 'Tasks for this objective will be defined.',
+              tasks: []
+            });
+          }
+          
+          // Trim excess outcomes if too many
+          if (coreOutcomes.length > objectives.length) {
+            coreOutcomes = coreOutcomes.slice(0, objectives.length);
+          }
+          
+          // Replace outcome names with actual objective text
+          coreOutcomes = coreOutcomes.map((outcome: any, index: number) => ({
+            ...outcome,
+            outcomeName: objectives[index] // Use the actual objective text
+          }));
+        }
         
         // Process each outcome and its tasks
         coreOutcomes.forEach((outcome: any, outcomeIndex: number) => {
