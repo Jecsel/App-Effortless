@@ -1265,6 +1265,29 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             loadedResponses.customerSatisfactionScore = step3Data.busyImpact.customerSatisfactionScore || '';
             loadedResponses.revenueImpactScore = step3Data.busyImpact.revenueImpactScore || '';
           }
+          
+          // Load the 7 new operational fields
+          if (step3Data.currentTools) {
+            loadedResponses.currentTools = Array.isArray(step3Data.currentTools) ? step3Data.currentTools : [];
+          }
+          if (step3Data.processImprovements) {
+            loadedResponses.processImprovements = Array.isArray(step3Data.processImprovements) ? step3Data.processImprovements : [];
+          }
+          if (step3Data.efficiencyMetrics) {
+            loadedResponses.efficiencyMetrics = Array.isArray(step3Data.efficiencyMetrics) ? step3Data.efficiencyMetrics : [];
+          }
+          if (step3Data.workflowOptimization) {
+            loadedResponses.workflowOptimization = Array.isArray(step3Data.workflowOptimization) ? step3Data.workflowOptimization : [];
+          }
+          if (step3Data.technologyGaps) {
+            loadedResponses.technologyGaps = Array.isArray(step3Data.technologyGaps) ? step3Data.technologyGaps : [];
+          }
+          if (step3Data.resourceConstraints) {
+            loadedResponses.resourceConstraints = Array.isArray(step3Data.resourceConstraints) ? step3Data.resourceConstraints : [];
+          }
+          if (step3Data.performanceBottlenecks) {
+            loadedResponses.performanceBottlenecks = Array.isArray(step3Data.performanceBottlenecks) ? step3Data.performanceBottlenecks : [];
+          }
         }
         
         // Fetch step 4 data with metadata
