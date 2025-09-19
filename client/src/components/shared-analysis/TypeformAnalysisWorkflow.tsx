@@ -571,6 +571,140 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   const currentQuestion = questions[currentQuestionIndex];
   
+  // Helper Functions for AI Field Data Processing
+  const getResponseByPath = useCallback((path: string, responses: Record<string, any>): any => {
+    if (!path || !responses) return undefined;
+    
+    try {
+      // Handle nested path like 'step1.fullName' or 'step3.timeAllocation.adminWork'
+      const pathParts = path.split('.');
+      let value = responses;
+      
+      for (const part of pathParts) {
+        if (value && typeof value === 'object' && part in value) {
+          value = value[part];
+        } else {
+          return undefined;
+        }
+      }
+      
+      return value;
+    } catch (error) {
+      console.warn('Error getting response by path:', error);
+      return undefined;
+    }
+  }, []);
+  
+  const normalizeEvidence = useCallback((evidence: any): any[] => {
+    if (!evidence) return [];
+    
+    // If already an array, return as is
+    if (Array.isArray(evidence)) {
+      return evidence.map(item => {
+        if (typeof item === 'string') {
+          return { quote: item };
+        }
+        return item;
+      });
+    }
+    
+    // If it's a string, convert to structured format
+    if (typeof evidence === 'string') {
+      return [{ quote: evidence }];
+    }
+    
+    // If it's an object with evidence property
+    if (evidence.evidence && Array.isArray(evidence.evidence)) {
+      return evidence.evidence;
+    }
+    
+    return [];
+  }, []);
+  
+  const getAIFieldData = useCallback((question: TypeformQuestion) => {
+    if (!question) {
+      return {
+        confidence: 0,
+        evidence: [],
+        summary: '',
+        dataSource: 'unknown' as const,
+        hasAnalysis: false,
+        notAnalyzedReason: 'Question not found'
+      };
+    }
+    
+    // Determine the key to look for AI data
+    let aiKey = question.aiAnalysisField || question.id;
+    
+    // Try different sources of AI metadata
+    let aiData = null;
+    
+    // 1. Check direct aiMetadata[key]
+    if (aiMetadata[aiKey]) {
+      aiData = aiMetadata[aiKey];
+    }
+    // 2. Check aiMetadata.step?.fields[key] pattern
+    else if (aiMetadata.step?.fields?.[aiKey]) {
+      aiData = aiMetadata.step.fields[aiKey];
+    }
+    // 3. Check aiInsights[key] (legacy support)
+    else if (aiInsights[aiKey]) {
+      aiData = aiInsights[aiKey];
+    }
+    // 4. Try using the fieldPath last segment as key
+    else if (question.fieldPath) {
+      const fieldPathKey = question.fieldPath.split('.').pop();
+      if (fieldPathKey && aiMetadata[fieldPathKey]) {
+        aiData = aiMetadata[fieldPathKey];
+      } else if (fieldPathKey && aiMetadata.step?.fields?.[fieldPathKey]) {
+        aiData = aiMetadata.step.fields[fieldPathKey];
+      }
+    }
+    
+    // If we found AI data, process it
+    if (aiData) {
+      const confidence = aiData.confidence || 0;
+      const rawEvidence = aiData.evidence || aiData.quotes || [];
+      const evidence = normalizeEvidence(rawEvidence);
+      
+      return {
+        confidence,
+        evidence,
+        summary: aiData.summary || aiData.analysis || '',
+        dataSource: aiData.dataSource || 'ai_transcript' as const,
+        analysisTimestamp: aiData.analysisTimestamp || aiData.timestamp,
+        aiProvider: aiData.aiProvider || 'unknown',
+        aiModel: aiData.aiModel || 'unknown',
+        hasAnalysis: true
+      };
+    }
+    
+    // Check if field has a response value (manual entry)
+    const fieldValue = getResponseByPath(question.fieldPath, responses);
+    const hasValue = fieldValue !== undefined && fieldValue !== null && fieldValue !== '';
+    
+    // Determine appropriate data source and reason
+    if (hasValue) {
+      return {
+        confidence: 0,
+        evidence: [],
+        summary: '',
+        dataSource: 'manual_entry' as const,
+        hasAnalysis: false,
+        notAnalyzedReason: 'This field was filled in manually'
+      };
+    }
+    
+    return {
+      confidence: 0,
+      evidence: [],
+      summary: '',
+      dataSource: 'unknown' as const,
+      hasAnalysis: false,
+      notAnalyzedReason: 'No AI analysis available for this field'
+    };
+  }, [aiMetadata, aiInsights, responses, getResponseByPath, normalizeEvidence]);
+  
   // Initialize workflow on mount
   useEffect(() => {
     if (!isInitialized && !isInitializing && shareToken) {
@@ -2945,24 +3079,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           aiInsight={aiInsights[currentQuestion.id]}
           fieldName={currentQuestion.question}
           fieldValue={responses[currentQuestion.id]}
-          aiMetadata={
-            currentQuestion.aiAnalysisField && aiMetadata[currentQuestion.aiAnalysisField]
-              ? {
-                  confidence: aiMetadata[currentQuestion.aiAnalysisField].confidence || 0,
-                  evidence: aiMetadata[currentQuestion.aiAnalysisField].evidence || [],
-                  summary: aiMetadata[currentQuestion.aiAnalysisField].summary,
-                  dataSource: aiMetadata[currentQuestion.aiAnalysisField].dataSource || 'unknown',
-                  analysisTimestamp: aiMetadata[currentQuestion.aiAnalysisField].analysisTimestamp,
-                  hasAnalysis: aiMetadata[currentQuestion.aiAnalysisField].hasAnalysis || 
-                              (aiMetadata[currentQuestion.aiAnalysisField].confidence > 0)
-                }
-              : {
-                  confidence: 0,
-                  evidence: [],
-                  dataSource: responses[currentQuestion.id] ? 'manual_entry' : 'unknown',
-                  hasAnalysis: false
-                }
-          }
+          aiMetadata={getAIFieldData(currentQuestion)}
           shareToken={shareToken}
         >
           {renderInput()}
