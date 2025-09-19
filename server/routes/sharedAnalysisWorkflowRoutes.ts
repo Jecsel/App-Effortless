@@ -1739,11 +1739,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             }
             
             if (Object.keys(updates).length > 0) {
-              // Update the database with GHL data
+              // Get existing aiConfidenceScores to preserve them
+              const existingAiConfidenceScores = data.aiConfidenceScores || {};
+              
+              // Update the database with GHL data AND aiConfidenceScores
               await db
                 .update(sharedAnalysisWorkflowSubmissions)
                 .set({
                   ...updates,
+                  aiConfidenceScores: {
+                    ...existingAiConfidenceScores,
+                    prefilledFrom: 'ghl_crm',
+                    prefilledConfidence: 0.95,
+                    prefilledTimestamp: new Date().toISOString()
+                  },
                   lastModifiedAt: new Date()
                 })
                 .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
@@ -1751,7 +1760,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
                 token,
                 fieldsUpdated: Object.keys(updates),
-                source: contactData.source
+                source: contactData.source,
+                prefilledFrom: 'ghl_crm'
               });
             }
           }
@@ -2389,9 +2399,273 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       metadata = { ...metadata, ...enhancedMetadata };
     }
 
+    // Extract aiMetadata from aiConfidenceScores for brain icon display
+    const extractAiMetadata = (aiConfidenceScores: any): Record<string, any> => {
+      SharedAnalysisLogger.info('DEBUG: Inside extractAiMetadata function start', {
+        token,
+        step,
+        hasAiConfidenceScores: !!aiConfidenceScores,
+        aiConfidenceScoresType: typeof aiConfidenceScores,
+        aiConfidenceScoresKeys: aiConfidenceScores ? Object.keys(aiConfidenceScores) : []
+      });
+      
+      const aiMetadata: Record<string, any> = {};
+      
+      if (!aiConfidenceScores) {
+        SharedAnalysisLogger.info('DEBUG: extractAiMetadata early return - no aiConfidenceScores', {
+          token,
+          step,
+          returnedAiMetadata: aiMetadata
+        });
+        return aiMetadata;
+      }
+      
+      // Helper function to determine data source from prefilled info
+      const getDataSource = (prefilledFrom: string | undefined): string => {
+        if (!prefilledFrom) return 'transcript';
+        if (prefilledFrom.toLowerCase().includes('ghl') || prefilledFrom.toLowerCase().includes('gohighlevel')) {
+          return 'ghl_crm';
+        }
+        if (prefilledFrom.toLowerCase().includes('crm')) {
+          return 'crm';
+        }
+        return 'transcript';
+      };
+      
+      // Helper function to generate summary based on data source
+      const getSummary = (dataSource: string, fieldName: string): string => {
+        switch (dataSource) {
+          case 'ghl_crm':
+            return 'Data synced from GoHighLevel CRM';
+          case 'crm':
+            return 'Data synced from CRM system';
+          case 'transcript':
+            return 'Data extracted from meeting transcript';
+          default:
+            return 'Data analyzed from meeting content';
+        }
+      };
+      
+      // Check for prefilled fields from GHL/CRM
+      SharedAnalysisLogger.info('DEBUG: Checking for prefilled fields', {
+        token,
+        step,
+        hasPrefilledFrom: !!aiConfidenceScores.prefilledFrom,
+        prefilledFromValue: aiConfidenceScores.prefilledFrom,
+        prefilledFromType: typeof aiConfidenceScores.prefilledFrom
+      });
+      
+      if (aiConfidenceScores.prefilledFrom) {
+        const dataSource = getDataSource(aiConfidenceScores.prefilledFrom);
+        const confidence = Math.round((aiConfidenceScores.prefilledConfidence || 0.95) * 100);
+        
+        SharedAnalysisLogger.info('DEBUG: Processing prefilled fields', {
+          token,
+          step,
+          prefilledFrom: aiConfidenceScores.prefilledFrom,
+          detectedDataSource: dataSource,
+          calculatedConfidence: confidence,
+          isStep1: step === 1
+        });
+        
+        // Add metadata for common step 1 fields that might be prefilled
+        if (step === 1) {
+          const step1Fields = ['fullName', 'email', 'mobile'];
+          SharedAnalysisLogger.info('DEBUG: Processing step 1 fields for prefilled data', {
+            token,
+            step,
+            step1Fields,
+            stepDataFieldsAvailable: step1Fields.map(field => ({
+              fieldName: field,
+              hasValue: !!stepData[field],
+              value: stepData[field]
+            }))
+          });
+          
+          step1Fields.forEach(fieldName => {
+            SharedAnalysisLogger.info('DEBUG: Processing individual field', {
+              token,
+              step,
+              fieldName,
+              hasFieldValue: !!stepData[fieldName],
+              fieldValue: stepData[fieldName],
+              willAddToAiMetadata: !!stepData[fieldName]
+            });
+            
+            if (stepData[fieldName]) {
+              const fieldMetadata = {
+                dataSource,
+                confidence,
+                summary: getSummary(dataSource, fieldName)
+              };
+              
+              aiMetadata[fieldName] = fieldMetadata;
+              
+              SharedAnalysisLogger.info('DEBUG: Added field to aiMetadata', {
+                token,
+                step,
+                fieldName,
+                addedMetadata: fieldMetadata
+              });
+            } else {
+              SharedAnalysisLogger.info('DEBUG: Skipped field - no value', {
+                token,
+                step,
+                fieldName,
+                stepDataValue: stepData[fieldName]
+              });
+            }
+          });
+        } else {
+          SharedAnalysisLogger.info('DEBUG: Skipped step 1 processing - not step 1', {
+            token,
+            step,
+            actualStep: step
+          });
+        }
+      }
+      
+      // Fallback: detect likely GHL-prefilled fields for step 1 when prefilledFrom is missing
+      if (step === 1 && !aiConfidenceScores.prefilledFrom) {
+        const step1Fields = ['fullName', 'email', 'mobile'];
+        
+        // Debug each field individually BEFORE filtering
+        SharedAnalysisLogger.info('DEBUG: Fallback logic starting', {
+          token,
+          step,
+          step1Fields,
+          stepDataKeys: Object.keys(stepData),
+          autoAnalyzed: aiConfidenceScores.autoAnalyzed,
+          prefilledFrom: aiConfidenceScores.prefilledFrom,
+          stepDataValues: {
+            fullName: stepData.fullName,
+            email: stepData.email,
+            mobile: stepData.mobile
+          }
+        });
+        
+        step1Fields.forEach(fieldName => {
+          const hasValue = stepData[fieldName] && stepData[fieldName].trim();
+          const hasAiAnalysis = aiConfidenceScores.autoAnalyzed && 
+            (fieldName === 'passions' || fieldName === 'personality' || 
+             fieldName === 'techComfortLevel' || fieldName === 'freeTimeActivities');
+          
+          SharedAnalysisLogger.info('DEBUG: Field evaluation', {
+            token,
+            fieldName,
+            hasValue: !!hasValue,
+            fieldValue: stepData[fieldName],
+            fieldValueType: typeof stepData[fieldName],
+            fieldValueTrimmed: stepData[fieldName] ? stepData[fieldName].trim() : null,
+            hasAiAnalysis,
+            autoAnalyzed: aiConfidenceScores.autoAnalyzed,
+            wouldInclude: hasValue && !hasAiAnalysis
+          });
+        });
+        
+        const ghlPrefilledFields = step1Fields.filter(fieldName => {
+          // Field exists and has a value, but no AI analysis metadata for it
+          const hasValue = stepData[fieldName] && stepData[fieldName].trim();
+          const hasAiAnalysis = aiConfidenceScores.autoAnalyzed && 
+            (fieldName === 'passions' || fieldName === 'personality' || 
+             fieldName === 'techComfortLevel' || fieldName === 'freeTimeActivities');
+          return hasValue && !hasAiAnalysis;
+        });
+        
+        if (ghlPrefilledFields.length > 0) {
+          SharedAnalysisLogger.info('DEBUG: Fallback GHL field detection', {
+            token,
+            detectedGhlFields: ghlPrefilledFields,
+            fieldValues: ghlPrefilledFields.map(f => ({ field: f, value: stepData[f] }))
+          });
+          
+          ghlPrefilledFields.forEach(fieldName => {
+            aiMetadata[fieldName] = {
+              dataSource: 'ghl_crm',
+              confidence: 95,
+              summary: 'Data synced from GoHighLevel CRM'
+            };
+          });
+        }
+      }
+      
+      // Add metadata for AI-analyzed fields
+      if (aiConfidenceScores.autoAnalyzed && step === 1) {
+        const aiAnalyzedFields = [
+          { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
+          { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
+          { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
+          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis }
+        ];
+        
+        aiAnalyzedFields.forEach(({ field, analysis }) => {
+          if (stepData[field] && analysis) {
+            aiMetadata[field] = {
+              dataSource: 'ai_analysis',
+              confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
+              summary: 'Data analyzed from meeting transcript using AI'
+            };
+          }
+        });
+      } else {
+        SharedAnalysisLogger.info('DEBUG: No prefilled fields found', {
+          token,
+          step,
+          prefilledFromExists: false,
+          aiConfidenceScoresPrefilledFrom: aiConfidenceScores.prefilledFrom
+        });
+      }
+      
+      SharedAnalysisLogger.info('DEBUG: extractAiMetadata function complete', {
+        token,
+        step,
+        finalAiMetadata: aiMetadata,
+        aiMetadataKeys: Object.keys(aiMetadata),
+        aiMetadataFieldCount: Object.keys(aiMetadata).length,
+        detailedAiMetadata: Object.entries(aiMetadata).map(([key, value]) => ({
+          field: key,
+          dataSource: value?.dataSource,
+          confidence: value?.confidence,
+          summary: value?.summary
+        }))
+      });
+      
+      return aiMetadata;
+    };
+
+    // DEBUG: Log data before extractAiMetadata function call
+    SharedAnalysisLogger.info('DEBUG: Before extractAiMetadata call', {
+      token,
+      step,
+      stepType: typeof step,
+      hasAiConfidenceScores: !!data.aiConfidenceScores,
+      aiConfidenceScoresKeys: data.aiConfidenceScores ? Object.keys(data.aiConfidenceScores) : [],
+      aiConfidenceScoresStructure: data.aiConfidenceScores ? {
+        hasPrefilledFrom: !!data.aiConfidenceScores.prefilledFrom,
+        prefilledFromValue: data.aiConfidenceScores.prefilledFrom,
+        hasPrefilledConfidence: !!data.aiConfidenceScores.prefilledConfidence,
+        prefilledConfidenceValue: data.aiConfidenceScores.prefilledConfidence,
+        hasAutoAnalyzed: !!data.aiConfidenceScores.autoAnalyzed,
+        autoAnalyzedValue: data.aiConfidenceScores.autoAnalyzed
+      } : null,
+      stepDataFields: Object.keys(stepData),
+      stepDataValues: {
+        hasFullName: !!stepData.fullName,
+        fullNameValue: stepData.fullName,
+        hasEmail: !!stepData.email,
+        emailValue: stepData.email,
+        hasMobile: !!stepData.mobile,
+        mobileValue: stepData.mobile
+      }
+    });
+
+    // Generate aiMetadata for the response
+    const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
+
     res.json({
       success: true,
       stepData,
+      aiMetadata,
       metadata,
       step,
       isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false
