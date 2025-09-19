@@ -5023,4 +5023,189 @@ router.get('/:token/standardized-analysis', async (req, res) => {
   }
 });
 
+// POST endpoint for workflow analysis with opt-in standardized format support
+router.post('/link/:linkId/workflow/analysis', async (req, res) => {
+  const perf = PerformanceMonitor.start('workflow-analysis');
+  
+  try {
+    const { linkId } = req.params;
+    
+    // Check for standardized format request via query param or header
+    const wantsStandardized = req.query.format === 'standardized' || 
+                            req.headers['x-analysis-format'] === 'standardized';
+    
+    SharedAnalysisLogger.info('Workflow analysis requested', { 
+      linkId,
+      format: wantsStandardized ? 'standardized' : 'legacy',
+      source: req.query.format ? 'query' : req.headers['x-analysis-format'] ? 'header' : 'default'
+    });
+    
+    // Get the share link to find the meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, linkId))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+    
+    const meetingId = shareLink[0].meetingId;
+    
+    // Get comprehensive analysis
+    const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
+    
+    // Build base response with legacy format
+    const baseResponse: any = {
+      success: true,
+      data: {
+        phase1: analysisResults.phase1,
+        phase2: analysisResults.phase2,
+        overallConfidence: analysisResults.overallConfidence,
+        analysisTimestamp: analysisResults.analysisTimestamp,
+        transcriptAvailable: analysisResults.transcriptAvailable,
+        sourcesUsed: analysisResults.sourcesUsed
+      },
+      metadata: {
+        linkId,
+        meetingId,
+        timestamp: new Date().toISOString()
+      }
+    };
+    
+    // If standardized format is requested, add it alongside legacy response
+    if (wantsStandardized) {
+      // Transform to standardized format
+      const standardizedResults = UnifiedAnalysisOrchestrator.transformToStandardizedFormat(
+        analysisResults,
+        meetingId
+      );
+      
+      // Add standardized analysis to response
+      baseResponse.standardizedAnalysis = standardizedResults;
+      baseResponse.analysisVersion = 'v2';
+      
+      SharedAnalysisLogger.info('Serving standardized analysis format', {
+        linkId,
+        meetingId,
+        stepsCount: standardizedResults.steps.length,
+        overallConfidence: standardizedResults.overallConfidence
+      });
+    } else {
+      // Legacy format - version v1
+      baseResponse.analysisVersion = 'v1';
+      
+      SharedAnalysisLogger.info('Serving legacy analysis format', {
+        linkId,
+        meetingId,
+        overallConfidence: analysisResults.overallConfidence
+      });
+    }
+    
+    const duration = PerformanceMonitor.end('workflow-analysis');
+    SharedAnalysisLogger.performance('Workflow analysis completed', duration, { 
+      linkId,
+      format: wantsStandardized ? 'standardized' : 'legacy'
+    });
+    
+    res.json(baseResponse);
+    
+  } catch (error) {
+    const duration = PerformanceMonitor.end('workflow-analysis');
+    SharedAnalysisLogger.error('Failed to process workflow analysis', error, { 
+      linkId: req.params.linkId,
+      duration
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to process workflow analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Polling endpoint for background analysis completion with standardized format support
+router.get('/link/:linkId/workflow/analysis-status', async (req, res) => {
+  try {
+    const { linkId } = req.params;
+    
+    // Check for standardized format request
+    const wantsStandardized = req.query.format === 'standardized' || 
+                            req.headers['x-analysis-format'] === 'standardized';
+    
+    // Get submission to check analysis status
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, linkId))
+      .limit(1);
+    
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+    
+    const data = submission[0];
+    const aiScores = data.aiConfidenceScores as any || {};
+    const isComplete = aiScores.analysisStatus === 'completed';
+    
+    // Base response
+    const response: any = {
+      success: true,
+      status: aiScores.analysisStatus || 'pending',
+      timestamp: aiScores.analysisTimestamp,
+      confidence: aiScores.confidence,
+      isComplete,
+      analysisVersion: wantsStandardized ? 'v2' : 'v1'
+    };
+    
+    // If analysis is complete and standardized format is requested, include it
+    if (isComplete && wantsStandardized) {
+      const meetingId = data.meetingId;
+      
+      if (meetingId) {
+        try {
+          const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
+          const standardizedResults = UnifiedAnalysisOrchestrator.transformToStandardizedFormat(
+            analysisResults,
+            meetingId
+          );
+          
+          response.standardizedAnalysis = standardizedResults;
+          
+          SharedAnalysisLogger.info('Serving standardized format in polling response', {
+            linkId,
+            meetingId,
+            status: aiScores.analysisStatus
+          });
+        } catch (error) {
+          SharedAnalysisLogger.warn('Could not generate standardized format for polling', { 
+            linkId,
+            error: error instanceof Error ? error.message : 'Unknown error'
+          });
+        }
+      }
+    }
+    
+    res.json(response);
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get analysis status', error, { 
+      linkId: req.params.linkId
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get analysis status'
+    });
+  }
+});
+
 export default router;

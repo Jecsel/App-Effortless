@@ -92,9 +92,477 @@ export interface UnifiedAnalysisResults {
   analysisTimestamp: string;
   transcriptAvailable: boolean;
   sourcesUsed: string[];
+  standardizedAnalysis?: StandardizedAnalysisResult; // Adding standardized format alongside legacy
 }
 
 export class UnifiedAnalysisOrchestrator {
+  /**
+   * Map legacy analysis results to the standardized format
+   * Preserves all existing data while adding proper structure and metadata
+   */
+  private static mapLegacyToStandardized(
+    phase1: Phase1Results,
+    phase2: Phase2Results,
+    overallConfidence: number,
+    analysisTimestamp: string,
+    transcriptAvailable: boolean,
+    sourcesUsed: string[],
+    meetingId?: number
+  ): StandardizedAnalysisResult {
+    SharedAnalysisLogger.info('Generating standardized analysis format', { meetingId });
+    
+    const steps: StandardizedStep[] = [];
+    
+    // Step 1: Personal Profile
+    const step1Fields: StandardizedField[] = [];
+    
+    // Map each Phase 1 personal field
+    if (phase1.fullName) {
+      step1Fields.push(createStandardizedField(
+        'fullName',
+        phase1.fullName,
+        'text',
+        phase1.confidence.fullName || 0.5,
+        transcriptAvailable ? 'transcript' : 'inferred',
+        phase1.evidence.fullName || [],
+        undefined
+      ));
+    }
+    
+    if (phase1.email) {
+      step1Fields.push(createStandardizedField(
+        'email',
+        phase1.email,
+        'text',
+        phase1.confidence.email || 0.5,
+        transcriptAvailable ? 'transcript' : 'GHL',
+        phase1.evidence.email || []
+      ));
+    }
+    
+    if (phase1.mobile) {
+      step1Fields.push(createStandardizedField(
+        'mobile',
+        phase1.mobile,
+        'text',
+        phase1.confidence.mobile || 0.5,
+        transcriptAvailable ? 'transcript' : 'inferred',
+        phase1.evidence.mobile || []
+      ));
+    }
+    
+    if (phase1.passions) {
+      step1Fields.push(createStandardizedField(
+        'passions',
+        phase1.passions,
+        'array',
+        phase1.confidence.passions || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.passions || []
+      ));
+    }
+    
+    if (phase1.personality) {
+      step1Fields.push(createStandardizedField(
+        'personality',
+        phase1.personality,
+        'text',
+        phase1.confidence.personality || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.personality || []
+      ));
+    }
+    
+    if (phase1.techComfortLevel) {
+      step1Fields.push(createStandardizedField(
+        'techComfortLevel',
+        phase1.techComfortLevel,
+        'text',
+        phase1.confidence.techComfortLevel || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.techComfortLevel || []
+      ));
+    }
+    
+    if (phase1.freeTimeActivities) {
+      step1Fields.push(createStandardizedField(
+        'freeTimeActivities',
+        phase1.freeTimeActivities,
+        'text',
+        phase1.confidence.freeTimeActivities || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.freeTimeActivities || []
+      ));
+    }
+    
+    if (phase1.currentReading) {
+      step1Fields.push(createStandardizedField(
+        'currentReading',
+        phase1.currentReading,
+        'text',
+        phase1.confidence.currentReading || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.currentReading || []
+      ));
+    }
+    
+    if (step1Fields.length > 0) {
+      const step1Confidence = step1Fields.reduce((sum, field) => sum + field.confidence, 0) / step1Fields.length;
+      steps.push({
+        step: 1,
+        stepName: 'Personal Profile',
+        fields: step1Fields,
+        overallConfidence: step1Confidence,
+        analysisTimestamp
+      });
+    }
+    
+    // Step 2: Business Core
+    const step2Fields: StandardizedField[] = [];
+    
+    if (phase1.website) {
+      step2Fields.push(createStandardizedField(
+        'website',
+        phase1.website,
+        'text',
+        phase1.confidence.website || 0.8,
+        transcriptAvailable ? 'transcript' : 'inferred',
+        phase1.evidence.website || []
+      ));
+    }
+    
+    if (phase1.industryType) {
+      step2Fields.push(createStandardizedField(
+        'industryType',
+        phase1.industryType,
+        'text',
+        phase1.confidence.industryType || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.industryType || []
+      ));
+    }
+    
+    if (phase2.businessDescription) {
+      step2Fields.push(createStandardizedField(
+        'businessDescription',
+        phase2.businessDescription,
+        'text',
+        phase2.confidence.businessDescription || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.businessDescription || []
+      ));
+    }
+    
+    if (phase1.businessRunningLength) {
+      step2Fields.push(createStandardizedField(
+        'businessRunningLength',
+        phase1.businessRunningLength,
+        'text',
+        phase1.confidence.businessRunningLength || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.businessRunningLength || []
+      ));
+    }
+    
+    if (phase2.primaryClientTypes) {
+      step2Fields.push(createStandardizedField(
+        'primaryClientTypes',
+        phase2.primaryClientTypes,
+        'array',
+        phase2.confidence.primaryClientTypes || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.primaryClientTypes || []
+      ));
+    }
+    
+    if (phase2.coreCompanyValues) {
+      step2Fields.push(createStandardizedField(
+        'coreCompanyValues',
+        phase2.coreCompanyValues,
+        'array',
+        phase2.confidence.coreCompanyValues || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.coreCompanyValues || []
+      ));
+    }
+    
+    if (phase1.currentSoftwareTools) {
+      step2Fields.push(createStandardizedField(
+        'currentSoftwareTools',
+        phase1.currentSoftwareTools,
+        'array',
+        phase1.confidence.currentSoftwareTools || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.currentSoftwareTools || []
+      ));
+    }
+    
+    if (phase1.socialPages) {
+      step2Fields.push(createStandardizedField(
+        'socialPages',
+        phase1.socialPages,
+        'array',
+        phase1.confidence.socialPages || 0.5,
+        'social' as DataSource,
+        phase1.evidence.socialPages || [],
+        'Discovered from social media analysis'
+      ));
+    }
+    
+    if (step2Fields.length > 0) {
+      const step2Confidence = step2Fields.reduce((sum, field) => sum + field.confidence, 0) / step2Fields.length;
+      steps.push({
+        step: 2,
+        stepName: 'Business Core',
+        fields: step2Fields,
+        overallConfidence: step2Confidence,
+        analysisTimestamp
+      });
+    }
+    
+    // Step 3: Operational Insights
+    const step3Fields: StandardizedField[] = [];
+    
+    // Map all 14 operational insight fields
+    if (phase2.currentChallenges) {
+      step3Fields.push(createStandardizedField(
+        'currentChallenges',
+        phase2.currentChallenges,
+        inferValueType(phase2.currentChallenges),
+        phase2.confidence.currentChallenges || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.currentChallenges || []
+      ));
+    }
+    
+    if (phase2.currentTools) {
+      step3Fields.push(createStandardizedField(
+        'currentTools',
+        phase2.currentTools,
+        'array',
+        phase2.confidence.currentTools || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.currentTools || []
+      ));
+    }
+    
+    if (phase2.processImprovements) {
+      step3Fields.push(createStandardizedField(
+        'processImprovements',
+        phase2.processImprovements,
+        'array',
+        phase2.confidence.processImprovements || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.processImprovements || []
+      ));
+    }
+    
+    if (phase2.efficiencyMetrics) {
+      step3Fields.push(createStandardizedField(
+        'efficiencyMetrics',
+        phase2.efficiencyMetrics,
+        'array',
+        phase2.confidence.efficiencyMetrics || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.efficiencyMetrics || []
+      ));
+    }
+    
+    if (phase2.workflowOptimization) {
+      step3Fields.push(createStandardizedField(
+        'workflowOptimization',
+        phase2.workflowOptimization,
+        'array',
+        phase2.confidence.workflowOptimization || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.workflowOptimization || []
+      ));
+    }
+    
+    if (phase2.technologyGaps) {
+      step3Fields.push(createStandardizedField(
+        'technologyGaps',
+        phase2.technologyGaps,
+        'array',
+        phase2.confidence.technologyGaps || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.technologyGaps || []
+      ));
+    }
+    
+    if (phase2.resourceConstraints) {
+      step3Fields.push(createStandardizedField(
+        'resourceConstraints',
+        phase2.resourceConstraints,
+        'array',
+        phase2.confidence.resourceConstraints || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.resourceConstraints || []
+      ));
+    }
+    
+    if (phase2.performanceBottlenecks) {
+      step3Fields.push(createStandardizedField(
+        'performanceBottlenecks',
+        phase2.performanceBottlenecks,
+        'array',
+        phase2.confidence.performanceBottlenecks || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.performanceBottlenecks || []
+      ));
+    }
+    
+    if (phase2.goals12Months) {
+      step3Fields.push(createStandardizedField(
+        'goals12Months',
+        phase2.goals12Months,
+        inferValueType(phase2.goals12Months),
+        phase2.confidence.goals12Months || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.goals12Months || []
+      ));
+    }
+    
+    if (phase2.timeAllocation) {
+      step3Fields.push(createStandardizedField(
+        'timeAllocation',
+        phase2.timeAllocation,
+        inferValueType(phase2.timeAllocation),
+        phase2.confidence.timeAllocation || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.timeAllocation || []
+      ));
+    }
+    
+    if (phase2.teamStructure || phase1.teamStructure) {
+      const teamStructure = phase2.teamStructure || phase1.teamStructure;
+      const confidence = phase2.confidence.teamStructure || phase1.confidence.teamStructure || 0.5;
+      const evidence = phase2.evidence.teamStructure || phase1.evidence.teamStructure || [];
+      step3Fields.push(createStandardizedField(
+        'teamStructure',
+        teamStructure,
+        inferValueType(teamStructure),
+        confidence,
+        transcriptAvailable ? 'AI' : 'inferred',
+        evidence
+      ));
+    }
+    
+    if (phase2.busyImpact || phase1.busyImpact) {
+      const busyImpact = phase2.busyImpact || phase1.busyImpact;
+      const confidence = phase2.confidence.busyImpact || phase1.confidence.busyImpact || 0.5;
+      const evidence = phase2.evidence.busyImpact || phase1.evidence.busyImpact || [];
+      step3Fields.push(createStandardizedField(
+        'busyImpact',
+        busyImpact,
+        inferValueType(busyImpact),
+        confidence,
+        transcriptAvailable ? 'AI' : 'inferred',
+        evidence
+      ));
+    }
+    
+    // Add work hours from phase1
+    if (phase1.workHours) {
+      step3Fields.push(createStandardizedField(
+        'workHours',
+        phase1.workHours,
+        'text',
+        phase1.confidence.workHours || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase1.evidence.workHours || [],
+        phase1.workTimezone ? `Timezone: ${phase1.workTimezone}` : undefined
+      ));
+    }
+    
+    if (step3Fields.length > 0) {
+      const step3Confidence = step3Fields.reduce((sum, field) => sum + field.confidence, 0) / step3Fields.length;
+      steps.push({
+        step: 3,
+        stepName: 'Operational Insights',
+        fields: step3Fields,
+        overallConfidence: step3Confidence,
+        analysisTimestamp
+      });
+    }
+    
+    // Step 4: Role Objectives (if available)
+    const step4Fields: StandardizedField[] = [];
+    
+    if (phase2.coreObjectives) {
+      step4Fields.push(createStandardizedField(
+        'coreObjectives',
+        phase2.coreObjectives,
+        'array',
+        phase2.confidence.coreObjectives || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.coreObjectives || []
+      ));
+    }
+    
+    if (phase2.keyTasks) {
+      step4Fields.push(createStandardizedField(
+        'keyTasks',
+        phase2.keyTasks,
+        'array',
+        phase2.confidence.keyTasks || 0.5,
+        transcriptAvailable ? 'AI' : 'inferred',
+        phase2.evidence.keyTasks || []
+      ));
+    }
+    
+    if (phase2.enhancedObjectives) {
+      step4Fields.push(createStandardizedField(
+        'enhancedObjectives',
+        phase2.enhancedObjectives,
+        'array',
+        0.8, // Enhanced objectives typically have high confidence
+        'AI',
+        [],
+        'AI-enhanced objectives with prioritization'
+      ));
+    }
+    
+    if (step4Fields.length > 0) {
+      const step4Confidence = step4Fields.reduce((sum, field) => sum + field.confidence, 0) / step4Fields.length;
+      steps.push({
+        step: 4,
+        stepName: 'Role Objectives',
+        fields: step4Fields,
+        overallConfidence: step4Confidence,
+        analysisTimestamp
+      });
+    }
+    
+    // Map sources used to DataSource types
+    const mappedSources: DataSource[] = sourcesUsed.map(source => {
+      switch (source.toLowerCase()) {
+        case 'transcript': return 'transcript';
+        case 'ghl': return 'GHL';
+        case 'ai': return 'AI';
+        case 'social': return 'inferred'; // Social media discovery is inferred
+        default: return 'inferred';
+      }
+    });
+    
+    SharedAnalysisLogger.info('Standardized format generated successfully', {
+      meetingId,
+      stepsCount: steps.length,
+      totalFields: steps.reduce((sum, step) => sum + step.fields.length, 0)
+    });
+    
+    return {
+      steps,
+      overallConfidence,
+      analysisTimestamp,
+      transcriptAvailable,
+      sourcesUsed: Array.from(new Set(mappedSources)),
+      meetingId,
+      metadata: {
+        processingTime: Date.now() - new Date(analysisTimestamp).getTime()
+      }
+    };
+  }
   /**
    * Run Phase 1 analysis only (Steps 1-3: Personal, Business, Challenges)
    * This is for progressive analysis where objectives and tasks are generated later
@@ -167,20 +635,36 @@ export class UnifiedAnalysisOrchestrator {
       : 0;
 
     const duration = Date.now() - startTime;
-    SharedAnalysisLogger.info('Phase 1 analysis completed', {
+    const analysisTimestamp = new Date().toISOString();
+    
+    // Generate standardized format alongside legacy format
+    const standardizedAnalysis = this.mapLegacyToStandardized(
+      phase1Results,
+      phase2Results,
+      overallConfidence,
+      analysisTimestamp,
+      transcriptAvailable,
+      sourcesUsed,
+      meetingId
+    );
+    
+    SharedAnalysisLogger.info('Phase 1 analysis completed with standardized format', {
       meetingId,
       duration,
       overallConfidence,
-      sourcesUsed
+      sourcesUsed,
+      standardizedSteps: standardizedAnalysis.steps.length,
+      standardizedFields: standardizedAnalysis.steps.reduce((sum, step) => sum + step.fields.length, 0)
     });
 
     return {
       phase1: phase1Results,
       phase2: phase2Results,
       overallConfidence,
-      analysisTimestamp: new Date().toISOString(),
+      analysisTimestamp,
       transcriptAvailable,
-      sourcesUsed
+      sourcesUsed,
+      standardizedAnalysis // Include standardized format alongside legacy
     };
   }
 
@@ -672,22 +1156,38 @@ export class UnifiedAnalysisOrchestrator {
       ? allConfidences.reduce((a, b) => a + b, 0) / allConfidences.length
       : 0;
 
+    const analysisTimestamp = new Date().toISOString();
+    
+    // Generate standardized format alongside legacy format
+    const standardizedAnalysis = this.mapLegacyToStandardized(
+      phase1Results,
+      phase2Results,
+      overallConfidence,
+      analysisTimestamp,
+      transcriptAvailable,
+      Array.from(new Set(sourcesUsed)),
+      meetingId
+    );
+
     const results: UnifiedAnalysisResults = {
       phase1: phase1Results,
       phase2: phase2Results,
       overallConfidence,
-      analysisTimestamp: new Date().toISOString(),
+      analysisTimestamp,
       transcriptAvailable,
-      sourcesUsed: Array.from(new Set(sourcesUsed))
+      sourcesUsed: Array.from(new Set(sourcesUsed)),
+      standardizedAnalysis // Include standardized format alongside legacy
     };
 
-    SharedAnalysisLogger.info('Unified comprehensive analysis completed', {
+    SharedAnalysisLogger.info('Unified comprehensive analysis completed with standardized format', {
       meetingId,
       totalDuration: Date.now() - startTime,
       phase1Fields: Object.keys(phase1Results).filter(k => k !== 'confidence' && k !== 'evidence').length,
       phase2Fields: Object.keys(phase2Results).filter(k => k !== 'confidence' && k !== 'evidence').length,
       overallConfidence,
-      sourcesUsed
+      sourcesUsed,
+      standardizedSteps: standardizedAnalysis.steps.length,
+      standardizedFields: standardizedAnalysis.steps.reduce((sum, step) => sum + step.fields.length, 0)
     });
 
     return results;
@@ -1015,6 +1515,10 @@ export class UnifiedAnalysisOrchestrator {
     unifiedResults: UnifiedAnalysisResults,
     meetingId?: number
   ): StandardizedAnalysisResult {
+    // If standardized analysis is already present, return it
+    if (unifiedResults.standardizedAnalysis) {
+      return unifiedResults.standardizedAnalysis;
+    }
     const steps: StandardizedStep[] = [];
     
     // Step 1: Personal Profile
@@ -1388,4 +1892,5 @@ export class UnifiedAnalysisOrchestrator {
       }
     };
   }
+  
 }
