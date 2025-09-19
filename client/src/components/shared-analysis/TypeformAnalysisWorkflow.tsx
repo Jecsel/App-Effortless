@@ -508,6 +508,83 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
+      id: 'currentTools',
+      section: 'Operational Insights',
+      fieldPath: 'step3.currentTools',
+      question: 'What tools and systems are you currently using?',
+      description: 'List the software, platforms, and systems you use for operations',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a tool or system',
+      aiAnalysisField: 'currentTools'
+    },
+    {
+      id: 'processImprovements',
+      section: 'Operational Insights',
+      fieldPath: 'step3.processImprovements',
+      question: 'What processes need improvement in your business?',
+      description: 'Identify areas where operations could be more efficient',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a process that needs improvement',
+      aiAnalysisField: 'processImprovements'
+    },
+    {
+      id: 'efficiencyMetrics',
+      section: 'Operational Insights',
+      fieldPath: 'step3.efficiencyMetrics',
+      question: 'What metrics do you track for business efficiency?',
+      description: 'List the key performance indicators you monitor',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add an efficiency metric',
+      aiAnalysisField: 'efficiencyMetrics'
+    },
+    {
+      id: 'workflowOptimization',
+      section: 'Operational Insights',
+      fieldPath: 'step3.workflowOptimization',
+      question: 'Which workflows could be optimized?',
+      description: 'Identify workflows that could be streamlined or automated',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a workflow to optimize',
+      aiAnalysisField: 'workflowOptimization'
+    },
+    {
+      id: 'technologyGaps',
+      section: 'Operational Insights',
+      fieldPath: 'step3.technologyGaps',
+      question: 'What technology capabilities are you missing?',
+      description: 'Identify technology needs that would improve your operations',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a technology gap',
+      aiAnalysisField: 'technologyGaps'
+    },
+    {
+      id: 'resourceConstraints',
+      section: 'Operational Insights',
+      fieldPath: 'step3.resourceConstraints',
+      question: 'What resource constraints do you face?',
+      description: 'List limitations in time, budget, personnel, or other resources',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a resource constraint',
+      aiAnalysisField: 'resourceConstraints'
+    },
+    {
+      id: 'performanceBottlenecks',
+      section: 'Operational Insights',
+      fieldPath: 'step3.performanceBottlenecks',
+      question: 'What are your main performance bottlenecks?',
+      description: 'Identify areas that slow down or limit your business performance',
+      type: 'multi-input',
+      required: false,
+      placeholder: 'Add a performance bottleneck',
+      aiAnalysisField: 'performanceBottlenecks'
+    },
+    {
       id: 'goals12Months',
       section: 'Operational Insights',
       fieldPath: 'step3.goals12Months',
