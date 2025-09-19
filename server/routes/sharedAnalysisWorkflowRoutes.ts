@@ -3486,7 +3486,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
 router.post('/:token/analyze-comprehensive', async (req, res) => {
   try {
     const { token } = req.params;
-    const { progressive = true } = req.body; // Default to progressive analysis
+    const { progressive = true, standardizedFormat = false } = req.body; // Default to progressive analysis
     
     SharedAnalysisLogger.info('Starting analysis', { token, progressive });
 
@@ -3802,23 +3802,50 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       fieldVersionsCreated: fieldVersionsToCreate.length
     });
 
-    res.json({
-      success: true,
-      message: 'Comprehensive analysis completed',
-      data: {
-        phase1: analysisResults.phase1,
-        phase2: analysisResults.phase2,
-        overallConfidence: analysisResults.overallConfidence,
-        fieldVersionsCreated: fieldVersionsToCreate.length,
-        fieldsPopulated: {
-          step1: Object.keys(phase1Data).filter(k => phase1Data[k] && (k.startsWith('full') || k.startsWith('email') || k.startsWith('mobile') || k.startsWith('passion') || k.startsWith('personality') || k.startsWith('tech') || k.startsWith('free') || k.startsWith('current'))).length,
-          step2: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('website') || k.startsWith('social') || k.startsWith('industry') || k.startsWith('business') || k.startsWith('primary') || k.startsWith('core') || k.startsWith('currentSoftware'))).length,
-          step3: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('team') || k.startsWith('busy') || k.startsWith('currentChallenges') || k.startsWith('goals') || k.startsWith('time'))).length,
-          step4: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('coreObjectives') || k.startsWith('key') || k.startsWith('talent'))).length,
-        },
-        sourcesUsed: analysisResults.sourcesUsed
-      }
-    });
+    // Return standardized format if requested
+    if (standardizedFormat) {
+      const standardizedResults = UnifiedAnalysisOrchestrator.transformToStandardizedFormat(
+        analysisResults,
+        meetingId
+      );
+      
+      res.json({
+        success: true,
+        message: 'Comprehensive analysis completed',
+        data: {
+          standardized: standardizedResults,
+          phase1: analysisResults.phase1,
+          phase2: analysisResults.phase2,
+          overallConfidence: analysisResults.overallConfidence,
+          fieldVersionsCreated: fieldVersionsToCreate.length,
+          fieldsPopulated: {
+            step1: Object.keys(phase1Data).filter(k => phase1Data[k] && (k.startsWith('full') || k.startsWith('email') || k.startsWith('mobile') || k.startsWith('passion') || k.startsWith('personality') || k.startsWith('tech') || k.startsWith('free') || k.startsWith('current'))).length,
+            step2: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('website') || k.startsWith('social') || k.startsWith('industry') || k.startsWith('business') || k.startsWith('primary') || k.startsWith('core') || k.startsWith('currentSoftware'))).length,
+            step3: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('team') || k.startsWith('busy') || k.startsWith('currentChallenges') || k.startsWith('goals') || k.startsWith('time'))).length,
+            step4: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('coreObjectives') || k.startsWith('key') || k.startsWith('talent'))).length,
+          },
+          sourcesUsed: analysisResults.sourcesUsed
+        }
+      });
+    } else {
+      res.json({
+        success: true,
+        message: 'Comprehensive analysis completed',
+        data: {
+          phase1: analysisResults.phase1,
+          phase2: analysisResults.phase2,
+          overallConfidence: analysisResults.overallConfidence,
+          fieldVersionsCreated: fieldVersionsToCreate.length,
+          fieldsPopulated: {
+            step1: Object.keys(phase1Data).filter(k => phase1Data[k] && (k.startsWith('full') || k.startsWith('email') || k.startsWith('mobile') || k.startsWith('passion') || k.startsWith('personality') || k.startsWith('tech') || k.startsWith('free') || k.startsWith('current'))).length,
+            step2: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('website') || k.startsWith('social') || k.startsWith('industry') || k.startsWith('business') || k.startsWith('primary') || k.startsWith('core') || k.startsWith('currentSoftware'))).length,
+            step3: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('team') || k.startsWith('busy') || k.startsWith('currentChallenges') || k.startsWith('goals') || k.startsWith('time'))).length,
+            step4: Object.keys({...phase1Data, ...phase2Data}).filter(k => (phase1Data[k] || phase2Data[k]) && (k.startsWith('coreObjectives') || k.startsWith('key') || k.startsWith('talent'))).length,
+          },
+          sourcesUsed: analysisResults.sourcesUsed
+        }
+      });
+    }
 
   } catch (error) {
     SharedAnalysisLogger.error('Comprehensive analysis failed', error, { token: req.params.token });
@@ -4918,6 +4945,57 @@ router.post('/admin/reanalyze-step3', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to re-analyze Step 3 data'
+    });
+  }
+});
+
+// Get standardized analysis format
+router.get('/:token/standardized-analysis', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    // Get the share link to find the meeting
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+    
+    const meetingId = shareLink[0].meetingId;
+    
+    // Get comprehensive analysis
+    const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
+    
+    // Transform to standardized format
+    const standardizedResults = UnifiedAnalysisOrchestrator.transformToStandardizedFormat(
+      analysisResults,
+      meetingId
+    );
+    
+    res.json({
+      success: true,
+      data: standardizedResults,
+      metadata: {
+        token,
+        meetingId,
+        analysisTimestamp: standardizedResults.analysisTimestamp,
+        transcriptAvailable: standardizedResults.transcriptAvailable
+      }
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get standardized analysis', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get standardized analysis',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
