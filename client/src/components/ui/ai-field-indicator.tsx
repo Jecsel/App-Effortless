@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Brain, X, Clock, Cpu, FileText, AlertCircle, User, MessageSquare, Target, Info } from 'lucide-react';
+import { Brain, X, Clock, Cpu, FileText, AlertCircle, User, MessageSquare, Target, Info, Copy, Check } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +12,12 @@ import { format } from 'date-fns';
 import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 
 // Enhanced evidence structure to match backend data
 interface EvidenceQuote {
@@ -22,6 +28,22 @@ interface EvidenceQuote {
   confidence?: number;
   // Legacy support for simple string evidence
   [key: string]: any;
+}
+
+// Analysis trace details structure
+interface AnalysisTrace {
+  analysisPrompt?: string;
+  sourceQuotes?: Array<{
+    quote: string;
+    speaker?: string;
+    timestamp?: string;
+    reasoning?: string;
+    confidence?: number;
+  }>;
+  aiModel?: string;
+  aiProvider?: string;
+  analysisTimestamp?: string;
+  logicSummary?: string;
 }
 
 interface AIFieldIndicatorProps {
@@ -43,6 +65,7 @@ interface AIFieldIndicatorProps {
   onVersionRestored?: () => void; // Callback when version is restored
   notAnalyzedReason?: string; // Reason why field wasn't analyzed
   dataSource?: 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown'; // Data source
+  details?: AnalysisTrace; // New enhanced details field
 }
 
 export function AIFieldIndicator({ 
@@ -63,9 +86,29 @@ export function AIFieldIndicator({
   currentValue,
   onVersionRestored,
   notAnalyzedReason,
-  dataSource = 'unknown'
+  dataSource = 'unknown',
+  details
 }: AIFieldIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  
+  // Merge legacy props with new details structure
+  const effectiveAnalysisPrompt = details?.analysisPrompt || analysisPrompt;
+  const effectiveAiModel = details?.aiModel || aiModel;
+  const effectiveAiProvider = details?.aiProvider || aiProvider;
+  const effectiveAnalysisTimestamp = details?.analysisTimestamp || analysisTimestamp;
+  const effectiveSourceQuotes = details?.sourceQuotes || evidence;
+  
+  // Copy to clipboard function
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
 
   // Determine if AI analysis exists and confidence level
   const hasAnalysis = hasAnalysisOverride !== undefined ? hasAnalysisOverride : (confidence > 0 || evidence.length > 0 || !!summary);
@@ -157,251 +200,313 @@ export function AIFieldIndicator({
           </DialogHeader>
           
           <ScrollArea className="max-h-[65vh]">
-            <div className="space-y-4 pr-4">
-              {/* Status Badge */}
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600">Status:</span>
-                <Badge variant={getStatusBadge().variant} className="flex items-center gap-1">
-                  {getStatusBadge().icon && <span>{getStatusBadge().icon}</span>}
-                  {getStatusBadge().text}
-                </Badge>
-                {hasAnalysis && confidence > 0 && dataSource === 'ai_transcript' && (
-                  <span className="text-xs text-gray-500 ml-2">
-                    {Math.round(confidence)}% confidence
-                  </span>
-                )}
-              </div>
+            {/* Use Accordion for organized sections */}
+            <Accordion 
+              type="single" 
+              collapsible 
+              defaultValue={dataSource === 'ghl_crm' ? 'source-status' : 'source-evidence'}
+              className="pr-4"
+            >
+              {/* Source & Status Section */}
+              <AccordionItem value="source-status" className="border-b">
+                <AccordionTrigger>Source & Status</AccordionTrigger>
+                <AccordionContent>
+                  <div className="space-y-4">
+                    {/* Status Badge */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-600">Status:</span>
+                      <Badge variant={getStatusBadge().variant} className="flex items-center gap-1">
+                        {getStatusBadge().icon && <span>{getStatusBadge().icon}</span>}
+                        {getStatusBadge().text}
+                      </Badge>
+                      {hasAnalysis && confidence > 0 && dataSource === 'ai_transcript' && (
+                        <span className="text-xs text-gray-500 ml-2">
+                          {Math.round(confidence)}% confidence
+                        </span>
+                      )}
+                    </div>
 
-              {/* Confidence Score Visual */}
-              {hasAnalysis && confidence > 0 && (
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-gray-600">Confidence Level</span>
-                    <span className="text-sm font-bold">
-                      {Math.round(confidence)}%
-                    </span>
-                  </div>
-                  <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                    <div 
-                      className={`absolute inset-y-0 left-0 ${
-                        confidence >= 90 ? 'bg-green-500' :
-                        confidence >= 70 ? 'bg-blue-500' :
-                        confidence >= 50 ? 'bg-amber-500' :
-                        'bg-gray-400'
-                      } rounded-full transition-all`}
-                      style={{ width: `${confidence}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between mt-1">
-                    <span className="text-xs text-gray-500">0%</span>
-                    <span className="text-xs text-gray-500">50%</span>
-                    <span className="text-xs text-gray-500">100%</span>
-                  </div>
-                </div>
-              )}
-              
-              {/* Current Field Value */}
-              {fieldValue && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Current Value</h4>
-                  <Card className="p-3 bg-gray-50">
-                    {Array.isArray(fieldValue) ? (
-                      fieldValue.length > 0 ? (
-                        <ul className="space-y-1">
-                          {fieldValue.map((item, idx) => (
-                            <li key={idx} className="text-sm text-gray-700 flex items-start">
-                              <span className="text-blue-500 mr-2">•</span>
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="text-sm text-gray-500 italic">No values set</p>
-                      )
-                    ) : (
-                      <p className="text-sm text-gray-700">{fieldValue || 'No value set'}</p>
+                    {/* Confidence Score Visual */}
+                    {hasAnalysis && confidence > 0 && (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm text-gray-600">Confidence Level</span>
+                          <span className="text-sm font-bold">
+                            {Math.round(confidence)}%
+                          </span>
+                        </div>
+                        <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                          <div 
+                            className={`absolute inset-y-0 left-0 ${
+                              confidence >= 90 ? 'bg-green-500' :
+                              confidence >= 70 ? 'bg-blue-500' :
+                              confidence >= 50 ? 'bg-amber-500' :
+                              'bg-gray-400'
+                            } rounded-full transition-all`}
+                            style={{ width: `${confidence}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between mt-1">
+                          <span className="text-xs text-gray-500">0%</span>
+                          <span className="text-xs text-gray-500">50%</span>
+                          <span className="text-xs text-gray-500">100%</span>
+                        </div>
+                      </div>
                     )}
-                  </Card>
-                </div>
-              )}
               
-              {/* Analysis Summary */}
-              {summary && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
-                    <Info className="w-4 h-4" />
-                    Analysis Summary
-                  </h4>
-                  <Card className="p-3 bg-blue-50 border-blue-200">
-                    <p className="text-sm text-gray-700">{summary}</p>
-                  </Card>
-                </div>
-              )}
+                    {/* Current Field Value */}
+                    {fieldValue && (
+                      <div>
+                        <h4 className="text-sm font-medium text-gray-700 mb-2">Current Value</h4>
+                        <Card className="p-3 bg-gray-50">
+                          {Array.isArray(fieldValue) ? (
+                            fieldValue.length > 0 ? (
+                              <ul className="space-y-1">
+                                {fieldValue.map((item, idx) => (
+                                  <li key={idx} className="text-sm text-gray-700 flex items-start">
+                                    <span className="text-blue-500 mr-2">•</span>
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-gray-500 italic">No values set</p>
+                            )
+                          ) : (
+                            <p className="text-sm text-gray-700">{fieldValue || 'No value set'}</p>
+                          )}
+                        </Card>
+                      </div>
+                    )}
               
-              {/* Evidence from Transcript */}
-              {evidence && evidence.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
-                    <MessageSquare className="w-4 h-4" />
-                    Evidence from Transcript ({evidence.length} quote{evidence.length !== 1 ? 's' : ''})
-                  </h4>
-                  <div className="space-y-3">
-                    {evidence.map((item, idx) => {
-                      if (isStructuredEvidence(item)) {
-                        // Structured evidence with speaker, timestamp, etc.
-                        return (
-                          <Card key={idx} className="p-4 bg-blue-50 border-blue-200">
-                            <div className="space-y-2">
-                              {/* Quote */}
-                              <p className="text-sm text-gray-800 italic">
-                                "{item.quote}"
+                    {/* Data Source Information for GHL */}
+                    {dataSource === 'ghl_crm' && (
+                      <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                        <div className="flex items-start gap-3">
+                          <Info className="w-5 h-5 text-blue-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-800">
+                              Data Synced from GoHighLevel CRM
+                            </p>
+                            <div className="mt-2 space-y-2">
+                              <p className="text-sm text-gray-600">
+                                {notAnalyzedReason || 
+                                 'This information is synchronized from your GoHighLevel contact record and stays up-to-date with your CRM.'}
                               </p>
-                              
-                              {/* Metadata */}
-                              <div className="flex flex-wrap gap-3 text-xs">
-                                {item.speaker && (
-                                  <div className="flex items-center gap-1 text-gray-600">
-                                    <User className="w-3 h-3" />
-                                    <span>{item.speaker}</span>
-                                  </div>
-                                )}
-                                {item.timestamp && (
-                                  <div className="flex items-center gap-1 text-gray-600">
-                                    <Clock className="w-3 h-3" />
-                                    <span>{formatTimestamp(item.timestamp)}</span>
-                                  </div>
-                                )}
-                                {item.confidence && (
-                                  <div className="flex items-center gap-1 text-gray-600">
-                                    <Target className="w-3 h-3" />
-                                    <span>{Math.round(item.confidence * 100)}% match</span>
+                              <p className="text-xs text-gray-500">
+                                This data was not extracted from the meeting transcript. It reflects the current information stored in your CRM system and updates automatically when your CRM data changes.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Data Source Information for Manual Entry */}
+                    {dataSource === 'manual_entry' && (
+                      <div className="p-4 bg-gray-50 rounded-lg border border-gray-300">
+                        <div className="flex items-start gap-3">
+                          <Info className="w-5 h-5 text-gray-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-800">
+                              Manually Entered Data
+                            </p>
+                            <div className="mt-2 space-y-2">
+                              <p className="text-sm text-gray-600">
+                                {notAnalyzedReason || 
+                                 'This value was entered manually, not extracted from the meeting transcript.'}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                You or someone else typed this information directly into the form.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* No Analysis Message */}
+                    {!hasAnalysis && dataSource === 'unknown' && (
+                      <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                        <div className="flex items-start gap-3">
+                          <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-gray-800">
+                              No AI analysis available for this field
+                            </p>
+                            <div className="mt-2 space-y-2">
+                              <p className="text-sm text-gray-600">
+                                {notAnalyzedReason || 
+                                 'This topic was not discussed in the meeting transcript.'}
+                              </p>
+                              <div className="text-xs text-gray-500 space-y-1">
+                                <p>Possible reasons:</p>
+                                <ul className="ml-4 space-y-1">
+                                  <li>• Topic wasn't covered in the conversation</li>
+                                  <li>• Information was too vague to extract</li>
+                                  <li>• Field requires manual input</li>
+                                </ul>
+                              </div>
+                              <p className="text-sm text-blue-600 font-medium mt-2">
+                                ℹ️ You can manually add or edit this information
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+              
+              {/* Analysis Prompt Section - Only for AI analyzed fields */}
+              {effectiveAnalysisPrompt && dataSource === 'ai_transcript' && (
+                <AccordionItem value="analysis-prompt" className="border-b">
+                  <AccordionTrigger>Analysis Prompt</AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <p className="text-xs text-gray-500 mb-2">
+                            The exact prompt used to analyze the transcript:
+                          </p>
+                          <Card className="p-3 bg-gray-50">
+                            <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono">
+                              {effectiveAnalysisPrompt}
+                            </pre>
+                          </Card>
+                        </div>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          onClick={() => copyToClipboard(effectiveAnalysisPrompt)}
+                          className="flex-shrink-0"
+                          title="Copy prompt to clipboard"
+                        >
+                          {copiedPrompt ? (
+                            <Check className="h-4 w-4 text-green-600" />
+                          ) : (
+                            <Copy className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                      {details?.logicSummary && (
+                        <div>
+                          <p className="text-xs text-gray-500 mb-1">Analysis approach:</p>
+                          <p className="text-sm text-gray-600">{details.logicSummary}</p>
+                        </div>
+                      )}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
+              
+              {/* Source Evidence Section */}
+              {effectiveSourceQuotes && effectiveSourceQuotes.length > 0 && (
+                <AccordionItem value="source-evidence" className="border-b">
+                  <AccordionTrigger>
+                    Source Evidence ({effectiveSourceQuotes.length} quote{effectiveSourceQuotes.length !== 1 ? 's' : ''})
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3">
+                      {(summary || details?.logicSummary) && (
+                        <div className="mb-4">
+                          <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                            <Info className="w-4 h-4" />
+                            Analysis Summary
+                          </h4>
+                          <Card className="p-3 bg-blue-50 border-blue-200">
+                            <p className="text-sm text-gray-700">{summary || details?.logicSummary}</p>
+                          </Card>
+                        </div>
+                      )}
+                      
+                      <p className="text-xs text-gray-500 mb-2">
+                        Relevant quotes from the meeting transcript:
+                      </p>
+                      
+                      {effectiveSourceQuotes.map((item, idx) => {
+                        if (isStructuredEvidence(item)) {
+                          // Structured evidence with speaker, timestamp, etc.
+                          return (
+                            <Card key={idx} className="p-4 bg-blue-50 border-blue-200">
+                              <div className="space-y-2">
+                                {/* Quote */}
+                                <p className="text-sm text-gray-800 italic">
+                                  "{item.quote}"
+                                </p>
+                                
+                                {/* Metadata */}
+                                <div className="flex flex-wrap gap-3 text-xs">
+                                  {item.speaker && (
+                                    <div className="flex items-center gap-1 text-gray-600">
+                                      <User className="w-3 h-3" />
+                                      <span>{item.speaker}</span>
+                                    </div>
+                                  )}
+                                  {item.timestamp && (
+                                    <div className="flex items-center gap-1 text-gray-600">
+                                      <Clock className="w-3 h-3" />
+                                      <span>{formatTimestamp(item.timestamp)}</span>
+                                    </div>
+                                  )}
+                                  {item.confidence && (
+                                    <div className="flex items-center gap-1 text-gray-600">
+                                      <Target className="w-3 h-3" />
+                                      <span>{Math.round(item.confidence * 100)}% match</span>
+                                    </div>
+                                  )}
+                                </div>
+                                
+                                {/* Reasoning */}
+                                {item.reasoning && (
+                                  <div className="mt-2 pt-2 border-t border-blue-200">
+                                    <p className="text-xs text-gray-600">
+                                      <span className="font-semibold">Why this matters: </span>
+                                      {item.reasoning}
+                                    </p>
                                   </div>
                                 )}
                               </div>
-                              
-                              {/* Reasoning */}
-                              {item.reasoning && (
-                                <div className="mt-2 pt-2 border-t border-blue-200">
-                                  <p className="text-xs text-gray-600">
-                                    <span className="font-semibold">Why this matters: </span>
-                                    {item.reasoning}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </Card>
-                        );
-                      } else {
-                        // Simple string evidence (legacy support)
-                        return (
-                          <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
-                            <p className="text-sm text-gray-700 italic">"{item}"</p>
-                          </Card>
-                        );
-                      }
-                    })}
-                  </div>
-                </div>
-              )}
-              
-              {/* Data Source Information */}
-              {dataSource === 'ghl_crm' && (
-                <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <div className="flex items-start gap-3">
-                    <Info className="w-5 h-5 text-blue-600 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-800">
-                        Data Synced from GoHighLevel CRM
-                      </p>
-                      <div className="mt-2 space-y-2">
-                        <p className="text-sm text-gray-600">
-                          {notAnalyzedReason || 
-                           'This information is synchronized from your GoHighLevel contact record and stays up-to-date with your CRM.'}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          This data was not extracted from the meeting transcript. It reflects the current information stored in your CRM system and updates automatically when your CRM data changes.
-                        </p>
-                      </div>
+                            </Card>
+                          );
+                        } else {
+                          // Simple string evidence (legacy support)
+                          return (
+                            <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
+                              <p className="text-sm text-gray-700 italic">"{item}"</p>
+                            </Card>
+                          );
+                        }
+                      })}
                     </div>
-                  </div>
-                </div>
+                  </AccordionContent>
+                </AccordionItem>
               )}
               
-              {dataSource === 'manual_entry' && (
-                <div className="p-4 bg-gray-50 rounded-lg border border-gray-300">
-                  <div className="flex items-start gap-3">
-                    <Info className="w-5 h-5 text-gray-600 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-800">
-                        Manually Entered Data
-                      </p>
-                      <div className="mt-2 space-y-2">
-                        <p className="text-sm text-gray-600">
-                          {notAnalyzedReason || 
-                           'This value was entered manually, not extracted from the meeting transcript.'}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          You or someone else typed this information directly into the form.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
               
-              {/* No Analysis Message - Enhanced */}
-              {!hasAnalysis && dataSource === 'unknown' && (
-                <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-gray-800">
-                        No AI analysis available for this field
-                      </p>
-                      <div className="mt-2 space-y-2">
-                        <p className="text-sm text-gray-600">
-                          {notAnalyzedReason || 
-                           'This topic was not discussed in the meeting transcript.'}
-                        </p>
-                        <div className="text-xs text-gray-500 space-y-1">
-                          <p>Possible reasons:</p>
-                          <ul className="ml-4 space-y-1">
-                            <li>• Topic wasn't covered in the conversation</li>
-                            <li>• Information was too vague to extract</li>
-                            <li>• Field requires manual input</li>
-                          </ul>
+              {/* AI Model Details Section */}
+              {(effectiveAiModel || effectiveAnalysisTimestamp) && dataSource === 'ai_transcript' && (
+                <AccordionItem value="ai-model-details" className="border-b">
+                  <AccordionTrigger>AI Model Details</AccordionTrigger>
+                  <AccordionContent>
+                    <Card className="p-4 space-y-3 bg-gray-50">
+                      {effectiveAiModel && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Cpu className="w-4 h-4 text-gray-500" />
+                          <span className="text-gray-600">Model:</span>
+                          <span className="font-medium">{effectiveAiProvider || 'AI'} - {effectiveAiModel}</span>
                         </div>
-                        <p className="text-sm text-blue-600 font-medium mt-2">
-                          ℹ️ You can manually add or edit this information
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-              
-              {/* Technical Details */}
-              {(analysisPrompt || aiModel || analysisTimestamp) && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-2">Technical Details</h4>
-                  <Card className="p-3 space-y-2 bg-gray-50">
-                    {aiModel && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Cpu className="w-4 h-4 text-gray-500" />
-                        <span className="text-gray-600">Model:</span>
-                        <span className="font-medium">{aiProvider || 'AI'} - {aiModel}</span>
-                      </div>
-                    )}
-                    {analysisTimestamp && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        <span className="text-gray-600">Analyzed:</span>
-                        <span className="font-medium">
-                          {format(new Date(analysisTimestamp), 'MMM d, yyyy h:mm a')}
-                        </span>
-                      </div>
-                    )}
-                    {analysisPrompt && (
+                      )}
+                      {effectiveAnalysisTimestamp && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <Clock className="w-4 h-4 text-gray-500" />
+                          <span className="text-gray-600">Analyzed:</span>
+                          <span className="font-medium">
+                            {format(new Date(effectiveAnalysisTimestamp), 'MMM d, yyyy h:mm a')}
+                          </span>
+                        </div>
+                      )}
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-sm">
                           <FileText className="w-4 h-4 text-gray-500" />
@@ -411,11 +516,11 @@ export function AIFieldIndicator({
                           AI analyzed the meeting transcript to extract relevant information for this field
                         </div>
                       </div>
-                    )}
-                  </Card>
-                </div>
+                    </Card>
+                  </AccordionContent>
+                </AccordionItem>
               )}
-            </div>
+            </Accordion>
           </ScrollArea>
         </DialogContent>
       </Dialog>
