@@ -21,6 +21,7 @@ import { improvedObjectivesService } from '../services/improvedObjectivesService
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { UnifiedAnalysisOrchestrator } from '../services/unifiedAnalysisOrchestrator';
+import { StandardizedAnalysisResult } from '../../shared/types/standardizedAnalysis';
 import { UnifiedVersionControlService } from '../services/unifiedVersionControlService';
 import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
 import { StepVersionService } from '../services/stepVersionService';

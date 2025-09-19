@@ -13,6 +13,17 @@ import { OperationalInsightsAnalysisService } from './operationalInsightsAnalysi
 import { ImprovedObjectivesService } from './improvedObjectivesService';
 import { BusinessOverviewOrchestrator } from './businessOverviewOrchestrator';
 import { storage } from '../storage';
+import { 
+  StandardizedAnalysisResult,
+  StandardizedStep,
+  StandardizedField,
+  createStandardizedField,
+  inferValueType,
+  STEP1_FIELD_MAPPING,
+  STEP2_FIELD_MAPPING,
+  STEP3_FIELD_MAPPING,
+  DataSource
+} from '../../shared/types/standardizedAnalysis';
 
 interface Phase1Results {
   // Personal Profile
@@ -994,5 +1005,387 @@ export class UnifiedAnalysisOrchestrator {
         evidence: 'Industry detection failed, using fallback'
       };
     }
+  }
+
+  /**
+   * Transform UnifiedAnalysisResults to StandardizedAnalysisResult
+   * Provides complete field-level metadata including confidence, source, and evidence
+   */
+  static transformToStandardizedFormat(
+    unifiedResults: UnifiedAnalysisResults,
+    meetingId?: number
+  ): StandardizedAnalysisResult {
+    const steps: StandardizedStep[] = [];
+    
+    // Step 1: Personal Profile
+    const step1Fields: StandardizedField[] = [];
+    const phase1 = unifiedResults.phase1;
+    
+    // Helper function to determine source
+    const getSource = (fieldName: string, evidence?: any): DataSource => {
+      if (evidence && evidence[fieldName]?.includes('GHL')) return 'GHL';
+      if (evidence && evidence[fieldName]?.length > 0) return 'transcript';
+      if (unifiedResults.transcriptAvailable) return 'AI';
+      return 'inferred';
+    };
+    
+    // Map Phase 1 fields
+    if (phase1.fullName) {
+      step1Fields.push(createStandardizedField(
+        'fullName',
+        phase1.fullName,
+        'text',
+        phase1.confidence.fullName || 0.5,
+        getSource('fullName', phase1.evidence),
+        phase1.evidence.fullName || [],
+        'Extracted from transcript or participant data'
+      ));
+    }
+    
+    if (phase1.email) {
+      step1Fields.push(createStandardizedField(
+        'email',
+        phase1.email,
+        'text',
+        phase1.confidence.email || 0.5,
+        getSource('email', phase1.evidence),
+        phase1.evidence.email || [],
+        'Primary contact email'
+      ));
+    }
+    
+    if (phase1.mobile) {
+      step1Fields.push(createStandardizedField(
+        'mobile',
+        phase1.mobile,
+        'text',
+        phase1.confidence.mobile || 0.5,
+        getSource('mobile', phase1.evidence),
+        phase1.evidence.mobile || [],
+        'Mobile phone number'
+      ));
+    }
+    
+    if (phase1.passions && phase1.passions.length > 0) {
+      step1Fields.push(createStandardizedField(
+        'passions',
+        phase1.passions,
+        'array',
+        phase1.confidence.passions || 0.5,
+        'transcript',
+        phase1.evidence.passions || [],
+        'Personal interests and passions identified from conversation'
+      ));
+    }
+    
+    if (phase1.personality) {
+      step1Fields.push(createStandardizedField(
+        'personality',
+        phase1.personality,
+        'text',
+        phase1.confidence.personality || 0.5,
+        'transcript',
+        phase1.evidence.personality || [],
+        'Personality traits analysis'
+      ));
+    }
+    
+    if (phase1.techComfortLevel) {
+      step1Fields.push(createStandardizedField(
+        'techComfortLevel',
+        phase1.techComfortLevel,
+        'text',
+        phase1.confidence.techComfortLevel || 0.5,
+        'transcript',
+        phase1.evidence.techComfortLevel || [],
+        'Technology comfort level assessment'
+      ));
+    }
+    
+    if (phase1.freeTimeActivities) {
+      step1Fields.push(createStandardizedField(
+        'freeTimeActivities',
+        phase1.freeTimeActivities,
+        'text',
+        phase1.confidence.freeTimeActivities || 0.5,
+        'transcript',
+        phase1.evidence.freeTimeActivities || [],
+        'Free time activities and hobbies'
+      ));
+    }
+    
+    if (phase1.currentReading) {
+      step1Fields.push(createStandardizedField(
+        'currentReading',
+        phase1.currentReading,
+        'text',
+        phase1.confidence.currentReading || 0.5,
+        'transcript',
+        phase1.evidence.currentReading || [],
+        'Current reading materials and interests'
+      ));
+    }
+    
+    if (step1Fields.length > 0) {
+      steps.push({
+        step: 1,
+        stepName: 'Personal Profile',
+        fields: step1Fields,
+        overallConfidence: step1Fields.reduce((sum, f) => sum + f.confidence, 0) / step1Fields.length
+      });
+    }
+    
+    // Step 2: Business Core
+    const step2Fields: StandardizedField[] = [];
+    const phase2 = unifiedResults.phase2;
+    
+    if (phase1.website) {
+      step2Fields.push(createStandardizedField(
+        'website',
+        phase1.website,
+        'text',
+        phase1.confidence.website || 0.5,
+        'transcript',
+        phase1.evidence.website || [],
+        'Business website URL'
+      ));
+    }
+    
+    if (phase1.industryType) {
+      step2Fields.push(createStandardizedField(
+        'industryType',
+        phase1.industryType,
+        'text',
+        phase1.confidence.industryType || 0.5,
+        'AI',
+        phase1.evidence.industryType || [],
+        'Industry classification based on business analysis'
+      ));
+    }
+    
+    if (phase2.businessDescription) {
+      step2Fields.push(createStandardizedField(
+        'businessDescription',
+        phase2.businessDescription,
+        'text',
+        phase2.confidence.businessDescription || 0.5,
+        'transcript',
+        phase2.evidence.businessDescription || [],
+        'Comprehensive business overview'
+      ));
+    }
+    
+    if (phase2.primaryClientTypes && phase2.primaryClientTypes.length > 0) {
+      step2Fields.push(createStandardizedField(
+        'primaryClientTypes',
+        phase2.primaryClientTypes,
+        'array',
+        phase2.confidence.primaryClientTypes || 0.5,
+        'transcript',
+        phase2.evidence.primaryClientTypes || [],
+        'Primary client segments served'
+      ));
+    }
+    
+    if (phase2.coreCompanyValues && phase2.coreCompanyValues.length > 0) {
+      step2Fields.push(createStandardizedField(
+        'coreCompanyValues',
+        phase2.coreCompanyValues,
+        'array',
+        phase2.confidence.coreCompanyValues || 0.5,
+        'transcript',
+        phase2.evidence.coreCompanyValues || [],
+        'Core business values and principles'
+      ));
+    }
+    
+    if (phase1.currentSoftwareTools && phase1.currentSoftwareTools.length > 0) {
+      step2Fields.push(createStandardizedField(
+        'currentSoftwareTools',
+        phase1.currentSoftwareTools,
+        'array',
+        phase1.confidence.currentSoftwareTools || 0.5,
+        'transcript',
+        phase1.evidence.currentSoftwareTools || [],
+        'Software tools currently in use'
+      ));
+    }
+    
+    if (step2Fields.length > 0) {
+      steps.push({
+        step: 2,
+        stepName: 'Business Core',
+        fields: step2Fields,
+        overallConfidence: step2Fields.reduce((sum, f) => sum + f.confidence, 0) / step2Fields.length
+      });
+    }
+    
+    // Step 3: Operational Insights
+    const step3Fields: StandardizedField[] = [];
+    
+    if (phase2.currentChallenges && phase2.currentChallenges.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'currentChallenges',
+        phase2.currentChallenges,
+        'array',
+        phase2.confidence.currentChallenges || 0.5,
+        'transcript',
+        phase2.evidence.currentChallenges || [],
+        'Current business challenges and pain points'
+      ));
+    }
+    
+    if (phase2.currentTools && phase2.currentTools.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'currentTools',
+        phase2.currentTools,
+        'array',
+        phase2.confidence.currentTools || 0.5,
+        'transcript',
+        phase2.evidence.currentTools || [],
+        'Tools and systems currently in use'
+      ));
+    }
+    
+    if (phase2.processImprovements && phase2.processImprovements.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'processImprovements',
+        phase2.processImprovements,
+        'array',
+        phase2.confidence.processImprovements || 0.5,
+        'AI',
+        phase2.evidence.processImprovements || [],
+        'Process improvements identified'
+      ));
+    }
+    
+    if (phase2.efficiencyMetrics && phase2.efficiencyMetrics.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'efficiencyMetrics',
+        phase2.efficiencyMetrics,
+        'array',
+        phase2.confidence.efficiencyMetrics || 0.5,
+        'AI',
+        phase2.evidence.efficiencyMetrics || [],
+        'Efficiency metrics to track'
+      ));
+    }
+    
+    if (phase2.workflowOptimization && phase2.workflowOptimization.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'workflowOptimization',
+        phase2.workflowOptimization,
+        'array',
+        phase2.confidence.workflowOptimization || 0.5,
+        'AI',
+        phase2.evidence.workflowOptimization || [],
+        'Workflow optimization opportunities'
+      ));
+    }
+    
+    if (phase2.technologyGaps && phase2.technologyGaps.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'technologyGaps',
+        phase2.technologyGaps,
+        'array',
+        phase2.confidence.technologyGaps || 0.5,
+        'AI',
+        phase2.evidence.technologyGaps || [],
+        'Technology gaps identified'
+      ));
+    }
+    
+    if (phase2.resourceConstraints && phase2.resourceConstraints.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'resourceConstraints',
+        phase2.resourceConstraints,
+        'array',
+        phase2.confidence.resourceConstraints || 0.5,
+        'AI',
+        phase2.evidence.resourceConstraints || [],
+        'Resource constraints affecting operations'
+      ));
+    }
+    
+    if (phase2.performanceBottlenecks && phase2.performanceBottlenecks.length > 0) {
+      step3Fields.push(createStandardizedField(
+        'performanceBottlenecks',
+        phase2.performanceBottlenecks,
+        'array',
+        phase2.confidence.performanceBottlenecks || 0.5,
+        'AI',
+        phase2.evidence.performanceBottlenecks || [],
+        'Performance bottlenecks identified'
+      ));
+    }
+    
+    if (phase2.goals12Months) {
+      step3Fields.push(createStandardizedField(
+        'goals12Months',
+        phase2.goals12Months,
+        'object',
+        phase2.confidence.goals12Months || 0.5,
+        'transcript',
+        phase2.evidence.goals12Months || [],
+        '12-month business goals and objectives'
+      ));
+    }
+    
+    if (phase2.timeAllocation) {
+      step3Fields.push(createStandardizedField(
+        'timeAllocation',
+        phase2.timeAllocation,
+        'object',
+        phase2.confidence.timeAllocation || 0.5,
+        'transcript',
+        phase2.evidence.timeAllocation || [],
+        'Time allocation across work activities'
+      ));
+    }
+    
+    if (phase2.teamStructure) {
+      step3Fields.push(createStandardizedField(
+        'teamStructure',
+        phase2.teamStructure,
+        'object',
+        phase2.confidence.teamStructure || 0.5,
+        'transcript',
+        phase2.evidence.teamStructure || [],
+        'Team structure and organization'
+      ));
+    }
+    
+    if (phase2.busyImpact) {
+      step3Fields.push(createStandardizedField(
+        'busyImpact',
+        phase2.busyImpact,
+        'object',
+        phase2.confidence.busyImpact || 0.5,
+        'transcript',
+        phase2.evidence.busyImpact || [],
+        'Impact of being busy on business operations'
+      ));
+    }
+    
+    if (step3Fields.length > 0) {
+      steps.push({
+        step: 3,
+        stepName: 'Operational Insights',
+        fields: step3Fields,
+        overallConfidence: step3Fields.reduce((sum, f) => sum + f.confidence, 0) / step3Fields.length
+      });
+    }
+    
+    return {
+      steps,
+      overallConfidence: unifiedResults.overallConfidence,
+      analysisTimestamp: unifiedResults.analysisTimestamp,
+      transcriptAvailable: unifiedResults.transcriptAvailable,
+      sourcesUsed: unifiedResults.sourcesUsed as DataSource[],
+      meetingId,
+      metadata: {
+        processingTime: Date.now()
+      }
+    };
   }
 }
