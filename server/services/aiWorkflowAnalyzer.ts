@@ -469,27 +469,29 @@ export class AIWorkflowAnalyzer {
           tasks.forEach((taskTitle: string, taskIndex: number) => {
             // Parse the task title to extract components
             // Format: "Verb Noun Tool Frequency" e.g., "Respond to Leads in Facebook Messenger Within 5 Minutes"
-            const task = {
+            const impactRating = Math.max(10 - outcomeIndex * 2, 5);
+            const effortRating = taskTitle.includes('Within 5 Minutes') || taskTitle.includes('Real-time') ? 6 : 
+                               taskTitle.includes('Daily') ? 4 : 
+                               taskTitle.includes('Weekly') ? 3 : 5;
+            
+            const task: any = {
               title: taskTitle,
               description: `Part of outcome: ${outcome.outcomeName}. ${outcome.successExplanation}`,
               outcome: outcome.outcomeName,
               outcomeExplanation: outcome.successExplanation,
               // Assign impact based on outcome priority (first outcome = highest priority)
-              impactRating: Math.max(10 - outcomeIndex * 2, 5),
+              impactRating: impactRating,
               // Effort rating based on task complexity (inferred from frequency)
-              effortRating: taskTitle.includes('Within 5 Minutes') || taskTitle.includes('Real-time') ? 6 : 
-                           taskTitle.includes('Daily') ? 4 : 
-                           taskTitle.includes('Weekly') ? 3 : 5,
+              effortRating: effortRating,
               // Estimated hours based on frequency
               estimatedHours: taskTitle.includes('Daily') || taskTitle.includes('Twice Daily') ? 10 :
                              taskTitle.includes('Weekly') ? 3 :
                              taskTitle.includes('Real-time') || taskTitle.includes('Within') ? 15 : 5,
               frequency: this.extractFrequency(taskTitle),
-              tool: this.extractTool(taskTitle)
+              tool: this.extractTool(taskTitle),
+              // Calculate delegation score
+              delegationScore: impactRating - effortRating
             };
-            
-            // Calculate delegation score
-            task['delegationScore'] = task.impactRating - task.effortRating;
             
             allTasks.push(task);
           });
@@ -508,7 +510,7 @@ export class AIWorkflowAnalyzer {
         return {
           data: {
             keyTasks: allTasks,
-            coreOutcomes: coreOutcomes, // Include the full outcome structure for reference
+            coreOutcomes: coreOutcomes as any[], // Return as array for dynamic outcomes
             talentWorkHours: analysis.workHours,
             talentWorkTimezone: analysis.workTimezone
           },

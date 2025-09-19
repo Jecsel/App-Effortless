@@ -162,47 +162,18 @@ export const coreObjectivesSchema = z.object({
 
 export type CoreObjectives = z.infer<typeof coreObjectivesSchema>;
 
-// Core Role Outcomes Categories - EXACTLY 4 mandatory categories
-const CORE_ROLE_CATEGORIES = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'] as const;
-
 // Task format validation - "Verb Noun Tool Frequency"
 const TASK_FORMAT_PATTERN = /^[A-Z][a-z]+\s+[A-Z][a-zA-Z\s]*\s+(in|using|with|via|through)\s+[A-Z][a-zA-Z\s]*\s+(within|every|by|at)\s+[A-Za-z0-9\s]+$/;
 
-// Core Role Outcomes Schema - enforces the 4-category structure
-export const coreRoleOutcomesSchema = z.object({
-  Communication: z.object({
-    outcomeName: z.literal('Communication'),
-    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
-    tasks: z.array(z.string().refine(
-      (task) => TASK_FORMAT_PATTERN.test(task),
-      "Task must follow 'Verb Noun Tool Frequency' format (e.g., 'Respond to Leads in Facebook Messenger Within 5 Minutes')"
-    )).min(1, "Each category must have at least 1 task")
-  }),
-  Bookkeeping: z.object({
-    outcomeName: z.literal('Bookkeeping'),
-    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
-    tasks: z.array(z.string().refine(
-      (task) => TASK_FORMAT_PATTERN.test(task),
-      "Task must follow 'Verb Noun Tool Frequency' format"
-    )).min(1, "Each category must have at least 1 task")
-  }),
-  "Operations/Compliance": z.object({
-    outcomeName: z.literal('Operations/Compliance'),
-    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
-    tasks: z.array(z.string().refine(
-      (task) => TASK_FORMAT_PATTERN.test(task),
-      "Task must follow 'Verb Noun Tool Frequency' format"
-    )).min(1, "Each category must have at least 1 task")
-  }),
-  "Systems/Processes": z.object({
-    outcomeName: z.literal('Systems/Processes'),
-    successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
-    tasks: z.array(z.string().refine(
-      (task) => TASK_FORMAT_PATTERN.test(task),
-      "Task must follow 'Verb Noun Tool Frequency' format"
-    )).min(1, "Each category must have at least 1 task")
-  })
-}).strict(); // strict() ensures no additional categories can be added
+// Single Core Role Outcome Schema
+export const coreRoleOutcomeSchema = z.object({
+  outcomeName: z.string().min(1, "Outcome name is required"),
+  successExplanation: z.string().min(10, "Success explanation must be at least 10 characters"),
+  tasks: z.array(z.string()).min(1, "Each outcome must have at least 1 task")
+});
+
+// Core Role Outcomes Schema - dynamic array of outcomes that matches objectives count
+export const coreRoleOutcomesSchema = z.array(coreRoleOutcomeSchema).min(1, "At least one core outcome is required");
 
 // Legacy individual task interface (for backward compatibility)
 export const legacyKeyTaskSchema = z.object({
@@ -216,10 +187,10 @@ export const legacyKeyTaskSchema = z.object({
   priority: z.enum(['high', 'medium', 'low']).optional(),
 });
 
-// Step 5: Key Tasks & Responsibilities (Operational Focus) - Updated for Core Role Outcomes
+// Step 5: Key Tasks & Responsibilities (Operational Focus) - Updated for Dynamic Core Role Outcomes
 export const keyTasksSchema = z.object({
-  // New Core Role Outcomes format - MANDATORY for all new analyses
-  coreOutcomes: coreRoleOutcomesSchema.optional(), // Made optional for migration
+  // Dynamic Core Role Outcomes format - matches objectives count
+  coreOutcomes: coreRoleOutcomesSchema.optional(), // Array of outcomes matching objectives
   
   // Legacy format support (will be removed in future versions)
   keyTasks: z.array(legacyKeyTaskSchema).optional(),
