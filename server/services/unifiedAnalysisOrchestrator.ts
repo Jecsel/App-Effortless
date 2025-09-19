@@ -11,6 +11,7 @@ import { SocialMediaDiscoveryService } from './socialMediaDiscoveryService';
 import { BusinessFieldsAnalysisService } from './businessFieldsAnalysisService';
 import { OperationalInsightsAnalysisService } from './operationalInsightsAnalysisService';
 import { ImprovedObjectivesService } from './improvedObjectivesService';
+import { BusinessOverviewOrchestrator } from './businessOverviewOrchestrator';
 import { storage } from '../storage';
 
 interface Phase1Results {
