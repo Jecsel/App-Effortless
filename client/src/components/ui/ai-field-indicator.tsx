@@ -474,7 +474,7 @@ export function AIFieldIndicator({
                           // Simple string evidence (legacy support)
                           return (
                             <Card key={idx} className="p-3 bg-blue-50 border-blue-200">
-                              <p className="text-sm text-gray-700 italic">"{item}"</p>
+                              <p className="text-sm text-gray-700 italic">"{String(item)}"</p>
                             </Card>
                           );
                         }
