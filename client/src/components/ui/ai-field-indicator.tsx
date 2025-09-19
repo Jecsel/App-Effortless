@@ -81,7 +81,7 @@ export function AIFieldIndicator({
   const getStatusBadge = () => {
     // If data came from a specific source, show that
     if (dataSource === 'ghl_crm') {
-      return { text: 'Pre-filled from CRM', variant: 'secondary' as const, icon: '📋' };
+      return { text: 'Synced with CRM', variant: 'secondary' as const, icon: '🔄' };
     }
     if (dataSource === 'manual_entry') {
       return { text: 'Manually Entered', variant: 'outline' as const, icon: '✏️' };
@@ -311,15 +311,15 @@ export function AIFieldIndicator({
                     <Info className="w-5 h-5 text-blue-600 mt-0.5" />
                     <div className="flex-1">
                       <p className="text-sm font-medium text-gray-800">
-                        Data Pre-filled from GoHighLevel CRM
+                        Data Synced from GoHighLevel CRM
                       </p>
                       <div className="mt-2 space-y-2">
                         <p className="text-sm text-gray-600">
                           {notAnalyzedReason || 
-                           'This information was imported from your GoHighLevel contact record.'}
+                           'This information is synchronized from your GoHighLevel contact record and stays up-to-date with your CRM.'}
                         </p>
                         <p className="text-xs text-gray-500">
-                          This data was not extracted from the meeting transcript. It was automatically populated from your CRM system.
+                          This data was not extracted from the meeting transcript. It reflects the current information stored in your CRM system and updates automatically when your CRM data changes.
                         </p>
                       </div>
                     </div>
