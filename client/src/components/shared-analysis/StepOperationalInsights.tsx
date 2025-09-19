@@ -9,7 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
-import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp } from 'lucide-react';
+import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp, Settings, TrendingDown, Activity, Workflow, Package, AlertCircle, Gauge, Wrench } from 'lucide-react';
 import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
@@ -125,6 +125,15 @@ export function StepOperationalInsights({
     }
     return [];
   });
+  
+  // New operational fields state management
+  const [currentTools, setCurrentTools] = useState<string[]>(initialData?.currentTools || []);
+  const [processImprovements, setProcessImprovements] = useState<string[]>(initialData?.processImprovements || []);
+  const [efficiencyMetrics, setEfficiencyMetrics] = useState<string[]>(initialData?.efficiencyMetrics || []);
+  const [workflowOptimization, setWorkflowOptimization] = useState<string[]>(initialData?.workflowOptimization || []);
+  const [technologyGaps, setTechnologyGaps] = useState<string[]>(initialData?.technologyGaps || []);
+  const [resourceConstraints, setResourceConstraints] = useState<string[]>(initialData?.resourceConstraints || []);
+  const [performanceBottlenecks, setPerformanceBottlenecks] = useState<string[]>(initialData?.performanceBottlenecks || []);
   const [timeAllocation, setTimeAllocation] = useState({
     adminWork: initialData?.timeAllocation?.adminWork || 25,
     clientWork: initialData?.timeAllocation?.clientWork || 50,
@@ -179,6 +188,13 @@ export function StepOperationalInsights({
         teamStructure,
         goals12Months: { transcriptGoals: goals12Months },
         removedChallenges: Array.from(removedChallenges), // Save removed challenges
+        currentTools,
+        processImprovements,
+        efficiencyMetrics,
+        workflowOptimization,
+        technologyGaps,
+        resourceConstraints,
+        performanceBottlenecks,
       };
       
       console.log('🔍 AUTOSAVING with data:', {
@@ -190,7 +206,7 @@ export function StepOperationalInsights({
     } else {
       console.log('🔍 Skipping autosave - still loading data');
     }
-  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
+  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, currentTools, processImprovements, efficiencyMetrics, workflowOptimization, technologyGaps, resourceConstraints, performanceBottlenecks, onDataChange, isLoadingData]);
 
   // Take snapshot of fields when component loads for change detection
   useEffect(() => {
@@ -410,6 +426,29 @@ export function StepOperationalInsights({
             setAiMetadata(stepData.aiMetadata);
           }
           
+          // Load new operational fields from database
+          if (stepData.stepData?.currentTools && Array.isArray(stepData.stepData.currentTools)) {
+            setCurrentTools(stepData.stepData.currentTools);
+          }
+          if (stepData.stepData?.processImprovements && Array.isArray(stepData.stepData.processImprovements)) {
+            setProcessImprovements(stepData.stepData.processImprovements);
+          }
+          if (stepData.stepData?.efficiencyMetrics && Array.isArray(stepData.stepData.efficiencyMetrics)) {
+            setEfficiencyMetrics(stepData.stepData.efficiencyMetrics);
+          }
+          if (stepData.stepData?.workflowOptimization && Array.isArray(stepData.stepData.workflowOptimization)) {
+            setWorkflowOptimization(stepData.stepData.workflowOptimization);
+          }
+          if (stepData.stepData?.technologyGaps && Array.isArray(stepData.stepData.technologyGaps)) {
+            setTechnologyGaps(stepData.stepData.technologyGaps);
+          }
+          if (stepData.stepData?.resourceConstraints && Array.isArray(stepData.stepData.resourceConstraints)) {
+            setResourceConstraints(stepData.stepData.resourceConstraints);
+          }
+          if (stepData.stepData?.performanceBottlenecks && Array.isArray(stepData.stepData.performanceBottlenecks)) {
+            setPerformanceBottlenecks(stepData.stepData.performanceBottlenecks);
+          }
+          
           // Also load saved goals - critical functionality for transcript-based goals
           console.log('🔍 Step data received:', stepData);
           console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
@@ -526,6 +565,28 @@ export function StepOperationalInsights({
       }
       if (aiSuggestions.timeAllocation) {
         setTimeAllocation(prev => ({ ...prev, ...aiSuggestions.timeAllocation }));
+      }
+      // Apply AI suggestions for new operational fields
+      if (aiSuggestions.currentTools && Array.isArray(aiSuggestions.currentTools)) {
+        setCurrentTools(aiSuggestions.currentTools);
+      }
+      if (aiSuggestions.processImprovements && Array.isArray(aiSuggestions.processImprovements)) {
+        setProcessImprovements(aiSuggestions.processImprovements);
+      }
+      if (aiSuggestions.efficiencyMetrics && Array.isArray(aiSuggestions.efficiencyMetrics)) {
+        setEfficiencyMetrics(aiSuggestions.efficiencyMetrics);
+      }
+      if (aiSuggestions.workflowOptimization && Array.isArray(aiSuggestions.workflowOptimization)) {
+        setWorkflowOptimization(aiSuggestions.workflowOptimization);
+      }
+      if (aiSuggestions.technologyGaps && Array.isArray(aiSuggestions.technologyGaps)) {
+        setTechnologyGaps(aiSuggestions.technologyGaps);
+      }
+      if (aiSuggestions.resourceConstraints && Array.isArray(aiSuggestions.resourceConstraints)) {
+        setResourceConstraints(aiSuggestions.resourceConstraints);
+      }
+      if (aiSuggestions.performanceBottlenecks && Array.isArray(aiSuggestions.performanceBottlenecks)) {
+        setPerformanceBottlenecks(aiSuggestions.performanceBottlenecks);
       }
       if (aiSuggestions?.teamStructure) {
         const teamData = aiSuggestions.teamStructure;
@@ -1120,6 +1181,492 @@ export function StepOperationalInsights({
             } : undefined}
           />
         </div>
+      </div>
+
+      {/* New Operational Fields Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Current Tools */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Settings className="w-5 h-5" />
+                Current Tools & Systems
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={currentTools.length > 0}
+                confidence={currentTools.length > 0 ? 70 : 0}
+                summary="AI-extracted from discussion"
+                analysisType="operational"
+                fieldName="Current Tools"
+              />
+            </div>
+            <CardDescription>
+              What software and systems are you currently using?
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a tool or system (e.g., QuickBooks, Salesforce)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(currentTools, setCurrentTools, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(currentTools, setCurrentTools, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {currentTools.map((tool, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{tool}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(currentTools, setCurrentTools, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Process Improvements */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <TrendingUp className="w-5 h-5" />
+                Process Improvements
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={processImprovements.length > 0}
+                confidence={processImprovements.length > 0 ? 75 : 0}
+                summary="AI-suggested improvements"
+                analysisType="operational"
+                fieldName="Process Improvements"
+              />
+            </div>
+            <CardDescription>
+              Areas where your operations could be enhanced
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add an improvement area (e.g., Automate invoicing)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(processImprovements, setProcessImprovements, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(processImprovements, setProcessImprovements, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {processImprovements.map((improvement, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-green-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{improvement}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(processImprovements, setProcessImprovements, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Efficiency Metrics */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Gauge className="w-5 h-5" />
+                Efficiency Metrics
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={efficiencyMetrics.length > 0}
+                confidence={efficiencyMetrics.length > 0 ? 70 : 0}
+                summary="AI-identified KPIs"
+                analysisType="operational"
+                fieldName="Efficiency Metrics"
+              />
+            </div>
+            <CardDescription>
+              Key performance indicators you track or should track
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a metric (e.g., Response time, Job completion rate)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(efficiencyMetrics, setEfficiencyMetrics, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(efficiencyMetrics, setEfficiencyMetrics, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {efficiencyMetrics.map((metric, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-purple-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{metric}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(efficiencyMetrics, setEfficiencyMetrics, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Workflow Optimization */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Workflow className="w-5 h-5" />
+                Workflow Optimization
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={workflowOptimization.length > 0}
+                confidence={workflowOptimization.length > 0 ? 75 : 0}
+                summary="AI-suggested streamlining"
+                analysisType="operational"
+                fieldName="Workflow Optimization"
+              />
+            </div>
+            <CardDescription>
+              Opportunities to streamline your workflows
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add optimization opportunity (e.g., Reduce approval steps)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(workflowOptimization, setWorkflowOptimization, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(workflowOptimization, setWorkflowOptimization, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {workflowOptimization.map((optimization, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-cyan-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{optimization}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(workflowOptimization, setWorkflowOptimization, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Technology Gaps */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Package className="w-5 h-5" />
+                Technology Gaps
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={technologyGaps.length > 0}
+                confidence={technologyGaps.length > 0 ? 70 : 0}
+                summary="AI-identified gaps"
+                analysisType="operational"
+                fieldName="Technology Gaps"
+              />
+            </div>
+            <CardDescription>
+              Missing technology capabilities in your operations
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a technology gap (e.g., Mobile app for field workers)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(technologyGaps, setTechnologyGaps, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(technologyGaps, setTechnologyGaps, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {technologyGaps.map((gap, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-orange-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{gap}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(technologyGaps, setTechnologyGaps, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Resource Constraints */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" />
+                Resource Constraints
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={resourceConstraints.length > 0}
+                confidence={resourceConstraints.length > 0 ? 75 : 0}
+                summary="AI-identified limitations"
+                analysisType="operational"
+                fieldName="Resource Constraints"
+              />
+            </div>
+            <CardDescription>
+              Resource limitations affecting your business
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a constraint (e.g., Limited budget for marketing)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(resourceConstraints, setResourceConstraints, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(resourceConstraints, setResourceConstraints, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {resourceConstraints.map((constraint, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-yellow-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{constraint}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(resourceConstraints, setResourceConstraints, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Performance Bottlenecks */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Activity className="w-5 h-5" />
+                Performance Bottlenecks
+              </CardTitle>
+              <AIFieldIndicator 
+                hasAnalysis={performanceBottlenecks.length > 0}
+                confidence={performanceBottlenecks.length > 0 ? 75 : 0}
+                summary="AI-identified bottlenecks"
+                analysisType="operational"
+                fieldName="Performance Bottlenecks"
+              />
+            </div>
+            <CardDescription>
+              Areas where performance is constrained
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input 
+                  placeholder="Add a bottleneck (e.g., Manual data entry slows processing)"
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const value = e.currentTarget.value.trim();
+                      if (value) {
+                        addListItem(performanceBottlenecks, setPerformanceBottlenecks, value);
+                        e.currentTarget.value = '';
+                      }
+                    }
+                  }}
+                />
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="icon"
+                  onClick={(e) => {
+                    const input = e.currentTarget.parentElement?.querySelector('input');
+                    if (input) {
+                      addListItem(performanceBottlenecks, setPerformanceBottlenecks, input.value);
+                      input.value = '';
+                    }
+                  }}
+                >
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              <ul className="space-y-2">
+                {performanceBottlenecks.map((bottleneck, index) => (
+                  <li key={index} className="flex items-start justify-between gap-2 group">
+                    <div className="flex items-start gap-2 flex-1">
+                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
+                      <span className="text-sm">{bottleneck}</span>
+                    </div>
+                    <X 
+                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
+                      onClick={() => removeListItem(performanceBottlenecks, setPerformanceBottlenecks, index)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Time Allocation */}
