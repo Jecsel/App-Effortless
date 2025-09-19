@@ -747,6 +747,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               {...commonProps}
               meetingId={workflowData?.meetingId}
               initialData={currentStepData}
+              standardizedData={submissionData?.standardizedAnalysis}
               onDataChange={(data) => handleStepDataChange(1, data)}
               onAiAnalyze={() => handleAiAnalyze(1)}
             />
@@ -794,6 +795,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 {...commonProps}
                 meetingId={workflowData?.meetingId}
                 initialData={formData}
+                standardizedData={submissionData?.standardizedAnalysis}
                 submissionData={submissionData}
                 onDataChange={(data) => handleStepDataChange(2, data)}
                 onAiAnalyze={() => handleAiAnalyze(2)}
@@ -816,6 +818,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               {...commonProps}
               meetingId={workflowData?.meetingId}
               initialData={currentStepData}
+              standardizedData={submissionData?.standardizedAnalysis}
               onDataChange={(data) => handleStepDataChange(3, data)}
               onAiAnalyze={() => handleAiAnalyze(3)}
             />

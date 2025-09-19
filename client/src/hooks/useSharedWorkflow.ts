@@ -129,8 +129,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // AI analysis
   const aiAnalysisMutation = useMutation({
     mutationFn: async (stepNumber: number) => {
-      // Calling AI analysis API
-      return apiRequest(`${apiPath}/step/${stepNumber}/analyze`, {
+      // Calling AI analysis API with standardized format request
+      return apiRequest(`${apiPath}/step/${stepNumber}/analyze?format=standardized`, {
         method: 'POST'
       });
     },
@@ -176,7 +176,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Comprehensive AI analysis mutation
   const comprehensiveAnalysisMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`${apiPath}/analyze-comprehensive`, {
+      return apiRequest(`${apiPath}/analyze-comprehensive?format=standardized`, {
         method: 'POST'
       });
     },

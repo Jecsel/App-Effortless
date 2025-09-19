@@ -12,7 +12,17 @@ import { Slider } from '@/components/ui/slider';
 import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp, Settings, TrendingDown, Activity, Workflow, Package, AlertCircle, Gauge, Wrench } from 'lucide-react';
 import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-field-with-ai';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { FieldConfidenceIndicator } from '@/components/ui/field-confidence-indicator';
 import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { 
+  isStandardizedFormat, 
+  getFieldValue, 
+  getFieldConfidence, 
+  getFieldSource,
+  getFieldTooltip,
+  getConfidenceColorClass,
+  formatConfidence
+} from '@/lib/standardizedFieldUtils';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { TeamStructureSection } from './TeamStructureSection';
@@ -26,6 +36,7 @@ interface StepOperationalInsightsProps {
   shareToken: string;
   meetingId?: number;
   initialData?: Partial<OperationalInsights>;
+  standardizedData?: any;
   onDataChange: (data: Partial<OperationalInsights>) => void;
   onNext: () => void;
   onBack: () => void;
@@ -38,6 +49,7 @@ export function StepOperationalInsights({
   shareToken,
   meetingId,
   initialData,
+  standardizedData,
   onDataChange,
   onNext,
   onBack,
@@ -990,6 +1002,15 @@ export function StepOperationalInsights({
               <CardTitle className="text-lg flex items-center gap-2">
                 <Target className="w-5 h-5" />
                 Current Challenges
+                {standardizedData && getFieldConfidence(standardizedData, 'currentChallenges') !== undefined && (
+                  <FieldConfidenceIndicator
+                    confidence={getFieldConfidence(standardizedData, 'currentChallenges')}
+                    dataSource={getFieldSource(standardizedData, 'currentChallenges') as any}
+                    evidence={standardizedData?.currentChallenges?.evidence}
+                    compact={true}
+                    showTooltip={true}
+                  />
+                )}
               </CardTitle>
               <AIFieldIndicator 
                 hasAnalysis={!!aiMetadata?.currentChallengesAnalysis || currentChallenges.length > 0}

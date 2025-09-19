@@ -12,10 +12,21 @@ import { Loader2, Sparkles, CheckCircle, Database, Shield } from 'lucide-react';
 import { personalProfileSchema, PersonalProfile } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { Badge } from '@/components/ui/badge';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { FieldConfidenceIndicator } from '@/components/ui/field-confidence-indicator';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import { 
+  isStandardizedFormat, 
+  getFieldValue, 
+  getFieldConfidence, 
+  getFieldSource,
+  getFieldTooltip,
+  getConfidenceColorClass,
+  formatConfidence,
+  getConfidenceLevel
+} from '@/lib/standardizedFieldUtils';
 
 // Utility function to capitalize names properly
 const capitalizeName = (name: string): string => {
@@ -45,6 +56,7 @@ interface StepPersonalProfileProps {
   shareToken: string;
   meetingId?: number;
   initialData?: Partial<PersonalProfile>;
+  standardizedData?: any;
   onDataChange: (data: Partial<PersonalProfile>) => void;
   onNext: () => void;
   onAiAnalyze?: () => void;
@@ -126,6 +138,7 @@ interface PrefilledMetadata {
 export function StepPersonalProfile({
   shareToken,
   initialData,
+  standardizedData,
   onDataChange,
   onNext,
   onAiAnalyze,
@@ -150,15 +163,15 @@ export function StepPersonalProfile({
   const form = useForm<PersonalProfile>({
     resolver: zodResolver(personalProfileSchema),
     defaultValues: {
-      fullName: '',
-      email: '',
-      mobile: '',
-      birthday: '',
-      passions: '',
-      personality: '',
-      techComfortLevel: undefined,
-      freeTimeActivities: '',
-      currentReading: '',
+      fullName: getFieldValue(standardizedData, 'fullName', initialData?.fullName || ''),
+      email: getFieldValue(standardizedData, 'email', initialData?.email || ''),
+      mobile: getFieldValue(standardizedData, 'mobile', initialData?.mobile || ''),
+      birthday: getFieldValue(standardizedData, 'birthday', initialData?.birthday || ''),
+      passions: getFieldValue(standardizedData, 'passions', initialData?.passions || ''),
+      personality: getFieldValue(standardizedData, 'personality', initialData?.personality || ''),
+      techComfortLevel: getFieldValue(standardizedData, 'techComfortLevel', initialData?.techComfortLevel),
+      freeTimeActivities: getFieldValue(standardizedData, 'freeTimeActivities', initialData?.freeTimeActivities || ''),
+      currentReading: getFieldValue(standardizedData, 'currentReading', initialData?.currentReading || ''),
     },
   });
 
@@ -729,6 +742,15 @@ export function StepPersonalProfile({
                               Pre-filled
                             </span>
                           )}
+                          {standardizedData && getFieldConfidence(standardizedData, 'fullName') !== undefined && (
+                            <FieldConfidenceIndicator
+                              confidence={getFieldConfidence(standardizedData, 'fullName')}
+                              dataSource={getFieldSource(standardizedData, 'fullName') as any}
+                              evidence={standardizedData?.fullName?.evidence}
+                              compact={true}
+                              showTooltip={true}
+                            />
+                          )}
                         </FormLabel>
                         <AIFieldIndicator
                           fieldName="Full Name"
@@ -781,6 +803,15 @@ export function StepPersonalProfile({
                                 Pre-filled
                               </span>
                             )}
+                            {standardizedData && getFieldConfidence(standardizedData, 'email') !== undefined && (
+                              <FieldConfidenceIndicator
+                                confidence={getFieldConfidence(standardizedData, 'email')}
+                                dataSource={getFieldSource(standardizedData, 'email') as any}
+                                evidence={standardizedData?.email?.evidence}
+                                compact={true}
+                                showTooltip={true}
+                              />
+                            )}
                           </FormLabel>
                           <AIFieldIndicator
                             fieldName="Email Address"
@@ -825,6 +856,15 @@ export function StepPersonalProfile({
                                 <CheckCircle className="w-3 h-3" />
                                 Pre-filled
                               </span>
+                            )}
+                            {standardizedData && getFieldConfidence(standardizedData, 'mobile') !== undefined && (
+                              <FieldConfidenceIndicator
+                                confidence={getFieldConfidence(standardizedData, 'mobile')}
+                                dataSource={getFieldSource(standardizedData, 'mobile') as any}
+                                evidence={standardizedData?.mobile?.evidence}
+                                compact={true}
+                                showTooltip={true}
+                              />
                             )}
                           </FormLabel>
                           <AIFieldIndicator

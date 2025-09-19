@@ -15,8 +15,18 @@ import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi
 import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
 import { SmartSoftwareToolSelector } from '@/components/ui/smart-software-tool-selector';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { FieldConfidenceIndicator } from '@/components/ui/field-confidence-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { apiRequest } from '@/lib/queryClient';
+import { 
+  isStandardizedFormat, 
+  getFieldValue, 
+  getFieldConfidence, 
+  getFieldSource,
+  getFieldTooltip,
+  getConfidenceColorClass,
+  formatConfidence
+} from '@/lib/standardizedFieldUtils';
 import { SharedAnalysisLogger as log } from '@/utils/logger';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
@@ -27,6 +37,7 @@ interface StepBusinessCoreProps {
   shareToken: string;
   meetingId?: number;
   initialData?: Partial<BusinessCore>;
+  standardizedData?: any;
   submissionData?: any;  // Contains aiConfidenceScores for analysis status
   onDataChange: (data: Partial<BusinessCore>) => void;
   onNext: () => void;
@@ -40,6 +51,7 @@ export function StepBusinessCore({
   shareToken,
   meetingId,
   initialData,
+  standardizedData,
   submissionData,
   onDataChange,
   onNext,
@@ -1280,6 +1292,15 @@ export function StepBusinessCore({
                         <FormLabel className="flex items-center gap-2">
                           <Globe className="w-4 h-4" />
                           Website URL
+                          {standardizedData && getFieldConfidence(standardizedData, 'website') !== undefined && (
+                            <FieldConfidenceIndicator
+                              confidence={getFieldConfidence(standardizedData, 'website')}
+                              dataSource={getFieldSource(standardizedData, 'website') as any}
+                              evidence={standardizedData?.website?.evidence}
+                              compact={true}
+                              showTooltip={true}
+                            />
+                          )}
                         </FormLabel>
                         <AIFieldIndicator 
                           fieldName="Website"
@@ -1355,6 +1376,15 @@ export function StepBusinessCore({
                         <FormLabel className="flex items-center gap-2">
                           Industry Type
                           <Badge variant="destructive" className="text-xs">Required</Badge>
+                          {standardizedData && getFieldConfidence(standardizedData, 'industryType') !== undefined && (
+                            <FieldConfidenceIndicator
+                              confidence={getFieldConfidence(standardizedData, 'industryType')}
+                              dataSource={getFieldSource(standardizedData, 'industryType') as any}
+                              evidence={standardizedData?.industryType?.evidence}
+                              compact={true}
+                              showTooltip={true}
+                            />
+                          )}
                         </FormLabel>
                         <AIFieldIndicator 
                           {...getAIFieldData('industryType')}
@@ -1400,7 +1430,18 @@ export function StepBusinessCore({
                 render={({ field }) => (
                   <FormItem>
                     <div className="flex items-center justify-between mb-2">
-                      <FormLabel>Business Description</FormLabel>
+                      <FormLabel className="flex items-center gap-2">
+                        Business Description
+                        {standardizedData && getFieldConfidence(standardizedData, 'businessDescription') !== undefined && (
+                          <FieldConfidenceIndicator
+                            confidence={getFieldConfidence(standardizedData, 'businessDescription')}
+                            dataSource={getFieldSource(standardizedData, 'businessDescription') as any}
+                            evidence={standardizedData?.businessDescription?.evidence}
+                            compact={true}
+                            showTooltip={true}
+                          />
+                        )}
+                      </FormLabel>
                       <AIFieldIndicator 
                         {...getAIFieldData('businessDescription')}
                         analysisType="businessCore"
