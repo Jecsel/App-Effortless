@@ -86,6 +86,12 @@ export function StepBusinessCore({
     
     // Helper to check if field was prefilled from GHL
     const isGHLPrefilled = (field: string): boolean => {
+      // First check if we have field-specific metadata in aiConfidenceScores
+      const fieldMetadata = submissionData?.aiConfidenceScores?.[field];
+      if (fieldMetadata && fieldMetadata.dataSource === 'ghl_crm') {
+        return true;
+      }
+      
       // Check if we have GHL contact data and it includes this field
       if (contactData?.success && (contactData as any)?.data) {
         const data = (contactData as any).data;
@@ -102,13 +108,29 @@ export function StepBusinessCore({
             return false;
         }
       }
-      // Also check submission data for prefilled info (stored under aiConfidenceScores)
+      
+      // Fallback check for legacy prefilledFields array
       if (submissionData?.aiConfidenceScores?.prefilledFrom && submissionData.aiConfidenceScores.prefilledFrom !== 'none') {
         const prefilledFields = submissionData.aiConfidenceScores.prefilledFields || [];
         return prefilledFields.includes(field);
       }
       return false;
     };
+    
+    // Check if we have field-specific GHL metadata first
+    const fieldMetadata = submissionData?.aiConfidenceScores?.[fieldName];
+    if (fieldMetadata && fieldMetadata.dataSource === 'ghl_crm') {
+      return {
+        confidence: fieldMetadata.confidence || 80,
+        evidence: fieldMetadata.evidence || [],
+        summary: fieldMetadata.summary || 'Data synced from GoHighLevel CRM',
+        fieldValue: fieldMetadata.fieldValue,
+        aiProvider: fieldMetadata.aiProvider || 'ghl_crm',
+        aiModel: fieldMetadata.aiModel || 'ghl_sync',
+        analysisTimestamp: fieldMetadata.analysisTimestamp,
+        dataSource: 'ghl_crm' as const
+      };
+    }
     
     // If field was prefilled from GHL and no AI analysis exists yet
     if (isGHLPrefilled(fieldName) && !aiAnalysisMetadata) {

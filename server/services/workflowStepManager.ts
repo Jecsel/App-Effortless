@@ -34,6 +34,47 @@ export class WorkflowStepManager {
     5: ['keyTasks'],
   };
 
+  /**
+   * Helper function to create aiMetadata entries for GHL-prefilled fields
+   */
+  private static createGHLFieldMetadata(contactData: any): Record<string, any> {
+    const timestamp = new Date().toISOString();
+    const metadata: Record<string, any> = {};
+    
+    // Normalize confidence to 0-100 scale (AIFieldIndicator expects 0-100)
+    const normalizedConfidence = (contactData.confidence || 0.8) <= 1 
+      ? Math.round((contactData.confidence || 0.8) * 100)
+      : Math.min(Math.max(contactData.confidence || 80, 0), 100);
+    
+    // Define fields that can be prefilled from GHL
+    const ghlFields = {
+      fullName: contactData.fullName,
+      email: contactData.email,
+      mobile: contactData.mobile,
+      website: contactData.website,
+      industryType: contactData.industryType,
+      businessDescription: contactData.businessDescription,
+      businessRunningLength: contactData.businessRunningLength
+    };
+    
+    // Create metadata for each populated field
+    Object.entries(ghlFields).forEach(([fieldKey, fieldValue]) => {
+      if (fieldValue) {
+        metadata[fieldKey] = {
+          dataSource: 'ghl_crm',
+          confidence: normalizedConfidence,
+          summary: 'Data synced from GoHighLevel CRM',
+          evidence: [],
+          analysisTimestamp: timestamp,
+          aiProvider: 'ghl_crm',
+          aiModel: 'ghl_sync'
+        };
+      }
+    });
+    
+    return metadata;
+  }
+
   static async initializeWorkflow(shareToken: string, meetingId: number): Promise<WorkflowState> {
     SharedAnalysisLogger.info('Initializing workflow', { token: shareToken, meetingId });
     
@@ -73,7 +114,21 @@ export class WorkflowStepManager {
             }
             
             if (Object.keys(updates).length > 0) {
-              // Update the existing submission with GHL data
+              // Create field-specific aiMetadata entries for GHL-prefilled fields
+              const ghlFieldMetadata = this.createGHLFieldMetadata(contactData);
+              
+              // Get existing aiConfidenceScores to merge with new metadata
+              const existingMetadata = submission.aiConfidenceScores || {};
+              
+              // Merge existing metadata with new GHL field metadata
+              updates.aiConfidenceScores = {
+                ...existingMetadata,
+                prefilledFrom: contactData.source,
+                prefilledConfidence: contactData.confidence,
+                ...ghlFieldMetadata, // Include field-specific metadata
+              };
+              
+              // Update the existing submission with GHL data and metadata
               await db
                 .update(sharedAnalysisWorkflowSubmissions)
                 .set(updates)
@@ -83,7 +138,8 @@ export class WorkflowStepManager {
                 token: shareToken,
                 source: contactData.source,
                 confidence: contactData.confidence,
-                fieldsUpdated: Object.keys(updates)
+                fieldsUpdated: Object.keys(updates).filter(key => key !== 'aiConfidenceScores'),
+                aiMetadataFields: Object.keys(ghlFieldMetadata)
               });
               
               // Fetch the updated submission
@@ -95,6 +151,61 @@ export class WorkflowStepManager {
               
               return this.buildWorkflowState(updated[0]);
             }
+          }
+        }
+        
+        // Check if we need to backfill aiMetadata for existing submissions with GHL values
+        const hasGHLValues = submission.fullName || submission.email || submission.mobile || 
+                           submission.website || submission.industryType || submission.businessDescription;
+        
+        if (hasGHLValues && (!submission.aiConfidenceScores || Object.keys(submission.aiConfidenceScores).length === 0)) {
+          console.log(`🔄 Existing submission has GHL values but missing aiMetadata, backfilling...`);
+          const contactDataForBackfill = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+          
+          if (contactDataForBackfill.source !== 'none') {
+            // Create field-specific aiMetadata entries for any existing GHL-populated fields
+            const existingGHLData = {
+              fullName: submission.fullName,
+              email: submission.email,
+              mobile: submission.mobile,
+              website: submission.website,
+              industryType: submission.industryType,
+              businessDescription: submission.businessDescription,
+              confidence: contactDataForBackfill.confidence || 0.8
+            };
+            
+            const ghlFieldMetadata = this.createGHLFieldMetadata(existingGHLData);
+            
+            // Update submission with backfilled aiMetadata
+            const updates = {
+              aiConfidenceScores: {
+                ...submission.aiConfidenceScores,
+                prefilledFrom: contactDataForBackfill.source,
+                prefilledConfidence: contactDataForBackfill.confidence,
+                ...ghlFieldMetadata,
+              }
+            };
+            
+            await db
+              .update(sharedAnalysisWorkflowSubmissions)
+              .set(updates)
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken));
+            
+            SharedAnalysisLogger.info('Backfilled aiMetadata for existing GHL submission', {
+              token: shareToken,
+              source: contactDataForBackfill.source,
+              confidence: contactDataForBackfill.confidence,
+              backfilledFields: Object.keys(ghlFieldMetadata)
+            });
+            
+            // Fetch the updated submission
+            const updated = await db
+              .select()
+              .from(sharedAnalysisWorkflowSubmissions)
+              .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+              .limit(1);
+            
+            return this.buildWorkflowState(updated[0]);
           }
         }
         
@@ -170,10 +281,14 @@ export class WorkflowStepManager {
         if (contactData.industryType) submissionValues.industryType = contactData.industryType;
         if (contactData.businessDescription) submissionValues.businessDescription = contactData.businessDescription;
         
+        // Create field-specific aiMetadata entries for GHL-prefilled fields
+        const ghlFieldMetadata = this.createGHLFieldMetadata(contactData);
+        
         // Add metadata for pre-filled fields
         submissionValues.aiConfidenceScores = {
           prefilledFrom: contactData.source,
           prefilledConfidence: contactData.confidence,
+          ...ghlFieldMetadata, // Include field-specific metadata
         };
         
         SharedAnalysisLogger.info('Pre-filling contact data from GHL', {
@@ -183,7 +298,8 @@ export class WorkflowStepManager {
             fullName: contactData.fullName,
             email: contactData.email,
             mobile: contactData.mobile,
-          }).filter(key => contactData[key as keyof typeof contactData])
+          }).filter(key => contactData[key as keyof typeof contactData]),
+          aiMetadataFields: Object.keys(ghlFieldMetadata)
         });
       }
       
