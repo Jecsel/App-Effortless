@@ -5,12 +5,24 @@ import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schem
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
 
 interface OperationalInsightsAnalysis {
+  // All 14 Step 3 fields
   currentChallenges?: string[];
-  goals12Months?: string[];
-  timeAllocation?: string[];
-  currentSoftwareTools?: string[];
+  currentTools?: string[];
+  processImprovements?: string[];
+  efficiencyMetrics?: string[];
+  workflowOptimization?: string[];
+  technologyGaps?: string[];
+  resourceConstraints?: string[];
+  performanceBottlenecks?: string[];
+  goals12Months?: any;
+  timeAllocation?: any;
   teamStructure?: any;
   busyImpact?: any;
+  
+  // Legacy field for backward compatibility
+  currentSoftwareTools?: string[];
+  
+  // Metadata
   confidence: number;
   source: 'transcript' | 'ghl' | 'combined';
   sourceDetails?: any;
@@ -132,53 +144,136 @@ export class OperationalInsightsAnalysisService {
           temperature: 0.2,
           messages: [{
             role: 'user',
-            content: `Analyze this business conversation transcript and extract operational insights:
+            content: `Analyze this business conversation transcript and extract comprehensive operational insights for all 14 Step 3 fields:
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with this enhanced structure:
+Extract and return ONLY a JSON object with ALL these fields:
 {
   "currentChallenges": ["Challenge 1", "Challenge 2"],
+  "currentTools": ["Tool/System 1", "Tool/System 2"],
+  "processImprovements": ["Improvement 1", "Improvement 2"],
+  "efficiencyMetrics": ["Metric 1", "Metric 2"],
+  "workflowOptimization": ["Area 1", "Area 2"],
+  "technologyGaps": ["Gap 1", "Gap 2"],
+  "resourceConstraints": ["Constraint 1", "Constraint 2"],
+  "performanceBottlenecks": ["Bottleneck 1", "Bottleneck 2"],
   "goals12Months": {
     "transcriptGoals": ["Explicit goal 1", "Explicit goal 2"],
     "industryBenchmarkGoals": ["Industry goal 1", "Industry goal 2"],
     "suggestedGoals": [
       {
         "goal": "Goal description",
-        "category": "growth|efficiency|technology|team|revenue",
+        "category": "growth|efficiency|technology|team|revenue|operational|sales|marketing",
         "priority": "high|medium|low",
         "timeframe": "Q1|Q2|Q3|Q4|ongoing",
-        "source": "transcript|industry|inferred"
+        "source": "transcript|industry|ai|inferred"
       }
     ]
   },
-  "timeAllocation": ["Activity 1 - 30%", "Activity 2 - 20%"],
-  "currentSoftwareTools": ["Tool 1", "Tool 2"],
-  "confidence": 0.8
+  "timeAllocation": {
+    "adminWork": 25,
+    "clientWork": 40,
+    "businessDevelopment": 20,
+    "other": 15
+  },
+  "teamStructure": {
+    "totalEmployees": 5,
+    "roles": ["Role 1", "Role 2"],
+    "others": "Additional team details",
+    "organizationChart": "Team structure description",
+    "remoteWorkArrangement": "onsite|hybrid|remote"
+  },
+  "busyImpact": {
+    "quoteResponseTimes": {
+      "current": "Current response time",
+      "desired": "Desired response time",
+      "impactLevel": "low|medium|high"
+    },
+    "jobUpdateFrequency": {
+      "current": "Current frequency",
+      "desired": "Desired frequency",
+      "communicationMethod": "Method used"
+    },
+    "customerCommunication": {
+      "current": "Current state",
+      "challenges": ["Challenge 1", "Challenge 2"],
+      "preferredMethods": ["Method 1", "Method 2"]
+    }
+  },
+  "confidence": 0.7
 }
 
-EXTRACTION GUIDELINES:
+INTELLIGENT EXTRACTION GUIDELINES:
 
-🎯 TRANSCRIPT GOALS (PRIMARY - HIGHEST PRIORITY):
-- Look for explicit mentions: "want to", "plan to", "hoping to", "next year", "goal is", "aiming for"
-- Extract specific targets: revenue numbers, growth percentages, expansion plans
-- Include improvement objectives: efficiency gains, quality improvements, capability building
-- Capture timeline-specific goals: quarterly targets, annual objectives
+🎯 CURRENT CHALLENGES (Extract pain points and problems):
+- Listen for: "struggling with", "issue is", "problem with", "difficult to", "frustrating"
+- Identify: missed opportunities, customer complaints, time wasters, stress points
+- Infer from: complaints about being too busy, losing clients, missing deadlines
 
-🏭 INDUSTRY BENCHMARK GOALS (SECONDARY):
-- Generate 3-5 industry-appropriate goals based on business context
-- Focus on common growth opportunities for this type of business
-- Include technology adoption, process improvement, market expansion
-- Ensure they complement (don't duplicate) transcript goals
+🛠️ CURRENT TOOLS (Systems and software in use):
+- Listen for: software names, "we use", "our system", brand names (QuickBooks, Xero, etc.)
+- Include: CRM systems, accounting software, project management tools, communication apps
+- Infer from: mentions of how they track things, manage projects, communicate
 
-📊 OTHER EXTRACTION:
-- currentChallenges: Business problems, pain points, frustrations mentioned
-- timeAllocation: How time is spent (meetings, admin, client work, etc.)
-- currentSoftwareTools: Software, apps, systems currently being used
+📈 PROCESS IMPROVEMENTS (Areas needing enhancement):
+- Listen for: "need to improve", "should be better", "want to streamline"
+- Identify: manual processes that could be automated, inefficient workflows
+- Infer from: repetitive tasks mentioned, time-consuming activities
 
-PRIORITIZATION: Transcript goals = HIGH priority. Industry goals = MEDIUM priority.
-Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how explicitly these topics were discussed.`
+📊 EFFICIENCY METRICS (What they measure or should measure):
+- Listen for: KPIs mentioned, "we track", performance indicators
+- Common metrics: response times, completion rates, customer satisfaction, revenue per job
+- Infer from: what they worry about or focus on improving
+
+⚙️ WORKFLOW OPTIMIZATION (Areas to streamline):
+- Listen for: "takes too long", "too many steps", "back and forth"
+- Identify: communication flows, approval processes, job scheduling, quoting process
+- Infer from: descriptions of how work gets done
+
+💻 TECHNOLOGY GAPS (Missing tech capabilities):
+- Listen for: "don't have", "wish we had", "manually doing", "can't track"
+- Identify: missing automation, lack of integration, no mobile access
+- Infer from: manual processes that competitors automate
+
+🚧 RESOURCE CONSTRAINTS (Limitations):
+- Listen for: "not enough", "limited by", "can't afford", "don't have time"
+- Common: staff shortages, budget limits, time constraints, skill gaps
+- Infer from: things they want to do but can't
+
+⚡ PERFORMANCE BOTTLENECKS (What slows them down):
+- Listen for: "waiting for", "delayed by", "stuck on", "bottleneck"
+- Identify: approval delays, communication lags, capacity issues
+- Infer from: where work piles up or customers complain
+
+📅 12-MONTH GOALS:
+- Transcript Goals: Explicit mentions of plans, targets, objectives
+- Industry Benchmark: Standard goals for their industry type
+- Suggested Goals: Smart recommendations based on their challenges
+
+⏰ TIME ALLOCATION (How they spend work time):
+- Listen for: percentages, "most of my time", "spend hours on"
+- Categories: Admin work, client work, business development, other tasks
+- Infer from: daily activities described, must total 100%
+
+👥 TEAM STRUCTURE:
+- Total Employees: Count all mentioned staff, including owner
+- Roles: Job titles mentioned (foreman, admin, apprentice, etc.)
+- Remote Work: Look for "work from home", "on-site", "in the field"
+- Organization: How they describe team hierarchy
+
+🔥 BUSY IMPACT (How being busy affects business):
+- Quote Response: How quickly they respond to inquiries vs. ideal
+- Job Updates: How often they update clients vs. what clients want
+- Communication: Current challenges and preferred methods
+
+INFERENCE RULES:
+- If not explicitly stated, make intelligent inferences based on context
+- For tradies/construction: assume common tools (accounting, email, phone)
+- For service businesses: assume customer communication challenges
+- Use confidence 0.3-0.5 for inferred data, 0.6-0.8 for explicit mentions
+- Always populate all fields, even with intelligent defaults if needed`
           }]
         })
       });

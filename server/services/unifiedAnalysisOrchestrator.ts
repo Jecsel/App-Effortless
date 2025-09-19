@@ -49,10 +49,19 @@ interface Phase2Results {
   primaryClientTypes?: string[];
   coreCompanyValues?: string[];
   
-  // Operational Insights (context-aware)
+  // Operational Insights (all 14 Step 3 fields)
   currentChallenges?: any[];
+  currentTools?: string[];
+  processImprovements?: string[];
+  efficiencyMetrics?: string[];
+  workflowOptimization?: string[];
+  technologyGaps?: string[];
+  resourceConstraints?: string[];
+  performanceBottlenecks?: string[];
   goals12Months?: any;
   timeAllocation?: any;
+  teamStructure?: any;
+  busyImpact?: any;
   
   // Role Objectives (uses all context)
   coreObjectives?: any[];
@@ -498,9 +507,38 @@ export class UnifiedAnalysisOrchestrator {
       phase2Promises.push(
         OperationalInsightsAnalysisService.analyzeOperationalInsights(meetingId).then(result => {
           if (result) {
+            // Map all 14 Step 3 fields
             if (result.currentChallenges) {
               phase2Results.currentChallenges = result.currentChallenges;
               phase2Results.confidence.currentChallenges = result.confidence || 0;
+            }
+            if (result.currentTools) {
+              phase2Results.currentTools = result.currentTools;
+              phase2Results.confidence.currentTools = result.confidence || 0;
+            }
+            if (result.processImprovements) {
+              phase2Results.processImprovements = result.processImprovements;
+              phase2Results.confidence.processImprovements = result.confidence || 0;
+            }
+            if (result.efficiencyMetrics) {
+              phase2Results.efficiencyMetrics = result.efficiencyMetrics;
+              phase2Results.confidence.efficiencyMetrics = result.confidence || 0;
+            }
+            if (result.workflowOptimization) {
+              phase2Results.workflowOptimization = result.workflowOptimization;
+              phase2Results.confidence.workflowOptimization = result.confidence || 0;
+            }
+            if (result.technologyGaps) {
+              phase2Results.technologyGaps = result.technologyGaps;
+              phase2Results.confidence.technologyGaps = result.confidence || 0;
+            }
+            if (result.resourceConstraints) {
+              phase2Results.resourceConstraints = result.resourceConstraints;
+              phase2Results.confidence.resourceConstraints = result.confidence || 0;
+            }
+            if (result.performanceBottlenecks) {
+              phase2Results.performanceBottlenecks = result.performanceBottlenecks;
+              phase2Results.confidence.performanceBottlenecks = result.confidence || 0;
             }
             if (result.goals12Months) {
               phase2Results.goals12Months = result.goals12Months;
@@ -509,6 +547,14 @@ export class UnifiedAnalysisOrchestrator {
             if (result.timeAllocation) {
               phase2Results.timeAllocation = result.timeAllocation;
               phase2Results.confidence.timeAllocation = result.confidence || 0;
+            }
+            if (result.teamStructure) {
+              phase2Results.teamStructure = result.teamStructure;
+              phase2Results.confidence.teamStructure = result.confidence || 0;
+            }
+            if (result.busyImpact) {
+              phase2Results.busyImpact = result.busyImpact;
+              phase2Results.confidence.busyImpact = result.confidence || 0;
             }
           }
         }).catch(err => SharedAnalysisLogger.error('Operational insights analysis failed', err))
