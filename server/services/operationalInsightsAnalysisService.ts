@@ -292,11 +292,43 @@ INFERENCE RULES:
       }
 
       const parsed = JSON.parse(jsonMatch[0]);
-      return {
-        ...parsed,
+      
+      // Log what fields were actually extracted
+      console.log('[OperationalInsightsAnalysisService] AI returned fields:', {
+        hasCurrentChallenges: !!parsed.currentChallenges,
+        hasCurrentTools: !!parsed.currentTools,
+        hasProcessImprovements: !!parsed.processImprovements,
+        hasEfficiencyMetrics: !!parsed.efficiencyMetrics,
+        hasWorkflowOptimization: !!parsed.workflowOptimization,
+        hasTechnologyGaps: !!parsed.technologyGaps,
+        hasResourceConstraints: !!parsed.resourceConstraints,
+        hasPerformanceBottlenecks: !!parsed.performanceBottlenecks,
+        hasGoals12Months: !!parsed.goals12Months,
+        hasTimeAllocation: !!parsed.timeAllocation,
+        hasTeamStructure: !!parsed.teamStructure,
+        hasBusyImpact: !!parsed.busyImpact
+      });
+      
+      // Ensure all fields are present, even if empty
+      const result = {
+        currentChallenges: parsed.currentChallenges || [],
+        currentTools: parsed.currentTools || [],
+        processImprovements: parsed.processImprovements || [],
+        efficiencyMetrics: parsed.efficiencyMetrics || [],
+        workflowOptimization: parsed.workflowOptimization || [],
+        technologyGaps: parsed.technologyGaps || [],
+        resourceConstraints: parsed.resourceConstraints || [],
+        performanceBottlenecks: parsed.performanceBottlenecks || [],
+        goals12Months: parsed.goals12Months || {},
+        timeAllocation: parsed.timeAllocation || {},
+        teamStructure: parsed.teamStructure || {},
+        busyImpact: parsed.busyImpact || {},
+        confidence: parsed.confidence || 0.5,
         source: 'transcript' as const,
         sourceDetails: { method: 'claude_analysis' }
       };
+      
+      return result;
 
     } catch (error) {
       
