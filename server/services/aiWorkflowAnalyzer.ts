@@ -449,8 +449,12 @@ export class AIWorkflowAnalyzer {
       });
 
       try {
+        // Count the number of objectives to generate matching outcomes
+        const objectives = allPreviousData?.roleObjectives?.coreObjectives || [];
+        const objectivesCount = objectives.length || 3;
+        
         // Build context-aware prompt for task analysis
-        const prompt = this.buildKeyTasksPrompt(context, allPreviousData);
+        const prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
         
         // Analyze transcript to extract key tasks organized by outcomes
         const analysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, prompt);
@@ -602,7 +606,8 @@ export class AIWorkflowAnalyzer {
 
   private static buildKeyTasksPrompt(
     context: AIAnalysisContext,
-    previousData?: any
+    previousData?: any,
+    objectivesCount?: number
   ): string {
     const personalContext = previousData?.personalProfile ? `
       PERSONAL PROFILE CONTEXT:
@@ -624,10 +629,13 @@ export class AIWorkflowAnalyzer {
       ).join('\n      ')}
     ` : '';
 
-    const objectivesContext = previousData?.roleObjectives?.coreObjectives ? `
-      ROLE OBJECTIVES:
-      ${previousData.roleObjectives.coreObjectives.map((obj: any, index: number) => 
-        `${index + 1}. ${obj.objective}`
+    const objectives = previousData?.roleObjectives?.coreObjectives || [];
+    const actualObjectivesCount = objectives.length || objectivesCount || 3;
+    
+    const objectivesContext = objectives.length > 0 ? `
+      ROLE OBJECTIVES (${actualObjectivesCount} objectives):
+      ${objectives.map((obj: any, index: number) => 
+        `${index + 1}. ${typeof obj === 'string' ? obj : (obj.objective || obj.text || obj.description || obj)}`
       ).join('\n      ')}
     ` : '';
 
@@ -643,14 +651,14 @@ export class AIWorkflowAnalyzer {
       ${context.meetingTranscript}
 
       ## Step by step instruction:
-      Step 1: Identify the 3-4 core role outcomes from the conversation
+      Step 1: Identify EXACTLY ${actualObjectivesCount} core role outcomes from the conversation
       Step 2: For each outcome, determine which tasks directly contribute to achieving it
       Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
 
       ## Instruction:
-      Analyze the conversation to identify critical tasks organized by core role outcomes (typically 3-4 main outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
+      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
       Structure the output as follows:
 
@@ -704,16 +712,21 @@ export class AIWorkflowAnalyzer {
       - [Task 3 in Verb Noun Tool Frequency format]
 
       ## OUTPUT STRUCTURE (JSON):
-      Return ONLY the following JSON structure with 3-4 core outcomes.
+      Return ONLY the following JSON structure with EXACTLY ${actualObjectivesCount} core outcomes.
       Each outcome MUST have these exact property names:
       - outcomeName: string (the outcome title)
       - successExplanation: string (1-2 sentences explaining how tasks ensure success)
       - tasks: string[] (array of tasks, each MUST follow "Verb Noun Tool Frequency" format)
 
+      ${objectives.length > 0 ? `
+      IMPORTANT: Use the ${actualObjectivesCount} Role Objectives listed above as the outcome names for your coreOutcomes array.
+      Map each objective to a corresponding outcome in the same order.
+      ` : ''}
+
       {
         "coreOutcomes": [
           {
-            "outcomeName": "[Clear, action-oriented outcome name]",
+            "outcomeName": "${objectives[0] ? (typeof objectives[0] === 'string' ? objectives[0] : (objectives[0].objective || objectives[0].text || objectives[0].description || 'Outcome 1')) : '[Clear, action-oriented outcome name]'}",
             "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
               "[Task in Verb Noun Tool Frequency format]",
