@@ -3892,7 +3892,16 @@ router.post('/:token/generate-tasks', async (req, res) => {
         personalProfile: phase1Data.personalProfile,
         businessCore: phase1Data.businessIntelligence,
         operationalInsights: { currentChallenges: phase1Data.goalsAndChallenges?.currentChallenges || [] },
-        roleObjectives: { coreObjectives: phase2Data.coreRoleObjectives || [] }
+        roleObjectives: { 
+          coreObjectives: objectives.map((obj: any) => {
+            // Pass the original objective text/structure for the AI to use
+            if (typeof obj === 'string') return obj;
+            if (obj.text) return obj.text;
+            if (obj.objective) return obj.objective;
+            if (obj.category && obj.description) return `${obj.category}: ${obj.description}`;
+            return obj;
+          })
+        }
       }
     );
 
