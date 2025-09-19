@@ -900,7 +900,7 @@ export class UnifiedAnalysisOrchestrator {
   }
 
   /**
-   * Detect industry from transcript or website
+   * Detect industry from transcript using sophisticated BusinessFieldsAnalysisService
    */
   private static async detectIndustry(transcript: string): Promise<{
     industry?: string;
@@ -908,45 +908,45 @@ export class UnifiedAnalysisOrchestrator {
     evidence?: string;
   }> {
     try {
-      // Simple industry detection from transcript
-      const industries = [
-        'Accounting & Bookkeeping',
-        'Air Conditioning & Heating',
-        'Cleaning Services',
-        'Electrical & Solar',
-        'Plumbing',
-        'Real Estate',
-        'Marketing & Digital Services',
-        'Healthcare',
-        'Professional Services',
-        'Technology',
-        'Manufacturing',
-        'Retail',
-        'Hospitality',
-        'Other'
-      ];
-      
-      // Look for industry keywords in transcript
-      const lowerTranscript = transcript.toLowerCase();
-      for (const industry of industries) {
-        const keywords = industry.toLowerCase().split(/[&\s]+/);
-        if (keywords.some(keyword => lowerTranscript.includes(keyword))) {
-          return {
-            industry,
-            confidence: 0.6,
-            evidence: `Industry keywords detected in transcript`
-          };
+      // Use BusinessFieldsAnalysisService for sophisticated industry detection
+      // Create a minimal transcript object for the service
+      const transcriptObj = {
+        rawText: transcript,
+        content: transcript // The service can work with either rawText or content
+      };
+
+      // Use the sophisticated analysis service that includes validation and correction
+      const analysisResult = await (BusinessFieldsAnalysisService as any).analyzeTranscriptForBusinessFields(transcriptObj);
+
+      if (analysisResult && analysisResult.industryType) {
+        // Extract evidence from the metadata if available
+        let evidenceStr = 'Industry detected using advanced AI analysis';
+        if (analysisResult.metadata?.industryAnalysis?.evidence?.length > 0) {
+          evidenceStr = analysisResult.metadata.industryAnalysis.evidence.join('; ');
         }
+
+        return {
+          industry: analysisResult.industryType,
+          confidence: analysisResult.metadata?.industryAnalysis?.confidence || analysisResult.confidence || 0.7,
+          evidence: evidenceStr
+        };
       }
-      
+
+      // Fallback to Professional Services if no industry detected
+      SharedAnalysisLogger.info('Industry detection returned no result, using fallback');
       return {
-        industry: 'Other',
-        confidence: 0.3,
-        evidence: 'No specific industry keywords found'
+        industry: 'Professional Services',
+        confidence: 0.5,
+        evidence: 'Using default industry classification'
       };
     } catch (err) {
-      SharedAnalysisLogger.error('Industry detection failed', err);
-      return { confidence: 0 };
+      SharedAnalysisLogger.error('Industry detection using BusinessFieldsAnalysisService failed', err);
+      // Fallback to Professional Services on error
+      return {
+        industry: 'Professional Services',
+        confidence: 0.3,
+        evidence: 'Industry detection failed, using fallback'
+      };
     }
   }
 }
