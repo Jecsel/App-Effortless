@@ -382,6 +382,142 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     }
   };
 
+  // Function to create and open the interactive analysis after clearing data
+  // This version always runs comprehensive analysis regardless of existing data
+  const createInteractiveAnalysisAfterClear = async (meeting: Meeting) => {
+    // Open new window immediately to avoid popup blocker
+    const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+    const newWindow = window.open('', '_blank', windowFeatures);
+    if (!newWindow) {
+      throw new Error('Please allow popups for this site to open the interactive analysis');
+    }
+    
+    // Show loading page in the new window
+    newWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Loading Analysis...</title>
+        <style>
+          body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+          }
+          .loader {
+            text-align: center;
+          }
+          .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+          }
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="loader">
+          <div class="spinner"></div>
+          <h2>Creating fresh analysis...</h2>
+          <p>Running comprehensive AI analysis on your transcript</p>
+        </div>
+      </body>
+      </html>
+    `);
+
+    try {
+      // Step 1: Run sales analysis
+      toast({
+        title: "Running Analysis",
+        description: "Analyzing meeting transcript...",
+      });
+      
+      let analysisId: number | null = null;
+      try {
+        const analyzeResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/analyze`, {
+          method: 'POST',
+          data: {}
+        });
+        
+        // Get the analysis ID after creation
+        const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
+        analysisId = newAnalysisResponse.id;
+      } catch (error) {
+        console.warn('Could not create sales analysis, continuing anyway:', error);
+      }
+
+      // Step 2: Create new typeform-style shared link
+      const shareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+        method: 'POST',
+        data: { 
+          expiresInDays: 30, 
+          mode: 'typeform'
+        }
+      });
+
+      const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+      
+      // Step 3: ALWAYS run comprehensive AI analysis after clearing
+      toast({
+        title: "Populating All Fields",
+        description: "Running comprehensive AI analysis to populate all steps...",
+      });
+
+      try {
+        // Initialize the workflow first
+        await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
+          method: 'POST'
+        });
+        
+        // Run comprehensive analysis to populate ALL fields including Step 3
+        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+          method: 'POST',
+          data: { progressive: false } // Force full comprehensive analysis
+        });
+        
+        toast({
+          title: "Analysis Complete",
+          description: "All steps have been analyzed and populated with fresh data.",
+        });
+      } catch (analysisError) {
+        console.error('Comprehensive analysis failed:', analysisError);
+        toast({
+          title: "Partial Analysis",
+          description: "Some fields may need manual input.",
+          variant: "destructive"
+        });
+      }
+
+      // Step 4: Navigate the already-open window to the typeform URL
+      if (shareResponse.shareUrl) {
+        newWindow.location.href = shareResponse.shareUrl;
+        toast({
+          title: "Fresh Analysis Created",
+          description: "A new comprehensive analysis has been created with all data populated.",
+        });
+      } else {
+        newWindow.close();
+        throw new Error('Failed to create share link');
+      }
+    } catch (error) {
+      // Close the window if there's an error
+      newWindow.close();
+      throw error;
+    }
+  };
+
   // Function to create and open the interactive analysis
   const createInteractiveAnalysis = async (meeting: Meeting, versionId?: number) => {
     // Open new window immediately to avoid popup blocker
@@ -653,12 +789,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       }
       
-      // Create fresh analysis
-      await createInteractiveAnalysis(selectedMeetingForInteractive);
+      // Create fresh analysis with forced comprehensive analysis
+      // Pass a special flag to indicate this is after a clear action
+      await createInteractiveAnalysisAfterClear(selectedMeetingForInteractive);
       
       toast({
         title: "Analysis Cleared",
-        description: "Fresh analysis created successfully",
+        description: "Fresh analysis created successfully with all data populated",
       });
     } catch (error) {
       console.error('Failed to clear analysis:', error);
