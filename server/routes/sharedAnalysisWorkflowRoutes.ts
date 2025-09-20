@@ -2705,9 +2705,9 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         }
       }
       
-      // Add metadata for AI-analyzed fields
-      if (aiConfidenceScores.autoAnalyzed && step === 1) {
-        SharedAnalysisLogger.info('DEBUG: Processing AI-analyzed fields for Step 1', {
+      // Process all Step 1 fields to ensure they have metadata
+      if (step === 1) {
+        SharedAnalysisLogger.info('DEBUG: Processing ALL Step 1 fields for metadata', {
           token,
           step,
           autoAnalyzed: aiConfidenceScores.autoAnalyzed,
@@ -2719,29 +2719,53 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           allAiConfidenceScoreKeys: Object.keys(aiConfidenceScores)
         });
 
-        const aiAnalyzedFields = [
+        // Define all Step 1 fields with their corresponding analysis keys
+        const allStep1Fields = [
           { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
           { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
           { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
           { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis },
-          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
+          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis },
+          { field: 'birthday', analysis: null } // birthday doesn't have AI analysis
         ];
         
-        SharedAnalysisLogger.info('DEBUG: AI analyzed fields to process', {
+        SharedAnalysisLogger.info('DEBUG: All Step 1 fields to process', {
           token,
           step,
-          fieldsToProcess: aiAnalyzedFields.map(f => ({
+          fieldsToProcess: allStep1Fields.map(f => ({
             field: f.field,
             hasAnalysis: !!f.analysis,
             analysisKeys: f.analysis ? Object.keys(f.analysis) : []
           }))
         });
 
-        aiAnalyzedFields.forEach(({ field, analysis }) => {
+        allStep1Fields.forEach(({ field, analysis }) => {
           const hasFieldValue = !!stepData[field];
           const hasAnalysisData = !!analysis;
           
-          SharedAnalysisLogger.info('DEBUG: Processing individual AI field', {
+          // Skip if field doesn't have a value
+          if (!hasFieldValue) {
+            SharedAnalysisLogger.info('DEBUG: Skipping field - no value', {
+              token,
+              step,
+              field,
+              stepDataValue: stepData[field]
+            });
+            return;
+          }
+
+          // Skip if already added (e.g., from GHL prefilled fields)
+          if (aiMetadata[field]) {
+            SharedAnalysisLogger.info('DEBUG: Skipping field - already in metadata', {
+              token,
+              step,
+              field,
+              existingMetadata: aiMetadata[field]
+            });
+            return;
+          }
+          
+          SharedAnalysisLogger.info('DEBUG: Processing Step 1 field', {
             token,
             step,
             field,
@@ -2750,13 +2774,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             hasAnalysisData,
             analysisKeys: analysis ? Object.keys(analysis) : [],
             analysisConfidence: analysis?.confidence,
-            analysisSummary: analysis?.summary,
-            willAddToMetadata: hasFieldValue && hasAnalysisData
+            analysisSummary: analysis?.summary
           });
 
-          if (stepData[field] && analysis) {
-            // Build the complete metadata including details
-            const fieldMetadata: any = {
+          // Determine the data source and metadata
+          let fieldMetadata: any = {};
+          
+          if (hasAnalysisData && aiConfidenceScores.autoAnalyzed) {
+            // Field has AI analysis data
+            fieldMetadata = {
               dataSource: 'ai_analysis',
               confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
@@ -2774,30 +2800,24 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 confidence: analysis.confidence
               };
             }
-            
-            aiMetadata[field] = fieldMetadata;
-            
-            SharedAnalysisLogger.info('DEBUG: Added AI field to metadata', {
-              token,
-              step,
-              field,
-              addedMetadata: fieldMetadata,
-              aiMetadataKeys: Object.keys(aiMetadata)
-            });
           } else {
-            SharedAnalysisLogger.info('DEBUG: Skipped AI field - missing data', {
-              token,
-              step,
-              field,
-              reason: !stepData[field] ? 'No field value' : 'No analysis data'
-            });
+            // Field has value but no AI analysis - mark as manual or unknown source
+            fieldMetadata = {
+              dataSource: 'manual_entry',
+              confidence: 0,
+              summary: 'Data entered manually'
+            };
           }
-        });
-      } else {
-        SharedAnalysisLogger.info('DEBUG: Skipping AI-analyzed fields', {
-          token,
-          step,
-          reason: !aiConfidenceScores.autoAnalyzed ? 'Not auto-analyzed' : 'Not step 1'
+          
+          aiMetadata[field] = fieldMetadata;
+          
+          SharedAnalysisLogger.info('DEBUG: Added field to metadata', {
+            token,
+            step,
+            field,
+            addedMetadata: fieldMetadata,
+            aiMetadataKeys: Object.keys(aiMetadata)
+          });
         });
       }
       
