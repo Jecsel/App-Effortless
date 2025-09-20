@@ -2818,13 +2818,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const hasFieldValue = !!stepData[field];
           const hasAnalysisData = !!analysis;
           
-          // Skip if field doesn't have a value
-          if (!hasFieldValue) {
-            SharedAnalysisLogger.info('DEBUG: Skipping field - no value', {
+          // Skip only if field has neither a value NOR analysis data
+          if (!hasFieldValue && !hasAnalysisData) {
+            SharedAnalysisLogger.info('DEBUG: Skipping field - no value and no analysis data', {
               token,
               step,
               field,
-              stepDataValue: stepData[field]
+              stepDataValue: stepData[field],
+              hasAnalysisData
             });
             return;
           }
