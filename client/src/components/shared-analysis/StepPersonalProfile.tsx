@@ -275,8 +275,73 @@ export function StepPersonalProfile({
           }
         }
         
-        if (response.metadata) {
-          setPrefilledMetadata(response.metadata);
+        if (response.metadata || response.aiMetadata) {
+          // Merge metadata with aiMetadata for comprehensive field analysis
+          const mergedMetadata = {
+            ...response.metadata,
+            // Map aiMetadata fields to the expected analysis structure
+            ...(response.aiMetadata?.passions && {
+              passionAnalysis: response.aiMetadata.passions.details || {
+                sourceQuotes: response.aiMetadata.passions.details?.sourceQuotes || [],
+                summary: response.aiMetadata.passions.summary,
+                confidence: response.aiMetadata.passions.confidence / 100,
+                analysisPrompt: response.aiMetadata.passions.details?.analysisPrompt,
+                aiModel: response.aiMetadata.passions.details?.aiModel,
+                aiProvider: response.aiMetadata.passions.details?.aiProvider,
+                analysisTimestamp: response.aiMetadata.passions.details?.analysisTimestamp,
+                logicSummary: response.aiMetadata.passions.details?.logicSummary
+              }
+            }),
+            ...(response.aiMetadata?.personality && {
+              personalityAnalysis: response.aiMetadata.personality.details || {
+                sourceQuotes: response.aiMetadata.personality.details?.sourceQuotes || [],
+                summary: response.aiMetadata.personality.summary,
+                confidence: response.aiMetadata.personality.confidence / 100,
+                analysisPrompt: response.aiMetadata.personality.details?.analysisPrompt,
+                aiModel: response.aiMetadata.personality.details?.aiModel,
+                aiProvider: response.aiMetadata.personality.details?.aiProvider,
+                analysisTimestamp: response.aiMetadata.personality.details?.analysisTimestamp,
+                logicSummary: response.aiMetadata.personality.details?.logicSummary
+              }
+            }),
+            ...(response.aiMetadata?.techComfortLevel && {
+              techComfortAnalysis: response.aiMetadata.techComfortLevel.details || {
+                sourceQuotes: response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
+                summary: response.aiMetadata.techComfortLevel.summary,
+                confidence: response.aiMetadata.techComfortLevel.confidence / 100,
+                analysisPrompt: response.aiMetadata.techComfortLevel.details?.analysisPrompt,
+                aiModel: response.aiMetadata.techComfortLevel.details?.aiModel,
+                aiProvider: response.aiMetadata.techComfortLevel.details?.aiProvider,
+                analysisTimestamp: response.aiMetadata.techComfortLevel.details?.analysisTimestamp,
+                logicSummary: response.aiMetadata.techComfortLevel.details?.logicSummary
+              }
+            }),
+            ...(response.aiMetadata?.freeTimeActivities && {
+              freeTimeAnalysis: response.aiMetadata.freeTimeActivities.details || {
+                sourceQuotes: response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
+                summary: response.aiMetadata.freeTimeActivities.summary,
+                confidence: response.aiMetadata.freeTimeActivities.confidence / 100,
+                analysisPrompt: response.aiMetadata.freeTimeActivities.details?.analysisPrompt,
+                aiModel: response.aiMetadata.freeTimeActivities.details?.aiModel,
+                aiProvider: response.aiMetadata.freeTimeActivities.details?.aiProvider,
+                analysisTimestamp: response.aiMetadata.freeTimeActivities.details?.analysisTimestamp,
+                logicSummary: response.aiMetadata.freeTimeActivities.details?.logicSummary
+              }
+            }),
+            ...(response.aiMetadata?.currentReading && {
+              currentReadingAnalysis: response.aiMetadata.currentReading.details || {
+                sourceQuotes: response.aiMetadata.currentReading.details?.sourceQuotes || [],
+                summary: response.aiMetadata.currentReading.summary,
+                confidence: response.aiMetadata.currentReading.confidence / 100,
+                analysisPrompt: response.aiMetadata.currentReading.details?.analysisPrompt,
+                aiModel: response.aiMetadata.currentReading.details?.aiModel,
+                aiProvider: response.aiMetadata.currentReading.details?.aiProvider,
+                analysisTimestamp: response.aiMetadata.currentReading.details?.analysisTimestamp,
+                logicSummary: response.aiMetadata.currentReading.details?.logicSummary
+              }
+            })
+          };
+          setPrefilledMetadata(mergedMetadata);
         }
         
         // Track field analysis for Sentry
