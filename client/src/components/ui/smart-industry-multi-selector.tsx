@@ -53,6 +53,12 @@ interface SmartIndustryMultiSelectorProps {
   placeholder?: string;
   disabled?: boolean;
   meetingId?: number;
+  industryMetadata?: {
+    confidence?: number;
+    sources?: Array<{ type: string; weight: number }>;
+    detectedIndustry?: string;
+    aiModel?: string;
+  };
 }
 
 export function SmartIndustryMultiSelector({
@@ -60,7 +66,8 @@ export function SmartIndustryMultiSelector({
   onChange,
   placeholder = "Select industries...",
   disabled = false,
-  meetingId
+  meetingId,
+  industryMetadata
 }: SmartIndustryMultiSelectorProps) {
   // Ensure value is always an array with extra safety checks
   const safeValue = React.useMemo(() => {

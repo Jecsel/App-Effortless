@@ -96,6 +96,37 @@ export function StepBusinessCore({
     const comprehensiveAnalysisCompleted = submissionData?.aiConfidenceScores?.comprehensiveAnalysisCompleted;
     const analysisSource = submissionData?.aiConfidenceScores?.analysisSource;
     
+    // Check for enhanced industry detection metadata
+    if (fieldName === 'industryType' && submissionData?.aiConfidenceScores?.industryAnalysis) {
+      const industryAnalysis = submissionData.aiConfidenceScores.industryAnalysis;
+      
+      // Extract metadata if available
+      const metadata = industryAnalysis.metadata || {};
+      const sources = metadata.sources || [];
+      const confidence = industryAnalysis.confidence || 0;
+      
+      // Build evidence from source quotes
+      const evidence = industryAnalysis.sourceQuotes?.map((quote: any) => ({
+        text: quote.quote,
+        source: quote.speaker,
+        timestamp: quote.timestamp,
+        confidence: quote.confidence
+      })) || [];
+      
+      return {
+        hasEvidence: evidence.length > 0,
+        isAnalyzing: false,
+        isTranscriptBased: sources.some((s: any) => s.type === 'transcript'),
+        evidenceCount: evidence.length,
+        confidence: confidence * 100, // Convert to percentage
+        dataSource: 'ai_analysis' as const,
+        source: `Industry Detection (${sources.map((s: any) => s.type).join(', ')})`,
+        evidence,
+        aiModel: industryAnalysis.model,
+        summary: industryAnalysis.summary
+      };
+    }
+    
     // Helper to check if field was prefilled from GHL
     const isGHLPrefilled = (field: string): boolean => {
       // First check if we have field-specific metadata in aiConfidenceScores
@@ -1376,11 +1407,28 @@ export function StepBusinessCore({
                         <FormLabel className="flex items-center gap-2">
                           Industry Type
                           <Badge variant="destructive" className="text-xs">Required</Badge>
+                          {/* Show standardized data confidence */}
                           {standardizedData && getFieldConfidence(standardizedData, 'industryType') !== undefined && (
                             <FieldConfidenceIndicator
                               confidence={getFieldConfidence(standardizedData, 'industryType')}
                               dataSource={getFieldSource(standardizedData, 'industryType') as any}
                               evidence={standardizedData?.industryType?.evidence}
+                              compact={true}
+                              showTooltip={true}
+                            />
+                          )}
+                          {/* Show enhanced industry detection confidence */}
+                          {submissionData?.aiConfidenceScores?.industryAnalysis && (
+                            <FieldConfidenceIndicator
+                              confidence={submissionData.aiConfidenceScores.industryAnalysis.confidence ? 
+                                submissionData.aiConfidenceScores.industryAnalysis.confidence * 100 : undefined}
+                              dataSource="ai_analysis"
+                              source="Enhanced Detection"
+                              evidence={submissionData.aiConfidenceScores.industryAnalysis.sourceQuotes?.map((q: any) => ({
+                                text: q.quote,
+                                source: q.speaker,
+                                timestamp: q.timestamp
+                              })) || []}
                               compact={true}
                               showTooltip={true}
                             />
