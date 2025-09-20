@@ -318,10 +318,56 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     primaryClientTypesAnalysis?: any;
     coreCompanyValuesAnalysis?: any;
     currentSoftwareToolsAnalysis?: any;
-    techComfortAnalysis?: any;
+    techComfortAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    freeTimeAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    currentReadingAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
     enhancedObjectives?: any;
     source?: string;
-    freeTimeAnalysis?: any;
     analysisError?: string;
     // Custom industry fields for Step 2
     customIndustries?: string[];
