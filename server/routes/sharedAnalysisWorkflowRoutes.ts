@@ -2849,6 +2849,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           // Determine the data source and metadata
           let fieldMetadata: any = {};
           
+          // Define which fields are basic contact fields that come from GHL
+          const isBasicContactField = ['fullName', 'email', 'mobile'].includes(field);
+          // Define which fields can be AI-analyzed
+          const isAIAnalyzableField = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'].includes(field);
+          
+          // Check if field is prefilled from GHL
+          const isGhlPrefilled = aiConfidenceScores.prefilledFrom && 
+                                  Array.isArray(aiConfidenceScores.prefilledFrom) && 
+                                  aiConfidenceScores.prefilledFrom.includes(field);
+          
           if (hasAnalysisData) {
             // Field has AI analysis data - don't require global autoAnalyzed flag
             fieldMetadata = {
@@ -2869,13 +2879,27 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 confidence: analysis.confidence
               };
             }
-          } else if (aiConfidenceScores.autoAnalyzed) {
-            // Field was analyzed by AI (autoAnalyzed flag is true) but doesn't have individual analysis object
-            // This happens when fields are populated through comprehensive analysis without individual tracking
+          } else if (isBasicContactField && isGhlPrefilled) {
+            // Basic contact fields from GHL should always be marked as GHL source
+            fieldMetadata = {
+              dataSource: 'ghl_crm',
+              confidence: 95,
+              summary: 'Data synced from GoHighLevel CRM'
+            };
+          } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed) {
+            // Only apply autoAnalyzed logic to fields that CAN be AI-analyzed
+            // This prevents basic contact fields from being incorrectly marked as AI-analyzed
             fieldMetadata = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
               summary: 'Data analyzed from meeting transcript using AI'
+            };
+          } else if (isGhlPrefilled) {
+            // Any other field prefilled from GHL
+            fieldMetadata = {
+              dataSource: 'ghl_crm',
+              confidence: 95,
+              summary: 'Data synced from GoHighLevel CRM'
             };
           } else {
             // Field has value but no AI analysis - mark as manual or unknown source
