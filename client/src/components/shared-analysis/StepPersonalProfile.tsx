@@ -588,10 +588,10 @@ export function StepPersonalProfile({
     if (hasAnalysis) {
       return {
         hasAnalysis: true,
-        confidence: (prefilledMetadata.passionAnalysis as any)?.confidence || 85,
+        confidence: (prefilledMetadata.passionAnalysis as any)?.confidence || 0,
         evidence: prefilledMetadata.passionAnalysis?.sourceQuotes,
         analysisType: 'passion' as const,
-        summary: prefilledMetadata.passionAnalysis?.summary || 'AI-analyzed from meeting discussion',
+        summary: prefilledMetadata.passionAnalysis?.summary,
         analysisPrompt: prefilledMetadata.passionAnalysis?.analysisPrompt,
         aiModel: prefilledMetadata.passionAnalysis?.aiModel,
         aiProvider: prefilledMetadata.passionAnalysis?.aiProvider,
@@ -1046,11 +1046,11 @@ export function StepPersonalProfile({
                         </FormItem>
                         <div className="pt-6">
                           <AIFieldIndicator
-                            hasAnalysis={(watchedPersonality?.length || 0) > 5}
-                            confidence={(prefilledMetadata.personalityAnalysis as any)?.confidence || 88}
+                            hasAnalysis={!!prefilledMetadata.personalityAnalysis?.sourceQuotes?.length || !!prefilledMetadata.personalityAnalysis?.summary}
+                            confidence={(prefilledMetadata.personalityAnalysis as any)?.confidence || 0}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
-                            summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                            summary={prefilledMetadata.personalityAnalysis?.summary}
                             analysisPrompt={prefilledMetadata.personalityAnalysis?.analysisPrompt}
                             aiModel={prefilledMetadata.personalityAnalysis?.aiModel}
                             aiProvider={prefilledMetadata.personalityAnalysis?.aiProvider}
@@ -1094,11 +1094,11 @@ export function StepPersonalProfile({
                           </FormItem>
                           <div className="pt-6">
                             <AIFieldIndicator
-                              hasAnalysis={!!watchedTechLevel}
-                              confidence={(prefilledMetadata.techComfortAnalysis as any)?.confidence || 82}
+                              hasAnalysis={!!prefilledMetadata.techComfortAnalysis?.sourceQuotes?.length || !!prefilledMetadata.techComfortAnalysis?.summary}
+                              confidence={(prefilledMetadata.techComfortAnalysis as any)?.confidence || 0}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
-                              summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              summary={prefilledMetadata.techComfortAnalysis?.summary}
                               analysisPrompt={prefilledMetadata.techComfortAnalysis?.analysisPrompt}
                               aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
                               aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
@@ -1131,11 +1131,11 @@ export function StepPersonalProfile({
                           </FormItem>
                           <div className="pt-6">
                             <AIFieldIndicator
-                              hasAnalysis={(watchedReading?.length || 0) > 3}
-                              confidence={(prefilledMetadata.currentReadingAnalysis as any)?.confidence || 80}
+                              hasAnalysis={!!prefilledMetadata.currentReadingAnalysis?.sourceQuotes?.length || !!prefilledMetadata.currentReadingAnalysis?.summary}
+                              confidence={(prefilledMetadata.currentReadingAnalysis as any)?.confidence || 0}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
-                              summary={prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
+                              summary={prefilledMetadata.currentReadingAnalysis?.summary}
                               shareToken={shareToken}
                               fieldPath="personalProfile.currentReading"
                               fieldName="Current Reading/Learning"
@@ -1170,11 +1170,11 @@ export function StepPersonalProfile({
                         </FormItem>
                         <div className="pt-6">
                           <AIFieldIndicator
-                            hasAnalysis={(watchedFreeTime?.length || 0) > 5}
-                            confidence={(prefilledMetadata.freeTimeAnalysis as any)?.confidence || 45}
+                            hasAnalysis={!!prefilledMetadata.freeTimeAnalysis?.sourceQuotes?.length || !!prefilledMetadata.freeTimeAnalysis?.summary}
+                            confidence={(prefilledMetadata.freeTimeAnalysis as any)?.confidence || 0}
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
                             analysisType="freeTime"
-                            summary={prefilledMetadata.freeTimeAnalysis?.summary || "No clear leisure activities or hobbies were directly mentioned in this business-focused conversation. The transcript focused entirely on work-related discussions about running a water infrastructure business and needs for administrative support."}
+                            summary={prefilledMetadata.freeTimeAnalysis?.summary}
                             shareToken={shareToken}
                             fieldPath="personalProfile.freeTimeActivities"
                             fieldName="Free Time Activities"
