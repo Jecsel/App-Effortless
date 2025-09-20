@@ -1767,6 +1767,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     const data = submission[0];
     
+    // DEBUG: Log the raw aiConfidenceScores data
+    SharedAnalysisLogger.info('DEBUG: Raw aiConfidenceScores from database', {
+      token,
+      step,
+      hasAiConfidenceScores: !!data.aiConfidenceScores,
+      aiConfidenceScoresType: typeof data.aiConfidenceScores,
+      aiConfidenceScoresKeys: data.aiConfidenceScores ? Object.keys(data.aiConfidenceScores as any) : [],
+      hasFreeTimeAnalysis: !!(data.aiConfidenceScores as any)?.freeTimeAnalysis,
+      hasCurrentReadingAnalysis: !!(data.aiConfidenceScores as any)?.currentReadingAnalysis,
+      freeTimeAnalysisKeys: (data.aiConfidenceScores as any)?.freeTimeAnalysis ? Object.keys((data.aiConfidenceScores as any).freeTimeAnalysis) : [],
+      currentReadingAnalysisKeys: (data.aiConfidenceScores as any)?.currentReadingAnalysis ? Object.keys((data.aiConfidenceScores as any).currentReadingAnalysis) : [],
+      autoAnalyzed: (data.aiConfidenceScores as any)?.autoAnalyzed
+    });
+    
     let stepData: any = {};
     let enhancedMetadata: any = {};
 
@@ -2693,6 +2707,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       
       // Add metadata for AI-analyzed fields
       if (aiConfidenceScores.autoAnalyzed && step === 1) {
+        SharedAnalysisLogger.info('DEBUG: Processing AI-analyzed fields for Step 1', {
+          token,
+          step,
+          autoAnalyzed: aiConfidenceScores.autoAnalyzed,
+          hasPassionAnalysis: !!aiConfidenceScores.passionAnalysis,
+          hasPersonalityAnalysis: !!aiConfidenceScores.personalityAnalysis,
+          hasTechComfortAnalysis: !!aiConfidenceScores.techComfortAnalysis,
+          hasFreeTimeAnalysis: !!aiConfidenceScores.freeTimeAnalysis,
+          hasCurrentReadingAnalysis: !!aiConfidenceScores.currentReadingAnalysis,
+          allAiConfidenceScoreKeys: Object.keys(aiConfidenceScores)
+        });
+
         const aiAnalyzedFields = [
           { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
           { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
@@ -2701,7 +2727,33 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
         ];
         
+        SharedAnalysisLogger.info('DEBUG: AI analyzed fields to process', {
+          token,
+          step,
+          fieldsToProcess: aiAnalyzedFields.map(f => ({
+            field: f.field,
+            hasAnalysis: !!f.analysis,
+            analysisKeys: f.analysis ? Object.keys(f.analysis) : []
+          }))
+        });
+
         aiAnalyzedFields.forEach(({ field, analysis }) => {
+          const hasFieldValue = !!stepData[field];
+          const hasAnalysisData = !!analysis;
+          
+          SharedAnalysisLogger.info('DEBUG: Processing individual AI field', {
+            token,
+            step,
+            field,
+            hasFieldValue,
+            fieldValue: stepData[field],
+            hasAnalysisData,
+            analysisKeys: analysis ? Object.keys(analysis) : [],
+            analysisConfidence: analysis?.confidence,
+            analysisSummary: analysis?.summary,
+            willAddToMetadata: hasFieldValue && hasAnalysisData
+          });
+
           if (stepData[field] && analysis) {
             // Build the complete metadata including details
             const fieldMetadata: any = {
@@ -2724,14 +2776,28 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             }
             
             aiMetadata[field] = fieldMetadata;
+            
+            SharedAnalysisLogger.info('DEBUG: Added AI field to metadata', {
+              token,
+              step,
+              field,
+              addedMetadata: fieldMetadata,
+              aiMetadataKeys: Object.keys(aiMetadata)
+            });
+          } else {
+            SharedAnalysisLogger.info('DEBUG: Skipped AI field - missing data', {
+              token,
+              step,
+              field,
+              reason: !stepData[field] ? 'No field value' : 'No analysis data'
+            });
           }
         });
       } else {
-        SharedAnalysisLogger.info('DEBUG: No prefilled fields found', {
+        SharedAnalysisLogger.info('DEBUG: Skipping AI-analyzed fields', {
           token,
           step,
-          prefilledFromExists: false,
-          aiConfidenceScoresPrefilledFrom: aiConfidenceScores.prefilledFrom
+          reason: !aiConfidenceScores.autoAnalyzed ? 'Not auto-analyzed' : 'Not step 1'
         });
       }
       
@@ -2780,6 +2846,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Generate aiMetadata for the response
     const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
+
+    // DEBUG: Log the final response being sent
+    SharedAnalysisLogger.info('DEBUG: Final response being sent', {
+      token,
+      step,
+      aiMetadataKeys: Object.keys(aiMetadata),
+      aiMetadataFreeTimeActivities: aiMetadata.freeTimeActivities,
+      aiMetadataCurrentReading: aiMetadata.currentReading,
+      stepDataHasFreeTimeActivities: !!stepData.freeTimeActivities,
+      stepDataHasCurrentReading: !!stepData.currentReading,
+      metadataKeys: Object.keys(metadata),
+      hasFreeTimeAnalysisInMetadata: !!metadata.freeTimeAnalysis,
+      hasCurrentReadingAnalysisInMetadata: !!metadata.currentReadingAnalysis
+    });
 
     res.json({
       success: true,
@@ -5195,7 +5275,8 @@ router.post('/link/:linkId/workflow/analysis', async (req, res) => {
     }
     
     const duration = PerformanceMonitor.end('workflow-analysis');
-    SharedAnalysisLogger.performance('Workflow analysis completed', duration, { 
+    SharedAnalysisLogger.info('Workflow analysis completed', { 
+      duration,
       linkId,
       format: wantsStandardized ? 'standardized' : 'legacy'
     });
