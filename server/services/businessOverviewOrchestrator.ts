@@ -16,6 +16,12 @@ export interface BusinessOverviewResult {
   businessRunningLength?: string;
   currentSoftwareTools?: string[];
   
+  // Enhanced industry fields
+  selectedIndustries?: string[];  // Array of matches from INDUSTRY_TYPES
+  subIndustryDetails?: string[];  // Sub-categories or specializations
+  customIndustries?: string[];    // Custom entries when 'Other' is selected
+  reasoning?: string;              // Explanation of selection logic
+  
   // Analysis metadata
   analysisMetadata: {
     ghlConfidence: number;
@@ -219,11 +225,18 @@ export class BusinessOverviewOrchestrator {
                                 transcriptAnalysis?.businessDescription || 
                                 ghlData.businessDescription;
 
+    // Enhanced industry fields - from transcript analysis with website fallback
+    result.selectedIndustries = transcriptAnalysis?.selectedIndustries || [];
+    result.subIndustryDetails = transcriptAnalysis?.subIndustryDetails || [];
+    result.customIndustries = transcriptAnalysis?.customIndustries || [];
+    result.reasoning = transcriptAnalysis?.reasoning || '';
+
     // Business Running Length - primarily from transcript analysis
     result.businessRunningLength = transcriptAnalysis?.businessRunningLength;
 
     // Primary Client Types - prioritize enhanced analysis, then website, then transcript
     result.primaryClientTypes = enhancedArrayAnalysis?.primaryClientTypes || 
+                               transcriptAnalysis?.primaryClientTypes ||
                                (websiteAnalysis?.targetMarket ? [websiteAnalysis.targetMarket] : []);
 
     // Core Company Values - from enhanced analysis

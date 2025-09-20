@@ -3,9 +3,18 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts as meetingTranscripts, meetingClientLinks, ghlContacts, meetings } from '../../shared/schema';
 import Anthropic from '@anthropic-ai/sdk';
+import { INDUSTRY_TYPES, INDUSTRY_KEYWORDS } from '../../shared/constants/industryTypes';
+import { WebsiteAnalysisService } from './websiteAnalysisService';
 
 interface BusinessFieldsAnalysis {
+  // Legacy single industry field (kept for backward compatibility)
   industryType?: string;
+  
+  // Enhanced multi-industry fields
+  selectedIndustries?: string[];  // Array of matches from INDUSTRY_TYPES
+  subIndustryDetails?: string[];  // Sub-categories or specializations
+  customIndustries?: string[];    // Custom entries when 'Other' is selected
+  
   businessDescription?: string;
   businessRunningLength?: string;
   primaryClientTypes?: string[];
@@ -13,13 +22,16 @@ interface BusinessFieldsAnalysis {
   currentSoftwareTools?: string[];
   websiteUrl?: string;
   confidence: number;
-  source: 'transcript' | 'website' | 'ghl' | 'combined';
+  source: 'transcript' | 'website' | 'combined';
+  reasoning?: string;  // Explanation of selection logic
   sourceDetails?: any;
   metadata?: {
     industryAnalysis?: any;
     clientTypesAnalysis?: any;
     companyValuesAnalysis?: any;
     softwareToolsAnalysis?: any;
+    phaseCompleted?: 'transcript' | 'website' | 'combined';
+    websiteAnalysisPerformed?: boolean;
   };
 }
 
@@ -27,6 +39,7 @@ export class BusinessFieldsAnalysisService {
   
   /**
    * Comprehensive analysis of business fields from multiple sources
+   * Implements progressive analysis: transcript -> website -> manual
    */
   static async analyzeBusinessFields(meetingId: number) {
     try {
@@ -39,56 +52,149 @@ export class BusinessFieldsAnalysisService {
       // Get transcript data
       const transcripts = await db.select().from(meetingTranscripts).where(eq(meetingTranscripts.meetingId, meetingId));
       if (!transcripts.length) {
-        
+        console.log('[BusinessFieldsAnalysis] No transcript found for meeting', meetingId);
         return null;
       }
 
-      const transcriptText = transcripts.map(t => {
-        if (t.content && Array.isArray(t.content)) {
-          return t.content.map(segment => `${segment.speaker}: ${segment.text}`).join('\n');
+      // PHASE 1: Analyze transcript
+      console.log('[BusinessFieldsAnalysis] Starting PHASE 1: Transcript analysis');
+      const transcriptAnalysis = await BusinessFieldsAnalysisService.analyzeTranscriptForBusinessFields(transcripts[0]);
+      
+      if (!transcriptAnalysis) {
+        console.log('[BusinessFieldsAnalysis] Transcript analysis failed');
+        return BusinessFieldsAnalysisService.getFallbackData(meetingId);
+      }
+
+      // PHASE 2: Check if website analysis needed (confidence < 0.7)
+      let finalAnalysis = transcriptAnalysis;
+      
+      if (transcriptAnalysis.confidence < 0.7 && transcriptAnalysis.websiteUrl) {
+        console.log('[BusinessFieldsAnalysis] Confidence < 0.7, starting PHASE 3: Website analysis');
+        
+        try {
+          const websiteAnalysis = await WebsiteAnalysisService.analyzeWebsite(transcriptAnalysis.websiteUrl);
+          
+          if (websiteAnalysis) {
+            // Combine analyses with website taking priority for industry
+            finalAnalysis = BusinessFieldsAnalysisService.combineAnalyses(transcriptAnalysis, websiteAnalysis);
+            console.log('[BusinessFieldsAnalysis] Combined transcript and website analysis');
+          }
+        } catch (websiteError) {
+          console.error('[BusinessFieldsAnalysis] Website analysis failed:', websiteError);
+          // Continue with transcript analysis only
         }
-        return t.rawText || '';
-      }).join('\n');
+      }
 
-      // Use enhanced Claude analysis for all business fields including arrays
-      const analysisResult = await BusinessFieldsAnalysisService.analyzeTranscriptForBusinessFields(transcripts[0]);
-
-      if (analysisResult) {
-        return {
-          ...analysisResult,
-          confidence: Math.min(analysisResult.confidence || 0.7, 0.95), // Cap at 95%
-          source: 'AI transcript analysis',
-          meetingId
-        };
+      // Ensure backward compatibility by setting industryType from selectedIndustries
+      if (!finalAnalysis.industryType && finalAnalysis.selectedIndustries?.length) {
+        finalAnalysis.industryType = finalAnalysis.selectedIndustries[0];
       }
       
-      // Return fallback if analysis failed
       return {
-        industryType: 'Professional Services',
-        businessDescription: 'Business services and consultation',
-        businessRunningLength: '2-5 years',
-        confidence: 0.65,
-        source: 'AI analysis fallback',
+        ...finalAnalysis,
+        confidence: Math.min(finalAnalysis.confidence || 0.7, 0.95), // Cap at 95%
         meetingId
       };
-    } catch (error) {
       
-      // Return fallback mock data for testing
-      return {
-        websiteUrl: '',
-        industryType: 'Professional Services',
-        businessDescription: 'Business services and consultation',
-        businessRunningLength: '2-5 years',
-        confidence: 0.65,
-        source: 'AI analysis fallback',
-        metadata: {
-          industryAnalysis: {
-            confidence: 0.65,
-            evidence: 'General business discussion patterns detected'
-          }
-        }
-      };
+    } catch (error) {
+      console.error('[BusinessFieldsAnalysis] Error analyzing business fields:', error);
+      return BusinessFieldsAnalysisService.getFallbackData(meetingId);
     }
+  }
+  
+  /**
+   * Get fallback data when analysis fails
+   */
+  private static getFallbackData(meetingId: number) {
+    return {
+      websiteUrl: '',
+      industryType: 'Other',
+      selectedIndustries: ['Other'],
+      customIndustries: ['Professional Services'],
+      businessDescription: 'Business services and consultation',
+      businessRunningLength: '2-5 years',
+      confidence: 0.65,
+      source: 'transcript' as const,
+      reasoning: 'Unable to determine specific industry from transcript. Default fallback applied.',
+      metadata: {
+        industryAnalysis: {
+          confidence: 0.65,
+          evidence: 'Fallback due to analysis failure'
+        },
+        phaseCompleted: 'transcript' as const
+      },
+      meetingId
+    };
+  }
+  
+  /**
+   * Combine transcript and website analyses
+   */
+  private static combineAnalyses(
+    transcriptAnalysis: BusinessFieldsAnalysis,
+    websiteAnalysis: any
+  ): BusinessFieldsAnalysis {
+    // Map website industry to INDUSTRY_TYPES
+    const mappedIndustries = this.mapToIndustryTypes(websiteAnalysis.industryType || '');
+    
+    return {
+      ...transcriptAnalysis,
+      // Combine industries from both sources
+      selectedIndustries: [
+        ...(mappedIndustries.selectedIndustries || []),
+        ...(transcriptAnalysis.selectedIndustries || [])
+      ].filter((v, i, a) => a.indexOf(v) === i), // Remove duplicates
+      
+      // Combine sub-industries
+      subIndustryDetails: [
+        ...(websiteAnalysis.services || []),
+        ...(transcriptAnalysis.subIndustryDetails || [])
+      ].filter((v, i, a) => a.indexOf(v) === i),
+      
+      // Update confidence and source
+      confidence: Math.max(transcriptAnalysis.confidence, websiteAnalysis.confidence || 0),
+      source: 'combined' as const,
+      
+      reasoning: `Industry determined from combined analysis. Transcript confidence: ${transcriptAnalysis.confidence.toFixed(2)}, Website confidence: ${(websiteAnalysis.confidence || 0).toFixed(2)}`,
+      
+      metadata: {
+        ...transcriptAnalysis.metadata,
+        phaseCompleted: 'combined' as const,
+        websiteAnalysisPerformed: true
+      }
+    };
+  }
+  
+  /**
+   * Map free-form industry text to INDUSTRY_TYPES
+   */
+  private static mapToIndustryTypes(industryText: string): {
+    selectedIndustries: string[];
+    customIndustries?: string[];
+  } {
+    if (!industryText) {
+      return { selectedIndustries: ['Other'], customIndustries: [] };
+    }
+    
+    const lowercaseText = industryText.toLowerCase();
+    const matches: string[] = [];
+    
+    // Check each industry type and its keywords
+    for (const [industryType, keywords] of Object.entries(INDUSTRY_KEYWORDS)) {
+      if (keywords.some(keyword => lowercaseText.includes(keyword))) {
+        matches.push(industryType);
+      }
+    }
+    
+    if (matches.length > 0) {
+      return { selectedIndustries: matches };
+    }
+    
+    // If no match, use 'Other' with custom industry
+    return {
+      selectedIndustries: ['Other'],
+      customIndustries: [industryText]
+    };
   }
 
   /**
@@ -131,6 +237,9 @@ export class BusinessFieldsAnalysisService {
         return null;
       }
 
+      // Build the industry types list for the prompt
+      const industryTypesList = INDUSTRY_TYPES.join(', ');
+
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -144,55 +253,68 @@ export class BusinessFieldsAnalysisService {
           temperature: 0.2,
           messages: [{
             role: 'user',
-            content: `Let's analyze this business conversation and extract key information about their business:
+            content: `Analyze this business conversation using a multi-phase approach to determine their industry and extract business information.
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract the following business details from the conversation. Return JSON with these fields (use null for missing info):
+PREDEFINED INDUSTRY TYPES (you MUST select from this list):
+[${industryTypesList}]
+
+Execute the following phases:
+
+## PHASE 1: Analyze Transcript for Industry Mentions
+Look for:
+- Explicit business type statements ("we are a X business", "we do X work")
+- Services mentioned (plumbing, electrical, building, etc.)
+- Industry-specific terminology
+- Customer types they serve
+- Projects or work described
+
+## PHASE 2: Match to Predefined List
+Map your findings to ONE OR MORE industries from the EXACT list above.
+- You can select multiple industries if the business operates in multiple sectors
+- Use "Other" ONLY if the business truly doesn't fit any category
+- When using "Other", specify the actual industry in customIndustries field
+
+## PHASE 3: Extract Sub-Industry Details
+Identify specific specializations or sub-categories within their main industry:
+- For Building: residential vs commercial, new builds vs renovations
+- For Plumbing: residential, commercial, gas fitting, drainage
+- For Allied Health: specific therapies or services offered
+- Etc.
+
+## PHASE 4: Generate Response
+Return a comprehensive JSON response with ALL fields:
 
 {
-  "industryType": "Specific industry like 'Electrical Services', 'Plumbing Services', 'Marketing Agency', etc",
-  "businessDescription": "What the business actually does - 2-3 sentences max",
-  "businessRunningLength": "How long in business - like '5 years' or 'Since 2019'",
-  "primaryClientTypes": ["array of who they work with - like 'residential homeowners', 'commercial properties', 'government', 'small businesses', etc"],
-  "coreCompanyValues": ["array of values they mention - like 'quality work', 'customer service', 'reliability', 'honesty', etc"],
-  "currentSoftwareTools": ["array of any tools/software they mention using - like 'QuickBooks', 'Xero', 'ServiceTitan', 'Slack', etc"],
-  "confidence": 0.8
+  "selectedIndustries": ["exact matches from the predefined list - can be multiple"],
+  "subIndustryDetails": ["specific specializations or sub-categories"],
+  "customIndustries": ["only filled when 'Other' is selected - the actual industry"],
+  "industryType": "primary industry for backward compatibility",
+  "businessDescription": "what the business does - 2-3 sentences",
+  "businessRunningLength": "how long in business",
+  "primaryClientTypes": ["residential homeowners", "commercial properties", etc.],
+  "coreCompanyValues": ["quality", "reliability", etc.],
+  "currentSoftwareTools": ["QuickBooks", "Xero", etc.],
+  "websiteUrl": "website URL if mentioned",
+  "confidence": 0.0-1.0,
+  "source": "transcript",
+  "reasoning": "explanation of how you determined the industry selection"
 }
 
-⚠️ CRITICAL INDUSTRY CLASSIFICATION RULES:
-1. Base industry on WHAT THE BUSINESS DOES, not the tools they use
-2. Look for explicit business descriptions like "I have a [TYPE] business" or "We do [SERVICE]"
-3. NEVER classify based on software mentions alone (e.g., QuickBooks doesn't mean Accounting)
-4. Common misclassification patterns to AVOID:
-   - Plumber using QuickBooks → Still "Plumbing Services", NOT "Accounting"
-   - Builder using scheduling software → Still "Construction", NOT "Software"
-   - Any trades business using admin tools → Still their trade, NOT the tool's category
-5. If they explicitly say their business type, ALWAYS use that over any inferred category
+CRITICAL RULES:
+1. selectedIndustries MUST contain EXACT matches from the predefined list
+2. You can select MULTIPLE industries if applicable
+3. Use "Other" + customIndustries only for truly unmatched businesses
+4. Base classification on what the business DOES, not tools they use
+5. confidence reflects how clearly the industry was identified (0.0-1.0)
+6. Include detailed reasoning explaining your selection logic
 
-Look specifically for:
+INDUSTRY KEYWORDS REFERENCE:
+${JSON.stringify(INDUSTRY_KEYWORDS, null, 2)}
 
-CLIENT TYPES (primaryClientTypes):
-- "residential", "commercial", "government", "councils"
-- "homeowners", "businesses", "contractors" 
-- "pre-quote work", "quoted jobs"
-- Any discussion about who they serve or work with
-- Client percentages or breakdowns mentioned
-
-VALUES (coreCompanyValues):
-- What they emphasize as important
-- Quality standards they mention
-- Service philosophies
-- Things they're proud of
-
-SOFTWARE/TOOLS (currentSoftwareTools):
-- Any software names mentioned
-- Tools they use for business
-- Systems they have in place
-- Apps or platforms discussed
-
-Set confidence 0.7+ only if you found clear mentions. Extract actual phrases from the transcript, don't make assumptions.`
+Analyze carefully and provide accurate industry classification.`
           }]
         })
       });
@@ -205,46 +327,58 @@ Set confidence 0.7+ only if you found clear mentions. Extract actual phrases fro
       const content = data.content[0]?.text || '';
       
       // Extract JSON from response - handle larger JSON objects
-      const jsonMatch = content.match(/\{[\s\S]*?\n\}/);
+      const jsonMatch = content.match(/\{[\s\S]*?\}/);
       if (!jsonMatch) {
+        console.error('[BusinessFieldsAnalysis] No JSON found in AI response');
         return null;
       }
 
       const parsed = JSON.parse(jsonMatch[0]);
       
-      // Validate and correct industry classification
-      let industryConfidence = parsed.confidence || 0.7;
-      let industryEvidence: string[] = [];
+      // Validate selectedIndustries field
+      if (!parsed.selectedIndustries || !Array.isArray(parsed.selectedIndustries)) {
+        console.log('[BusinessFieldsAnalysis] No selectedIndustries found, using industryType fallback');
+        parsed.selectedIndustries = parsed.industryType ? [parsed.industryType] : ['Other'];
+      }
       
-      if (parsed.industryType && parsed.businessDescription) {
-        const validationResult = this.validateIndustryClassificationWithConfidence(
-          parsed.industryType,
-          parsed.businessDescription,
-          transcriptText
-        );
-        
-        if (validationResult.correctedIndustry !== parsed.industryType) {
-          console.log(`[Industry Validation] Corrected industry from "${parsed.industryType}" to "${validationResult.correctedIndustry}"`);
-          parsed.industryType = validationResult.correctedIndustry;
-          industryConfidence = validationResult.confidence;
-          industryEvidence = validationResult.evidence;
-        } else {
-          industryConfidence = validationResult.confidence;
-          industryEvidence = validationResult.evidence;
+      // Ensure selectedIndustries only contains valid INDUSTRY_TYPES
+      parsed.selectedIndustries = parsed.selectedIndustries.filter((industry: string) => 
+        INDUSTRY_TYPES.includes(industry as any)
+      );
+      
+      // If no valid industries found, use 'Other' with custom industries
+      if (parsed.selectedIndustries.length === 0) {
+        parsed.selectedIndustries = ['Other'];
+        if (parsed.industryType && !parsed.customIndustries) {
+          parsed.customIndustries = [parsed.industryType];
         }
       }
       
+      // Ensure backward compatibility
+      if (!parsed.industryType && parsed.selectedIndustries.length > 0) {
+        parsed.industryType = parsed.selectedIndustries[0];
+      }
+      
+      // Initialize arrays if not present
+      parsed.subIndustryDetails = parsed.subIndustryDetails || [];
+      parsed.customIndustries = parsed.customIndustries || [];
+      
+      // Validate confidence
+      parsed.confidence = typeof parsed.confidence === 'number' ? 
+        Math.min(Math.max(parsed.confidence, 0), 1) : 0.7;
+      
       return {
         ...parsed,
-        source: 'transcript' as const,
+        source: parsed.source || 'transcript' as const,
         sourceDetails: { method: 'claude_analysis' },
         metadata: {
           ...parsed.metadata,
           industryAnalysis: {
-            confidence: industryConfidence,
-            evidence: industryEvidence,
+            confidence: parsed.confidence,
+            evidence: parsed.reasoning ? [parsed.reasoning] : [],
             validationPerformed: true
-          }
+          },
+          phaseCompleted: 'transcript' as const
         }
       };
 

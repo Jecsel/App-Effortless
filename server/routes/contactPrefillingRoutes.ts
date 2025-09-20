@@ -37,6 +37,13 @@ router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
       website: businessOverview.website || contactData.website,
       socialPages: businessOverview.socialPages || [],
       industryType: businessOverview.industryType || contactData.industryType,
+      
+      // Enhanced industry fields
+      selectedIndustries: businessOverview.selectedIndustries || [],
+      subIndustryDetails: businessOverview.subIndustryDetails || [],
+      customIndustries: businessOverview.customIndustries || [],
+      reasoning: businessOverview.reasoning || '',
+      
       businessDescription: businessOverview.businessDescription || contactData.businessDescription,
       primaryClientTypes: businessOverview.primaryClientTypes || [],
       coreCompanyValues: businessOverview.coreCompanyValues || [],
