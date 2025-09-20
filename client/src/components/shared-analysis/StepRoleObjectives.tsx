@@ -14,6 +14,47 @@ import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import RefinementDialog from './RefinementDialog';
 import * as Sentry from '@sentry/react';
 
+// Utility function to hide timeline information from objectives
+const hideTimelineInfo = (text: string): string => {
+  // Remove common timeline patterns while preserving the core objective
+  const timelinePatterns = [
+    // Time-based patterns
+    /\s+within\s+\d+\s+(hours?|minutes?|days?|weeks?|months?)\b/gi,
+    /\s+in\s+\d+\s+(hours?|minutes?|days?|weeks?|months?)\b/gi,
+    /\s+every\s+\d+\s+(hours?|minutes?|days?|weeks?|months?)\b/gi,
+    /\s+same\s+day\b/gi,
+    /\s+next\s+day\b/gi,
+    /\s+weekly\b/gi,
+    /\s+daily\b/gi,
+    /\s+monthly\b/gi,
+    /\s+hourly\b/gi,
+    /\s+immediately\b/gi,
+    /\s+asap\b/gi,
+    /\s+real[- ]?time\b/gi,
+    // Specific timeframe patterns
+    /\s+24\s*[/-]?\s*7\b/gi,
+    /\s+by\s+end\s+of\s+(day|week|month)\b/gi,
+    /\s+before\s+\d+\s*(am|pm)\b/gi,
+    /\s+after\s+\d+\s*(am|pm)\b/gi,
+  ];
+  
+  let cleanedText = text;
+  
+  // Apply each pattern to remove timeline information
+  timelinePatterns.forEach(pattern => {
+    cleanedText = cleanedText.replace(pattern, '');
+  });
+  
+  // Clean up any extra spaces and punctuation left after removal
+  cleanedText = cleanedText
+    .replace(/\s+/g, ' ') // Multiple spaces to single space
+    .replace(/\s+([.,;:])/g, '$1') // Remove space before punctuation
+    .replace(/([.,;:])\s*([.,;:])/g, '$1') // Remove duplicate punctuation
+    .trim();
+  
+  return cleanedText;
+};
+
 // Objective with approval status
 interface ReviewableObjective {
   id: number;
@@ -1197,7 +1238,7 @@ export function StepRoleObjectives({
                         </span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                            {objective.text}
+                            {hideTimelineInfo(objective.text)}
                           </p>
                           <div className="flex items-center gap-2 mt-2">
                             {objective.isApproved ? (
@@ -1641,7 +1682,7 @@ export function StepRoleObjectives({
                             <Check className="h-5 w-5 text-blue-600" />
                           )}
                         </div>
-                        <p className="text-sm font-medium text-gray-900 mb-2">{objective.text}</p>
+                        <p className="text-sm font-medium text-gray-900 mb-2">{hideTimelineInfo(objective.text)}</p>
                         {objective.fullObjective?.priorityStructure && (
                           <div className="space-y-3">
                             <div>
