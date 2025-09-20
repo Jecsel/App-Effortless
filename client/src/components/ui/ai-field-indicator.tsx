@@ -33,6 +33,7 @@ interface EvidenceQuote {
 // Analysis trace details structure
 interface AnalysisTrace {
   analysisPrompt?: string;
+  transcript?: string; // Full transcript or relevant portion
   sourceQuotes?: Array<{
     quote: string;
     speaker?: string;
@@ -386,6 +387,27 @@ export function AIFieldIndicator({
                           <p className="text-sm text-gray-600">{details.logicSummary}</p>
                         </div>
                       )}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
+              
+              {/* Transcript Section - Separate from Analysis Prompt */}
+              {details?.transcript && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
+                <AccordionItem value="transcript" className="border-b">
+                  <AccordionTrigger>Transcript</AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3">
+                      <p className="text-xs text-gray-500 mb-2">
+                        The relevant portion of the meeting transcript analyzed for this field:
+                      </p>
+                      <Card className="p-3 bg-gray-50">
+                        <ScrollArea className="max-h-64">
+                          <pre className="text-sm text-gray-700 whitespace-pre-wrap">
+                            {details.transcript}
+                          </pre>
+                        </ScrollArea>
+                      </Card>
                     </div>
                   </AccordionContent>
                 </AccordionItem>
