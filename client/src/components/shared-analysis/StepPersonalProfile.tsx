@@ -1136,6 +1136,10 @@ export function StepPersonalProfile({
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary}
+                              analysisPrompt={prefilledMetadata.currentReadingAnalysis?.analysisPrompt}
+                              aiModel={prefilledMetadata.currentReadingAnalysis?.aiModel}
+                              aiProvider={prefilledMetadata.currentReadingAnalysis?.aiProvider}
+                              analysisTimestamp={prefilledMetadata.currentReadingAnalysis?.analysisTimestamp}
                               shareToken={shareToken}
                               fieldPath="personalProfile.currentReading"
                               fieldName="Current Reading/Learning"
