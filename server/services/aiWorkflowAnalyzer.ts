@@ -162,9 +162,24 @@ export class AIWorkflowAnalyzer {
           sources: orchestratorResult.analysisMetadata.sources.length
         });
 
+        // Map the enhanced analysis metadata to match frontend expectations
+        const metadata = {
+          ...orchestratorResult.analysisMetadata,
+          // Map field-specific analyses to match frontend field names
+          ...(orchestratorResult.analysisMetadata.clientTypesAnalysis && {
+            primaryClientTypesAnalysis: orchestratorResult.analysisMetadata.clientTypesAnalysis
+          }),
+          ...(orchestratorResult.analysisMetadata.companyValuesAnalysis && {
+            coreCompanyValuesAnalysis: orchestratorResult.analysisMetadata.companyValuesAnalysis
+          }),
+          ...(orchestratorResult.analysisMetadata.softwareToolsAnalysis && {
+            currentSoftwareToolsAnalysis: orchestratorResult.analysisMetadata.softwareToolsAnalysis
+          })
+        };
+        
         return {
           data,
-          metadata: orchestratorResult.analysisMetadata,
+          metadata,
           overallConfidence: orchestratorResult.analysisMetadata.combinedConfidence
         };
         
@@ -186,6 +201,39 @@ export class AIWorkflowAnalyzer {
 
         return {
           data: analysis.data,
+          metadata: {
+            // Provide fallback metadata structure so the UI can still function
+            primaryClientTypesAnalysis: {
+              confidence: 0.3,
+              evidenceQuotes: [],
+              extractedTypes: [],
+              analysisPrompt: 'Fallback analysis - orchestrator unavailable',
+              aiModel: 'none',
+              aiProvider: 'fallback',
+              analysisTimestamp: new Date().toISOString()
+            },
+            coreCompanyValuesAnalysis: {
+              confidence: 0.3,
+              evidenceQuotes: [],
+              extractedValues: [],
+              analysisPrompt: 'Fallback analysis - orchestrator unavailable',
+              aiModel: 'none',
+              aiProvider: 'fallback',
+              analysisTimestamp: new Date().toISOString()
+            },
+            currentSoftwareToolsAnalysis: {
+              confidence: 0.3,
+              evidenceQuotes: [],
+              extractedTools: [],
+              analysisPrompt: 'Fallback analysis - orchestrator unavailable',
+              aiModel: 'none',
+              aiProvider: 'fallback',
+              analysisTimestamp: new Date().toISOString()
+            },
+            combinedConfidence: analysis.overallConfidence,
+            sources: ['Transcript extraction fallback'],
+            analysisDate: new Date().toISOString()
+          },
           overallConfidence: analysis.overallConfidence
         };
       }
