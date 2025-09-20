@@ -914,54 +914,59 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           if (step1Response?.aiMetadata) {
             console.log('Step 1 AI metadata received:', step1Response.aiMetadata);
             
-            // Map Step 1 metadata fields for personal profile
-            if (step1Response.aiMetadata.passionsAnalysis) {
+            // Map Step 1 metadata fields for personal profile - using correct field names from API
+            if (step1Response.aiMetadata.passions) {
               loadedMetadata.passions = {
-                confidence: step1Response.aiMetadata.passionsAnalysis.confidence || 0.8,
-                evidence: step1Response.aiMetadata.passionsEvidence || [],
-                summary: 'AI-analyzed personal passions from discussion',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: step1Response.aiMetadata.passions.confidence || 0.8,
+                evidence: step1Response.aiMetadata.passions.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.passions.summary || 'AI-analyzed personal passions from discussion',
+                dataSource: step1Response.aiMetadata.passions.dataSource || 'ai_transcript',
+                hasAnalysis: true,
+                details: step1Response.aiMetadata.passions.details
               };
             }
             
-            if (step1Response.aiMetadata.personalityAnalysis) {
+            if (step1Response.aiMetadata.personality) {
               loadedMetadata.personality = {
-                confidence: step1Response.aiMetadata.personalityAnalysis.confidence || 0.8,
-                evidence: step1Response.aiMetadata.personalityEvidence || [],
-                summary: 'AI-analyzed personality traits',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: step1Response.aiMetadata.personality.confidence || 0.8,
+                evidence: step1Response.aiMetadata.personality.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.personality.summary || 'AI-analyzed personality traits',
+                dataSource: step1Response.aiMetadata.personality.dataSource || 'ai_transcript',
+                hasAnalysis: true,
+                details: step1Response.aiMetadata.personality.details
               };
             }
             
-            if (step1Response.aiMetadata.techComfortAnalysis) {
+            if (step1Response.aiMetadata.techComfortLevel) {
               loadedMetadata.techComfortLevel = {
-                confidence: step1Response.aiMetadata.techComfortAnalysis.confidence || 0.8,
-                evidence: [],
-                summary: 'AI-assessed technology comfort level',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: step1Response.aiMetadata.techComfortLevel.confidence || 0.8,
+                evidence: step1Response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.techComfortLevel.summary || 'AI-assessed technology comfort level',
+                dataSource: step1Response.aiMetadata.techComfortLevel.dataSource || 'ai_transcript',
+                hasAnalysis: true,
+                details: step1Response.aiMetadata.techComfortLevel.details
               };
             }
             
-            if (step1Response.aiMetadata.freeTimeAnalysis) {
+            if (step1Response.aiMetadata.freeTimeActivities) {
               loadedMetadata.freeTime = {
-                confidence: step1Response.aiMetadata.freeTimeAnalysis.confidence || 0.7,
-                evidence: [],
-                summary: 'AI-extracted free time activities',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: step1Response.aiMetadata.freeTimeActivities.confidence || 0.7,
+                evidence: step1Response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.freeTimeActivities.summary || 'AI-extracted free time activities',
+                dataSource: step1Response.aiMetadata.freeTimeActivities.dataSource || 'ai_transcript',
+                hasAnalysis: true,
+                details: step1Response.aiMetadata.freeTimeActivities.details
               };
             }
             
-            if (step1Response.aiMetadata.currentReadingAnalysis) {
+            if (step1Response.aiMetadata.currentReading) {
               loadedMetadata.currentReading = {
-                confidence: step1Response.aiMetadata.currentReadingAnalysis.confidence || 0.7,
-                evidence: [],
-                summary: 'AI-extracted reading habits',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: step1Response.aiMetadata.currentReading.confidence || 0.7,
+                evidence: step1Response.aiMetadata.currentReading.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.currentReading.summary || 'AI-extracted reading habits',
+                dataSource: step1Response.aiMetadata.currentReading.dataSource || 'ai_transcript',
+                hasAnalysis: true,
+                details: step1Response.aiMetadata.currentReading.details
               };
             }
             
