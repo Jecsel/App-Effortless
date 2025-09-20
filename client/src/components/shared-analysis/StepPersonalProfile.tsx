@@ -281,7 +281,7 @@ export function StepPersonalProfile({
             ...response.metadata,
             // Map aiMetadata fields to the expected analysis structure
             ...(response.aiMetadata?.passions && {
-              passionAnalysis: response.aiMetadata.passions.details || {
+              passionAnalysis: {
                 sourceQuotes: response.aiMetadata.passions.details?.sourceQuotes || [],
                 summary: response.aiMetadata.passions.summary,
                 confidence: response.aiMetadata.passions.confidence,
@@ -293,7 +293,7 @@ export function StepPersonalProfile({
               }
             }),
             ...(response.aiMetadata?.personality && {
-              personalityAnalysis: response.aiMetadata.personality.details || {
+              personalityAnalysis: {
                 sourceQuotes: response.aiMetadata.personality.details?.sourceQuotes || [],
                 summary: response.aiMetadata.personality.summary,
                 confidence: response.aiMetadata.personality.confidence,
@@ -305,7 +305,7 @@ export function StepPersonalProfile({
               }
             }),
             ...(response.aiMetadata?.techComfortLevel && {
-              techComfortAnalysis: response.aiMetadata.techComfortLevel.details || {
+              techComfortAnalysis: {
                 sourceQuotes: response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
                 summary: response.aiMetadata.techComfortLevel.summary,
                 confidence: response.aiMetadata.techComfortLevel.confidence,
@@ -317,7 +317,7 @@ export function StepPersonalProfile({
               }
             }),
             ...(response.aiMetadata?.freeTimeActivities && {
-              freeTimeAnalysis: response.aiMetadata.freeTimeActivities.details || {
+              freeTimeAnalysis: {
                 sourceQuotes: response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
                 summary: response.aiMetadata.freeTimeActivities.summary,
                 confidence: response.aiMetadata.freeTimeActivities.confidence,
@@ -329,7 +329,7 @@ export function StepPersonalProfile({
               }
             }),
             ...(response.aiMetadata?.currentReading && {
-              currentReadingAnalysis: response.aiMetadata.currentReading.details || {
+              currentReadingAnalysis: {
                 sourceQuotes: response.aiMetadata.currentReading.details?.sourceQuotes || [],
                 summary: response.aiMetadata.currentReading.summary,
                 confidence: response.aiMetadata.currentReading.confidence,
