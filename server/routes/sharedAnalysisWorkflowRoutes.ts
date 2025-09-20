@@ -519,6 +519,12 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
           normalizedStepData.industryMetadata = industryMetadata;
           normalizedStepData.detectedIndustry = industryMetadata.detectedIndustry;
           
+          // Also store in aiConfidenceScores for the extractAiMetadata function
+          if (!normalizedStepData.aiConfidenceScores) {
+            normalizedStepData.aiConfidenceScores = {};
+          }
+          normalizedStepData.aiConfidenceScores.industryMetadata = industryMetadata;
+          
           SharedAnalysisLogger.info('Industry detection complete', {
             token,
             detectedIndustry: industryMetadata.detectedIndustry,
@@ -2945,6 +2951,92 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             addedMetadata: fieldMetadata,
             aiMetadataKeys: Object.keys(aiMetadata)
           });
+        });
+      }
+      
+      // Handle Step 2 fields if applicable
+      if (step === 2) {
+        SharedAnalysisLogger.info('DEBUG: Processing Step 2 field metadata', {
+          token,
+          step,
+          hasIndustryAnalysis: !!aiConfidenceScores?.industryAnalysis,
+          hasIndustryMetadata: !!aiConfidenceScores?.industryMetadata,
+          industryType: stepData?.industryType
+        });
+        
+        // Handle industryType field specifically
+        if (stepData?.industryType && !aiMetadata['industryType']) {
+          // Check if we have industry detection metadata
+          const industryMetadata = aiConfidenceScores?.industryMetadata || 
+                                    aiConfidenceScores?.industryAnalysis;
+          
+          if (industryMetadata) {
+            // Use the enhanced industry detection metadata
+            aiMetadata['industryType'] = {
+              dataSource: industryMetadata.sources?.length > 0 ? 'ai_analysis' : 'manual_entry',
+              confidence: Math.round((industryMetadata.confidence || 0.5) * 100),
+              summary: industryMetadata.sources?.length > 0 
+                ? `Industry detected from ${industryMetadata.sources.map((s: any) => s.type).join(', ')}`
+                : 'Industry selected manually',
+              details: {
+                detectedIndustry: industryMetadata.detectedIndustry,
+                sources: industryMetadata.sources,
+                fallbackAnalysis: industryMetadata.fallbackAnalysis,
+                customIndustry: industryMetadata.customIndustry,
+                aiModel: industryMetadata.aiModel,
+                analysisPrompt: industryMetadata.analysisPrompt,
+                timestamp: industryMetadata.timestamp
+              }
+            };
+          } else if (aiConfidenceScores?.autoAnalyzed) {
+            // Fallback to generic AI analysis metadata
+            aiMetadata['industryType'] = {
+              dataSource: 'ai_analysis',
+              confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
+              summary: 'Industry analyzed from business context'
+            };
+          } else {
+            // Manual entry
+            aiMetadata['industryType'] = {
+              dataSource: 'manual_entry',
+              confidence: 0,
+              summary: 'Industry manually selected'
+            };
+          }
+        }
+        
+        // Handle other Step 2 fields with AI analysis
+        const step2AIFields = [
+          { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
+          { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
+          { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
+          { field: 'businessDescription', analysis: aiConfidenceScores?.businessDescriptionAnalysis },
+          { field: 'businessRunningLength', analysis: aiConfidenceScores?.businessRunningLengthAnalysis }
+        ];
+        
+        step2AIFields.forEach(({ field, analysis }) => {
+          if (stepData[field] && !aiMetadata[field]) {
+            if (analysis) {
+              aiMetadata[field] = {
+                dataSource: 'ai_analysis',
+                confidence: Math.round((analysis.confidence || 0.7) * 100),
+                summary: analysis.summary || 'Data analyzed from meeting transcript',
+                details: analysis
+              };
+            } else if (aiConfidenceScores?.autoAnalyzed) {
+              aiMetadata[field] = {
+                dataSource: 'ai_analysis',
+                confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
+                summary: 'Data extracted from meeting transcript'
+              };
+            } else {
+              aiMetadata[field] = {
+                dataSource: 'manual_entry',
+                confidence: 0,
+                summary: 'Data manually entered'
+              };
+            }
+          }
         });
       }
       
