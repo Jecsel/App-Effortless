@@ -66,6 +66,7 @@ export class IndustryDetectionService {
     }
 
     // 2. Analyze transcript if available (highest priority)
+    let analysisPrompt: string | undefined;
     if (data.transcript && data.transcript.length > 100) {
       try {
         const transcriptAnalysis = await this.analyzeTranscriptWithAI(data.transcript);
@@ -80,6 +81,9 @@ export class IndustryDetectionService {
             highestConfidence = transcriptAnalysis.confidence;
             detectedIndustry = transcriptAnalysis.industry;
           }
+          
+          // Store the analysis prompt for metadata
+          analysisPrompt = transcriptAnalysis.analysisPrompt;
         }
       } catch (error) {
         SharedAnalysisLogger.warn('Transcript analysis failed, falling back to keyword matching', { error });
@@ -184,7 +188,8 @@ export class IndustryDetectionService {
       fallbackAnalysis,
       customIndustry,
       timestamp: new Date().toISOString(),
-      aiModel: sources.some(s => s.type === 'transcript' || s.type === 'website') ? 'claude-sonnet-4-20250514' : 'rule-based-v2'
+      aiModel: sources.some(s => s.type === 'transcript' || s.type === 'website') ? 'claude-sonnet-4-20250514' : 'rule-based-v2',
+      analysisPrompt
     };
 
     SharedAnalysisLogger.info('Industry detection complete', {
@@ -200,36 +205,67 @@ export class IndustryDetectionService {
   /**
    * Analyze transcript using AI for intelligent industry detection
    */
-  private async analyzeTranscriptWithAI(transcript: string): Promise<{ industry: IndustryType; confidence: number; evidence: string[] }> {
+  private async analyzeTranscriptWithAI(transcript: string): Promise<{ industry: IndustryType; confidence: number; evidence: string[]; analysisPrompt?: string }> {
     try {
       // Take a sample of the transcript (first 3000 chars to stay within token limits)
       const transcriptSample = transcript.substring(0, 3000);
       
-      const prompt = `Analyze this business conversation transcript and determine the industry.
+      const prompt = `You are an expert at identifying business industries from conversation transcripts.
 
-Available industries (MUST pick from this list):
+<industry_categories>
+${Object.entries(INDUSTRY_CATEGORIES).map(([cat, industries]) => 
+  `${cat}:\n${industries.map(i => `  - ${i}`).join('\n')}`
+).join('\n\n')}
+</industry_categories>
+
+<available_industries>
 ${INDUSTRY_TYPES.join(', ')}
+</available_industries>
 
-Transcript excerpt:
+<transcript>
 ${transcriptSample}
+</transcript>
 
-Respond with JSON:
+<task>
+Analyze the transcript to identify the primary industry. Look for:
+1. Direct mentions of business type, services, or trade
+2. Specific tools, equipment, or materials discussed
+3. Client types and projects mentioned
+4. Regulatory or compliance references
+5. Industry-specific terminology
+6. Business processes and workflows
+</task>
+
+<response_format>
 {
-  "industry": "exact match from list",
+  "industry": "exact match from available_industries list",
   "confidence": 0.0-1.0,
-  "evidence": ["quote 1 from transcript", "quote 2", "quote 3"]
+  "evidence": [
+    "direct quote from transcript supporting this industry",
+    "another relevant quote",
+    "additional supporting evidence"
+  ],
+  "reasoning": "brief explanation of why this industry was chosen",
+  "alternativeIndustries": [
+    {"industry": "alternative option", "confidence": 0.0-1.0}
+  ]
 }
+</response_format>
 
-Guidelines:
-- Pick the MOST SPECIFIC industry that matches
-- Confidence: 0.8+ if very clear, 0.6-0.8 if probable, 0.4-0.6 if likely, below 0.4 if uncertain
-- Evidence should be direct quotes that support your choice
-- Only use "Other" if nothing fits`;
+<confidence_guidelines>
+- 0.9-1.0: Explicit industry mention or overwhelmingly clear indicators
+- 0.7-0.9: Strong indicators with multiple supporting evidence
+- 0.5-0.7: Moderate indicators, industry is likely but not certain
+- 0.3-0.5: Weak indicators, educated guess based on limited evidence
+- 0.0-0.3: Very uncertain, insufficient evidence
+</confidence_guidelines>
+
+IMPORTANT: You MUST select an industry from the available_industries list. Only use "Other" if absolutely nothing else fits.`;
 
       const response = await aiProvider.getCompletion({
         prompt: prompt,
         temperature: 0.3,
-        maxTokens: 300,
+        maxTokens: 500,
         responseFormat: 'json'
       });
 
@@ -237,13 +273,27 @@ Guidelines:
       
       // Validate the response
       if (!result.industry || !INDUSTRY_TYPES.includes(result.industry)) {
-        throw new Error('Invalid industry returned by AI');
+        // Try to find closest match
+        SharedAnalysisLogger.warn('Invalid industry from AI, attempting to map', { 
+          returned: result.industry,
+          reasoning: result.reasoning 
+        });
+        const mapped = this.mapCustomIndustry(result.industry || 'Other');
+        result.industry = mapped.industry;
+      }
+
+      // Store alternative industries if provided
+      if (result.alternativeIndustries && Array.isArray(result.alternativeIndustries)) {
+        SharedAnalysisLogger.info('Alternative industries detected', {
+          alternatives: result.alternativeIndustries
+        });
       }
 
       return {
         industry: result.industry as IndustryType,
         confidence: Math.min(1.0, Math.max(0, result.confidence || 0.5)),
-        evidence: Array.isArray(result.evidence) ? result.evidence.slice(0, 5) : []
+        evidence: Array.isArray(result.evidence) ? result.evidence.slice(0, 5) : [],
+        analysisPrompt: prompt
       };
     } catch (error) {
       SharedAnalysisLogger.error('AI transcript analysis failed', { error });
