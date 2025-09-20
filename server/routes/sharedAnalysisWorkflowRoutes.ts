@@ -2893,10 +2893,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
           
           if (hasAnalysisData) {
+            // Use field-specific confidence if available, otherwise use analysis confidence
+            let fieldSpecificConfidence = analysis.confidence;
+            
+            // Check if we have field-specific confidence scores
+            if (aiConfidenceScores?.fieldConfidence && aiConfidenceScores.fieldConfidence[field] !== undefined) {
+              fieldSpecificConfidence = aiConfidenceScores.fieldConfidence[field];
+            }
+            
             // Field has AI analysis data - don't require global autoAnalyzed flag
             fieldMetadata = {
               dataSource: 'ai_analysis',
-              confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
+              confidence: Math.round((fieldSpecificConfidence || aiConfidenceScores.confidence || 0.7) * 100),
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
             
@@ -2915,7 +2923,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 aiProvider: analysis.aiProvider,
                 logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
                 analysisTimestamp: analysis.analysisTimestamp,
-                confidence: Math.round((analysis.confidence || 0.7) * 100)
+                confidence: Math.round((fieldSpecificConfidence || 0.7) * 100)
               };
             }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
@@ -2937,12 +2945,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               }
             };
           } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed && !isBasicContactField) {
+            // Check for field-specific confidence
+            let fieldSpecificConfidence = aiConfidenceScores.confidence || 0.7;
+            if (aiConfidenceScores?.fieldConfidence && aiConfidenceScores.fieldConfidence[field] !== undefined) {
+              fieldSpecificConfidence = aiConfidenceScores.fieldConfidence[field];
+            }
+            
             // Only apply autoAnalyzed logic to fields that CAN be AI-analyzed
             // This prevents basic contact fields from being incorrectly marked as AI-analyzed
             // Double-check it's not a basic contact field
             fieldMetadata = {
               dataSource: 'ai_analysis',
-              confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
+              confidence: Math.round(fieldSpecificConfidence * 100),
               summary: 'Data analyzed from meeting transcript using AI',
               details: {
                 analysisPrompt: 'Data extracted using automated AI analysis',
@@ -2951,7 +2965,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 aiProvider: aiConfidenceScores?.aiProvider || 'claude',
                 logicSummary: 'Information analyzed from meeting transcript using AI',
                 analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100)
+                confidence: Math.round(fieldSpecificConfidence * 100)
               }
             };
           } else if (isGhlPrefilled) {
