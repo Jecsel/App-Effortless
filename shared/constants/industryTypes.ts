@@ -13,10 +13,63 @@ export const INDUSTRY_TYPES = [
   'Allied Health',
   'NDIS',
   'HVAC',
+  'Landscaping',
+  'Carpentry',
+  'Flooring',
+  'Glazing',
+  'Insulation',
+  'Scaffolding',
+  'Demolition',
+  'Pest Control',
+  'Pool Construction',
+  'Fencing',
+  'Security Systems',
+  'Fire Protection',
   'Other'
 ] as const;
 
 export type IndustryType = typeof INDUSTRY_TYPES[number];
+
+// Industry hierarchy for better categorization
+export const INDUSTRY_CATEGORIES = {
+  'Construction & Building': [
+    'Building - Residential',
+    'Building - Commercial',
+    'Carpentry',
+    'Scaffolding',
+    'Demolition'
+  ],
+  'Trade Services': [
+    'Plumbing',
+    'Electrical',
+    'HVAC',
+    'Roofer',
+    'Solar'
+  ],
+  'Finishing Trades': [
+    'Plastering',
+    'Painting',
+    'Tiling',
+    'Flooring',
+    'Glazing',
+    'Insulation'
+  ],
+  'External Works': [
+    'Concreting',
+    'Landscaping',
+    'Pool Construction',
+    'Fencing'
+  ],
+  'Specialized Services': [
+    'Security Systems',
+    'Fire Protection',
+    'Pest Control'
+  ],
+  'Health Services': [
+    'Allied Health',
+    'NDIS'
+  ]
+} as const;
 
 // Industry matching keywords for AI analysis
 export const INDUSTRY_KEYWORDS = {
@@ -71,5 +124,84 @@ export const INDUSTRY_KEYWORDS = {
   'HVAC': [
     'air conditioning', 'heating', 'ventilation', 'ducted heating', 'split system',
     'evaporative cooling', 'refrigeration', 'climate control'
+  ],
+  'Landscaping': [
+    'landscaper', 'garden design', 'lawn maintenance', 'irrigation', 'retaining walls',
+    'outdoor areas', 'garden maintenance', 'turf laying'
+  ],
+  'Carpentry': [
+    'carpenter', 'timber work', 'framing', 'decking', 'pergolas', 'cabinet making',
+    'joinery', 'wood construction'
+  ],
+  'Flooring': [
+    'flooring specialist', 'timber flooring', 'carpet installation', 'vinyl flooring',
+    'floor polishing', 'floor sanding', 'laminate flooring'
+  ],
+  'Glazing': [
+    'glazier', 'glass installation', 'window replacement', 'glass repair',
+    'shower screens', 'mirrors', 'splashbacks'
+  ],
+  'Insulation': [
+    'insulation installer', 'thermal insulation', 'acoustic insulation', 'ceiling batts',
+    'wall insulation', 'underfloor insulation'
+  ],
+  'Scaffolding': [
+    'scaffolder', 'scaffold hire', 'access equipment', 'temporary structures',
+    'scaffold erection', 'mobile scaffolding'
+  ],
+  'Demolition': [
+    'demolition contractor', 'site clearing', 'asbestos removal', 'excavation',
+    'structural demolition', 'strip out'
+  ],
+  'Pest Control': [
+    'pest controller', 'termite treatment', 'rodent control', 'insect control',
+    'pest inspection', 'fumigation'
+  ],
+  'Pool Construction': [
+    'pool builder', 'swimming pool', 'spa installation', 'pool renovation',
+    'pool maintenance', 'pool equipment'
+  ],
+  'Fencing': [
+    'fencing contractor', 'fence installation', 'colorbond fencing', 'timber fencing',
+    'pool fencing', 'security fencing'
+  ],
+  'Security Systems': [
+    'security installer', 'alarm systems', 'CCTV installation', 'access control',
+    'security cameras', 'monitoring systems'
+  ],
+  'Fire Protection': [
+    'fire protection', 'fire sprinklers', 'fire alarms', 'fire extinguishers',
+    'fire safety', 'smoke detectors'
   ]
 } as const;
+
+// Industry detection confidence levels
+export const CONFIDENCE_LEVELS = {
+  HIGH: 0.8,      // 80%+ confidence
+  MEDIUM: 0.6,    // 60-79% confidence
+  LOW: 0.4,       // 40-59% confidence
+  UNCERTAIN: 0.2  // Below 40% confidence
+} as const;
+
+// Structure for industry analysis metadata
+export interface IndustryAnalysisMetadata {
+  detectedIndustry: IndustryType;
+  confidence: number;
+  sources: Array<{
+    type: 'transcript' | 'website' | 'business_description' | 'custom_input';
+    evidence: string[];
+    weight: number;
+  }>;
+  fallbackAnalysis?: {
+    websiteIndustry?: string;
+    suggestedCategory?: string;
+  };
+  customIndustry?: {
+    value: string;
+    mappedTo: IndustryType;
+    reason: string;
+  };
+  timestamp: string;
+  aiModel?: string;
+  analysisPrompt?: string;
+}
