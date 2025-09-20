@@ -2741,10 +2741,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         const ghlPrefilledFields = step1Fields.filter(fieldName => {
           // Field exists and has a value, but no AI analysis metadata for it
           const hasValue = stepData[fieldName] && stepData[fieldName].trim();
-          const hasAiAnalysis = aiConfidenceScores.autoAnalyzed && 
-            (fieldName === 'passions' || fieldName === 'personality' || 
-             fieldName === 'techComfortLevel' || fieldName === 'freeTimeActivities');
-          return hasValue && !hasAiAnalysis;
+          // Check for individual field analysis (more specific check)
+          const hasIndividualAnalysis = !!(
+            aiConfidenceScores[`${fieldName}Analysis`] ||
+            (fieldName === 'passions' && aiConfidenceScores.passionAnalysis) ||
+            (fieldName === 'personality' && aiConfidenceScores.personalityAnalysis) ||
+            (fieldName === 'techComfortLevel' && aiConfidenceScores.techComfortAnalysis) ||
+            (fieldName === 'freeTimeActivities' && aiConfidenceScores.freeTimeAnalysis) ||
+            (fieldName === 'currentReading' && aiConfidenceScores.currentReadingAnalysis)
+          );
+          // Only consider it GHL prefilled if it has value, no individual analysis, and not part of auto-analyzed batch
+          return hasValue && !hasIndividualAnalysis && !aiConfidenceScores.autoAnalyzed;
         });
         
         if (ghlPrefilledFields.length > 0) {
@@ -2859,6 +2866,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 confidence: analysis.confidence
               };
             }
+          } else if (aiConfidenceScores.autoAnalyzed) {
+            // Field was analyzed by AI (autoAnalyzed flag is true) but doesn't have individual analysis object
+            // This happens when fields are populated through comprehensive analysis without individual tracking
+            fieldMetadata = {
+              dataSource: 'ai_analysis',
+              confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
+              summary: 'Data analyzed from meeting transcript using AI'
+            };
           } else {
             // Field has value but no AI analysis - mark as manual or unknown source
             fieldMetadata = {
