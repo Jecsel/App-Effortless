@@ -93,6 +93,40 @@ export function AIFieldIndicator({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   
+  // Debug logging when modal opens
+  React.useEffect(() => {
+    if (isModalOpen) {
+      console.log(`🧠 [AI FIELD DEBUG] ${fieldName} Analysis Details:`, {
+        dataSource,
+        confidence,
+        hasAnalysis: hasAnalysisOverride !== undefined ? hasAnalysisOverride : (confidence > 0 || evidence.length > 0 || !!summary),
+        evidence: evidence?.length || 0,
+        summary: !!summary,
+        analysisPrompt: !!analysisPrompt,
+        effectiveAnalysisPrompt: !!(details?.analysisPrompt || analysisPrompt),
+        aiModel: !!aiModel,
+        effectiveAiModel: !!(details?.aiModel || aiModel),
+        aiProvider: !!aiProvider,
+        effectiveAiProvider: !!(details?.aiProvider || aiProvider),
+        analysisTimestamp: !!analysisTimestamp,
+        effectiveAnalysisTimestamp: !!(details?.analysisTimestamp || analysisTimestamp),
+        details: {
+          hasDetails: !!details,
+          transcript: !!details?.transcript,
+          sourceQuotes: details?.sourceQuotes?.length || 0,
+          logicSummary: !!details?.logicSummary
+        },
+        sectionsVisible: {
+          sourceStatus: true, // Always visible
+          analysisPrompt: !!(details?.analysisPrompt || analysisPrompt) && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis'),
+          transcript: !!details?.transcript && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis'),
+          sourceEvidence: ((details?.sourceQuotes || evidence)?.length || 0) > 0,
+          aiModelDetails: (!!(details?.aiModel || aiModel) || !!(details?.analysisTimestamp || analysisTimestamp)) && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis')
+        }
+      });
+    }
+  }, [isModalOpen, fieldName, dataSource, confidence, evidence, summary, analysisPrompt, aiModel, aiProvider, analysisTimestamp, details, hasAnalysisOverride]);
+  
   // Merge legacy props with new details structure
   const effectiveAnalysisPrompt = details?.analysisPrompt || analysisPrompt;
   const effectiveAiModel = details?.aiModel || aiModel;
