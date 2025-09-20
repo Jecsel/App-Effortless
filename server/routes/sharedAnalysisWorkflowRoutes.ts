@@ -2787,12 +2787,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
         // Define all Step 1 fields with their corresponding analysis keys
         const allStep1Fields = [
+          { field: 'fullName', analysis: null }, // Basic contact field
+          { field: 'email', analysis: null }, // Basic contact field
+          { field: 'mobile', analysis: null }, // Basic contact field
+          { field: 'birthday', analysis: null }, // birthday doesn't have AI analysis
           { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
           { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
           { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
           { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis },
-          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis },
-          { field: 'birthday', analysis: null } // birthday doesn't have AI analysis
+          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
         ];
         
         SharedAnalysisLogger.info('DEBUG: All Step 1 fields to process', {
