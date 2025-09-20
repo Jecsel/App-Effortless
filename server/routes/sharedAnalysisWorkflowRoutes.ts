@@ -470,6 +470,19 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     // Normalize step data before validation
     let normalizedStepData = stepData;
     
+    // Normalize Step 4 data - handle field name mapping for objectives
+    if (step === 4) {
+      // Transform 'objectives' to 'coreObjectives' if needed
+      if (stepData.objectives && !stepData.coreObjectives) {
+        normalizedStepData = {
+          ...stepData,
+          coreObjectives: stepData.objectives
+        };
+        // Remove the old field name to avoid confusion
+        delete normalizedStepData.objectives;
+      }
+    }
+    
     // Normalize Step 2 data - handle 'custom:' prefix for industries
     if (step === 2) {
       normalizedStepData = normalizeBusinessCoreData(stepData);

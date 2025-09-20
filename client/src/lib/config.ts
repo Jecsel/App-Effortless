@@ -5,14 +5,21 @@ export const config = {
     if (typeof window === 'undefined') return '';
     
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
+    const hostname = window.location.hostname;
+    const port = window.location.port;
     
-    // In development, use the same port as the application (not hardcoded 5000)
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      return `${protocol === 'wss:' ? 'ws:' : 'ws:'}//${host}${path}`;
+    // Construct host properly, avoiding undefined port issues
+    let host = hostname;
+    if (port && port !== 'undefined' && port !== '') {
+      host = `${hostname}:${port}`;
     }
     
-    // In production, use the current domain
+    // In development, always use ws: protocol (not wss:)
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `ws://${host}${path}`;
+    }
+    
+    // In production, use the appropriate protocol
     return `${protocol}//${host}${path}`;
   },
   
