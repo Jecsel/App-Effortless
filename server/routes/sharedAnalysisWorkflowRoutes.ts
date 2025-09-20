@@ -2925,7 +2925,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             fieldMetadata = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM'
+              summary: 'Data synced from GoHighLevel CRM',
+              details: {
+                analysisPrompt: 'Data imported from GoHighLevel CRM',
+                sourceQuotes: [],
+                aiModel: null,
+                aiProvider: null,
+                logicSummary: 'Contact information synchronized from GoHighLevel CRM system',
+                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
+                confidence: 95
+              }
             };
           } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed && !isBasicContactField) {
             // Only apply autoAnalyzed logic to fields that CAN be AI-analyzed
@@ -2934,14 +2943,32 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             fieldMetadata = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
-              summary: 'Data analyzed from meeting transcript using AI'
+              summary: 'Data analyzed from meeting transcript using AI',
+              details: {
+                analysisPrompt: 'Data extracted using automated AI analysis',
+                sourceQuotes: [],
+                aiModel: aiConfidenceScores?.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: aiConfidenceScores?.aiProvider || 'claude',
+                logicSummary: 'Information analyzed from meeting transcript using AI',
+                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
+                confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100)
+              }
             };
           } else if (isGhlPrefilled) {
             // Any other field prefilled from GHL
             fieldMetadata = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM'
+              summary: 'Data synced from GoHighLevel CRM',
+              details: {
+                analysisPrompt: 'Data imported from GoHighLevel CRM',
+                sourceQuotes: [],
+                aiModel: null,
+                aiProvider: null,
+                logicSummary: 'Information synchronized from GoHighLevel CRM system',
+                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
+                confidence: 95
+              }
             };
           } else {
             // Field has value but no AI analysis - check what type of field it is
@@ -2950,14 +2977,32 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               fieldMetadata = {
                 dataSource: 'ghl_crm',
                 confidence: 95,
-                summary: 'Data synced from GoHighLevel CRM'
+                summary: 'Data synced from GoHighLevel CRM',
+                details: {
+                  analysisPrompt: 'Data imported from GoHighLevel CRM',
+                  sourceQuotes: [],
+                  aiModel: null,
+                  aiProvider: null,
+                  logicSummary: 'Contact information synchronized from GoHighLevel CRM system',
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: 95
+                }
               };
             } else {
               // Other fields without AI analysis are manual entries
               fieldMetadata = {
                 dataSource: 'manual_entry',
                 confidence: 0,
-                summary: 'Data entered manually'
+                summary: 'Data entered manually',
+                details: {
+                  analysisPrompt: 'Manual entry - no AI analysis performed',
+                  sourceQuotes: [],
+                  aiModel: null,
+                  aiProvider: null,
+                  logicSummary: 'Data manually entered without AI analysis',
+                  analysisTimestamp: new Date().toISOString(),
+                  confidence: 0
+                }
               };
             }
           }
@@ -3013,14 +3058,32 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             aiMetadata['industryType'] = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
-              summary: 'Industry analyzed from business context'
+              summary: 'Industry analyzed from business context',
+              details: {
+                detectedIndustry: stepData?.industryType,
+                sources: [],
+                fallbackAnalysis: null,
+                customIndustry: null,
+                aiModel: aiConfidenceScores?.aiModel || 'claude-3-5-sonnet-20241022',
+                analysisPrompt: 'Industry type detected using automated analysis',
+                timestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString()
+              }
             };
           } else {
             // Manual entry
             aiMetadata['industryType'] = {
               dataSource: 'manual_entry',
               confidence: 0,
-              summary: 'Industry manually selected'
+              summary: 'Industry manually selected',
+              details: {
+                detectedIndustry: stepData?.industryType,
+                sources: [],
+                fallbackAnalysis: null,
+                customIndustry: null,
+                aiModel: null,
+                analysisPrompt: 'Manual selection - no AI analysis performed',
+                timestamp: new Date().toISOString()
+              }
             };
           }
         }
@@ -3061,16 +3124,40 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 details
               };
             } else if (aiConfidenceScores?.autoAnalyzed) {
+              // Create details object even when no specific analysis exists
+              const details: any = {
+                analysisPrompt: 'Data extracted using automated analysis',
+                sourceQuotes: [],
+                aiModel: aiConfidenceScores.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: aiConfidenceScores.aiProvider || 'claude',
+                logicSummary: 'Data extracted from meeting transcript using automated analysis',
+                analysisTimestamp: aiConfidenceScores.analysisTimestamp || new Date().toISOString(),
+                confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100)
+              };
+              
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
-                summary: 'Data extracted from meeting transcript'
+                summary: 'Data extracted from meeting transcript',
+                details
               };
             } else {
+              // Create minimal details object for manual entry
+              const details: any = {
+                analysisPrompt: 'Manual entry - no AI analysis performed',
+                sourceQuotes: [],
+                aiModel: null,
+                aiProvider: null,
+                logicSummary: 'Data manually entered without AI analysis',
+                analysisTimestamp: new Date().toISOString(),
+                confidence: 0
+              };
+              
               aiMetadata[field] = {
                 dataSource: 'manual_entry',
                 confidence: 0,
-                summary: 'Data manually entered'
+                summary: 'Data manually entered',
+                details
               };
             }
           }
