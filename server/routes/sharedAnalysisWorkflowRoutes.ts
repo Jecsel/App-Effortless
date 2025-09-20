@@ -93,6 +93,67 @@ function normalizeCurrentChallenges(input: any): any[] | undefined {
   return undefined;
 }
 
+// Normalize business core data - handle 'custom:' prefix for industries
+function normalizeBusinessCoreData(input: any): any {
+  if (!input) return input;
+  
+  const normalized = { ...input };
+  
+  // Handle industryType field (can be string array from frontend)
+  if (Array.isArray(normalized.industryType)) {
+    const selectedIndustries: string[] = [];
+    const customIndustries: string[] = [];
+    const subIndustryDetails: string[] = [];
+    
+    // Process each industry entry
+    for (const industry of normalized.industryType) {
+      if (typeof industry !== 'string') continue;
+      
+      // Check if it's a custom entry (has 'custom:' prefix)
+      if (industry.startsWith('custom:')) {
+        // Remove the 'custom:' prefix and add to customIndustries
+        const customIndustry = industry.replace('custom:', '').trim();
+        if (customIndustry) {
+          customIndustries.push(customIndustry);
+        }
+      } else if (industry === 'Other') {
+        // 'Other' is a UI sentinel, don't store it directly
+        // It will be added if there are custom industries
+      } else {
+        // Regular predefined industry
+        selectedIndustries.push(industry);
+      }
+    }
+    
+    // If there are custom industries but no 'Other' in selected, add it
+    if (customIndustries.length > 0 && !selectedIndustries.includes('Other')) {
+      selectedIndustries.push('Other');
+    }
+    
+    // Store the normalized data
+    normalized.selectedIndustries = selectedIndustries;
+    normalized.customIndustries = customIndustries;
+    
+    // Keep subIndustryDetails if provided
+    if (input.subIndustryDetails) {
+      normalized.subIndustryDetails = input.subIndustryDetails;
+    }
+    
+    // For backward compatibility, set industryType to the first selected industry
+    normalized.industryType = selectedIndustries.length > 0 ? selectedIndustries[0] : 'Other';
+    
+    SharedAnalysisLogger.debug('Normalized business core data', {
+      original: input.industryType,
+      selectedIndustries,
+      customIndustries,
+      subIndustryDetails: normalized.subIndustryDetails,
+      finalIndustryType: normalized.industryType
+    });
+  }
+  
+  return normalized;
+}
+
 function mapSourceLiteral(source: string | undefined): 'transcript' | 'industry' | 'ai' | undefined {
   if (!source) return undefined;
   
@@ -393,8 +454,15 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       });
     }
 
-    // Normalize Step 3 data before validation
+    // Normalize step data before validation
     let normalizedStepData = stepData;
+    
+    // Normalize Step 2 data - handle 'custom:' prefix for industries
+    if (step === 2) {
+      normalizedStepData = normalizeBusinessCoreData(stepData);
+    }
+    
+    // Normalize Step 3 data
     if (step === 3) {
       normalizedStepData = {
         ...stepData,

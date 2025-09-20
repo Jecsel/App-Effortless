@@ -375,6 +375,10 @@ export interface AIConfidenceScores {
   currentSoftwareToolsAnalysis?: AnalysisTrace;
   techComfortAnalysis?: AnalysisTrace;
   freeTimeAnalysis?: AnalysisTrace;
+  // Custom industry fields for Step 2
+  customIndustries?: string[];
+  subIndustryDetails?: string | string[];
+  industryDataLastUpdated?: string;
 }
 
 // AI Analysis context for each step

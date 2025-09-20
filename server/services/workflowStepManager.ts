@@ -564,16 +564,37 @@ export class WorkflowStepManager {
           currentReading: stepData.currentReading,
         });
       } else if (stepNumber === 2) {
+        // Get current submission to preserve existing aiConfidenceScores
+        const currentSubmission = await this.getCurrentSubmission(shareToken);
+        const existingAiScores = currentSubmission?.aiConfidenceScores || {};
+        
         Object.assign(updateData, {
           website: stepData.website,
           socialPages: stepData.socialPages,
-          industryType: stepData.industryType,
+          industryType: stepData.selectedIndustries || stepData.industryType, // Use normalized selectedIndustries if available
           businessDescription: stepData.businessDescription,
           primaryClientTypes: stepData.primaryClientTypes,
           coreCompanyValues: stepData.coreCompanyValues,
           businessRunningLength: stepData.businessRunningLength,
           currentSoftwareTools: stepData.currentSoftwareTools,
         });
+        
+        // Store custom industries and subIndustryDetails in aiConfidenceScores for metadata
+        if (stepData.customIndustries || stepData.subIndustryDetails) {
+          updateData.aiConfidenceScores = {
+            ...existingAiScores,
+            customIndustries: stepData.customIndustries || existingAiScores.customIndustries,
+            subIndustryDetails: stepData.subIndustryDetails || existingAiScores.subIndustryDetails,
+            industryDataLastUpdated: new Date().toISOString()
+          };
+          
+          SharedAnalysisLogger.debug('Saving industry metadata', {
+            token: shareToken,
+            selectedIndustries: stepData.selectedIndustries,
+            customIndustries: stepData.customIndustries,
+            subIndustryDetails: stepData.subIndustryDetails
+          });
+        }
       } else if (stepNumber === 3) {
         // Get current submission to check for AI-generated challenges
         const currentSubmission = await this.getCurrentSubmission(shareToken);

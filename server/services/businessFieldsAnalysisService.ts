@@ -166,6 +166,50 @@ export class BusinessFieldsAnalysisService {
   }
   
   /**
+   * Map an array of industry texts to INDUSTRY_TYPES
+   */
+  private static mapArrayToIndustryTypes(industries: string[]): {
+    selectedIndustries: string[];
+    customIndustries: string[];
+  } {
+    const validIndustries: string[] = [];
+    const customIndustries: string[] = [];
+    
+    for (const industry of industries) {
+      if (typeof industry !== 'string') continue;
+      
+      // Check if it's already a valid INDUSTRY_TYPE
+      if (INDUSTRY_TYPES.includes(industry as any)) {
+        validIndustries.push(industry);
+      } else {
+        // Try to map it using keywords
+        const mapping = this.mapToIndustryTypes(industry);
+        if (mapping.selectedIndustries[0] !== 'Other') {
+          validIndustries.push(...mapping.selectedIndustries);
+        } else if (mapping.customIndustries?.length) {
+          customIndustries.push(...mapping.customIndustries);
+        } else {
+          customIndustries.push(industry);
+        }
+      }
+    }
+    
+    // Remove duplicates
+    const uniqueValid = [...new Set(validIndustries)];
+    const uniqueCustom = [...new Set(customIndustries)];
+    
+    // If no valid industries found but have custom, add 'Other'
+    if (uniqueValid.length === 0 && uniqueCustom.length > 0) {
+      uniqueValid.push('Other');
+    }
+    
+    return {
+      selectedIndustries: uniqueValid,
+      customIndustries: uniqueCustom
+    };
+  }
+  
+  /**
    * Map free-form industry text to INDUSTRY_TYPES
    */
   private static mapToIndustryTypes(industryText: string): {
@@ -341,16 +385,25 @@ Analyze carefully and provide accurate industry classification.`
         parsed.selectedIndustries = parsed.industryType ? [parsed.industryType] : ['Other'];
       }
       
-      // Ensure selectedIndustries only contains valid INDUSTRY_TYPES
-      parsed.selectedIndustries = parsed.selectedIndustries.filter((industry: string) => 
-        INDUSTRY_TYPES.includes(industry as any)
-      );
+      // Map the selectedIndustries to ensure they're valid INDUSTRY_TYPES
+      const mappedIndustries = this.mapArrayToIndustryTypes(parsed.selectedIndustries || []);
+      parsed.selectedIndustries = mappedIndustries.selectedIndustries;
+      
+      // Merge custom industries from mapping and original response
+      const originalCustom = parsed.customIndustries || [];
+      const mappedCustom = mappedIndustries.customIndustries || [];
+      parsed.customIndustries = [...new Set([...originalCustom, ...mappedCustom])];
       
       // If no valid industries found, use 'Other' with custom industries
       if (parsed.selectedIndustries.length === 0) {
         parsed.selectedIndustries = ['Other'];
-        if (parsed.industryType && !parsed.customIndustries) {
-          parsed.customIndustries = [parsed.industryType];
+        if (parsed.industryType && !parsed.customIndustries.length) {
+          // Map industryType as well if it doesn't match predefined types
+          const industryMapping = this.mapToIndustryTypes(parsed.industryType);
+          parsed.selectedIndustries = industryMapping.selectedIndustries;
+          if (industryMapping.customIndustries?.length) {
+            parsed.customIndustries = [...new Set([...parsed.customIndustries, ...industryMapping.customIndustries])];
+          }
         }
       }
       
