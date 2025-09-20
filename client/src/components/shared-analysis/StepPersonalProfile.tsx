@@ -284,7 +284,7 @@ export function StepPersonalProfile({
               passionAnalysis: response.aiMetadata.passions.details || {
                 sourceQuotes: response.aiMetadata.passions.details?.sourceQuotes || [],
                 summary: response.aiMetadata.passions.summary,
-                confidence: response.aiMetadata.passions.confidence / 100,
+                confidence: response.aiMetadata.passions.confidence,
                 analysisPrompt: response.aiMetadata.passions.details?.analysisPrompt,
                 aiModel: response.aiMetadata.passions.details?.aiModel,
                 aiProvider: response.aiMetadata.passions.details?.aiProvider,
@@ -296,7 +296,7 @@ export function StepPersonalProfile({
               personalityAnalysis: response.aiMetadata.personality.details || {
                 sourceQuotes: response.aiMetadata.personality.details?.sourceQuotes || [],
                 summary: response.aiMetadata.personality.summary,
-                confidence: response.aiMetadata.personality.confidence / 100,
+                confidence: response.aiMetadata.personality.confidence,
                 analysisPrompt: response.aiMetadata.personality.details?.analysisPrompt,
                 aiModel: response.aiMetadata.personality.details?.aiModel,
                 aiProvider: response.aiMetadata.personality.details?.aiProvider,
@@ -308,7 +308,7 @@ export function StepPersonalProfile({
               techComfortAnalysis: response.aiMetadata.techComfortLevel.details || {
                 sourceQuotes: response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
                 summary: response.aiMetadata.techComfortLevel.summary,
-                confidence: response.aiMetadata.techComfortLevel.confidence / 100,
+                confidence: response.aiMetadata.techComfortLevel.confidence,
                 analysisPrompt: response.aiMetadata.techComfortLevel.details?.analysisPrompt,
                 aiModel: response.aiMetadata.techComfortLevel.details?.aiModel,
                 aiProvider: response.aiMetadata.techComfortLevel.details?.aiProvider,
@@ -320,7 +320,7 @@ export function StepPersonalProfile({
               freeTimeAnalysis: response.aiMetadata.freeTimeActivities.details || {
                 sourceQuotes: response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
                 summary: response.aiMetadata.freeTimeActivities.summary,
-                confidence: response.aiMetadata.freeTimeActivities.confidence / 100,
+                confidence: response.aiMetadata.freeTimeActivities.confidence,
                 analysisPrompt: response.aiMetadata.freeTimeActivities.details?.analysisPrompt,
                 aiModel: response.aiMetadata.freeTimeActivities.details?.aiModel,
                 aiProvider: response.aiMetadata.freeTimeActivities.details?.aiProvider,
@@ -332,7 +332,7 @@ export function StepPersonalProfile({
               currentReadingAnalysis: response.aiMetadata.currentReading.details || {
                 sourceQuotes: response.aiMetadata.currentReading.details?.sourceQuotes || [],
                 summary: response.aiMetadata.currentReading.summary,
-                confidence: response.aiMetadata.currentReading.confidence / 100,
+                confidence: response.aiMetadata.currentReading.confidence,
                 analysisPrompt: response.aiMetadata.currentReading.details?.analysisPrompt,
                 aiModel: response.aiMetadata.currentReading.details?.aiModel,
                 aiProvider: response.aiMetadata.currentReading.details?.aiProvider,
@@ -1047,7 +1047,7 @@ export function StepPersonalProfile({
                         <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={(watchedPersonality?.length || 0) > 5}
-                            confidence={prefilledMetadata.confidence || 88}
+                            confidence={(prefilledMetadata.personalityAnalysis as any)?.confidence || 88}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
                             summary={prefilledMetadata.personalityAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -1095,7 +1095,7 @@ export function StepPersonalProfile({
                           <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={!!watchedTechLevel}
-                              confidence={prefilledMetadata.confidence || 82}
+                              confidence={(prefilledMetadata.techComfortAnalysis as any)?.confidence || 82}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
                               summary={prefilledMetadata.techComfortAnalysis?.summary || 'AI-analyzed from meeting discussion'}
@@ -1132,7 +1132,7 @@ export function StepPersonalProfile({
                           <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={(watchedReading?.length || 0) > 3}
-                              confidence={prefilledMetadata.confidence || 80}
+                              confidence={(prefilledMetadata.currentReadingAnalysis as any)?.confidence || 80}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary || 'AI-analyzed from meeting discussion'}
