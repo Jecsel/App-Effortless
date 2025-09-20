@@ -571,7 +571,7 @@ export class WorkflowStepManager {
         Object.assign(updateData, {
           website: stepData.website,
           socialPages: stepData.socialPages,
-          industryType: stepData.selectedIndustries || stepData.industryType, // Use normalized selectedIndustries if available
+          industryType: stepData.detectedIndustry || stepData.selectedIndustries || stepData.industryType, // Prefer detected industry
           businessDescription: stepData.businessDescription,
           primaryClientTypes: stepData.primaryClientTypes,
           coreCompanyValues: stepData.coreCompanyValues,
@@ -579,20 +579,47 @@ export class WorkflowStepManager {
           currentSoftwareTools: stepData.currentSoftwareTools,
         });
         
-        // Store custom industries and subIndustryDetails in aiConfidenceScores for metadata
-        if (stepData.customIndustries || stepData.subIndustryDetails) {
+        // Enhanced: Store comprehensive industry metadata including detection results
+        if (stepData.industryMetadata || stepData.customIndustries || stepData.subIndustryDetails) {
           updateData.aiConfidenceScores = {
             ...existingAiScores,
             customIndustries: stepData.customIndustries || existingAiScores.customIndustries,
             subIndustryDetails: stepData.subIndustryDetails || existingAiScores.subIndustryDetails,
-            industryDataLastUpdated: new Date().toISOString()
+            industryDataLastUpdated: new Date().toISOString(),
+            // Store enhanced industry detection metadata using existing industryAnalysis field
+            industryAnalysis: stepData.industryMetadata ? {
+              analysisPrompt: `Industry detection using ${stepData.industryMetadata.sources.map((s: any) => s.type).join(', ')}`,
+              sourceQuotes: stepData.industryMetadata.sources.flatMap((s: any) => s.evidence.map((e: any) => ({
+                quote: e,
+                speaker: s.type,
+                timestamp: stepData.industryMetadata!.timestamp,
+                reason: `Detected ${stepData.industryMetadata!.detectedIndustry} from ${s.type}`,
+                confidence: s.weight
+              }))),
+              fieldValue: stepData.industryMetadata.detectedIndustry,
+              confidence: stepData.industryMetadata.confidence,
+              model: stepData.industryMetadata.aiModel,
+              processingTime: 0,
+              timestamp: stepData.industryMetadata.timestamp,
+              error: stepData.industryMetadata.fallbackAnalysis?.error,
+              summary: `Industry: ${stepData.industryMetadata.detectedIndustry} (${Math.round(stepData.industryMetadata.confidence * 100)}% confidence)`,
+              // Store additional metadata in summary for completeness
+              metadata: {
+                sources: stepData.industryMetadata.sources,
+                fallbackAnalysis: stepData.industryMetadata.fallbackAnalysis,
+                customIndustry: stepData.industryMetadata.customIndustry
+              }
+            } as any : existingAiScores.industryAnalysis
           };
           
-          SharedAnalysisLogger.debug('Saving industry metadata', {
+          SharedAnalysisLogger.debug('Saving enhanced industry metadata', {
             token: shareToken,
             selectedIndustries: stepData.selectedIndustries,
+            detectedIndustry: stepData.detectedIndustry,
             customIndustries: stepData.customIndustries,
-            subIndustryDetails: stepData.subIndustryDetails
+            subIndustryDetails: stepData.subIndustryDetails,
+            industryConfidence: stepData.industryMetadata?.confidence,
+            industrySources: stepData.industryMetadata?.sources?.length
           });
         }
       } else if (stepNumber === 3) {

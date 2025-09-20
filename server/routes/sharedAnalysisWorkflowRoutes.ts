@@ -26,6 +26,7 @@ import { UnifiedVersionControlService } from '../services/unifiedVersionControlS
 import { progressiveAnalysisService } from '../services/progressiveAnalysisService';
 import { StepVersionService } from '../services/stepVersionService';
 import { ghlService } from '../services/ghlService';
+import { industryDetectionService } from '../services/industryDetectionService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -472,6 +473,64 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     // Normalize Step 2 data - handle 'custom:' prefix for industries
     if (step === 2) {
       normalizedStepData = normalizeBusinessCoreData(stepData);
+      
+      // Enhanced Industry Detection: Run intelligent detection if industry data is provided
+      if (normalizedStepData.industryType || normalizedStepData.businessDescription || normalizedStepData.website) {
+        try {
+          SharedAnalysisLogger.info('Running enhanced industry detection', {
+            token,
+            hasIndustry: !!normalizedStepData.industryType,
+            hasDescription: !!normalizedStepData.businessDescription,
+            hasWebsite: !!normalizedStepData.website
+          });
+          
+          // Get transcript if available from share link
+          let transcript = '';
+          const shareData = await db
+            .select({
+              meetingId: analysisShareLinks.meetingId,
+              transcriptContent: transcripts.content
+            })
+            .from(analysisShareLinks)
+            .leftJoin(transcripts, eq(transcripts.meetingId, analysisShareLinks.meetingId))
+            .where(eq(analysisShareLinks.shareToken, token))
+            .limit(1);
+          
+          if (shareData.length > 0 && shareData[0].transcriptContent) {
+            // Convert transcript to string format
+            transcript = Array.isArray(shareData[0].transcriptContent)
+              ? shareData[0].transcriptContent.map((t: any) => `${t.speaker}: ${t.text}`).join('\n')
+              : shareData[0].transcriptContent;
+          }
+          
+          // Run industry detection with all available data
+          const industryMetadata = await industryDetectionService.detectIndustry({
+            transcript: transcript || undefined,
+            website: normalizedStepData.website || undefined,
+            businessDescription: normalizedStepData.businessDescription || undefined,
+            currentIndustry: Array.isArray(normalizedStepData.industryType) 
+              ? normalizedStepData.industryType.join(', ') 
+              : normalizedStepData.industryType,
+            customIndustry: normalizedStepData.customIndustries?.[0] || undefined,
+            meetingId: shareData[0]?.meetingId
+          });
+          
+          // Store industry metadata in the step data for WorkflowStepManager
+          normalizedStepData.industryMetadata = industryMetadata;
+          normalizedStepData.detectedIndustry = industryMetadata.detectedIndustry;
+          
+          SharedAnalysisLogger.info('Industry detection complete', {
+            token,
+            detectedIndustry: industryMetadata.detectedIndustry,
+            confidence: industryMetadata.confidence,
+            sources: industryMetadata.sources.map(s => ({ type: s.type, weight: s.weight }))
+          });
+          
+        } catch (error) {
+          SharedAnalysisLogger.error('Industry detection failed', error, { token });
+          // Continue without industry enhancement on error
+        }
+      }
     }
     
     // Normalize Step 3 data
