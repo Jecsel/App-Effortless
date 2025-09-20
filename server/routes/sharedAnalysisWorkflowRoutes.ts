@@ -41,8 +41,15 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 // Normalization utility functions
-function normalizeGoals12Months(input: any): Goals12Months | null {
-  if (!input) return null;
+function normalizeGoals12Months(input: any): Goals12Months {
+  // Always return a valid object structure, even for null/undefined input
+  if (!input) {
+    return {
+      transcriptGoals: [],
+      industryBenchmarkGoals: [],
+      suggestedGoals: []
+    };
+  }
   
   // If it's already an object with the correct structure, return it
   if (typeof input === 'object' && !Array.isArray(input)) {
@@ -62,7 +69,12 @@ function normalizeGoals12Months(input: any): Goals12Months | null {
     };
   }
   
-  return null;
+  // Default fallback
+  return {
+    transcriptGoals: [],
+    industryBenchmarkGoals: [],
+    suggestedGoals: []
+  };
 }
 
 // Normalize current challenges from string array to object array
@@ -139,8 +151,8 @@ function normalizeBusinessCoreData(input: any): any {
       normalized.subIndustryDetails = input.subIndustryDetails;
     }
     
-    // For backward compatibility, set industryType to the first selected industry
-    normalized.industryType = selectedIndustries.length > 0 ? selectedIndustries[0] : 'Other';
+    // Keep industryType as an array as the validation schema expects
+    normalized.industryType = selectedIndustries;
     
     SharedAnalysisLogger.debug('Normalized business core data', {
       original: input.industryType,
@@ -464,11 +476,18 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
     
     // Normalize Step 3 data
     if (step === 3) {
-      normalizedStepData = {
+      const normalizedData: any = {
         ...stepData,
-        currentChallenges: normalizeCurrentChallenges(stepData.currentChallenges),
-        goals12Months: normalizeGoals12Months(stepData.goals12Months)
+        currentChallenges: normalizeCurrentChallenges(stepData.currentChallenges)
       };
+      
+      // Only normalize goals12Months if it's provided in the request
+      // For partial updates, we don't want to add it if it wasn't sent
+      if ('goals12Months' in stepData) {
+        normalizedData.goals12Months = normalizeGoals12Months(stepData.goals12Months);
+      }
+      
+      normalizedStepData = normalizedData;
     }
 
     // Validate step data based on step number
