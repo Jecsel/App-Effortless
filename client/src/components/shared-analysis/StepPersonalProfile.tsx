@@ -573,7 +573,16 @@ export function StepPersonalProfile({
   // Helper function to determine data source
   const getDataSource = (fieldName: string): 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown' => {
     // Check if field was filled by AI from transcript
-    const analysisKey = `${fieldName}Analysis` as keyof PrefilledMetadata;
+    // Handle special field name mappings for analysis keys
+    let analysisKey: keyof PrefilledMetadata;
+    if (fieldName === 'freeTimeActivities') {
+      analysisKey = 'freeTimeAnalysis';
+    } else if (fieldName === 'currentReading') {
+      analysisKey = 'currentReadingAnalysis';
+    } else {
+      analysisKey = `${fieldName}Analysis` as keyof PrefilledMetadata;
+    }
+    
     const fieldAnalysis = prefilledMetadata[analysisKey] as any;
     if (fieldAnalysis?.sourceQuotes?.length > 0) {
       return 'ai_transcript';
