@@ -2888,14 +2888,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             
             // Include full analysis details if available
             if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
+              // Convert sourceQuotes confidence values to percentage format for consistency
+              const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
+                ...quote,
+                confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
+              }));
+              
               fieldMetadata.details = {
                 analysisPrompt: analysis.analysisPrompt,
-                sourceQuotes: analysis.sourceQuotes || [],
+                sourceQuotes: normalizedSourceQuotes,
                 aiModel: analysis.aiModel,
                 aiProvider: analysis.aiProvider,
                 logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
                 analysisTimestamp: analysis.analysisTimestamp,
-                confidence: analysis.confidence
+                confidence: Math.round((analysis.confidence || 0.7) * 100)
               };
             }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
