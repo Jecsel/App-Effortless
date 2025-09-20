@@ -1,6 +1,6 @@
 // Smart Industry Multi-Select with AI-powered matching
 import React, { useState, useEffect } from 'react';
-import { Check, ChevronDown, Sparkles, Loader2, X } from 'lucide-react';
+import { Check, ChevronDown, Sparkles, Loader2, X, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
