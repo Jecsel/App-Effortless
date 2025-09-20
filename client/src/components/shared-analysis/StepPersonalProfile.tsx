@@ -288,75 +288,51 @@ export function StepPersonalProfile({
         }
         
         if (response.metadata || response.aiMetadata) {
-          // Merge metadata with aiMetadata for comprehensive field analysis
-          const mergedMetadata = {
-            ...response.metadata,
-            // Map aiMetadata fields to the expected analysis structure
-            ...(response.aiMetadata?.passions && {
-              passionAnalysis: {
-                sourceQuotes: response.aiMetadata.passions.details?.sourceQuotes || [],
-                summary: response.aiMetadata.passions.summary,
-                confidence: response.aiMetadata.passions.confidence,
-                analysisPrompt: response.aiMetadata.passions.details?.analysisPrompt,
-                aiModel: response.aiMetadata.passions.details?.aiModel,
-                aiProvider: response.aiMetadata.passions.details?.aiProvider,
-                analysisTimestamp: response.aiMetadata.passions.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.passions.details?.logicSummary
-              }
-            }),
-            ...(response.aiMetadata?.personality && {
-              personalityAnalysis: {
-                sourceQuotes: response.aiMetadata.personality.details?.sourceQuotes || [],
-                summary: response.aiMetadata.personality.summary,
-                confidence: response.aiMetadata.personality.confidence,
-                analysisPrompt: response.aiMetadata.personality.details?.analysisPrompt,
-                aiModel: response.aiMetadata.personality.details?.aiModel,
-                aiProvider: response.aiMetadata.personality.details?.aiProvider,
-                analysisTimestamp: response.aiMetadata.personality.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.personality.details?.logicSummary,
-                transcript: response.aiMetadata.personality.details?.transcript
-              }
-            }),
-            ...(response.aiMetadata?.techComfortLevel && {
-              techComfortAnalysis: {
-                sourceQuotes: response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
-                summary: response.aiMetadata.techComfortLevel.summary,
-                confidence: response.aiMetadata.techComfortLevel.confidence,
-                analysisPrompt: response.aiMetadata.techComfortLevel.details?.analysisPrompt,
-                aiModel: response.aiMetadata.techComfortLevel.details?.aiModel,
-                aiProvider: response.aiMetadata.techComfortLevel.details?.aiProvider,
-                analysisTimestamp: response.aiMetadata.techComfortLevel.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.techComfortLevel.details?.logicSummary,
-                transcript: response.aiMetadata.techComfortLevel.details?.transcript
-              }
-            }),
-            ...(response.aiMetadata?.freeTimeActivities && {
-              freeTimeAnalysis: {
-                sourceQuotes: response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
-                summary: response.aiMetadata.freeTimeActivities.summary,
-                confidence: response.aiMetadata.freeTimeActivities.confidence,
-                analysisPrompt: response.aiMetadata.freeTimeActivities.details?.analysisPrompt,
-                aiModel: response.aiMetadata.freeTimeActivities.details?.aiModel,
-                aiProvider: response.aiMetadata.freeTimeActivities.details?.aiProvider,
-                analysisTimestamp: response.aiMetadata.freeTimeActivities.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.freeTimeActivities.details?.logicSummary,
-                transcript: response.aiMetadata.freeTimeActivities.details?.transcript
-              }
-            }),
-            ...(response.aiMetadata?.currentReading && {
-              currentReadingAnalysis: {
-                sourceQuotes: response.aiMetadata.currentReading.details?.sourceQuotes || [],
-                summary: response.aiMetadata.currentReading.summary,
-                confidence: response.aiMetadata.currentReading.confidence,
-                analysisPrompt: response.aiMetadata.currentReading.details?.analysisPrompt,
-                aiModel: response.aiMetadata.currentReading.details?.aiModel,
-                aiProvider: response.aiMetadata.currentReading.details?.aiProvider,
-                analysisTimestamp: response.aiMetadata.currentReading.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.currentReading.details?.logicSummary,
-                transcript: response.aiMetadata.currentReading.details?.transcript
-              }
-            })
+          // Define field mapping from API to frontend
+          const fieldMapping: Record<string, string> = {
+            passions: 'passionAnalysis',
+            personality: 'personalityAnalysis',
+            techComfortLevel: 'techComfortAnalysis',
+            freeTimeActivities: 'freeTimeAnalysis',
+            currentReading: 'currentReadingAnalysis'
           };
+          
+          // Store data sources for each field
+          const dataSources: Record<string, string> = {};
+          
+          // Start with existing metadata
+          const mergedMetadata = { ...response.metadata };
+          
+          // Normalize AI metadata fields to the expected analysis structure
+          Object.entries(fieldMapping).forEach(([apiField, frontendField]) => {
+            const apiData = response.aiMetadata?.[apiField];
+            if (apiData) {
+              // Store the data source for this field
+              dataSources[apiField] = apiData.dataSource || 'ai_analysis';
+              
+              // Normalize confidence from 0-1 to 0-100 if needed
+              const normalizedConfidence = typeof apiData.confidence === 'number' && apiData.confidence <= 1 
+                ? Math.round(apiData.confidence * 100) 
+                : Math.round(apiData.confidence || 0);
+              
+              // Map to frontend expected structure
+              mergedMetadata[frontendField] = {
+                sourceQuotes: apiData.details?.sourceQuotes || [],
+                summary: apiData.summary,
+                confidence: normalizedConfidence,
+                analysisPrompt: apiData.details?.analysisPrompt,
+                aiModel: apiData.details?.aiModel,
+                aiProvider: apiData.details?.aiProvider,
+                analysisTimestamp: apiData.details?.analysisTimestamp,
+                logicSummary: apiData.details?.logicSummary,
+                transcript: apiData.details?.transcript,
+                dataSource: apiData.dataSource || 'ai_analysis'  // Store source for later use
+              };
+            }
+          });
+          
+          // Store the data sources in metadata for later retrieval
+          mergedMetadata.dataSources = dataSources;
           setPrefilledMetadata(mergedMetadata);
         }
         
@@ -571,11 +547,19 @@ export function StepPersonalProfile({
   }, [shareToken, aiAnalysisMetadata?.analysisStatus, form, aiAnalysisMetadata]);
 
   // Helper function to determine data source
-  const getDataSource = (fieldName: string): 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown' => {
+  const getDataSource = (fieldName: string): 'ai_analysis' | 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown' => {
+    // Check if we have stored data source from normalization
+    const dataSources = (prefilledMetadata as any).dataSources;
+    if (dataSources && dataSources[fieldName]) {
+      return dataSources[fieldName] as 'ai_analysis' | 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown';
+    }
+    
     // Check if field was filled by AI from transcript
     // Handle special field name mappings for analysis keys
     let analysisKey: keyof PrefilledMetadata;
-    if (fieldName === 'freeTimeActivities') {
+    if (fieldName === 'techComfortLevel') {
+      analysisKey = 'techComfortAnalysis';
+    } else if (fieldName === 'freeTimeActivities') {
       analysisKey = 'freeTimeAnalysis';
     } else if (fieldName === 'currentReading') {
       analysisKey = 'currentReadingAnalysis';
@@ -585,7 +569,8 @@ export function StepPersonalProfile({
     
     const fieldAnalysis = prefilledMetadata[analysisKey] as any;
     if (fieldAnalysis?.sourceQuotes?.length > 0) {
-      return 'ai_transcript';
+      // Use the dataSource from the analysis object if available
+      return fieldAnalysis.dataSource || 'ai_analysis';
     }
     
     // Check if field was prefilled from GHL
@@ -635,7 +620,7 @@ export function StepPersonalProfile({
         fieldName: 'Passions & Interests',
         fieldValue: watchedPassions || '',
         currentValue: watchedPassions || '',
-        dataSource: 'ai_transcript' as const,
+        dataSource: dataSource as 'ai_analysis' | 'ai_transcript' | 'ghl_crm' | 'manual_entry' | 'unknown',  // Use actual dataSource from API
       };
     }
     
