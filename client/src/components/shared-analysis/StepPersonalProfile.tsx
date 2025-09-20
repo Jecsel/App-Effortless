@@ -337,7 +337,8 @@ export function StepPersonalProfile({
                 aiModel: response.aiMetadata.currentReading.details?.aiModel,
                 aiProvider: response.aiMetadata.currentReading.details?.aiProvider,
                 analysisTimestamp: response.aiMetadata.currentReading.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.currentReading.details?.logicSummary
+                logicSummary: response.aiMetadata.currentReading.details?.logicSummary,
+                transcript: response.aiMetadata.currentReading.details?.transcript
               }
             })
           };
@@ -1136,10 +1137,19 @@ export function StepPersonalProfile({
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary}
-                              analysisPrompt={prefilledMetadata.currentReadingAnalysis?.analysisPrompt}
-                              aiModel={prefilledMetadata.currentReadingAnalysis?.aiModel}
-                              aiProvider={prefilledMetadata.currentReadingAnalysis?.aiProvider}
-                              analysisTimestamp={prefilledMetadata.currentReadingAnalysis?.analysisTimestamp}
+                              analysisPrompt={(prefilledMetadata.currentReadingAnalysis as any)?.analysisPrompt}
+                              aiModel={(prefilledMetadata.currentReadingAnalysis as any)?.aiModel}
+                              aiProvider={(prefilledMetadata.currentReadingAnalysis as any)?.aiProvider}
+                              analysisTimestamp={(prefilledMetadata.currentReadingAnalysis as any)?.analysisTimestamp}
+                              details={{
+                                analysisPrompt: (prefilledMetadata.currentReadingAnalysis as any)?.analysisPrompt,
+                                transcript: (prefilledMetadata.currentReadingAnalysis as any)?.transcript,
+                                sourceQuotes: prefilledMetadata.currentReadingAnalysis?.sourceQuotes,
+                                aiModel: (prefilledMetadata.currentReadingAnalysis as any)?.aiModel,
+                                aiProvider: (prefilledMetadata.currentReadingAnalysis as any)?.aiProvider,
+                                analysisTimestamp: (prefilledMetadata.currentReadingAnalysis as any)?.analysisTimestamp,
+                                logicSummary: (prefilledMetadata.currentReadingAnalysis as any)?.logicSummary
+                              }}
                               shareToken={shareToken}
                               fieldPath="personalProfile.currentReading"
                               fieldName="Current Reading/Learning"
