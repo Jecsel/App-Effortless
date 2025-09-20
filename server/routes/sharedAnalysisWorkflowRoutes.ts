@@ -3027,6 +3027,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         
         // Handle other Step 2 fields with AI analysis
         const step2AIFields = [
+          { field: 'website', analysis: aiConfidenceScores?.websiteAnalysis },
           { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
           { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
           { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
@@ -3037,11 +3038,27 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         step2AIFields.forEach(({ field, analysis }) => {
           if (stepData[field] && !aiMetadata[field]) {
             if (analysis) {
+              // Ensure the details object has the complete structure like Step 1
+              const details: any = {
+                analysisPrompt: analysis.analysisPrompt || 'Analysis performed using multi-source orchestration',
+                sourceQuotes: analysis.sourceQuotes || [],
+                aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysis.aiProvider || 'claude',
+                logicSummary: analysis.logicSummary || analysis.summary || 'Data analyzed from meeting transcript',
+                analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
+                confidence: Math.round((analysis.confidence || 0.7) * 100)
+              };
+              
+              // Include any additional fields from the analysis
+              if (analysis.metadata) {
+                details.metadata = analysis.metadata;
+              }
+              
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((analysis.confidence || 0.7) * 100),
                 summary: analysis.summary || 'Data analyzed from meeting transcript',
-                details: analysis
+                details
               };
             } else if (aiConfidenceScores?.autoAnalyzed) {
               aiMetadata[field] = {
