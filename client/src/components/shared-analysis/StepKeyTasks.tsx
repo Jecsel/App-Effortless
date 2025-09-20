@@ -1210,7 +1210,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                                 <span className="text-blue-600 mt-1.5 flex-shrink-0">•</span>
                                 <div className="flex-1 flex items-start justify-between">
                                   <span className="text-gray-700 leading-relaxed">
-                                    {task}
+                                    {typeof task === 'object' && task && 'text' in task ? (task as any).text : task}
                                   </span>
                                   {/* Subtle edit/remove buttons on hover */}
                                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
