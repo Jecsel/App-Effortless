@@ -122,6 +122,12 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    analysisPrompt?: string;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
+    logicSummary?: string;
+    transcript?: string;
   };
   freeTimeAnalysis?: {
     sourceQuotes: Array<{
@@ -132,6 +138,12 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    analysisPrompt?: string;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
+    logicSummary?: string;
+    transcript?: string;
   };
 }
 
@@ -600,6 +612,15 @@ export function StepPersonalProfile({
         aiModel: prefilledMetadata.passionAnalysis?.aiModel,
         aiProvider: prefilledMetadata.passionAnalysis?.aiProvider,
         analysisTimestamp: prefilledMetadata.passionAnalysis?.analysisTimestamp,
+        details: {
+          analysisPrompt: prefilledMetadata.passionAnalysis?.analysisPrompt,
+          transcript: (prefilledMetadata.passionAnalysis as any)?.transcript,
+          sourceQuotes: prefilledMetadata.passionAnalysis?.sourceQuotes,
+          aiModel: prefilledMetadata.passionAnalysis?.aiModel,
+          aiProvider: prefilledMetadata.passionAnalysis?.aiProvider,
+          analysisTimestamp: prefilledMetadata.passionAnalysis?.analysisTimestamp,
+          logicSummary: (prefilledMetadata.passionAnalysis as any)?.logicSummary
+        },
         shareToken,
         fieldPath: 'personalProfile.passions',
         fieldName: 'Passions & Interests',
