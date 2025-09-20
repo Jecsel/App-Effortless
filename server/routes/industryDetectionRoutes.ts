@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { detectIndustryFromTranscript, quickIndustryDetection } from '../services/smartIndustryDetector';
+import { industryDetectionService } from '../services/industryDetectionService';
 import { db } from '../db';
 import { transcripts } from '../../shared/schema';
 import { eq } from 'drizzle-orm';
@@ -123,6 +124,87 @@ router.post('/test', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to test industry detection'
+    });
+  }
+});
+
+// Enhanced industry detection test endpoint
+router.post('/test-enhanced', async (req, res) => {
+  try {
+    const { 
+      transcript, 
+      website, 
+      businessDescription, 
+      currentIndustry,
+      customIndustry,
+      testScenarios 
+    } = req.body;
+
+    // If test scenarios are provided, run them
+    if (testScenarios && Array.isArray(testScenarios)) {
+      const results = [];
+      
+      for (const scenario of testScenarios) {
+        const result = await industryDetectionService.detectIndustry({
+          transcript: scenario.transcript,
+          website: scenario.website,
+          businessDescription: scenario.businessDescription,
+          currentIndustry: scenario.currentIndustry,
+          customIndustry: scenario.customIndustry
+        });
+        
+        results.push({
+          scenario: scenario.name || 'Unnamed',
+          detectedIndustry: result.detectedIndustry,
+          confidence: result.confidence,
+          sources: result.sources.map(s => ({ 
+            type: s.type, 
+            weight: s.weight, 
+            evidenceCount: s.evidence.length 
+          })),
+          aiModel: result.aiModel,
+          fallbackUsed: !!(result.fallbackAnalysis?.websiteIndustry || result.fallbackAnalysis?.suggestedCategory)
+        });
+      }
+      
+      return res.json({
+        success: true,
+        results,
+        summary: {
+          totalScenarios: results.length,
+          averageConfidence: results.reduce((sum, r) => sum + r.confidence, 0) / results.length,
+          uniqueIndustries: Array.from(new Set(results.map(r => r.detectedIndustry)))
+        }
+      });
+    }
+    
+    // Single detection test
+    const result = await industryDetectionService.detectIndustry({
+      transcript,
+      website,
+      businessDescription,
+      currentIndustry,
+      customIndustry
+    });
+
+    res.json({
+      success: true,
+      data: result,
+      debug: {
+        hasTranscript: !!transcript,
+        hasWebsite: !!website,
+        hasDescription: !!businessDescription,
+        hasCurrentIndustry: !!currentIndustry,
+        hasCustom: !!customIndustry
+      }
+    });
+
+  } catch (error) {
+    console.error('Error in enhanced industry detection test:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to test enhanced industry detection',
+      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
