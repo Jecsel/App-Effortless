@@ -2859,6 +2859,9 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                                   Array.isArray(aiConfidenceScores.prefilledFrom) && 
                                   aiConfidenceScores.prefilledFrom.includes(field);
           
+          // Additional check: If basic contact field has value and no individual AI analysis, it's likely from GHL
+          const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
+          
           if (hasAnalysisData) {
             // Field has AI analysis data - don't require global autoAnalyzed flag
             fieldMetadata = {
@@ -2879,16 +2882,19 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 confidence: analysis.confidence
               };
             }
-          } else if (isBasicContactField && isGhlPrefilled) {
+          } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
             // Basic contact fields from GHL should always be marked as GHL source
+            // This includes fields that are explicitly marked as prefilled OR
+            // basic contact fields with values that aren't AI-analyzed
             fieldMetadata = {
               dataSource: 'ghl_crm',
               confidence: 95,
               summary: 'Data synced from GoHighLevel CRM'
             };
-          } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed) {
+          } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed && !isBasicContactField) {
             // Only apply autoAnalyzed logic to fields that CAN be AI-analyzed
             // This prevents basic contact fields from being incorrectly marked as AI-analyzed
+            // Double-check it's not a basic contact field
             fieldMetadata = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
@@ -2902,12 +2908,22 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               summary: 'Data synced from GoHighLevel CRM'
             };
           } else {
-            // Field has value but no AI analysis - mark as manual or unknown source
-            fieldMetadata = {
-              dataSource: 'manual_entry',
-              confidence: 0,
-              summary: 'Data entered manually'
-            };
+            // Field has value but no AI analysis - check what type of field it is
+            if (isBasicContactField && hasFieldValue) {
+              // Basic contact fields with values but no explicit source are likely from GHL
+              fieldMetadata = {
+                dataSource: 'ghl_crm',
+                confidence: 95,
+                summary: 'Data synced from GoHighLevel CRM'
+              };
+            } else {
+              // Other fields without AI analysis are manual entries
+              fieldMetadata = {
+                dataSource: 'manual_entry',
+                confidence: 0,
+                summary: 'Data entered manually'
+              };
+            }
           }
           
           aiMetadata[field] = fieldMetadata;
