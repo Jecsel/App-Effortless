@@ -2780,8 +2780,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           // Determine the data source and metadata
           let fieldMetadata: any = {};
           
-          if (hasAnalysisData && aiConfidenceScores.autoAnalyzed) {
-            // Field has AI analysis data
+          if (hasAnalysisData) {
+            // Field has AI analysis data - don't require global autoAnalyzed flag
             fieldMetadata = {
               dataSource: 'ai_analysis',
               confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
