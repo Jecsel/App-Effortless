@@ -1210,17 +1210,17 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
                             analysisType="freeTime"
                             summary={prefilledMetadata.freeTimeAnalysis?.summary}
-                            analysisPrompt={prefilledMetadata.freeTimeAnalysis?.analysisPrompt}
-                            aiModel={prefilledMetadata.freeTimeAnalysis?.aiModel}
-                            aiProvider={prefilledMetadata.freeTimeAnalysis?.aiProvider}
-                            analysisTimestamp={prefilledMetadata.freeTimeAnalysis?.analysisTimestamp}
+                            analysisPrompt={(prefilledMetadata.freeTimeAnalysis as any)?.analysisPrompt}
+                            aiModel={(prefilledMetadata.freeTimeAnalysis as any)?.aiModel}
+                            aiProvider={(prefilledMetadata.freeTimeAnalysis as any)?.aiProvider}
+                            analysisTimestamp={(prefilledMetadata.freeTimeAnalysis as any)?.analysisTimestamp}
                             details={{
-                              analysisPrompt: prefilledMetadata.freeTimeAnalysis?.analysisPrompt,
+                              analysisPrompt: (prefilledMetadata.freeTimeAnalysis as any)?.analysisPrompt,
                               transcript: (prefilledMetadata.freeTimeAnalysis as any)?.transcript,
                               sourceQuotes: prefilledMetadata.freeTimeAnalysis?.sourceQuotes,
-                              aiModel: prefilledMetadata.freeTimeAnalysis?.aiModel,
-                              aiProvider: prefilledMetadata.freeTimeAnalysis?.aiProvider,
-                              analysisTimestamp: prefilledMetadata.freeTimeAnalysis?.analysisTimestamp,
+                              aiModel: (prefilledMetadata.freeTimeAnalysis as any)?.aiModel,
+                              aiProvider: (prefilledMetadata.freeTimeAnalysis as any)?.aiProvider,
+                              analysisTimestamp: (prefilledMetadata.freeTimeAnalysis as any)?.analysisTimestamp,
                               logicSummary: (prefilledMetadata.freeTimeAnalysis as any)?.logicSummary
                             }}
                             shareToken={shareToken}
