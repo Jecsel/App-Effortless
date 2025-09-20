@@ -16,6 +16,10 @@ export interface FreeTimeAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 export class FreeTimeAnalysisService {
@@ -59,7 +63,11 @@ export class FreeTimeAnalysisService {
           freeTimeActivities: analysisResult.freeTimeActivities || '',
           confidence: Math.min(analysisResult.confidence || 0.7, 0.95),
           sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Free time activities inferred from conversation context.'
+          summary: analysisResult.summary || 'Free time activities inferred from conversation context.',
+          analysisPrompt: prompt,
+          aiProvider: 'claude',
+          aiModel: 'claude-3-5-sonnet-20241022',
+          analysisTimestamp: new Date().toISOString()
         };
 
         SharedAnalysisLogger.info('Free time activities analysis completed', {

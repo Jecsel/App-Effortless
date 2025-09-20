@@ -16,6 +16,10 @@ export interface CurrentReadingAnalysisResult {
     confidence: number;
   }>;
   summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 export class CurrentReadingAnalysisService {
@@ -59,7 +63,11 @@ export class CurrentReadingAnalysisService {
           currentReading: analysisResult.currentReading || '',
           confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
           sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.'
+          summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.',
+          analysisPrompt: prompt,
+          aiProvider: 'claude',
+          aiModel: 'claude-3-5-sonnet-20241022',
+          analysisTimestamp: new Date().toISOString()
         };
 
         SharedAnalysisLogger.info('Current reading analysis completed', {

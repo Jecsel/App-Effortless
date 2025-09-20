@@ -1348,7 +1348,13 @@ export class AIWorkflowAnalyzer {
         data.currentReading = currentReadingResult.currentReading;
         metadata.currentReadingAnalysis = {
           sourceQuotes: currentReadingResult.sourceQuotes,
-          summary: currentReadingResult.summary
+          summary: currentReadingResult.summary,
+          analysisPrompt: (currentReadingResult as any).analysisPrompt,
+          aiModel: (currentReadingResult as any).aiModel,
+          aiProvider: (currentReadingResult as any).aiProvider,
+          logicSummary: currentReadingResult.summary,
+          analysisTimestamp: (currentReadingResult as any).analysisTimestamp,
+          confidence: currentReadingResult.confidence
         };
         confidenceSum += currentReadingResult.confidence;
         fieldCount++;
