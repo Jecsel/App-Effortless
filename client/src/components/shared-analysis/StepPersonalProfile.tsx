@@ -301,7 +301,8 @@ export function StepPersonalProfile({
                 aiModel: response.aiMetadata.personality.details?.aiModel,
                 aiProvider: response.aiMetadata.personality.details?.aiProvider,
                 analysisTimestamp: response.aiMetadata.personality.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.personality.details?.logicSummary
+                logicSummary: response.aiMetadata.personality.details?.logicSummary,
+                transcript: response.aiMetadata.personality.details?.transcript
               }
             }),
             ...(response.aiMetadata?.techComfortLevel && {
@@ -313,7 +314,8 @@ export function StepPersonalProfile({
                 aiModel: response.aiMetadata.techComfortLevel.details?.aiModel,
                 aiProvider: response.aiMetadata.techComfortLevel.details?.aiProvider,
                 analysisTimestamp: response.aiMetadata.techComfortLevel.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.techComfortLevel.details?.logicSummary
+                logicSummary: response.aiMetadata.techComfortLevel.details?.logicSummary,
+                transcript: response.aiMetadata.techComfortLevel.details?.transcript
               }
             }),
             ...(response.aiMetadata?.freeTimeActivities && {
@@ -325,7 +327,8 @@ export function StepPersonalProfile({
                 aiModel: response.aiMetadata.freeTimeActivities.details?.aiModel,
                 aiProvider: response.aiMetadata.freeTimeActivities.details?.aiProvider,
                 analysisTimestamp: response.aiMetadata.freeTimeActivities.details?.analysisTimestamp,
-                logicSummary: response.aiMetadata.freeTimeActivities.details?.logicSummary
+                logicSummary: response.aiMetadata.freeTimeActivities.details?.logicSummary,
+                transcript: response.aiMetadata.freeTimeActivities.details?.transcript
               }
             }),
             ...(response.aiMetadata?.currentReading && {
@@ -1056,6 +1059,15 @@ export function StepPersonalProfile({
                             aiModel={prefilledMetadata.personalityAnalysis?.aiModel}
                             aiProvider={prefilledMetadata.personalityAnalysis?.aiProvider}
                             analysisTimestamp={prefilledMetadata.personalityAnalysis?.analysisTimestamp}
+                            details={{
+                              analysisPrompt: prefilledMetadata.personalityAnalysis?.analysisPrompt,
+                              transcript: (prefilledMetadata.personalityAnalysis as any)?.transcript,
+                              sourceQuotes: prefilledMetadata.personalityAnalysis?.sourceQuotes,
+                              aiModel: prefilledMetadata.personalityAnalysis?.aiModel,
+                              aiProvider: prefilledMetadata.personalityAnalysis?.aiProvider,
+                              analysisTimestamp: prefilledMetadata.personalityAnalysis?.analysisTimestamp,
+                              logicSummary: (prefilledMetadata.personalityAnalysis as any)?.logicSummary
+                            }}
                             shareToken={shareToken}
                             fieldPath="personalProfile.personality"
                             fieldName="Personality & Communication Style"
@@ -1104,6 +1116,15 @@ export function StepPersonalProfile({
                               aiModel={prefilledMetadata.techComfortAnalysis?.aiModel}
                               aiProvider={prefilledMetadata.techComfortAnalysis?.aiProvider}
                               analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
+                              details={{
+                                analysisPrompt: prefilledMetadata.techComfortAnalysis?.analysisPrompt,
+                                transcript: (prefilledMetadata.techComfortAnalysis as any)?.transcript,
+                                sourceQuotes: prefilledMetadata.techComfortAnalysis?.sourceQuotes,
+                                aiModel: prefilledMetadata.techComfortAnalysis?.aiModel,
+                                aiProvider: prefilledMetadata.techComfortAnalysis?.aiProvider,
+                                analysisTimestamp: prefilledMetadata.techComfortAnalysis?.analysisTimestamp,
+                                logicSummary: (prefilledMetadata.techComfortAnalysis as any)?.logicSummary
+                              }}
                               fieldName="Technology Comfort Level"
                               shareToken={shareToken}
                               fieldPath="personalProfile.techComfortLevel"
@@ -1189,6 +1210,19 @@ export function StepPersonalProfile({
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
                             analysisType="freeTime"
                             summary={prefilledMetadata.freeTimeAnalysis?.summary}
+                            analysisPrompt={prefilledMetadata.freeTimeAnalysis?.analysisPrompt}
+                            aiModel={prefilledMetadata.freeTimeAnalysis?.aiModel}
+                            aiProvider={prefilledMetadata.freeTimeAnalysis?.aiProvider}
+                            analysisTimestamp={prefilledMetadata.freeTimeAnalysis?.analysisTimestamp}
+                            details={{
+                              analysisPrompt: prefilledMetadata.freeTimeAnalysis?.analysisPrompt,
+                              transcript: (prefilledMetadata.freeTimeAnalysis as any)?.transcript,
+                              sourceQuotes: prefilledMetadata.freeTimeAnalysis?.sourceQuotes,
+                              aiModel: prefilledMetadata.freeTimeAnalysis?.aiModel,
+                              aiProvider: prefilledMetadata.freeTimeAnalysis?.aiProvider,
+                              analysisTimestamp: prefilledMetadata.freeTimeAnalysis?.analysisTimestamp,
+                              logicSummary: (prefilledMetadata.freeTimeAnalysis as any)?.logicSummary
+                            }}
                             shareToken={shareToken}
                             fieldPath="personalProfile.freeTimeActivities"
                             fieldName="Free Time Activities"
