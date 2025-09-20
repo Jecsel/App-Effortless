@@ -79,15 +79,25 @@ export function SmartIndustryMultiSelector({
   
   const { toast } = useToast();
 
+  // Helper functions to identify and manage custom entries
+  const isCustomEntry = (entry: string) => entry.startsWith('custom:');
+  const getCustomEntryLabel = (entry: string) => entry.replace('custom:', '');
+  const makeCustomEntry = (label: string) => `custom:${label}`;
+  
+  // Separate predefined and custom entries
+  const predefinedEntries = safeValue.filter(v => !isCustomEntry(v) && v !== 'Other');
+  const customEntries = safeValue.filter(v => isCustomEntry(v));
+  const hasOther = safeValue.includes('Other');
+
   // Check if "Other" is selected to show custom input
   useEffect(() => {
-    if (safeValue.includes('Other')) {
+    if (safeValue.includes('Other') || customEntries.length > 0) {
       setShowCustomInput(true);
     } else {
       setShowCustomInput(false);
       setCustomInput('');
     }
-  }, [safeValue]);
+  }, [safeValue, customEntries.length]);
 
   // AI analysis for custom input
   const analyzeCustomInput = async (input: string) => {
@@ -132,13 +142,15 @@ export function SmartIndustryMultiSelector({
     
     if (industry === 'Other') {
       if (currentValues.includes('Other')) {
-        // Remove "Other" and any custom values
+        // Remove "Other" and all custom entries
         const filtered = currentValues.filter(v => 
-          v !== 'Other' && INDUSTRY_TYPES.includes(v as any)
+          v !== 'Other' && !isCustomEntry(v)
         );
         onChange(filtered);
         setShowCustomInput(false);
         setCustomInput('');
+        setAiSuggestion(null);
+        setShowSuggestion(false);
       } else {
         // Add "Other"
         onChange([...currentValues, 'Other']);
@@ -156,25 +168,51 @@ export function SmartIndustryMultiSelector({
   };
 
   const handleCustomInputAdd = () => {
-    if (customInput.trim() && !safeValue.includes(customInput.trim())) {
-      const newValues = [...safeValue];
-      // Remove "Other" and add the custom value
-      const filtered = newValues.filter(v => v !== 'Other');
-      onChange([...filtered, customInput.trim()]);
-      setCustomInput('');
-      setShowCustomInput(false);
-      setAiSuggestion(null);
-      setShowSuggestion(false);
+    const trimmedInput = customInput.trim();
+    if (trimmedInput) {
+      const customEntry = makeCustomEntry(trimmedInput);
+      // Check if this custom entry already exists
+      if (!safeValue.includes(customEntry)) {
+        const newValues = [...safeValue];
+        // Ensure "Other" is selected when adding custom entries
+        if (!newValues.includes('Other')) {
+          newValues.push('Other');
+        }
+        // Add the custom entry
+        newValues.push(customEntry);
+        onChange(newValues);
+        setCustomInput('');
+        setAiSuggestion(null);
+        setShowSuggestion(false);
+        toast({
+          title: "Custom industry added",
+          description: `Added "${trimmedInput}" as a custom industry.`
+        });
+      } else {
+        toast({
+          title: "Already added",
+          description: `"${trimmedInput}" has already been added.`,
+          variant: "destructive"
+        });
+      }
     }
   };
 
   const acceptAISuggestion = () => {
     if (aiSuggestion && !safeValue.includes(aiSuggestion.match)) {
       const newValues = [...safeValue];
-      // Remove "Other" and add the AI suggestion
-      const filtered = newValues.filter(v => v !== 'Other');
-      onChange([...filtered, aiSuggestion.match]);
-      setShowCustomInput(false);
+      // Check if the AI suggestion is a predefined industry
+      if (INDUSTRY_TYPES.includes(aiSuggestion.match as any)) {
+        // Add as predefined industry
+        newValues.push(aiSuggestion.match);
+      } else {
+        // Add as custom entry
+        if (!newValues.includes('Other')) {
+          newValues.push('Other');
+        }
+        newValues.push(makeCustomEntry(aiSuggestion.match));
+      }
+      onChange(newValues);
       setCustomInput('');
       setShowSuggestion(false);
       toast({
@@ -191,17 +229,42 @@ export function SmartIndustryMultiSelector({
   };
 
   const removeIndustry = (industry: string) => {
-    onChange(safeValue.filter(v => v !== industry));
+    const newValues = safeValue.filter(v => v !== industry);
+    // If removing a custom entry and no other custom entries exist, consider removing "Other"
+    if (isCustomEntry(industry)) {
+      const remainingCustomEntries = newValues.filter(v => isCustomEntry(v));
+      if (remainingCustomEntries.length === 0 && newValues.includes('Other')) {
+        // Optional: Keep "Other" if user wants to add more custom entries
+        // Or remove it: newValues = newValues.filter(v => v !== 'Other');
+      }
+    }
+    // If removing "Other", also remove all custom entries
+    if (industry === 'Other') {
+      onChange(newValues.filter(v => !isCustomEntry(v) && v !== 'Other'));
+    } else {
+      onChange(newValues);
+    }
   };
 
   const getCurrentDisplayValue = () => {
-    if (safeValue.length === 0) {
+    // Count actual industries (excluding 'Other' when it's just a placeholder for custom entries)
+    const displayCount = predefinedEntries.length + customEntries.length + (hasOther && customEntries.length === 0 ? 1 : 0);
+    
+    if (displayCount === 0) {
       return placeholder;
     }
-    if (safeValue.length === 1) {
-      return INDUSTRY_DISPLAY_LABELS[safeValue[0]] || safeValue[0];
+    if (displayCount === 1) {
+      if (predefinedEntries.length === 1) {
+        return INDUSTRY_DISPLAY_LABELS[predefinedEntries[0]] || predefinedEntries[0];
+      }
+      if (customEntries.length === 1) {
+        return getCustomEntryLabel(customEntries[0]);
+      }
+      if (hasOther && customEntries.length === 0) {
+        return 'Other';
+      }
     }
-    return `${safeValue.length} industries selected`;
+    return `${displayCount} industries selected`;
   };
 
   return (
@@ -209,11 +272,13 @@ export function SmartIndustryMultiSelector({
       {/* Selected Industries Display */}
       {safeValue.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {safeValue.map((industry) => (
+          {/* Predefined industries */}
+          {predefinedEntries.map((industry) => (
             <Badge 
               key={industry} 
               variant="secondary"
               className="flex items-center gap-1 px-3 py-1"
+              data-testid={`badge-predefined-${industry}`}
             >
               <span className="text-xs">{INDUSTRY_DISPLAY_LABELS[industry] || industry}</span>
               <button
@@ -221,11 +286,54 @@ export function SmartIndustryMultiSelector({
                 onClick={() => removeIndustry(industry)}
                 className="ml-1 hover:text-destructive transition-colors"
                 disabled={disabled}
+                data-testid={`remove-predefined-${industry}`}
               >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
+          
+          {/* Custom entries with visual distinction */}
+          {customEntries.map((customEntry) => (
+            <Badge 
+              key={customEntry} 
+              variant="outline"
+              className="flex items-center gap-1 px-3 py-1 bg-blue-50 border-blue-200 text-blue-700 dark:bg-blue-950 dark:border-blue-800 dark:text-blue-300"
+              data-testid={`badge-custom-${customEntry}`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span className="text-xs">{getCustomEntryLabel(customEntry)}</span>
+              <button
+                type="button"
+                onClick={() => removeIndustry(customEntry)}
+                className="ml-1 hover:text-destructive transition-colors"
+                disabled={disabled}
+                data-testid={`remove-custom-${customEntry}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          
+          {/* Show 'Other' badge only if selected but no custom entries yet */}
+          {hasOther && customEntries.length === 0 && (
+            <Badge 
+              variant="outline"
+              className="flex items-center gap-1 px-3 py-1"
+              data-testid="badge-other"
+            >
+              <span className="text-xs">Other (add custom below)</span>
+              <button
+                type="button"
+                onClick={() => removeIndustry('Other')}
+                className="ml-1 hover:text-destructive transition-colors"
+                disabled={disabled}
+                data-testid="remove-other"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
         </div>
       )}
 
@@ -263,13 +371,13 @@ export function SmartIndustryMultiSelector({
                 >
                   <div className={cn(
                     "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                    safeValue.includes(industry) 
+                    safeValue.includes(industry) || (industry === 'Other' && (hasOther || customEntries.length > 0))
                       ? "bg-primary text-primary-foreground" 
                       : "opacity-50"
                   )}>
                     <Check className={cn(
                       "h-4 w-4",
-                      safeValue.includes(industry) ? "opacity-100" : "opacity-0"
+                      safeValue.includes(industry) || (industry === 'Other' && (hasOther || customEntries.length > 0)) ? "opacity-100" : "opacity-0"
                     )} />
                   </div>
                   {INDUSTRY_DISPLAY_LABELS[industry] || industry}
@@ -280,11 +388,15 @@ export function SmartIndustryMultiSelector({
         </PopoverContent>
       </Popover>
 
-      {/* Custom Input Field - Only show when "Other" is selected */}
-      {showCustomInput && safeValue.includes('Other') && (
+      {/* Custom Input Field - Show when "Other" is selected or custom entries exist */}
+      {showCustomInput && (hasOther || customEntries.length > 0) && (
         <div className="space-y-2">
-          <Label htmlFor="custom-industry" className="text-sm font-medium">
-            Add a custom industry
+          <Label htmlFor="custom-industry" className="text-sm font-medium flex items-center gap-2">
+            <Sparkles className="h-3 w-3 text-blue-500" />
+            Add custom industries
+            <span className="text-xs text-muted-foreground font-normal">
+              ({customEntries.length} custom {customEntries.length === 1 ? 'entry' : 'entries'} added)
+            </span>
           </Label>
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -301,6 +413,7 @@ export function SmartIndustryMultiSelector({
                   }
                 }}
                 className={cn(isAnalyzing && "pr-10")}
+                data-testid="input-custom-industry"
               />
               {isAnalyzing && (
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -313,28 +426,33 @@ export function SmartIndustryMultiSelector({
               size="sm"
               onClick={handleCustomInputAdd}
               disabled={!customInput.trim() || disabled}
+              data-testid="button-add-custom"
             >
+              <Plus className="h-3 w-3 mr-1" />
               Add
             </Button>
           </div>
           
-          {/* Back to predefined option */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              const filtered = safeValue.filter(v => v !== 'Other');
-              onChange(filtered);
-              setShowCustomInput(false);
-              setCustomInput('');
-              setAiSuggestion(null);
-              setShowSuggestion(false);
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            ← Remove custom option
-          </Button>
+          {/* Remove all custom entries */}
+          {(hasOther || customEntries.length > 0) && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const filtered = safeValue.filter(v => v !== 'Other' && !isCustomEntry(v));
+                onChange(filtered);
+                setShowCustomInput(false);
+                setCustomInput('');
+                setAiSuggestion(null);
+                setShowSuggestion(false);
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground"
+              data-testid="button-remove-all-custom"
+            >
+              ← Remove all custom industries
+            </Button>
+          )}
         </div>
       )}
 
