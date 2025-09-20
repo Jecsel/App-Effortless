@@ -19,10 +19,6 @@ export interface EnhancedBusinessAnalysis {
         confidence: number;
       }>;
       extractedTypes: string[];
-      analysisPrompt?: string;
-      aiModel?: string;
-      aiProvider?: string;
-      analysisTimestamp?: string;
     };
     companyValuesAnalysis: {
       confidence: number;
@@ -33,10 +29,6 @@ export interface EnhancedBusinessAnalysis {
         confidence: number;
       }>;
       extractedValues: string[];
-      analysisPrompt?: string;
-      aiModel?: string;
-      aiProvider?: string;
-      analysisTimestamp?: string;
     };
     softwareToolsAnalysis: {
       confidence: number;
@@ -47,10 +39,6 @@ export interface EnhancedBusinessAnalysis {
         confidence: number;
       }>;
       extractedTools: string[];
-      analysisPrompt?: string;
-      aiModel?: string;
-      aiProvider?: string;
-      analysisTimestamp?: string;
     };
     industryTemplate?: {
       industryType: string;
@@ -155,27 +143,9 @@ export class EnhancedBusinessAnalysisService {
         currentSoftwareTools: finalSoftwareTools,
         businessRunningLength,
         metadata: {
-          clientTypesAnalysis: {
-            ...clientTypesAnalysis,
-            analysisPrompt: (clientTypesAnalysis as any).analysisPrompt,
-            aiModel: (clientTypesAnalysis as any).aiModel,
-            aiProvider: (clientTypesAnalysis as any).aiProvider,
-            analysisTimestamp: (clientTypesAnalysis as any).analysisTimestamp
-          },
-          companyValuesAnalysis: {
-            ...companyValuesAnalysis,
-            analysisPrompt: (companyValuesAnalysis as any).analysisPrompt,
-            aiModel: (companyValuesAnalysis as any).aiModel,
-            aiProvider: (companyValuesAnalysis as any).aiProvider,
-            analysisTimestamp: (companyValuesAnalysis as any).analysisTimestamp
-          },
-          softwareToolsAnalysis: {
-            ...softwareToolsAnalysis,
-            analysisPrompt: (softwareToolsAnalysis as any).analysisPrompt,
-            aiModel: (softwareToolsAnalysis as any).aiModel,
-            aiProvider: (softwareToolsAnalysis as any).aiProvider,
-            analysisTimestamp: (softwareToolsAnalysis as any).analysisTimestamp
-          },
+          clientTypesAnalysis,
+          companyValuesAnalysis,
+          softwareToolsAnalysis,
           industryTemplate
         }
       };
@@ -206,29 +176,17 @@ export class EnhancedBusinessAnalysisService {
           clientTypesAnalysis: {
             confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedTypes: fallbackClientTypes,
-            analysisPrompt: 'Fallback - no analysis performed',
-            aiModel: 'none',
-            aiProvider: 'fallback',
-            analysisTimestamp: new Date().toISOString()
+            extractedTypes: fallbackClientTypes
           },
           companyValuesAnalysis: {
             confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedValues: fallbackCompanyValues,
-            analysisPrompt: 'Fallback - no analysis performed',
-            aiModel: 'none',
-            aiProvider: 'fallback',
-            analysisTimestamp: new Date().toISOString()
+            extractedValues: fallbackCompanyValues
           },
           softwareToolsAnalysis: {
             confidence: 0.4, // Low confidence for error fallback
             evidenceQuotes: [],
-            extractedTools: fallbackSoftwareTools,
-            analysisPrompt: 'Fallback - no analysis performed',
-            aiModel: 'none',
-            aiProvider: 'fallback',
-            analysisTimestamp: new Date().toISOString()
+            extractedTools: fallbackSoftwareTools
           },
           industryTemplate,
           error: error instanceof Error ? error.message : 'Unknown error',
@@ -749,10 +707,6 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
   private static async callClaudeAnalysis(prompt: string, analysisType: string) {
     console.log(`[EnhancedBusinessAnalysisService] Starting AI analysis for: ${analysisType}`);
     
-    const analysisTimestamp = new Date().toISOString();
-    const aiModel = 'claude-sonnet-4-20250514';
-    const aiProvider = 'claude';
-    
     try {
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -762,7 +716,7 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
           'anthropic-version': '2023-06-01'
         },
         body: JSON.stringify({
-          model: aiModel,
+          model: 'claude-sonnet-4-20250514',
           max_tokens: 1500,
           temperature: 0.2,
           messages: [{ role: 'user', content: prompt }]
@@ -836,16 +790,7 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
         hasEvidence: result.evidenceQuotes.length > 0
       });
       
-      // Add AI metadata to result
-      const enrichedResult = {
-        ...result,
-        analysisPrompt: prompt,
-        aiModel,
-        aiProvider,
-        analysisTimestamp
-      };
-      
-      return enrichedResult;
+      return result;
 
     } catch (error: any) {
       console.error(`[EnhancedBusinessAnalysisService] Error in ${analysisType} analysis:`, error.message);
@@ -858,11 +803,7 @@ Return ONLY the time period as a simple string (e.g., "5 years", "10+ years", "S
         extractedValues: [],
         extractedTools: [],
         confidence: 0.3, // Very low confidence for error cases
-        evidenceQuotes: [],
-        analysisPrompt: prompt,
-        aiModel,
-        aiProvider,
-        analysisTimestamp
+        evidenceQuotes: []
       };
     }
   }
