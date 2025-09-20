@@ -272,21 +272,42 @@ export class WorkflowStepManager {
       
       // Pre-fill contact information if available
       if (contactData.source !== 'none') {
-        if (contactData.fullName) submissionValues.fullName = contactData.fullName;
-        if (contactData.email) submissionValues.email = contactData.email;
-        if (contactData.mobile) submissionValues.mobile = contactData.mobile;
+        const prefilledFields = [];
+        
+        if (contactData.fullName) {
+          submissionValues.fullName = contactData.fullName;
+          prefilledFields.push('fullName');
+        }
+        if (contactData.email) {
+          submissionValues.email = contactData.email;
+          prefilledFields.push('email');
+        }
+        if (contactData.mobile) {
+          submissionValues.mobile = contactData.mobile;
+          prefilledFields.push('mobile');
+        }
         
         // Pre-fill business information if available from GHL
-        if (contactData.website) submissionValues.website = contactData.website;
-        if (contactData.industryType) submissionValues.industryType = contactData.industryType;
-        if (contactData.businessDescription) submissionValues.businessDescription = contactData.businessDescription;
+        if (contactData.website) {
+          submissionValues.website = contactData.website;
+          prefilledFields.push('website');
+        }
+        if (contactData.industryType) {
+          submissionValues.industryType = contactData.industryType;
+          prefilledFields.push('industryType');
+        }
+        if (contactData.businessDescription) {
+          submissionValues.businessDescription = contactData.businessDescription;
+          prefilledFields.push('businessDescription');
+        }
         
         // Create field-specific aiMetadata entries for GHL-prefilled fields
         const ghlFieldMetadata = this.createGHLFieldMetadata(contactData);
         
         // Add metadata for pre-filled fields
         submissionValues.aiConfidenceScores = {
-          prefilledFrom: contactData.source,
+          prefilledFrom: prefilledFields,  // Array of field names that were prefilled
+          prefilledSource: contactData.source,  // Keep the source for reference
           prefilledConfidence: contactData.confidence,
           ...ghlFieldMetadata, // Include field-specific metadata
         };

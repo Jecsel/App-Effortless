@@ -2854,10 +2854,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           // Define which fields can be AI-analyzed
           const isAIAnalyzableField = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'].includes(field);
           
-          // Check if field is prefilled from GHL
-          const isGhlPrefilled = aiConfidenceScores.prefilledFrom && 
-                                  Array.isArray(aiConfidenceScores.prefilledFrom) && 
-                                  aiConfidenceScores.prefilledFrom.includes(field);
+          // Check if field is prefilled from GHL (handles both string and array formats)
+          let isGhlPrefilled = false;
+          if (aiConfidenceScores.prefilledFrom) {
+            if (Array.isArray(aiConfidenceScores.prefilledFrom)) {
+              // New format: array of field names
+              isGhlPrefilled = aiConfidenceScores.prefilledFrom.includes(field);
+            } else if (typeof aiConfidenceScores.prefilledFrom === 'string') {
+              // Legacy format: string source type
+              // Basic contact fields are considered GHL prefilled if source indicates GHL
+              isGhlPrefilled = isBasicContactField && 
+                (aiConfidenceScores.prefilledFrom.includes('ghl') || 
+                 aiConfidenceScores.prefilledFrom.includes('GHL'));
+            }
+          }
           
           // Additional check: If basic contact field has value and no individual AI analysis, it's likely from GHL
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
