@@ -392,27 +392,6 @@ export function AIFieldIndicator({
                 </AccordionItem>
               )}
               
-              {/* Transcript Section - Separate from Analysis Prompt */}
-              {details?.transcript && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
-                <AccordionItem value="transcript" className="border-b">
-                  <AccordionTrigger>Transcript</AccordionTrigger>
-                  <AccordionContent>
-                    <div className="space-y-3">
-                      <p className="text-xs text-gray-500 mb-2">
-                        The relevant portion of the meeting transcript analyzed for this field:
-                      </p>
-                      <Card className="p-3 bg-gray-50">
-                        <ScrollArea className="max-h-64">
-                          <pre className="text-sm text-gray-700 whitespace-pre-wrap">
-                            {details.transcript}
-                          </pre>
-                        </ScrollArea>
-                      </Card>
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              )}
-              
               {/* Source Evidence Section */}
               {effectiveSourceQuotes && effectiveSourceQuotes.length > 0 && (
                 <AccordionItem value="source-evidence" className="border-b">
@@ -529,6 +508,27 @@ export function AIFieldIndicator({
                         </div>
                       </div>
                     </Card>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
+              
+              {/* Transcript Section - After AI Model Details */}
+              {details?.transcript && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
+                <AccordionItem value="transcript" className="border-b">
+                  <AccordionTrigger>Transcript</AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3">
+                      <p className="text-xs text-gray-500 mb-2">
+                        The relevant portion of the meeting transcript analyzed for this field:
+                      </p>
+                      <Card className="p-3 bg-gray-50">
+                        <ScrollArea className="max-h-64">
+                          <pre className="text-sm text-gray-700 whitespace-pre-wrap">
+                            {details.transcript}
+                          </pre>
+                        </ScrollArea>
+                      </Card>
+                    </div>
                   </AccordionContent>
                 </AccordionItem>
               )}
