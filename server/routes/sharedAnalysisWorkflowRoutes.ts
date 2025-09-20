@@ -2697,7 +2697,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
           { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
           { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
-          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis }
+          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis },
+          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
         ];
         
         aiAnalyzedFields.forEach(({ field, analysis }) => {

@@ -1,0 +1,62 @@
+That's an excellent proposal! Standardizing the data structure would provide much better consistency, transparency, and traceability. Your proposed JSON structure is clean and comprehensive - it captures everything we need:
+
+Field-level metadata (confidence, source, evidence)
+Type safety with value_type
+Audit trail with evidence and additional_info
+Organized by steps for clear workflow progression
+Let me analyze the current data flow to understand how we can implement this standardization:
+
+
+Executed rg -n 'phase1Results\.|phase2Results\.' server/services/unifiedAnalysisOrchestrator.ts | head -n 20
+
+Planned data standardization approach
+Absolutely! Your proposed standardization is excellent and would solve the inconsistency issues. Currently, the data structure is fragmented across different services with varying formats. Here's what I'm seeing:
+
+Current Issues:
+Inconsistent structure - Some fields have evidence, some don't
+Mixed confidence storage - Stored separately in confidence objects
+Missing source attribution - Not clear if data came from transcript, GHL, or AI inference
+No value type indicators - Makes frontend handling complex
+Benefits of Your Proposed Structure:
+{
+  "step": 1,
+  "fields": [
+    {
+      "field": "fullName",
+      "value_type": "text",
+      "value": "Toby Searle",
+      "confidence": 0.9,
+      "source": "GHL",
+      "evidence": ["sync_date: 01/01/2025"],
+      "additional_info": "Synced from GHL contact ID 1234"
+    }
+  ]
+}
+This gives us:
+
+Complete traceability - Know exactly where each field came from
+Type safety - Frontend knows how to handle each field type
+Evidence trail - Users can see AI reasoning
+Confidence transparency - Clear data quality indicators
+Standardized access - Same structure for all steps
+Implementation Plan:
+Create StandardizedField interface:
+
+Supports text, array, object, number value types
+Includes confidence, source, evidence, metadata
+Transform all service outputs to this format:
+
+PersonalProfileService → Step 1 fields
+BusinessFieldsAnalysisService → Step 2 fields
+OperationalInsightsAnalysisService → Step 3 fields
+Update UnifiedAnalysisOrchestrator:
+
+Convert all results to standardized format
+Preserve evidence from AI extractions
+Add source attribution (transcript/GHL/AI/inferred)
+Frontend benefits:
+
+Consistent data handling across all steps
+Show confidence indicators per field
+Display evidence on hover/click
+Better error handling with type checking
