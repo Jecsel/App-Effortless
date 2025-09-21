@@ -2904,29 +2904,53 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
           
           if (hasAnalysisData) {
-            // Field has AI analysis data - don't require global autoAnalyzed flag
-            fieldMetadata = {
-              dataSource: 'ai_analysis',
-              confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
-              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
-            };
-            
-            // Include full analysis details if available
-            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
-              // Convert sourceQuotes confidence values to percentage format for consistency
+            // CRITICAL FIX: Return the complete analysis object directly (like Step 2 does)
+            // Don't create a simplified structure first - preserve all metadata
+            if (analysis.dataSource || analysis.value !== undefined || analysis.sourceQuotes || analysis.analysisPrompt) {
+              // Analysis already has the comprehensive structure - return it directly
+              fieldMetadata = analysis;
+              
+              // Normalize confidence values if needed (ensure they're percentages)
+              if (fieldMetadata.confidence && fieldMetadata.confidence <= 1) {
+                fieldMetadata.confidence = Math.round(fieldMetadata.confidence * 100);
+              }
+              
+              // Normalize sourceQuotes confidence values if present
+              if (fieldMetadata.sourceQuotes) {
+                fieldMetadata.sourceQuotes = fieldMetadata.sourceQuotes.map((quote: any) => ({
+                  ...quote,
+                  confidence: quote.confidence && quote.confidence <= 1 ? Math.round(quote.confidence * 100) : quote.confidence
+                }));
+              }
+              
+              // Normalize details.confidence if present
+              if (fieldMetadata.details && fieldMetadata.details.confidence && fieldMetadata.details.confidence <= 1) {
+                fieldMetadata.details.confidence = Math.round(fieldMetadata.details.confidence * 100);
+              }
+            } else {
+              // Fallback: Build comprehensive structure from partial data
+              // This handles legacy data that might not have the full structure
               const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
                 ...quote,
-                confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
+                confidence: quote.confidence && quote.confidence <= 1 ? Math.round(quote.confidence * 100) : quote.confidence
               }));
               
-              fieldMetadata.details = {
-                analysisPrompt: analysis.analysisPrompt,
-                sourceQuotes: normalizedSourceQuotes,
-                aiModel: analysis.aiModel,
-                aiProvider: analysis.aiProvider,
-                logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                analysisTimestamp: analysis.analysisTimestamp,
-                confidence: Math.round((analysis.confidence || 0.7) * 100)
+              const dynamicConfidence = analysis.confidence || aiConfidenceScores.confidence || 0.85;
+              
+              fieldMetadata = {
+                dataSource: analysis.dataSource || 'ai_analysis',
+                confidence: Math.round(dynamicConfidence * 100),
+                summary: analysis.summary || 'Data analyzed from meeting transcript using AI',
+                value: analysis.value,
+                details: {
+                  analysisPrompt: analysis.analysisPrompt || 'AI analysis of meeting transcript',
+                  sourceQuotes: normalizedSourceQuotes,
+                  aiModel: analysis.aiModel || 'gpt-4o',
+                  aiProvider: analysis.aiProvider || 'OpenAI',
+                  logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+                  analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: Math.round(dynamicConfidence * 100)
+                }
               };
             }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
