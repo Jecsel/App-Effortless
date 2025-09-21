@@ -1278,11 +1278,11 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              passions: analysisResult.data.passions,
-              personality: analysisResult.data.personality,
-              techComfortLevel: analysisResult.data.techComfortLevel,
-              freeTimeActivities: analysisResult.data.freeTimeActivities,
-              currentReading: analysisResult.data.currentReading,
+              passions: (analysisResult.data as any).passions,
+              personality: (analysisResult.data as any).personality,
+              techComfortLevel: (analysisResult.data as any).techComfortLevel,
+              freeTimeActivities: (analysisResult.data as any).freeTimeActivities,
+              currentReading: (analysisResult.data as any).currentReading,
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date()
             })
