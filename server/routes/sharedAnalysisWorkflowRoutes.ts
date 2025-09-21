@@ -4305,6 +4305,110 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       }
     });
 
+    // Build Step 1 metadata with proper details structure
+    const step1Metadata: any = {};
+    
+    // Add metadata for passions field if available
+    if (analysisResults.phase1.passions) {
+      step1Metadata.passionAnalysis = {
+        confidence: analysisResults.phase1.confidence?.passions || 0.5,
+        dataSource: 'ai_analysis',
+        summary: Array.isArray(analysisResults.phase1.passions) 
+          ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
+          : `Identified passion: ${analysisResults.phase1.passions}`,
+        details: {
+          analysisPrompt: 'Extract passions and interests from transcript',
+          sourceQuotes: analysisResults.phase1.evidence?.passions || [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: Array.isArray(analysisResults.phase1.passions) 
+            ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
+            : `Identified passion: ${analysisResults.phase1.passions}`,
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase1.confidence?.passions || 0.5,
+          summary: Array.isArray(analysisResults.phase1.passions) 
+            ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
+            : `Identified passion: ${analysisResults.phase1.passions}`
+        }
+      };
+    }
+    
+    // Add metadata for personality field if available
+    if (analysisResults.phase1.personality) {
+      step1Metadata.personalityAnalysis = {
+        confidence: analysisResults.phase1.confidence?.personality || 0.5,
+        dataSource: 'ai_analysis',
+        summary: `Personality type: ${analysisResults.phase1.personality}`,
+        details: {
+          analysisPrompt: 'Analyze personality traits from transcript',
+          sourceQuotes: analysisResults.phase1.evidence?.personality || [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: `Personality type: ${analysisResults.phase1.personality}`,
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase1.confidence?.personality || 0.5,
+          summary: `Personality type: ${analysisResults.phase1.personality}`
+        }
+      };
+    }
+    
+    // Add metadata for techComfortLevel field if available
+    if (analysisResults.phase1.techComfortLevel) {
+      step1Metadata.techComfortAnalysis = {
+        confidence: analysisResults.phase1.confidence?.techComfortLevel || 0.5,
+        dataSource: 'ai_analysis',
+        summary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
+        details: {
+          analysisPrompt: 'Assess technology comfort level from transcript',
+          sourceQuotes: analysisResults.phase1.evidence?.techComfortLevel || [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase1.confidence?.techComfortLevel || 0.5,
+          summary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`
+        }
+      };
+    }
+    
+    // Add metadata for freeTimeActivities field if available
+    if (analysisResults.phase1.freeTimeActivities) {
+      step1Metadata.freeTimeAnalysis = {
+        confidence: analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
+        dataSource: 'ai_analysis',
+        summary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
+        details: {
+          analysisPrompt: 'Extract free time activities and hobbies from transcript',
+          sourceQuotes: analysisResults.phase1.evidence?.freeTimeActivities || [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
+          summary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`
+        }
+      };
+    }
+    
+    // Add metadata for currentReading field if available
+    if (analysisResults.phase1.currentReading) {
+      step1Metadata.currentReadingAnalysis = {
+        confidence: analysisResults.phase1.confidence?.currentReading || 0.5,
+        dataSource: 'ai_analysis',
+        summary: `Current reading: ${analysisResults.phase1.currentReading}`,
+        details: {
+          analysisPrompt: 'Extract current reading materials from transcript',
+          sourceQuotes: analysisResults.phase1.evidence?.currentReading || [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: `Current reading: ${analysisResults.phase1.currentReading}`,
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase1.confidence?.currentReading || 0.5,
+          summary: `Current reading: ${analysisResults.phase1.currentReading}`
+        }
+      };
+    }
+
     // Combine all data for saving
     const allData = {
       ...phase1Data,
@@ -4318,7 +4422,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         confidence: analysisResults.overallConfidence,
         enhancedObjectives: analysisResults.phase2.enhancedObjectives || [],
         rawObjectives: analysisResults.phase2.rawObjectives || [],
-        source: 'Comprehensive AI Analysis'
+        source: 'Comprehensive AI Analysis',
+        // Add Step 1 metadata with proper structure
+        ...step1Metadata
       },
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,
