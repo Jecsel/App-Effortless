@@ -93,6 +93,9 @@ export function AIFieldIndicator({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   
+  // Normalize confidence to 0-100 range if it's in 0-1 range
+  const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
+  
   // Merge legacy props with new details structure
   const effectiveAnalysisPrompt = details?.analysisPrompt || analysisPrompt;
   const effectiveAiModel = details?.aiModel || aiModel;
@@ -112,8 +115,8 @@ export function AIFieldIndicator({
   };
 
   // Determine if AI analysis exists and confidence level
-  const hasAnalysis = hasAnalysisOverride !== undefined ? hasAnalysisOverride : (confidence > 0 || evidence.length > 0 || !!summary);
-  const isHighConfidence = confidence > 70;
+  const hasAnalysis = hasAnalysisOverride !== undefined ? hasAnalysisOverride : (normalizedConfidence > 0 || evidence.length > 0 || !!summary);
+  const isHighConfidence = normalizedConfidence > 70;
   
   // Determine icon color based on analysis status and confidence
   const getIconColor = () => {
@@ -131,17 +134,17 @@ export function AIFieldIndicator({
       return { text: 'Manually Entered', variant: 'outline' as const, icon: '✏️' };
     }
     if (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') {
-      if (confidence >= 90) return { text: 'AI Analyzed - High Confidence', variant: 'default' as const, icon: '🤖' };
-      if (confidence > 70) return { text: 'AI Analyzed - Good Confidence', variant: 'default' as const, icon: '🤖' };
-      if (confidence >= 50) return { text: 'AI Analyzed - Medium Confidence', variant: 'secondary' as const, icon: '🤖' };
+      if (normalizedConfidence >= 90) return { text: 'AI Analyzed - High Confidence', variant: 'default' as const, icon: '🤖' };
+      if (normalizedConfidence > 70) return { text: 'AI Analyzed - Good Confidence', variant: 'default' as const, icon: '🤖' };
+      if (normalizedConfidence >= 50) return { text: 'AI Analyzed - Medium Confidence', variant: 'secondary' as const, icon: '🤖' };
       return { text: 'AI Analyzed - Low Confidence', variant: 'outline' as const, icon: '🤖' };
     }
     
     // Default case
     if (!hasAnalysis) return { text: 'Not Analyzed', variant: 'secondary' as const, icon: '❔' };
-    if (confidence >= 90) return { text: 'High Confidence', variant: 'default' as const, icon: '✅' };
-    if (confidence > 70) return { text: 'Good Confidence', variant: 'default' as const, icon: '👍' };
-    if (confidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const, icon: '⚠️' };
+    if (normalizedConfidence >= 90) return { text: 'High Confidence', variant: 'default' as const, icon: '✅' };
+    if (normalizedConfidence > 70) return { text: 'Good Confidence', variant: 'default' as const, icon: '👍' };
+    if (normalizedConfidence >= 50) return { text: 'Medium Confidence', variant: 'secondary' as const, icon: '⚠️' };
     return { text: 'Low Confidence', variant: 'outline' as const, icon: '⚠️' };
   };
 
@@ -175,7 +178,7 @@ export function AIFieldIndicator({
           setIsModalOpen(true);
         }}
         className={`inline-flex items-center justify-center p-1 rounded hover:bg-gray-100 transition-colors ${className}`}
-        title={hasAnalysis ? `AI Analysis: ${Math.round(confidence)}% confidence` : 'AI analysis details'}
+        title={hasAnalysis ? `AI Analysis: ${Math.round(normalizedConfidence)}% confidence` : 'AI analysis details'}
       >
         <Brain className={`w-4 h-4 ${getIconColor()}`} />
       </button>
@@ -210,31 +213,31 @@ export function AIFieldIndicator({
                         {getStatusBadge().icon && <span>{getStatusBadge().icon}</span>}
                         {getStatusBadge().text}
                       </Badge>
-                      {hasAnalysis && confidence > 0 && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
+                      {hasAnalysis && normalizedConfidence > 0 && (dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
                         <span className="text-xs text-gray-500 ml-2">
-                          {Math.round(confidence)}% confidence
+                          {Math.round(normalizedConfidence)}% confidence
                         </span>
                       )}
                     </div>
 
                     {/* Confidence Score Visual */}
-                    {hasAnalysis && confidence > 0 && (
+                    {hasAnalysis && normalizedConfidence > 0 && (
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-sm text-gray-600">Confidence Level</span>
                           <span className="text-sm font-bold">
-                            {Math.round(confidence)}%
+                            {Math.round(normalizedConfidence)}%
                           </span>
                         </div>
                         <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
                           <div 
                             className={`absolute inset-y-0 left-0 ${
-                              confidence >= 90 ? 'bg-green-500' :
-                              confidence >= 70 ? 'bg-blue-500' :
-                              confidence >= 50 ? 'bg-amber-500' :
+                              normalizedConfidence >= 90 ? 'bg-green-500' :
+                              normalizedConfidence >= 70 ? 'bg-blue-500' :
+                              normalizedConfidence >= 50 ? 'bg-amber-500' :
                               'bg-gray-400'
                             } rounded-full transition-all`}
-                            style={{ width: `${confidence}%` }}
+                            style={{ width: `${normalizedConfidence}%` }}
                           />
                         </div>
                         <div className="flex justify-between mt-1">
@@ -363,7 +366,7 @@ export function AIFieldIndicator({
                           </p>
                           <Card className="p-3 bg-gray-50">
                             <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono">
-                              {effectiveAnalysisPrompt}
+                              {effectiveAnalysisPrompt ? effectiveAnalysisPrompt.replace(/\\n/g, '\n').replace(/\\t/g, '\t') : ''}
                             </pre>
                           </Card>
                         </div>
@@ -441,10 +444,10 @@ export function AIFieldIndicator({
                                       <span>{formatTimestamp(item.timestamp)}</span>
                                     </div>
                                   )}
-                                  {item.confidence && (
+                                  {item.confidence !== undefined && item.confidence !== null && (
                                     <div className="flex items-center gap-1 text-gray-600">
                                       <Target className="w-3 h-3" />
-                                      <span>{Math.round(item.confidence * 100)}% match</span>
+                                      <span>{Math.round(item.confidence <= 1 ? item.confidence * 100 : item.confidence)}% match</span>
                                     </div>
                                   )}
                                 </div>
