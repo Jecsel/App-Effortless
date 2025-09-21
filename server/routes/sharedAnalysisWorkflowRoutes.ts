@@ -1134,8 +1134,30 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           // Structure the metadata properly with details for each field
           const structuredMetadata: any = {};
           
+          // DEBUG: Log what metadata we received from AI analysis
+          console.log('DEBUG: Step 1 AI Analysis Result Metadata', {
+            token,
+            hasMetadata: !!analysisResult.metadata,
+            hasPassionAnalysis: !!analysisResult.metadata?.passionAnalysis,
+            passionAnalysisKeys: Object.keys(analysisResult.metadata?.passionAnalysis || {}),
+            passionPromptLength: analysisResult.metadata?.passionAnalysis?.analysisPrompt?.length || 0,
+            passionQuotesCount: analysisResult.metadata?.passionAnalysis?.sourceQuotes?.length || 0,
+            personalityPromptLength: analysisResult.metadata?.personalityAnalysis?.analysisPrompt?.length || 0,
+            personalityQuotesCount: analysisResult.metadata?.personalityAnalysis?.sourceQuotes?.length || 0
+          });
+          
           // Add metadata for passions field if analyzed
           if (analysisResult.metadata?.passionAnalysis) {
+            // DEBUG: Log passion analysis metadata details
+            console.log('DEBUG: Passion Analysis Metadata', {
+              hasAnalysisPrompt: !!analysisResult.metadata.passionAnalysis.analysisPrompt,
+              analysisPromptLength: analysisResult.metadata.passionAnalysis.analysisPrompt?.length || 0,
+              analysisPromptPreview: analysisResult.metadata.passionAnalysis.analysisPrompt?.substring(0, 100) || 'N/A',
+              hasSourceQuotes: !!analysisResult.metadata.passionAnalysis.sourceQuotes,
+              sourceQuotesCount: analysisResult.metadata.passionAnalysis.sourceQuotes?.length || 0,
+              firstQuote: analysisResult.metadata.passionAnalysis.sourceQuotes?.[0] || 'no quotes'
+            });
+            
             structuredMetadata.passions = {
               confidence: analysisResult.metadata.passionAnalysis.confidence || 0.5,
               dataSource: 'ai_analysis',
@@ -1240,6 +1262,17 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             freeTimeAnalysis: structuredMetadata.freeTimeActivities,
             currentReadingAnalysis: structuredMetadata.currentReading
           };
+          
+          // DEBUG: Log what we're about to save
+          console.log('DEBUG: About to save Step 1 metadata', {
+            token,
+            hasPassionAnalysisPrompt: !!updatedAiScores.passionAnalysis?.details?.analysisPrompt,
+            passionPromptLength: updatedAiScores.passionAnalysis?.details?.analysisPrompt?.length || 0,
+            passionQuotesCount: updatedAiScores.passionAnalysis?.details?.sourceQuotes?.length || 0,
+            hasPersonalityAnalysisPrompt: !!updatedAiScores.personalityAnalysis?.details?.analysisPrompt,
+            personalityPromptLength: updatedAiScores.personalityAnalysis?.details?.analysisPrompt?.length || 0,
+            personalityQuotesCount: updatedAiScores.personalityAnalysis?.details?.sourceQuotes?.length || 0
+          });
 
           // Update submission with AI data and metadata
           await db
@@ -3051,23 +3084,41 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
             
-            // Always include full analysis details for consistency
+            // Handle both structures: direct fields or nested in details
+            let analysisPrompt = '';
+            let sourceQuotes: any[] = [];
+            
+            // Check if fields are directly on analysis object
+            if (analysis.analysisPrompt !== undefined) {
+              analysisPrompt = analysis.analysisPrompt;
+            } else if (analysis.details?.analysisPrompt !== undefined) {
+              // Or check if they're nested in details
+              analysisPrompt = analysis.details.analysisPrompt;
+            }
+            
+            // Same for sourceQuotes
+            if (analysis.sourceQuotes !== undefined) {
+              sourceQuotes = analysis.sourceQuotes || [];
+            } else if (analysis.details?.sourceQuotes !== undefined) {
+              sourceQuotes = analysis.details.sourceQuotes || [];
+            }
+            
             // Convert sourceQuotes confidence values to percentage format for consistency
-            const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
+            const normalizedSourceQuotes = sourceQuotes.map((quote: any) => ({
               ...quote,
               confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
             }));
             
             // Always add details structure for AI analysis fields to ensure consistency
             fieldMetadata.details = {
-              analysisPrompt: analysis.analysisPrompt || '',
+              analysisPrompt: analysisPrompt,
               sourceQuotes: normalizedSourceQuotes,
-              aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
-              aiProvider: analysis.aiProvider || 'claude',
-              logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-              analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
-              confidence: Math.round((analysis.confidence || 0.7) * 100),
-              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
+              aiModel: analysis.aiModel || analysis.details?.aiModel || 'claude-3-5-sonnet-20241022',
+              aiProvider: analysis.aiProvider || analysis.details?.aiProvider || 'claude',
+              logicSummary: analysis.logicSummary || analysis.details?.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+              analysisTimestamp: analysis.analysisTimestamp || analysis.details?.analysisTimestamp || new Date().toISOString(),
+              confidence: Math.round((analysis.confidence || analysis.details?.confidence || 0.7) * 100),
+              summary: analysis.summary || analysis.details?.summary || 'Data analyzed from meeting transcript using AI'
             };
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
             // Basic contact fields from GHL should always be marked as GHL source

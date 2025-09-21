@@ -753,6 +753,19 @@ export class UnifiedAnalysisOrchestrator {
           try {
             const service = new PassionAnalysisService();
             const result = await service.analyzePassionsAndInterests(transcriptText);
+            
+            // DEBUG: Log what we're getting from passionAnalysisService
+            SharedAnalysisLogger.info('DEBUG: Passion Analysis Service Result', {
+              meetingId,
+              hasPassions: !!result?.passions,
+              hasAnalysisPrompt: !!result?.analysisPrompt,
+              promptLength: result?.analysisPrompt?.length || 0,
+              sourceQuotesCount: result?.sourceQuotes?.length || 0,
+              firstQuote: result?.sourceQuotes?.[0] || 'no quotes',
+              aiModel: result?.aiModel,
+              aiProvider: result?.aiProvider
+            });
+            
             if (result?.passions) {
               phase1Results.passions = result.passions.split(',').map(p => p.trim());
               phase1Results.confidence.passions = result.confidence || 0;
@@ -783,6 +796,19 @@ export class UnifiedAnalysisOrchestrator {
           try {
             const service = new PersonalityAnalysisService();
             const result = await service.analyzePersonalityAndCommunication(transcriptText);
+            
+            // DEBUG: Log what we're getting from personalityAnalysisService
+            SharedAnalysisLogger.info('DEBUG: Personality Analysis Service Result', {
+              meetingId,
+              hasPersonality: !!result?.personality,
+              hasAnalysisPrompt: !!result?.analysisPrompt,
+              promptLength: result?.analysisPrompt?.length || 0,
+              sourceQuotesCount: result?.sourceQuotes?.length || 0,
+              firstQuote: result?.sourceQuotes?.[0] || 'no quotes',
+              aiModel: result?.aiModel,
+              aiProvider: result?.aiProvider
+            });
+            
             if (result?.personality) {
               phase1Results.personality = result.personality;
               phase1Results.confidence.personality = result.confidence || 0;
@@ -1300,6 +1326,19 @@ export class UnifiedAnalysisOrchestrator {
           try {
             const service = new PassionAnalysisService();
             const result = await service.analyzePassionsAndInterests(transcriptText);
+            
+            // DEBUG: Log what we're getting from passionAnalysisService
+            SharedAnalysisLogger.info('DEBUG: Passion Analysis Service Result', {
+              meetingId,
+              hasPassions: !!result?.passions,
+              hasAnalysisPrompt: !!result?.analysisPrompt,
+              promptLength: result?.analysisPrompt?.length || 0,
+              sourceQuotesCount: result?.sourceQuotes?.length || 0,
+              firstQuote: result?.sourceQuotes?.[0] || 'no quotes',
+              aiModel: result?.aiModel,
+              aiProvider: result?.aiProvider
+            });
+            
             if (result?.passions) {
               phase1Results.passions = result.passions.split(',').map((p: string) => p.trim());
               phase1Results.confidence.passions = result.confidence || 0;
@@ -1317,6 +1356,19 @@ export class UnifiedAnalysisOrchestrator {
           try {
             const service = new PersonalityAnalysisService();
             const result = await service.analyzePersonalityAndCommunication(transcriptText);
+            
+            // DEBUG: Log what we're getting from personalityAnalysisService
+            SharedAnalysisLogger.info('DEBUG: Personality Analysis Service Result', {
+              meetingId,
+              hasPersonality: !!result?.personality,
+              hasAnalysisPrompt: !!result?.analysisPrompt,
+              promptLength: result?.analysisPrompt?.length || 0,
+              sourceQuotesCount: result?.sourceQuotes?.length || 0,
+              firstQuote: result?.sourceQuotes?.[0] || 'no quotes',
+              aiModel: result?.aiModel,
+              aiProvider: result?.aiProvider
+            });
+            
             if (result?.personality) {
               phase1Results.personality = result.personality;
               phase1Results.confidence.personality = result.confidence || 0;
