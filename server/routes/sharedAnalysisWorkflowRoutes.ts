@@ -2177,7 +2177,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                         personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
                         techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
                         freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
-                        currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis,
+                        // currentReadingAnalysis field removed - not in database schema
                         // Add any missing properties from aiConfidenceScores type definition
                       },
                       lastModifiedAt: new Date(),
