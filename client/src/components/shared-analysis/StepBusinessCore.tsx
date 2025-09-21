@@ -294,7 +294,7 @@ export function StepBusinessCore({
         return item;
       });
       
-      // Return data in Step 1 format with details object
+      // Return data with direct props AND details object for AIFieldIndicator
       const normalizedConfidence = fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75;
       
       return {
@@ -303,6 +303,12 @@ export function StepBusinessCore({
         summary: fieldData.summary || fieldData.analysis || `AI analyzed this field from the meeting discussion`,
         fieldValue,
         dataSource: 'ai_transcript' as const,
+        // Direct props for legacy support
+        analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
+        aiModel: fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+        aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
+        analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
+        // Rich details object for enhanced display
         details: {
           sourceQuotes: formattedEvidence,
           analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
@@ -310,8 +316,7 @@ export function StepBusinessCore({
           aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
           analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
           logicSummary: fieldData.logicSummary || fieldData.reasoning || fieldData.summary || `The AI analyzed this field from the meeting transcript and extracted relevant information with ${Math.round(normalizedConfidence)}% confidence.`,
-          transcript: fieldData.transcript,
-          confidence: normalizedConfidence
+          transcript: fieldData.transcript
         }
       };
     }
