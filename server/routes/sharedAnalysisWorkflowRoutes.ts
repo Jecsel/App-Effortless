@@ -2690,7 +2690,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               const fieldMetadata = {
                 dataSource,
                 confidence,
-                summary: getSummary(dataSource, fieldName)
+                summary: getSummary(dataSource, fieldName),
+                details: {
+                  sourceQuotes: [],
+                  analysisPrompt: dataSource === 'ghl_crm' ? 'Data imported from GoHighLevel CRM' : 'Data extracted from meeting',
+                  aiModel: null,
+                  aiProvider: null,
+                  logicSummary: getSummary(dataSource, fieldName),
+                  analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
+                  transcript: null
+                }
               };
               
               aiMetadata[fieldName] = fieldMetadata;
@@ -2784,7 +2793,16 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             aiMetadata[fieldName] = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM'
+              summary: 'Data synced from GoHighLevel CRM',
+              details: {
+                sourceQuotes: [],
+                analysisPrompt: 'Data imported from GoHighLevel CRM',
+                aiModel: null,
+                aiProvider: null,
+                logicSummary: 'Data synced from GoHighLevel CRM',
+                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
+                transcript: null
+              }
             };
           });
         }
@@ -2911,14 +2929,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             }
             
             // Field has AI analysis data - don't require global autoAnalyzed flag
+            // Always use the canonical structure with details
             fieldMetadata = {
               dataSource: 'ai_analysis',
-              confidence: Math.round((fieldSpecificConfidence || aiConfidenceScores.confidence || 0.81) * 100),
+              confidence: fieldSpecificConfidence !== undefined ? Math.round((fieldSpecificConfidence <= 1 ? fieldSpecificConfidence * 100 : fieldSpecificConfidence)) : undefined,
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
             
-            // Include full analysis details if available
-            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
+            // Always include details object (canonical structure)
+            if (true) {
               // Normalize sourceQuotes - handle both decimal and percentage confidence values
               const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
                 ...quote,
@@ -2933,17 +2952,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
                 aiProvider: analysis.aiProvider || 'Claude',
                 logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                analysisTimestamp: analysis.analysisTimestamp || aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((fieldSpecificConfidence || 0.81) * 100)
-              };
-            } else {
-              // Even without sourceQuotes, provide complete details structure
-              fieldMetadata.details = {
-                analysisPrompt: `Extract ${field} information from meeting transcript`,
-                sourceQuotes: [],
-                aiModel: 'claude-3-5-sonnet-20241022',
-                aiProvider: 'Claude',
-                logicSummary: analysis.summary || 'AI-powered transcript analysis',
                 analysisTimestamp: analysis.analysisTimestamp || aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
                 confidence: Math.round((fieldSpecificConfidence || 0.81) * 100)
               };

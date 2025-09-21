@@ -316,27 +316,51 @@ export function StepPersonalProfile({
           
           // Normalize AI metadata fields to the expected analysis structure
           Object.entries(fieldMapping).forEach(([apiField, frontendField]) => {
-            const apiData = response.aiMetadata?.[apiField];
+            // Tolerant lookup order for API data - try multiple locations
+            const apiData = response.aiMetadata?.[apiField] || 
+                           response.aiMetadata?.[frontendField] || 
+                           response.metadata?.[frontendField];
+            
             if (apiData) {
               // Store the data source for this field
               dataSources[apiField] = apiData.dataSource || 'ai_analysis';
               
-              // Normalize confidence from 0-1 to 0-100 if needed
-              const normalizedConfidence = typeof apiData.confidence === 'number' && apiData.confidence <= 1 
-                ? Math.round(apiData.confidence * 100) 
-                : Math.round(apiData.confidence || 0);
+              // Check multiple locations for confidence (DO NOT fallback to 81%)
+              let fieldConfidence = apiData.confidence;
+              
+              // Try multiple confidence locations
+              if (fieldConfidence === undefined || fieldConfidence === null) {
+                fieldConfidence = response.aiMetadata?.fieldConfidence?.[apiField] ||
+                                 response.aiMetadata?.fieldConfidence?.[frontendField] ||
+                                 response.metadata?.fieldConfidence?.[apiField] ||
+                                 response.metadata?.fieldConfidence?.[frontendField];
+              }
+              
+              // Only normalize if we actually have a confidence value
+              let normalizedConfidence = undefined;
+              if (typeof fieldConfidence === 'number') {
+                normalizedConfidence = fieldConfidence <= 1 
+                  ? Math.round(fieldConfidence * 100) 
+                  : Math.round(fieldConfidence);
+              }
+              
+              // Check multiple locations for sourceQuotes
+              const sourceQuotes = apiData.details?.sourceQuotes || 
+                                   apiData.sourceQuotes || 
+                                   response.metadata?.[frontendField]?.sourceQuotes || 
+                                   [];
               
               // Map to frontend expected structure
               mergedMetadata[frontendField] = {
-                sourceQuotes: apiData.details?.sourceQuotes || [],
+                sourceQuotes: sourceQuotes,
                 summary: apiData.summary,
-                confidence: normalizedConfidence,
-                analysisPrompt: apiData.details?.analysisPrompt,
-                aiModel: apiData.details?.aiModel,
-                aiProvider: apiData.details?.aiProvider,
-                analysisTimestamp: apiData.details?.analysisTimestamp,
-                logicSummary: apiData.details?.logicSummary,
-                transcript: apiData.details?.transcript,
+                confidence: normalizedConfidence, // Will be undefined if no confidence found (no fallback)
+                analysisPrompt: apiData.details?.analysisPrompt || apiData.analysisPrompt,
+                aiModel: apiData.details?.aiModel || apiData.aiModel,
+                aiProvider: apiData.details?.aiProvider || apiData.aiProvider,
+                analysisTimestamp: apiData.details?.analysisTimestamp || apiData.analysisTimestamp,
+                logicSummary: apiData.details?.logicSummary || apiData.logicSummary,
+                transcript: apiData.details?.transcript || apiData.transcript,
                 dataSource: apiData.dataSource || 'ai_analysis'  // Store source for later use
               };
             }
