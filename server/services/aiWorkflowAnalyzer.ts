@@ -1347,14 +1347,15 @@ export class AIWorkflowAnalyzer {
       if (currentReadingResult.confidence > 0.3) {
         data.currentReading = currentReadingResult.currentReading;
         metadata.currentReadingAnalysis = {
+          value: currentReadingResult.currentReading,  // Include the actual value that frontend expects
+          confidence: currentReadingResult.confidence,
           sourceQuotes: currentReadingResult.sourceQuotes,
           summary: currentReadingResult.summary,
           analysisPrompt: (currentReadingResult as any).analysisPrompt,
-          aiModel: (currentReadingResult as any).aiModel,
           aiProvider: (currentReadingResult as any).aiProvider,
-          logicSummary: currentReadingResult.summary,
+          aiModel: (currentReadingResult as any).aiModel,
           analysisTimestamp: (currentReadingResult as any).analysisTimestamp,
-          confidence: currentReadingResult.confidence
+          logicSummary: currentReadingResult.summary
         };
         confidenceSum += currentReadingResult.confidence;
         fieldCount++;
