@@ -10,11 +10,86 @@ import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
 import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 
 export interface CachedAnalysisData {
-  passions?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
-  personality?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
-  techComfort?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
-  freeTime?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
-  currentReading?: { value: string; confidence: number; sourceQuotes: any[]; summary: string };
+  passions?: { 
+    value: string; 
+    confidence: number; 
+    dataSource: string;
+    summary: string; 
+    details: {
+      analysisPrompt: string;
+      sourceQuotes: any[];
+      aiModel: string;
+      aiProvider: string;
+      logicSummary: string;
+      analysisTimestamp: string;
+      confidence: number;
+      summary: string;
+    };
+  };
+  personality?: { 
+    value: string; 
+    confidence: number; 
+    dataSource: string;
+    summary: string; 
+    details: {
+      analysisPrompt: string;
+      sourceQuotes: any[];
+      aiModel: string;
+      aiProvider: string;
+      logicSummary: string;
+      analysisTimestamp: string;
+      confidence: number;
+      summary: string;
+    };
+  };
+  techComfort?: { 
+    value: string; 
+    confidence: number; 
+    dataSource: string;
+    summary: string; 
+    details: {
+      analysisPrompt: string;
+      sourceQuotes: any[];
+      aiModel: string;
+      aiProvider: string;
+      logicSummary: string;
+      analysisTimestamp: string;
+      confidence: number;
+      summary: string;
+    };
+  };
+  freeTime?: { 
+    value: string; 
+    confidence: number; 
+    dataSource: string;
+    summary: string; 
+    details: {
+      analysisPrompt: string;
+      sourceQuotes: any[];
+      aiModel: string;
+      aiProvider: string;
+      logicSummary: string;
+      analysisTimestamp: string;
+      confidence: number;
+      summary: string;
+    };
+  };
+  currentReading?: { 
+    value: string; 
+    confidence: number; 
+    dataSource: string;
+    summary: string; 
+    details: {
+      analysisPrompt: string;
+      sourceQuotes: any[];
+      aiModel: string;
+      aiProvider: string;
+      logicSummary: string;
+      analysisTimestamp: string;
+      confidence: number;
+      summary: string;
+    };
+  };
   analysisVersion?: string;
   processedAt?: string;
 }
@@ -304,8 +379,18 @@ export class AnalysisCacheService {
             cachedData.passions = {
               value: passionResult.passions,
               confidence: passionResult.confidence,
-              sourceQuotes: passionResult.sourceQuotes,
-              summary: passionResult.summary
+              dataSource: 'ai_analysis',
+              summary: passionResult.summary,
+              details: {
+                analysisPrompt: passionResult.analysisPrompt || '',
+                sourceQuotes: passionResult.sourceQuotes || [],
+                aiModel: passionResult.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: passionResult.aiProvider || 'claude',
+                logicSummary: passionResult.summary || '',
+                analysisTimestamp: passionResult.analysisTimestamp || new Date().toISOString(),
+                confidence: passionResult.confidence || 0.5,
+                summary: passionResult.summary || ''
+              }
             };
           }
 
@@ -313,8 +398,18 @@ export class AnalysisCacheService {
             cachedData.personality = {
               value: personalityResult.personality,
               confidence: personalityResult.confidence,
-              sourceQuotes: personalityResult.sourceQuotes,
-              summary: personalityResult.summary
+              dataSource: 'ai_analysis',
+              summary: personalityResult.summary,
+              details: {
+                analysisPrompt: personalityResult.analysisPrompt || '',
+                sourceQuotes: personalityResult.sourceQuotes || [],
+                aiModel: personalityResult.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: personalityResult.aiProvider || 'claude',
+                logicSummary: personalityResult.summary || '',
+                analysisTimestamp: personalityResult.analysisTimestamp || new Date().toISOString(),
+                confidence: personalityResult.confidence || 0.5,
+                summary: personalityResult.summary || ''
+              }
             };
           }
 
@@ -322,8 +417,18 @@ export class AnalysisCacheService {
             cachedData.techComfort = {
               value: techComfortResult.techComfortLevel,
               confidence: techComfortResult.confidence,
-              sourceQuotes: techComfortResult.sourceQuotes,
-              summary: techComfortResult.summary
+              dataSource: 'ai_analysis',
+              summary: techComfortResult.summary,
+              details: {
+                analysisPrompt: techComfortResult.analysisPrompt || '',
+                sourceQuotes: techComfortResult.sourceQuotes || [],
+                aiModel: techComfortResult.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: techComfortResult.aiProvider || 'claude',
+                logicSummary: techComfortResult.summary || '',
+                analysisTimestamp: techComfortResult.analysisTimestamp || new Date().toISOString(),
+                confidence: techComfortResult.confidence || 0.5,
+                summary: techComfortResult.summary || ''
+              }
             };
           }
 
@@ -331,8 +436,18 @@ export class AnalysisCacheService {
             cachedData.freeTime = {
               value: freeTimeResult.freeTimeActivities,
               confidence: freeTimeResult.confidence,
-              sourceQuotes: freeTimeResult.sourceQuotes,
-              summary: freeTimeResult.summary
+              dataSource: 'ai_analysis',
+              summary: freeTimeResult.summary,
+              details: {
+                analysisPrompt: freeTimeResult.analysisPrompt || '',
+                sourceQuotes: freeTimeResult.sourceQuotes || [],
+                aiModel: freeTimeResult.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: freeTimeResult.aiProvider || 'claude',
+                logicSummary: freeTimeResult.summary || '',
+                analysisTimestamp: freeTimeResult.analysisTimestamp || new Date().toISOString(),
+                confidence: freeTimeResult.confidence || 0.5,
+                summary: freeTimeResult.summary || ''
+              }
             };
           }
 
@@ -340,8 +455,18 @@ export class AnalysisCacheService {
             cachedData.currentReading = {
               value: currentReadingResult.currentReading,
               confidence: currentReadingResult.confidence,
-              sourceQuotes: currentReadingResult.sourceQuotes,
-              summary: currentReadingResult.summary
+              dataSource: 'ai_analysis',
+              summary: currentReadingResult.summary,
+              details: {
+                analysisPrompt: currentReadingResult.analysisPrompt || '',
+                sourceQuotes: currentReadingResult.sourceQuotes || [],
+                aiModel: currentReadingResult.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: currentReadingResult.aiProvider || 'claude',
+                logicSummary: currentReadingResult.summary || '',
+                analysisTimestamp: currentReadingResult.analysisTimestamp || new Date().toISOString(),
+                confidence: currentReadingResult.confidence || 0.5,
+                summary: currentReadingResult.summary || ''
+              }
             };
           }
 
