@@ -1,33 +1,25 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
-import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
 });
 
 export interface TechComfortAnalysisResult {
-  techComfortLevel: {
-    value: string;
+  techComfortLevel: string;
+  confidence: number;
+  sourceQuotes: Array<{
+    quote: string;
+    speaker: string;
+    timestamp?: string;
+    reason: string;
     confidence: number;
-    summary: string;
-    details: {
-      aiModel?: string;
-      aiProvider?: string;
-      analysisPrompt?: string;
-      analysisTimestamp?: string;
-      confidence: number;
-      logicSummary?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      summary: string;
-    };
-  };
+  }>;
+  summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 export class TechComfortAnalysisService {
@@ -65,83 +57,40 @@ export class TechComfortAnalysisService {
           analysisResult = this.parseJSONWithRecovery(content.text);
         } catch (parseError) {
           SharedAnalysisLogger.error('JSON parsing failed in tech comfort analysis', parseError);
-          // Return fallback result with unified metadata
-          return this.createFallbackResult(transcript, 'JSON parsing failed');
+          // Return fallback result
+          return {
+            techComfortLevel: 'intermediate',
+            confidence: 0.1,
+            sourceQuotes: [],
+            summary: 'Analysis failed due to response parsing error'
+          };
         }
         
-        // Generate comprehensive metadata using UnifiedMetadataGenerator
-        const metadata = UnifiedMetadataGenerator.generateMetadata({
-          transcript,
-          analysisValue: analysisResult.techComfortLevel || 'intermediate',
+        const result: TechComfortAnalysisResult = {
+          techComfortLevel: analysisResult.techComfortLevel || 'intermediate',
           confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
-          fieldName: 'techComfortAnalysis',
+          sourceQuotes: analysisResult.sourceQuotes || [],
+          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.',
           analysisPrompt: prompt,
-          extractSourceQuotes: true,
+          aiProvider: 'claude',
           aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'anthropic'
-        });
-        
-        // Preserve AI-generated sourceQuotes if available
-        if (analysisResult.sourceQuotes && analysisResult.sourceQuotes.length > 0) {
-          metadata.sourceQuotes = analysisResult.sourceQuotes;
-        }
-        
-        SharedAnalysisLogger.info('Tech comfort analysis completed', {
-          confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
-          quotesFound: (analysisResult.sourceQuotes || []).length,
-          techLevel: analysisResult.techComfortLevel || 'intermediate'
-        });
-        
-        // Return result with properly nested structure for UI
-        return {
-          techComfortLevel: {
-            value: analysisResult.techComfortLevel || 'intermediate',
-            confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
-            summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.',
-            details: {
-              ...metadata,
-              confidence: metadata.confidence || Math.min(analysisResult.confidence || 0.7, 0.9) || 0.0,
-              sourceQuotes: analysisResult.sourceQuotes || []
-            }
-          }
+          analysisTimestamp: new Date().toISOString()
         };
+
+        SharedAnalysisLogger.info('Tech comfort analysis completed', {
+          confidence: result.confidence,
+          quotesFound: result.sourceQuotes.length,
+          techLevel: result.techComfortLevel
+        });
+
+        return result;
       }
     } catch (error) {
       SharedAnalysisLogger.error('Tech comfort analysis failed', error);
-      // Return fallback result with unified metadata instead of throwing
-      return this.createFallbackResult(transcript, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
 
-    // Should not reach here but return fallback if needed
-    return this.createFallbackResult(transcript, 'Analysis completed without valid response');
-  }
-
-  private createFallbackResult(transcript: string, reason: string): any {
-    // Generate comprehensive metadata even for fallback analysis
-    const metadata = UnifiedMetadataGenerator.generateMetadata({
-      transcript,
-      analysisValue: 'intermediate',
-      confidence: 0.1,
-      fieldName: 'techComfortAnalysis',
-      analysisPrompt: `Fallback analysis (${reason})`,
-      customSummary: `Fallback tech comfort analysis: ${reason}`,
-      extractSourceQuotes: false,
-      aiModel: 'fallback-keyword-analysis',
-      aiProvider: 'system'
-    });
-
-    // Return result with properly nested structure for UI
-    return {
-      techComfortLevel: {
-        value: 'intermediate',
-        confidence: 0.1,
-        summary: `Analysis failed: ${reason}`,
-        details: {
-          ...metadata,
-          sourceQuotes: []
-        }
-      }
-    };
+    throw new Error('Failed to analyze tech comfort level');
   }
 
   private parseJSONWithRecovery(jsonText: string): any {

@@ -1,33 +1,25 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
-import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
 });
 
 export interface FreeTimeAnalysisResult {
-  freeTimeActivities: {
-    value: string;
+  freeTimeActivities: string;
+  confidence: number;
+  sourceQuotes: Array<{
+    quote: string;
+    speaker: string;
+    timestamp?: string;
+    reason: string;
     confidence: number;
-    summary: string;
-    details: {
-      aiModel?: string;
-      aiProvider?: string;
-      analysisPrompt?: string;
-      analysisTimestamp?: string;
-      confidence: number;
-      logicSummary?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      summary: string;
-    };
-  };
+  }>;
+  summary: string;
+  analysisPrompt?: string;
+  aiProvider?: string;
+  aiModel?: string;
+  analysisTimestamp?: string;
 }
 
 export class FreeTimeAnalysisService {
@@ -58,83 +50,40 @@ export class FreeTimeAnalysisService {
           analysisResult = this.parseJSONWithRecovery(content.text);
         } catch (parseError) {
           SharedAnalysisLogger.error('JSON parsing failed in free time analysis', parseError);
-          // Return fallback result with unified metadata
-          return this.createFallbackResult(transcript, 'JSON parsing failed');
+          // Return fallback result
+          return {
+            freeTimeActivities: '',
+            confidence: 0.1,
+            sourceQuotes: [],
+            summary: 'Analysis failed due to response parsing error'
+          };
         }
         
-        // Generate comprehensive metadata using UnifiedMetadataGenerator
-        const metadata = UnifiedMetadataGenerator.generateMetadata({
-          transcript,
-          analysisValue: analysisResult.freeTimeActivities || '',
+        const result: FreeTimeAnalysisResult = {
+          freeTimeActivities: analysisResult.freeTimeActivities || '',
           confidence: Math.min(analysisResult.confidence || 0.7, 0.95),
-          fieldName: 'freeTimeAnalysis',
+          sourceQuotes: analysisResult.sourceQuotes || [],
+          summary: analysisResult.summary || 'Free time activities inferred from conversation context.',
           analysisPrompt: prompt,
-          extractSourceQuotes: true,
+          aiProvider: 'claude',
           aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'anthropic'
-        });
-        
-        // Preserve AI-generated sourceQuotes if available
-        if (analysisResult.sourceQuotes && analysisResult.sourceQuotes.length > 0) {
-          metadata.sourceQuotes = analysisResult.sourceQuotes;
-        }
-        
-        SharedAnalysisLogger.info('Free time activities analysis completed', {
-          confidence: Math.min(analysisResult.confidence || 0.7, 0.95),
-          quotesFound: (analysisResult.sourceQuotes || []).length,
-          activitiesLength: (analysisResult.freeTimeActivities || '').length
-        });
-        
-        // Return result with properly nested structure for UI
-        return {
-          freeTimeActivities: {
-            value: analysisResult.freeTimeActivities || '',
-            confidence: Math.min(analysisResult.confidence || 0.7, 0.95),
-            summary: analysisResult.summary || 'Free time activities inferred from conversation context.',
-            details: {
-              ...metadata,
-              confidence: metadata.confidence || Math.min(analysisResult.confidence || 0.7, 0.95) || 0.0,
-              sourceQuotes: analysisResult.sourceQuotes || []
-            }
-          }
+          analysisTimestamp: new Date().toISOString()
         };
+
+        SharedAnalysisLogger.info('Free time activities analysis completed', {
+          confidence: result.confidence,
+          quotesFound: result.sourceQuotes.length,
+          activitiesLength: result.freeTimeActivities.length
+        });
+
+        return result;
       }
     } catch (error) {
       SharedAnalysisLogger.error('Free time activities analysis failed', error);
-      // Return fallback result with unified metadata instead of throwing
-      return this.createFallbackResult(transcript, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+      throw error;
     }
 
-    // Should not reach here but return fallback if needed
-    return this.createFallbackResult(transcript, 'Analysis completed without valid response');
-  }
-
-  private createFallbackResult(transcript: string, reason: string): any {
-    // Generate comprehensive metadata even for fallback analysis
-    const metadata = UnifiedMetadataGenerator.generateMetadata({
-      transcript,
-      analysisValue: '',
-      confidence: 0.1,
-      fieldName: 'freeTimeAnalysis',
-      analysisPrompt: `Fallback analysis (${reason})`,
-      customSummary: `Fallback free time analysis: ${reason}`,
-      extractSourceQuotes: false,
-      aiModel: 'fallback-keyword-analysis',
-      aiProvider: 'system'
-    });
-
-    // Return result with properly nested structure for UI
-    return {
-      freeTimeActivities: {
-        value: '',
-        confidence: 0.1,
-        summary: `Analysis failed: ${reason}`,
-        details: {
-          ...metadata,
-          sourceQuotes: []
-        }
-      }
-    };
+    throw new Error('Failed to analyze free time activities');
   }
 
   private parseJSONWithRecovery(jsonText: string): any {

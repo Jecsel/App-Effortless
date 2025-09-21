@@ -2,10 +2,9 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts as meetingTranscripts, meetingClientLinks, ghlContacts, meetings } from '../../shared/schema';
+import Anthropic from '@anthropic-ai/sdk';
 import { INDUSTRY_TYPES, INDUSTRY_KEYWORDS } from '../../shared/constants/industryTypes';
 import { WebsiteAnalysisService } from './websiteAnalysisService';
-import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
-import { aiProvider } from '../services/unifiedAIProvider';
 
 interface BusinessFieldsAnalysis {
   // Legacy single industry field (kept for backward compatibility)
@@ -63,8 +62,7 @@ export class BusinessFieldsAnalysisService {
       
       if (!transcriptAnalysis) {
         console.log('[BusinessFieldsAnalysis] Transcript analysis failed');
-        const transcript = await this.getTranscriptByMeetingId(meetingId);
-        return this.createFallbackBusinessAnalysis(transcript?.rawText || '', 'Transcript analysis failed');
+        return BusinessFieldsAnalysisService.getFallbackData(meetingId);
       }
 
       // PHASE 2: Check if website analysis needed (confidence < 0.7)
@@ -100,8 +98,7 @@ export class BusinessFieldsAnalysisService {
       
     } catch (error) {
       console.error('[BusinessFieldsAnalysis] Error analyzing business fields:', error);
-      const transcript = await this.getTranscriptByMeetingId(meetingId);
-      return this.createFallbackBusinessAnalysis(transcript?.rawText || '', `Analysis error: ${error instanceof Error ? error.message : String(error)}`);
+      return BusinessFieldsAnalysisService.getFallbackData(meetingId);
     }
   }
   
@@ -275,19 +272,32 @@ export class BusinessFieldsAnalysisService {
   }
 
   /**
-   * Analyze transcript using unified AI provider for business fields with comprehensive metadata
+   * Analyze transcript using Claude API for business fields
    */
   private static async analyzeTranscriptForBusinessFields(transcript: any): Promise<BusinessFieldsAnalysis | null> {
-    const transcriptText = transcript.rawText || transcript.content || '';
-    if (!transcriptText || transcriptText.length < 100) {
-      return this.createFallbackBusinessAnalysis(transcriptText, 'Transcript too short for analysis');
-    }
-
     try {
+      const transcriptText = transcript.rawText || transcript.content || '';
+      if (!transcriptText || transcriptText.length < 100) {
+        return null;
+      }
+
       // Build the industry types list for the prompt
       const industryTypesList = INDUSTRY_TYPES.join(', ');
 
-      const prompt = `Analyze this business conversation using a multi-phase approach to determine their industry and extract business information.
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY!,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 2000,
+          temperature: 0.2,
+          messages: [{
+            role: 'user',
+            content: `Analyze this business conversation using a multi-phase approach to determine their industry and extract business information.
 
 TRANSCRIPT:
 ${transcriptText}
@@ -348,45 +358,26 @@ CRITICAL RULES:
 INDUSTRY KEYWORDS REFERENCE:
 ${JSON.stringify(INDUSTRY_KEYWORDS, null, 2)}
 
-Analyze carefully and provide accurate industry classification.`;
-
-      // Call unified AI provider (will use Claude first, fallback to OpenAI if needed)
-      const response = await aiProvider.getCompletion({
-        prompt,
-        maxTokens: 2000,
-        temperature: 0.2,
-        responseFormat: 'json'
+Analyze carefully and provide accurate industry classification.`
+          }]
+        })
       });
 
-      const content = response.content;
-      
-      // Use aiProvider's JSON parsing if available, otherwise fallback to regex
-      let parsed;
-      try {
-        // First try to parse the entire response as JSON
-        parsed = JSON.parse(content);
-      } catch {
-        // Fallback to extracting JSON from response text
-        const jsonMatch = content.match(/\{[\s\S]*?\}/);
-        if (!jsonMatch) {
-          console.error('[BusinessFieldsAnalysis] No JSON found in AI response');
-          return this.createFallbackBusinessAnalysis(transcriptText, 'No JSON found in AI response');
-        }
-        try {
-          parsed = JSON.parse(jsonMatch[0]);
-        } catch (error) {
-          console.error('[BusinessFieldsAnalysis] Failed to parse JSON:', error);
-          return this.createFallbackBusinessAnalysis(transcriptText, 'Invalid JSON in AI response');
-        }
+      if (!response.ok) {
+        throw new Error(`Anthropic API error: ${response.status}`);
       }
+
+      const data = await response.json();
+      const content = data.content[0]?.text || '';
       
-      // Generate comprehensive metadata for all business fields using UnifiedMetadataGenerator
-      const businessFieldsMetadata = await this.generateBusinessFieldsMetadata(
-        transcriptText, 
-        parsed, 
-        prompt,
-        response
-      );
+      // Extract JSON from response - handle larger JSON objects
+      const jsonMatch = content.match(/\{[\s\S]*?\}/);
+      if (!jsonMatch) {
+        console.error('[BusinessFieldsAnalysis] No JSON found in AI response');
+        return null;
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]);
       
       // Validate selectedIndustries field
       if (!parsed.selectedIndustries || !Array.isArray(parsed.selectedIndustries)) {
@@ -432,7 +423,7 @@ Analyze carefully and provide accurate industry classification.`;
       return {
         ...parsed,
         source: parsed.source || 'transcript' as const,
-        sourceDetails: { method: 'unified_ai_analysis' },
+        sourceDetails: { method: 'claude_analysis' },
         metadata: {
           ...parsed.metadata,
           industryAnalysis: {
@@ -440,189 +431,14 @@ Analyze carefully and provide accurate industry classification.`;
             evidence: parsed.reasoning ? [parsed.reasoning] : [],
             validationPerformed: true
           },
-          phaseCompleted: 'transcript' as const,
-          // Merge comprehensive metadata for all business fields
-          ...businessFieldsMetadata
+          phaseCompleted: 'transcript' as const
         }
       };
 
     } catch (error) {
-      console.error('[BusinessFieldsAnalysis] Analysis failed:', error);
-      return this.createFallbackBusinessAnalysis(transcriptText, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+      
+      return null;
     }
-  }
-
-  /**
-   * Generate comprehensive metadata for all business fields using UnifiedMetadataGenerator
-   */
-  private static async generateBusinessFieldsMetadata(
-    transcriptText: string,
-    parsed: any,
-    analysisPrompt: string,
-    response: any
-  ) {
-    const metadata: any = {};
-
-    // Generate metadata for businessDescription
-    if (parsed.businessDescription) {
-      metadata.businessDescriptionAnalysis = UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: parsed.businessDescription,
-        confidence: parsed.confidence || 0.7,
-        fieldName: 'businessDescription',
-        analysisPrompt,
-        extractSourceQuotes: true,
-        aiModel: response.model,
-        aiProvider: response.provider
-      });
-    }
-
-    // Generate metadata for businessRunningLength  
-    if (parsed.businessRunningLength) {
-      metadata.businessRunningLengthAnalysis = UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: parsed.businessRunningLength,
-        confidence: parsed.confidence || 0.7,
-        fieldName: 'businessRunningLength',
-        analysisPrompt,
-        extractSourceQuotes: true,
-        aiModel: response.model,
-        aiProvider: response.provider
-      });
-    }
-
-    // Generate metadata for primaryClientTypes
-    if (parsed.primaryClientTypes) {
-      metadata.primaryClientTypesAnalysis = UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: Array.isArray(parsed.primaryClientTypes) ? parsed.primaryClientTypes.join(', ') : parsed.primaryClientTypes,
-        confidence: parsed.confidence || 0.7,
-        fieldName: 'primaryClientTypes',
-        analysisPrompt,
-        extractSourceQuotes: true,
-        aiModel: response.model,
-        aiProvider: response.provider
-      });
-    }
-
-    // Generate metadata for coreCompanyValues
-    if (parsed.coreCompanyValues) {
-      metadata.coreCompanyValuesAnalysis = UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: Array.isArray(parsed.coreCompanyValues) ? parsed.coreCompanyValues.join(', ') : parsed.coreCompanyValues,
-        confidence: parsed.confidence || 0.7,
-        fieldName: 'coreCompanyValues',
-        analysisPrompt,
-        extractSourceQuotes: true,
-        aiModel: response.model,
-        aiProvider: response.provider
-      });
-    }
-
-    // Generate metadata for currentSoftwareTools
-    if (parsed.currentSoftwareTools) {
-      metadata.currentSoftwareToolsAnalysis = UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: Array.isArray(parsed.currentSoftwareTools) ? parsed.currentSoftwareTools.join(', ') : parsed.currentSoftwareTools,
-        confidence: parsed.confidence || 0.7,
-        fieldName: 'currentSoftwareTools',
-        analysisPrompt,
-        extractSourceQuotes: true,
-        aiModel: response.model,
-        aiProvider: response.provider
-      });
-    }
-
-    return metadata;
-  }
-
-  /**
-   * Create fallback business analysis with comprehensive metadata
-   */
-  private static createFallbackBusinessAnalysis(transcriptText: string, reason: string): BusinessFieldsAnalysis {
-    // Generate comprehensive metadata for fallback analysis
-    const fallbackPrompt = `Fallback business analysis (${reason})`;
-    
-    const metadata: any = {
-      businessDescriptionAnalysis: UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: 'Professional business services',
-        confidence: 0.3,
-        fieldName: 'businessDescription',
-        analysisPrompt: fallbackPrompt,
-        customSummary: `Fallback analysis: ${reason}`,
-        extractSourceQuotes: false,
-        aiModel: 'fallback-keyword-analysis',
-        aiProvider: 'system'
-      }),
-      businessRunningLengthAnalysis: UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: '2-5 years',
-        confidence: 0.3,
-        fieldName: 'businessRunningLength',
-        analysisPrompt: fallbackPrompt,
-        customSummary: `Fallback analysis: ${reason}`,
-        extractSourceQuotes: false,
-        aiModel: 'fallback-keyword-analysis',
-        aiProvider: 'system'
-      }),
-      primaryClientTypesAnalysis: UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: 'General clients',
-        confidence: 0.3,
-        fieldName: 'primaryClientTypes',
-        analysisPrompt: fallbackPrompt,
-        customSummary: `Fallback analysis: ${reason}`,
-        extractSourceQuotes: false,
-        aiModel: 'fallback-keyword-analysis',
-        aiProvider: 'system'
-      }),
-      coreCompanyValuesAnalysis: UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: 'Quality, reliability',
-        confidence: 0.3,
-        fieldName: 'coreCompanyValues',
-        analysisPrompt: fallbackPrompt,
-        customSummary: `Fallback analysis: ${reason}`,
-        extractSourceQuotes: false,
-        aiModel: 'fallback-keyword-analysis',
-        aiProvider: 'system'
-      }),
-      currentSoftwareToolsAnalysis: UnifiedMetadataGenerator.generateMetadata({
-        transcript: transcriptText,
-        analysisValue: 'Basic business tools',
-        confidence: 0.3,
-        fieldName: 'currentSoftwareTools',
-        analysisPrompt: fallbackPrompt,
-        customSummary: `Fallback analysis: ${reason}`,
-        extractSourceQuotes: false,
-        aiModel: 'fallback-keyword-analysis',
-        aiProvider: 'system'
-      })
-    };
-
-    return {
-      websiteUrl: '',
-      industryType: 'Other',
-      selectedIndustries: ['Other'],
-      customIndustries: ['Professional Services'],
-      businessDescription: 'Professional business services',
-      businessRunningLength: '2-5 years',
-      primaryClientTypes: ['General clients'],
-      coreCompanyValues: ['Quality', 'reliability'],
-      currentSoftwareTools: ['Basic business tools'],
-      confidence: 0.3,
-      source: 'transcript' as const,
-      reasoning: `Fallback analysis: ${reason}`,
-      metadata: {
-        industryAnalysis: {
-          confidence: 0.3,
-          evidence: [`Fallback due to analysis failure: ${reason}`]
-        },
-        phaseCompleted: 'transcript' as const,
-        ...metadata
-      }
-    };
   }
 
   /**
