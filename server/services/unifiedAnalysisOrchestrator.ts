@@ -22,7 +22,8 @@ import {
   STEP1_FIELD_MAPPING,
   STEP2_FIELD_MAPPING,
   STEP3_FIELD_MAPPING,
-  DataSource
+  DataSource,
+  FieldValueType
 } from '../../shared/types/standardizedAnalysis';
 
 interface Phase1Results {
@@ -93,9 +94,154 @@ export interface UnifiedAnalysisResults {
   transcriptAvailable: boolean;
   sourcesUsed: string[];
   standardizedAnalysis?: StandardizedAnalysisResult; // Adding standardized format alongside legacy
+  aiConfidenceScores?: Record<string, any>; // Properly formatted scores for UI consumption
 }
 
 export class UnifiedAnalysisOrchestrator {
+  /**
+   * Create a standardized field for Step 1 with comprehensive metadata
+   * Preserves the nested structure from AI analysis services
+   */
+  private static createStep1StandardizedField(
+    fieldName: string,
+    value: any,
+    valueType: FieldValueType,
+    confidence: number,
+    evidence: any,
+    dataSource: DataSource = 'AI'
+  ): StandardizedField {
+    // If evidence contains the full nested structure from AI services, use it
+    if (evidence && typeof evidence === 'object' && 
+        (evidence.aiModel || evidence.aiProvider || evidence.sourceQuotes)) {
+      // Return a StandardizedField with the nested details stored in evidence
+      const standardField = createStandardizedField(
+        fieldName,
+        value,
+        valueType,
+        confidence,
+        dataSource,
+        evidence.sourceQuotes || [],
+        evidence.summary || ''
+      );
+      
+      // Attach the full details structure to the evidence field as an object
+      (standardField as any).details = {
+        aiModel: evidence.aiModel || '',
+        aiProvider: evidence.aiProvider || '',
+        analysisPrompt: evidence.analysisPrompt || '',
+        sourceQuotes: evidence.sourceQuotes || [],
+        logicSummary: evidence.logicSummary || '',
+        analysisTimestamp: evidence.analysisTimestamp || new Date().toISOString(),
+        confidence,
+        summary: evidence.summary || ''
+      };
+      
+      return standardField;
+    }
+    
+    // Fallback to standard field creation if no AI metadata available
+    return createStandardizedField(
+      fieldName,
+      value,
+      valueType,
+      confidence,
+      dataSource,
+      Array.isArray(evidence) ? evidence : [],
+      undefined
+    );
+  }
+
+  /**
+   * Convert standardized analysis to aiConfidenceScores format for UI consumption
+   * Preserves the nested details structure for comprehensive metadata
+   */
+  static convertToAiConfidenceScores(
+    phase1: Phase1Results,
+    phase2: Phase2Results,
+    transcriptAvailable: boolean
+  ): Record<string, any> {
+    const aiConfidenceScores: Record<string, any> = {};
+    
+    // Process Step 1 fields with comprehensive metadata
+    const step1Fields = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'];
+    
+    step1Fields.forEach(fieldName => {
+      const value = (phase1 as any)[fieldName];
+      const confidence = phase1.confidence[fieldName];
+      const evidence = phase1.evidence[fieldName];
+      
+      if (value !== undefined && value !== null && value !== '') {
+        // Check if evidence contains the full nested structure from AI services
+        if (evidence && typeof evidence === 'object' && 
+            (evidence.aiModel || evidence.aiProvider || evidence.sourceQuotes)) {
+          // Use the comprehensive metadata from AI services
+          aiConfidenceScores[fieldName] = {
+            value,
+            confidence: confidence || evidence.confidence || 0.5,
+            summary: evidence.summary || `AI analysis for ${fieldName}`,
+            dataSource: 'AI' as DataSource,
+            details: {
+              aiModel: evidence.aiModel || '',
+              aiProvider: evidence.aiProvider || '',
+              analysisPrompt: evidence.analysisPrompt || '',
+              sourceQuotes: evidence.sourceQuotes || [],
+              logicSummary: evidence.logicSummary || evidence.summary || '',
+              analysisTimestamp: evidence.analysisTimestamp || new Date().toISOString(),
+              confidence: evidence.confidence || confidence || 0.5,
+              summary: evidence.summary || ''
+            }
+          };
+        } else {
+          // Fallback for fields without comprehensive metadata
+          aiConfidenceScores[fieldName] = {
+            value,
+            confidence: confidence || 0.5,
+            summary: `Analyzed ${fieldName}`,
+            dataSource: transcriptAvailable ? 'transcript' : 'inferred',
+            details: {
+              sourceQuotes: Array.isArray(evidence) ? evidence : [],
+              confidence: confidence || 0.5
+            }
+          };
+        }
+      }
+    });
+    
+    // Process other fields (Step 2, 3, 4) with simpler structure
+    const otherFields = [
+      'fullName', 'email', 'mobile', 'website', 'industryType', 
+      'businessDescription', 'businessRunningLength', 'primaryClientTypes',
+      'coreCompanyValues', 'currentChallenges', 'goals12Months',
+      'currentTools', 'processImprovements', 'efficiencyMetrics',
+      'workflowOptimization', 'technologyGaps', 'resourceConstraints',
+      'performanceBottlenecks', 'timeAllocation', 'teamStructure',
+      'busyImpact', 'workHours', 'coreObjectives', 'keyTasks',
+      'enhancedObjectives'
+    ];
+    
+    otherFields.forEach(fieldName => {
+      const value = (phase1 as any)[fieldName] || (phase2 as any)[fieldName];
+      const confidence = phase1.confidence[fieldName] || phase2.confidence[fieldName];
+      const evidence = phase1.evidence[fieldName] || phase2.evidence[fieldName];
+      
+      if (value !== undefined && value !== null && value !== '') {
+        aiConfidenceScores[fieldName] = {
+          value,
+          confidence: confidence || 0.5,
+          dataSource: transcriptAvailable ? 'transcript' : 'inferred',
+          evidence: Array.isArray(evidence) ? evidence : []
+        };
+      }
+    });
+    
+    // Add analysis metadata
+    aiConfidenceScores.analysisTimestamp = new Date().toISOString();
+    aiConfidenceScores.transcriptAvailable = transcriptAvailable;
+    aiConfidenceScores.comprehensiveAnalysisCompleted = true;
+    
+    return aiConfidenceScores;
+  }
+
   /**
    * Map legacy analysis results to the standardized format
    * Preserves all existing data while adding proper structure and metadata
@@ -152,57 +298,57 @@ export class UnifiedAnalysisOrchestrator {
     }
     
     if (phase1.passions) {
-      step1Fields.push(createStandardizedField(
+      step1Fields.push(this.createStep1StandardizedField(
         'passions',
         phase1.passions,
         'array',
         phase1.confidence.passions || 0.5,
-        transcriptAvailable ? 'AI' : 'inferred',
-        phase1.evidence.passions || []
+        phase1.evidence.passions,
+        'AI'
       ));
     }
     
     if (phase1.personality) {
-      step1Fields.push(createStandardizedField(
+      step1Fields.push(this.createStep1StandardizedField(
         'personality',
         phase1.personality,
         'text',
         phase1.confidence.personality || 0.5,
-        transcriptAvailable ? 'AI' : 'inferred',
-        phase1.evidence.personality || []
+        phase1.evidence.personality,
+        'AI'
       ));
     }
     
     if (phase1.techComfortLevel) {
-      step1Fields.push(createStandardizedField(
+      step1Fields.push(this.createStep1StandardizedField(
         'techComfortLevel',
         phase1.techComfortLevel,
         'text',
         phase1.confidence.techComfortLevel || 0.5,
-        transcriptAvailable ? 'AI' : 'inferred',
-        phase1.evidence.techComfortLevel || []
+        phase1.evidence.techComfortLevel,
+        'AI'
       ));
     }
     
     if (phase1.freeTimeActivities) {
-      step1Fields.push(createStandardizedField(
+      step1Fields.push(this.createStep1StandardizedField(
         'freeTimeActivities',
         phase1.freeTimeActivities,
         'text',
         phase1.confidence.freeTimeActivities || 0.5,
-        transcriptAvailable ? 'AI' : 'inferred',
-        phase1.evidence.freeTimeActivities || []
+        phase1.evidence.freeTimeActivities,
+        'AI'
       ));
     }
     
     if (phase1.currentReading) {
-      step1Fields.push(createStandardizedField(
+      step1Fields.push(this.createStep1StandardizedField(
         'currentReading',
         phase1.currentReading,
         'text',
         phase1.confidence.currentReading || 0.5,
-        transcriptAvailable ? 'AI' : 'inferred',
-        phase1.evidence.currentReading || []
+        phase1.evidence.currentReading,
+        'AI'
       ));
     }
     
@@ -657,6 +803,13 @@ export class UnifiedAnalysisOrchestrator {
       standardizedFields: standardizedAnalysis.steps.reduce((sum, step) => sum + step.fields.length, 0)
     });
 
+    // Generate aiConfidenceScores format for UI consumption
+    const aiConfidenceScores = this.convertToAiConfidenceScores(
+      phase1Results,
+      phase2Results,
+      transcriptAvailable
+    );
+    
     return {
       phase1: phase1Results,
       phase2: phase2Results,
@@ -664,7 +817,8 @@ export class UnifiedAnalysisOrchestrator {
       analysisTimestamp,
       transcriptAvailable,
       sourcesUsed,
-      standardizedAnalysis // Include standardized format alongside legacy
+      standardizedAnalysis, // Include standardized format alongside legacy
+      aiConfidenceScores // Include properly formatted scores for UI
     };
   }
 
@@ -753,9 +907,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new PassionAnalysisService();
             const result = await service.analyzePassionsAndInterests(transcriptText);
             if (result?.passions) {
-              phase1Results.passions = result.passions.split(',').map(p => p.trim());
-              phase1Results.confidence.passions = result.confidence || 0;
-              phase1Results.evidence.passions = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const passionsValue = result.passions.value;
+              phase1Results.passions = typeof passionsValue === 'string' 
+                ? passionsValue.split(',').map((p: string) => p.trim())
+                : Array.isArray(passionsValue) ? passionsValue : [];
+              phase1Results.confidence.passions = result.passions.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.passions = result.passions.details || result.passions;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Passion analysis failed', err);
@@ -770,9 +929,11 @@ export class UnifiedAnalysisOrchestrator {
             const service = new PersonalityAnalysisService();
             const result = await service.analyzePersonalityAndCommunication(transcriptText);
             if (result?.personality) {
-              phase1Results.personality = result.personality;
-              phase1Results.confidence.personality = result.confidence || 0;
-              phase1Results.evidence.personality = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              phase1Results.personality = result.personality.value || '';
+              phase1Results.confidence.personality = result.personality.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.personality = result.personality.details || result.personality;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Personality analysis failed', err);
@@ -787,9 +948,11 @@ export class UnifiedAnalysisOrchestrator {
             const service = new TechComfortAnalysisService();
             const result = await service.analyzeTechComfort(transcriptText);
             if (result?.techComfortLevel) {
-              phase1Results.techComfortLevel = result.techComfortLevel;
-              phase1Results.confidence.techComfortLevel = result.confidence || 0;
-              phase1Results.evidence.techComfortLevel = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              phase1Results.techComfortLevel = result.techComfortLevel.value || '';
+              phase1Results.confidence.techComfortLevel = result.techComfortLevel.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.techComfortLevel = result.techComfortLevel.details || result.techComfortLevel;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Tech comfort analysis failed', err);
@@ -804,11 +967,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new FreeTimeAnalysisService();
             const result = await service.analyzeFreeTimeActivities(transcriptText);
             if (result?.freeTimeActivities) {
-              phase1Results.freeTimeActivities = Array.isArray(result.freeTimeActivities) 
-                ? result.freeTimeActivities.join(', ') 
-                : result.freeTimeActivities;
-              phase1Results.confidence.freeTimeActivities = result.confidence || 0;
-              phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const activitiesValue = result.freeTimeActivities.value;
+              phase1Results.freeTimeActivities = Array.isArray(activitiesValue) 
+                ? activitiesValue.join(', ') 
+                : activitiesValue || '';
+              phase1Results.confidence.freeTimeActivities = result.freeTimeActivities.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.freeTimeActivities = result.freeTimeActivities.details || result.freeTimeActivities;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Free time analysis failed', err);
@@ -823,11 +989,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new CurrentReadingAnalysisService();
             const result = await service.analyzeCurrentReading(transcriptText);
             if (result?.currentReading) {
-              phase1Results.currentReading = Array.isArray(result.currentReading) 
-                ? result.currentReading.join(', ') 
-                : result.currentReading;
-              phase1Results.confidence.currentReading = result.confidence || 0;
-              phase1Results.evidence.currentReading = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const readingValue = result.currentReading.value;
+              phase1Results.currentReading = Array.isArray(readingValue) 
+                ? readingValue.join(', ') 
+                : readingValue || '';
+              phase1Results.confidence.currentReading = result.currentReading.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.currentReading = result.currentReading.details || result.currentReading;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Current reading analysis failed', err);
@@ -1169,6 +1338,13 @@ export class UnifiedAnalysisOrchestrator {
       meetingId
     );
 
+    // Generate aiConfidenceScores format for UI consumption
+    const aiConfidenceScores = this.convertToAiConfidenceScores(
+      phase1Results,
+      phase2Results,
+      transcriptAvailable
+    );
+
     const results: UnifiedAnalysisResults = {
       phase1: phase1Results,
       phase2: phase2Results,
@@ -1176,7 +1352,8 @@ export class UnifiedAnalysisOrchestrator {
       analysisTimestamp,
       transcriptAvailable,
       sourcesUsed: Array.from(new Set(sourcesUsed)),
-      standardizedAnalysis // Include standardized format alongside legacy
+      standardizedAnalysis, // Include standardized format alongside legacy
+      aiConfidenceScores // Include properly formatted scores for UI
     };
 
     SharedAnalysisLogger.info('Unified comprehensive analysis completed with standardized format', {
@@ -1187,7 +1364,8 @@ export class UnifiedAnalysisOrchestrator {
       overallConfidence,
       sourcesUsed,
       standardizedSteps: standardizedAnalysis.steps.length,
-      standardizedFields: standardizedAnalysis.steps.reduce((sum, step) => sum + step.fields.length, 0)
+      standardizedFields: standardizedAnalysis.steps.reduce((sum, step) => sum + step.fields.length, 0),
+      aiConfidenceScoresCount: Object.keys(aiConfidenceScores).length
     });
 
     return results;
@@ -1235,9 +1413,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new PassionAnalysisService();
             const result = await service.analyzePassionsAndInterests(transcriptText);
             if (result?.passions) {
-              phase1Results.passions = result.passions.split(',').map((p: string) => p.trim());
-              phase1Results.confidence.passions = result.confidence || 0;
-              phase1Results.evidence.passions = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const passionsValue = result.passions.value;
+              phase1Results.passions = typeof passionsValue === 'string' 
+                ? passionsValue.split(',').map((p: string) => p.trim())
+                : Array.isArray(passionsValue) ? passionsValue : [];
+              phase1Results.confidence.passions = result.passions.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.passions = result.passions.details || result.passions;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Passion analysis failed', err);
@@ -1252,9 +1435,11 @@ export class UnifiedAnalysisOrchestrator {
             const service = new PersonalityAnalysisService();
             const result = await service.analyzePersonalityAndCommunication(transcriptText);
             if (result?.personality) {
-              phase1Results.personality = result.personality;
-              phase1Results.confidence.personality = result.confidence || 0;
-              phase1Results.evidence.personality = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              phase1Results.personality = result.personality.value || '';
+              phase1Results.confidence.personality = result.personality.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.personality = result.personality.details || result.personality;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Personality analysis failed', err);
@@ -1269,9 +1454,11 @@ export class UnifiedAnalysisOrchestrator {
             const service = new TechComfortAnalysisService();
             const result = await service.analyzeTechComfort(transcriptText);
             if (result?.techComfortLevel) {
-              phase1Results.techComfortLevel = result.techComfortLevel;
-              phase1Results.confidence.techComfortLevel = result.confidence || 0;
-              phase1Results.evidence.techComfortLevel = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              phase1Results.techComfortLevel = result.techComfortLevel.value || '';
+              phase1Results.confidence.techComfortLevel = result.techComfortLevel.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.techComfortLevel = result.techComfortLevel.details || result.techComfortLevel;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Tech comfort analysis failed', err);
@@ -1286,11 +1473,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new FreeTimeAnalysisService();
             const result = await service.analyzeFreeTimeActivities(transcriptText);
             if (result?.freeTimeActivities) {
-              phase1Results.freeTimeActivities = Array.isArray(result.freeTimeActivities) 
-                ? result.freeTimeActivities.join(', ') 
-                : result.freeTimeActivities;
-              phase1Results.confidence.freeTimeActivities = result.confidence || 0;
-              phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const activitiesValue = result.freeTimeActivities.value;
+              phase1Results.freeTimeActivities = Array.isArray(activitiesValue) 
+                ? activitiesValue.join(', ') 
+                : activitiesValue || '';
+              phase1Results.confidence.freeTimeActivities = result.freeTimeActivities.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.freeTimeActivities = result.freeTimeActivities.details || result.freeTimeActivities;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Free time analysis failed', err);
@@ -1305,11 +1495,14 @@ export class UnifiedAnalysisOrchestrator {
             const service = new CurrentReadingAnalysisService();
             const result = await service.analyzeCurrentReading(transcriptText);
             if (result?.currentReading) {
-              phase1Results.currentReading = Array.isArray(result.currentReading) 
-                ? result.currentReading.join(', ') 
-                : result.currentReading;
-              phase1Results.confidence.currentReading = result.confidence || 0;
-              phase1Results.evidence.currentReading = result.sourceQuotes;
+              // Extract value while preserving full nested structure
+              const readingValue = result.currentReading.value;
+              phase1Results.currentReading = Array.isArray(readingValue) 
+                ? readingValue.join(', ') 
+                : readingValue || '';
+              phase1Results.confidence.currentReading = result.currentReading.confidence || 0;
+              // Store the full nested structure in evidence for later use
+              phase1Results.evidence.currentReading = result.currentReading.details || result.currentReading;
             }
           } catch (err) {
             SharedAnalysisLogger.error('Current reading analysis failed', err);
