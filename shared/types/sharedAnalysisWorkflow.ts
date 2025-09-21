@@ -135,14 +135,6 @@ export const operationalInsightsSchema = z.object({
     })).optional(),
   }).optional(),
   removedChallenges: z.array(z.string()).optional(), // Track manually removed challenges
-  // New operational fields for comprehensive insights
-  currentTools: z.array(z.string()).optional(), // Software/systems currently in use
-  processImprovements: z.array(z.string()).optional(), // Areas for operational enhancement
-  efficiencyMetrics: z.array(z.string()).optional(), // Performance measurement indicators
-  workflowOptimization: z.array(z.string()).optional(), // Workflow streamlining opportunities
-  technologyGaps: z.array(z.string()).optional(), // Missing technology capabilities
-  resourceConstraints: z.array(z.string()).optional(), // Resource limitations
-  performanceBottlenecks: z.array(z.string()).optional(), // Performance constraints
 });
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
