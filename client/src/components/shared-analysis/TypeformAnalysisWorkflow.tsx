@@ -3216,7 +3216,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {/* Question Wrapper */}
       {currentQuestion && (
         <TypeformStepWrapper
-          questionNumber={currentQuestionIndex + 1}
+          questionNumber={Math.min(currentQuestionIndex + 1, countableQuestions.length)}
           totalQuestions={countableQuestions.length}
           question={currentQuestion.question}
           description={currentQuestion.description}
