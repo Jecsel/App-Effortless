@@ -147,100 +147,6 @@ export class BusinessOverviewOrchestrator {
       const processingTime = Date.now() - startTime;
       
 
-      // Build comprehensive metadata for each field
-      const fieldMetadata: any = {};
-      
-      // Industry Type metadata
-      if (consolidatedResult.industryType) {
-        fieldMetadata.industryAnalysis = {
-          sourceQuotes: [],
-          summary: `Industry identified as ${consolidatedResult.industryType} based on ${sources.join(', ')}`,
-          analysisPrompt: 'Analysis performed using multi-source orchestration',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Industry type determined from ${sources.length} sources with ${Math.round((websiteAnalysis?.confidence || transcriptAnalysis?.confidence || ghlData.confidence || 0) * 100)}% confidence`,
-          analysisTimestamp: new Date().toISOString(),
-          confidence: websiteAnalysis?.confidence || transcriptAnalysis?.confidence || ghlData.confidence || 0.7
-        };
-      }
-      
-      // Business Description metadata
-      if (consolidatedResult.businessDescription) {
-        fieldMetadata.businessDescriptionAnalysis = {
-          sourceQuotes: [],
-          summary: `Business description extracted from ${sources.join(', ')}`,
-          analysisPrompt: 'Analysis performed using multi-source orchestration',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: consolidatedResult.businessDescription,
-          analysisTimestamp: new Date().toISOString(),
-          confidence: websiteAnalysis?.confidence || transcriptAnalysis?.confidence || ghlData.confidence || 0.7
-        };
-      }
-      
-      // Primary Client Types metadata - transform from enhanced analysis
-      if (enhancedArrayAnalysis?.metadata?.clientTypesAnalysis) {
-        const clientAnalysis = enhancedArrayAnalysis.metadata.clientTypesAnalysis;
-        fieldMetadata.primaryClientTypesAnalysis = {
-          sourceQuotes: clientAnalysis.evidenceQuotes?.map((quote: any) => ({
-            quote: quote.text || quote,
-            speaker: quote.speaker || 'Unknown',
-            timestamp: quote.timestamp || '',
-            reason: quote.reason || 'Client type mentioned',
-            confidence: quote.confidence || clientAnalysis.confidence || 0.7
-          })) || [],
-          summary: `Identified ${clientAnalysis.extractedTypes?.length || 0} client types from transcript`,
-          analysisPrompt: 'Enhanced client types analysis',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Client types: ${clientAnalysis.extractedTypes?.join(', ') || 'none identified'}`,
-          analysisTimestamp: new Date().toISOString(),
-          confidence: clientAnalysis.confidence || 0.7
-        };
-      }
-      
-      // Core Company Values metadata - transform from enhanced analysis
-      if (enhancedArrayAnalysis?.metadata?.companyValuesAnalysis) {
-        const valuesAnalysis = enhancedArrayAnalysis.metadata.companyValuesAnalysis;
-        fieldMetadata.coreCompanyValuesAnalysis = {
-          sourceQuotes: valuesAnalysis.evidenceQuotes?.map((quote: any) => ({
-            quote: quote.text || quote,
-            speaker: quote.speaker || 'Unknown',
-            timestamp: quote.timestamp || '',
-            reason: quote.reason || 'Company value mentioned',
-            confidence: quote.confidence || valuesAnalysis.confidence || 0.7
-          })) || [],
-          summary: `Identified ${valuesAnalysis.extractedValues?.length || 0} company values from transcript`,
-          analysisPrompt: 'Enhanced company values analysis',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Company values: ${valuesAnalysis.extractedValues?.join(', ') || 'none identified'}`,
-          analysisTimestamp: new Date().toISOString(),
-          confidence: valuesAnalysis.confidence || 0.7
-        };
-      }
-      
-      // Current Software Tools metadata - transform from enhanced analysis  
-      if (enhancedArrayAnalysis?.metadata?.softwareToolsAnalysis) {
-        const toolsAnalysis = enhancedArrayAnalysis.metadata.softwareToolsAnalysis;
-        fieldMetadata.currentSoftwareToolsAnalysis = {
-          sourceQuotes: toolsAnalysis.evidenceQuotes?.map((quote: any) => ({
-            quote: quote.text || quote,
-            speaker: quote.speaker || 'Unknown',
-            timestamp: quote.timestamp || '',
-            reason: quote.reason || 'Software tool mentioned',
-            confidence: quote.confidence || toolsAnalysis.confidence || 0.7
-          })) || [],
-          summary: `Identified ${toolsAnalysis.extractedTools?.length || 0} software tools from transcript`,
-          analysisPrompt: 'Enhanced software tools analysis',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Software tools: ${toolsAnalysis.extractedTools?.join(', ') || 'none identified'}`,
-          analysisTimestamp: new Date().toISOString(),
-          confidence: toolsAnalysis.confidence || 0.7
-        };
-      }
-
       return {
         ...consolidatedResult,
         analysisMetadata: {
@@ -258,8 +164,12 @@ export class BusinessOverviewOrchestrator {
           sources,
           analysisDate: new Date().toISOString(),
           processingTime,
-          // Include all field-specific metadata
-          ...fieldMetadata
+          // Pass through enhanced analysis metadata for field-specific evidence
+          ...(enhancedArrayAnalysis?.metadata && {
+            clientTypesAnalysis: enhancedArrayAnalysis.metadata.clientTypesAnalysis,
+            companyValuesAnalysis: enhancedArrayAnalysis.metadata.companyValuesAnalysis,
+            softwareToolsAnalysis: enhancedArrayAnalysis.metadata.softwareToolsAnalysis
+          })
         }
       };
 

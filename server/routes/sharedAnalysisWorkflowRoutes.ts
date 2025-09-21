@@ -2690,16 +2690,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               const fieldMetadata = {
                 dataSource,
                 confidence,
-                summary: getSummary(dataSource, fieldName),
-                details: {
-                  sourceQuotes: [],
-                  analysisPrompt: dataSource === 'ghl_crm' ? 'Data imported from GoHighLevel CRM' : 'Data extracted from meeting',
-                  aiModel: null,
-                  aiProvider: null,
-                  logicSummary: getSummary(dataSource, fieldName),
-                  analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                  transcript: null
-                }
+                summary: getSummary(dataSource, fieldName)
               };
               
               aiMetadata[fieldName] = fieldMetadata;
@@ -2793,16 +2784,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             aiMetadata[fieldName] = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM',
-              details: {
-                sourceQuotes: [],
-                analysisPrompt: 'Data imported from GoHighLevel CRM',
-                aiModel: null,
-                aiProvider: null,
-                logicSummary: 'Data synced from GoHighLevel CRM',
-                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                transcript: null
-              }
+              summary: 'Data synced from GoHighLevel CRM'
             };
           });
         }
@@ -2824,15 +2806,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
         // Define all Step 1 fields with their corresponding analysis keys
         const allStep1Fields = [
-          { field: 'fullName', analysis: aiConfidenceScores?.fullNameAnalysis || null }, // Basic contact field - check if it has individual analysis
-          { field: 'email', analysis: aiConfidenceScores?.emailAnalysis || null }, // Basic contact field - check if it has individual analysis
-          { field: 'mobile', analysis: aiConfidenceScores?.mobileAnalysis || null }, // Basic contact field - check if it has individual analysis
-          { field: 'birthday', analysis: aiConfidenceScores?.birthdayAnalysis || null }, // birthday field - check if it has individual analysis
-          { field: 'passions', analysis: aiConfidenceScores?.passionAnalysis },
-          { field: 'personality', analysis: aiConfidenceScores?.personalityAnalysis },
-          { field: 'techComfortLevel', analysis: aiConfidenceScores?.techComfortAnalysis },
-          { field: 'freeTimeActivities', analysis: aiConfidenceScores?.freeTimeAnalysis },
-          { field: 'currentReading', analysis: aiConfidenceScores?.currentReadingAnalysis }
+          { field: 'fullName', analysis: null }, // Basic contact field
+          { field: 'email', analysis: null }, // Basic contact field
+          { field: 'mobile', analysis: null }, // Basic contact field
+          { field: 'birthday', analysis: null }, // birthday doesn't have AI analysis
+          { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
+          { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
+          { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
+          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis },
+          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
         ];
         
         SharedAnalysisLogger.info('DEBUG: All Step 1 fields to process', {
@@ -2849,19 +2831,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const hasFieldValue = !!stepData[field];
           const hasAnalysisData = !!analysis;
           
-          // For AI-analyzed fields, check if we have data even without individual analysis objects
-          const isAIAnalyzableField = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'].includes(field);
-          const hasAiAnalyzedValue = isAIAnalyzableField && hasFieldValue && aiConfidenceScores.autoAnalyzed;
-          
-          // Skip only if field has neither a value NOR analysis data AND it's not an AI-analyzed field with value
-          if (!hasFieldValue && !hasAnalysisData && !hasAiAnalyzedValue) {
+          // Skip only if field has neither a value NOR analysis data
+          if (!hasFieldValue && !hasAnalysisData) {
             SharedAnalysisLogger.info('DEBUG: Skipping field - no value and no analysis data', {
               token,
               step,
               field,
               stepDataValue: stepData[field],
-              hasAnalysisData,
-              hasAiAnalyzedValue
+              hasAnalysisData
             });
             return;
           }
@@ -2894,7 +2871,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           
           // Define which fields are basic contact fields that come from GHL
           const isBasicContactField = ['fullName', 'email', 'mobile'].includes(field);
-          // isAIAnalyzableField is already defined above
+          // Define which fields can be AI-analyzed
+          const isAIAnalyzableField = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'].includes(field);
           
           // Check if field is prefilled from GHL (handles both string and array formats)
           let isGhlPrefilled = false;
@@ -2915,45 +2893,29 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
           
           if (hasAnalysisData) {
-            // Use field-specific confidence if available, otherwise use analysis confidence
-            let fieldSpecificConfidence = analysis.confidence;
-            
-            // Check if we have field-specific confidence scores
-            if (aiConfidenceScores?.fieldConfidence && aiConfidenceScores.fieldConfidence[field] !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.fieldConfidence[field];
-            }
-            
-            // Ensure confidence is a number between 0 and 1 for calculation
-            if (typeof fieldSpecificConfidence === 'number' && fieldSpecificConfidence > 1) {
-              fieldSpecificConfidence = fieldSpecificConfidence / 100;
-            }
-            
             // Field has AI analysis data - don't require global autoAnalyzed flag
-            // Always use the canonical structure with details
             fieldMetadata = {
               dataSource: 'ai_analysis',
-              confidence: fieldSpecificConfidence !== undefined ? Math.round((fieldSpecificConfidence <= 1 ? fieldSpecificConfidence * 100 : fieldSpecificConfidence)) : undefined,
+              confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
             
-            // Always include details object (canonical structure)
-            if (true) {
-              // Normalize sourceQuotes - handle both decimal and percentage confidence values
+            // Include full analysis details if available
+            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
+              // Convert sourceQuotes confidence values to percentage format for consistency
               const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
                 ...quote,
-                confidence: typeof quote.confidence === 'number' 
-                  ? (quote.confidence <= 1 ? Math.round(quote.confidence * 100) : Math.round(quote.confidence))
-                  : quote.confidence
+                confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
               }));
               
               fieldMetadata.details = {
-                analysisPrompt: analysis.analysisPrompt || `Extract ${field} information from meeting transcript`,
+                analysisPrompt: analysis.analysisPrompt,
                 sourceQuotes: normalizedSourceQuotes,
-                aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysis.aiProvider || 'Claude',
+                aiModel: analysis.aiModel,
+                aiProvider: analysis.aiProvider,
                 logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                analysisTimestamp: analysis.analysisTimestamp || aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((fieldSpecificConfidence || analysis.confidence || 0.85) * 100)
+                analysisTimestamp: analysis.analysisTimestamp,
+                confidence: Math.round((analysis.confidence || 0.7) * 100)
               };
             }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
@@ -2963,91 +2925,23 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             fieldMetadata = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM',
-              details: {
-                analysisPrompt: 'Data imported from GoHighLevel CRM',
-                sourceQuotes: [],
-                aiModel: null,
-                aiProvider: null,
-                logicSummary: 'Contact information synchronized from GoHighLevel CRM system',
-                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: 95
-              }
+              summary: 'Data synced from GoHighLevel CRM'
             };
-          } else if (isAIAnalyzableField && (aiConfidenceScores.autoAnalyzed || hasFieldValue) && !isBasicContactField) {
-            // For AI-analyzable fields that have values, create metadata even without individual analysis objects
-            // This handles the case where data was AI-analyzed but individual analysis fields are missing
-            
-            // Check for field-specific confidence
-            let fieldSpecificConfidence = aiConfidenceScores.confidence || 0.85; // Use 0.85 as default if no data available
-            
-            // Try to get field-specific confidence from multiple sources
-            if (aiConfidenceScores?.fieldConfidence && aiConfidenceScores.fieldConfidence[field] !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.fieldConfidence[field];
-            } else if (field === 'passions' && aiConfidenceScores?.passionsConfidence !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.passionsConfidence;
-            } else if (field === 'personality' && aiConfidenceScores?.personalityConfidence !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.personalityConfidence;
-            } else if (field === 'techComfortLevel' && aiConfidenceScores?.techComfortLevelConfidence !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.techComfortLevelConfidence;
-            } else if (field === 'freeTimeActivities' && aiConfidenceScores?.freeTimeActivitiesConfidence !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.freeTimeActivitiesConfidence;
-            } else if (field === 'currentReading' && aiConfidenceScores?.currentReadingConfidence !== undefined) {
-              fieldSpecificConfidence = aiConfidenceScores.currentReadingConfidence;
-            }
-            
-            // Ensure confidence is a number between 0 and 1 for calculation
-            if (typeof fieldSpecificConfidence === 'number' && fieldSpecificConfidence > 1) {
-              fieldSpecificConfidence = fieldSpecificConfidence / 100;
-            }
-            
-            // Generate appropriate summary based on field
-            const getFieldSummary = (fieldName: string): string => {
-              switch(fieldName) {
-                case 'passions':
-                  return 'Professional interests and passions identified from meeting transcript';
-                case 'personality':
-                  return 'Personality traits and work style analyzed from conversation';
-                case 'techComfortLevel':
-                  return 'Technology comfort level assessed from discussion';
-                case 'freeTimeActivities':
-                  return 'Free time activities and hobbies extracted from meeting';
-                case 'currentReading':
-                  return 'Current reading materials mentioned in conversation';
-                default:
-                  return 'Data analyzed from meeting transcript using AI';
-              }
-            };
-            
+          } else if (isAIAnalyzableField && aiConfidenceScores.autoAnalyzed && !isBasicContactField) {
+            // Only apply autoAnalyzed logic to fields that CAN be AI-analyzed
+            // This prevents basic contact fields from being incorrectly marked as AI-analyzed
+            // Double-check it's not a basic contact field
             fieldMetadata = {
               dataSource: 'ai_analysis',
-              confidence: Math.round(fieldSpecificConfidence * 100),
-              summary: getFieldSummary(field),
-              details: {
-                analysisPrompt: `Extract ${field} information from meeting transcript`,
-                sourceQuotes: [], // Will be populated if analysis object exists
-                aiModel: aiConfidenceScores?.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: aiConfidenceScores?.aiProvider || 'Claude',
-                logicSummary: getFieldSummary(field),
-                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round(fieldSpecificConfidence * 100)
-              }
+              confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
+              summary: 'Data analyzed from meeting transcript using AI'
             };
           } else if (isGhlPrefilled) {
             // Any other field prefilled from GHL
             fieldMetadata = {
               dataSource: 'ghl_crm',
               confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM',
-              details: {
-                analysisPrompt: 'Data imported from GoHighLevel CRM',
-                sourceQuotes: [],
-                aiModel: null,
-                aiProvider: null,
-                logicSummary: 'Information synchronized from GoHighLevel CRM system',
-                analysisTimestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString(),
-                confidence: 95
-              }
+              summary: 'Data synced from GoHighLevel CRM'
             };
           } else {
             // Field has value but no AI analysis - check what type of field it is
@@ -3056,32 +2950,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               fieldMetadata = {
                 dataSource: 'ghl_crm',
                 confidence: 95,
-                summary: 'Data synced from GoHighLevel CRM',
-                details: {
-                  analysisPrompt: 'Data imported from GoHighLevel CRM',
-                  sourceQuotes: [],
-                  aiModel: null,
-                  aiProvider: null,
-                  logicSummary: 'Contact information synchronized from GoHighLevel CRM system',
-                  analysisTimestamp: new Date().toISOString(),
-                  confidence: 95
-                }
+                summary: 'Data synced from GoHighLevel CRM'
               };
             } else {
               // Other fields without AI analysis are manual entries
               fieldMetadata = {
                 dataSource: 'manual_entry',
                 confidence: 0,
-                summary: 'Data entered manually',
-                details: {
-                  analysisPrompt: 'Manual entry - no AI analysis performed',
-                  sourceQuotes: [],
-                  aiModel: null,
-                  aiProvider: null,
-                  logicSummary: 'Data manually entered without AI analysis',
-                  analysisTimestamp: new Date().toISOString(),
-                  confidence: 0
-                }
+                summary: 'Data entered manually'
               };
             }
           }
@@ -3137,39 +3013,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             aiMetadata['industryType'] = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
-              summary: 'Industry analyzed from business context',
-              details: {
-                detectedIndustry: stepData?.industryType,
-                sources: [],
-                fallbackAnalysis: null,
-                customIndustry: null,
-                aiModel: aiConfidenceScores?.aiModel || 'claude-3-5-sonnet-20241022',
-                analysisPrompt: 'Industry type detected using automated analysis',
-                timestamp: aiConfidenceScores?.analysisTimestamp || new Date().toISOString()
-              }
+              summary: 'Industry analyzed from business context'
             };
           } else {
             // Manual entry
             aiMetadata['industryType'] = {
               dataSource: 'manual_entry',
               confidence: 0,
-              summary: 'Industry manually selected',
-              details: {
-                detectedIndustry: stepData?.industryType,
-                sources: [],
-                fallbackAnalysis: null,
-                customIndustry: null,
-                aiModel: null,
-                analysisPrompt: 'Manual selection - no AI analysis performed',
-                timestamp: new Date().toISOString()
-              }
+              summary: 'Industry manually selected'
             };
           }
         }
         
         // Handle other Step 2 fields with AI analysis
         const step2AIFields = [
-          { field: 'website', analysis: aiConfidenceScores?.websiteAnalysis },
           { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
           { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
           { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
@@ -3180,63 +3037,23 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         step2AIFields.forEach(({ field, analysis }) => {
           if (stepData[field] && !aiMetadata[field]) {
             if (analysis) {
-              // Ensure the details object has the complete structure like Step 1
-              const details: any = {
-                analysisPrompt: analysis.analysisPrompt || 'Analysis performed using multi-source orchestration',
-                sourceQuotes: analysis.sourceQuotes || [],
-                aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysis.aiProvider || 'claude',
-                logicSummary: analysis.logicSummary || analysis.summary || 'Data analyzed from meeting transcript',
-                analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((analysis.confidence || 0.7) * 100)
-              };
-              
-              // Include any additional fields from the analysis
-              if (analysis.metadata) {
-                details.metadata = analysis.metadata;
-              }
-              
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((analysis.confidence || 0.7) * 100),
                 summary: analysis.summary || 'Data analyzed from meeting transcript',
-                details
+                details: analysis
               };
             } else if (aiConfidenceScores?.autoAnalyzed) {
-              // Create details object even when no specific analysis exists
-              const details: any = {
-                analysisPrompt: 'Data extracted using automated analysis',
-                sourceQuotes: [],
-                aiModel: aiConfidenceScores.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: aiConfidenceScores.aiProvider || 'claude',
-                logicSummary: 'Data extracted from meeting transcript using automated analysis',
-                analysisTimestamp: aiConfidenceScores.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100)
-              };
-              
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
-                summary: 'Data extracted from meeting transcript',
-                details
+                summary: 'Data extracted from meeting transcript'
               };
             } else {
-              // Create minimal details object for manual entry
-              const details: any = {
-                analysisPrompt: 'Manual entry - no AI analysis performed',
-                sourceQuotes: [],
-                aiModel: null,
-                aiProvider: null,
-                logicSummary: 'Data manually entered without AI analysis',
-                analysisTimestamp: new Date().toISOString(),
-                confidence: 0
-              };
-              
               aiMetadata[field] = {
                 dataSource: 'manual_entry',
                 confidence: 0,
-                summary: 'Data manually entered',
-                details
+                summary: 'Data manually entered'
               };
             }
           }

@@ -64,18 +64,10 @@ export class AIWorkflowAnalyzer {
         // Use enhanced AI analysis that includes passion analysis with source quotes
         const analysis = await this.extractPersonalProfileFromTranscript(context.meetingTranscript);
         
-        // Include field-specific confidence in metadata
-        if (analysis.fieldConfidence && analysis.metadata) {
-          analysis.metadata.fieldConfidence = analysis.fieldConfidence;
-        } else if (analysis.fieldConfidence) {
-          analysis.metadata = { fieldConfidence: analysis.fieldConfidence };
-        }
-        
         SharedAnalysisLogger.aiAnalysis(1, Date.now(), analysis.overallConfidence, {
           fieldsExtracted: Object.keys(analysis.data).length,
           hasPassionAnalysis: !!analysis.metadata?.passionAnalysis,
-          passionQuotesFound: analysis.metadata?.passionAnalysis?.sourceQuotes?.length || 0,
-          hasFieldConfidence: !!analysis.fieldConfidence
+          passionQuotesFound: analysis.metadata?.passionAnalysis?.sourceQuotes?.length || 0
         });
 
         endTimer();
@@ -83,8 +75,7 @@ export class AIWorkflowAnalyzer {
           meetingId: context.meetingId,
           fieldsExtracted: Object.keys(analysis.data).length,
           confidence: analysis.overallConfidence,
-          hasPassionAnalysis: !!analysis.metadata?.passionAnalysis,
-          hasFieldConfidence: !!analysis.fieldConfidence
+          hasPassionAnalysis: !!analysis.metadata?.passionAnalysis
         });
 
         return {
@@ -154,54 +145,13 @@ export class AIWorkflowAnalyzer {
           socialPages: orchestratorResult.socialPages
         };
         
-        // Extract field-specific confidence from orchestrator metadata
-        const fieldConfidence: any = {};
-        
-        // Use specific confidence scores from metadata if available
-        if (orchestratorResult.analysisMetadata?.industryConfidence !== undefined) {
-          fieldConfidence.industryType = orchestratorResult.analysisMetadata.industryConfidence;
-        }
-        if (orchestratorResult.analysisMetadata?.businessDescriptionConfidence !== undefined) {
-          fieldConfidence.businessDescription = orchestratorResult.analysisMetadata.businessDescriptionConfidence;
-        }
-        if (orchestratorResult.analysisMetadata?.primaryClientTypesConfidence !== undefined) {
-          fieldConfidence.primaryClientTypes = orchestratorResult.analysisMetadata.primaryClientTypesConfidence;
-        }
-        if (orchestratorResult.analysisMetadata?.coreCompanyValuesConfidence !== undefined) {
-          fieldConfidence.coreCompanyValues = orchestratorResult.analysisMetadata.coreCompanyValuesConfidence;
-        }
-        if (orchestratorResult.analysisMetadata?.currentSoftwareToolsConfidence !== undefined) {
-          fieldConfidence.currentSoftwareTools = orchestratorResult.analysisMetadata.currentSoftwareToolsConfidence;
-        }
-        
-        // Fall back to source-specific confidence scores if individual field confidence not available
-        if (Object.keys(fieldConfidence).length === 0) {
-          const transcriptConf = orchestratorResult.analysisMetadata?.transcriptConfidence || 0.7;
-          const ghlConf = orchestratorResult.analysisMetadata?.ghlConfidence || 0.9;
-          const websiteConf = orchestratorResult.analysisMetadata?.websiteConfidence || 0.8;
-          
-          // Assign confidence based on likely data source
-          fieldConfidence.industryType = ghlConf;
-          fieldConfidence.businessDescription = transcriptConf;
-          fieldConfidence.primaryClientTypes = transcriptConf; 
-          fieldConfidence.coreCompanyValues = transcriptConf;
-          fieldConfidence.currentSoftwareTools = websiteConf;
-        }
-        
-        // Include field confidence in metadata
-        const metadata = {
-          ...orchestratorResult.analysisMetadata,
-          fieldConfidence: Object.keys(fieldConfidence).length > 0 ? fieldConfidence : undefined
-        };
-        
         SharedAnalysisLogger.aiAnalysis(2, Date.now(), orchestratorResult.analysisMetadata.combinedConfidence, {
           fieldsExtracted: Object.keys(data).filter(key => data[key as keyof BusinessCore]).length,
           sources: orchestratorResult.analysisMetadata.sources.length,
           ghlConfidence: orchestratorResult.analysisMetadata.ghlConfidence,
           transcriptConfidence: orchestratorResult.analysisMetadata.transcriptConfidence,
           websiteConfidence: orchestratorResult.analysisMetadata.websiteConfidence,
-          socialConfidence: orchestratorResult.analysisMetadata.socialConfidence,
-          hasFieldConfidence: Object.keys(fieldConfidence).length > 0
+          socialConfidence: orchestratorResult.analysisMetadata.socialConfidence
         });
 
         endTimer();
@@ -209,13 +159,12 @@ export class AIWorkflowAnalyzer {
           meetingId: context.meetingId,
           fieldsExtracted: Object.keys(data).filter(key => data[key as keyof BusinessCore]).length,
           confidence: orchestratorResult.analysisMetadata.combinedConfidence,
-          sources: orchestratorResult.analysisMetadata.sources.length,
-          hasFieldConfidence: Object.keys(fieldConfidence).length > 0
+          sources: orchestratorResult.analysisMetadata.sources.length
         });
 
         return {
           data,
-          metadata,
+          metadata: orchestratorResult.analysisMetadata,
           overallConfidence: orchestratorResult.analysisMetadata.combinedConfidence
         };
         
@@ -230,9 +179,6 @@ export class AIWorkflowAnalyzer {
         // Fallback to transcript-only analysis if orchestrator fails
         const analysis = await this.extractBusinessCoreFromTranscript(context.meetingTranscript);
         
-        // Include field-specific confidence in metadata  
-        const metadata = analysis.fieldConfidence ? { fieldConfidence: analysis.fieldConfidence } : undefined;
-        
         SharedAnalysisLogger.aiAnalysis(2, Date.now(), analysis.overallConfidence, {
           fieldsExtracted: Object.keys(analysis.data).length,
           fallback: true
@@ -240,7 +186,6 @@ export class AIWorkflowAnalyzer {
 
         return {
           data: analysis.data,
-          metadata,
           overallConfidence: analysis.overallConfidence
         };
       }
@@ -1160,13 +1105,6 @@ export class AIWorkflowAnalyzer {
   private static async extractPersonalProfileFromTranscript(transcript: string): Promise<{
     data: Partial<PersonalProfile>;
     overallConfidence: number;
-    fieldConfidence?: {
-      passions?: number;
-      personality?: number;
-      techComfortLevel?: number;
-      freeTimeActivities?: number;
-      currentReading?: number;
-    };
     metadata?: {
       passionAnalysis?: {
         sourceQuotes: Array<{
@@ -1224,7 +1162,6 @@ export class AIWorkflowAnalyzer {
     let confidenceSum = 0;
     let fieldCount = 0;
     const metadata: any = {};
-    const fieldConfidence: any = {};
 
     try {
       // Use enhanced AI passion analysis
@@ -1243,8 +1180,6 @@ export class AIWorkflowAnalyzer {
           analysisTimestamp: passionResult.analysisTimestamp,
           confidence: passionResult.confidence
         };
-        // Store individual field confidence
-        fieldConfidence.passions = passionResult.confidence;
         confidenceSum += passionResult.confidence;
         fieldCount++;
         
@@ -1288,8 +1223,6 @@ export class AIWorkflowAnalyzer {
           // Only set if we have meaningful content
           if (passionsText && passionsText.length > 10) {
             data.passions = passionsText;
-            // Lower confidence for fallback extraction
-            fieldConfidence.passions = 0.5;
             confidenceSum += 0.5;
             fieldCount++;
             SharedAnalysisLogger.info('Fallback passion extraction succeeded', {
@@ -1319,8 +1252,6 @@ export class AIWorkflowAnalyzer {
           analysisTimestamp: personalityResult.analysisTimestamp,
           confidence: personalityResult.confidence
         };
-        // Store individual field confidence
-        fieldConfidence.personality = personalityResult.confidence;
         confidenceSum += personalityResult.confidence;
         fieldCount++;
         
@@ -1336,7 +1267,6 @@ export class AIWorkflowAnalyzer {
       const personalityKeywords = ['personality', 'approach', 'style', 'prefer', 'usually', 'always'];
       if (personalityKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
         data.personality = this.extractSentencesWithKeywords(transcript, personalityKeywords).join('. ');
-        fieldConfidence.personality = 0.7;
         confidenceSum += 0.7;
         fieldCount++;
       }
@@ -1359,8 +1289,6 @@ export class AIWorkflowAnalyzer {
           analysisTimestamp: (techComfortResult as any).analysisTimestamp,
           confidence: techComfortResult.confidence
         };
-        // Store individual field confidence
-        fieldConfidence.techComfortLevel = techComfortResult.confidence;
         confidenceSum += techComfortResult.confidence;
         fieldCount++;
         
@@ -1377,7 +1305,6 @@ export class AIWorkflowAnalyzer {
       const techKeywords = ['technology', 'software', 'computer', 'digital', 'app', 'online'];
       if (techKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
         data.techComfortLevel = this.inferTechComfortLevel(transcript);
-        fieldConfidence.techComfortLevel = 0.6;
         confidenceSum += 0.6;
         fieldCount++;
       }
@@ -1400,8 +1327,6 @@ export class AIWorkflowAnalyzer {
           analysisTimestamp: (freeTimeResult as any).analysisTimestamp,
           confidence: freeTimeResult.confidence
         };
-        // Store individual field confidence
-        fieldConfidence.freeTimeActivities = freeTimeResult.confidence;
         confidenceSum += freeTimeResult.confidence;
         fieldCount++;
         
@@ -1431,8 +1356,6 @@ export class AIWorkflowAnalyzer {
           analysisTimestamp: (currentReadingResult as any).analysisTimestamp,
           confidence: currentReadingResult.confidence
         };
-        // Store individual field confidence
-        fieldConfidence.currentReading = currentReadingResult.confidence;
         confidenceSum += currentReadingResult.confidence;
         fieldCount++;
         
@@ -1448,7 +1371,6 @@ export class AIWorkflowAnalyzer {
     return {
       data,
       overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0,
-      fieldConfidence: Object.keys(fieldConfidence).length > 0 ? fieldConfidence : undefined,
       metadata: Object.keys(metadata).length > 0 ? metadata : undefined
     };
   }
@@ -1456,16 +1378,8 @@ export class AIWorkflowAnalyzer {
   private static async extractBusinessCoreFromTranscript(transcript: string): Promise<{
     data: Partial<BusinessCore>;
     overallConfidence: number;
-    fieldConfidence?: {
-      industryType?: number;
-      businessDescription?: number;
-      primaryClientTypes?: number;
-      companyValues?: number;
-      currentSoftware?: number;
-    };
   }> {
     const data: Partial<BusinessCore> = {};
-    const fieldConfidence: any = {};
     let confidenceSum = 0;
     let fieldCount = 0;
 
@@ -1473,7 +1387,6 @@ export class AIWorkflowAnalyzer {
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
       data.industryType = this.inferIndustryFromTranscript(transcript);
-      fieldConfidence.industryType = 0.9;
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1482,7 +1395,6 @@ export class AIWorkflowAnalyzer {
     const businessKeywords = ['we do', 'business is', 'company provides', 'we offer', 'services include'];
     if (businessKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
       data.businessDescription = this.extractSentencesWithKeywords(transcript, businessKeywords).join('. ');
-      fieldConfidence.businessDescription = 0.8;
       confidenceSum += 0.8;
       fieldCount++;
     }
@@ -1491,15 +1403,13 @@ export class AIWorkflowAnalyzer {
     const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'hard to'];
     if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
       data.primaryClientTypes = this.extractSentencesWithKeywords(transcript, ['client', 'customer']).slice(0, 3);
-      fieldConfidence.primaryClientTypes = 0.7;
       confidenceSum += 0.7;
       fieldCount++;
     }
 
     return {
       data,
-      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0,
-      fieldConfidence: Object.keys(fieldConfidence).length > 0 ? fieldConfidence : undefined
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
     };
   }
 

@@ -312,87 +312,12 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     busyImpactAnalysis?: any;
     sources?: any[];
     websiteAnalysis?: any;
-    industryAnalysis?: {
-      analysisPrompt?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      aiModel?: string;
-      aiProvider?: string;
-      logicSummary: string;
-      analysisTimestamp?: string;
-      confidence?: number;
-      summary: string;
-    };
-    businessDescriptionAnalysis?: {
-      analysisPrompt?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      aiModel?: string;
-      aiProvider?: string;
-      logicSummary: string;
-      analysisTimestamp?: string;
-      confidence?: number;
-      summary: string;
-    };
+    industryAnalysis?: any;
+    businessDescriptionAnalysis?: any;
     businessRunningLengthAnalysis?: any;
-    primaryClientTypesAnalysis?: {
-      analysisPrompt?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      aiModel?: string;
-      aiProvider?: string;
-      logicSummary: string;
-      analysisTimestamp?: string;
-      confidence?: number;
-      summary: string;
-    };
-    coreCompanyValuesAnalysis?: {
-      analysisPrompt?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      aiModel?: string;
-      aiProvider?: string;
-      logicSummary: string;
-      analysisTimestamp?: string;
-      confidence?: number;
-      summary: string;
-    };
-    currentSoftwareToolsAnalysis?: {
-      analysisPrompt?: string;
-      sourceQuotes: Array<{
-        quote: string;
-        speaker: string;
-        timestamp?: string;
-        reason: string;
-        confidence: number;
-      }>;
-      aiModel?: string;
-      aiProvider?: string;
-      logicSummary: string;
-      analysisTimestamp?: string;
-      confidence?: number;
-      summary: string;
-    };
+    primaryClientTypesAnalysis?: any;
+    coreCompanyValuesAnalysis?: any;
+    currentSoftwareToolsAnalysis?: any;
     techComfortAnalysis?: {
       analysisPrompt?: string;
       sourceQuotes: Array<{
