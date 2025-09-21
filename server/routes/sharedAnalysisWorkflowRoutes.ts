@@ -3051,24 +3051,24 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
             };
             
-            // Include full analysis details if available
-            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
-              // Convert sourceQuotes confidence values to percentage format for consistency
-              const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
-                ...quote,
-                confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
-              }));
-              
-              fieldMetadata.details = {
-                analysisPrompt: analysis.analysisPrompt,
-                sourceQuotes: normalizedSourceQuotes,
-                aiModel: analysis.aiModel,
-                aiProvider: analysis.aiProvider,
-                logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                analysisTimestamp: analysis.analysisTimestamp,
-                confidence: Math.round((analysis.confidence || 0.7) * 100)
-              };
-            }
+            // Always include full analysis details for consistency
+            // Convert sourceQuotes confidence values to percentage format for consistency
+            const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
+              ...quote,
+              confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
+            }));
+            
+            // Always add details structure for AI analysis fields to ensure consistency
+            fieldMetadata.details = {
+              analysisPrompt: analysis.analysisPrompt || '',
+              sourceQuotes: normalizedSourceQuotes,
+              aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
+              aiProvider: analysis.aiProvider || 'claude',
+              logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+              analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
+              confidence: Math.round((analysis.confidence || 0.7) * 100),
+              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
+            };
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
             // Basic contact fields from GHL should always be marked as GHL source
             // This includes fields that are explicitly marked as prefilled OR
