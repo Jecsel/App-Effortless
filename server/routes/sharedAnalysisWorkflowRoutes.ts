@@ -4488,6 +4488,149 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
 
+    // Build Step 2 metadata with proper details structure
+    const step2Metadata: any = {};
+    
+    // Add metadata for website field if available
+    if (analysisResults.phase1.website) {
+      const websiteMetadata = analysisResults.phase1.metadata?.websiteAnalysis || {};
+      step2Metadata.websiteAnalysis = {
+        confidence: analysisResults.phase1.confidence?.website || websiteMetadata.confidence || 0.7,
+        dataSource: 'ai_analysis',
+        summary: websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`,
+        details: {
+          analysisPrompt: websiteMetadata.analysisPrompt || 'Extract website URL from transcript',
+          sourceQuotes: websiteMetadata.sourceQuotes || [],
+          aiModel: websiteMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: websiteMetadata.aiProvider || 'claude',
+          logicSummary: websiteMetadata.logicSummary || websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`,
+          analysisTimestamp: websiteMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: websiteMetadata.confidence || analysisResults.phase1.confidence?.website || 0.7,
+          summary: websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`
+        }
+      };
+    }
+    
+    // Add metadata for industryType field if available
+    if (analysisResults.phase1.industryType) {
+      const industryMetadata = analysisResults.phase1.metadata?.industryAnalysis || {};
+      step2Metadata.industryAnalysis = {
+        confidence: analysisResults.phase1.confidence?.industryType || industryMetadata.confidence || 0.8,
+        dataSource: 'ai_analysis',
+        summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
+        details: {
+          analysisPrompt: industryMetadata.analysisPrompt || 'Analyze business industry from transcript',
+          sourceQuotes: industryMetadata.sourceQuotes || [],
+          aiModel: industryMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: industryMetadata.aiProvider || 'claude',
+          logicSummary: industryMetadata.logicSummary || industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
+          analysisTimestamp: industryMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: industryMetadata.confidence || analysisResults.phase1.confidence?.industryType || 0.8,
+          summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`
+        }
+      };
+    }
+    
+    // Add metadata for businessDescription field if available
+    if (analysisResults.phase2.businessDescription) {
+      const businessDescMetadata = (analysisResults.phase2 as any).metadata?.businessDescriptionAnalysis || {};
+      step2Metadata.businessDescriptionAnalysis = {
+        confidence: analysisResults.phase2.confidence?.businessDescription || businessDescMetadata.confidence || 0.8,
+        dataSource: 'ai_analysis',
+        summary: businessDescMetadata.summary || 'Business description extracted from transcript',
+        details: {
+          analysisPrompt: businessDescMetadata.analysisPrompt || 'Extract comprehensive business description from transcript',
+          sourceQuotes: businessDescMetadata.sourceQuotes || [],
+          aiModel: businessDescMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: businessDescMetadata.aiProvider || 'claude',
+          logicSummary: businessDescMetadata.logicSummary || businessDescMetadata.summary || 'Business description analyzed from conversation',
+          analysisTimestamp: businessDescMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: businessDescMetadata.confidence || analysisResults.phase2.confidence?.businessDescription || 0.8,
+          summary: businessDescMetadata.summary || 'Business description extracted from transcript'
+        }
+      };
+    }
+    
+    // Add metadata for businessRunningLength field if available
+    if (analysisResults.phase1.businessRunningLength) {
+      const runningLengthMetadata = analysisResults.phase1.metadata?.businessRunningLengthAnalysis || {};
+      step2Metadata.businessRunningLengthAnalysis = {
+        confidence: analysisResults.phase1.confidence?.businessRunningLength || runningLengthMetadata.confidence || 0.8,
+        dataSource: 'ai_analysis',
+        summary: runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`,
+        details: {
+          analysisPrompt: runningLengthMetadata.analysisPrompt || 'Extract how long business has been operating',
+          sourceQuotes: runningLengthMetadata.sourceQuotes || [],
+          aiModel: runningLengthMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: runningLengthMetadata.aiProvider || 'claude',
+          logicSummary: runningLengthMetadata.logicSummary || runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`,
+          analysisTimestamp: runningLengthMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: runningLengthMetadata.confidence || analysisResults.phase1.confidence?.businessRunningLength || 0.8,
+          summary: runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`
+        }
+      };
+    }
+    
+    // Add metadata for primaryClientTypes field if available
+    if (analysisResults.phase2.primaryClientTypes) {
+      const clientTypesMetadata = (analysisResults.phase2 as any).metadata?.primaryClientTypesAnalysis || {};
+      step2Metadata.primaryClientTypesAnalysis = {
+        confidence: analysisResults.phase2.confidence?.primaryClientTypes || clientTypesMetadata.confidence || 0.7,
+        dataSource: 'ai_analysis',
+        summary: clientTypesMetadata.summary || 'Primary client types identified from transcript',
+        details: {
+          analysisPrompt: clientTypesMetadata.analysisPrompt || 'Extract primary client types from business discussion',
+          sourceQuotes: clientTypesMetadata.sourceQuotes || [],
+          aiModel: clientTypesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: clientTypesMetadata.aiProvider || 'claude',
+          logicSummary: clientTypesMetadata.logicSummary || clientTypesMetadata.summary || 'Client types analyzed from business context',
+          analysisTimestamp: clientTypesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: clientTypesMetadata.confidence || analysisResults.phase2.confidence?.primaryClientTypes || 0.7,
+          summary: clientTypesMetadata.summary || 'Primary client types identified from transcript'
+        }
+      };
+    }
+    
+    // Add metadata for coreCompanyValues field if available
+    if (analysisResults.phase2.coreCompanyValues) {
+      const valuesMetadata = (analysisResults.phase2 as any).metadata?.coreCompanyValuesAnalysis || {};
+      step2Metadata.coreCompanyValuesAnalysis = {
+        confidence: analysisResults.phase2.confidence?.coreCompanyValues || valuesMetadata.confidence || 0.7,
+        dataSource: 'ai_analysis',
+        summary: valuesMetadata.summary || 'Core company values extracted from discussion',
+        details: {
+          analysisPrompt: valuesMetadata.analysisPrompt || 'Extract core company values and principles',
+          sourceQuotes: valuesMetadata.sourceQuotes || [],
+          aiModel: valuesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: valuesMetadata.aiProvider || 'claude',
+          logicSummary: valuesMetadata.logicSummary || valuesMetadata.summary || 'Values identified from business philosophy discussion',
+          analysisTimestamp: valuesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: valuesMetadata.confidence || analysisResults.phase2.confidence?.coreCompanyValues || 0.7,
+          summary: valuesMetadata.summary || 'Core company values extracted from discussion'
+        }
+      };
+    }
+    
+    // Add metadata for currentSoftwareTools field if available  
+    if (analysisResults.phase1.currentSoftwareTools) {
+      const toolsMetadata = analysisResults.phase1.metadata?.currentSoftwareToolsAnalysis || {};
+      step2Metadata.currentSoftwareToolsAnalysis = {
+        confidence: analysisResults.phase1.confidence?.currentSoftwareTools || toolsMetadata.confidence || 0.8,
+        dataSource: 'ai_analysis',
+        summary: toolsMetadata.summary || 'Software tools currently in use',
+        details: {
+          analysisPrompt: toolsMetadata.analysisPrompt || 'Extract current software tools and systems in use',
+          sourceQuotes: toolsMetadata.sourceQuotes || [],
+          aiModel: toolsMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: toolsMetadata.aiProvider || 'claude',
+          logicSummary: toolsMetadata.logicSummary || toolsMetadata.summary || 'Tools identified from technology discussion',
+          analysisTimestamp: toolsMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: toolsMetadata.confidence || analysisResults.phase1.confidence?.currentSoftwareTools || 0.8,
+          summary: toolsMetadata.summary || 'Software tools currently in use'
+        }
+      };
+    }
+
     // Combine all data for saving
     const allData = {
       ...phase1Data,
@@ -4503,7 +4646,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         rawObjectives: analysisResults.phase2.rawObjectives || [],
         source: 'Comprehensive AI Analysis',
         // Add Step 1 metadata with proper structure
-        ...step1Metadata
+        ...step1Metadata,
+        // Add Step 2 metadata with proper structure
+        ...step2Metadata
       },
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,
