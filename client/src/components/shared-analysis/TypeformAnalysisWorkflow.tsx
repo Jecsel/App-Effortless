@@ -632,10 +632,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   ], []);
   
+  // Filter out Core Role Objectives and Key Tasks from regular question count
+  // These are handled differently and shouldn't be counted as regular questions
+  const countableQuestions = useMemo(() => {
+    return questions.filter(q => 
+      q.section !== 'Core Role Objectives' && q.section !== 'Key Tasks'
+    );
+  }, [questions]);
+  
   // Group questions by section for progress tracking
   const sections = useMemo(() => {
     const sectionMap = new Map<string, TypeformQuestion[]>();
-    questions.forEach(q => {
+    countableQuestions.forEach(q => {
       if (!sectionMap.has(q.section)) {
         sectionMap.set(q.section, []);
       }
@@ -1446,7 +1454,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 setCurrentQuestionIndex(savedIndex);
                 toast({
                   title: "Resuming where you left off",
-                  description: `Continuing from question ${savedIndex + 1} of ${questions.length}`,
+                  description: `Continuing from question ${savedIndex + 1} of ${countableQuestions.length}`,
                   duration: 3000
                 });
               }, 500);
@@ -2026,7 +2034,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
     
     // Move to next question or complete
-    if (currentQuestionIndex < questions.length - 1) {
+    if (currentQuestionIndex < countableQuestions.length - 1) {
       let nextIndex = currentQuestionIndex + 1;
       
       // Skip sub-industry question if no industries are selected
@@ -3274,7 +3282,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {/* Progress Bar */}
       <TypeformProgressBar
         currentStep={currentQuestionIndex + 1}
-        totalSteps={questions.length}
+        totalSteps={countableQuestions.length}
         sections={sections}
         className="pt-[70px]" // Account for progress bar height
       />
@@ -3286,7 +3294,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {currentQuestion && (
         <TypeformStepWrapper
           questionNumber={currentQuestionIndex + 1}
-          totalQuestions={questions.length}
+          totalQuestions={countableQuestions.length}
           question={currentQuestion.question}
           description={currentQuestion.description}
           onNext={handleNext}
