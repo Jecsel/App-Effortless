@@ -4310,101 +4310,116 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     
     // Add metadata for passions field if available
     if (analysisResults.phase1.passions) {
+      // Get the passion analysis metadata which contains the AI analysis details
+      const passionMetadata = analysisResults.phase1.metadata?.passionAnalysis || {};
+      
       step1Metadata.passionAnalysis = {
-        confidence: analysisResults.phase1.confidence?.passions || 0.5,
+        confidence: analysisResults.phase1.confidence?.passions || passionMetadata.confidence || 0.5,
         dataSource: 'ai_analysis',
-        summary: Array.isArray(analysisResults.phase1.passions) 
+        summary: passionMetadata.summary || (Array.isArray(analysisResults.phase1.passions) 
           ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
-          : `Identified passion: ${analysisResults.phase1.passions}`,
+          : `Identified passion: ${analysisResults.phase1.passions}`),
         details: {
-          analysisPrompt: 'Extract passions and interests from transcript',
-          sourceQuotes: analysisResults.phase1.evidence?.passions || [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: Array.isArray(analysisResults.phase1.passions) 
+          analysisPrompt: passionMetadata.analysisPrompt || 'Extract passions and interests from transcript',
+          sourceQuotes: passionMetadata.sourceQuotes || [],
+          aiModel: passionMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: passionMetadata.aiProvider || 'claude',
+          logicSummary: passionMetadata.logicSummary || passionMetadata.summary || (Array.isArray(analysisResults.phase1.passions) 
             ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
-            : `Identified passion: ${analysisResults.phase1.passions}`,
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase1.confidence?.passions || 0.5,
-          summary: Array.isArray(analysisResults.phase1.passions) 
+            : `Identified passion: ${analysisResults.phase1.passions}`),
+          analysisTimestamp: passionMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: passionMetadata.confidence || analysisResults.phase1.confidence?.passions || 0.5,
+          summary: passionMetadata.summary || (Array.isArray(analysisResults.phase1.passions) 
             ? `Identified passions: ${analysisResults.phase1.passions.join(', ')}`
-            : `Identified passion: ${analysisResults.phase1.passions}`
+            : `Identified passion: ${analysisResults.phase1.passions}`)
         }
       };
     }
     
     // Add metadata for personality field if available
     if (analysisResults.phase1.personality) {
+      // Get the personality analysis metadata which contains the AI analysis details
+      const personalityMetadata = analysisResults.phase1.metadata?.personalityAnalysis || {};
+      
       step1Metadata.personalityAnalysis = {
-        confidence: analysisResults.phase1.confidence?.personality || 0.5,
+        confidence: analysisResults.phase1.confidence?.personality || personalityMetadata.confidence || 0.5,
         dataSource: 'ai_analysis',
-        summary: `Personality type: ${analysisResults.phase1.personality}`,
+        summary: personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`,
         details: {
-          analysisPrompt: 'Analyze personality traits from transcript',
-          sourceQuotes: analysisResults.phase1.evidence?.personality || [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Personality type: ${analysisResults.phase1.personality}`,
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase1.confidence?.personality || 0.5,
-          summary: `Personality type: ${analysisResults.phase1.personality}`
+          analysisPrompt: personalityMetadata.analysisPrompt || 'Analyze personality traits from transcript',
+          sourceQuotes: personalityMetadata.sourceQuotes || [],
+          aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: personalityMetadata.aiProvider || 'claude',
+          logicSummary: personalityMetadata.logicSummary || personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`,
+          analysisTimestamp: personalityMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: personalityMetadata.confidence || analysisResults.phase1.confidence?.personality || 0.5,
+          summary: personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`
         }
       };
     }
     
     // Add metadata for techComfortLevel field if available
     if (analysisResults.phase1.techComfortLevel) {
+      // Get the tech comfort analysis metadata which contains the AI analysis details
+      const techMetadata = analysisResults.phase1.metadata?.techComfortAnalysis || {};
+      
       step1Metadata.techComfortAnalysis = {
-        confidence: analysisResults.phase1.confidence?.techComfortLevel || 0.5,
+        confidence: analysisResults.phase1.confidence?.techComfortLevel || techMetadata.confidence || 0.5,
         dataSource: 'ai_analysis',
-        summary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
+        summary: techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
         details: {
-          analysisPrompt: 'Assess technology comfort level from transcript',
-          sourceQuotes: analysisResults.phase1.evidence?.techComfortLevel || [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase1.confidence?.techComfortLevel || 0.5,
-          summary: `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`
+          analysisPrompt: techMetadata.analysisPrompt || 'Assess technology comfort level from transcript',
+          sourceQuotes: techMetadata.sourceQuotes || [],
+          aiModel: techMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: techMetadata.aiProvider || 'claude',
+          logicSummary: techMetadata.logicSummary || techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
+          analysisTimestamp: techMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: techMetadata.confidence || analysisResults.phase1.confidence?.techComfortLevel || 0.5,
+          summary: techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`
         }
       };
     }
     
     // Add metadata for freeTimeActivities field if available
     if (analysisResults.phase1.freeTimeActivities) {
+      // Get the free time analysis metadata which contains the AI analysis details
+      const freeTimeMetadata = analysisResults.phase1.metadata?.freeTimeAnalysis || {};
+      
       step1Metadata.freeTimeAnalysis = {
-        confidence: analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
+        confidence: analysisResults.phase1.confidence?.freeTimeActivities || freeTimeMetadata.confidence || 0.5,
         dataSource: 'ai_analysis',
-        summary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
+        summary: freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
         details: {
-          analysisPrompt: 'Extract free time activities and hobbies from transcript',
-          sourceQuotes: analysisResults.phase1.evidence?.freeTimeActivities || [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
-          summary: `Free time activities: ${analysisResults.phase1.freeTimeActivities}`
+          analysisPrompt: freeTimeMetadata.analysisPrompt || 'Extract free time activities and hobbies from transcript',
+          sourceQuotes: freeTimeMetadata.sourceQuotes || [],
+          aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: freeTimeMetadata.aiProvider || 'claude',
+          logicSummary: freeTimeMetadata.logicSummary || freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
+          analysisTimestamp: freeTimeMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: freeTimeMetadata.confidence || analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
+          summary: freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`
         }
       };
     }
     
     // Add metadata for currentReading field if available
     if (analysisResults.phase1.currentReading) {
+      // Get the current reading analysis metadata which contains the AI analysis details
+      const readingMetadata = analysisResults.phase1.metadata?.currentReadingAnalysis || {};
+      
       step1Metadata.currentReadingAnalysis = {
-        confidence: analysisResults.phase1.confidence?.currentReading || 0.5,
+        confidence: analysisResults.phase1.confidence?.currentReading || readingMetadata.confidence || 0.5,
         dataSource: 'ai_analysis',
-        summary: `Current reading: ${analysisResults.phase1.currentReading}`,
+        summary: readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`,
         details: {
-          analysisPrompt: 'Extract current reading materials from transcript',
-          sourceQuotes: analysisResults.phase1.evidence?.currentReading || [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: `Current reading: ${analysisResults.phase1.currentReading}`,
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase1.confidence?.currentReading || 0.5,
-          summary: `Current reading: ${analysisResults.phase1.currentReading}`
+          analysisPrompt: readingMetadata.analysisPrompt || 'Extract current reading materials from transcript',
+          sourceQuotes: readingMetadata.sourceQuotes || [],
+          aiModel: readingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: readingMetadata.aiProvider || 'claude',
+          logicSummary: readingMetadata.logicSummary || readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`,
+          analysisTimestamp: readingMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: readingMetadata.confidence || analysisResults.phase1.confidence?.currentReading || 0.5,
+          summary: readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`
         }
       };
     }

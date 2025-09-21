@@ -52,6 +52,7 @@ interface Phase1Results {
   // Metadata
   confidence: Record<string, number>;
   evidence: Record<string, any>;
+  metadata?: Record<string, any>; // Store full metadata from AI services
 }
 
 interface Phase2Results {
@@ -756,6 +757,19 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.passions = result.passions.split(',').map(p => p.trim());
               phase1Results.confidence.passions = result.confidence || 0;
               phase1Results.evidence.passions = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.passionAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Passion analysis failed', err);
@@ -773,6 +787,19 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.personality = result.personality;
               phase1Results.confidence.personality = result.confidence || 0;
               phase1Results.evidence.personality = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.personalityAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Personality analysis failed', err);
@@ -790,6 +817,19 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.techComfortLevel = result.techComfortLevel;
               phase1Results.confidence.techComfortLevel = result.confidence || 0;
               phase1Results.evidence.techComfortLevel = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.techComfortAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Tech comfort analysis failed', err);
@@ -809,6 +849,19 @@ export class UnifiedAnalysisOrchestrator {
                 : result.freeTimeActivities;
               phase1Results.confidence.freeTimeActivities = result.confidence || 0;
               phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.freeTimeAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Free time analysis failed', err);
@@ -828,6 +881,19 @@ export class UnifiedAnalysisOrchestrator {
                 : result.currentReading;
               phase1Results.confidence.currentReading = result.confidence || 0;
               phase1Results.evidence.currentReading = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.currentReadingAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Current reading analysis failed', err);
@@ -1255,6 +1321,19 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.personality = result.personality;
               phase1Results.confidence.personality = result.confidence || 0;
               phase1Results.evidence.personality = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.personalityAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Personality analysis failed', err);
@@ -1272,6 +1351,19 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.techComfortLevel = result.techComfortLevel;
               phase1Results.confidence.techComfortLevel = result.confidence || 0;
               phase1Results.evidence.techComfortLevel = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.techComfortAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Tech comfort analysis failed', err);
@@ -1291,6 +1383,19 @@ export class UnifiedAnalysisOrchestrator {
                 : result.freeTimeActivities;
               phase1Results.confidence.freeTimeActivities = result.confidence || 0;
               phase1Results.evidence.freeTimeActivities = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.freeTimeAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Free time analysis failed', err);
@@ -1310,6 +1415,19 @@ export class UnifiedAnalysisOrchestrator {
                 : result.currentReading;
               phase1Results.confidence.currentReading = result.confidence || 0;
               phase1Results.evidence.currentReading = result.sourceQuotes;
+              
+              // Store full metadata including analysisPrompt
+              if (!phase1Results.metadata) phase1Results.metadata = {};
+              phase1Results.metadata.currentReadingAnalysis = {
+                sourceQuotes: result.sourceQuotes,
+                summary: result.summary,
+                analysisPrompt: result.analysisPrompt,
+                aiModel: result.aiModel,
+                aiProvider: result.aiProvider,
+                logicSummary: result.summary,
+                analysisTimestamp: result.analysisTimestamp,
+                confidence: result.confidence
+              };
             }
           } catch (err) {
             SharedAnalysisLogger.error('Current reading analysis failed', err);
