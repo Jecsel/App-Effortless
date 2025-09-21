@@ -566,7 +566,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Group questions by section for progress tracking
   const sections = useMemo(() => {
     const sectionMap = new Map<string, TypeformQuestion[]>();
-    countableQuestions.forEach(q => {
+    // Use ALL questions to get ALL sections including Core Role Objectives and Key Tasks
+    questions.forEach(q => {
       if (!sectionMap.has(q.section)) {
         sectionMap.set(q.section, []);
       }
@@ -581,9 +582,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // A section is complete if we've moved past all its questions
       const isCompleted = currentQuestionIndex > sectionEndIndex;
       
+      // For display purposes, show the count of countable questions for regular sections
+      // But for Core Role Objectives and Key Tasks, show their actual count
+      const questionsCount = (name === 'Core Role Objectives' || name === 'Key Tasks') 
+        ? sectionQuestions.length 
+        : sectionQuestions.filter(q => 
+            q.section !== 'Core Role Objectives' && q.section !== 'Key Tasks'
+          ).length;
+      
       return {
         name,
-        questions: sectionQuestions.length,
+        questions: questionsCount,
         completed: isCompleted
       };
     });
