@@ -27,6 +27,7 @@ import { progressiveAnalysisService } from '../services/progressiveAnalysisServi
 import { StepVersionService } from '../services/stepVersionService';
 import { ghlService } from '../services/ghlService';
 import { industryDetectionService } from '../services/industryDetectionService';
+import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -4489,10 +4490,49 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     }
 
     // Build Step 2 metadata with proper details structure
-    const step2Metadata: any = {};
+    let step2Metadata: any = {};
     
-    // Add metadata for website field if available
-    if (analysisResults.phase1.website) {
+    // Try to generate real Step 2 metadata with sourceQuotes and analysisPrompt
+    try {
+      // Get the transcript text for metadata generation
+      const transcript = await db.select().from(transcripts).where(eq(transcripts.meetingId, meetingId)).limit(1);
+      
+      if (transcript.length > 0 && transcript[0].rawText) {
+        SharedAnalysisLogger.info('Generating detailed Step 2 metadata for comprehensive analysis', { meetingId });
+        
+        // Create a combined result object with all Step 2 fields  
+        const step2Fields = {
+          website: analysisResults.phase1.website,
+          industryType: analysisResults.phase1.industryType,
+          businessDescription: analysisResults.phase2.businessDescription,
+          businessRunningLength: analysisResults.phase1.businessRunningLength,
+          primaryClientTypes: analysisResults.phase2.primaryClientTypes,
+          coreCompanyValues: analysisResults.phase2.coreCompanyValues,
+          currentSoftwareTools: analysisResults.phase1.currentSoftwareTools
+        };
+        
+        // Generate detailed metadata with real sourceQuotes and analysisPrompt
+        const generatedMetadata = await BusinessFieldsAnalysisService.generateDetailedStep2Metadata(
+          transcript[0].rawText,
+          step2Fields
+        );
+        
+        // Use the generated metadata if available
+        if (generatedMetadata) {
+          step2Metadata = generatedMetadata;
+          SharedAnalysisLogger.info('Successfully generated detailed Step 2 metadata', { 
+            fieldsWithMetadata: Object.keys(step2Metadata).length 
+          });
+        }
+      } else {
+        SharedAnalysisLogger.info('No transcript available for detailed metadata generation', { meetingId });
+      }
+    } catch (metadataError) {
+      SharedAnalysisLogger.error('Failed to generate detailed Step 2 metadata, using fallback', metadataError);
+    }
+    
+    // If metadata generation failed or was incomplete, add fallback for website field
+    if (!step2Metadata.websiteAnalysis && analysisResults.phase1.website) {
       const websiteMetadata = analysisResults.phase1.metadata?.websiteAnalysis || {};
       step2Metadata.websiteAnalysis = {
         confidence: analysisResults.phase1.confidence?.website || websiteMetadata.confidence || 0.7,
@@ -4511,8 +4551,8 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for industryType field if available
-    if (analysisResults.phase1.industryType) {
+    // Add fallback metadata for other Step 2 fields if they weren't generated
+    if (!step2Metadata.industryAnalysis && analysisResults.phase1.industryType) {
       const industryMetadata = analysisResults.phase1.metadata?.industryAnalysis || {};
       step2Metadata.industryAnalysis = {
         confidence: analysisResults.phase1.confidence?.industryType || industryMetadata.confidence || 0.8,
@@ -4531,8 +4571,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for businessDescription field if available
-    if (analysisResults.phase2.businessDescription) {
+    if (!step2Metadata.businessDescriptionAnalysis && analysisResults.phase2.businessDescription) {
       const businessDescMetadata = (analysisResults.phase2 as any).metadata?.businessDescriptionAnalysis || {};
       step2Metadata.businessDescriptionAnalysis = {
         confidence: analysisResults.phase2.confidence?.businessDescription || businessDescMetadata.confidence || 0.8,
@@ -4551,8 +4590,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for businessRunningLength field if available
-    if (analysisResults.phase1.businessRunningLength) {
+    if (!step2Metadata.businessRunningLengthAnalysis && analysisResults.phase1.businessRunningLength) {
       const runningLengthMetadata = analysisResults.phase1.metadata?.businessRunningLengthAnalysis || {};
       step2Metadata.businessRunningLengthAnalysis = {
         confidence: analysisResults.phase1.confidence?.businessRunningLength || runningLengthMetadata.confidence || 0.8,
@@ -4571,8 +4609,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for primaryClientTypes field if available
-    if (analysisResults.phase2.primaryClientTypes) {
+    if (!step2Metadata.primaryClientTypesAnalysis && analysisResults.phase2.primaryClientTypes) {
       const clientTypesMetadata = (analysisResults.phase2 as any).metadata?.primaryClientTypesAnalysis || {};
       step2Metadata.primaryClientTypesAnalysis = {
         confidence: analysisResults.phase2.confidence?.primaryClientTypes || clientTypesMetadata.confidence || 0.7,
@@ -4591,8 +4628,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for coreCompanyValues field if available
-    if (analysisResults.phase2.coreCompanyValues) {
+    if (!step2Metadata.coreCompanyValuesAnalysis && analysisResults.phase2.coreCompanyValues) {
       const valuesMetadata = (analysisResults.phase2 as any).metadata?.coreCompanyValuesAnalysis || {};
       step2Metadata.coreCompanyValuesAnalysis = {
         confidence: analysisResults.phase2.confidence?.coreCompanyValues || valuesMetadata.confidence || 0.7,
@@ -4611,8 +4647,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for currentSoftwareTools field if available  
-    if (analysisResults.phase1.currentSoftwareTools) {
+    if (!step2Metadata.currentSoftwareToolsAnalysis && analysisResults.phase1.currentSoftwareTools) {
       const toolsMetadata = analysisResults.phase1.metadata?.currentSoftwareToolsAnalysis || {};
       step2Metadata.currentSoftwareToolsAnalysis = {
         confidence: analysisResults.phase1.confidence?.currentSoftwareTools || toolsMetadata.confidence || 0.8,
