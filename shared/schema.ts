@@ -312,9 +312,109 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     busyImpactAnalysis?: any;
     sources?: any[];
     websiteAnalysis?: any;
-    industryAnalysis?: any;
-    businessDescriptionAnalysis?: any;
-    businessRunningLengthAnalysis?: any;
+    industryAnalysis?: {
+      value?: string[];
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    businessDescriptionAnalysis?: {
+      value?: string;
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    businessRunningLengthAnalysis?: {
+      value?: string;
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    clientTypesAnalysis?: {
+      value?: string[];
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    companyValuesAnalysis?: {
+      value?: string[];
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    softwareToolsAnalysis?: {
+      value?: string[];
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary?: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    // Legacy field names for backward compatibility
     primaryClientTypesAnalysis?: any;
     coreCompanyValuesAnalysis?: any;
     currentSoftwareToolsAnalysis?: any;

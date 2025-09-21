@@ -136,7 +136,7 @@ export class AIWorkflowAnalyzer {
         // Convert orchestrator result to AIWorkflowAnalyzer format
         const data: Partial<BusinessCore> = {
           website: orchestratorResult.website,
-          industryType: orchestratorResult.industryType,
+          industryType: orchestratorResult.industryType ? [orchestratorResult.industryType] : orchestratorResult.selectedIndustries || [],
           businessDescription: orchestratorResult.businessDescription,
           primaryClientTypes: orchestratorResult.primaryClientTypes,
           coreCompanyValues: orchestratorResult.coreCompanyValues,
@@ -162,9 +162,105 @@ export class AIWorkflowAnalyzer {
           sources: orchestratorResult.analysisMetadata.sources.length
         });
 
+        // Create comprehensive Step 2 metadata structure matching Step 1 format
+        const metadata: any = {
+          ...orchestratorResult.analysisMetadata
+        };
+        
+        // Add field-specific metadata if data is available
+        if (data.businessDescription) {
+          metadata.businessDescriptionAnalysis = {
+            value: data.businessDescription,
+            confidence: orchestratorResult.analysisMetadata.transcriptConfidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: [],
+            summary: "Business description extracted from transcript and available sources",
+            analysisPrompt: "Analyze and extract business description",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Comprehensive business description analysis"
+          };
+        }
+        
+        if (data.industryType && data.industryType.length > 0) {
+          metadata.industryAnalysis = {
+            value: data.industryType,
+            confidence: orchestratorResult.analysisMetadata.transcriptConfidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: [],
+            summary: "Industry type identified from business context",
+            analysisPrompt: "Identify industry type from business operations",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Industry classification based on business activities"
+          };
+        }
+        
+        // Extract metadata from enhanced array analysis if available
+        const enhancedMetadata = orchestratorResult.analysisMetadata as any;
+        
+        if (data.primaryClientTypes && data.primaryClientTypes.length > 0) {
+          const clientTypesQuotes = enhancedMetadata?.clientTypesAnalysis?.evidenceQuotes || [];
+          metadata.clientTypesAnalysis = {
+            value: data.primaryClientTypes,
+            confidence: enhancedMetadata?.clientTypesAnalysis?.confidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: clientTypesQuotes,
+            summary: "Primary client types identified from business operations",
+            analysisPrompt: "Extract primary client types",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Client segmentation analysis"
+          };
+        }
+        
+        if (data.coreCompanyValues && data.coreCompanyValues.length > 0) {
+          const valuesQuotes = enhancedMetadata?.companyValuesAnalysis?.evidenceQuotes || [];
+          metadata.companyValuesAnalysis = {
+            value: data.coreCompanyValues,
+            confidence: enhancedMetadata?.companyValuesAnalysis?.confidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: valuesQuotes,
+            summary: "Core company values extracted from business discussion",
+            analysisPrompt: "Identify core company values",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Values and principles analysis"
+          };
+        }
+        
+        if (data.currentSoftwareTools && data.currentSoftwareTools.length > 0) {
+          const toolsQuotes = enhancedMetadata?.softwareToolsAnalysis?.evidenceQuotes || [];
+          metadata.softwareToolsAnalysis = {
+            value: data.currentSoftwareTools,
+            confidence: enhancedMetadata?.softwareToolsAnalysis?.confidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: toolsQuotes,
+            summary: "Current software tools and systems in use",
+            analysisPrompt: "Extract software tools and systems",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Technology stack analysis"
+          };
+        }
+        
+        if (data.businessRunningLength) {
+          metadata.businessRunningLengthAnalysis = {
+            value: data.businessRunningLength,
+            confidence: orchestratorResult.analysisMetadata.transcriptConfidence || orchestratorResult.analysisMetadata.combinedConfidence || 0.5,
+            sourceQuotes: [],
+            summary: "Business operating duration extracted",
+            analysisPrompt: "Determine how long the business has been operating",
+            aiModel: "claude-3-5-sonnet-20241022",
+            aiProvider: "claude",
+            analysisTimestamp: new Date().toISOString(),
+            logicSummary: "Business tenure analysis"
+          };
+        }
+
         return {
           data,
-          metadata: orchestratorResult.analysisMetadata,
+          metadata,
           overallConfidence: orchestratorResult.analysisMetadata.combinedConfidence
         };
         
@@ -1387,7 +1483,7 @@ export class AIWorkflowAnalyzer {
     // Extract industry type
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.industryType = this.inferIndustryFromTranscript(transcript);
+      data.industryType = [this.inferIndustryFromTranscript(transcript)];
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1434,7 +1530,7 @@ export class AIWorkflowAnalyzer {
         if (teamAnalysisResult.teamStructure.confidence > 0.3) {
           teamStructureData = {
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors,
+            contractors: (teamAnalysisResult.teamStructure as any).numberOfContractors || 0,
             others: teamAnalysisResult.teamStructure.otherTeamDetails,
             remoteWorkArrangement: 'flexible' // Default fallback
           };
@@ -1447,7 +1543,7 @@ export class AIWorkflowAnalyzer {
           SharedAnalysisLogger.info('Team structure analysis successful', {
             confidence: teamAnalysisResult.teamStructure.confidence,
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors
+            contractors: (teamAnalysisResult.teamStructure as any).numberOfContractors || 0
           });
         }
         
@@ -1469,10 +1565,10 @@ export class AIWorkflowAnalyzer {
           
           // Extract time allocation from busy impact data
           timeAllocationData = {
-            adminWork: teamAnalysisResult.busyImpact.adminTimePercentage || 30,
-            clientWork: teamAnalysisResult.busyImpact.clientTimePercentage || 40,
-            businessDevelopment: teamAnalysisResult.busyImpact.businessDevPercentage || 20,
-            other: teamAnalysisResult.busyImpact.otherTimePercentage || 10,
+            adminWork: (teamAnalysisResult.busyImpact as any).adminTimePercentage || 30,
+            clientWork: (teamAnalysisResult.busyImpact as any).clientTimePercentage || 40,
+            businessDevelopment: (teamAnalysisResult.busyImpact as any).businessDevPercentage || 20,
+            other: (teamAnalysisResult.busyImpact as any).otherTimePercentage || 10,
             confidence: teamAnalysisResult.busyImpact.confidence || 0.5,
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
@@ -1888,7 +1984,7 @@ Transcript: ${transcript}`
     ];
     
     for (const pattern of toolPatterns) {
-      const matches = taskTitle.matchAll(pattern);
+      const matches = Array.from(taskTitle.matchAll(pattern));
       for (const match of matches) {
         if (match[1]) {
           return match[1];
