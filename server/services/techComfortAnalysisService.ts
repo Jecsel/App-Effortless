@@ -7,20 +7,27 @@ const anthropic = new Anthropic({
 });
 
 export interface TechComfortAnalysisResult {
-  techComfortLevel: string;
-  confidence: number;
-  sourceQuotes: Array<{
-    quote: string;
-    speaker: string;
-    timestamp?: string;
-    reason: string;
+  techComfortLevel: {
+    value: string;
     confidence: number;
-  }>;
-  summary: string;
-  analysisPrompt?: string;
-  aiProvider?: string;
-  aiModel?: string;
-  analysisTimestamp?: string;
+    summary: string;
+    details: {
+      aiModel?: string;
+      aiProvider?: string;
+      analysisPrompt?: string;
+      analysisTimestamp?: string;
+      confidence: number;
+      logicSummary?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      summary: string;
+    };
+  };
 }
 
 export class TechComfortAnalysisService {
@@ -79,26 +86,25 @@ export class TechComfortAnalysisService {
           metadata.sourceQuotes = analysisResult.sourceQuotes;
         }
         
-        const result: TechComfortAnalysisResult = {
-          techComfortLevel: analysisResult.techComfortLevel || 'intermediate',
-          confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
-          sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.'
-        };
-        
-        // Return result with full unified metadata
-        return {
-          ...result,
-          ...metadata
-        };
-
         SharedAnalysisLogger.info('Tech comfort analysis completed', {
-          confidence: result.confidence,
-          quotesFound: result.sourceQuotes.length,
-          techLevel: result.techComfortLevel
+          confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
+          quotesFound: (analysisResult.sourceQuotes || []).length,
+          techLevel: analysisResult.techComfortLevel || 'intermediate'
         });
-
-        return result;
+        
+        // Return result with properly nested structure for UI
+        return {
+          techComfortLevel: {
+            value: analysisResult.techComfortLevel || 'intermediate',
+            confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
+            summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.',
+            details: {
+              ...metadata,
+              confidence: metadata.confidence || Math.min(analysisResult.confidence || 0.7, 0.9) || 0.0,
+              sourceQuotes: analysisResult.sourceQuotes || []
+            }
+          }
+        };
       }
     } catch (error) {
       SharedAnalysisLogger.error('Tech comfort analysis failed', error);
@@ -110,7 +116,7 @@ export class TechComfortAnalysisService {
     return this.createFallbackResult(transcript, 'Analysis completed without valid response');
   }
 
-  private createFallbackResult(transcript: string, reason: string): TechComfortAnalysisResult {
+  private createFallbackResult(transcript: string, reason: string): any {
     // Generate comprehensive metadata even for fallback analysis
     const metadata = UnifiedMetadataGenerator.generateMetadata({
       transcript,
@@ -124,17 +130,17 @@ export class TechComfortAnalysisService {
       aiProvider: 'system'
     });
 
-    const result: TechComfortAnalysisResult = {
-      techComfortLevel: 'intermediate',
-      confidence: 0.1,
-      sourceQuotes: [],
-      summary: `Analysis failed: ${reason}`
-    };
-
-    // Return result with full unified metadata
+    // Return result with properly nested structure for UI
     return {
-      ...result,
-      ...metadata
+      techComfortLevel: {
+        value: 'intermediate',
+        confidence: 0.1,
+        summary: `Analysis failed: ${reason}`,
+        details: {
+          ...metadata,
+          sourceQuotes: []
+        }
+      }
     };
   }
 

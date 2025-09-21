@@ -7,20 +7,27 @@ const anthropic = new Anthropic({
 });
 
 export interface CurrentReadingAnalysisResult {
-  currentReading: string;
-  confidence: number;
-  sourceQuotes: Array<{
-    quote: string;
-    speaker: string;
-    timestamp?: string;
-    reason: string;
+  currentReading: {
+    value: string;
     confidence: number;
-  }>;
-  summary: string;
-  analysisPrompt?: string;
-  aiProvider?: string;
-  aiModel?: string;
-  analysisTimestamp?: string;
+    summary: string;
+    details: {
+      aiModel?: string;
+      aiProvider?: string;
+      analysisPrompt?: string;
+      analysisTimestamp?: string;
+      confidence: number;
+      logicSummary?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      summary: string;
+    };
+  };
 }
 
 export class CurrentReadingAnalysisService {
@@ -72,26 +79,25 @@ export class CurrentReadingAnalysisService {
           metadata.sourceQuotes = analysisResult.sourceQuotes;
         }
         
-        const result: CurrentReadingAnalysisResult = {
-          currentReading: analysisResult.currentReading || '',
-          confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
-          sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.'
-        };
-        
-        // Return result with full unified metadata
-        return {
-          ...result,
-          ...metadata
-        };
-
         SharedAnalysisLogger.info('Current reading analysis completed', {
-          confidence: result.confidence,
-          quotesFound: result.sourceQuotes.length,
-          readingLength: result.currentReading.length
+          confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
+          quotesFound: (analysisResult.sourceQuotes || []).length,
+          readingLength: (analysisResult.currentReading || '').length
         });
-
-        return result;
+        
+        // Return result with properly nested structure for UI
+        return {
+          currentReading: {
+            value: analysisResult.currentReading || '',
+            confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
+            summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.',
+            details: {
+              ...metadata,
+              confidence: metadata.confidence || Math.min(analysisResult.confidence || 0.6, 0.9) || 0.0,
+              sourceQuotes: analysisResult.sourceQuotes || []
+            }
+          }
+        };
       }
     } catch (error) {
       SharedAnalysisLogger.error('Current reading analysis failed', error);
@@ -103,7 +109,7 @@ export class CurrentReadingAnalysisService {
     return this.createFallbackResult(transcript, 'Analysis completed without valid response');
   }
 
-  private createFallbackResult(transcript: string, reason: string): CurrentReadingAnalysisResult {
+  private createFallbackResult(transcript: string, reason: string): any {
     // Generate comprehensive metadata even for fallback analysis
     const metadata = UnifiedMetadataGenerator.generateMetadata({
       transcript,
@@ -117,17 +123,17 @@ export class CurrentReadingAnalysisService {
       aiProvider: 'system'
     });
 
-    const result: CurrentReadingAnalysisResult = {
-      currentReading: '',
-      confidence: 0.1,
-      sourceQuotes: [],
-      summary: `Analysis failed: ${reason}`
-    };
-
-    // Return result with full unified metadata
+    // Return result with properly nested structure for UI
     return {
-      ...result,
-      ...metadata
+      currentReading: {
+        value: '',
+        confidence: 0.1,
+        summary: `Analysis failed: ${reason}`,
+        details: {
+          ...metadata,
+          sourceQuotes: []
+        }
+      }
     };
   }
 

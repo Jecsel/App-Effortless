@@ -4,20 +4,27 @@ import { SharedAnalysisLogger } from '../utils/logger';
 import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 interface PassionAnalysisResult {
-  passions: string;
-  confidence: number;
-  sourceQuotes: Array<{
-    quote: string;
-    speaker: string;
-    timestamp?: string;
-    reason: string;
+  passions: {
+    value: string;
     confidence: number;
-  }>;
-  summary: string;
-  analysisPrompt?: string;
-  aiProvider?: string;
-  aiModel?: string;
-  analysisTimestamp?: string;
+    summary: string;
+    details: {
+      aiModel?: string;
+      aiProvider?: string;
+      analysisPrompt?: string;
+      analysisTimestamp?: string;
+      confidence: number;
+      logicSummary?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      summary: string;
+    };
+  };
 }
 
 interface TranscriptEntry {
@@ -104,10 +111,17 @@ export class PassionAnalysisService {
         passionsLength: result.passions.length
       });
 
-      // Return result with unified metadata structure
+      // Return result with properly nested structure for UI
       return {
-        ...result,
-        ...metadata
+        passions: {
+          value: result.passions,
+          confidence: result.confidence,
+          summary: result.summary,
+          details: {
+            ...metadata,
+            sourceQuotes: result.sourceQuotes
+          }
+        }
       };
 
     } catch (error) {
@@ -196,7 +210,7 @@ Keep it clean:
 If you can't find much about their passions, keep confidence low (under 0.3) and tell me what's missing.`;
   }
 
-  private parseAnalysisResponse(content: any): PassionAnalysisResult {
+  private parseAnalysisResponse(content: any): any {
     try {
       let responseText = '';
       
@@ -240,7 +254,7 @@ If you can't find much about their passions, keep confidence low (under 0.3) and
     }
   }
 
-  private fallbackAnalysis(transcript: string, reason?: string): PassionAnalysisResult {
+  private fallbackAnalysis(transcript: string, reason?: string): any {
     // Simple keyword-based fallback if AI analysis fails
     const passionKeywords = [
       'love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to', 'fun',
@@ -285,17 +299,17 @@ If you can't find much about their passions, keep confidence low (under 0.3) and
       metadata.sourceQuotes = keywordQuotes;
     }
 
-    const result = {
-      passions,
-      confidence,
-      sourceQuotes: keywordQuotes,
-      summary: passions
-    };
-
-    // Return result with full unified metadata
+    // Return result with properly nested structure for UI
     return {
-      ...result,
-      ...metadata
+      passions: {
+        value: passions,
+        confidence,
+        summary: passions,
+        details: {
+          ...metadata,
+          sourceQuotes: keywordQuotes
+        }
+      }
     };
   }
 

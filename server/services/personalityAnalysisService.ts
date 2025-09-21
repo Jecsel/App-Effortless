@@ -4,20 +4,27 @@ import { aiProvider, AIResponse } from './unifiedAIProvider';
 import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 interface PersonalityAnalysisResult {
-  personality: string;
-  confidence: number;
-  sourceQuotes: Array<{
-    quote: string;
-    speaker: string;
-    timestamp?: string;
-    reason: string;
+  personality: {
+    value: string;
     confidence: number;
-  }>;
-  summary: string;
-  analysisPrompt?: string;
-  aiModel?: string;
-  aiProvider?: string;
-  analysisTimestamp?: string;
+    summary: string;
+    details: {
+      aiModel?: string;
+      aiProvider?: string;
+      analysisPrompt?: string;
+      analysisTimestamp?: string;
+      confidence: number;
+      logicSummary?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      summary: string;
+    };
+  };
 }
 
 interface TranscriptEntry {
@@ -92,10 +99,18 @@ export class PersonalityAnalysisService {
         processingTime: response.processingTime
       });
 
-      // Return result with unified metadata structure
+      // Return result with properly nested structure for UI
       return {
-        ...result,
-        ...metadata
+        personality: {
+          value: result.personality,
+          confidence: result.confidence,
+          summary: result.summary,
+          details: {
+            ...metadata,
+            confidence: metadata.confidence || result.confidence || 0.0,
+            sourceQuotes: result.sourceQuotes
+          }
+        }
       };
 
     } catch (error) {
@@ -111,7 +126,7 @@ export class PersonalityAnalysisService {
       .join('\n');
   }
 
-  private createFallbackResult(transcript: string, reason: string): PersonalityAnalysisResult {
+  private createFallbackResult(transcript: string, reason: string): any {
     // Generate comprehensive metadata even for fallback analysis
     const metadata = UnifiedMetadataGenerator.generateMetadata({
       transcript,
@@ -125,17 +140,17 @@ export class PersonalityAnalysisService {
       aiProvider: 'system'
     });
 
-    const result: PersonalityAnalysisResult = {
-      personality: '',
-      confidence: 0.1,
-      sourceQuotes: [],
-      summary: `Analysis failed: ${reason}`
-    };
-
-    // Return result with full unified metadata
+    // Return result with properly nested structure for UI
     return {
-      ...result,
-      ...metadata
+      personality: {
+        value: '',
+        confidence: 0.1,
+        summary: `Analysis failed: ${reason}`,
+        details: {
+          ...metadata,
+          sourceQuotes: []
+        }
+      }
     };
   }
 
@@ -201,7 +216,7 @@ Keep it real:
 - Make it clean and error-free`;
   }
 
-  private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
+  private parseAnalysisResponse(content: any): any {
     try {
       let textContent = '';
       
