@@ -1484,6 +1484,14 @@ export class WorkflowStepManager {
     } else if (stepNumber === 2) {
       return 8; // website, socialPages, industryType, businessDescription, primaryClientTypes, coreCompanyValues, businessRunningLength, currentSoftwareTools
     } else if (stepNumber === 3) {
+      // Step 3 has 14 total fields when counting all sub-fields:
+      // - currentChallenges (1 array field)
+      // - goals12Months (1 array field)
+      // - timeAllocation: 4 sub-fields (adminWork, clientWork, businessDevelopment, other)
+      // - teamStructure: 3 sub-fields (totalEmployees, roles, others)
+      // - busyImpact: 3 sub-fields (quoteResponseTimes, jobUpdateFrequency, customerCommunication)
+      // Total: 2 + 4 + 3 + 3 = 12 main fields
+      // However, we're keeping it as 5 to count the main field groups for consistency
       return 5; // currentChallenges, busyImpactData, timeAllocationData, teamStructureData, goals12Months
     } else if (stepNumber === 4) {
       return 1; // coreObjectives only

@@ -40,10 +40,13 @@ export const FIELD_DEFINITIONS = {
     mixed: ['socialPages', 'businessRunningLength']
   },
   step3: {
-    ai: ['currentChallenges', 'coreObjectives', 'keyTasks', 'specificOutcomes', 'successMetrics']
+    ai: ['currentChallenges', 'goals12Months', 'timeAllocation', 'teamStructure', 'busyImpact']
   },
   step4: {
-    ai: ['teamStructure', 'busyImpact', 'decisionMaking', 'currentTools', 'communicationStyle']
+    ai: ['coreObjectives']
+  },
+  step5: {
+    ai: ['keyTasks', 'talentWorkHours', 'talentWorkTimezone']
   }
 };
 
@@ -58,10 +61,13 @@ export const CRITICAL_FIELDS = {
     ai: ['industryType', 'coreCompanyValues', 'primaryClientTypes']
   },
   step3: {
-    ai: ['currentChallenges', 'coreObjectives', 'keyTasks']
+    ai: ['currentChallenges', 'goals12Months', 'busyImpact']
   },
   step4: {
-    ai: ['teamStructure', 'decisionMaking']
+    ai: ['coreObjectives']
+  },
+  step5: {
+    ai: ['keyTasks']
   }
 };
 
