@@ -306,10 +306,210 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     autoAnalyzedStep3?: boolean;
     analysisTimestampStep3?: string;
     confidenceStep3?: number;
-    currentChallengesAnalysis?: any;
-    goals12MonthsAnalysis?: any;
-    teamStructureAnalysis?: any;
-    busyImpactAnalysis?: any;
+    currentChallengesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    goals12MonthsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    teamStructureAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    busyImpactAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    timeAllocationAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    currentToolsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    processImprovementsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    efficiencyMetricsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    workflowOptimizationAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    technologyGapsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    resourceConstraintsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    performanceBottlenecksAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
     sources?: any[];
     websiteAnalysis?: any;
     industryAnalysis?: any;

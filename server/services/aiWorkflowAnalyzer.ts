@@ -1,6 +1,7 @@
 // AI-powered analysis service for 6-step shared analysis workflow
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
+import { Step3MetadataGenerator } from '../utils/step3MetadataGenerator';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { PassionAnalysisService } from './passionAnalysisService';
 import { PersonalityAnalysisService } from './personalityAnalysisService';
@@ -136,7 +137,7 @@ export class AIWorkflowAnalyzer {
         // Convert orchestrator result to AIWorkflowAnalyzer format
         const data: Partial<BusinessCore> = {
           website: orchestratorResult.website,
-          industryType: orchestratorResult.industryType,
+          industryType: Array.isArray(orchestratorResult.industryType) ? orchestratorResult.industryType : (orchestratorResult.industryType ? [orchestratorResult.industryType] : undefined),
           businessDescription: orchestratorResult.businessDescription,
           primaryClientTypes: orchestratorResult.primaryClientTypes,
           coreCompanyValues: orchestratorResult.coreCompanyValues,
@@ -1387,7 +1388,8 @@ export class AIWorkflowAnalyzer {
     // Extract industry type
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.industryType = this.inferIndustryFromTranscript(transcript);
+      const inferredIndustry = this.inferIndustryFromTranscript(transcript);
+      data.industryType = inferredIndustry ? [inferredIndustry] : undefined;
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1434,7 +1436,6 @@ export class AIWorkflowAnalyzer {
         if (teamAnalysisResult.teamStructure.confidence > 0.3) {
           teamStructureData = {
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors,
             others: teamAnalysisResult.teamStructure.otherTeamDetails,
             remoteWorkArrangement: 'flexible' // Default fallback
           };
@@ -1447,7 +1448,7 @@ export class AIWorkflowAnalyzer {
           SharedAnalysisLogger.info('Team structure analysis successful', {
             confidence: teamAnalysisResult.teamStructure.confidence,
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors
+            teamDetails: teamAnalysisResult.teamStructure.otherTeamDetails
           });
         }
         
@@ -1467,12 +1468,12 @@ export class AIWorkflowAnalyzer {
             }
           };
           
-          // Extract time allocation from busy impact data
+          // Create default time allocation data since specific percentages aren't available
           timeAllocationData = {
-            adminWork: teamAnalysisResult.busyImpact.adminTimePercentage || 30,
-            clientWork: teamAnalysisResult.busyImpact.clientTimePercentage || 40,
-            businessDevelopment: teamAnalysisResult.busyImpact.businessDevPercentage || 20,
-            other: teamAnalysisResult.busyImpact.otherTimePercentage || 10,
+            adminWork: 30, // Default fallback values
+            clientWork: 40,
+            businessDevelopment: 20,
+            other: 10,
             confidence: teamAnalysisResult.busyImpact.confidence || 0.5,
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
@@ -1560,11 +1561,42 @@ Transcript: ${transcript}`
         },
         overallConfidence: analysisData.confidence || 0.7,
         metadata: {
+          // Use existing team structure metadata if available
           ...teamStructureMetadata,
-          timeAllocationAnalysis: timeAllocationData ? {
-            confidence: timeAllocationData.confidence,
-            evidence: timeAllocationData.evidence
-          } : undefined
+          
+          // Generate comprehensive metadata using the unified helper function
+          ...Step3MetadataGenerator.generateAllStep3Metadata(
+            transcript,
+            {
+              currentChallenges: analysisData.currentChallenges,
+              goals12Months: analysisData.goals12Months,
+              timeAllocation: timeAllocationData,
+              teamStructure: teamStructureData,
+              busyImpact: busyImpactData,
+              // Add placeholder data for fields that need metadata but don't have analysis yet
+              currentTools: [], // Will be populated later in Step 3 workflow
+              processImprovements: [], // Will be populated later in Step 3 workflow
+              efficiencyMetrics: [], // Will be populated later in Step 3 workflow
+              workflowOptimization: [], // Will be populated later in Step 3 workflow
+              technologyGaps: [], // Will be populated later in Step 3 workflow
+              resourceConstraints: [], // Will be populated later in Step 3 workflow
+              performanceBottlenecks: [] // Will be populated later in Step 3 workflow
+            },
+            {
+              currentChallengesAnalysis: analysisData.confidence || 0.7,
+              goals12MonthsAnalysis: analysisData.confidence || 0.7,
+              timeAllocationAnalysis: timeAllocationData?.confidence || 0.5,
+              teamStructureAnalysis: teamStructureMetadata?.teamStructureAnalysis?.confidence || 0.5,
+              busyImpactAnalysis: teamStructureMetadata?.busyImpactAnalysis?.confidence || 0.5,
+              currentToolsAnalysis: 0.3, // Placeholder confidence for missing analysis
+              processImprovementsAnalysis: 0.3,
+              efficiencyMetricsAnalysis: 0.3,
+              workflowOptimizationAnalysis: 0.3,
+              technologyGapsAnalysis: 0.3,
+              resourceConstraintsAnalysis: 0.3,
+              performanceBottlenecksAnalysis: 0.3
+            }
+          )
         }
       };
 
@@ -1888,7 +1920,7 @@ Transcript: ${transcript}`
     ];
     
     for (const pattern of toolPatterns) {
-      const matches = taskTitle.matchAll(pattern);
+      const matches = Array.from(taskTitle.matchAll(pattern));
       for (const match of matches) {
         if (match[1]) {
           return match[1];
