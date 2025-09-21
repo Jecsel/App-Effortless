@@ -1,6 +1,7 @@
 // Enhanced AI-powered personality and communication style analysis service
 import { SharedAnalysisLogger } from '../utils/logger';
 import { aiProvider, AIResponse } from './unifiedAIProvider';
+import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 interface PersonalityAnalysisResult {
   personality: string;
@@ -35,16 +36,16 @@ export class PersonalityAnalysisService {
     transcript: string | TranscriptEntry[],
     participantName?: string
   ): Promise<PersonalityAnalysisResult> {
+    // Convert transcript to text if it's an array (moved outside try for catch access)
+    const transcriptText = Array.isArray(transcript) 
+      ? this.formatTranscriptEntries(transcript)
+      : transcript;
+
     try {
       SharedAnalysisLogger.info('Starting personality analysis', { 
         transcriptType: Array.isArray(transcript) ? 'structured' : 'text',
         participantName
       });
-
-      // Convert transcript to text if it's an array
-      const transcriptText = Array.isArray(transcript) 
-        ? this.formatTranscriptEntries(transcript)
-        : transcript;
 
       // Create AI analysis prompt
       const prompt = this.buildPersonalityAnalysisPrompt(transcriptText, participantName);
@@ -60,11 +61,27 @@ export class PersonalityAnalysisService {
       // Parse the response
       const result = this.parseAnalysisResponse(response.content);
       
-      // Add AI model information and prompt to the result
-      result.analysisPrompt = prompt;
-      result.aiModel = response.model;
-      result.aiProvider = response.provider;
-      result.analysisTimestamp = new Date().toISOString();
+      // Generate comprehensive metadata using UnifiedMetadataGenerator
+      const metadata = UnifiedMetadataGenerator.generateMetadata({
+        transcript: transcriptText,
+        analysisValue: result.personality,
+        confidence: result.confidence,
+        fieldName: 'personalityAnalysis',
+        analysisPrompt: prompt,
+        extractSourceQuotes: true,
+        aiModel: response.model,
+        aiProvider: response.provider
+      });
+      
+      // Add comprehensive metadata to result
+      result.analysisPrompt = metadata.analysisPrompt;
+      result.aiProvider = metadata.aiProvider;
+      result.aiModel = metadata.aiModel;
+      result.analysisTimestamp = metadata.analysisTimestamp;
+      // Keep existing sourceQuotes from AI analysis but enhance with metadata structure
+      if (result.sourceQuotes && result.sourceQuotes.length > 0) {
+        metadata.sourceQuotes = result.sourceQuotes;
+      }
       
       SharedAnalysisLogger.info('Personality analysis completed', {
         confidence: result.confidence,
@@ -75,11 +92,16 @@ export class PersonalityAnalysisService {
         processingTime: response.processingTime
       });
 
-      return result;
+      // Return result with unified metadata structure
+      return {
+        ...result,
+        ...metadata
+      };
 
     } catch (error) {
       SharedAnalysisLogger.error('Personality analysis failed', { error: error instanceof Error ? error.message : String(error) });
-      throw new Error(`Personality analysis failed: ${error instanceof Error ? error.message : String(error)}`);
+      // Return fallback result with unified metadata instead of throwing
+      return this.createFallbackResult(transcriptText, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -87,6 +109,52 @@ export class PersonalityAnalysisService {
     return entries
       .map(entry => `[${entry.timestamp || 'Unknown'}] ${entry.speaker}: ${entry.text}`)
       .join('\n');
+  }
+
+  private createFallbackResult(transcript: string, reason: string): PersonalityAnalysisResult {
+    // Generate comprehensive metadata even for fallback analysis
+    const metadata = UnifiedMetadataGenerator.generateMetadata({
+      transcript,
+      analysisValue: '',
+      confidence: 0.1,
+      fieldName: 'personalityAnalysis',
+      analysisPrompt: `Fallback analysis (${reason})`,
+      customSummary: `Fallback personality analysis: ${reason}`,
+      extractSourceQuotes: false,
+      aiModel: 'fallback-keyword-analysis',
+      aiProvider: 'system'
+    });
+
+    const result: PersonalityAnalysisResult = {
+      personality: '',
+      confidence: 0.1,
+      sourceQuotes: [],
+      summary: `Analysis failed: ${reason}`
+    };
+
+    // Return result with full unified metadata
+    return {
+      ...result,
+      ...metadata
+    };
+  }
+
+  private parseTranscriptToEntries(transcriptText: string): TranscriptEntry[] {
+    const lines = transcriptText.split('\n');
+    return lines.map(line => {
+      const match = line.match(/^\[([^\]]*)\]\s*([^:]+):\s*(.+)$/);
+      if (match) {
+        return {
+          timestamp: match[1],
+          speaker: match[2].trim(),
+          text: match[3].trim()
+        };
+      }
+      return {
+        speaker: 'Unknown',
+        text: line.trim()
+      };
+    }).filter(entry => entry.text.length > 0);
   }
 
   private buildPersonalityAnalysisPrompt(transcript: string, participantName?: string): string {

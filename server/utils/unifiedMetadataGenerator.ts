@@ -28,6 +28,8 @@ export interface UnifiedMetadataGeneratorOptions {
   analysisPrompt?: string;
   customSummary?: string;
   extractSourceQuotes?: boolean;
+  aiModel?: string;
+  aiProvider?: string;
 }
 
 export class UnifiedMetadataGenerator {
@@ -45,7 +47,9 @@ export class UnifiedMetadataGenerator {
       fieldName,
       analysisPrompt,
       customSummary,
-      extractSourceQuotes = true
+      extractSourceQuotes = true,
+      aiModel,
+      aiProvider
     } = options;
 
     try {
@@ -60,8 +64,8 @@ export class UnifiedMetadataGenerator {
       const metadata: UnifiedAnalysisMetadata = {
         analysisPrompt: analysisPrompt || this.getDefaultPrompt(fieldName),
         sourceQuotes,
-        aiModel: this.AI_MODEL,
-        aiProvider: this.AI_PROVIDER,
+        aiModel: aiModel || this.AI_MODEL,
+        aiProvider: aiProvider || this.AI_PROVIDER,
         logicSummary,
         analysisTimestamp: new Date().toISOString(),
         confidence,

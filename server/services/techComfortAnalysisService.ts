@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -57,24 +58,38 @@ export class TechComfortAnalysisService {
           analysisResult = this.parseJSONWithRecovery(content.text);
         } catch (parseError) {
           SharedAnalysisLogger.error('JSON parsing failed in tech comfort analysis', parseError);
-          // Return fallback result
-          return {
-            techComfortLevel: 'intermediate',
-            confidence: 0.1,
-            sourceQuotes: [],
-            summary: 'Analysis failed due to response parsing error'
-          };
+          // Return fallback result with unified metadata
+          return this.createFallbackResult(transcript, 'JSON parsing failed');
+        }
+        
+        // Generate comprehensive metadata using UnifiedMetadataGenerator
+        const metadata = UnifiedMetadataGenerator.generateMetadata({
+          transcript,
+          analysisValue: analysisResult.techComfortLevel || 'intermediate',
+          confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
+          fieldName: 'techComfortAnalysis',
+          analysisPrompt: prompt,
+          extractSourceQuotes: true,
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        });
+        
+        // Preserve AI-generated sourceQuotes if available
+        if (analysisResult.sourceQuotes && analysisResult.sourceQuotes.length > 0) {
+          metadata.sourceQuotes = analysisResult.sourceQuotes;
         }
         
         const result: TechComfortAnalysisResult = {
           techComfortLevel: analysisResult.techComfortLevel || 'intermediate',
           confidence: Math.min(analysisResult.confidence || 0.7, 0.9),
           sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.',
-          analysisPrompt: prompt,
-          aiProvider: 'claude',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          analysisTimestamp: new Date().toISOString()
+          summary: analysisResult.summary || 'Technology comfort level inferred from conversation context.'
+        };
+        
+        // Return result with full unified metadata
+        return {
+          ...result,
+          ...metadata
         };
 
         SharedAnalysisLogger.info('Tech comfort analysis completed', {
@@ -87,10 +102,40 @@ export class TechComfortAnalysisService {
       }
     } catch (error) {
       SharedAnalysisLogger.error('Tech comfort analysis failed', error);
-      throw error;
+      // Return fallback result with unified metadata instead of throwing
+      return this.createFallbackResult(transcript, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
     }
 
-    throw new Error('Failed to analyze tech comfort level');
+    // Should not reach here but return fallback if needed
+    return this.createFallbackResult(transcript, 'Analysis completed without valid response');
+  }
+
+  private createFallbackResult(transcript: string, reason: string): TechComfortAnalysisResult {
+    // Generate comprehensive metadata even for fallback analysis
+    const metadata = UnifiedMetadataGenerator.generateMetadata({
+      transcript,
+      analysisValue: 'intermediate',
+      confidence: 0.1,
+      fieldName: 'techComfortAnalysis',
+      analysisPrompt: `Fallback analysis (${reason})`,
+      customSummary: `Fallback tech comfort analysis: ${reason}`,
+      extractSourceQuotes: false,
+      aiModel: 'fallback-keyword-analysis',
+      aiProvider: 'system'
+    });
+
+    const result: TechComfortAnalysisResult = {
+      techComfortLevel: 'intermediate',
+      confidence: 0.1,
+      sourceQuotes: [],
+      summary: `Analysis failed: ${reason}`
+    };
+
+    // Return result with full unified metadata
+    return {
+      ...result,
+      ...metadata
+    };
   }
 
   private parseJSONWithRecovery(jsonText: string): any {

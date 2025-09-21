@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -50,24 +51,38 @@ export class CurrentReadingAnalysisService {
           analysisResult = this.parseJSONWithRecovery(content.text);
         } catch (parseError) {
           SharedAnalysisLogger.error('JSON parsing failed in current reading analysis', parseError);
-          // Return fallback result
-          return {
-            currentReading: '',
-            confidence: 0.1,
-            sourceQuotes: [],
-            summary: 'Analysis failed due to response parsing error'
-          };
+          // Return fallback result with unified metadata
+          return this.createFallbackResult(transcript, 'JSON parsing failed');
+        }
+        
+        // Generate comprehensive metadata using UnifiedMetadataGenerator
+        const metadata = UnifiedMetadataGenerator.generateMetadata({
+          transcript,
+          analysisValue: analysisResult.currentReading || '',
+          confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
+          fieldName: 'currentReadingAnalysis',
+          analysisPrompt: prompt,
+          extractSourceQuotes: true,
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        });
+        
+        // Preserve AI-generated sourceQuotes if available
+        if (analysisResult.sourceQuotes && analysisResult.sourceQuotes.length > 0) {
+          metadata.sourceQuotes = analysisResult.sourceQuotes;
         }
         
         const result: CurrentReadingAnalysisResult = {
           currentReading: analysisResult.currentReading || '',
           confidence: Math.min(analysisResult.confidence || 0.6, 0.9),
           sourceQuotes: analysisResult.sourceQuotes || [],
-          summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.',
-          analysisPrompt: prompt,
-          aiProvider: 'claude',
-          aiModel: 'claude-3-5-sonnet-20241022',
-          analysisTimestamp: new Date().toISOString()
+          summary: analysisResult.summary || 'Current reading/learning interests inferred from conversation context.'
+        };
+        
+        // Return result with full unified metadata
+        return {
+          ...result,
+          ...metadata
         };
 
         SharedAnalysisLogger.info('Current reading analysis completed', {
@@ -80,10 +95,40 @@ export class CurrentReadingAnalysisService {
       }
     } catch (error) {
       SharedAnalysisLogger.error('Current reading analysis failed', error);
-      throw error;
+      // Return fallback result with unified metadata instead of throwing
+      return this.createFallbackResult(transcript, `AI analysis failed: ${error instanceof Error ? error.message : String(error)}`);
     }
 
-    throw new Error('Failed to analyze current reading');
+    // Should not reach here but return fallback if needed
+    return this.createFallbackResult(transcript, 'Analysis completed without valid response');
+  }
+
+  private createFallbackResult(transcript: string, reason: string): CurrentReadingAnalysisResult {
+    // Generate comprehensive metadata even for fallback analysis
+    const metadata = UnifiedMetadataGenerator.generateMetadata({
+      transcript,
+      analysisValue: '',
+      confidence: 0.1,
+      fieldName: 'currentReadingAnalysis',
+      analysisPrompt: `Fallback analysis (${reason})`,
+      customSummary: `Fallback current reading analysis: ${reason}`,
+      extractSourceQuotes: false,
+      aiModel: 'fallback-keyword-analysis',
+      aiProvider: 'system'
+    });
+
+    const result: CurrentReadingAnalysisResult = {
+      currentReading: '',
+      confidence: 0.1,
+      sourceQuotes: [],
+      summary: `Analysis failed: ${reason}`
+    };
+
+    // Return result with full unified metadata
+    return {
+      ...result,
+      ...metadata
+    };
   }
 
   private parseJSONWithRecovery(jsonText: string): any {

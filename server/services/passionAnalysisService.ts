@@ -1,6 +1,7 @@
 // Enhanced AI-powered passion and interest analysis service
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 
 interface PassionAnalysisResult {
   passions: string;
@@ -29,12 +30,9 @@ export class PassionAnalysisService {
   private anthropic: Anthropic;
 
   constructor() {
-    if (!process.env.ANTHROPIC_API_KEY) {
-      throw new Error('ANTHROPIC_API_KEY is required for passion analysis');
-    }
-    
+    // Defer API key validation to call time for better fallback handling
     this.anthropic = new Anthropic({
-      apiKey: process.env.ANTHROPIC_API_KEY,
+      apiKey: process.env.ANTHROPIC_API_KEY || 'dummy-key',
     });
   }
 
@@ -43,6 +41,14 @@ export class PassionAnalysisService {
     participantName?: string
   ): Promise<PassionAnalysisResult> {
     try {
+      // Check for API key at call time
+      if (!process.env.ANTHROPIC_API_KEY) {
+        return this.fallbackAnalysis(
+          Array.isArray(transcript) ? this.formatTranscriptEntries(transcript) : transcript,
+          'ANTHROPIC_API_KEY not configured'
+        );
+      }
+
       SharedAnalysisLogger.info('Starting passion analysis', { 
         transcriptType: Array.isArray(transcript) ? 'structured' : 'text',
         participantName
@@ -70,11 +76,27 @@ export class PassionAnalysisService {
       // Parse the response
       const result = this.parseAnalysisResponse(response.content[0]);
       
-      // Add prompt and metadata
-      result.analysisPrompt = prompt;
-      result.aiProvider = 'claude';
-      result.aiModel = 'claude-3-5-sonnet-20241022';
-      result.analysisTimestamp = new Date().toISOString();
+      // Generate comprehensive metadata using UnifiedMetadataGenerator
+      const metadata = UnifiedMetadataGenerator.generateMetadata({
+        transcript: transcriptText,
+        analysisValue: result.passions,
+        confidence: result.confidence,
+        fieldName: 'passionAnalysis',
+        analysisPrompt: prompt,
+        extractSourceQuotes: true,
+        aiModel: 'claude-3-5-sonnet-20241022',
+        aiProvider: 'anthropic'
+      });
+      
+      // Add comprehensive metadata to result
+      result.analysisPrompt = metadata.analysisPrompt;
+      result.aiProvider = metadata.aiProvider;
+      result.aiModel = metadata.aiModel;
+      result.analysisTimestamp = metadata.analysisTimestamp;
+      // Keep existing sourceQuotes from AI analysis but enhance with metadata structure
+      if (result.sourceQuotes && result.sourceQuotes.length > 0) {
+        metadata.sourceQuotes = result.sourceQuotes;
+      }
       
       SharedAnalysisLogger.info('Passion analysis completed', {
         confidence: result.confidence,
@@ -82,7 +104,11 @@ export class PassionAnalysisService {
         passionsLength: result.passions.length
       });
 
-      return result;
+      // Return result with unified metadata structure
+      return {
+        ...result,
+        ...metadata
+      };
 
     } catch (error) {
       SharedAnalysisLogger.error('Passion analysis failed', error);
@@ -98,6 +124,24 @@ export class PassionAnalysisService {
     return entries
       .map(entry => `[${entry.timestamp || 'Unknown'}] ${entry.speaker}: ${entry.text}`)
       .join('\n');
+  }
+
+  private parseTranscriptToEntries(transcriptText: string): TranscriptEntry[] {
+    const lines = transcriptText.split('\n');
+    return lines.map(line => {
+      const match = line.match(/^\[([^\]]*)\]\s*([^:]+):\s*(.+)$/);
+      if (match) {
+        return {
+          timestamp: match[1],
+          speaker: match[2].trim(),
+          text: match[3].trim()
+        };
+      }
+      return {
+        speaker: 'Unknown',
+        text: line.trim()
+      };
+    }).filter(entry => entry.text.length > 0);
   }
 
   private buildPassionAnalysisPrompt(transcript: string, participantName?: string): string {
@@ -196,7 +240,7 @@ If you can't find much about their passions, keep confidence low (under 0.3) and
     }
   }
 
-  private fallbackAnalysis(transcript: string): PassionAnalysisResult {
+  private fallbackAnalysis(transcript: string, reason?: string): PassionAnalysisResult {
     // Simple keyword-based fallback if AI analysis fails
     const passionKeywords = [
       'love', 'enjoy', 'passionate', 'hobby', 'interest', 'like to', 'fun',
@@ -214,16 +258,44 @@ If you can't find much about their passions, keep confidence low (under 0.3) and
       ? relevantSentences.join('. ').trim()
       : 'No clear passions or interests mentioned in the conversation.';
 
-    return {
+    const confidence = relevantSentences.length > 0 ? 0.4 : 0.1;
+
+    // Generate comprehensive metadata even for fallback analysis
+    const metadata = UnifiedMetadataGenerator.generateMetadata({
+      transcript,
+      analysisValue: passions,
+      confidence,
+      fieldName: 'passionAnalysis',
+      analysisPrompt: 'Fallback keyword-based analysis (AI analysis failed)',
+      customSummary: `Fallback analysis identified ${relevantSentences.length} passion-related mentions`,
+      extractSourceQuotes: false,
+      aiModel: 'fallback-keyword-analysis',
+      aiProvider: 'system'
+    });
+
+    // Override with keyword-based sourceQuotes
+    const keywordQuotes = relevantSentences.map(sentence => ({
+      quote: sentence.trim(),
+      speaker: 'Unknown',
+      reason: 'Contains passion-related keywords',
+      confidence: 0.4
+    }));
+
+    if (keywordQuotes.length > 0) {
+      metadata.sourceQuotes = keywordQuotes;
+    }
+
+    const result = {
       passions,
-      confidence: relevantSentences.length > 0 ? 0.4 : 0.1,
-      sourceQuotes: relevantSentences.map(sentence => ({
-        quote: sentence.trim(),
-        speaker: 'Unknown',
-        reason: 'Contains passion-related keywords',
-        confidence: 0.4
-      })),
+      confidence,
+      sourceQuotes: keywordQuotes,
       summary: passions
+    };
+
+    // Return result with full unified metadata
+    return {
+      ...result,
+      ...metadata
     };
   }
 
