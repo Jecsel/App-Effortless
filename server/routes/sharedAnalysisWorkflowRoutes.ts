@@ -3229,6 +3229,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         
         // Handle other Step 2 fields with AI analysis
         const step2AIFields = [
+          { field: 'website', analysis: aiConfidenceScores?.websiteAnalysis },
           { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
           { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
           { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
@@ -3239,11 +3240,23 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         step2AIFields.forEach(({ field, analysis }) => {
           if (stepData[field] && !aiMetadata[field]) {
             if (analysis) {
+              // Pass through the complete analysis structure directly
+              // The analysis object already contains all the detailed metadata
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((analysis.confidence || 0.7) * 100),
                 summary: analysis.summary || 'Data analyzed from meeting transcript',
-                details: analysis
+                // Include full details structure for rich metadata display
+                details: {
+                  analysisPrompt: analysis.analysisPrompt || `Analyze meeting transcript for ${field}`,
+                  sourceQuotes: analysis.sourceQuotes || [],
+                  logicSummary: analysis.logicSummary || analysis.reasoning || analysis.summary || `AI extracted ${field} from meeting`,
+                  aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: analysis.aiProvider || 'claude',
+                  analysisTimestamp: analysis.analysisTimestamp || analysis.timestamp,
+                  confidence: analysis.confidence || 0.7,
+                  transcript: analysis.transcript
+                }
               };
             } else if (aiConfidenceScores?.autoAnalyzed) {
               aiMetadata[field] = {
