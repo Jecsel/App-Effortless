@@ -1141,13 +1141,9 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             industryAnalysis: analysisResult.metadata?.industryAnalysis,
             businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
             businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
-            clientTypesAnalysis: analysisResult.metadata?.clientTypesAnalysis,
-            companyValuesAnalysis: analysisResult.metadata?.companyValuesAnalysis,
-            softwareToolsAnalysis: analysisResult.metadata?.softwareToolsAnalysis,
-            // Keep legacy fields for backward compatibility
-            primaryClientTypesAnalysis: analysisResult.metadata?.clientTypesAnalysis,
-            coreCompanyValuesAnalysis: analysisResult.metadata?.companyValuesAnalysis,
-            currentSoftwareToolsAnalysis: analysisResult.metadata?.softwareToolsAnalysis,
+            primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
+            coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
+            currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
             socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis,
             // Add detailed field-specific evidence from EnhancedBusinessAnalysisService
             primaryClientTypesEvidence: analysisResult.metadata?.clientTypesAnalysis?.evidenceQuotes || [],
@@ -2493,21 +2489,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         if (aiScores.businessRunningLengthAnalysis) {
           metadata.businessRunningLengthAnalysis = aiScores.businessRunningLengthAnalysis;
         }
-        // Check for both new and legacy field names
-        if (aiScores.clientTypesAnalysis) {
-          metadata.clientTypesAnalysis = aiScores.clientTypesAnalysis;
-        } else if (aiScores.primaryClientTypesAnalysis) {
-          metadata.clientTypesAnalysis = aiScores.primaryClientTypesAnalysis;
+        if (aiScores.primaryClientTypesAnalysis) {
+          metadata.primaryClientTypesAnalysis = aiScores.primaryClientTypesAnalysis;
         }
-        if (aiScores.companyValuesAnalysis) {
-          metadata.companyValuesAnalysis = aiScores.companyValuesAnalysis;
-        } else if (aiScores.coreCompanyValuesAnalysis) {
-          metadata.companyValuesAnalysis = aiScores.coreCompanyValuesAnalysis;
+        if (aiScores.coreCompanyValuesAnalysis) {
+          metadata.coreCompanyValuesAnalysis = aiScores.coreCompanyValuesAnalysis;
         }
-        if (aiScores.softwareToolsAnalysis) {
-          metadata.softwareToolsAnalysis = aiScores.softwareToolsAnalysis;
-        } else if (aiScores.currentSoftwareToolsAnalysis) {
-          metadata.softwareToolsAnalysis = aiScores.currentSoftwareToolsAnalysis;
+        if (aiScores.currentSoftwareToolsAnalysis) {
+          metadata.currentSoftwareToolsAnalysis = aiScores.currentSoftwareToolsAnalysis;
         }
         if (aiScores.socialPagesAnalysis) {
           metadata.socialPagesAnalysis = aiScores.socialPagesAnalysis;
@@ -2904,53 +2893,29 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
           
           if (hasAnalysisData) {
-            // CRITICAL FIX: Return the complete analysis object directly (like Step 2 does)
-            // Don't create a simplified structure first - preserve all metadata
-            if (analysis.dataSource || analysis.value !== undefined || analysis.sourceQuotes || analysis.analysisPrompt) {
-              // Analysis already has the comprehensive structure - return it directly
-              fieldMetadata = analysis;
-              
-              // Normalize confidence values if needed (ensure they're percentages)
-              if (fieldMetadata.confidence && fieldMetadata.confidence <= 1) {
-                fieldMetadata.confidence = Math.round(fieldMetadata.confidence * 100);
-              }
-              
-              // Normalize sourceQuotes confidence values if present
-              if (fieldMetadata.sourceQuotes) {
-                fieldMetadata.sourceQuotes = fieldMetadata.sourceQuotes.map((quote: any) => ({
-                  ...quote,
-                  confidence: quote.confidence && quote.confidence <= 1 ? Math.round(quote.confidence * 100) : quote.confidence
-                }));
-              }
-              
-              // Normalize details.confidence if present
-              if (fieldMetadata.details && fieldMetadata.details.confidence && fieldMetadata.details.confidence <= 1) {
-                fieldMetadata.details.confidence = Math.round(fieldMetadata.details.confidence * 100);
-              }
-            } else {
-              // Fallback: Build comprehensive structure from partial data
-              // This handles legacy data that might not have the full structure
+            // Field has AI analysis data - don't require global autoAnalyzed flag
+            fieldMetadata = {
+              dataSource: 'ai_analysis',
+              confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
+              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
+            };
+            
+            // Include full analysis details if available
+            if (analysis.sourceQuotes || analysis.analysisPrompt || analysis.aiModel || analysis.aiProvider) {
+              // Convert sourceQuotes confidence values to percentage format for consistency
               const normalizedSourceQuotes = (analysis.sourceQuotes || []).map((quote: any) => ({
                 ...quote,
-                confidence: quote.confidence && quote.confidence <= 1 ? Math.round(quote.confidence * 100) : quote.confidence
+                confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
               }));
               
-              const dynamicConfidence = analysis.confidence || aiConfidenceScores.confidence || 0.85;
-              
-              fieldMetadata = {
-                dataSource: analysis.dataSource || 'ai_analysis',
-                confidence: Math.round(dynamicConfidence * 100),
-                summary: analysis.summary || 'Data analyzed from meeting transcript using AI',
-                value: analysis.value,
-                details: {
-                  analysisPrompt: analysis.analysisPrompt || 'AI analysis of meeting transcript',
-                  sourceQuotes: normalizedSourceQuotes,
-                  aiModel: analysis.aiModel || 'gpt-4o',
-                  aiProvider: analysis.aiProvider || 'OpenAI',
-                  logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                  analysisTimestamp: analysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: Math.round(dynamicConfidence * 100)
-                }
+              fieldMetadata.details = {
+                analysisPrompt: analysis.analysisPrompt,
+                sourceQuotes: normalizedSourceQuotes,
+                aiModel: analysis.aiModel,
+                aiProvider: analysis.aiProvider,
+                logicSummary: analysis.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+                analysisTimestamp: analysis.analysisTimestamp,
+                confidence: Math.round((analysis.confidence || 0.7) * 100)
               };
             }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
@@ -3009,123 +2974,89 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
       }
       
-      // Handle Step 2 fields if applicable - Return COMPREHENSIVE metadata structure
+      // Handle Step 2 fields if applicable
       if (step === 2) {
-        SharedAnalysisLogger.info('DEBUG: Processing Step 2 field metadata - COMPREHENSIVE FORMAT', {
+        SharedAnalysisLogger.info('DEBUG: Processing Step 2 field metadata', {
           token,
           step,
           hasIndustryAnalysis: !!aiConfidenceScores?.industryAnalysis,
-          hasBusinessDescriptionAnalysis: !!aiConfidenceScores?.businessDescriptionAnalysis,
-          hasClientTypesAnalysis: !!aiConfidenceScores?.clientTypesAnalysis,
-          hasCompanyValuesAnalysis: !!aiConfidenceScores?.companyValuesAnalysis,
-          hasSoftwareToolsAnalysis: !!aiConfidenceScores?.softwareToolsAnalysis,
-          hasBusinessRunningLengthAnalysis: !!aiConfidenceScores?.businessRunningLengthAnalysis,
-          hasSocialPagesAnalysis: !!aiConfidenceScores?.socialPagesAnalysis,
-          // Check for legacy field names
-          hasPrimaryClientTypesAnalysis: !!aiConfidenceScores?.primaryClientTypesAnalysis,
-          hasCoreCompanyValuesAnalysis: !!aiConfidenceScores?.coreCompanyValuesAnalysis,
-          hasCurrentSoftwareToolsAnalysis: !!aiConfidenceScores?.currentSoftwareToolsAnalysis
+          hasIndustryMetadata: !!aiConfidenceScores?.industryMetadata,
+          industryType: stepData?.industryType
         });
         
-        // Return the FULL comprehensive metadata structure for each field
-        // Instead of creating simplified format, preserve the complete analysis data
-        
-        // Industry Analysis - Full metadata structure
-        if (aiConfidenceScores?.industryAnalysis || aiConfidenceScores?.industryMetadata) {
-          const industryData = aiConfidenceScores?.industryAnalysis || aiConfidenceScores?.industryMetadata;
-          aiMetadata['industryType'] = industryData; // Return the COMPLETE analysis object
-          SharedAnalysisLogger.info('Step 2: Added industryType comprehensive metadata', {
-            token,
-            hasSourceQuotes: !!industryData?.sourceQuotes,
-            confidence: industryData?.confidence,
-            hasAnalysisPrompt: !!industryData?.analysisPrompt
-          });
+        // Handle industryType field specifically
+        if (stepData?.industryType && !aiMetadata['industryType']) {
+          // Check if we have industry detection metadata
+          const industryMetadata = aiConfidenceScores?.industryMetadata || 
+                                    aiConfidenceScores?.industryAnalysis;
+          
+          if (industryMetadata) {
+            // Use the enhanced industry detection metadata
+            aiMetadata['industryType'] = {
+              dataSource: industryMetadata.sources?.length > 0 ? 'ai_analysis' : 'manual_entry',
+              confidence: Math.round((industryMetadata.confidence || 0.5) * 100),
+              summary: industryMetadata.sources?.length > 0 
+                ? `Industry detected from ${industryMetadata.sources.map((s: any) => s.type).join(', ')}`
+                : 'Industry selected manually',
+              details: {
+                detectedIndustry: industryMetadata.detectedIndustry,
+                sources: industryMetadata.sources,
+                fallbackAnalysis: industryMetadata.fallbackAnalysis,
+                customIndustry: industryMetadata.customIndustry,
+                aiModel: industryMetadata.aiModel,
+                analysisPrompt: industryMetadata.analysisPrompt,
+                timestamp: industryMetadata.timestamp
+              }
+            };
+          } else if (aiConfidenceScores?.autoAnalyzed) {
+            // Fallback to generic AI analysis metadata
+            aiMetadata['industryType'] = {
+              dataSource: 'ai_analysis',
+              confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
+              summary: 'Industry analyzed from business context'
+            };
+          } else {
+            // Manual entry
+            aiMetadata['industryType'] = {
+              dataSource: 'manual_entry',
+              confidence: 0,
+              summary: 'Industry manually selected'
+            };
+          }
         }
         
-        // Business Description Analysis - Full metadata structure
-        if (aiConfidenceScores?.businessDescriptionAnalysis) {
-          aiMetadata['businessDescription'] = aiConfidenceScores.businessDescriptionAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added businessDescription comprehensive metadata', {
-            token,
-            hasSourceQuotes: !!aiConfidenceScores.businessDescriptionAnalysis?.sourceQuotes,
-            confidence: aiConfidenceScores.businessDescriptionAnalysis?.confidence
-          });
-        }
+        // Handle other Step 2 fields with AI analysis
+        const step2AIFields = [
+          { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
+          { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
+          { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
+          { field: 'businessDescription', analysis: aiConfidenceScores?.businessDescriptionAnalysis },
+          { field: 'businessRunningLength', analysis: aiConfidenceScores?.businessRunningLengthAnalysis }
+        ];
         
-        // Client Types Analysis - Full metadata structure (check both new and legacy names)
-        const clientAnalysis = aiConfidenceScores?.clientTypesAnalysis || aiConfidenceScores?.primaryClientTypesAnalysis;
-        if (clientAnalysis) {
-          aiMetadata['primaryClientTypes'] = clientAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added primaryClientTypes comprehensive metadata', {
-            token,
-            hasSourceQuotes: !!clientAnalysis?.sourceQuotes,
-            confidence: clientAnalysis?.confidence
-          });
-        }
-        
-        // Company Values Analysis - Full metadata structure (check both new and legacy names)
-        const valuesAnalysis = aiConfidenceScores?.companyValuesAnalysis || aiConfidenceScores?.coreCompanyValuesAnalysis;
-        if (valuesAnalysis) {
-          aiMetadata['coreCompanyValues'] = valuesAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added coreCompanyValues comprehensive metadata', {
-            token,
-            hasSourceQuotes: !!valuesAnalysis?.sourceQuotes,
-            confidence: valuesAnalysis?.confidence
-          });
-        }
-        
-        // Software Tools Analysis - Full metadata structure (check both new and legacy names)
-        const toolsAnalysis = aiConfidenceScores?.softwareToolsAnalysis || aiConfidenceScores?.currentSoftwareToolsAnalysis;
-        if (toolsAnalysis) {
-          aiMetadata['currentSoftwareTools'] = toolsAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added currentSoftwareTools comprehensive metadata', {
-            token,
-            hasSourceQuotes: !!toolsAnalysis?.sourceQuotes,
-            confidence: toolsAnalysis?.confidence
-          });
-        }
-        
-        // Business Running Length Analysis - Full metadata structure
-        if (aiConfidenceScores?.businessRunningLengthAnalysis) {
-          aiMetadata['businessRunningLength'] = aiConfidenceScores.businessRunningLengthAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added businessRunningLength comprehensive metadata', {
-            token,
-            confidence: aiConfidenceScores.businessRunningLengthAnalysis?.confidence
-          });
-        }
-        
-        // Social Pages Analysis - Full metadata structure
-        if (aiConfidenceScores?.socialPagesAnalysis) {
-          aiMetadata['socialPages'] = aiConfidenceScores.socialPagesAnalysis;
-          SharedAnalysisLogger.info('Step 2: Added socialPages comprehensive metadata', {
-            token,
-            confidence: aiConfidenceScores.socialPagesAnalysis?.confidence
-          });
-        }
-        
-        // Add overall orchestrator metadata if available
-        if (aiConfidenceScores?.sources || aiConfidenceScores?.websiteAnalysis) {
-          aiMetadata['orchestratorMetadata'] = {
-            sources: aiConfidenceScores.sources,
-            websiteAnalysis: aiConfidenceScores.websiteAnalysis,
-            combinedConfidence: aiConfidenceScores.confidence,
-            autoAnalyzed: aiConfidenceScores.autoAnalyzed,
-            analysisTimestamp: aiConfidenceScores.analysisTimestamp
-          };
-        }
-        
-        SharedAnalysisLogger.info('Step 2: COMPREHENSIVE metadata structure complete', {
-          token,
-          fieldsWithMetadata: Object.keys(aiMetadata),
-          totalFields: Object.keys(aiMetadata).length,
-          metadataStructure: Object.entries(aiMetadata).map(([key, value]: [string, any]) => ({
-            field: key,
-            hasValue: !!value?.value,
-            hasConfidence: value?.confidence !== undefined,
-            hasSourceQuotes: !!value?.sourceQuotes,
-            hasAnalysisPrompt: !!value?.analysisPrompt,
-            confidence: value?.confidence
-          }))
+        step2AIFields.forEach(({ field, analysis }) => {
+          if (stepData[field] && !aiMetadata[field]) {
+            if (analysis) {
+              aiMetadata[field] = {
+                dataSource: 'ai_analysis',
+                confidence: Math.round((analysis.confidence || 0.7) * 100),
+                summary: analysis.summary || 'Data analyzed from meeting transcript',
+                details: analysis
+              };
+            } else if (aiConfidenceScores?.autoAnalyzed) {
+              aiMetadata[field] = {
+                dataSource: 'ai_analysis',
+                confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
+                summary: 'Data extracted from meeting transcript'
+              };
+            } else {
+              aiMetadata[field] = {
+                dataSource: 'manual_entry',
+                confidence: 0,
+                summary: 'Data manually entered'
+              };
+            }
+          }
         });
       }
       
@@ -3175,7 +3106,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     // Generate aiMetadata for the response
     const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
 
-    // DEBUG: Log the final response being sent - Enhanced for Step 2 comprehensive metadata verification
+    // DEBUG: Log the final response being sent
     SharedAnalysisLogger.info('DEBUG: Final response being sent', {
       token,
       step,
@@ -3188,77 +3119,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       hasFreeTimeAnalysisInMetadata: !!metadata.freeTimeAnalysis,
       hasCurrentReadingAnalysisInMetadata: !!metadata.currentReadingAnalysis
     });
-    
-    // ENHANCED LOGGING FOR STEP 2 - Verify comprehensive metadata structure
-    if (step === 2) {
-      SharedAnalysisLogger.info('STEP 2 METADATA VERIFICATION - Comprehensive Structure', {
-        token,
-        step,
-        // Check each field for comprehensive metadata structure
-        industryTypeMetadata: aiMetadata.industryType ? {
-          hasValue: !!aiMetadata.industryType?.value,
-          confidence: aiMetadata.industryType?.confidence,
-          hasSourceQuotes: !!aiMetadata.industryType?.sourceQuotes,
-          sourceQuotesCount: aiMetadata.industryType?.sourceQuotes?.length || 0,
-          hasAnalysisPrompt: !!aiMetadata.industryType?.analysisPrompt,
-          aiModel: aiMetadata.industryType?.aiModel,
-          aiProvider: aiMetadata.industryType?.aiProvider,
-          hasLogicSummary: !!aiMetadata.industryType?.logicSummary,
-          isDynamicConfidence: aiMetadata.industryType?.confidence !== 82 && aiMetadata.industryType?.confidence !== 0.82
-        } : 'No industryType metadata',
-        
-        businessDescriptionMetadata: aiMetadata.businessDescription ? {
-          hasValue: !!aiMetadata.businessDescription?.value,
-          confidence: aiMetadata.businessDescription?.confidence,
-          hasSourceQuotes: !!aiMetadata.businessDescription?.sourceQuotes,
-          sourceQuotesCount: aiMetadata.businessDescription?.sourceQuotes?.length || 0,
-          hasAnalysisPrompt: !!aiMetadata.businessDescription?.analysisPrompt,
-          isDynamicConfidence: aiMetadata.businessDescription?.confidence !== 82 && aiMetadata.businessDescription?.confidence !== 0.82
-        } : 'No businessDescription metadata',
-        
-        primaryClientTypesMetadata: aiMetadata.primaryClientTypes ? {
-          hasValue: !!aiMetadata.primaryClientTypes?.value,
-          confidence: aiMetadata.primaryClientTypes?.confidence,
-          hasSourceQuotes: !!aiMetadata.primaryClientTypes?.sourceQuotes,
-          sourceQuotesCount: aiMetadata.primaryClientTypes?.sourceQuotes?.length || 0,
-          hasAnalysisPrompt: !!aiMetadata.primaryClientTypes?.analysisPrompt,
-          isDynamicConfidence: aiMetadata.primaryClientTypes?.confidence !== 82 && aiMetadata.primaryClientTypes?.confidence !== 0.82
-        } : 'No primaryClientTypes metadata',
-        
-        coreCompanyValuesMetadata: aiMetadata.coreCompanyValues ? {
-          hasValue: !!aiMetadata.coreCompanyValues?.value,
-          confidence: aiMetadata.coreCompanyValues?.confidence,
-          hasSourceQuotes: !!aiMetadata.coreCompanyValues?.sourceQuotes,
-          sourceQuotesCount: aiMetadata.coreCompanyValues?.sourceQuotes?.length || 0,
-          hasAnalysisPrompt: !!aiMetadata.coreCompanyValues?.analysisPrompt,
-          isDynamicConfidence: aiMetadata.coreCompanyValues?.confidence !== 82 && aiMetadata.coreCompanyValues?.confidence !== 0.82
-        } : 'No coreCompanyValues metadata',
-        
-        currentSoftwareToolsMetadata: aiMetadata.currentSoftwareTools ? {
-          hasValue: !!aiMetadata.currentSoftwareTools?.value,
-          confidence: aiMetadata.currentSoftwareTools?.confidence,
-          hasSourceQuotes: !!aiMetadata.currentSoftwareTools?.sourceQuotes,
-          sourceQuotesCount: aiMetadata.currentSoftwareTools?.sourceQuotes?.length || 0,
-          hasAnalysisPrompt: !!aiMetadata.currentSoftwareTools?.analysisPrompt,
-          isDynamicConfidence: aiMetadata.currentSoftwareTools?.confidence !== 82 && aiMetadata.currentSoftwareTools?.confidence !== 0.82
-        } : 'No currentSoftwareTools metadata',
-        
-        hasOrchestratorMetadata: !!aiMetadata.orchestratorMetadata,
-        orchestratorConfidence: aiMetadata.orchestratorMetadata?.combinedConfidence,
-        
-        // Overall check
-        totalFieldsWithMetadata: Object.keys(aiMetadata).length,
-        allFieldsHaveDynamicConfidence: Object.values(aiMetadata).every((meta: any) => 
-          !meta?.confidence || (meta.confidence !== 82 && meta.confidence !== 0.82)
-        ),
-        
-        // Raw metadata check - log first field's raw structure as sample
-        sampleRawMetadata: Object.keys(aiMetadata).length > 0 ? {
-          fieldName: Object.keys(aiMetadata)[0],
-          rawStructure: aiMetadata[Object.keys(aiMetadata)[0]]
-        } : null
-      });
-    }
 
     res.json({
       success: true,
