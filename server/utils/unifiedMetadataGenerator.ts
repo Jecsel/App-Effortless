@@ -227,35 +227,38 @@ export class UnifiedMetadataGenerator {
    * Generate human-readable summary for the field
    */
   private static generateFieldSummary(fieldName: string, analysisValue: any, confidence: number): string {
+    // Normalize field name by removing Analysis suffix for lookup
+    const baseFieldName = fieldName.replace('Analysis', '');
+    
     const fieldDisplayNames: Record<string, string> = {
       // Step 1 fields
-      passionAnalysis: 'Passions & Interests',
-      personalityAnalysis: 'Personality Traits',
-      techComfortAnalysis: 'Technology Comfort Level',
-      freeTimeAnalysis: 'Free Time Activities',
-      currentReadingAnalysis: 'Current Reading',
+      passion: 'Passions & Interests',
+      personality: 'Personality Traits',
+      techComfort: 'Technology Comfort Level',
+      freeTime: 'Free Time Activities',
+      currentReading: 'Current Reading',
       // Step 2 fields
-      businessDescriptionAnalysis: 'Business Description',
-      industryAnalysis: 'Industry Type',
-      primaryClientTypesAnalysis: 'Primary Client Types',
-      coreCompanyValuesAnalysis: 'Company Values',
-      currentSoftwareToolsAnalysis: 'Software Tools',
+      businessDescription: 'Business Description',
+      industry: 'Industry Type',
+      primaryClientTypes: 'Primary Client Types',
+      coreCompanyValues: 'Company Values',
+      currentSoftwareTools: 'Software Tools',
       // Step 3 fields
       currentChallenges: 'Current Challenges',
       goals12Months: '12-Month Goals',
-      teamStructureAnalysis: 'Team Structure',
-      busyImpactAnalysis: 'Busy Impact Analysis',
-      timeAllocationAnalysis: 'Time Allocation',
-      currentToolsAnalysis: 'Current Tools',
-      processImprovementsAnalysis: 'Process Improvements',
-      efficiencyMetricsAnalysis: 'Efficiency Metrics',
-      workflowOptimizationAnalysis: 'Workflow Optimization',
-      technologyGapsAnalysis: 'Technology Gaps',
-      resourceConstraintsAnalysis: 'Resource Constraints',
-      performanceBottlenecksAnalysis: 'Performance Bottlenecks'
+      teamStructure: 'Team Structure',
+      busyImpact: 'Busy Impact Analysis',
+      timeAllocation: 'Time Allocation',
+      currentTools: 'Current Tools',
+      processImprovements: 'Process Improvements',
+      efficiencyMetrics: 'Efficiency Metrics',
+      workflowOptimization: 'Workflow Optimization',
+      technologyGaps: 'Technology Gaps',
+      resourceConstraints: 'Resource Constraints',
+      performanceBottlenecks: 'Performance Bottlenecks'
     };
 
-    const displayName = fieldDisplayNames[fieldName] || fieldName;
+    const displayName = fieldDisplayNames[baseFieldName] || fieldName;
     const confidencePercent = Math.round(confidence * 100);
     
     if (analysisValue && Array.isArray(analysisValue)) {
@@ -271,70 +274,76 @@ export class UnifiedMetadataGenerator {
    * Get default analysis prompt for a field
    */
   private static getDefaultPrompt(fieldName: string): string {
+    // Normalize field name by removing Analysis suffix for lookup
+    const baseFieldName = fieldName.replace('Analysis', '');
+    
     const prompts: Record<string, string> = {
       // Step 1 prompts
-      passionAnalysis: 'Analyze the transcript to identify the person\'s passions, hobbies, and personal interests',
-      personalityAnalysis: 'Assess personality traits and characteristics based on communication style and responses',
-      techComfortAnalysis: 'Evaluate the person\'s comfort level and familiarity with technology and digital tools',
-      freeTimeAnalysis: 'Identify how the person spends their free time and leisure activities',
-      currentReadingAnalysis: 'Extract information about what the person is currently reading or their reading preferences',
+      passion: 'Analyze the transcript to identify the person\'s passions, hobbies, and personal interests',
+      personality: 'Assess personality traits and characteristics based on communication style and responses',
+      techComfort: 'Evaluate the person\'s comfort level and familiarity with technology and digital tools',
+      freeTime: 'Identify how the person spends their free time and leisure activities',
+      currentReading: 'Extract information about what the person is currently reading or their reading preferences',
       // Step 2 prompts
-      businessDescriptionAnalysis: 'Analyze the transcript to understand the business description and what the company does',
-      industryAnalysis: 'Identify the industry sector and business category from the conversation',
-      primaryClientTypesAnalysis: 'Determine the primary types of clients or customers the business serves',
-      coreCompanyValuesAnalysis: 'Extract the core values and principles that guide the company',
-      currentSoftwareToolsAnalysis: 'Identify software tools and systems currently used in the business',
+      businessDescription: 'Analyze the transcript to understand the business description and what the company does',
+      industry: 'Identify the industry sector and business category from the conversation',
+      primaryClientTypes: 'Determine the primary types of clients or customers the business serves',
+      coreCompanyValues: 'Extract the core values and principles that guide the company',
+      currentSoftwareTools: 'Identify software tools and systems currently used in the business',
       // Step 3 prompts
       currentChallenges: 'Analyze transcript to identify current business challenges and pain points',
       goals12Months: 'Extract 12-month business goals and objectives from the conversation',
-      teamStructureAnalysis: 'Analyze team structure, roles, and organizational composition',
-      busyImpactAnalysis: 'Assess how business busyness affects operations and customer service',
-      timeAllocationAnalysis: 'Analyze how time is allocated across different business activities',
-      currentToolsAnalysis: 'Identify current tools and technologies being used',
-      processImprovementsAnalysis: 'Identify potential process improvements and optimizations',
-      efficiencyMetricsAnalysis: 'Analyze efficiency metrics and performance indicators',
-      workflowOptimizationAnalysis: 'Assess workflow optimization opportunities',
-      technologyGapsAnalysis: 'Identify technology gaps and missing digital solutions',
-      resourceConstraintsAnalysis: 'Analyze resource constraints and capacity limitations',
-      performanceBottlenecksAnalysis: 'Identify performance bottlenecks and obstacles'
+      teamStructure: 'Analyze team structure, roles, and organizational composition',
+      busyImpact: 'Assess how business busyness affects operations and customer service',
+      timeAllocation: 'Analyze how time is allocated across different business activities',
+      currentTools: 'Identify current tools and technologies being used',
+      processImprovements: 'Identify potential process improvements and optimizations',
+      efficiencyMetrics: 'Analyze efficiency metrics and performance indicators',
+      workflowOptimization: 'Assess workflow optimization opportunities',
+      technologyGaps: 'Identify technology gaps and missing digital solutions',
+      resourceConstraints: 'Analyze resource constraints and capacity limitations',
+      performanceBottlenecks: 'Identify performance bottlenecks and obstacles'
     };
 
-    return prompts[fieldName] || `Analyze transcript for ${fieldName} insights`;
+    return prompts[baseFieldName] || `Analyze transcript for ${fieldName} insights`;
   }
 
   /**
    * Get relevant keywords for a specific field
    */
   private static getFieldKeywords(fieldName: string): string[] {
+    // Normalize field name by removing Analysis suffix for lookup
+    const baseFieldName = fieldName.replace('Analysis', '');
+    
     const keywords: Record<string, string[]> = {
       // Step 1 keywords
-      passionAnalysis: ['passion', 'hobby', 'interest', 'enjoy', 'love', 'favorite', 'like', 'passionate'],
-      personalityAnalysis: ['personality', 'character', 'style', 'approach', 'type', 'nature', 'attitude'],
-      techComfortAnalysis: ['tech', 'technology', 'digital', 'computer', 'online', 'software', 'comfortable', 'familiar'],
-      freeTimeAnalysis: ['free time', 'leisure', 'hobby', 'weekend', 'evening', 'relaxation', 'fun', 'personal time'],
-      currentReadingAnalysis: ['reading', 'book', 'read', 'currently reading', 'literature', 'novel', 'magazine'],
+      passion: ['passion', 'hobby', 'interest', 'enjoy', 'love', 'favorite', 'like', 'passionate'],
+      personality: ['personality', 'character', 'style', 'approach', 'type', 'nature', 'attitude'],
+      techComfort: ['tech', 'technology', 'digital', 'computer', 'online', 'software', 'comfortable', 'familiar'],
+      freeTime: ['free time', 'leisure', 'hobby', 'weekend', 'evening', 'relaxation', 'fun', 'personal time'],
+      currentReading: ['reading', 'book', 'read', 'currently reading', 'literature', 'novel', 'magazine'],
       // Step 2 keywords
-      businessDescriptionAnalysis: ['business', 'company', 'service', 'product', 'what we do', 'industry', 'work'],
-      industryAnalysis: ['industry', 'sector', 'field', 'market', 'business type', 'category'],
-      primaryClientTypesAnalysis: ['client', 'customer', 'target market', 'serve', 'audience', 'demographic'],
-      coreCompanyValuesAnalysis: ['values', 'principles', 'mission', 'culture', 'beliefs', 'important', 'core'],
-      currentSoftwareToolsAnalysis: ['software', 'tool', 'system', 'platform', 'application', 'program', 'technology'],
+      businessDescription: ['business', 'company', 'service', 'product', 'what we do', 'industry', 'work'],
+      industry: ['industry', 'sector', 'field', 'market', 'business type', 'category'],
+      primaryClientTypes: ['client', 'customer', 'target market', 'serve', 'audience', 'demographic'],
+      coreCompanyValues: ['values', 'principles', 'mission', 'culture', 'beliefs', 'important', 'core'],
+      currentSoftwareTools: ['software', 'tool', 'system', 'platform', 'application', 'program', 'technology'],
       // Step 3 keywords
       currentChallenges: ['challenge', 'problem', 'issue', 'struggle', 'difficult', 'pain point'],
       goals12Months: ['goal', 'objective', 'plan', 'target', 'achieve', 'next year', '12 months'],
-      teamStructureAnalysis: ['team', 'employee', 'staff', 'person', 'role', 'hire', 'work with'],
-      busyImpactAnalysis: ['busy', 'overwhelmed', 'time', 'rush', 'behind', 'delay'],
-      timeAllocationAnalysis: ['time', 'hours', 'spend', 'allocate', 'admin', 'client work'],
-      currentToolsAnalysis: ['tool', 'software', 'system', 'platform', 'app', 'technology'],
-      processImprovementsAnalysis: ['improve', 'better', 'optimize', 'streamline', 'efficient'],
-      efficiencyMetricsAnalysis: ['efficiency', 'metric', 'measure', 'performance', 'KPI'],
-      workflowOptimizationAnalysis: ['workflow', 'process', 'optimize', 'automate', 'step'],
-      technologyGapsAnalysis: ['technology', 'digital', 'missing', 'need', 'lack', 'upgrade'],
-      resourceConstraintsAnalysis: ['resource', 'budget', 'limited', 'capacity', 'constrain'],
-      performanceBottlenecksAnalysis: ['bottleneck', 'slow', 'delay', 'obstacle', 'block']
+      teamStructure: ['team', 'employee', 'staff', 'person', 'role', 'hire', 'work with'],
+      busyImpact: ['busy', 'overwhelmed', 'time', 'rush', 'behind', 'delay'],
+      timeAllocation: ['time', 'hours', 'spend', 'allocate', 'admin', 'client work'],
+      currentTools: ['tool', 'software', 'system', 'platform', 'app', 'technology'],
+      processImprovements: ['improve', 'better', 'optimize', 'streamline', 'efficient'],
+      efficiencyMetrics: ['efficiency', 'metric', 'measure', 'performance', 'KPI'],
+      workflowOptimization: ['workflow', 'process', 'optimize', 'automate', 'step'],
+      technologyGaps: ['technology', 'digital', 'missing', 'need', 'lack', 'upgrade'],
+      resourceConstraints: ['resource', 'budget', 'limited', 'capacity', 'constrain'],
+      performanceBottlenecks: ['bottleneck', 'slow', 'delay', 'obstacle', 'block']
     };
 
-    return keywords[fieldName] || ['business', 'operation', 'work'];
+    return keywords[baseFieldName] || ['business', 'operation', 'work'];
   }
 
   /**
