@@ -1460,7 +1460,53 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
       
       const value = responses[q.id];
-      if (value !== undefined && value !== '') {
+      
+      // Transform objectives to match backend schema
+      if (q.id === 'objectives' && value !== undefined) {
+        // Transform complex objectives structure to simple text/isApproved format
+        const transformedObjectives = Array.isArray(value) ? value.map((obj: any) => {
+          if (typeof obj === 'string') {
+            return { text: obj, isApproved: false };
+          }
+          
+          // Map complex objective to simple format
+          const text = obj.objective || obj.text || '';
+          const isApproved = obj.isApproved !== undefined ? obj.isApproved : false;
+          
+          // Fix invalid categories
+          let category = obj.category || 'operational';
+          const validCategories = ['operational', 'technical', 'communication', 'growth', 'efficiency'];
+          if (!validCategories.includes(category)) {
+            // Map invalid categories to valid ones
+            if (category === 'challenges' || category === 'work-life') {
+              category = 'operational';
+            } else if (category === 'technology') {
+              category = 'technical';
+            } else {
+              category = 'operational';
+            }
+          }
+          
+          return {
+            text,
+            isApproved,
+            // Store the full objective data separately if needed
+            fullObjective: {
+              metric: obj.metric,
+              timebound: obj.timebound,
+              dependencies: obj.dependencies,
+              priority: obj.priority,
+              category,
+              confidence: obj.confidence || 0.85,
+              source: obj.source || 'user-input'
+            }
+          };
+        }) : [];
+        
+        target[fieldPath[fieldPath.length - 1]] = transformedObjectives;
+        // Also save as coreObjectives for compatibility
+        target['coreObjectives'] = transformedObjectives;
+      } else if (value !== undefined && value !== '') {
         target[fieldPath[fieldPath.length - 1]] = value;
       }
     });
