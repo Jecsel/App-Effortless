@@ -1957,7 +1957,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
     
     // Move to next question or complete
-    if (currentQuestionIndex < countableQuestions.length - 1) {
+    if (currentQuestionIndex < questions.length - 1) {
       let nextIndex = currentQuestionIndex + 1;
       
       // Skip sub-industry question if no industries are selected
