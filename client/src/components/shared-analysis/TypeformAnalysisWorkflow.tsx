@@ -520,83 +520,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
-      id: 'currentTools',
-      section: 'Operational Insights',
-      fieldPath: 'step3.currentTools',
-      question: 'What tools and systems are you currently using?',
-      description: 'List the software, platforms, and systems you use for operations',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a tool or system',
-      aiAnalysisField: 'currentTools'
-    },
-    {
-      id: 'processImprovements',
-      section: 'Operational Insights',
-      fieldPath: 'step3.processImprovements',
-      question: 'What processes need improvement in your business?',
-      description: 'Identify areas where operations could be more efficient',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a process that needs improvement',
-      aiAnalysisField: 'processImprovements'
-    },
-    {
-      id: 'efficiencyMetrics',
-      section: 'Operational Insights',
-      fieldPath: 'step3.efficiencyMetrics',
-      question: 'What metrics do you track for business efficiency?',
-      description: 'List the key performance indicators you monitor',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add an efficiency metric',
-      aiAnalysisField: 'efficiencyMetrics'
-    },
-    {
-      id: 'workflowOptimization',
-      section: 'Operational Insights',
-      fieldPath: 'step3.workflowOptimization',
-      question: 'Which workflows could be optimized?',
-      description: 'Identify workflows that could be streamlined or automated',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a workflow to optimize',
-      aiAnalysisField: 'workflowOptimization'
-    },
-    {
-      id: 'technologyGaps',
-      section: 'Operational Insights',
-      fieldPath: 'step3.technologyGaps',
-      question: 'What technology capabilities are you missing?',
-      description: 'Identify technology needs that would improve your operations',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a technology gap',
-      aiAnalysisField: 'technologyGaps'
-    },
-    {
-      id: 'resourceConstraints',
-      section: 'Operational Insights',
-      fieldPath: 'step3.resourceConstraints',
-      question: 'What resource constraints do you face?',
-      description: 'List limitations in time, budget, personnel, or other resources',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a resource constraint',
-      aiAnalysisField: 'resourceConstraints'
-    },
-    {
-      id: 'performanceBottlenecks',
-      section: 'Operational Insights',
-      fieldPath: 'step3.performanceBottlenecks',
-      question: 'What are your main performance bottlenecks?',
-      description: 'Identify areas that slow down or limit your business performance',
-      type: 'multi-input',
-      required: false,
-      placeholder: 'Add a performance bottleneck',
-      aiAnalysisField: 'performanceBottlenecks'
-    },
-    {
       id: 'goals12Months',
       section: 'Operational Insights',
       fieldPath: 'step3.goals12Months',
@@ -605,45 +528,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       required: false,
       placeholder: 'Add a goal',
       aiAnalysisField: 'goals12Months'
-    },
-    
-    // Core Role Objectives Section (Step 4)
-    {
-      id: 'objectives',
-      section: 'Core Role Objectives',
-      fieldPath: 'step4.objectives',
-      question: 'What are the core role objectives?',
-      description: 'Define the key responsibilities and outcomes for this role',
-      type: 'objectives',
-      required: false,
-      placeholder: 'Add an objective',
-      aiAnalysisField: 'coreObjectives'
-    },
-    {
-      id: 'keyTasks',
-      section: 'Key Tasks',
-      fieldPath: 'step4.keyTasks',
-      question: 'Key Tasks',
-      description: 'These are the comprehensive tasks and activities that will be delegated to your virtual assistant',
-      type: 'tasks',
-      required: false,
-      placeholder: 'Add a task',
-      aiAnalysisField: 'keyTasks'
     }
   ], []);
-  
-  // Filter out Core Role Objectives and Key Tasks from regular question count
-  // These are handled differently and shouldn't be counted as regular questions
-  const countableQuestions = useMemo(() => {
-    return questions.filter(q => 
-      q.section !== 'Core Role Objectives' && q.section !== 'Key Tasks'
-    );
-  }, [questions]);
   
   // Group questions by section for progress tracking
   const sections = useMemo(() => {
     const sectionMap = new Map<string, TypeformQuestion[]>();
-    countableQuestions.forEach(q => {
+    questions.forEach(q => {
       if (!sectionMap.has(q.section)) {
         sectionMap.set(q.section, []);
       }
@@ -1454,7 +1345,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 setCurrentQuestionIndex(savedIndex);
                 toast({
                   title: "Resuming where you left off",
-                  description: `Continuing from question ${savedIndex + 1} of ${countableQuestions.length}`,
+                  description: `Continuing from question ${savedIndex + 1} of ${questions.length}`,
                   duration: 3000
                 });
               }, 500);
@@ -2034,7 +1925,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
     
     // Move to next question or complete
-    if (currentQuestionIndex < countableQuestions.length - 1) {
+    if (currentQuestionIndex < questions.length - 1) {
       let nextIndex = currentQuestionIndex + 1;
       
       // Skip sub-industry question if no industries are selected
@@ -3282,7 +3173,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {/* Progress Bar */}
       <TypeformProgressBar
         currentStep={currentQuestionIndex + 1}
-        totalSteps={countableQuestions.length}
+        totalSteps={questions.length}
         sections={sections}
         className="pt-[70px]" // Account for progress bar height
       />
@@ -3294,7 +3185,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {currentQuestion && (
         <TypeformStepWrapper
           questionNumber={currentQuestionIndex + 1}
-          totalQuestions={countableQuestions.length}
+          totalQuestions={questions.length}
           question={currentQuestion.question}
           description={currentQuestion.description}
           onNext={handleNext}
