@@ -240,15 +240,15 @@ export class DatabaseStorage implements IStorage {
       .values([insertTranscript])
       .returning();
     
-    // Trigger automation for TradieVA Strategy Sessions
+    // Trigger auto-analysis for all meetings with transcripts
     try {
-      const { onTranscriptDownloaded } = await import('./services/simpleAutomation');
+      const { onTranscriptDownloaded } = await import('./services/autoAnalysisService');
       await onTranscriptDownloaded(
         transcript.meetingId,
         transcript.content
       );
     } catch (error) {
-      console.error('Failed to trigger automation for transcript:', error);
+      console.error('Failed to trigger auto-analysis for transcript:', error);
     }
     
     return transcript;

@@ -403,19 +403,17 @@ app.use((req, res, next) => {
     console.error(error);
   }
 
-  // Initialize simple automation for TradieVA Strategy Session processing
+  // Initialize auto-analysis for all meetings with transcripts
   try {
-    const { default: SimpleAutomationService } = await import('./services/simpleAutomation');
-    const automation = SimpleAutomationService.getInstance();
-    console.log('🤖 Simple Automation Service initialized successfully');
-    console.log('📊 Automatic TradieVA session processing is now active');
+    const { default: AutoAnalysisService } = await import('./services/autoAnalysisService');
+    const autoAnalysis = AutoAnalysisService.getInstance();
+    console.log('🤖 Auto-Analysis Service initialized successfully');
+    console.log('📊 Automatic AI analysis is now active for all meetings');
     
-    // Process any existing TradieVA sessions on startup
-    setTimeout(() => {
-      automation.processExistingTranscripts();
-    }, 5000); // Delay to allow system to fully initialize
+    // Note: Auto-analysis will trigger automatically when transcripts are saved
+    // No need to process existing transcripts on startup
   } catch (error) {
-    console.error('❌ Failed to initialize automation:', error);
+    console.error('❌ Failed to initialize auto-analysis:', error);
   }
 
   // Add early API route middleware to prevent Vite catch-all from interfering
