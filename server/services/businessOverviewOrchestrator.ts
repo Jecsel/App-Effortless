@@ -4,6 +4,10 @@ import { BusinessFieldsAnalysisService } from './businessFieldsAnalysisService';
 import { WebsiteAnalysisService } from './websiteAnalysisService';
 import { SocialMediaDiscoveryService } from './socialMediaDiscoveryService';
 import { EnhancedBusinessAnalysisService } from './enhancedBusinessAnalysisService';
+import { SharedAnalysisLogger } from '../utils/logger';
+import { db } from '../db';
+import { transcripts as meetingTranscripts } from '../../shared/schema';
+import { eq } from 'drizzle-orm';
 
 export interface BusinessOverviewResult {
   // Core 8 fields for Business Overview
@@ -144,6 +148,24 @@ export class BusinessOverviewOrchestrator {
         enhancedArrayAnalysis
       );
 
+      // Step 7: Generate detailed metadata for each Step 2 field
+      let detailedMetadata = {};
+      try {
+        const transcript = await this.getTranscriptForMeeting(meetingId);
+        if (transcript?.rawText) {
+          console.log('[BusinessOverviewOrchestrator] Generating detailed Step 2 metadata');
+          detailedMetadata = await BusinessFieldsAnalysisService.generateDetailedStep2Metadata(
+            transcript.rawText,
+            consolidatedResult
+          );
+          SharedAnalysisLogger.info('Generated detailed Step 2 metadata', { 
+            fieldsWithMetadata: Object.keys(detailedMetadata).length 
+          });
+        }
+      } catch (error) {
+        SharedAnalysisLogger.error('Failed to generate detailed Step 2 metadata', error);
+      }
+
       const processingTime = Date.now() - startTime;
       
 
@@ -169,7 +191,9 @@ export class BusinessOverviewOrchestrator {
             clientTypesAnalysis: enhancedArrayAnalysis.metadata.clientTypesAnalysis,
             companyValuesAnalysis: enhancedArrayAnalysis.metadata.companyValuesAnalysis,
             softwareToolsAnalysis: enhancedArrayAnalysis.metadata.softwareToolsAnalysis
-          })
+          }),
+          // Include detailed Step 2 metadata
+          ...detailedMetadata
         }
       };
 
@@ -318,6 +342,22 @@ export class BusinessOverviewOrchestrator {
     const sourceBonus = Math.min(confidences.length * 0.05, 0.2);
 
     return Math.min(average + sourceBonus, 1.0);
+  }
+
+  /**
+   * Get transcript for meeting
+   */
+  private static async getTranscriptForMeeting(meetingId: number) {
+    try {
+      const transcripts = await db.select()
+        .from(meetingTranscripts)
+        .where(eq(meetingTranscripts.meetingId, meetingId))
+        .limit(1);
+      return transcripts.length > 0 ? transcripts[0] : null;
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to get transcript for meeting', error);
+      return null;
+    }
   }
 
   /**

@@ -5,6 +5,8 @@ import { transcripts as meetingTranscripts, meetingClientLinks, ghlContacts, mee
 import Anthropic from '@anthropic-ai/sdk';
 import { INDUSTRY_TYPES, INDUSTRY_KEYWORDS } from '../../shared/constants/industryTypes';
 import { WebsiteAnalysisService } from './websiteAnalysisService';
+import { aiProvider } from './unifiedAIProvider';
+import { SharedAnalysisLogger } from '../utils/logger';
 
 interface BusinessFieldsAnalysis {
   // Legacy single industry field (kept for backward compatibility)
@@ -26,16 +28,273 @@ interface BusinessFieldsAnalysis {
   reasoning?: string;  // Explanation of selection logic
   sourceDetails?: any;
   metadata?: {
-    industryAnalysis?: any;
-    clientTypesAnalysis?: any;
-    companyValuesAnalysis?: any;
-    softwareToolsAnalysis?: any;
+    industryAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    websiteAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    businessDescriptionAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    businessRunningLengthAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    primaryClientTypesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    coreCompanyValuesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
+    currentSoftwareToolsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
     phaseCompleted?: 'transcript' | 'website' | 'combined';
     websiteAnalysisPerformed?: boolean;
   };
 }
 
 export class BusinessFieldsAnalysisService {
+  
+  /**
+   * Generate detailed AI metadata for each Step 2 field
+   */
+  static async generateDetailedStep2Metadata(
+    transcriptText: string,
+    parsedResult: any
+  ): Promise<any> {
+    try {
+      const metadata: any = {};
+      
+      // Generate detailed metadata for each field that has a value
+      const fieldMappings = [
+        { field: 'website', metadataKey: 'websiteAnalysis', displayName: 'Website URL' },
+        { field: 'industryType', metadataKey: 'industryAnalysis', displayName: 'Industry Type' },
+        { field: 'businessDescription', metadataKey: 'businessDescriptionAnalysis', displayName: 'Business Description' },
+        { field: 'businessRunningLength', metadataKey: 'businessRunningLengthAnalysis', displayName: 'Time in Business' },
+        { field: 'primaryClientTypes', metadataKey: 'primaryClientTypesAnalysis', displayName: 'Primary Client Types' },
+        { field: 'coreCompanyValues', metadataKey: 'coreCompanyValuesAnalysis', displayName: 'Core Company Values' },
+        { field: 'currentSoftwareTools', metadataKey: 'currentSoftwareToolsAnalysis', displayName: 'Current Software Tools' }
+      ];
+      
+      for (const mapping of fieldMappings) {
+        const fieldValue = parsedResult[mapping.field];
+        if (fieldValue) {
+          try {
+            const fieldMetadata = await this.generateFieldMetadata(
+              transcriptText,
+              mapping.field,
+              fieldValue,
+              mapping.displayName
+            );
+            metadata[mapping.metadataKey] = fieldMetadata;
+          } catch (error) {
+            SharedAnalysisLogger.error(`Failed to generate metadata for ${mapping.field}`, error);
+            // Set basic metadata structure on failure
+            metadata[mapping.metadataKey] = {
+              analysisPrompt: `Analysis for ${mapping.displayName}`,
+              sourceQuotes: [],
+              logicSummary: `Basic analysis completed for ${mapping.displayName}`,
+              analysisTimestamp: new Date().toISOString(),
+              confidence: 0.5,
+              summary: Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue)
+            };
+          }
+        }
+      }
+      
+      return metadata;
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to generate detailed Step 2 metadata', error);
+      return {};
+    }
+  }
+  
+  /**
+   * Generate detailed metadata for a specific field
+   */
+  private static async generateFieldMetadata(
+    transcriptText: string,
+    fieldName: string,
+    fieldValue: any,
+    displayName: string
+  ): Promise<any> {
+    const prompt = this.buildFieldAnalysisPrompt(fieldName, displayName, transcriptText);
+    
+    const response = await aiProvider.getCompletion({
+      prompt,
+      maxTokens: 1500,
+      temperature: 0.1,
+      responseFormat: 'json'
+    });
+    
+    const result = this.parseFieldAnalysisResponse(response.content, fieldValue);
+    
+    // Add AI metadata
+    result.analysisPrompt = prompt;
+    result.aiModel = response.model;
+    result.aiProvider = response.provider;
+    result.analysisTimestamp = new Date().toISOString();
+    
+    return result;
+  }
+  
+  /**
+   * Build AI prompt for individual field analysis
+   */
+  private static buildFieldAnalysisPrompt(fieldName: string, displayName: string, transcriptText: string): string {
+    return `
+I need you to analyze this business conversation and focus specifically on extracting information about "${displayName}".
+
+Here's the conversation:
+${transcriptText}
+
+Your job:
+1. Find ALL mentions related to ${displayName} in the conversation
+2. Extract direct quotes that support your findings
+3. Explain your reasoning for each quote
+4. Rate your confidence for each quote (0.1 to 1.0)
+5. Provide a summary of what you discovered
+
+Return your analysis in this JSON format:
+{
+  "sourceQuotes": [
+    {
+      "quote": "exact text from conversation",
+      "speaker": "who said it",
+      "timestamp": "[timestamp if available]",
+      "reason": "why this quote is relevant to ${displayName}",
+      "confidence": 0.8
+    }
+  ],
+  "logicSummary": "explain your overall reasoning and how you arrived at your conclusions",
+  "confidence": 0.8,
+  "summary": "concise summary of the ${displayName} information found"
+}
+
+Focus on being thorough and finding all relevant information, even if it's subtle or implied.`;
+  }
+  
+  /**
+   * Parse field analysis response
+   */
+  private static parseFieldAnalysisResponse(content: string, fieldValue: any): any {
+    try {
+      const jsonMatch = content.match(/\{[\s\S]*?\}/);
+      if (!jsonMatch) {
+        throw new Error('No JSON found in response');
+      }
+      
+      const parsed = JSON.parse(jsonMatch[0]);
+      
+      // Ensure required fields exist
+      return {
+        sourceQuotes: parsed.sourceQuotes || [],
+        logicSummary: parsed.logicSummary || 'Analysis completed',
+        confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.5,
+        summary: parsed.summary || (Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue))
+      };
+    } catch (error) {
+      // Fallback structure
+      return {
+        sourceQuotes: [],
+        logicSummary: 'Analysis completed with basic extraction',
+        confidence: 0.5,
+        summary: Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue)
+      };
+    }
+  }
   
   /**
    * Comprehensive analysis of business fields from multiple sources
@@ -420,17 +679,16 @@ Analyze carefully and provide accurate industry classification.`
       parsed.confidence = typeof parsed.confidence === 'number' ? 
         Math.min(Math.max(parsed.confidence, 0), 1) : 0.7;
       
+      // Generate detailed metadata for each field
+      console.log('[BusinessFieldsAnalysis] Generating detailed Step 2 metadata');
+      const detailedMetadata = await this.generateDetailedStep2Metadata(transcriptText, parsed);
+      
       return {
         ...parsed,
         source: parsed.source || 'transcript' as const,
         sourceDetails: { method: 'claude_analysis' },
         metadata: {
-          ...parsed.metadata,
-          industryAnalysis: {
-            confidence: parsed.confidence,
-            evidence: parsed.reasoning ? [parsed.reasoning] : [],
-            validationPerformed: true
-          },
+          ...detailedMetadata,
           phaseCompleted: 'transcript' as const
         }
       };
