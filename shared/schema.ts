@@ -280,6 +280,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       analysisTimestamp?: string;
       confidence?: number;
       summary: string;
+      value?: any;
     };
     personalityAnalysis?: {
       analysisPrompt?: string;
@@ -296,6 +297,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       analysisTimestamp?: string;
       confidence?: number;
       summary: string;
+      value?: any;
     };
     analysisTimestamp?: string;
     confidence?: number;
@@ -512,12 +514,92 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     };
     sources?: any[];
     websiteAnalysis?: any;
-    industryAnalysis?: any;
-    businessDescriptionAnalysis?: any;
+    industryAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    businessDescriptionAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
     businessRunningLengthAnalysis?: any;
-    primaryClientTypesAnalysis?: any;
-    coreCompanyValuesAnalysis?: any;
-    currentSoftwareToolsAnalysis?: any;
+    primaryClientTypesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    coreCompanyValuesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
+    currentSoftwareToolsAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp?: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+      value?: any;
+    };
     techComfortAnalysis?: {
       analysisPrompt?: string;
       sourceQuotes: Array<{
@@ -533,6 +615,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       analysisTimestamp?: string;
       confidence?: number;
       summary: string;
+      value?: any;
     };
     freeTimeAnalysis?: {
       analysisPrompt?: string;
@@ -549,6 +632,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       analysisTimestamp?: string;
       confidence?: number;
       summary: string;
+      value?: any;
     };
     currentReadingAnalysis?: {
       analysisPrompt?: string;
@@ -565,6 +649,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
       analysisTimestamp?: string;
       confidence?: number;
       summary: string;
+      value?: any;
     };
     enhancedObjectives?: any;
     source?: string;

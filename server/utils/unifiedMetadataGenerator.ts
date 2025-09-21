@@ -1,8 +1,8 @@
-// Unified metadata generation for Step 3 Operational Insights
+// Unified metadata generation for all analysis steps (Step 1, Step 2, Step 3)
 import { SharedAnalysisLogger } from './logger';
 
-// Standardized metadata structure for all Step 3 analysis fields
-export interface Step3AnalysisMetadata {
+// Standardized metadata structure for all analysis fields across all steps
+export interface UnifiedAnalysisMetadata {
   analysisPrompt?: string;
   sourceQuotes: Array<{
     quote: string;
@@ -20,7 +20,7 @@ export interface Step3AnalysisMetadata {
   value?: any;
 }
 
-export interface Step3MetadataGeneratorOptions {
+export interface UnifiedMetadataGeneratorOptions {
   transcript: string;
   analysisValue: any;
   confidence: number;
@@ -30,14 +30,14 @@ export interface Step3MetadataGeneratorOptions {
   extractSourceQuotes?: boolean;
 }
 
-export class Step3MetadataGenerator {
+export class UnifiedMetadataGenerator {
   private static readonly AI_MODEL = 'claude-3-5-sonnet-20241022';
   private static readonly AI_PROVIDER = 'anthropic';
 
   /**
-   * Generate unified metadata for any Step 3 operational insights field
+   * Generate unified metadata for any analysis field from any step
    */
-  static generateMetadata(options: Step3MetadataGeneratorOptions): Step3AnalysisMetadata {
+  static generateMetadata(options: UnifiedMetadataGeneratorOptions): UnifiedAnalysisMetadata {
     const {
       transcript,
       analysisValue,
@@ -57,7 +57,7 @@ export class Step3MetadataGenerator {
       
       const summary = customSummary || this.generateFieldSummary(fieldName, analysisValue, confidence);
 
-      const metadata: Step3AnalysisMetadata = {
+      const metadata: UnifiedAnalysisMetadata = {
         analysisPrompt: analysisPrompt || this.getDefaultPrompt(fieldName),
         sourceQuotes,
         aiModel: this.AI_MODEL,
@@ -94,16 +94,33 @@ export class Step3MetadataGenerator {
   }
 
   /**
-   * Generate comprehensive metadata for all Step 3 fields at once
+   * Generate comprehensive metadata for all analysis fields from any step
    */
-  static generateAllStep3Metadata(
+  static generateAllAnalysisMetadata(
     transcript: string,
     analysisData: any,
-    confidenceScores: Record<string, number> = {}
-  ): Record<string, Step3AnalysisMetadata> {
-    const allMetadata: Record<string, Step3AnalysisMetadata> = {};
+    confidenceScores: Record<string, number> = {},
+    steps: Array<'step1' | 'step2' | 'step3'> = ['step1', 'step2', 'step3']
+  ): Record<string, UnifiedAnalysisMetadata> {
+    const allMetadata: Record<string, UnifiedAnalysisMetadata> = {};
 
-    // Core Step 3 fields that need metadata (all with Analysis suffix for consistency)
+    // Define all analysis fields by step
+    const step1Fields = [
+      'passionAnalysis',
+      'personalityAnalysis', 
+      'techComfortAnalysis',
+      'freeTimeAnalysis',
+      'currentReadingAnalysis'
+    ];
+
+    const step2Fields = [
+      'businessDescriptionAnalysis',
+      'industryAnalysis',
+      'primaryClientTypesAnalysis',
+      'coreCompanyValuesAnalysis',
+      'currentSoftwareToolsAnalysis'
+    ];
+
     const step3Fields = [
       'currentChallengesAnalysis',
       'goals12MonthsAnalysis', 
@@ -119,7 +136,13 @@ export class Step3MetadataGenerator {
       'performanceBottlenecksAnalysis'
     ];
 
-    step3Fields.forEach(fieldName => {
+    // Combine fields based on requested steps
+    let fieldsToProcess: string[] = [];
+    if (steps.includes('step1')) fieldsToProcess.push(...step1Fields);
+    if (steps.includes('step2')) fieldsToProcess.push(...step2Fields);
+    if (steps.includes('step3')) fieldsToProcess.push(...step3Fields);
+
+    fieldsToProcess.forEach(fieldName => {
       const fieldValue = analysisData[fieldName] || analysisData[fieldName.replace('Analysis', '')];
       const confidence = confidenceScores[fieldName] || 0.75; // Default confidence
 
@@ -134,8 +157,9 @@ export class Step3MetadataGenerator {
       }
     });
 
-    SharedAnalysisLogger.info('Generated comprehensive Step 3 metadata', {
-      fieldsProcessed: step3Fields.length,
+    SharedAnalysisLogger.info('Generated comprehensive unified metadata', {
+      stepsProcessed: steps.join(', '),
+      fieldsProcessed: fieldsToProcess.length,
       metadataGenerated: Object.keys(allMetadata).length
     });
 
@@ -204,6 +228,19 @@ export class Step3MetadataGenerator {
    */
   private static generateFieldSummary(fieldName: string, analysisValue: any, confidence: number): string {
     const fieldDisplayNames: Record<string, string> = {
+      // Step 1 fields
+      passionAnalysis: 'Passions & Interests',
+      personalityAnalysis: 'Personality Traits',
+      techComfortAnalysis: 'Technology Comfort Level',
+      freeTimeAnalysis: 'Free Time Activities',
+      currentReadingAnalysis: 'Current Reading',
+      // Step 2 fields
+      businessDescriptionAnalysis: 'Business Description',
+      industryAnalysis: 'Industry Type',
+      primaryClientTypesAnalysis: 'Primary Client Types',
+      coreCompanyValuesAnalysis: 'Company Values',
+      currentSoftwareToolsAnalysis: 'Software Tools',
+      // Step 3 fields
       currentChallenges: 'Current Challenges',
       goals12Months: '12-Month Goals',
       teamStructureAnalysis: 'Team Structure',
@@ -235,6 +272,19 @@ export class Step3MetadataGenerator {
    */
   private static getDefaultPrompt(fieldName: string): string {
     const prompts: Record<string, string> = {
+      // Step 1 prompts
+      passionAnalysis: 'Analyze the transcript to identify the person\'s passions, hobbies, and personal interests',
+      personalityAnalysis: 'Assess personality traits and characteristics based on communication style and responses',
+      techComfortAnalysis: 'Evaluate the person\'s comfort level and familiarity with technology and digital tools',
+      freeTimeAnalysis: 'Identify how the person spends their free time and leisure activities',
+      currentReadingAnalysis: 'Extract information about what the person is currently reading or their reading preferences',
+      // Step 2 prompts
+      businessDescriptionAnalysis: 'Analyze the transcript to understand the business description and what the company does',
+      industryAnalysis: 'Identify the industry sector and business category from the conversation',
+      primaryClientTypesAnalysis: 'Determine the primary types of clients or customers the business serves',
+      coreCompanyValuesAnalysis: 'Extract the core values and principles that guide the company',
+      currentSoftwareToolsAnalysis: 'Identify software tools and systems currently used in the business',
+      // Step 3 prompts
       currentChallenges: 'Analyze transcript to identify current business challenges and pain points',
       goals12Months: 'Extract 12-month business goals and objectives from the conversation',
       teamStructureAnalysis: 'Analyze team structure, roles, and organizational composition',
@@ -257,6 +307,19 @@ export class Step3MetadataGenerator {
    */
   private static getFieldKeywords(fieldName: string): string[] {
     const keywords: Record<string, string[]> = {
+      // Step 1 keywords
+      passionAnalysis: ['passion', 'hobby', 'interest', 'enjoy', 'love', 'favorite', 'like', 'passionate'],
+      personalityAnalysis: ['personality', 'character', 'style', 'approach', 'type', 'nature', 'attitude'],
+      techComfortAnalysis: ['tech', 'technology', 'digital', 'computer', 'online', 'software', 'comfortable', 'familiar'],
+      freeTimeAnalysis: ['free time', 'leisure', 'hobby', 'weekend', 'evening', 'relaxation', 'fun', 'personal time'],
+      currentReadingAnalysis: ['reading', 'book', 'read', 'currently reading', 'literature', 'novel', 'magazine'],
+      // Step 2 keywords
+      businessDescriptionAnalysis: ['business', 'company', 'service', 'product', 'what we do', 'industry', 'work'],
+      industryAnalysis: ['industry', 'sector', 'field', 'market', 'business type', 'category'],
+      primaryClientTypesAnalysis: ['client', 'customer', 'target market', 'serve', 'audience', 'demographic'],
+      coreCompanyValuesAnalysis: ['values', 'principles', 'mission', 'culture', 'beliefs', 'important', 'core'],
+      currentSoftwareToolsAnalysis: ['software', 'tool', 'system', 'platform', 'application', 'program', 'technology'],
+      // Step 3 keywords
       currentChallenges: ['challenge', 'problem', 'issue', 'struggle', 'difficult', 'pain point'],
       goals12Months: ['goal', 'objective', 'plan', 'target', 'achieve', 'next year', '12 months'],
       teamStructureAnalysis: ['team', 'employee', 'staff', 'person', 'role', 'hire', 'work with'],

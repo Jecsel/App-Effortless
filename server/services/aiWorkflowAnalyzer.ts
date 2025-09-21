@@ -1,7 +1,7 @@
 // AI-powered analysis service for 6-step shared analysis workflow
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger, PerformanceMonitor } from '../utils/logger';
-import { Step3MetadataGenerator } from '../utils/step3MetadataGenerator';
+import { UnifiedMetadataGenerator } from '../utils/unifiedMetadataGenerator';
 import { FeatureFlagManager, RateLimiter } from '../utils/featureFlags';
 import { PassionAnalysisService } from './passionAnalysisService';
 import { PersonalityAnalysisService } from './personalityAnalysisService';
@@ -1565,7 +1565,7 @@ Transcript: ${transcript}`
           ...teamStructureMetadata,
           
           // Generate comprehensive metadata using the unified helper function
-          ...Step3MetadataGenerator.generateAllStep3Metadata(
+          ...UnifiedMetadataGenerator.generateAllAnalysisMetadata(
             transcript,
             {
               currentChallenges: analysisData.currentChallenges,
@@ -1595,7 +1595,8 @@ Transcript: ${transcript}`
               technologyGapsAnalysis: 0.3,
               resourceConstraintsAnalysis: 0.3,
               performanceBottlenecksAnalysis: 0.3
-            }
+            },
+            ['step3'] // Only generate Step 3 metadata for this call
           )
         }
       };
