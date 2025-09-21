@@ -1964,19 +1964,24 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     setErrors(newErrors);
     
     // Check if we just completed Step 3 (question 30, 0-based index)
-    // goals12Months is question index 30 (31st question)
-    console.log('Current question index:', currentQuestionIndex, 'Current question ID:', currentQuestion.id);
-    if (currentQuestionIndex === 30 && currentQuestion.id === 'goals12Months') {
+    // goals12Months is the last question in Step 3
+    // Count only questions before Core Role Objectives (exclude objectives and keyTasks)
+    const regularQuestions = questions.filter(q => 
+      q.section !== 'Core Role Objectives' && q.section !== 'Key Tasks'
+    );
+    const currentRegularIndex = regularQuestions.findIndex(q => q.id === currentQuestion.id);
+    
+    console.log('Current question:', currentQuestion.id, 'Regular index:', currentRegularIndex, 'Total index:', currentQuestionIndex);
+    
+    // Check if this is the last question in Step 3 (goals12Months)
+    if (currentQuestion.id === 'goals12Months') {
       // Trigger progressive analysis to generate Core Objectives from Steps 1-3
       console.log('Step 3 complete! Triggering progressive analysis for Core Objectives...');
       await triggerProgressiveAnalysis();
-    } else if (currentQuestion.id === 'goals12Months') {
-      console.log('goals12Months question detected but index is:', currentQuestionIndex, 'not 30');
     }
     
-    // Check if we just completed Core Role Objectives (question 31, 0-based index)
-    // objectives is question index 31 (32nd question)
-    if (currentQuestionIndex === 31 && currentQuestion.id === 'objectives') {
+    // Check if we just completed Core Role Objectives
+    if (currentQuestion.id === 'objectives') {
       // When the user clicks "Approve" on the objectives step, mark all objectives as approved
       // and trigger Key Tasks generation
       const objectives = responses.coreObjectives || responses.objectives || [];
