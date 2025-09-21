@@ -80,10 +80,13 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    confidence?: number;
     analysisPrompt?: string;
     aiModel?: string;
     aiProvider?: string;
     analysisTimestamp?: string;
+    logicSummary?: string;
+    transcript?: string;
   };
   personalityAnalysis?: {
     sourceQuotes: Array<{
@@ -94,10 +97,13 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    confidence?: number;
     analysisPrompt?: string;
     aiModel?: string;
     aiProvider?: string;
     analysisTimestamp?: string;
+    logicSummary?: string;
+    transcript?: string;
   };
   techComfortAnalysis?: {
     sourceQuotes: Array<{
@@ -108,10 +114,13 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    confidence?: number;
     analysisPrompt?: string;
     aiModel?: string;
     aiProvider?: string;
     analysisTimestamp?: string;
+    logicSummary?: string;
+    transcript?: string;
   };
   currentReadingAnalysis?: {
     sourceQuotes: Array<{
@@ -122,6 +131,7 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    confidence?: number;
     analysisPrompt?: string;
     aiModel?: string;
     aiProvider?: string;
@@ -138,6 +148,7 @@ interface PrefilledMetadata {
       confidence: number;
     }>;
     summary: string;
+    confidence?: number;
     analysisPrompt?: string;
     aiModel?: string;
     aiProvider?: string;
@@ -598,7 +609,7 @@ export function StepPersonalProfile({
     if (hasAnalysis) {
       return {
         hasAnalysis: true,
-        confidence: (prefilledMetadata.passionAnalysis as any)?.confidence || 0,
+        confidence: prefilledMetadata.passionAnalysis?.confidence || 0,
         evidence: prefilledMetadata.passionAnalysis?.sourceQuotes,
         analysisType: 'passion' as const,
         summary: prefilledMetadata.passionAnalysis?.summary,
@@ -608,12 +619,12 @@ export function StepPersonalProfile({
         analysisTimestamp: prefilledMetadata.passionAnalysis?.analysisTimestamp,
         details: {
           analysisPrompt: prefilledMetadata.passionAnalysis?.analysisPrompt,
-          transcript: (prefilledMetadata.passionAnalysis as any)?.transcript,
+          transcript: prefilledMetadata.passionAnalysis?.transcript,
           sourceQuotes: prefilledMetadata.passionAnalysis?.sourceQuotes,
           aiModel: prefilledMetadata.passionAnalysis?.aiModel,
           aiProvider: prefilledMetadata.passionAnalysis?.aiProvider,
           analysisTimestamp: prefilledMetadata.passionAnalysis?.analysisTimestamp,
-          logicSummary: (prefilledMetadata.passionAnalysis as any)?.logicSummary
+          logicSummary: prefilledMetadata.passionAnalysis?.logicSummary
         },
         shareToken,
         fieldPath: 'personalProfile.passions',
@@ -1066,7 +1077,7 @@ export function StepPersonalProfile({
                         <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={!!prefilledMetadata.personalityAnalysis?.sourceQuotes?.length || !!prefilledMetadata.personalityAnalysis?.summary}
-                            confidence={(prefilledMetadata.personalityAnalysis as any)?.confidence || 0}
+                            confidence={prefilledMetadata.personalityAnalysis?.confidence || 0}
                             evidence={prefilledMetadata.personalityAnalysis?.sourceQuotes}
                             analysisType="personality"
                             summary={prefilledMetadata.personalityAnalysis?.summary}
@@ -1076,12 +1087,12 @@ export function StepPersonalProfile({
                             analysisTimestamp={prefilledMetadata.personalityAnalysis?.analysisTimestamp}
                             details={{
                               analysisPrompt: prefilledMetadata.personalityAnalysis?.analysisPrompt,
-                              transcript: (prefilledMetadata.personalityAnalysis as any)?.transcript,
+                              transcript: prefilledMetadata.personalityAnalysis?.transcript,
                               sourceQuotes: prefilledMetadata.personalityAnalysis?.sourceQuotes,
                               aiModel: prefilledMetadata.personalityAnalysis?.aiModel,
                               aiProvider: prefilledMetadata.personalityAnalysis?.aiProvider,
                               analysisTimestamp: prefilledMetadata.personalityAnalysis?.analysisTimestamp,
-                              logicSummary: (prefilledMetadata.personalityAnalysis as any)?.logicSummary
+                              logicSummary: prefilledMetadata.personalityAnalysis?.logicSummary
                             }}
                             shareToken={shareToken}
                             fieldPath="personalProfile.personality"
@@ -1123,7 +1134,7 @@ export function StepPersonalProfile({
                           <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={!!prefilledMetadata.techComfortAnalysis?.sourceQuotes?.length || !!prefilledMetadata.techComfortAnalysis?.summary}
-                              confidence={(prefilledMetadata.techComfortAnalysis as any)?.confidence || 0}
+                              confidence={prefilledMetadata.techComfortAnalysis?.confidence || 0}
                               evidence={prefilledMetadata.techComfortAnalysis?.sourceQuotes}
                               analysisType="techComfort"
                               summary={prefilledMetadata.techComfortAnalysis?.summary}
@@ -1133,12 +1144,12 @@ export function StepPersonalProfile({
                               analysisTimestamp={prefilledMetadata.techComfortAnalysis?.analysisTimestamp}
                               details={{
                                 analysisPrompt: prefilledMetadata.techComfortAnalysis?.analysisPrompt,
-                                transcript: (prefilledMetadata.techComfortAnalysis as any)?.transcript,
+                                transcript: prefilledMetadata.techComfortAnalysis?.transcript,
                                 sourceQuotes: prefilledMetadata.techComfortAnalysis?.sourceQuotes,
                                 aiModel: prefilledMetadata.techComfortAnalysis?.aiModel,
                                 aiProvider: prefilledMetadata.techComfortAnalysis?.aiProvider,
                                 analysisTimestamp: prefilledMetadata.techComfortAnalysis?.analysisTimestamp,
-                                logicSummary: (prefilledMetadata.techComfortAnalysis as any)?.logicSummary
+                                logicSummary: prefilledMetadata.techComfortAnalysis?.logicSummary
                               }}
                               fieldName="Technology Comfort Level"
                               shareToken={shareToken}
@@ -1169,22 +1180,22 @@ export function StepPersonalProfile({
                           <div className="pt-6">
                             <AIFieldIndicator
                               hasAnalysis={!!prefilledMetadata.currentReadingAnalysis?.sourceQuotes?.length || !!prefilledMetadata.currentReadingAnalysis?.summary}
-                              confidence={(prefilledMetadata.currentReadingAnalysis as any)?.confidence || 0}
+                              confidence={prefilledMetadata.currentReadingAnalysis?.confidence || 0}
                               evidence={prefilledMetadata.currentReadingAnalysis?.sourceQuotes}
                               analysisType="currentReading"
                               summary={prefilledMetadata.currentReadingAnalysis?.summary}
-                              analysisPrompt={(prefilledMetadata.currentReadingAnalysis as any)?.analysisPrompt}
-                              aiModel={(prefilledMetadata.currentReadingAnalysis as any)?.aiModel}
-                              aiProvider={(prefilledMetadata.currentReadingAnalysis as any)?.aiProvider}
-                              analysisTimestamp={(prefilledMetadata.currentReadingAnalysis as any)?.analysisTimestamp}
+                              analysisPrompt={prefilledMetadata.currentReadingAnalysis?.analysisPrompt}
+                              aiModel={prefilledMetadata.currentReadingAnalysis?.aiModel}
+                              aiProvider={prefilledMetadata.currentReadingAnalysis?.aiProvider}
+                              analysisTimestamp={prefilledMetadata.currentReadingAnalysis?.analysisTimestamp}
                               details={{
-                                analysisPrompt: (prefilledMetadata.currentReadingAnalysis as any)?.analysisPrompt,
-                                transcript: (prefilledMetadata.currentReadingAnalysis as any)?.transcript,
+                                analysisPrompt: prefilledMetadata.currentReadingAnalysis?.analysisPrompt,
+                                transcript: prefilledMetadata.currentReadingAnalysis?.transcript,
                                 sourceQuotes: prefilledMetadata.currentReadingAnalysis?.sourceQuotes,
-                                aiModel: (prefilledMetadata.currentReadingAnalysis as any)?.aiModel,
-                                aiProvider: (prefilledMetadata.currentReadingAnalysis as any)?.aiProvider,
-                                analysisTimestamp: (prefilledMetadata.currentReadingAnalysis as any)?.analysisTimestamp,
-                                logicSummary: (prefilledMetadata.currentReadingAnalysis as any)?.logicSummary
+                                aiModel: prefilledMetadata.currentReadingAnalysis?.aiModel,
+                                aiProvider: prefilledMetadata.currentReadingAnalysis?.aiProvider,
+                                analysisTimestamp: prefilledMetadata.currentReadingAnalysis?.analysisTimestamp,
+                                logicSummary: prefilledMetadata.currentReadingAnalysis?.logicSummary
                               }}
                               shareToken={shareToken}
                               fieldPath="personalProfile.currentReading"
@@ -1221,22 +1232,22 @@ export function StepPersonalProfile({
                         <div className="pt-6">
                           <AIFieldIndicator
                             hasAnalysis={!!prefilledMetadata.freeTimeAnalysis?.sourceQuotes?.length || !!prefilledMetadata.freeTimeAnalysis?.summary}
-                            confidence={(prefilledMetadata.freeTimeAnalysis as any)?.confidence || 0}
+                            confidence={prefilledMetadata.freeTimeAnalysis?.confidence || 0}
                             evidence={prefilledMetadata.freeTimeAnalysis?.sourceQuotes || []}
                             analysisType="freeTime"
                             summary={prefilledMetadata.freeTimeAnalysis?.summary}
-                            analysisPrompt={(prefilledMetadata.freeTimeAnalysis as any)?.analysisPrompt}
-                            aiModel={(prefilledMetadata.freeTimeAnalysis as any)?.aiModel}
-                            aiProvider={(prefilledMetadata.freeTimeAnalysis as any)?.aiProvider}
-                            analysisTimestamp={(prefilledMetadata.freeTimeAnalysis as any)?.analysisTimestamp}
+                            analysisPrompt={prefilledMetadata.freeTimeAnalysis?.analysisPrompt}
+                            aiModel={prefilledMetadata.freeTimeAnalysis?.aiModel}
+                            aiProvider={prefilledMetadata.freeTimeAnalysis?.aiProvider}
+                            analysisTimestamp={prefilledMetadata.freeTimeAnalysis?.analysisTimestamp}
                             details={{
-                              analysisPrompt: (prefilledMetadata.freeTimeAnalysis as any)?.analysisPrompt,
-                              transcript: (prefilledMetadata.freeTimeAnalysis as any)?.transcript,
+                              analysisPrompt: prefilledMetadata.freeTimeAnalysis?.analysisPrompt,
+                              transcript: prefilledMetadata.freeTimeAnalysis?.transcript,
                               sourceQuotes: prefilledMetadata.freeTimeAnalysis?.sourceQuotes,
-                              aiModel: (prefilledMetadata.freeTimeAnalysis as any)?.aiModel,
-                              aiProvider: (prefilledMetadata.freeTimeAnalysis as any)?.aiProvider,
-                              analysisTimestamp: (prefilledMetadata.freeTimeAnalysis as any)?.analysisTimestamp,
-                              logicSummary: (prefilledMetadata.freeTimeAnalysis as any)?.logicSummary
+                              aiModel: prefilledMetadata.freeTimeAnalysis?.aiModel,
+                              aiProvider: prefilledMetadata.freeTimeAnalysis?.aiProvider,
+                              analysisTimestamp: prefilledMetadata.freeTimeAnalysis?.analysisTimestamp,
+                              logicSummary: prefilledMetadata.freeTimeAnalysis?.logicSummary
                             }}
                             shareToken={shareToken}
                             fieldPath="personalProfile.freeTimeActivities"
