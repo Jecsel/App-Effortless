@@ -2266,10 +2266,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'industry-selector':
-        // Get AI metadata for the industry field
+        // Get AI metadata for the industry field (for AI Field Indicator)
         const industryAiData = aiMetadata[currentQuestion.id] || {};
-        const industryConfidence = industryAiData.confidence || 0;
-        const industrySource = industryAiData.source || (industryAiData.evidence?.length > 0 ? 'ai_transcript' : 'manual_entry');
         
         return (
           <div className="space-y-2">
@@ -2281,65 +2279,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 meetingId={meetingId}
               />
               
-              {/* Confidence and Source Indicators */}
-              {(industryConfidence > 0 || industrySource !== 'manual_entry') && (
-                <div className="flex items-center gap-2 mt-2">
-                  {/* Confidence Indicator */}
-                  {industryConfidence > 0 && (
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-center gap-1">
-                        <Sparkles className="w-3 h-3 text-blue-500" />
-                        <span className="text-xs text-gray-600">AI Confidence:</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="relative w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
-                          <div 
-                            className={`absolute inset-y-0 left-0 ${
-                              industryConfidence > 80 ? 'bg-green-500' :
-                              industryConfidence > 50 ? 'bg-yellow-500' :
-                              'bg-red-500'
-                            } rounded-full transition-all`}
-                            style={{ width: `${industryConfidence}%` }}
-                          />
-                        </div>
-                        <span className={`text-xs font-medium ${
-                          industryConfidence > 80 ? 'text-green-600' :
-                          industryConfidence > 50 ? 'text-yellow-600' :
-                          'text-red-600'
-                        }`}>
-                          {Math.round(industryConfidence)}%
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  
-                  {/* Source Indicator */}
-                  <Badge 
-                    variant={industrySource === 'ai_transcript' ? 'default' : 
-                             industrySource === 'website' ? 'secondary' : 
-                             industrySource === 'combined' ? 'default' : 'outline'}
-                    className="text-xs"
-                  >
-                    {industrySource === 'ai_transcript' && '📄 From transcript'}
-                    {industrySource === 'website' && '🌐 From website'}
-                    {industrySource === 'combined' && '🔄 Combined analysis'}
-                    {industrySource === 'manual_entry' && '✏️ Manual entry'}
-                  </Badge>
-                </div>
-              )}
-              
               {/* AI Field Indicator for detailed view */}
               {currentQuestion.aiAnalysisField && (
                 <div className="absolute top-2 right-2">
                   <AIFieldIndicator
                     fieldName="Industry Type"
                     fieldValue={value}
-                    confidence={industryConfidence}
+                    confidence={industryAiData.confidence || 0}
                     evidence={industryAiData.evidence || []}
                     summary={industryAiData.summary}
-                    dataSource={industrySource === 'ai_transcript' ? 'ai_transcript' : 
-                               industrySource === 'website' ? 'ai_analysis' : 
-                               industrySource === 'combined' ? 'ai_analysis' : 'manual_entry'}
+                    dataSource={
+                      industryAiData.source === 'ai_transcript' ? 'ai_transcript' : 
+                      industryAiData.source === 'website' ? 'ai_analysis' : 
+                      industryAiData.source === 'combined' ? 'ai_analysis' : 
+                      industryAiData.evidence?.length > 0 ? 'ai_transcript' : 'manual_entry'
+                    }
                     aiProvider={industryAiData.aiProvider}
                     aiModel={industryAiData.aiModel}
                     analysisTimestamp={industryAiData.analysisTimestamp}
