@@ -1449,23 +1449,6 @@ export function StepBusinessCore({
                             />
                           )}
                         </FormLabel>
-                        <AIFieldIndicator 
-                          {...getAIFieldData('industryType')}
-                          analysisType="businessCore"
-                          shareToken={shareToken}
-                          fieldPath="businessCore.industryType"
-                          fieldName="Industry Type"
-                          currentValue={(() => {
-                            const value = form.watch('industryType');
-                            if (Array.isArray(value) && value.length > 0) {
-                              return value.join(', ');
-                            }
-                            return '';
-                          })()}
-                          onVersionRestored={() => {
-                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
-                          }}
-                        />
                       </div>
                       <FormControl>
                         <SmartIndustryMultiSelector
