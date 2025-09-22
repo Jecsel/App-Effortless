@@ -2266,43 +2266,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'industry-selector':
-        // Get AI metadata for the industry field (for AI Field Indicator)
-        const industryAiData = aiMetadata[currentQuestion.id] || {};
-        
         return (
-          <div className="space-y-2">
-            <div className="relative">
-              <SmartIndustryMultiSelector
-                value={value || []}
-                onChange={handleResponseChange}
-                placeholder="Select industries"
-                meetingId={meetingId}
-              />
-              
-              {/* AI Field Indicator for detailed view */}
-              {currentQuestion.aiAnalysisField && (
-                <div className="absolute top-2 right-2">
-                  <AIFieldIndicator
-                    fieldName="Industry Type"
-                    fieldValue={value}
-                    confidence={industryAiData.confidence || 0}
-                    evidence={industryAiData.evidence || []}
-                    summary={industryAiData.summary}
-                    dataSource={
-                      industryAiData.source === 'ai_transcript' ? 'ai_transcript' : 
-                      industryAiData.source === 'website' ? 'ai_analysis' : 
-                      industryAiData.source === 'combined' ? 'ai_analysis' : 
-                      industryAiData.evidence?.length > 0 ? 'ai_transcript' : 'manual_entry'
-                    }
-                    aiProvider={industryAiData.aiProvider}
-                    aiModel={industryAiData.aiModel}
-                    analysisTimestamp={industryAiData.analysisTimestamp}
-                    notAnalyzedReason={industryAiData.notAnalyzedReason}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+          <SmartIndustryMultiSelector
+            value={value || []}
+            onChange={handleResponseChange}
+            placeholder="Select industries"
+            meetingId={meetingId}
+          />
         );
         
       case 'multi-input':
