@@ -299,17 +299,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       aiAnalysisField: 'industryType'
     },
     {
-      id: 'subIndustryDetails',
-      section: 'Business Profile',
-      fieldPath: 'step2.subIndustryDetails',
-      question: 'What are your industry specializations or sub-categories?',
-      description: 'Tell us about any specific niches, specializations, or sub-markets within your industry',
-      type: 'textarea',
-      required: false,
-      placeholder: 'E.g., "We specialize in commercial HVAC for hospitals and medical facilities" or "We focus on luxury residential renovations"',
-      hint: 'This helps us understand your specific focus within your industry'
-    },
-    {
       id: 'businessDescription',
       section: 'Business Profile',
       fieldPath: 'step2.businessDescription',

@@ -117,7 +117,6 @@ function normalizeBusinessCoreData(input: any): any {
   if (Array.isArray(normalized.industryType)) {
     const selectedIndustries: string[] = [];
     const customIndustries: string[] = [];
-    const subIndustryDetails: string[] = [];
     
     // Process each industry entry
     for (const industry of normalized.industryType) {
@@ -148,11 +147,6 @@ function normalizeBusinessCoreData(input: any): any {
     normalized.selectedIndustries = selectedIndustries;
     normalized.customIndustries = customIndustries;
     
-    // Keep subIndustryDetails if provided
-    if (input.subIndustryDetails) {
-      normalized.subIndustryDetails = input.subIndustryDetails;
-    }
-    
     // Keep industryType as an array as the validation schema expects
     normalized.industryType = selectedIndustries;
     
@@ -160,7 +154,6 @@ function normalizeBusinessCoreData(input: any): any {
       original: input.industryType,
       selectedIndustries,
       customIndustries,
-      subIndustryDetails: normalized.subIndustryDetails,
       finalIndustryType: normalized.industryType
     });
   }

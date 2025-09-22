@@ -42,7 +42,6 @@ export const businessCoreSchema = z.object({
   website: z.union([z.string().url(), z.literal("")]).optional(),
   socialPages: z.array(z.string()).optional(),
   industryType: z.array(z.string()).optional(),
-  subIndustryDetails: z.string().nullable().optional(),
   businessDescription: z.string().nullable().optional(),
   primaryClientTypes: z.array(z.string()).optional(),
   coreCompanyValues: z.array(z.string()).optional(),
@@ -369,7 +368,6 @@ export interface AIConfidenceScores {
   freeTimeAnalysis?: AnalysisTrace;
   // Custom industry fields for Step 2
   customIndustries?: string[];
-  subIndustryDetails?: string | string[];
   industryDataLastUpdated?: string;
 }
 

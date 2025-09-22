@@ -14,7 +14,6 @@ interface BusinessFieldsAnalysis {
   
   // Enhanced multi-industry fields
   selectedIndustries?: string[];  // Array of matches from INDUSTRY_TYPES
-  subIndustryDetails?: string[];  // Sub-categories or specializations
   customIndustries?: string[];    // Custom entries when 'Other' is selected
   
   businessDescription?: string;
@@ -404,12 +403,6 @@ Focus on being thorough and finding all relevant information, even if it's subtl
         ...(transcriptAnalysis.selectedIndustries || [])
       ].filter((v, i, a) => a.indexOf(v) === i), // Remove duplicates
       
-      // Combine sub-industries
-      subIndustryDetails: [
-        ...(websiteAnalysis.services || []),
-        ...(transcriptAnalysis.subIndustryDetails || [])
-      ].filter((v, i, a) => a.indexOf(v) === i),
-      
       // Update confidence and source
       confidence: Math.max(transcriptAnalysis.confidence, websiteAnalysis.confidence || 0),
       source: 'combined' as const,
@@ -592,7 +585,6 @@ Return a comprehensive JSON response with ALL fields:
 
 {
   "selectedIndustries": ["exact matches from the predefined list - can be multiple"],
-  "subIndustryDetails": ["specific specializations or sub-categories"],
   "customIndustries": ["only filled when 'Other' is selected - the actual industry"],
   "industryType": "primary industry for backward compatibility",
   "businessDescription": "what the business does - 2-3 sentences",
@@ -672,7 +664,6 @@ Analyze carefully and provide accurate industry classification.`
       }
       
       // Initialize arrays if not present
-      parsed.subIndustryDetails = parsed.subIndustryDetails || [];
       parsed.customIndustries = parsed.customIndustries || [];
       
       // Validate confidence

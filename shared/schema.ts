@@ -476,7 +476,6 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     analysisError?: string;
     // Custom industry fields for Step 2
     customIndustries?: string[];
-    subIndustryDetails?: string | string[];
     industryDataLastUpdated?: string;
   }>(),
   userEditCounts: json("user_edit_counts").$type<Record<string, number>>(),

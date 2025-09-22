@@ -22,7 +22,6 @@ export interface BusinessOverviewResult {
   
   // Enhanced industry fields
   selectedIndustries?: string[];  // Array of matches from INDUSTRY_TYPES
-  subIndustryDetails?: string[];  // Sub-categories or specializations
   customIndustries?: string[];    // Custom entries when 'Other' is selected
   reasoning?: string;              // Explanation of selection logic
   
@@ -251,7 +250,6 @@ export class BusinessOverviewOrchestrator {
 
     // Enhanced industry fields - from transcript analysis with website fallback
     result.selectedIndustries = transcriptAnalysis?.selectedIndustries || [];
-    result.subIndustryDetails = transcriptAnalysis?.subIndustryDetails || [];
     result.customIndustries = transcriptAnalysis?.customIndustries || [];
     result.reasoning = transcriptAnalysis?.reasoning || '';
 

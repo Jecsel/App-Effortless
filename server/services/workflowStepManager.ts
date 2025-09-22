@@ -601,11 +601,10 @@ export class WorkflowStepManager {
         });
         
         // Enhanced: Store comprehensive industry metadata including detection results
-        if (stepData.industryMetadata || stepData.customIndustries || stepData.subIndustryDetails) {
+        if (stepData.industryMetadata || stepData.customIndustries) {
           updateData.aiConfidenceScores = {
             ...existingAiScores,
             customIndustries: stepData.customIndustries || existingAiScores.customIndustries,
-            subIndustryDetails: stepData.subIndustryDetails || existingAiScores.subIndustryDetails,
             industryDataLastUpdated: new Date().toISOString(),
             // Store enhanced industry detection metadata using existing industryAnalysis field
             industryAnalysis: stepData.industryMetadata ? {
@@ -638,7 +637,6 @@ export class WorkflowStepManager {
             selectedIndustries: stepData.selectedIndustries,
             detectedIndustry: stepData.detectedIndustry,
             customIndustries: stepData.customIndustries,
-            subIndustryDetails: stepData.subIndustryDetails,
             industryConfidence: stepData.industryMetadata?.confidence,
             industrySources: stepData.industryMetadata?.sources?.length
           });

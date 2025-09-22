@@ -40,7 +40,6 @@ router.get('/meeting/:meetingId', requireAuth, async (req, res) => {
       
       // Enhanced industry fields
       selectedIndustries: businessOverview.selectedIndustries || [],
-      subIndustryDetails: businessOverview.subIndustryDetails || [],
       customIndustries: businessOverview.customIndustries || [],
       reasoning: businessOverview.reasoning || '',
       
