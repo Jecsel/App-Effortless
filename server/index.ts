@@ -403,6 +403,27 @@ app.use((req, res, next) => {
     console.error(error);
   }
 
+  // Initialize BullMQ automation system for TradieVA workflows
+  try {
+    const { automationManager } = await import('./services/automationManager');
+    await automationManager.initialize();
+    console.log('🤖 BullMQ Automation System initialized successfully');
+    console.log('   ✅ TradieVA session detection active');
+    console.log('   ✅ Workflow orchestration ready');
+    
+    // Optional: Process existing TradieVA sessions (one-time backfill)
+    if (process.env.TRADIEVA_BACKFILL_ON_START === 'true') {
+      console.log('📊 Starting backfill of existing TradieVA sessions...');
+      const { ZoomAutomationIntegration } = await import('./services/zoomAutomationIntegration');
+      await ZoomAutomationIntegration.processExistingTranscripts();
+      console.log('✅ Backfill completed for existing TradieVA sessions');
+    }
+  } catch (error) {
+    console.error('❌ Failed to initialize BullMQ automation system:', error);
+    console.error('⚠️  Continuing with standard auto-analysis only');
+    // Don't throw - allow server to continue with old system
+  }
+
   // Initialize auto-analysis for all meetings with transcripts
   try {
     const { default: AutoAnalysisService } = await import('./services/autoAnalysisService');
