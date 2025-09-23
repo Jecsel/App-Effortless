@@ -694,9 +694,10 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         if (shareData.length > 0) {
           const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
           
-          // Create share URL for this analysis
-          const FRONTEND_URL = process.env.FRONTEND_URL || `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
-          const shareUrl = `${FRONTEND_URL}/share/typeform/${token}`;
+          // Create share URL for this analysis using dynamic domain detection
+          const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol;
+          const host = (req.headers['x-forwarded-host'] as string) || req.get('host');
+          const shareUrl = `${proto}://${host}/share/typeform/${token}`;
           
           // Extract first and last name
           const fullName = stepData.fullName.trim();
@@ -2255,6 +2256,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         if (shareData.length > 0) {
           const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
           
+          // Capture domain from the request context for use in setTimeout
+          const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol;
+          const host = (req.headers['x-forwarded-host'] as string) || req.get('host');
+          const baseUrl = `${proto}://${host}`;
+          
           // Trigger GHL webhook in background (non-blocking)
           setTimeout(async () => {
             try {
@@ -2265,8 +2271,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 email: data.email
               });
               
-              // Get the share URL for this workflow
-              const shareUrl = `${process.env.VITE_SITE_URL || 'https://app.eva.bot'}/share/typeform/${token}`;
+              // Use captured baseUrl for share URL
+              const shareUrl = `${baseUrl}/share/typeform/${token}`;
               
               // Extract first and last name
               const fullName = data.fullName!.trim();
