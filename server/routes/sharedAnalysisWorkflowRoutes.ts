@@ -1790,69 +1790,110 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               busyImpactAnalysis: result.metadata?.busyImpactAnalysis
             };
 
-            // Create fieldMetadata structure for Step 3
+            // Create fieldMetadata structure for Step 3 with all 14 individual fields
             const step3FieldMetadata: any = {};
             
-            // Add metadata for each field
-            if (result.metadata?.currentChallengesAnalysis) {
-              step3FieldMetadata.currentChallenges = {
-                value: result.currentChallenges,
-                confidence: result.metadata.currentChallengesAnalysis.confidence || 0.75,
-                source: 'ai_analysis',
-                model: 'claude-3-5-sonnet-20241022',
-                sourceQuotes: result.metadata.currentChallengesAnalysis.sourceQuotes || [],
-                logicSummary: result.metadata.currentChallengesAnalysis.logicSummary || result.metadata.currentChallengesAnalysis.summary,
-                details: result.metadata.currentChallengesAnalysis
-              };
-            }
+            // Define all 14 Step 3 fields
+            const step3FieldPaths = [
+              'currentChallenges',
+              'goals12Months',
+              'timeAllocation.adminWork',
+              'timeAllocation.clientWork',
+              'timeAllocation.businessDevelopment',
+              'timeAllocation.other',
+              'teamStructure.totalEmployees',
+              'teamStructure.roles',
+              'teamStructure.others',
+              'busyImpact.quoteResponseTimes',
+              'busyImpact.jobUpdateFrequency',
+              'busyImpact.customerCommunication',
+              'busyImpact.missedOpportunities',
+              'busyImpact.overtimeWork'
+            ];
             
-            if (result.metadata?.goals12MonthsAnalysis) {
-              step3FieldMetadata.goals12Months = {
-                value: normalizedGoals,
-                confidence: result.metadata.goals12MonthsAnalysis.confidence || 0.75,
-                source: 'ai_analysis',
-                model: 'claude-3-5-sonnet-20241022',
-                sourceQuotes: result.metadata.goals12MonthsAnalysis.sourceQuotes || [],
-                logicSummary: result.metadata.goals12MonthsAnalysis.logicSummary || result.metadata.goals12MonthsAnalysis.summary,
-                details: result.metadata.goals12MonthsAnalysis
-              };
-            }
+            // Process each field
+            step3FieldPaths.forEach(fieldPath => {
+              // Check if we have metadata for this field in the result
+              const metadata = result.metadata?.[fieldPath];
+              
+              if (metadata) {
+                // Direct field metadata (from individual field analysis)
+                step3FieldMetadata[fieldPath] = {
+                  dataSource: 'ai_analysis',
+                  confidence: Math.round((metadata.confidence || 0.75) * 100),
+                  summary: metadata.summary || `AI analyzed ${fieldPath}`,
+                  details: {
+                    analysisPrompt: metadata.analysisPrompt || `Extract ${fieldPath} information`,
+                    sourceQuotes: metadata.sourceQuotes || [],
+                    aiModel: metadata.aiModel || 'claude-3-5-sonnet-20241022',
+                    aiProvider: metadata.aiProvider || 'claude',
+                    logicSummary: metadata.logicSummary || metadata.summary || `Analyzed ${fieldPath}`,
+                    analysisTimestamp: metadata.analysisTimestamp || new Date().toISOString()
+                  }
+                };
+              } else {
+                // Try to get metadata from aggregate analysis
+                let aggregateMetadata: any = null;
+                let fieldValue: any = null;
+                
+                if (fieldPath === 'currentChallenges') {
+                  aggregateMetadata = result.metadata?.currentChallengesAnalysis;
+                  fieldValue = result.currentChallenges;
+                } else if (fieldPath === 'goals12Months') {
+                  aggregateMetadata = result.metadata?.goals12MonthsAnalysis;
+                  fieldValue = normalizedGoals;
+                } else if (fieldPath.startsWith('timeAllocation.')) {
+                  aggregateMetadata = result.metadata?.timeAllocationAnalysis;
+                  const subField = fieldPath.split('.')[1];
+                  fieldValue = result.timeAllocation?.[subField];
+                } else if (fieldPath.startsWith('teamStructure.')) {
+                  aggregateMetadata = result.metadata?.teamStructureAnalysis;
+                  const subField = fieldPath.split('.')[1];
+                  fieldValue = result.teamStructure?.[subField];
+                } else if (fieldPath.startsWith('busyImpact.')) {
+                  aggregateMetadata = result.metadata?.busyImpactAnalysis;
+                  const subField = fieldPath.split('.')[1];
+                  fieldValue = result.busyImpact?.[subField];
+                }
+                
+                if (aggregateMetadata) {
+                  step3FieldMetadata[fieldPath] = {
+                    dataSource: 'ai_analysis',
+                    confidence: Math.round((aggregateMetadata.confidence || 0.75) * 100),
+                    summary: aggregateMetadata.summary || `AI analyzed ${fieldPath}`,
+                    details: {
+                      analysisPrompt: aggregateMetadata.analysisPrompt || `Extract ${fieldPath.replace(/\./g, ' ')} information`,
+                      sourceQuotes: aggregateMetadata.sourceQuotes || [],
+                      aiModel: aggregateMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                      aiProvider: aggregateMetadata.aiProvider || 'claude',
+                      logicSummary: aggregateMetadata.logicSummary || aggregateMetadata.summary || `Analyzed ${fieldPath}`,
+                      analysisTimestamp: aggregateMetadata.analysisTimestamp || new Date().toISOString()
+                    }
+                  };
+                } else {
+                  // Default metadata for fields without analysis
+                  step3FieldMetadata[fieldPath] = {
+                    dataSource: fieldValue ? 'manual_entry' : 'not_provided',
+                    confidence: 0,
+                    summary: fieldValue ? 'Data manually entered' : 'Data not provided',
+                    details: {
+                      analysisPrompt: `Extract ${fieldPath.replace(/\./g, ' ')} information`,
+                      sourceQuotes: [],
+                      aiModel: 'none',
+                      aiProvider: 'none',
+                      logicSummary: 'No AI analysis available',
+                      analysisTimestamp: new Date().toISOString()
+                    }
+                  };
+                }
+              }
+            });
             
-            if (result.metadata?.teamStructureAnalysis) {
-              step3FieldMetadata.teamStructure = {
-                value: result.teamStructure,
-                confidence: result.metadata.teamStructureAnalysis.confidence || 0.75,
-                source: 'ai_analysis',
-                model: 'claude-3-5-sonnet-20241022',
-                sourceQuotes: result.metadata.teamStructureAnalysis.sourceQuotes || [],
-                logicSummary: result.metadata.teamStructureAnalysis.logicSummary || result.metadata.teamStructureAnalysis.summary,
-                details: result.metadata.teamStructureAnalysis
-              };
-            }
-            
-            if (result.metadata?.busyImpactAnalysis) {
-              step3FieldMetadata.busyImpact = {
-                value: result.busyImpact,
-                confidence: result.metadata.busyImpactAnalysis.confidence || 0.75,
-                source: 'ai_analysis',
-                model: 'claude-3-5-sonnet-20241022',
-                sourceQuotes: result.metadata.busyImpactAnalysis.sourceQuotes || [],
-                logicSummary: result.metadata.busyImpactAnalysis.logicSummary || result.metadata.busyImpactAnalysis.summary,
-                details: result.metadata.busyImpactAnalysis
-              };
-            }
-            
-            if (result.metadata?.timeAllocationAnalysis) {
-              step3FieldMetadata.timeAllocation = {
-                value: result.timeAllocation,
-                confidence: result.metadata.timeAllocationAnalysis.confidence || 0.75,
-                source: 'ai_analysis',
-                model: 'claude-3-5-sonnet-20241022',
-                sourceQuotes: result.metadata.timeAllocationAnalysis.sourceQuotes || [],
-                logicSummary: result.metadata.timeAllocationAnalysis.logicSummary || result.metadata.timeAllocationAnalysis.summary,
-                details: result.metadata.timeAllocationAnalysis
-              };
-            }
+            SharedAnalysisLogger.info('Created Step 3 fieldMetadata with all 14 fields', {
+              token,
+              fieldsCreated: Object.keys(step3FieldMetadata),
+              fieldCount: Object.keys(step3FieldMetadata).length
+            });
             
             // Include fieldMetadata in updatedAiScores
             updatedAiScores.fieldMetadata = {
@@ -3340,6 +3381,105 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               };
             }
           }
+        });
+      }
+      
+      // Handle Step 3 fields - Generate metadata for all 14 operational insight fields
+      if (step === 3) {
+        SharedAnalysisLogger.info('Processing Step 3 metadata for all 14 fields', {
+          token,
+          step,
+          hasStep3Metadata: !!aiConfidenceScores?.fieldMetadata?.step3
+        });
+        
+        // Check if we have the detailed Step 3 metadata from aiConfidenceScores
+        const step3DetailedMetadata = aiConfidenceScores?.fieldMetadata?.step3;
+        
+        // Create a structured aiMetadata.step3 with all 14 fields
+        const step3Fields: Record<string, any> = {};
+        
+        // Define all 14 Step 3 fields
+        const step3FieldDefinitions = [
+          'currentChallenges',
+          'goals12Months',
+          'timeAllocation.adminWork',
+          'timeAllocation.clientWork',
+          'timeAllocation.businessDevelopment',
+          'timeAllocation.other',
+          'teamStructure.totalEmployees',
+          'teamStructure.roles',
+          'teamStructure.others',
+          'busyImpact.quoteResponseTimes',
+          'busyImpact.jobUpdateFrequency',
+          'busyImpact.customerCommunication',
+          'busyImpact.missedOpportunities',
+          'busyImpact.overtimeWork'
+        ];
+        
+        // Process each field
+        step3FieldDefinitions.forEach(fieldPath => {
+          // Check if we have detailed metadata for this field
+          if (step3DetailedMetadata && step3DetailedMetadata[fieldPath]) {
+            // Use the detailed metadata from database
+            step3Fields[fieldPath] = step3DetailedMetadata[fieldPath];
+          } else {
+            // Check if we have aggregate analysis for this field from aiConfidenceScores
+            let fieldMetadata: any = null;
+            
+            if (fieldPath === 'currentChallenges' && aiConfidenceScores?.currentChallengesAnalysis) {
+              fieldMetadata = aiConfidenceScores.currentChallengesAnalysis;
+            } else if (fieldPath === 'goals12Months' && aiConfidenceScores?.goals12MonthsAnalysis) {
+              fieldMetadata = aiConfidenceScores.goals12MonthsAnalysis;
+            } else if (fieldPath.startsWith('timeAllocation.') && aiConfidenceScores?.timeAllocationAnalysis) {
+              fieldMetadata = aiConfidenceScores.timeAllocationAnalysis;
+            } else if (fieldPath.startsWith('teamStructure.') && aiConfidenceScores?.teamStructureAnalysis) {
+              fieldMetadata = aiConfidenceScores.teamStructureAnalysis;
+            } else if (fieldPath.startsWith('busyImpact.') && aiConfidenceScores?.busyImpactAnalysis) {
+              fieldMetadata = aiConfidenceScores.busyImpactAnalysis;
+            }
+            
+            // Structure the metadata properly
+            if (fieldMetadata) {
+              step3Fields[fieldPath] = {
+                dataSource: 'ai_analysis',
+                confidence: Math.round((fieldMetadata.confidence || 0.7) * 100),
+                summary: fieldMetadata.summary || `AI analyzed ${fieldPath.replace(/\./g, ' ')}`,
+                details: {
+                  analysisPrompt: fieldMetadata.analysisPrompt || fieldMetadata.details?.analysisPrompt || `Extract ${fieldPath} from meeting transcript`,
+                  sourceQuotes: fieldMetadata.sourceQuotes || fieldMetadata.details?.sourceQuotes || [],
+                  aiModel: fieldMetadata.aiModel || fieldMetadata.details?.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: fieldMetadata.aiProvider || fieldMetadata.details?.aiProvider || 'claude',
+                  logicSummary: fieldMetadata.logicSummary || fieldMetadata.details?.logicSummary || fieldMetadata.summary || `Analyzed ${fieldPath}`,
+                  analysisTimestamp: fieldMetadata.analysisTimestamp || fieldMetadata.details?.analysisTimestamp || new Date().toISOString()
+                }
+              };
+            } else {
+              // Create default metadata for fields without analysis
+              step3Fields[fieldPath] = {
+                dataSource: stepData[fieldPath.split('.')[0]] ? 'manual_entry' : 'not_provided',
+                confidence: 0,
+                summary: stepData[fieldPath.split('.')[0]] ? 'Data manually entered' : 'Data not provided',
+                details: {
+                  analysisPrompt: `Extract ${fieldPath.replace(/\./g, ' ')} information`,
+                  sourceQuotes: [],
+                  aiModel: 'none',
+                  aiProvider: 'none',
+                  logicSummary: 'No AI analysis available',
+                  analysisTimestamp: new Date().toISOString()
+                }
+              };
+            }
+          }
+        });
+        
+        // Return Step 3 metadata under the step3 key
+        aiMetadata = { step3: step3Fields };
+        
+        SharedAnalysisLogger.info('Step 3 metadata generated for all 14 fields', {
+          token,
+          step,
+          fieldsGenerated: Object.keys(step3Fields),
+          fieldCount: Object.keys(step3Fields).length
         });
       }
       

@@ -108,6 +108,16 @@ export const operationalInsightsSchema = z.object({
       challenges: z.array(z.string()).optional(),
       preferredMethods: z.array(z.string()).optional(),
     }).optional(),
+    missedOpportunities: z.object({
+      frequency: z.string().nullable().optional(),
+      reasons: z.array(z.string()).optional(),
+      estimatedRevenueLoss: z.string().nullable().optional(),
+    }).optional(),
+    overtimeWork: z.object({
+      hoursPerWeek: z.number().nullable().optional(),
+      frequency: z.enum(['daily', 'weekly', 'monthly', 'rarely']).optional(),
+      impact: z.string().nullable().optional(),
+    }).optional(),
   }).optional(),
   timeAllocation: z.object({
     adminWork: z.number().min(0).max(100).optional(),

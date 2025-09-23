@@ -30,31 +30,73 @@ export class OperationalInsightsMetadataService {
   ): Promise<Record<string, FieldMetadata>> {
     const metadata: Record<string, FieldMetadata> = {};
     
-    // Define prompts for each Step 3 field
+    // Define prompts for all 14 individual Step 3 fields
     const fieldPrompts: Record<string, string> = {
-      currentChallenges: 'Extract specific current challenges, problems, pain points, or issues the business is facing. Look for mentions of difficulties, struggles, bottlenecks, or areas needing improvement.',
-      goals12Months: 'Extract specific goals, objectives, targets, or aspirations for the next 12 months. Look for mentions of future plans, growth targets, improvements they want to make, or things they want to achieve.',
-      timeAllocation: 'Extract information about how time is allocated between admin work, client work, business development, and other activities. Look for percentage breakdowns or mentions of time spent on different activities.',
-      teamStructure: 'Extract information about team size, number of employees, roles, departments, or organizational structure. Look for mentions of staff numbers, team members, or organizational hierarchy.',
-      busyImpact: 'Extract information about how being busy impacts quote response times, job update frequency, customer communication, and other business operations. Look for mentions of delays, response times, or service quality issues related to workload.'
+      // Current challenges and goals
+      'currentChallenges': 'Extract specific current challenges, problems, pain points, or issues the business is facing. Look for mentions of difficulties, struggles, bottlenecks, or areas needing improvement.',
+      'goals12Months': 'Extract specific goals, objectives, targets, or aspirations for the next 12 months. Look for mentions of future plans, growth targets, improvements they want to make, or things they want to achieve.',
+      
+      // Time allocation fields
+      'timeAllocation.adminWork': 'Extract the percentage or amount of time spent on administrative work, paperwork, documentation, or back-office tasks.',
+      'timeAllocation.clientWork': 'Extract the percentage or amount of time spent on direct client work, project delivery, or customer-facing activities.',
+      'timeAllocation.businessDevelopment': 'Extract the percentage or amount of time spent on business development, marketing, sales, or growth activities.',
+      'timeAllocation.other': 'Extract the percentage or amount of time spent on other activities not categorized as admin, client work, or business development.',
+      
+      // Team structure fields
+      'teamStructure.totalEmployees': 'Extract the total number of employees, team members, or staff in the organization.',
+      'teamStructure.roles': 'Extract information about different roles, positions, or job titles within the organization.',
+      'teamStructure.others': 'Extract any additional information about team structure, departments, or organizational hierarchy.',
+      
+      // Busy impact fields
+      'busyImpact.quoteResponseTimes': 'Extract information about how long it takes to respond to quote requests or provide estimates to customers.',
+      'busyImpact.jobUpdateFrequency': 'Extract information about how often job updates or progress reports are provided to clients.',
+      'busyImpact.customerCommunication': 'Extract information about customer communication quality, frequency, or challenges.',
+      'busyImpact.missedOpportunities': 'Extract information about missed business opportunities, lost deals, or declined work due to being too busy.',
+      'busyImpact.overtimeWork': 'Extract information about overtime hours, working late, weekend work, or extended hours due to workload.'
     };
     
     // Generate metadata for each field
     for (const [fieldKey, prompt] of Object.entries(fieldPrompts)) {
       try {
-        let fieldValue = step3Fields[fieldKey];
+        // Extract the field value based on the field path
+        let fieldValue: any;
         
-        // Handle nested objects for timeAllocation, teamStructure, and busyImpact
-        if (fieldKey === 'timeAllocation' && typeof fieldValue === 'object') {
-          fieldValue = `Admin Work: ${fieldValue.adminWork}%, Client Work: ${fieldValue.clientWork}%, Business Development: ${fieldValue.businessDevelopment}%, Other: ${fieldValue.other}%`;
-        } else if (fieldKey === 'teamStructure' && typeof fieldValue === 'object') {
-          fieldValue = `Total Employees: ${fieldValue.totalEmployees || 'Not specified'}${fieldValue.roles ? ', Roles: ' + fieldValue.roles : ''}${fieldValue.others ? ', Other: ' + fieldValue.others : ''}`;
-        } else if (fieldKey === 'busyImpact' && typeof fieldValue === 'object') {
-          const parts = [];
-          if (fieldValue.quoteResponseTimes) parts.push(`Quote Response Times: ${fieldValue.quoteResponseTimes}`);
-          if (fieldValue.jobUpdateFrequency) parts.push(`Job Update Frequency: ${fieldValue.jobUpdateFrequency}`);
-          if (fieldValue.customerCommunication) parts.push(`Customer Communication: ${fieldValue.customerCommunication}`);
-          fieldValue = parts.join(', ') || 'Not specified';
+        // Handle nested field paths (e.g., 'timeAllocation.adminWork')
+        if (fieldKey.includes('.')) {
+          const [parentKey, childKey] = fieldKey.split('.');
+          const parentObject = step3Fields[parentKey] || step3Fields[`${parentKey}Data`];
+          
+          if (parentObject && typeof parentObject === 'object') {
+            fieldValue = parentObject[childKey];
+            
+            // Special handling for busyImpact nested objects
+            if (parentKey === 'busyImpact' && typeof fieldValue === 'object') {
+              // Extract the relevant part of the busyImpact sub-field
+              if (childKey === 'quoteResponseTimes' && fieldValue.current) {
+                fieldValue = fieldValue.current;
+              } else if (childKey === 'jobUpdateFrequency' && fieldValue.current) {
+                fieldValue = fieldValue.current;
+              } else if (childKey === 'customerCommunication' && fieldValue.current) {
+                fieldValue = fieldValue.current;
+              } else if (childKey === 'missedOpportunities' && fieldValue.frequency) {
+                fieldValue = `Frequency: ${fieldValue.frequency}${fieldValue.reasons ? ', Reasons: ' + fieldValue.reasons.join(', ') : ''}`;
+              } else if (childKey === 'overtimeWork' && fieldValue.hoursPerWeek) {
+                fieldValue = `${fieldValue.hoursPerWeek} hours/week, ${fieldValue.frequency || 'frequency not specified'}`;
+              }
+            }
+          } else {
+            fieldValue = null;
+          }
+        } else {
+          // Direct field access
+          fieldValue = step3Fields[fieldKey];
+        }
+        
+        // Convert arrays to string representation
+        if (Array.isArray(fieldValue)) {
+          fieldValue = fieldValue.join(', ');
+        } else if (typeof fieldValue === 'object' && fieldValue !== null) {
+          fieldValue = JSON.stringify(fieldValue);
         }
         
         // Skip if field has no value
@@ -155,18 +197,12 @@ Important:
   }
   
   /**
-   * Get metadata key for a field (adds "Analysis" suffix)
+   * Get metadata key for a field - returns the field key as-is for individual fields
    */
   private static getMetadataKey(fieldKey: string): string {
-    const keyMap: Record<string, string> = {
-      currentChallenges: 'currentChallengesAnalysis',
-      goals12Months: 'goals12MonthsAnalysis',
-      timeAllocation: 'timeAllocationAnalysis',
-      teamStructure: 'teamStructureAnalysis',
-      busyImpact: 'busyImpactAnalysis'
-    };
-    
-    return keyMap[fieldKey] || `${fieldKey}Analysis`;
+    // For Step 3, we want to return individual field keys exactly as they are
+    // This ensures all 14 fields are properly mapped in the metadata
+    return fieldKey;
   }
   
   /**
