@@ -493,7 +493,12 @@ export class SyncScheduler {
           rawText: transcriptText,
         });
 
-        
+        // Trigger automation for TradieVA sessions
+        const { ZoomAutomationIntegration } = await import('./zoomAutomationIntegration');
+        await ZoomAutomationIntegration.onTranscriptDownloaded(
+          meetingId,
+          parsedTranscript
+        );
 
         // Update meeting status
         await storage.updateMeeting(meetingId, { status: 'completed' });

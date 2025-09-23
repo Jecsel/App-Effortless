@@ -122,6 +122,17 @@ export class AutoAnalysisService {
         throw new Error(`Meeting ${meetingId} not found`);
       }
 
+      // Skip TradieVA sessions if new automation system is enabled
+      // This prevents duplicate processing between old and new systems
+      if (process.env.TRADIEVA_AUTOMATION_ENABLED !== 'false') {
+        // Check if this is a TradieVA Strategy Session
+        const { ZoomAutomationIntegration } = await import('./zoomAutomationIntegration');
+        if (ZoomAutomationIntegration.isTradiVASession(meeting.title)) {
+          console.log(`⏭️  Skipping TradieVA session (${meeting.title}) - handled by BullMQ automation`);
+          return; // Early return to prevent duplicate processing
+        }
+      }
+
       // Extract participant emails
       const participantEmails = meeting.participants?.map(p => p.email).filter(Boolean) as string[] || [];
 
@@ -136,7 +147,7 @@ export class AutoAnalysisService {
         meetingDate: meeting.startTime
       };
 
-      const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId, analysisContext);
+      const analysisResults = await UnifiedAnalysisOrchestrator.analyzeComprehensive(meetingId);
       
       if (!analysisResults) {
         throw new Error('Analysis returned no results');
@@ -151,8 +162,7 @@ export class AutoAnalysisService {
         .set({
           analysisStatus: 'complete',
           analysisCompletedAt: new Date(),
-          cachedAnalysisData: analysisResults.standardizedAnalysis || {},
-          overallConfidence: analysisResults.overallConfidence || 0
+          cachedAnalysisData: {}
         })
         .where(eq(analysisShareLinks.meetingId, meetingId));
 
@@ -192,8 +202,7 @@ export class AutoAnalysisService {
       await db
         .update(analysisShareLinks)
         .set({
-          analysisStatus: 'failed',
-          analysisError: error.message || 'Unknown error occurred'
+          analysisStatus: 'failed'
         })
         .where(eq(analysisShareLinks.meetingId, meetingId));
 
@@ -204,7 +213,7 @@ export class AutoAnalysisService {
           meetingId,
           error: error.message 
         },
-        'error'
+        'info'
       );
 
       throw error;
