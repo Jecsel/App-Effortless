@@ -3473,7 +3473,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
         
         // Return Step 3 metadata under the step3 key
-        aiMetadata = { step3: step3Fields };
+        aiMetadata.step3 = step3Fields;
         
         SharedAnalysisLogger.info('Step 3 metadata generated for all 14 fields', {
           token,
