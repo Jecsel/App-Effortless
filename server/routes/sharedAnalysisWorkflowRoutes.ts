@@ -4699,8 +4699,8 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         
         // Create a combined result object with all Step 3 fields
         const step3Fields = {
-          currentChallenges: normalizedChallenges,
-          goals12Months: normalizedGoals12Months,
+          currentChallenges: phase2Data.currentChallenges,
+          goals12Months: phase2Data.goals12Months,
           timeAllocation: analysisResults.phase2.timeAllocation,
           teamStructure: analysisResults.phase1.teamStructure,
           busyImpact: analysisResults.phase1.busyImpact
@@ -4730,7 +4730,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     }
     
     // Add fallback metadata for Step 3 fields if not generated
-    if (!step3Metadata.currentChallengesAnalysis && normalizedChallenges && normalizedChallenges.length > 0) {
+    if (!step3Metadata.currentChallengesAnalysis && phase2Data.currentChallenges && phase2Data.currentChallenges.length > 0) {
       step3Metadata.currentChallengesAnalysis = {
         confidence: analysisResults.phase2.confidence?.currentChallenges || 0.7,
         dataSource: 'ai_analysis',
@@ -4748,7 +4748,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    if (!step3Metadata.goals12MonthsAnalysis && normalizedGoals12Months) {
+    if (!step3Metadata.goals12MonthsAnalysis && phase2Data.goals12Months) {
       step3Metadata.goals12MonthsAnalysis = {
         confidence: analysisResults.phase2.confidence?.goals12Months || 0.7,
         dataSource: 'ai_analysis',

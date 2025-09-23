@@ -1,5 +1,5 @@
-import { SharedAnalysisLogger } from '../utils/logging/sharedAnalysisLogger';
-import { AiAnalysisService } from './aiAnalysisService';
+import { SharedAnalysisLogger } from '../utils/logger';
+import { aiProvider } from './unifiedAIProvider';
 
 interface SourceQuote {
   quote: string;
@@ -100,10 +100,12 @@ Important:
 - Include speaker attribution`;
 
         try {
-          const response = await AiAnalysisService.generateAiCompletion(aiPrompt, {
+          const response = await aiProvider.getCompletion({
+            prompt: aiPrompt,
             maxTokens: 3000,
             temperature: 0.3,
-            systemPrompt: 'You are an AI assistant analyzing business transcripts to extract evidence for operational insights. Return only valid JSON.'
+            systemPrompt: 'You are an AI assistant analyzing business transcripts to extract evidence for operational insights. Return only valid JSON.',
+            responseFormat: 'json'
           });
           
           const parsedResponse = this.parseAiResponse(response);
