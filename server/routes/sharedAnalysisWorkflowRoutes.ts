@@ -1790,6 +1790,76 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               busyImpactAnalysis: result.metadata?.busyImpactAnalysis
             };
 
+            // Create fieldMetadata structure for Step 3
+            const step3FieldMetadata: any = {};
+            
+            // Add metadata for each field
+            if (result.metadata?.currentChallengesAnalysis) {
+              step3FieldMetadata.currentChallenges = {
+                value: result.currentChallenges,
+                confidence: result.metadata.currentChallengesAnalysis.confidence || 0.75,
+                source: 'ai_analysis',
+                model: 'claude-3-5-sonnet-20241022',
+                sourceQuotes: result.metadata.currentChallengesAnalysis.sourceQuotes || [],
+                logicSummary: result.metadata.currentChallengesAnalysis.logicSummary || result.metadata.currentChallengesAnalysis.summary,
+                details: result.metadata.currentChallengesAnalysis
+              };
+            }
+            
+            if (result.metadata?.goals12MonthsAnalysis) {
+              step3FieldMetadata.goals12Months = {
+                value: normalizedGoals,
+                confidence: result.metadata.goals12MonthsAnalysis.confidence || 0.75,
+                source: 'ai_analysis',
+                model: 'claude-3-5-sonnet-20241022',
+                sourceQuotes: result.metadata.goals12MonthsAnalysis.sourceQuotes || [],
+                logicSummary: result.metadata.goals12MonthsAnalysis.logicSummary || result.metadata.goals12MonthsAnalysis.summary,
+                details: result.metadata.goals12MonthsAnalysis
+              };
+            }
+            
+            if (result.metadata?.teamStructureAnalysis) {
+              step3FieldMetadata.teamStructure = {
+                value: result.teamStructure,
+                confidence: result.metadata.teamStructureAnalysis.confidence || 0.75,
+                source: 'ai_analysis',
+                model: 'claude-3-5-sonnet-20241022',
+                sourceQuotes: result.metadata.teamStructureAnalysis.sourceQuotes || [],
+                logicSummary: result.metadata.teamStructureAnalysis.logicSummary || result.metadata.teamStructureAnalysis.summary,
+                details: result.metadata.teamStructureAnalysis
+              };
+            }
+            
+            if (result.metadata?.busyImpactAnalysis) {
+              step3FieldMetadata.busyImpact = {
+                value: result.busyImpact,
+                confidence: result.metadata.busyImpactAnalysis.confidence || 0.75,
+                source: 'ai_analysis',
+                model: 'claude-3-5-sonnet-20241022',
+                sourceQuotes: result.metadata.busyImpactAnalysis.sourceQuotes || [],
+                logicSummary: result.metadata.busyImpactAnalysis.logicSummary || result.metadata.busyImpactAnalysis.summary,
+                details: result.metadata.busyImpactAnalysis
+              };
+            }
+            
+            if (result.metadata?.timeAllocationAnalysis) {
+              step3FieldMetadata.timeAllocation = {
+                value: result.timeAllocation,
+                confidence: result.metadata.timeAllocationAnalysis.confidence || 0.75,
+                source: 'ai_analysis',
+                model: 'claude-3-5-sonnet-20241022',
+                sourceQuotes: result.metadata.timeAllocationAnalysis.sourceQuotes || [],
+                logicSummary: result.metadata.timeAllocationAnalysis.logicSummary || result.metadata.timeAllocationAnalysis.summary,
+                details: result.metadata.timeAllocationAnalysis
+              };
+            }
+            
+            // Include fieldMetadata in updatedAiScores
+            updatedAiScores.fieldMetadata = {
+              ...((currentAiScores.fieldMetadata as any) || {}),
+              step3: step3FieldMetadata
+            };
+
             // Save Step 3 data to database
             await db
               .update(sharedAnalysisWorkflowSubmissions)
@@ -3894,9 +3964,35 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       stepData = {
         currentChallenges: data.currentChallenges,
         goals12Months: data.goals12Months,
-        timeAllocation: data.timeAllocationData
+        timeAllocation: data.timeAllocationData,
+        teamStructure: data.teamStructureData,
+        busyImpact: data.busyImpactData
       };
       
+      // Extract Step 3 metadata from aiConfidenceScores if it exists
+      const aiConfidenceScores = data.aiConfidenceScores as any;
+      
+      // Check if we have the fieldMetadata.step3 structure (saved by comprehensive analysis)
+      if (aiConfidenceScores?.fieldMetadata?.step3) {
+        enhancedMetadata = aiConfidenceScores.fieldMetadata.step3;
+        
+        SharedAnalysisLogger.info('Step 3 metadata loaded from database', {
+          token,
+          hasCurrentChallengesMetadata: !!enhancedMetadata.currentChallenges,
+          hasGoals12MonthsMetadata: !!enhancedMetadata.goals12Months,
+          hasTeamStructureMetadata: !!enhancedMetadata.teamStructure,
+          hasBusyImpactMetadata: !!enhancedMetadata.busyImpact,
+          hasTimeAllocationMetadata: !!enhancedMetadata.timeAllocation,
+          metadataFieldCount: Object.keys(enhancedMetadata).length
+        });
+      } else {
+        enhancedMetadata = {};
+        SharedAnalysisLogger.info('No Step 3 metadata found in database', {
+          token,
+          hasFieldMetadata: !!aiConfidenceScores?.fieldMetadata,
+          hasStep3: !!aiConfidenceScores?.fieldMetadata?.step3
+        });
+      }
 
     } else if (step === 4) {
       // Check if we have enhanced objectives in AI confidence scores
