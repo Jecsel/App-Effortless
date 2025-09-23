@@ -27,6 +27,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { TeamStructureSection } from './TeamStructureSection';
 import { BusyImpactSection } from './BusyImpactSection';
+import { TimeAllocationSection } from './TimeAllocationSection';
 import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
@@ -148,6 +149,13 @@ export function StepOperationalInsights({
     totalEmployees: initialData?.teamStructure?.totalEmployees || 1,
     roles: initialData?.teamStructure?.roles || [],
     others: initialData?.teamStructure?.others || '',
+  });
+  const [timeAllocationValid, setTimeAllocationValid] = useState(() => {
+    const total = (initialData?.timeAllocation?.adminWork || 25) +
+                  (initialData?.timeAllocation?.clientWork || 50) +
+                  (initialData?.timeAllocation?.businessDevelopment || 15) +
+                  (initialData?.timeAllocation?.other || 10);
+    return total === 100;
   });
   const [busyImpact, setBusyImpact] = useState({
     quoteResponseTimes: typeof initialData?.busyImpact?.quoteResponseTimes === 'string' 
@@ -876,7 +884,7 @@ export function StepOperationalInsights({
     });
   const userChallenges = currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c));
   
-  const isFormValid = salesChallenges.length > 0 || aiChallenges.length > 0 || userChallenges.length > 0;
+  const isFormValid = (salesChallenges.length > 0 || aiChallenges.length > 0 || userChallenges.length > 0) && timeAllocationValid;
 
   return (
     <>
@@ -1147,98 +1155,23 @@ export function StepOperationalInsights({
 
 
       {/* Time Allocation */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Clock className="w-5 h-5" />
-              Time Allocation Breakdown
-            </CardTitle>
-            <AIFieldIndicator 
-              hasAnalysis={timeAllocation.adminWork > 0 || timeAllocation.clientWork > 0 || timeAllocation.businessDevelopment > 0}
-              confidence={70}
-              summary='AI-estimated from role discussion'
-              analysisType="operational"
-              fieldName="Time Allocation"
-            />
-          </div>
-          <CardDescription>
-            How do you currently spend your working time? (Percentages should total 100%)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Admin Work ({timeAllocation.adminWork}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.adminWork]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, adminWork: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Paperwork, invoicing, scheduling</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Client Work ({timeAllocation.clientWork}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.clientWork]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, clientWork: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Direct client service delivery</p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Business Development ({timeAllocation.businessDevelopment}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.businessDevelopment]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, businessDevelopment: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Sales, marketing, networking</p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  Other ({timeAllocation.other}%)
-                </label>
-                <Slider
-                  value={[timeAllocation.other]}
-                  onValueChange={([value]) => setTimeAllocation(prev => ({ ...prev, other: value }))}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                />
-                <p className="text-xs text-gray-500 mt-1">Training, maintenance, misc</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-            <p className="text-sm text-gray-600">
-              Total: {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other}%
-              {timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other !== 100 && (
-                <span className="text-orange-600 ml-2">(Should total 100%)</span>
-              )}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <TimeAllocationSection
+        data={timeAllocation}
+        onChange={setTimeAllocation}
+        aiSuggestions={{
+          timeAllocation: (localAiSuggestions?.timeAllocation || aiSuggestions?.timeAllocation) ? {
+            adminWork: (localAiSuggestions?.timeAllocation?.adminWork ?? aiSuggestions?.timeAllocation?.adminWork) ?? 25,
+            clientWork: (localAiSuggestions?.timeAllocation?.clientWork ?? aiSuggestions?.timeAllocation?.clientWork) ?? 50,
+            businessDevelopment: (localAiSuggestions?.timeAllocation?.businessDevelopment ?? aiSuggestions?.timeAllocation?.businessDevelopment) ?? 15,
+            other: (localAiSuggestions?.timeAllocation?.other ?? aiSuggestions?.timeAllocation?.other) ?? 10
+          } : undefined,
+          confidence: aiMetadata?.timeAllocationAnalysis?.confidence || 70
+        }}
+        onValidationChange={(isValid) => {
+          // Store validation state for form submission
+          setTimeAllocationValid(isValid);
+        }}
+      />
 
       {/* Team Structure & 12-Month Goals */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
