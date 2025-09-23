@@ -3271,15 +3271,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </div>
         )}
         
-        {/* Progressive Save Status */}
-        {useOptimizedMode && changeCount > 0 && (
-          <div className="bg-indigo-50 border border-indigo-200 rounded-lg shadow-lg px-4 py-2 flex items-center gap-2">
-            <div className="w-2 h-2 bg-indigo-500 rounded-full" />
-            <span className="text-sm text-indigo-800">
-              Auto-save: {changeCount}/5 changes
-            </span>
-          </div>
-        )}
+        {/* Progressive Save Status - Hidden to prevent flickering */}
+        {/* Removed auto-save counter as it was causing visual flickering */}
         
         {/* Queue Status */}
         {hasQueuedItems && (
