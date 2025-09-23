@@ -349,7 +349,7 @@ export default function MeetingDetailsTranscriptModal({
                             variant="outline"
                             size="sm"
                             onClick={() => {
-                              window.open(`/shared-analysis/${shareInfo.shareToken}`, '_blank');
+                              window.open(`/share/typeform/${shareInfo.shareToken}`, '_blank');
                             }}
                             className="flex items-center space-x-1"
                           >
