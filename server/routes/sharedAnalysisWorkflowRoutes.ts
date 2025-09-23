@@ -2408,6 +2408,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           hasTools: !!businessAnalysis.currentSoftwareTools
         });
         
+        // Debug logging for socialPages in AI analysis path
+        SharedAnalysisLogger.info('DEBUG: Social pages data retrieval (AI path)', {
+          token,
+          hasSocialPages: !!data.socialPages,
+          socialPagesType: typeof data.socialPages,
+          socialPagesValue: data.socialPages,
+          socialPagesCoerced: safeArrayCoercion(data.socialPages)
+        });
+        
         stepData = {
           website: data.website || businessAnalysis.website || '',
           socialPages: safeArrayCoercion(data.socialPages) || [],
@@ -2433,6 +2442,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       } else {
         // Fall back to stored column data (original behavior)
         SharedAnalysisLogger.info('No AI business analysis found, using stored column data', { token });
+        
+        // Debug logging for socialPages
+        SharedAnalysisLogger.info('DEBUG: Social pages data retrieval', {
+          token,
+          hasSocialPages: !!data.socialPages,
+          socialPagesType: typeof data.socialPages,
+          socialPagesValue: data.socialPages,
+          socialPagesCoerced: safeArrayCoercion(data.socialPages)
+        });
         
         stepData = {
           website: data.website,
@@ -4049,6 +4067,17 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       }
     }
 
+    // Debug logging for step 2 response
+    if (step === 2) {
+      SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
+        token,
+        stepDataKeys: Object.keys(stepData),
+        hasSocialPages: !!stepData.socialPages,
+        socialPagesLength: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not_array',
+        socialPagesValue: stepData.socialPages
+      });
+    }
+    
     res.json({
       success: true,
       stepData,
