@@ -16,6 +16,7 @@ import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selec
 import { SmartSoftwareSelector } from '@/components/ui/smart-software-selector';
 import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
+import { TimeAllocationSection } from './TimeAllocationSection';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import RefinementDialog from './RefinementDialog';
@@ -588,6 +589,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   }, [questions, currentQuestionIndex]);
   
   const currentQuestion = questions[currentQuestionIndex];
+  
+  // Check if we're on a time allocation field (adminWork, clientWork, businessDevelopment, other)
+  const timeAllocationFieldIds = ['adminWork', 'clientWork', 'businessDevelopment', 'other'];
+  const isTimeAllocationField = currentQuestion && timeAllocationFieldIds.includes(currentQuestion.id);
+  const timeAllocationStartIndex = questions.findIndex(q => q.id === 'adminWork');
   
   // Helper Functions for AI Field Data Processing
   const getResponseByPath = useCallback((path: string, responses: Record<string, any>): any => {
@@ -2017,12 +2023,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
       }
       
+      // If we're on the time allocation group (adminWork), validate and skip to totalEmployees
+      if (isTimeAllocationField && currentQuestion.id === 'adminWork') {
+        // Validate time allocation totals 100%
+        const timeAllocation = {
+          adminWork: parseInt(responses['adminWork'] || '0'),
+          clientWork: parseInt(responses['clientWork'] || '0'),
+          businessDevelopment: parseInt(responses['businessDevelopment'] || '0'),
+          other: parseInt(responses['other'] || '0')
+        };
+        const total = timeAllocation.adminWork + timeAllocation.clientWork + timeAllocation.businessDevelopment + timeAllocation.other;
+        
+        if (total !== 100) {
+          setErrors({ ...errors, timeAllocation: 'Percentages must total 100%' });
+          return;
+        }
+        
+        // Skip to the question after 'other' (which is totalEmployees)
+        const otherIndex = questions.findIndex(q => q.id === 'other');
+        nextIndex = otherIndex + 1;
+      }
+      
+      // If we somehow end up on clientWork, businessDevelopment, or other directly, skip them
+      if (timeAllocationFieldIds.slice(1).includes(questions[nextIndex]?.id || '')) {
+        const otherIndex = questions.findIndex(q => q.id === 'other');
+        nextIndex = otherIndex + 1;
+      }
+      
       setCurrentQuestionIndex(nextIndex);
     } else {
       // Complete the workflow
       await handleComplete();
     }
-  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis, triggerKeyTasksAnalysis]);
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis, triggerKeyTasksAnalysis, isTimeAllocationField, timeAllocationFieldIds]);
   
   const handlePrevious = useCallback(async () => {
     // Flush any pending optimized saves before navigation
@@ -2046,9 +2079,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
       }
       
+      // If we're coming back to a time allocation field from totalEmployees, go to adminWork
+      if (currentQuestion?.id === 'totalEmployees') {
+        const adminWorkIndex = questions.findIndex(q => q.id === 'adminWork');
+        if (adminWorkIndex >= 0 && questions[prevIndex].id === 'other') {
+          prevIndex = adminWorkIndex;
+        }
+      }
+      
+      // If we're navigating back and would land on clientWork, businessDevelopment, or other, go to adminWork instead
+      if (timeAllocationFieldIds.slice(1).includes(questions[prevIndex]?.id || '')) {
+        prevIndex = questions.findIndex(q => q.id === 'adminWork');
+      }
+      
       setCurrentQuestionIndex(prevIndex);
     }
-  }, [currentQuestionIndex, responses, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave]);
+  }, [currentQuestionIndex, responses, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, currentQuestion, timeAllocationFieldIds]);
   
   const handleComplete = async () => {
     setIsCompleting(true);
@@ -2210,6 +2256,57 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     if (!currentQuestion) return null;
     
     const value = responses[currentQuestion.id];
+    
+    // Special handling for time allocation fields - show all 4 together
+    if (isTimeAllocationField) {
+      const timeAllocationData = {
+        adminWork: parseInt(responses['adminWork'] || '0'),
+        clientWork: parseInt(responses['clientWork'] || '0'),
+        businessDevelopment: parseInt(responses['businessDevelopment'] || '0'),
+        other: parseInt(responses['other'] || '0')
+      };
+      
+      const handleTimeAllocationChange = (data: {
+        adminWork: number;
+        clientWork: number;
+        businessDevelopment: number;
+        other: number;
+      }) => {
+        // Update all 4 fields at once
+        setResponses({
+          ...responses,
+          adminWork: data.adminWork.toString(),
+          clientWork: data.clientWork.toString(),
+          businessDevelopment: data.businessDevelopment.toString(),
+          other: data.other.toString()
+        });
+        
+        // Save all fields to backend
+        saveFieldToBackend('adminWork', data.adminWork.toString());
+        saveFieldToBackend('clientWork', data.clientWork.toString());
+        saveFieldToBackend('businessDevelopment', data.businessDevelopment.toString());
+        saveFieldToBackend('other', data.other.toString());
+      };
+      
+      const handleTimeValidationChange = (isValid: boolean) => {
+        if (!isValid) {
+          setErrors({ ...errors, timeAllocation: 'Percentages must total 100%' });
+        } else {
+          const newErrors = { ...errors };
+          delete newErrors.timeAllocation;
+          setErrors(newErrors);
+        }
+      };
+      
+      return (
+        <TimeAllocationSection
+          data={timeAllocationData}
+          onChange={handleTimeAllocationChange}
+          onValidationChange={handleTimeValidationChange}
+          aiSuggestions={aiInsights.timeAllocation}
+        />
+      );
+    }
     
     switch (currentQuestion.type) {
       case 'text':
@@ -3211,15 +3308,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         <TypeformStepWrapper
           questionNumber={Math.min(currentQuestionIndex + 1, countableQuestions.length)}
           totalQuestions={countableQuestions.length}
-          question={currentQuestion.question}
-          description={currentQuestion.description}
+          question={isTimeAllocationField ? 'How do you currently spend your working time?' : currentQuestion.question}
+          description={isTimeAllocationField ? 'Allocate percentages across different work activities. Percentages must total 100%.' : currentQuestion.description}
           onNext={handleNext}
           onPrevious={handlePrevious}
           canGoNext={true}
           canGoPrevious={currentQuestionIndex > 0}
-          isRequired={currentQuestion.required}
-          error={errors[currentQuestion.id]}
-          hint={currentQuestion.hint}
+          isRequired={isTimeAllocationField ? false : currentQuestion.required}
+          error={isTimeAllocationField ? errors['timeAllocation'] : errors[currentQuestion.id]}
+          hint={isTimeAllocationField ? 'Adjust the sliders to reflect your current time allocation' : currentQuestion.hint}
           aiInsight={aiInsights[currentQuestion.id]}
           fieldName={currentQuestion.question}
           fieldValue={responses[currentQuestion.id]}
