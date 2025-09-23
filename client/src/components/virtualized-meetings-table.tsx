@@ -170,19 +170,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               </Button>
             )}
             
-            <Button
-              variant="default"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-
-                onViewAnalysis(meeting);
-              }}
-              className="h-7 px-2"
-            >
-              <Brain className="w-3 h-3 mr-1" />
-              Analysis
-            </Button>
+            {/* Analysis button hidden */}
             
             <Button
               variant="outline"
