@@ -124,7 +124,7 @@ export class SyncScheduler {
     if (schedule.nextRunAt && schedule.nextRunAt <= now) {
       
       // Run overdue sync immediately but don't await it
-      this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl', 'scheduled')
+      this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl' | 'tasksync', 'scheduled')
         .catch(error => {
           console.error('Background sync error:', error);
         });
@@ -186,7 +186,7 @@ export class SyncScheduler {
     
 
     // Start progress tracking
-    globalSyncProgressTracker.startTracking(userId, syncType);
+    globalSyncProgressTracker.startTracking(userId, syncType as 'zoom' | 'ghl');
 
     try {
       let result: SyncResult;
@@ -262,7 +262,7 @@ export class SyncScheduler {
       
       
       // Complete progress tracking
-      globalSyncProgressTracker.completeTracking(userId, syncType, result.success, 
+      globalSyncProgressTracker.completeTracking(userId, syncType as 'zoom' | 'ghl', result.success, 
         `Sync completed: ${result.itemsAdded} added, ${result.itemsUpdated} updated`);
       
       return result;
@@ -300,7 +300,7 @@ export class SyncScheduler {
         
         globalSyncProgressTracker.addAlert({
           userId,
-          syncType,
+          syncType: syncType as 'zoom' | 'ghl',
           severity: 'critical',
           title: `${syncType.toUpperCase()} Sync Timeout`,
           message: `Sync timed out after 30 minutes and was automatically terminated`
@@ -308,7 +308,7 @@ export class SyncScheduler {
       }
 
       // Complete progress tracking with failure
-      globalSyncProgressTracker.completeTracking(userId, syncType, false, finalErrorMessage);
+      globalSyncProgressTracker.completeTracking(userId, syncType as 'zoom' | 'ghl', false, finalErrorMessage);
 
       return {
         success: false,
@@ -680,10 +680,10 @@ export class SyncScheduler {
 
   // Manual sync trigger
   async triggerManualSync(userId: number, syncType: string): Promise<SyncResult> {
-    if (syncType !== 'zoom' && syncType !== 'ghl') {
+    if (syncType !== 'zoom' && syncType !== 'ghl' && syncType !== 'tasksync') {
       throw new Error(`Invalid sync type: ${syncType}`);
     }
-    return await this.executeSync(userId, syncType as 'zoom' | 'ghl', 'manual');
+    return await this.executeSync(userId, syncType as 'zoom' | 'ghl' | 'tasksync', 'manual');
   }
 
   // Get currently running syncs for a user

@@ -115,15 +115,15 @@ export class ZoomAutomationIntegration {
       }
 
       // Extract participant emails from meeting data
-      const participantEmails = meeting.participantEmails || [];
+      const participantEmails = (meeting.participants || []).map(p => p.email).filter((email): email is string => !!email);
       
       // Process for automation
       await this.processTranscriptForAutomation(
         meetingId,
         transcriptContent,
-        meeting.topic,
+        meeting.title,
         participantEmails,
-        meeting.zoomMeetingUuid || ''
+        meeting.zoomMeetingId || ''
       );
       
     } catch (error) {
@@ -151,15 +151,15 @@ export class ZoomAutomationIntegration {
       let tradieVACount = 0;
       
       for (const { meeting, transcript } of meetingsWithTranscripts) {
-        if (this.isTradiVASession(meeting.topic)) {
+        if (this.isTradiVASession(meeting.title)) {
           tradieVACount++;
           
           await this.processTranscriptForAutomation(
             meeting.id,
-            transcript.content,
-            meeting.topic,
-            meeting.participantEmails || [],
-            meeting.zoomMeetingUuid || ''
+            transcript.rawText,
+            meeting.title,
+            (meeting.participants || []).map(p => p.email).filter((email): email is string => !!email),
+            meeting.zoomMeetingId || ''
           );
           
           // Add delay to avoid overwhelming the queue
