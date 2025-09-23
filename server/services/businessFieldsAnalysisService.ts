@@ -273,6 +273,7 @@ export class BusinessFieldsAnalysisService {
       businessDescription: ['business', 'service', 'provide', 'specialize', 'offer', 'work', 'do', 'help'],
       businessRunningLength: ['year', 'month', 'started', 'founded', 'operating', 'running', 'been in business', 'established'],
       website: ['website', 'site', 'www', '.com', '.net', '.org', 'online', 'web'],
+      socialPages: ['facebook', 'instagram', 'linkedin', 'twitter', 'social', 'page', 'profile', 'youtube', 'tiktok', 'social media'],
       primaryClientTypes: ['client', 'customer', 'serve', 'work with', 'target', 'market'],
       coreCompanyValues: ['value', 'believe', 'priority', 'important', 'focus', 'commitment', 'quality'],
       currentSoftwareTools: ['software', 'tool', 'system', 'use', 'platform', 'application', 'program']

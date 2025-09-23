@@ -119,7 +119,9 @@ export const AIMetadataDetailsModal: React.FC<AIMetadataDetailsModalProps> = ({
   const renderFieldMetadata = (field: FieldMetadata, stepKey: string) => {
     const fieldKey = `${stepKey}-${field.fieldName}`;
     const isExpanded = expandedFields.has(fieldKey);
-    const hasSourceQuotes = field.sourceQuotes && field.sourceQuotes.length > 0;
+    // Check for real sourceQuotes - must have actual content
+    const hasSourceQuotes = field.sourceQuotes && field.sourceQuotes.length > 0 && 
+      field.sourceQuotes.some(q => (q.text || q.quote || q.reason));
     const hasLogic = !!field.logicSummary;
     
     return (
@@ -189,8 +191,9 @@ export const AIMetadataDetailsModal: React.FC<AIMetadataDetailsModalProps> = ({
               </div>
             </div>
 
-            {/* Logic Summary */}
-            {field.logicSummary && (
+            {/* Logic Summary - only show if not generic */}
+            {field.logicSummary && 
+             !field.logicSummary.includes('Data extracted from meeting transcript') && (
               <div>
                 <p className="text-xs font-medium text-gray-500 mb-1">AI Logic:</p>
                 <div className="p-2 bg-blue-50 rounded text-sm text-blue-900">
@@ -199,24 +202,39 @@ export const AIMetadataDetailsModal: React.FC<AIMetadataDetailsModalProps> = ({
               </div>
             )}
 
-            {/* Source Quotes */}
+            {/* Source Quotes - only show if real quotes exist */}
             {hasSourceQuotes && (
               <div>
                 <p className="text-xs font-medium text-gray-500 mb-1">Source Evidence:</p>
                 <div className="space-y-2">
-                  {field.sourceQuotes!.map((quote, idx) => (
-                    <div key={idx} className="p-2 bg-gray-50 rounded border-l-2 border-blue-400">
-                      <p className="text-sm italic">"{quote.text}"</p>
-                      {quote.page && (
-                        <p className="text-xs text-gray-500 mt-1">Page {quote.page}</p>
-                      )}
-                      {quote.relevance && (
-                        <p className="text-xs text-gray-500">
-                          Relevance: {Math.round(quote.relevance * 100)}%
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                  {field.sourceQuotes!.map((quote, idx) => {
+                    // Handle both formats: quote.text and quote.quote
+                    const quoteText = quote.text || (quote as any).quote || '';
+                    const speaker = (quote as any).speaker;
+                    const timestamp = (quote as any).timestamp;
+                    const reason = (quote as any).reason;
+                    const confidence = (quote as any).confidence;
+                    
+                    // Skip empty quotes
+                    if (!quoteText && !reason) return null;
+                    
+                    return (
+                      <div key={idx} className="p-2 bg-gray-50 rounded border-l-2 border-blue-400">
+                        {quoteText && <p className="text-sm italic">"{quoteText}"</p>}
+                        {speaker && <p className="text-xs text-gray-600 mt-1">— {speaker}</p>}
+                        {timestamp && <p className="text-xs text-gray-500">{timestamp}</p>}
+                        {reason && <p className="text-xs text-gray-500 mt-1">{reason}</p>}
+                        {quote.page && (
+                          <p className="text-xs text-gray-500 mt-1">Page {quote.page}</p>
+                        )}
+                        {(quote.relevance || confidence) && (
+                          <p className="text-xs text-gray-500">
+                            Relevance: {Math.round((quote.relevance || confidence || 0) * 100)}%
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }).filter(Boolean)}
                 </div>
               </div>
             )}

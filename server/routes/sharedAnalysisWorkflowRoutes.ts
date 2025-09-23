@@ -3389,10 +3389,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 }
               };
             } else if (aiConfidenceScores?.autoAnalyzed) {
+              // Only show metadata if we have actual source quotes
+              // Don't show generic fallback messages
               aiMetadata[field] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
-                summary: 'Data extracted from meeting transcript'
+                summary: 'Data extracted from meeting transcript',
+                details: {
+                  sourceQuotes: [] // Empty array to indicate no real quotes
+                }
               };
             } else {
               aiMetadata[field] = {
