@@ -1461,7 +1461,7 @@ export class GHLService {
       for (const analysis of completedAnalyses) {
         try {
           processed++;
-          const shareUrl = `${appUrl}/share/${analysis.shareToken}`;
+          const shareUrl = `${appUrl}/share/typeform/${analysis.shareToken}`;
           
           console.log(`[GHL] Processing meeting ${analysis.meetingId}: ${analysis.title}`);
           

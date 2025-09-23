@@ -488,6 +488,32 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         });
       }
 
+      // Step 3.5: Send the share link to GHL webhook (for cleared analyses)
+      try {
+        console.log('🔗 [Interactive Clear] Sending share link to GHL webhook:', {
+          meetingId: meeting.id,
+          shareUrl: shareResponse.shareUrl,
+          timestamp: new Date().toISOString()
+        });
+        
+        const ghlResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/update-ghl`, {
+          method: 'POST',
+          data: {
+            mode: 'typeform',
+            expiresInDays: 30
+          }
+        });
+        
+        if (ghlResponse.success) {
+          console.log('✅ [Interactive Clear] Successfully sent to GHL:', ghlResponse.message);
+        } else {
+          console.warn('⚠️ [Interactive Clear] GHL update failed:', ghlResponse.message);
+        }
+      } catch (ghlError) {
+        console.error('❌ [Interactive Clear] Failed to send to GHL webhook:', ghlError);
+        // Don't block the workflow if GHL update fails
+      }
+
       // Step 4: Navigate the already-open window to the typeform URL
       if (shareResponse.shareUrl) {
         newWindow.location.href = shareResponse.shareUrl;
@@ -631,6 +657,32 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           title: "Loading Saved Analysis",
           description: "Opening your existing analysis with all saved data.",
         });
+      }
+
+      // Step 3.5: Send the share link to GHL webhook
+      try {
+        console.log('🔗 [Interactive] Sending share link to GHL webhook:', {
+          meetingId: meeting.id,
+          shareUrl: shareResponse.shareUrl,
+          timestamp: new Date().toISOString()
+        });
+        
+        const ghlResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/update-ghl`, {
+          method: 'POST',
+          data: {
+            mode: 'typeform',
+            expiresInDays: 30
+          }
+        });
+        
+        if (ghlResponse.success) {
+          console.log('✅ [Interactive] Successfully sent to GHL:', ghlResponse.message);
+        } else {
+          console.warn('⚠️ [Interactive] GHL update failed:', ghlResponse.message);
+        }
+      } catch (ghlError) {
+        console.error('❌ [Interactive] Failed to send to GHL webhook:', ghlError);
+        // Don't block the workflow if GHL update fails
       }
 
       // Step 4: Navigate the already-open window to the typeform URL
