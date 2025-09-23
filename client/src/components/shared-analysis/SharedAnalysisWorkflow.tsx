@@ -5,12 +5,15 @@ import { useParams } from 'wouter';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, AlertCircle, CheckCircle } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, AlertCircle, CheckCircle, Brain, FileText, Target, ListChecks } from 'lucide-react';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useStepDataCache } from '@/hooks/useStepDataCache';
 import { StepProgressIndicator } from './StepProgressIndicator';
 import { AnalysisStatusIndicator, type AnalysisStatus } from './AnalysisStatusIndicator';
 import { JobInviteModal } from '../job-invite/JobInviteModal';
+import { AIMetadataDetailsModal } from './AIMetadataDetailsModal';
 
 // Import step components normally for now (can be optimized with lazy loading later)
 import { StepPersonalProfile } from './StepPersonalProfile';
@@ -38,6 +41,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
   const [isStep2Loading, setIsStep2Loading] = useState(false);
   const [step2DonePolling, setStep2DonePolling] = useState(false);
+  
+  // New state for enhanced metadata display and auto-trigger
+  const [showMetadataModal, setShowMetadataModal] = useState(false);
+  const [aiMetadata, setAiMetadata] = useState<any>(null);
+  const [autoTriggerStatus, setAutoTriggerStatus] = useState<'idle' | 'checking' | 'triggered' | 'complete'>('idle');
+  const [hasAutoTriggered, setHasAutoTriggered] = useState<Set<number>>(new Set());
+  const [tabView, setTabView] = useState<'standard' | 'tabs'>('standard'); // For Steps 4-5 tab view
   // Step 6 no longer needs these state variables - it just shows a thank you message
   // const [allWorkflowData, setAllWorkflowData] = useState<any>(null);
   // const [step6Loading, setStep6Loading] = useState(false);
@@ -75,6 +85,161 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   
   // Get query client for cache invalidation
   const queryClient = useQueryClient();
+  
+  // Auto-trigger analysis for empty fields
+  useEffect(() => {
+    const checkAndTriggerAnalysis = async () => {
+      if (!isInitialized || !workflowState || autoTriggerStatus !== 'idle') return;
+      
+      const currentStep = workflowState.currentStep;
+      
+      // Only auto-trigger for steps 1-3 which have comprehensive analysis
+      if (currentStep >= 1 && currentStep <= 3 && !hasAutoTriggered.has(currentStep)) {
+        setAutoTriggerStatus('checking');
+        
+        const data = await getStepData(currentStep);
+        const isEmpty = checkIfStepEmpty(currentStep, data);
+        
+        if (isEmpty) {
+          console.log(`[AutoTrigger] Step ${currentStep} is empty, triggering analysis...`);
+          setAutoTriggerStatus('triggered');
+          setHasAutoTriggered(prev => new Set(prev).add(currentStep));
+          
+          // Trigger comprehensive analysis for empty fields
+          analyzeComprehensive().then(() => {
+            console.log('[AutoTrigger] Analysis complete');
+            setAutoTriggerStatus('complete');
+            // Refresh step data after analysis
+            getStepData(currentStep).then(freshData => {
+              setCurrentStepData(freshData);
+            });
+          }).catch(err => {
+            console.error('[AutoTrigger] Analysis failed:', err);
+            setAutoTriggerStatus('idle');
+          });
+        } else {
+          setAutoTriggerStatus('idle');
+        }
+      }
+    };
+    
+    checkAndTriggerAnalysis();
+  }, [workflowState?.currentStep, isInitialized, autoTriggerStatus, hasAutoTriggered, getStepData, analyzeComprehensive]);
+  
+  // Helper to check if step is empty
+  const checkIfStepEmpty = (stepNumber: number, data: any) => {
+    if (!data) return true;
+    
+    switch (stepNumber) {
+      case 1: // Personal Profile
+        return !data.fullName && !data.email;
+      case 2: // Business Core
+        return !data.website && 
+               (!data.primaryClientTypes || data.primaryClientTypes.length === 0) &&
+               (!data.coreCompanyValues || data.coreCompanyValues.length === 0);
+      case 3: // Operational Insights
+        return (!data.currentChallenges || data.currentChallenges.length === 0) &&
+               (!data.goals12Months || 
+                (typeof data.goals12Months === 'object' && 
+                 (!data.goals12Months.transcriptGoals || data.goals12Months.transcriptGoals.length === 0)));
+      default:
+        return false;
+    }
+  };
+  
+  // Collect and structure AI metadata from submission data
+  useEffect(() => {
+    if (submissionData?.aiConfidenceScores) {
+      const metadata = extractComprehensiveMetadata(submissionData);
+      setAiMetadata(metadata);
+    }
+  }, [submissionData]);
+  
+  // Helper to extract comprehensive metadata
+  const extractComprehensiveMetadata = (submission: any) => {
+    if (!submission?.aiConfidenceScores) return null;
+    
+    const scores = submission.aiConfidenceScores;
+    const metadata: any = {
+      overallMetrics: {
+        totalFields: 32, // Fixed count for all fields
+        analyzedFields: 0,
+        averageConfidence: 0,
+        aiModel: scores.model || 'claude-3-5-sonnet-20241022',
+        analysisTime: scores.analysisTime
+      }
+    };
+    
+    // Extract Step 1 metadata
+    if (scores.fieldMetadata?.step1) {
+      metadata.step1 = extractStepMetadata(scores.fieldMetadata.step1, 'Personal Profile');
+      metadata.overallMetrics.analyzedFields += metadata.step1.fields.length;
+    }
+    
+    // Extract Step 2 metadata
+    if (scores.fieldMetadata?.step2) {
+      metadata.step2 = extractStepMetadata(scores.fieldMetadata.step2, 'Business Core');
+      metadata.overallMetrics.analyzedFields += metadata.step2.fields.length;
+    }
+    
+    // Extract Step 3 metadata
+    if (scores.fieldMetadata?.step3) {
+      metadata.step3 = extractStepMetadata(scores.fieldMetadata.step3, 'Operational Insights');
+      metadata.overallMetrics.analyzedFields += metadata.step3.fields.length;
+    }
+    
+    // Calculate average confidence
+    const allConfidences: number[] = [];
+    ['step1', 'step2', 'step3'].forEach(step => {
+      if (metadata[step]) {
+        metadata[step].fields.forEach((field: any) => {
+          if (field.confidence) allConfidences.push(field.confidence);
+        });
+      }
+    });
+    
+    if (allConfidences.length > 0) {
+      metadata.overallMetrics.averageConfidence = 
+        allConfidences.reduce((sum, c) => sum + c, 0) / allConfidences.length;
+    }
+    
+    return metadata;
+  };
+  
+  // Helper to extract step metadata
+  const extractStepMetadata = (stepData: any, stepName: string) => {
+    const fields: any[] = [];
+    let totalConfidence = 0;
+    let confidenceCount = 0;
+    
+    Object.entries(stepData).forEach(([fieldName, fieldData]: [string, any]) => {
+      if (fieldData && typeof fieldData === 'object') {
+        const field = {
+          fieldName,
+          value: fieldData.value,
+          confidence: fieldData.confidence || 0.7,
+          model: fieldData.model || 'claude-3-5-sonnet-20241022',
+          source: fieldData.source || 'transcript',
+          sourceQuotes: fieldData.sourceQuotes || [],
+          logicSummary: fieldData.logicSummary,
+          details: fieldData.details
+        };
+        
+        fields.push(field);
+        if (field.confidence) {
+          totalConfidence += field.confidence;
+          confidenceCount++;
+        }
+      }
+    });
+    
+    return {
+      stepName,
+      fields,
+      completionPercentage: (fields.length / 11) * 100, // Approx 11 fields per step
+      overallConfidence: confidenceCount > 0 ? totalConfidence / confidenceCount : 0.7
+    };
+  };
 
 
 
@@ -830,33 +995,68 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         );
       
       case 4:
-        return (
-          <div>
-            <StepRoleObjectives
-              {...commonProps}
-              meetingId={workflowData?.meetingId}
-              initialData={currentStepData}
-              onDataChange={(data) => handleStepDataChange(4, data)}
-              onAiAnalyze={() => handleAiAnalyze(4)}
-              analysisStatus={analysisStatuses[4]}
-            />
-            <AnalysisStatusIndicator 
-              nextStepNumber={5} 
-              status={analysisStatuses[5]} 
-            />
-          </div>
-        );
-      
       case 5:
+        // Show Steps 4 and 5 as tabs for better organization
         return (
-          <div>
-            <StepKeyTasks
-              {...commonProps}
-              meetingId={workflowData?.meetingId}
-              initialData={currentStepData}
-              onDataChange={(data) => handleStepDataChange(5, data)}
-              onAiAnalyze={() => handleAiAnalyze(5)}
-            />
+          <div className="space-y-4">
+            {/* Tab navigation for Steps 4-5 */}
+            <Tabs value={`step${currentStep}`} onValueChange={(value) => {
+              const stepNum = parseInt(value.replace('step', ''));
+              if (stepNum === 4 || stepNum === 5) {
+                goToStep(stepNum);
+              }
+            }}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="step4" className="flex items-center gap-2">
+                  <Target className="w-4 h-4" />
+                  Core Role Objectives
+                  {workflowState.progress[3]?.isComplete && (
+                    <CheckCircle className="w-4 h-4 text-green-500" />
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="step5" className="flex items-center gap-2">
+                  <ListChecks className="w-4 h-4" />
+                  Key Tasks
+                  {workflowState.progress[4]?.isComplete && (
+                    <CheckCircle className="w-4 h-4 text-green-500" />
+                  )}
+                </TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="step4" className="mt-4">
+                <StepRoleObjectives
+                  {...commonProps}
+                  meetingId={workflowData?.meetingId}
+                  initialData={currentStep === 4 ? currentStepData : {}}
+                  onDataChange={(data) => handleStepDataChange(4, data)}
+                  onAiAnalyze={() => handleAiAnalyze(4)}
+                  analysisStatus={analysisStatuses[4]}
+                />
+              </TabsContent>
+              
+              <TabsContent value="step5" className="mt-4">
+                <StepKeyTasks
+                  {...commonProps}
+                  meetingId={workflowData?.meetingId}
+                  initialData={currentStep === 5 ? currentStepData : {}}
+                  onDataChange={(data) => handleStepDataChange(5, data)}
+                  onAiAnalyze={() => handleAiAnalyze(5)}
+                />
+              </TabsContent>
+            </Tabs>
+            
+            {/* Analysis status for next step */}
+            {currentStep === 5 && (
+              <div className="mt-4">
+                <Button 
+                  onClick={nextStep}
+                  className="w-full"
+                  disabled={!workflowState.canProceed}
+                >
+                  Continue to Final Review
+                </Button>
+              </div>
+            )}
           </div>
         );
       
@@ -892,21 +1092,58 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       {/* Header with Progress */}
       <div className="bg-white shadow-sm">
         <div className="max-w-6xl mx-auto py-4">
-          <StepProgressIndicator 
-            workflowState={workflowState}
-            onStepClick={(stepNumber) => {
-              // Allow navigation to any step that is:
-              // 1. The current step or before (backward navigation always allowed)
-              // 2. A completed step
-              // 3. The immediate next step after current step
-              if (stepNumber <= currentStep || 
-                  workflowState.progress[stepNumber - 1]?.isComplete ||
-                  stepNumber === currentStep + 1) {
-                goToStep(stepNumber);
-              } else {
-              }
-            }}
-          />
+          <div className="px-4">
+            <StepProgressIndicator 
+              workflowState={workflowState}
+              onStepClick={(stepNumber) => {
+                // Allow navigation to any step that is:
+                // 1. The current step or before (backward navigation always allowed)
+                // 2. A completed step
+                // 3. The immediate next step after current step
+                if (stepNumber <= currentStep || 
+                    workflowState.progress[stepNumber - 1]?.isComplete ||
+                    stepNumber === currentStep + 1) {
+                  goToStep(stepNumber);
+                } else {
+                }
+              }}
+            />
+            
+            {/* AI Metadata and Auto-trigger Status */}
+            <div className="flex items-center justify-between mt-4">
+              {/* Auto-trigger status indicator */}
+              <div className="flex items-center gap-3">
+                {autoTriggerStatus === 'triggered' && (
+                  <div className="flex items-center gap-2 text-sm text-blue-600">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Automatically analyzing empty fields...
+                  </div>
+                )}
+                {autoTriggerStatus === 'complete' && (
+                  <div className="flex items-center gap-2 text-sm text-green-600">
+                    <CheckCircle className="w-4 h-4" />
+                    Auto-analysis complete
+                  </div>
+                )}
+              </div>
+              
+              {/* AI Metadata Button - show when we have metadata */}
+              {aiMetadata && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowMetadataModal(true)}
+                  className="flex items-center gap-2"
+                >
+                  <Brain className="w-4 h-4" />
+                  View AI Analysis Details
+                  <Badge variant="secondary" className="ml-1">
+                    {aiMetadata?.overallMetrics?.analyzedFields || 0}/32 fields
+                  </Badge>
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -961,6 +1198,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         </div>
       </div>
 
+      {/* AI Metadata Details Modal */}
+      <AIMetadataDetailsModal
+        isOpen={showMetadataModal}
+        onClose={() => setShowMetadataModal(false)}
+        metadata={aiMetadata}
+        analysisProgress={isAnalyzing ? 50 : 100}
+        analysisStage={isAnalyzing ? 'analyzing' : 'complete'}
+        showProgressOnly={isAnalyzing && !aiMetadata}
+      />
+      
       {/* Job Invite Modal */}
       <JobInviteModal
         isOpen={isJobInviteModalOpen}
