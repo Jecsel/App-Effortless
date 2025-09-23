@@ -51,8 +51,6 @@ export function TimeAllocationSection({
     setIsAdjusting(true);
     
     setLocalData(prev => {
-      const newData: TimeAllocationData = { ...prev };
-      
       // Only allow changes to the first three fields - "Other" is auto-calculated
       if (field === 'other') {
         // Other field is read-only, ignore changes
@@ -69,6 +67,14 @@ export function TimeAllocationSection({
         };
       }
       
+      // Create new data object preserving all existing values
+      const newData: TimeAllocationData = {
+        adminWork: prev.adminWork,
+        clientWork: prev.clientWork,
+        businessDevelopment: prev.businessDevelopment,
+        other: prev.other
+      };
+      
       // Calculate the sum of the other two main fields (not including "Other")
       const mainFields = ['adminWork', 'clientWork', 'businessDevelopment'] as const;
       const otherMainFields = mainFields.filter(f => f !== field);
@@ -78,11 +84,11 @@ export function TimeAllocationSection({
       const maxAllowed = 100 - otherMainSum;
       const clampedValue = Math.min(newValue, maxAllowed);
       
-      // Update the field with the clamped value
+      // Update ONLY the field being changed
       newData[field] = clampedValue;
       
-      // Auto-calculate "Other" as the remainder
-      const mainFieldsTotal = otherMainFields.reduce((sum, f) => sum + newData[f], 0) + clampedValue;
+      // Auto-calculate "Other" as the remainder (sum of all three main fields)
+      const mainFieldsTotal = newData.adminWork + newData.clientWork + newData.businessDevelopment;
       newData.other = Math.max(0, 100 - mainFieldsTotal);
       
       return newData;
@@ -256,15 +262,7 @@ export function TimeAllocationSection({
         <div className="border rounded-lg p-4 space-y-6 bg-muted/5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {fieldConfig.map((field) => {
-              // Calculate dynamic max for the first three fields
               const isOtherField = field.key === 'other';
-              const mainFields = ['adminWork', 'clientWork', 'businessDevelopment'] as const;
-              const otherMainSum = isOtherField 
-                ? 0 
-                : mainFields
-                    .filter(f => f !== field.key)
-                    .reduce((sum, f) => sum + localData[f], 0);
-              const maxValue = isOtherField ? localData.other : (100 - otherMainSum);
               
               return (
                 <div key={field.key} className="space-y-3">
@@ -286,7 +284,7 @@ export function TimeAllocationSection({
                   <Slider
                     value={[localData[field.key]]}
                     onValueChange={([value]) => handleFieldChange(field.key, value)}
-                    max={isOtherField ? 100 : maxValue}
+                    max={100}
                     min={0}
                     step={5}
                     disabled={isOtherField}
