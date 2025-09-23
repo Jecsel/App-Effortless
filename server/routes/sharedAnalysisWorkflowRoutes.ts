@@ -3339,6 +3339,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         // Handle other Step 2 fields with AI analysis
         const step2AIFields = [
           { field: 'website', analysis: aiConfidenceScores?.websiteAnalysis },
+          { field: 'socialPages', analysis: aiConfidenceScores?.socialPagesAnalysis },
           { field: 'primaryClientTypes', analysis: aiConfidenceScores?.primaryClientTypesAnalysis },
           { field: 'coreCompanyValues', analysis: aiConfidenceScores?.coreCompanyValuesAnalysis },
           { field: 'currentSoftwareTools', analysis: aiConfidenceScores?.currentSoftwareToolsAnalysis },
