@@ -27,7 +27,7 @@ interface BusinessFieldsAnalysis {
   reasoning?: string;  // Explanation of selection logic
   sourceDetails?: any;
   metadata?: {
-    industryAnalysis?: {
+    industryTypeAnalysis?: {
       analysisPrompt?: string;
       sourceQuotes: Array<{
         quote: string;
@@ -123,6 +123,22 @@ interface BusinessFieldsAnalysis {
       confidence?: number;
       summary: string;
     };
+    socialPagesAnalysis?: {
+      analysisPrompt?: string;
+      sourceQuotes: Array<{
+        quote: string;
+        speaker: string;
+        timestamp: string;
+        reason: string;
+        confidence: number;
+      }>;
+      aiModel?: string;
+      aiProvider?: string;
+      logicSummary: string;
+      analysisTimestamp?: string;
+      confidence?: number;
+      summary: string;
+    };
     currentSoftwareToolsAnalysis?: {
       analysisPrompt?: string;
       sourceQuotes: Array<{
@@ -160,7 +176,7 @@ export class BusinessFieldsAnalysisService {
       const fieldMappings = [
         { field: 'website', metadataKey: 'websiteAnalysis', displayName: 'Website URL' },
         { field: 'socialPages', metadataKey: 'socialPagesAnalysis', displayName: 'Social Media Pages' },
-        { field: 'industryType', metadataKey: 'industryAnalysis', displayName: 'Industry Type' },
+        { field: 'industryType', metadataKey: 'industryTypeAnalysis', displayName: 'Industry Type' },
         { field: 'businessDescription', metadataKey: 'businessDescriptionAnalysis', displayName: 'Business Description' },
         { field: 'businessRunningLength', metadataKey: 'businessRunningLengthAnalysis', displayName: 'Time in Business' },
         { field: 'primaryClientTypes', metadataKey: 'primaryClientTypesAnalysis', displayName: 'Primary Client Types' },

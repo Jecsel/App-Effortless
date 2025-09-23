@@ -1316,7 +1316,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             // Add business-specific analysis metadata from BusinessOverviewOrchestrator
             sources: analysisResult.metadata?.sources || [],
             websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
-            industryAnalysis: analysisResult.metadata?.industryAnalysis,
+            industryTypeAnalysis: analysisResult.metadata?.industryTypeAnalysis,
             businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
             businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
             primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
@@ -2662,8 +2662,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         if (aiScores.websiteAnalysis) {
           metadata.websiteAnalysis = aiScores.websiteAnalysis;
         }
-        if (aiScores.industryAnalysis) {
-          metadata.industryAnalysis = aiScores.industryAnalysis;
+        if (aiScores.industryTypeAnalysis) {
+          metadata.industryTypeAnalysis = aiScores.industryTypeAnalysis;
         }
         if (aiScores.businessDescriptionAnalysis) {
           metadata.businessDescriptionAnalysis = aiScores.businessDescriptionAnalysis;
@@ -3179,7 +3179,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         SharedAnalysisLogger.info('DEBUG: Processing Step 2 field metadata', {
           token,
           step,
-          hasIndustryAnalysis: !!aiConfidenceScores?.industryAnalysis,
+          hasIndustryAnalysis: !!aiConfidenceScores?.industryTypeAnalysis,
           hasIndustryMetadata: !!aiConfidenceScores?.industryMetadata,
           industryType: stepData?.industryType
         });
@@ -3188,7 +3188,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         if (stepData?.industryType && !aiMetadata['industryType']) {
           // Check if we have industry detection metadata
           const industryMetadata = aiConfidenceScores?.industryMetadata || 
-                                    aiConfidenceScores?.industryAnalysis;
+                                    aiConfidenceScores?.industryTypeAnalysis;
           
           if (industryMetadata) {
             // Use the enhanced industry detection metadata
@@ -4069,6 +4069,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
     // Debug logging for step 2 response
     if (step === 2) {
+      const { token } = req.params;
       SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
         token,
         stepDataKeys: Object.keys(stepData),
@@ -4552,9 +4553,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     }
     
     // Add fallback metadata for other Step 2 fields if they weren't generated
-    if (!step2Metadata.industryAnalysis && analysisResults.phase1.industryType) {
-      const industryMetadata = analysisResults.phase1.metadata?.industryAnalysis || {};
-      step2Metadata.industryAnalysis = {
+    if (!step2Metadata.industryTypeAnalysis && analysisResults.phase1.industryType) {
+      const industryMetadata = analysisResults.phase1.metadata?.industryTypeAnalysis || {};
+      step2Metadata.industryTypeAnalysis = {
         confidence: analysisResults.phase1.confidence?.industryType || industryMetadata.confidence || 0.8,
         dataSource: 'ai_analysis',
         summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
@@ -4686,6 +4687,139 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
 
+    // Generate Step 3 metadata with sourceQuotes
+    let step3Metadata: any = {};
+    
+    try {
+      // Get the transcript text for metadata generation
+      const transcript = await db.select().from(transcripts).where(eq(transcripts.meetingId, meetingId)).limit(1);
+      
+      if (transcript.length > 0 && transcript[0].rawText) {
+        SharedAnalysisLogger.info('Generating detailed Step 3 metadata for comprehensive analysis', { meetingId });
+        
+        // Create a combined result object with all Step 3 fields
+        const step3Fields = {
+          currentChallenges: normalizedChallenges,
+          goals12Months: normalizedGoals12Months,
+          timeAllocation: analysisResults.phase2.timeAllocation,
+          teamStructure: analysisResults.phase1.teamStructure,
+          busyImpact: analysisResults.phase1.busyImpact
+        };
+        
+        // Import and use the Step 3 metadata service
+        const { OperationalInsightsMetadataService } = await import('../services/operationalInsightsMetadataService');
+        
+        // Generate detailed metadata with real sourceQuotes and analysisPrompt
+        const generatedStep3Metadata = await OperationalInsightsMetadataService.generateDetailedStep3Metadata(
+          transcript[0].rawText,
+          step3Fields
+        );
+        
+        // Use the generated metadata if available
+        if (generatedStep3Metadata) {
+          step3Metadata = generatedStep3Metadata;
+          SharedAnalysisLogger.info('Successfully generated detailed Step 3 metadata', { 
+            fieldsWithMetadata: Object.keys(step3Metadata).length 
+          });
+        }
+      } else {
+        SharedAnalysisLogger.info('No transcript available for Step 3 metadata generation', { meetingId });
+      }
+    } catch (metadataError) {
+      SharedAnalysisLogger.error('Failed to generate detailed Step 3 metadata, using fallback', metadataError);
+    }
+    
+    // Add fallback metadata for Step 3 fields if not generated
+    if (!step3Metadata.currentChallengesAnalysis && normalizedChallenges && normalizedChallenges.length > 0) {
+      step3Metadata.currentChallengesAnalysis = {
+        confidence: analysisResults.phase2.confidence?.currentChallenges || 0.7,
+        dataSource: 'ai_analysis',
+        summary: 'Current challenges identified from transcript',
+        details: {
+          analysisPrompt: 'Extract current business challenges and pain points',
+          sourceQuotes: [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: 'Challenges analyzed from business discussion',
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase2.confidence?.currentChallenges || 0.7,
+          summary: 'Current challenges identified from transcript'
+        }
+      };
+    }
+    
+    if (!step3Metadata.goals12MonthsAnalysis && normalizedGoals12Months) {
+      step3Metadata.goals12MonthsAnalysis = {
+        confidence: analysisResults.phase2.confidence?.goals12Months || 0.7,
+        dataSource: 'ai_analysis',
+        summary: '12-month goals extracted from discussion',
+        details: {
+          analysisPrompt: 'Extract goals and objectives for the next 12 months',
+          sourceQuotes: [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: 'Goals identified from future planning discussion',
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: analysisResults.phase2.confidence?.goals12Months || 0.7,
+          summary: '12-month goals extracted from discussion'
+        }
+      };
+    }
+    
+    if (!step3Metadata.timeAllocationAnalysis && analysisResults.phase2.timeAllocation) {
+      step3Metadata.timeAllocationAnalysis = {
+        confidence: 0.7,
+        dataSource: 'ai_analysis',
+        summary: 'Time allocation breakdown identified',
+        details: {
+          analysisPrompt: 'Extract time allocation percentages for different activities',
+          sourceQuotes: [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: 'Time allocation analyzed from work distribution discussion',
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: 0.7,
+          summary: 'Time allocation breakdown identified'
+        }
+      };
+    }
+    
+    if (!step3Metadata.teamStructureAnalysis && analysisResults.phase1.teamStructure) {
+      step3Metadata.teamStructureAnalysis = {
+        confidence: 0.7,
+        dataSource: 'ai_analysis',
+        summary: 'Team structure and size analyzed',
+        details: {
+          analysisPrompt: 'Extract team structure, size, and organizational information',
+          sourceQuotes: [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: 'Team structure identified from organizational discussion',
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: 0.7,
+          summary: 'Team structure and size analyzed'
+        }
+      };
+    }
+    
+    if (!step3Metadata.busyImpactAnalysis && analysisResults.phase1.busyImpact) {
+      step3Metadata.busyImpactAnalysis = {
+        confidence: 0.7,
+        dataSource: 'ai_analysis',
+        summary: 'Business impact of workload analyzed',
+        details: {
+          analysisPrompt: 'Extract how being busy impacts quote response times and service quality',
+          sourceQuotes: [],
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'claude',
+          logicSummary: 'Busy impact analyzed from service quality discussion',
+          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: 0.7,
+          summary: 'Business impact of workload analyzed'
+        }
+      };
+    }
+
     // Combine all data for saving
     const allData = {
       ...phase1Data,
@@ -4703,7 +4837,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         // Add Step 1 metadata with proper structure
         ...step1Metadata,
         // Add Step 2 metadata with proper structure
-        ...step2Metadata
+        ...step2Metadata,
+        // Add Step 3 metadata with proper structure
+        ...step3Metadata
       },
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,
