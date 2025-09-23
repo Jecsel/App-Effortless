@@ -4473,6 +4473,7 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         // Create a combined result object with all Step 2 fields  
         const step2Fields = {
           website: analysisResults.phase1.website,
+          socialPages: analysisResults.phase1.socialPages,
           industryType: analysisResults.phase1.industryType,
           businessDescription: analysisResults.phase2.businessDescription,
           businessRunningLength: analysisResults.phase1.businessRunningLength,
@@ -4545,14 +4546,19 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     if (!step2Metadata.socialPagesAnalysis && analysisResults.phase1.socialPages) {
       const socialPagesMetadata = analysisResults.phase1.metadata?.socialPagesAnalysis || {};
       step2Metadata.socialPagesAnalysis = {
-        analysisPrompt: socialPagesMetadata.analysisPrompt || 'Extract social media pages and profiles from conversation',
-        sourceQuotes: socialPagesMetadata.sourceQuotes || [],
-        aiModel: socialPagesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-        aiProvider: socialPagesMetadata.aiProvider || 'claude',
-        logicSummary: socialPagesMetadata.logicSummary || socialPagesMetadata.summary || 'Social media presence analyzed from discussion',
-        analysisTimestamp: socialPagesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-        confidence: socialPagesMetadata.confidence || analysisResults.phase1.confidence?.socialPages || 0.7,
-        summary: socialPagesMetadata.summary || 'Social media pages identified from transcript'
+        confidence: analysisResults.phase1.confidence?.socialPages || socialPagesMetadata.confidence || 0.7,
+        dataSource: 'ai_analysis',
+        summary: socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`,
+        details: {
+          analysisPrompt: socialPagesMetadata.analysisPrompt || 'Extract social media pages and profiles from conversation',
+          sourceQuotes: socialPagesMetadata.sourceQuotes || [],
+          aiModel: socialPagesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: socialPagesMetadata.aiProvider || 'claude',
+          logicSummary: socialPagesMetadata.logicSummary || socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`,
+          analysisTimestamp: socialPagesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+          confidence: socialPagesMetadata.confidence || analysisResults.phase1.confidence?.socialPages || 0.7,
+          summary: socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`
+        }
       };
     }
     
