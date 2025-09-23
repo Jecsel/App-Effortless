@@ -213,7 +213,7 @@ export class BusinessFieldsAnalysisService {
     
     const response = await aiProvider.getCompletion({
       prompt,
-      maxTokens: 1500,
+      maxTokens: 3000,  // Increased to prevent truncation
       temperature: 0.1,
       responseFormat: 'json'
     });
@@ -413,13 +413,44 @@ Remember:
         contentPreview: content.substring(0, 500)
       });
       
-      const jsonMatch = content.match(/\{[\s\S]*?\}/);
-      if (!jsonMatch) {
-        SharedAnalysisLogger.warn('No JSON found in AI response for field metadata');
-        throw new Error('No JSON found in response');
+      // Try to extract JSON - be more flexible with the regex
+      let jsonStr = content;
+      
+      // First try to find a complete JSON object
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        jsonStr = jsonMatch[0];
       }
       
-      const parsed = JSON.parse(jsonMatch[0]);
+      // Clean up common issues
+      // Remove any trailing incomplete JSON
+      const lastCompleteQuote = jsonStr.lastIndexOf('"}');
+      const lastCompleteBracket = jsonStr.lastIndexOf('}]');
+      const lastCompleteCurly = jsonStr.lastIndexOf('}}');
+      
+      if (lastCompleteQuote > 0 || lastCompleteBracket > 0 || lastCompleteCurly > 0) {
+        const cutoffPoint = Math.max(lastCompleteQuote, lastCompleteBracket, lastCompleteCurly);
+        const afterCutoff = jsonStr.substring(cutoffPoint + 2);
+        // If what's after looks incomplete, truncate there
+        if (afterCutoff && !afterCutoff.includes('}')) {
+          jsonStr = jsonStr.substring(0, cutoffPoint + 2);
+          // Try to close the JSON properly
+          const openBrackets = (jsonStr.match(/\[/g) || []).length;
+          const closeBrackets = (jsonStr.match(/\]/g) || []).length;
+          const openCurly = (jsonStr.match(/\{/g) || []).length;
+          const closeCurly = (jsonStr.match(/\}/g) || []).length;
+          
+          // Add missing closing brackets
+          for (let i = 0; i < openBrackets - closeBrackets; i++) {
+            jsonStr += ']';
+          }
+          for (let i = 0; i < openCurly - closeCurly; i++) {
+            jsonStr += '}';
+          }
+        }
+      }
+      
+      const parsed = JSON.parse(jsonStr);
       
       // Validate sourceQuotes
       const sourceQuotes = parsed.sourceQuotes || [];
