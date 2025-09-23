@@ -5074,8 +5074,10 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         ...step1Metadata,
         // Add Step 2 metadata with proper structure
         ...step2Metadata,
-        // Add Step 3 metadata with proper structure
-        ...step3Metadata
+        // Add Step 3 metadata in the correct nested structure for retrieval
+        fieldMetadata: {
+          step3: step3Metadata
+        }
       },
       aiAnalysisMetadata: {
         phase1Confidence: analysisResults.phase1.confidence,

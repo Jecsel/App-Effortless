@@ -150,7 +150,7 @@ Important:
             responseFormat: 'json'
           });
           
-          const parsedResponse = this.parseAiResponse(response);
+          const parsedResponse = this.parseAiResponse(response.content);
           
           // Map field key to metadata key with "Analysis" suffix
           const metadataKey = this.getMetadataKey(fieldKey);
