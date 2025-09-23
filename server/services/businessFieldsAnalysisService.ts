@@ -218,7 +218,17 @@ export class BusinessFieldsAnalysisService {
       responseFormat: 'json'
     });
     
-    const result = this.parseFieldAnalysisResponse(response.content, fieldValue);
+    let result = this.parseFieldAnalysisResponse(response.content, fieldValue);
+    
+    // If no sourceQuotes found but confidence > 0, attempt fallback extraction
+    if (result.sourceQuotes.length === 0 && result.confidence > 0) {
+      SharedAnalysisLogger.info('Attempting fallback quote extraction for field', { fieldName, displayName });
+      const fallbackQuotes = this.extractQuotesWithKeywords(transcriptText, fieldName, displayName, fieldValue);
+      if (fallbackQuotes.length > 0) {
+        result.sourceQuotes = fallbackQuotes;
+        result.logicSummary = `${result.logicSummary} (Quotes extracted via keyword matching)`;
+      }
+    }
     
     // Add AI metadata
     result.analysisPrompt = prompt;
@@ -230,66 +240,240 @@ export class BusinessFieldsAnalysisService {
   }
   
   /**
-   * Build AI prompt for individual field analysis
+   * Fallback method to extract quotes using keyword matching
    */
-  private static buildFieldAnalysisPrompt(fieldName: string, displayName: string, transcriptText: string): string {
-    return `
-I need you to analyze this business conversation and focus specifically on extracting information about "${displayName}".
-
-Here's the conversation:
-${transcriptText}
-
-Your job:
-1. Find ALL mentions related to ${displayName} in the conversation
-2. Extract direct quotes that support your findings
-3. Explain your reasoning for each quote
-4. Rate your confidence for each quote (0.1 to 1.0)
-5. Provide a summary of what you discovered
-
-Return your analysis in this JSON format:
-{
-  "sourceQuotes": [
-    {
-      "quote": "exact text from conversation",
-      "speaker": "who said it",
-      "timestamp": "[timestamp if available]",
-      "reason": "why this quote is relevant to ${displayName}",
-      "confidence": 0.8
-    }
-  ],
-  "logicSummary": "explain your overall reasoning and how you arrived at your conclusions",
-  "confidence": 0.8,
-  "summary": "concise summary of the ${displayName} information found"
-}
-
-Focus on being thorough and finding all relevant information, even if it's subtle or implied.`;
+  private static extractQuotesWithKeywords(
+    transcriptText: string,
+    fieldName: string,
+    displayName: string,
+    fieldValue: any
+  ): any[] {
+    const quotes: any[] = [];
+    const lines = transcriptText.split('\n');
+    
+    // Define keywords for each field
+    const keywordMap: Record<string, string[]> = {
+      businessDescription: ['business', 'service', 'provide', 'specialize', 'offer', 'work', 'do', 'help'],
+      businessRunningLength: ['year', 'month', 'started', 'founded', 'operating', 'running', 'been in business', 'established'],
+      website: ['website', 'site', 'www', '.com', '.net', '.org', 'online', 'web'],
+      primaryClientTypes: ['client', 'customer', 'serve', 'work with', 'target', 'market'],
+      coreCompanyValues: ['value', 'believe', 'priority', 'important', 'focus', 'commitment', 'quality'],
+      currentSoftwareTools: ['software', 'tool', 'system', 'use', 'platform', 'application', 'program']
+    };
+    
+    const keywords = keywordMap[fieldName] || [displayName.toLowerCase()];
+    
+    lines.forEach((line, index) => {
+      const lowerLine = line.toLowerCase();
+      
+      // Check if line contains any relevant keywords
+      const hasKeyword = keywords.some(keyword => lowerLine.includes(keyword.toLowerCase()));
+      
+      if (hasKeyword && line.trim().length > 10) {
+        // Try to extract speaker from line format (e.g., "Speaker: text")
+        const speakerMatch = line.match(/^([^:]+):\s*(.+)$/);
+        const speaker = speakerMatch ? speakerMatch[1] : 'Unknown';
+        const text = speakerMatch ? speakerMatch[2] : line;
+        
+        quotes.push({
+          quote: text.trim(),
+          speaker: speaker.trim(),
+          timestamp: `[Line ${index + 1}]`,
+          reason: `Contains keywords related to ${displayName}`,
+          confidence: 0.3
+        });
+        
+        // Limit to 3 fallback quotes
+        if (quotes.length >= 3) return;
+      }
+    });
+    
+    return quotes;
   }
   
   /**
-   * Parse field analysis response
+   * Build AI prompt for individual field analysis
+   */
+  private static buildFieldAnalysisPrompt(fieldName: string, displayName: string, transcriptText: string): string {
+    // Format the transcript to make it easier to extract quotes
+    const formattedTranscript = transcriptText.split('\n').map((line, index) => 
+      `[Line ${index + 1}] ${line}`
+    ).join('\n');
+    
+    return `
+I need you to analyze this business conversation and extract information about "${displayName}".
+
+CRITICAL REQUIREMENTS:
+- You MUST find and include actual quotes from the conversation
+- If you set confidence > 0, you MUST have supporting quotes
+- If you cannot find any quotes, set confidence to 0 and explain why in logicSummary
+- Empty sourceQuotes array is NOT acceptable if you found any information
+
+Here's the conversation (with line numbers for reference):
+${formattedTranscript}
+
+Your task:
+1. Search for ALL mentions related to ${displayName}
+2. Extract EXACT quotes from the conversation (copy text verbatim)
+3. Include speaker names and line numbers or timestamps
+4. Explain why each quote is relevant
+5. Rate confidence for each quote (0.1 to 1.0)
+
+REQUIRED JSON format (all fields mandatory):
+{
+  "sourceQuotes": [
+    {
+      "quote": "exact text copied from conversation - DO NOT paraphrase",
+      "speaker": "speaker name from transcript",
+      "timestamp": "[Line X] or [00:00:00] if available",
+      "reason": "why this quote relates to ${displayName}",
+      "confidence": 0.8
+    }
+  ],
+  "logicSummary": "explain how you identified the ${displayName} from these quotes",
+  "confidence": 0.8,
+  "summary": "brief summary of the ${displayName} found"
+}
+
+EXAMPLE of GOOD sourceQuotes for "${displayName}":
+${this.getExampleQuotes(fieldName, displayName)}
+
+Remember: 
+- Copy quotes EXACTLY as they appear in the transcript
+- Include multiple quotes if they exist
+- If truly no quotes exist, set confidence to 0 and explain why`;
+  }
+  
+  /**
+   * Provide field-specific examples to guide the AI
+   */
+  private static getExampleQuotes(fieldName: string, displayName: string): string {
+    const examples: Record<string, string> = {
+      businessDescription: `
+{
+  "quote": "We specialize in residential plumbing and heating services",
+  "speaker": "Business Owner",
+  "timestamp": "[Line 42]",
+  "reason": "Direct description of business services",
+  "confidence": 0.95
+}`,
+      businessRunningLength: `
+{
+  "quote": "We've been operating for about 14 years now",
+  "speaker": "Owner",
+  "timestamp": "[Line 15]",
+  "reason": "Direct statement about business duration",
+  "confidence": 0.9
+}`,
+      website: `
+{
+  "quote": "You can find us at www.ourcompany.com",
+  "speaker": "Representative",
+  "timestamp": "[Line 78]",
+  "reason": "Explicit mention of company website",
+  "confidence": 1.0
+}`,
+      primaryClientTypes: `
+{
+  "quote": "Most of our clients are homeowners and property managers",
+  "speaker": "Sales Manager",
+  "timestamp": "[Line 23]",
+  "reason": "Describes primary customer base",
+  "confidence": 0.85
+}`,
+      coreCompanyValues: `
+{
+  "quote": "Quality and customer satisfaction are our top priorities",
+  "speaker": "CEO",
+  "timestamp": "[Line 67]",
+  "reason": "Explicitly states company values",
+  "confidence": 0.9
+}`,
+      currentSoftwareTools: `
+{
+  "quote": "We use Xero for accounting and ServiceM8 for job management",
+  "speaker": "Operations Manager",
+  "timestamp": "[Line 102]",
+  "reason": "Mentions specific software tools used",
+  "confidence": 0.95
+}`
+    };
+    
+    return examples[fieldName] || examples.businessDescription;
+  }
+  
+  /**
+   * Parse field analysis response with validation
    */
   private static parseFieldAnalysisResponse(content: string, fieldValue: any): any {
     try {
+      // Log the raw AI response for debugging
+      SharedAnalysisLogger.debug('Raw AI response for field metadata:', { 
+        contentLength: content.length,
+        contentPreview: content.substring(0, 500)
+      });
+      
       const jsonMatch = content.match(/\{[\s\S]*?\}/);
       if (!jsonMatch) {
+        SharedAnalysisLogger.warn('No JSON found in AI response for field metadata');
         throw new Error('No JSON found in response');
       }
       
       const parsed = JSON.parse(jsonMatch[0]);
       
-      // Ensure required fields exist
+      // Validate sourceQuotes
+      const sourceQuotes = parsed.sourceQuotes || [];
+      const confidence = typeof parsed.confidence === 'number' ? parsed.confidence : 0.5;
+      
+      // If confidence > 0 but no quotes, log a warning
+      if (confidence > 0 && sourceQuotes.length === 0) {
+        SharedAnalysisLogger.warn('AI returned confidence > 0 but no sourceQuotes', {
+          confidence,
+          fieldValue,
+          summary: parsed.summary
+        });
+        
+        // Attempt to extract quotes from summary if available
+        if (parsed.summary && parsed.summary.includes('"')) {
+          SharedAnalysisLogger.info('Attempting to extract quotes from summary');
+          const quotesInSummary = parsed.summary.match(/"([^"]+)"/g);
+          if (quotesInSummary) {
+            sourceQuotes.push({
+              quote: quotesInSummary[0].replace(/"/g, ''),
+              speaker: 'Unknown',
+              timestamp: '[Unknown]',
+              reason: 'Extracted from AI summary',
+              confidence: confidence * 0.5
+            });
+          }
+        }
+      }
+      
+      // Log successful extraction
+      if (sourceQuotes.length > 0) {
+        SharedAnalysisLogger.info('Successfully extracted sourceQuotes', {
+          count: sourceQuotes.length,
+          firstQuote: sourceQuotes[0]?.quote?.substring(0, 100)
+        });
+      }
+      
       return {
-        sourceQuotes: parsed.sourceQuotes || [],
+        sourceQuotes,
         logicSummary: parsed.logicSummary || 'Analysis completed',
-        confidence: typeof parsed.confidence === 'number' ? parsed.confidence : 0.5,
+        confidence,
         summary: parsed.summary || (Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue))
       };
     } catch (error) {
-      // Fallback structure
+      SharedAnalysisLogger.error('Failed to parse field analysis response', { 
+        error: error instanceof Error ? error.message : error,
+        contentPreview: content.substring(0, 200)
+      });
+      
+      // Fallback structure with 0 confidence if parsing fails
       return {
         sourceQuotes: [],
-        logicSummary: 'Analysis completed with basic extraction',
-        confidence: 0.5,
+        logicSummary: 'Analysis failed - could not parse AI response',
+        confidence: 0,
         summary: Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue)
       };
     }
@@ -447,8 +631,8 @@ Focus on being thorough and finding all relevant information, even if it's subtl
     }
     
     // Remove duplicates
-    const uniqueValid = [...new Set(validIndustries)];
-    const uniqueCustom = [...new Set(customIndustries)];
+    const uniqueValid = Array.from(new Set(validIndustries));
+    const uniqueCustom = Array.from(new Set(customIndustries));
     
     // If no valid industries found but have custom, add 'Other'
     if (uniqueValid.length === 0 && uniqueCustom.length > 0) {
@@ -643,7 +827,7 @@ Analyze carefully and provide accurate industry classification.`
       // Merge custom industries from mapping and original response
       const originalCustom = parsed.customIndustries || [];
       const mappedCustom = mappedIndustries.customIndustries || [];
-      parsed.customIndustries = [...new Set([...originalCustom, ...mappedCustom])];
+      parsed.customIndustries = Array.from(new Set([...originalCustom, ...mappedCustom]));
       
       // If no valid industries found, use 'Other' with custom industries
       if (parsed.selectedIndustries.length === 0) {
@@ -653,7 +837,7 @@ Analyze carefully and provide accurate industry classification.`
           const industryMapping = this.mapToIndustryTypes(parsed.industryType);
           parsed.selectedIndustries = industryMapping.selectedIndustries;
           if (industryMapping.customIndustries?.length) {
-            parsed.customIndustries = [...new Set([...parsed.customIndustries, ...industryMapping.customIndustries])];
+            parsed.customIndustries = Array.from(new Set([...parsed.customIndustries, ...industryMapping.customIndustries]));
           }
         }
       }
