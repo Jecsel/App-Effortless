@@ -2104,7 +2104,7 @@ Return ONLY a JSON object with this exact structure:
           refinedObjective.priorityStructure.coreResponsibilities.length !== 5) {
         // Pad or trim to exactly 5
         const responsibilities = refinedObjective.priorityStructure?.coreResponsibilities || [];
-        while (responsibilities.length < 6) {
+        while (responsibilities.length < 5) {
           responsibilities.push(`Responsibility ${responsibilities.length + 1}`);
         }
         refinedObjective.priorityStructure.coreResponsibilities = responsibilities.slice(0, 5);
@@ -2114,7 +2114,7 @@ Return ONLY a JSON object with this exact structure:
           refinedObjective.priorityStructure.successMetrics.length !== 5) {
         // Pad or trim to exactly 5
         const metrics = refinedObjective.priorityStructure?.successMetrics || [];
-        while (metrics.length < 6) {
+        while (metrics.length < 5) {
           metrics.push(`Metric ${metrics.length + 1}`);
         }
         refinedObjective.priorityStructure.successMetrics = metrics.slice(0, 5);
