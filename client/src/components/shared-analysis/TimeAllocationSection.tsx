@@ -3,7 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Clock, AlertCircle, CheckCircle2, Scale } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Clock, AlertCircle, CheckCircle2, Scale, Calculator } from 'lucide-react';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { cn } from '@/lib/utils';
 
@@ -45,78 +46,44 @@ export function TimeAllocationSection({
     }
   }, [localData, onChange, isValid, onValidationChange]);
 
-  // Smart percentage adjustment when one field changes
+  // Smart percentage adjustment - only "Other" field auto-adjusts
   const handleFieldChange = useCallback((field: keyof TimeAllocationData, newValue: number) => {
     setIsAdjusting(true);
     
     setLocalData(prev => {
-      const oldValue = prev[field];
-      const difference = newValue - oldValue;
+      const newData: TimeAllocationData = { ...prev };
       
-      // If setting to 100%, zero out all others
+      // Only allow changes to the first three fields - "Other" is auto-calculated
+      if (field === 'other') {
+        // Other field is read-only, ignore changes
+        return prev;
+      }
+      
+      // Special case: If setting to 100%, zero out all others
       if (newValue === 100) {
-        const newData: TimeAllocationData = {
-          adminWork: 0,
-          clientWork: 0,
-          businessDevelopment: 0,
+        return {
+          adminWork: field === 'adminWork' ? 100 : 0,
+          clientWork: field === 'clientWork' ? 100 : 0,
+          businessDevelopment: field === 'businessDevelopment' ? 100 : 0,
           other: 0
         };
-        newData[field] = 100;
-        return newData;
       }
       
-      // Calculate the sum of other fields
-      const otherFields = (Object.keys(prev) as Array<keyof TimeAllocationData>)
-        .filter(key => key !== field);
-      const otherSum = otherFields.reduce((sum, key) => sum + prev[key], 0);
+      // Calculate the sum of the other two main fields (not including "Other")
+      const mainFields = ['adminWork', 'clientWork', 'businessDevelopment'] as const;
+      const otherMainFields = mainFields.filter(f => f !== field);
+      const otherMainSum = otherMainFields.reduce((sum, f) => sum + prev[f], 0);
       
-      // If other fields sum to 0, distribute equally
-      if (otherSum === 0) {
-        const distribution = (100 - newValue) / 3;
-        const newData: TimeAllocationData = { ...prev };
-        newData[field] = newValue;
-        otherFields.forEach(key => {
-          newData[key] = Math.round(distribution);
-        });
-        
-        // Adjust for rounding errors
-        const newTotal = Object.values(newData).reduce((sum, val) => sum + val, 0);
-        if (newTotal !== 100) {
-          // Add/subtract difference to the first other field
-          newData[otherFields[0]] += (100 - newTotal);
-        }
-        
-        return newData;
-      }
+      // Limit the new value so the sum of the three main fields doesn't exceed 100
+      const maxAllowed = 100 - otherMainSum;
+      const clampedValue = Math.min(newValue, maxAllowed);
       
-      // Distribute the difference proportionally among other fields
-      const newData: TimeAllocationData = { ...prev };
-      newData[field] = newValue;
+      // Update the field with the clamped value
+      newData[field] = clampedValue;
       
-      let remainingDifference = -difference;
-      const adjustments: Partial<TimeAllocationData> = {};
-      
-      // Calculate proportional adjustments
-      otherFields.forEach(key => {
-        const proportion = prev[key] / otherSum;
-        const adjustment = Math.round(remainingDifference * proportion);
-        const newFieldValue = Math.max(0, Math.min(100, prev[key] + adjustment));
-        adjustments[key] = newFieldValue;
-      });
-      
-      // Apply adjustments
-      Object.assign(newData, adjustments);
-      
-      // Fix any rounding errors to ensure total is exactly 100
-      const currentTotal = Object.values(newData).reduce((sum, val) => sum + val, 0);
-      if (currentTotal !== 100) {
-        const diff = 100 - currentTotal;
-        // Find the field with the largest value (excluding the one being changed) to absorb rounding error
-        const largestOtherField = otherFields.reduce((max, key) => 
-          newData[key] > newData[max] ? key : max
-        );
-        newData[largestOtherField] = Math.max(0, newData[largestOtherField] + diff);
-      }
+      // Auto-calculate "Other" as the remainder
+      const mainFieldsTotal = otherMainFields.reduce((sum, f) => sum + newData[f], 0) + clampedValue;
+      newData.other = Math.max(0, 100 - mainFieldsTotal);
       
       return newData;
     });
@@ -249,7 +216,7 @@ export function TimeAllocationSection({
           )}
         </div>
         <CardDescription>
-          How do you currently spend your working time? Adjust one slider and others will automatically balance.
+          How do you currently spend your working time? Adjust the first three activities and "Other" will automatically calculate.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -282,49 +249,61 @@ export function TimeAllocationSection({
           )}
         </div>
 
-        {/* Auto-Balance Button */}
-        <div className="flex justify-end">
-          <Button
-            variant={isValid ? "outline" : "default"}
-            size="sm"
-            onClick={handleAutoBalance}
-            disabled={isValid}
-            className="gap-2"
-            data-testid="button-auto-balance"
-          >
-            <Scale className="w-4 h-4" />
-            Balance to 100%
-          </Button>
-        </div>
+        {/* Auto-Balance Button - Hidden since it auto-balances */}
+        {/* Removed as percentages now always total 100% automatically */}
 
         {/* Time Allocation Fields - Visually Grouped */}
         <div className="border rounded-lg p-4 space-y-6 bg-muted/5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {fieldConfig.map((field) => (
-              <div key={field.key} className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium flex items-center gap-2">
-                    <div className={cn("w-3 h-3 rounded-full", field.color)} />
-                    {field.label}
-                  </label>
-                  <span className="text-sm font-bold tabular-nums">
-                    {localData[field.key]}%
-                  </span>
+            {fieldConfig.map((field) => {
+              // Calculate dynamic max for the first three fields
+              const isOtherField = field.key === 'other';
+              const mainFields = ['adminWork', 'clientWork', 'businessDevelopment'] as const;
+              const otherMainSum = isOtherField 
+                ? 0 
+                : mainFields
+                    .filter(f => f !== field.key)
+                    .reduce((sum, f) => sum + localData[f], 0);
+              const maxValue = isOtherField ? localData.other : (100 - otherMainSum);
+              
+              return (
+                <div key={field.key} className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium flex items-center gap-2">
+                      <div className={cn("w-3 h-3 rounded-full", field.color)} />
+                      {field.label}
+                      {isOtherField && (
+                        <Badge variant="secondary" className="text-xs gap-1">
+                          <Calculator className="w-3 h-3" />
+                          Auto-calculated
+                        </Badge>
+                      )}
+                    </label>
+                    <span className="text-sm font-bold tabular-nums">
+                      {localData[field.key]}%
+                    </span>
+                  </div>
+                  <Slider
+                    value={[localData[field.key]]}
+                    onValueChange={([value]) => handleFieldChange(field.key, value)}
+                    max={isOtherField ? 100 : maxValue}
+                    min={0}
+                    step={5}
+                    disabled={isOtherField}
+                    className={cn(
+                      "w-full",
+                      isOtherField && "opacity-50 cursor-not-allowed"
+                    )}
+                    data-testid={`slider-${field.key}`}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {isOtherField 
+                      ? "Automatically calculated to maintain 100% total"
+                      : field.description}
+                  </p>
                 </div>
-                <Slider
-                  value={[localData[field.key]]}
-                  onValueChange={([value]) => handleFieldChange(field.key, value)}
-                  max={100}
-                  min={0}
-                  step={5}
-                  className="w-full"
-                  data-testid={`slider-${field.key}`}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {field.description}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Visual Breakdown Bar */}
@@ -352,20 +331,7 @@ export function TimeAllocationSection({
           </div>
         </div>
 
-        {/* Validation Message */}
-        {!isValid && (
-          <div className="flex items-start gap-2 p-3 bg-destructive/10 rounded-lg">
-            <AlertCircle className="w-4 h-4 text-destructive mt-0.5" />
-            <div className="flex-1 space-y-1">
-              <p className="text-sm font-medium text-destructive">
-                Percentages must total 100%
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Use the sliders to adjust or click "Balance to 100%" to automatically distribute.
-              </p>
-            </div>
-          </div>
-        )}
+        {/* Validation Message - Not needed anymore since always totals 100% */}
       </CardContent>
     </Card>
   );
