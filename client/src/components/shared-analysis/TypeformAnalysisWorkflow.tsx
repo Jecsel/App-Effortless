@@ -2180,7 +2180,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   const handleResponseChange = useCallback((value: any) => {
     // Update local state immediately
-    setResponses({ ...responses, [currentQuestion.id]: value });
+    // Special handling for objectives to sync both fields
+    if (currentQuestion.id === 'objectives') {
+      setResponses({ 
+        ...responses, 
+        objectives: value,
+        coreObjectives: value  // Sync with backend field name
+      });
+    } else {
+      setResponses({ ...responses, [currentQuestion.id]: value });
+    }
     
     // Clear existing save timer
     if (saveTimer) {
@@ -2468,6 +2477,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                             fullObjective: updatedPriorityStruct
                                           };
                                         }
+                                        // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                         handleResponseChange(newObjectives);
                                       }}
                                       placeholder="Enter responsibility"
@@ -2495,6 +2505,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                             fullObjective: updatedPriorityStruct
                                           };
                                         }
+                                        // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                         handleResponseChange(newObjectives);
                                       }}
                                       className="text-red-500 hover:text-red-700 h-6 w-6 p-0"
@@ -2525,6 +2536,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         fullObjective: updatedPriorityStruct
                                       };
                                     }
+                                    // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                     handleResponseChange(newObjectives);
                                   }}
                                   className="w-full text-xs"
@@ -2576,6 +2588,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                             fullObjective: updatedPriorityStruct
                                           };
                                         }
+                                        // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                         handleResponseChange(newObjectives);
                                       }}
                                       placeholder="Enter success metric"
@@ -2603,6 +2616,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                             fullObjective: updatedPriorityStruct
                                           };
                                         }
+                                        // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                         handleResponseChange(newObjectives);
                                       }}
                                       className="text-red-500 hover:text-red-700 h-6 w-6 p-0"
@@ -2633,6 +2647,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                                         fullObjective: updatedPriorityStruct
                                       };
                                     }
+                                    // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                                     handleResponseChange(newObjectives);
                                   }}
                                   className="w-full text-xs"
@@ -2667,6 +2682,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                       size="sm"
                       onClick={() => {
                         const newObjectives = objectives.filter((_: any, i: number) => i !== index);
+                        // handleResponseChange now automatically syncs both objectives and coreObjectives fields
                         handleResponseChange(newObjectives);
                       }}
                       className="text-red-500 hover:text-red-700"
@@ -2680,7 +2696,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <Button
               type="button"
               variant="outline"
-              onClick={() => handleResponseChange([...objectives, { objective: '' }])}
+              onClick={() => {
+                const newObjectives = [...objectives, { objective: '' }];
+                // handleResponseChange now automatically syncs both objectives and coreObjectives fields
+                handleResponseChange(newObjectives);
+              }}
               className="w-full"
               data-testid="add-objective"
             >
