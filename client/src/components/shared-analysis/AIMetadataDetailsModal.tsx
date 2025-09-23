@@ -119,10 +119,22 @@ export const AIMetadataDetailsModal: React.FC<AIMetadataDetailsModalProps> = ({
   const renderFieldMetadata = (field: FieldMetadata, stepKey: string) => {
     const fieldKey = `${stepKey}-${field.fieldName}`;
     const isExpanded = expandedFields.has(fieldKey);
+    
     // Check for real sourceQuotes - must have actual content
-    const hasSourceQuotes = field.sourceQuotes && field.sourceQuotes.length > 0 && 
-      field.sourceQuotes.some(q => (q.text || q.quote || q.reason));
+    const realSourceQuotes = (field.sourceQuotes || field.details?.sourceQuotes || []).filter(q => {
+      const quoteText = (q as any).text || (q as any).quote || '';
+      const reason = (q as any).reason || '';
+      return quoteText.trim().length > 0 || reason.trim().length > 0;
+    });
+    
+    const hasSourceQuotes = realSourceQuotes.length > 0;
     const hasLogic = !!field.logicSummary;
+    
+    // Don't show field if confidence <= 0.3 or no real quotes
+    const fieldConfidence = field.confidence || field.details?.confidence || 0;
+    if (fieldConfidence <= 0.3 || !hasSourceQuotes) {
+      return null; // Skip this field entirely
+    }
     
     return (
       <Card key={fieldKey} className="mb-3">

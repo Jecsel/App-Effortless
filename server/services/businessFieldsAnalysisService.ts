@@ -197,15 +197,7 @@ export class BusinessFieldsAnalysisService {
             metadata[mapping.metadataKey] = fieldMetadata;
           } catch (error) {
             SharedAnalysisLogger.error(`Failed to generate metadata for ${mapping.field}`, error);
-            // Set basic metadata structure on failure
-            metadata[mapping.metadataKey] = {
-              analysisPrompt: `Analysis for ${mapping.displayName}`,
-              sourceQuotes: [],
-              logicSummary: `Basic analysis completed for ${mapping.displayName}`,
-              analysisTimestamp: new Date().toISOString(),
-              confidence: 0.5,
-              summary: Array.isArray(fieldValue) ? fieldValue.join(', ') : String(fieldValue)
-            };
+            // Don't create fallback metadata - just skip if generation failed
           }
         }
       }
@@ -237,14 +229,15 @@ export class BusinessFieldsAnalysisService {
     
     let result = this.parseFieldAnalysisResponse(response.content, fieldValue);
     
-    // If no sourceQuotes found but confidence > 0, attempt fallback extraction
-    if (result.sourceQuotes.length === 0 && result.confidence > 0) {
-      SharedAnalysisLogger.info('Attempting fallback quote extraction for field', { fieldName, displayName });
-      const fallbackQuotes = this.extractQuotesWithKeywords(transcriptText, fieldName, displayName, fieldValue);
-      if (fallbackQuotes.length > 0) {
-        result.sourceQuotes = fallbackQuotes;
-        result.logicSummary = `${result.logicSummary} (Quotes extracted via keyword matching)`;
-      }
+    // If no sourceQuotes found OR confidence <= 0.3, return null
+    if (result.sourceQuotes.length === 0 || result.confidence <= 0.3) {
+      SharedAnalysisLogger.info('No valid metadata: insufficient quotes or low confidence', { 
+        fieldName, 
+        displayName, 
+        confidence: result.confidence,
+        quotesCount: result.sourceQuotes.length 
+      });
+      return null;
     }
     
     // Add AI metadata
@@ -257,7 +250,8 @@ export class BusinessFieldsAnalysisService {
   }
   
   /**
-   * Fallback method to extract quotes using keyword matching
+   * Disabled fallback quote extraction - returns empty array
+   * We only want real evidence from transcripts
    */
   private static extractQuotesWithKeywords(
     transcriptText: string,
@@ -265,48 +259,8 @@ export class BusinessFieldsAnalysisService {
     displayName: string,
     fieldValue: any
   ): any[] {
-    const quotes: any[] = [];
-    const lines = transcriptText.split('\n');
-    
-    // Define keywords for each field
-    const keywordMap: Record<string, string[]> = {
-      businessDescription: ['business', 'service', 'provide', 'specialize', 'offer', 'work', 'do', 'help'],
-      businessRunningLength: ['year', 'month', 'started', 'founded', 'operating', 'running', 'been in business', 'established'],
-      website: ['website', 'site', 'www', '.com', '.net', '.org', 'online', 'web'],
-      socialPages: ['facebook', 'instagram', 'linkedin', 'twitter', 'social', 'page', 'profile', 'youtube', 'tiktok', 'social media'],
-      primaryClientTypes: ['client', 'customer', 'serve', 'work with', 'target', 'market'],
-      coreCompanyValues: ['value', 'believe', 'priority', 'important', 'focus', 'commitment', 'quality'],
-      currentSoftwareTools: ['software', 'tool', 'system', 'use', 'platform', 'application', 'program']
-    };
-    
-    const keywords = keywordMap[fieldName] || [displayName.toLowerCase()];
-    
-    lines.forEach((line, index) => {
-      const lowerLine = line.toLowerCase();
-      
-      // Check if line contains any relevant keywords
-      const hasKeyword = keywords.some(keyword => lowerLine.includes(keyword.toLowerCase()));
-      
-      if (hasKeyword && line.trim().length > 10) {
-        // Try to extract speaker from line format (e.g., "Speaker: text")
-        const speakerMatch = line.match(/^([^:]+):\s*(.+)$/);
-        const speaker = speakerMatch ? speakerMatch[1] : 'Unknown';
-        const text = speakerMatch ? speakerMatch[2] : line;
-        
-        quotes.push({
-          quote: text.trim(),
-          speaker: speaker.trim(),
-          timestamp: `[Line ${index + 1}]`,
-          reason: `Contains keywords related to ${displayName}`,
-          confidence: 0.3
-        });
-        
-        // Limit to 3 fallback quotes
-        if (quotes.length >= 3) return;
-      }
-    });
-    
-    return quotes;
+    // Return empty array - no fallback quotes
+    return [];
   }
   
   /**

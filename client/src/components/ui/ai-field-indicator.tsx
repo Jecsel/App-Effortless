@@ -114,8 +114,18 @@ export function AIFieldIndicator({
     }
   };
 
+  // Check for real source quotes - must have actual content
+  const hasRealSourceQuotes = effectiveSourceQuotes && effectiveSourceQuotes.length > 0 && 
+    effectiveSourceQuotes.some((q: any) => {
+      if (typeof q === 'string') return q.trim().length > 0;
+      return q.quote || q.text || q.reason;
+    });
+
   // Determine if AI analysis exists and confidence level
-  const hasAnalysis = hasAnalysisOverride !== undefined ? hasAnalysisOverride : (normalizedConfidence > 0 || evidence.length > 0 || !!summary);
+  // Only consider it analyzed if confidence > 30% AND real sourceQuotes exist
+  const hasAnalysis = hasAnalysisOverride !== undefined ? 
+    hasAnalysisOverride : 
+    (normalizedConfidence > 30 && hasRealSourceQuotes);
   const isHighConfidence = normalizedConfidence > 70;
   
   // Determine icon color based on analysis status and confidence

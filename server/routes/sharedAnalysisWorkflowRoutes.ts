@@ -4663,92 +4663,68 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
-    // Add metadata for personality field if available
+    // Only add personality metadata if we have real source quotes
     if (analysisResults.phase1.personality) {
-      // Get the personality analysis metadata which contains the AI analysis details
       const personalityMetadata = analysisResults.phase1.metadata?.personalityAnalysis || {};
       
-      step1Metadata.personalityAnalysis = {
-        confidence: analysisResults.phase1.confidence?.personality || personalityMetadata.confidence || 0.5,
-        dataSource: 'ai_analysis',
-        summary: personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`,
-        details: {
-          analysisPrompt: personalityMetadata.analysisPrompt || 'Analyze personality traits from transcript',
-          sourceQuotes: personalityMetadata.sourceQuotes || [],
-          aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: personalityMetadata.aiProvider || 'claude',
-          logicSummary: personalityMetadata.logicSummary || personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`,
-          analysisTimestamp: personalityMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: personalityMetadata.confidence || analysisResults.phase1.confidence?.personality || 0.5,
-          summary: personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`
-        }
-      };
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (personalityMetadata.sourceQuotes?.length > 0 && 
+          (personalityMetadata.confidence || 0) > 0.3) {
+        step1Metadata.personalityAnalysis = {
+          confidence: personalityMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: personalityMetadata.summary || `Personality type: ${analysisResults.phase1.personality}`,
+          details: personalityMetadata
+        };
+      }
     }
     
-    // Add metadata for techComfortLevel field if available
+    // Only add techComfortLevel metadata if we have real source quotes
     if (analysisResults.phase1.techComfortLevel) {
-      // Get the tech comfort analysis metadata which contains the AI analysis details
       const techMetadata = analysisResults.phase1.metadata?.techComfortAnalysis || {};
       
-      step1Metadata.techComfortAnalysis = {
-        confidence: analysisResults.phase1.confidence?.techComfortLevel || techMetadata.confidence || 0.5,
-        dataSource: 'ai_analysis',
-        summary: techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
-        details: {
-          analysisPrompt: techMetadata.analysisPrompt || 'Assess technology comfort level from transcript',
-          sourceQuotes: techMetadata.sourceQuotes || [],
-          aiModel: techMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: techMetadata.aiProvider || 'claude',
-          logicSummary: techMetadata.logicSummary || techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
-          analysisTimestamp: techMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: techMetadata.confidence || analysisResults.phase1.confidence?.techComfortLevel || 0.5,
-          summary: techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`
-        }
-      };
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (techMetadata.sourceQuotes?.length > 0 && 
+          (techMetadata.confidence || 0) > 0.3) {
+        step1Metadata.techComfortAnalysis = {
+          confidence: techMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: techMetadata.summary || `Tech comfort level: ${analysisResults.phase1.techComfortLevel}`,
+          details: techMetadata
+        };
+      }
     }
     
-    // Add metadata for freeTimeActivities field if available
+    // Only add freeTimeActivities metadata if we have real source quotes
     if (analysisResults.phase1.freeTimeActivities) {
-      // Get the free time analysis metadata which contains the AI analysis details
       const freeTimeMetadata = analysisResults.phase1.metadata?.freeTimeAnalysis || {};
       
-      step1Metadata.freeTimeAnalysis = {
-        confidence: analysisResults.phase1.confidence?.freeTimeActivities || freeTimeMetadata.confidence || 0.5,
-        dataSource: 'ai_analysis',
-        summary: freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
-        details: {
-          analysisPrompt: freeTimeMetadata.analysisPrompt || 'Extract free time activities and hobbies from transcript',
-          sourceQuotes: freeTimeMetadata.sourceQuotes || [],
-          aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: freeTimeMetadata.aiProvider || 'claude',
-          logicSummary: freeTimeMetadata.logicSummary || freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
-          analysisTimestamp: freeTimeMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: freeTimeMetadata.confidence || analysisResults.phase1.confidence?.freeTimeActivities || 0.5,
-          summary: freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`
-        }
-      };
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (freeTimeMetadata.sourceQuotes?.length > 0 && 
+          (freeTimeMetadata.confidence || 0) > 0.3) {
+        step1Metadata.freeTimeAnalysis = {
+          confidence: freeTimeMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: freeTimeMetadata.summary || `Free time activities: ${analysisResults.phase1.freeTimeActivities}`,
+          details: freeTimeMetadata
+        };
+      }
     }
     
-    // Add metadata for currentReading field if available
+    // Only add currentReading metadata if we have real source quotes
     if (analysisResults.phase1.currentReading) {
-      // Get the current reading analysis metadata which contains the AI analysis details
       const readingMetadata = analysisResults.phase1.metadata?.currentReadingAnalysis || {};
       
-      step1Metadata.currentReadingAnalysis = {
-        confidence: analysisResults.phase1.confidence?.currentReading || readingMetadata.confidence || 0.5,
-        dataSource: 'ai_analysis',
-        summary: readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`,
-        details: {
-          analysisPrompt: readingMetadata.analysisPrompt || 'Extract current reading materials from transcript',
-          sourceQuotes: readingMetadata.sourceQuotes || [],
-          aiModel: readingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: readingMetadata.aiProvider || 'claude',
-          logicSummary: readingMetadata.logicSummary || readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`,
-          analysisTimestamp: readingMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: readingMetadata.confidence || analysisResults.phase1.confidence?.currentReading || 0.5,
-          summary: readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`
-        }
-      };
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (readingMetadata.sourceQuotes?.length > 0 && 
+          (readingMetadata.confidence || 0) > 0.3) {
+        step1Metadata.currentReadingAnalysis = {
+          confidence: readingMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: readingMetadata.summary || `Current reading: ${analysisResults.phase1.currentReading}`,
+          details: readingMetadata
+        };
+      }
     }
 
     // Build Step 2 metadata with proper details structure
@@ -4794,159 +4770,132 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       SharedAnalysisLogger.error('Failed to generate detailed Step 2 metadata, using fallback', metadataError);
     }
     
-    // If metadata generation failed or was incomplete, add fallback for website field
+    // Only add website metadata if we have real source quotes
     if (!step2Metadata.websiteAnalysis && analysisResults.phase1.website) {
       const websiteMetadata = analysisResults.phase1.metadata?.websiteAnalysis || {};
-      step2Metadata.websiteAnalysis = {
-        confidence: analysisResults.phase1.confidence?.website || websiteMetadata.confidence || 0.7,
-        dataSource: 'ai_analysis',
-        summary: websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`,
-        details: {
-          analysisPrompt: websiteMetadata.analysisPrompt || 'Extract website URL from transcript',
-          sourceQuotes: websiteMetadata.sourceQuotes || [],
-          aiModel: websiteMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: websiteMetadata.aiProvider || 'claude',
-          logicSummary: websiteMetadata.logicSummary || websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`,
-          analysisTimestamp: websiteMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: websiteMetadata.confidence || analysisResults.phase1.confidence?.website || 0.7,
-          summary: websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (websiteMetadata.sourceQuotes?.length > 0 && 
+          (websiteMetadata.confidence || 0) > 0.3) {
+        step2Metadata.websiteAnalysis = {
+          confidence: websiteMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: websiteMetadata.summary || `Website: ${analysisResults.phase1.website}`,
+          details: websiteMetadata
+        };
+      }
     }
     
-    // Add fallback metadata for other Step 2 fields if they weren't generated
+    // Only add industryType metadata if we have real source quotes
     if (!step2Metadata.industryTypeAnalysis && analysisResults.phase1.industryType) {
       const industryMetadata = analysisResults.phase1.metadata?.industryTypeAnalysis || {};
-      step2Metadata.industryTypeAnalysis = {
-        confidence: analysisResults.phase1.confidence?.industryType || industryMetadata.confidence || 0.8,
-        dataSource: 'ai_analysis',
-        summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
-        details: {
-          analysisPrompt: industryMetadata.analysisPrompt || 'Analyze business industry from transcript',
-          sourceQuotes: industryMetadata.sourceQuotes || [],
-          aiModel: industryMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: industryMetadata.aiProvider || 'claude',
-          logicSummary: industryMetadata.logicSummary || industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
-          analysisTimestamp: industryMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: industryMetadata.confidence || analysisResults.phase1.confidence?.industryType || 0.8,
-          summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (industryMetadata.sourceQuotes?.length > 0 && 
+          (industryMetadata.confidence || 0) > 0.3) {
+        step2Metadata.industryTypeAnalysis = {
+          confidence: industryMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: industryMetadata.summary || `Industry: ${analysisResults.phase1.industryType}`,
+          details: industryMetadata
+        };
+      }
     }
     
-    // Add fallback metadata for socialPages field  
+    // Only add socialPages metadata if we have real source quotes
     if (!step2Metadata.socialPagesAnalysis && analysisResults.phase1.socialPages) {
       const socialPagesMetadata = analysisResults.phase1.metadata?.socialPagesAnalysis || {};
-      step2Metadata.socialPagesAnalysis = {
-        confidence: analysisResults.phase1.confidence?.socialPages || socialPagesMetadata.confidence || 0.7,
-        dataSource: 'ai_analysis',
-        summary: socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`,
-        details: {
-          analysisPrompt: socialPagesMetadata.analysisPrompt || 'Extract social media pages and profiles from conversation',
-          sourceQuotes: socialPagesMetadata.sourceQuotes || [],
-          aiModel: socialPagesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: socialPagesMetadata.aiProvider || 'claude',
-          logicSummary: socialPagesMetadata.logicSummary || socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`,
-          analysisTimestamp: socialPagesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: socialPagesMetadata.confidence || analysisResults.phase1.confidence?.socialPages || 0.7,
-          summary: socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (socialPagesMetadata.sourceQuotes?.length > 0 && 
+          (socialPagesMetadata.confidence || 0) > 0.3) {
+        step2Metadata.socialPagesAnalysis = {
+          confidence: socialPagesMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: socialPagesMetadata.summary || `Social Pages: ${analysisResults.phase1.socialPages?.join(', ') || 'None'}`,
+          details: socialPagesMetadata
+        };
+      }
     }
     
+    // Only add businessDescription metadata if we have real source quotes
     if (!step2Metadata.businessDescriptionAnalysis && analysisResults.phase2.businessDescription) {
       const businessDescMetadata = (analysisResults.phase2 as any).metadata?.businessDescriptionAnalysis || {};
-      step2Metadata.businessDescriptionAnalysis = {
-        confidence: analysisResults.phase2.confidence?.businessDescription || businessDescMetadata.confidence || 0.8,
-        dataSource: 'ai_analysis',
-        summary: businessDescMetadata.summary || 'Business description extracted from transcript',
-        details: {
-          analysisPrompt: businessDescMetadata.analysisPrompt || 'Extract comprehensive business description from transcript',
-          sourceQuotes: businessDescMetadata.sourceQuotes || [],
-          aiModel: businessDescMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: businessDescMetadata.aiProvider || 'claude',
-          logicSummary: businessDescMetadata.logicSummary || businessDescMetadata.summary || 'Business description analyzed from conversation',
-          analysisTimestamp: businessDescMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: businessDescMetadata.confidence || analysisResults.phase2.confidence?.businessDescription || 0.8,
-          summary: businessDescMetadata.summary || 'Business description extracted from transcript'
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (businessDescMetadata.sourceQuotes?.length > 0 && 
+          (businessDescMetadata.confidence || 0) > 0.3) {
+        step2Metadata.businessDescriptionAnalysis = {
+          confidence: businessDescMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: businessDescMetadata.summary || 'Business description extracted from transcript',
+          details: businessDescMetadata
+        };
+      }
     }
     
+    // Only add businessRunningLength metadata if we have real source quotes
     if (!step2Metadata.businessRunningLengthAnalysis && analysisResults.phase1.businessRunningLength) {
       const runningLengthMetadata = analysisResults.phase1.metadata?.businessRunningLengthAnalysis || {};
-      step2Metadata.businessRunningLengthAnalysis = {
-        confidence: analysisResults.phase1.confidence?.businessRunningLength || runningLengthMetadata.confidence || 0.8,
-        dataSource: 'ai_analysis',
-        summary: runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`,
-        details: {
-          analysisPrompt: runningLengthMetadata.analysisPrompt || 'Extract how long business has been operating',
-          sourceQuotes: runningLengthMetadata.sourceQuotes || [],
-          aiModel: runningLengthMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: runningLengthMetadata.aiProvider || 'claude',
-          logicSummary: runningLengthMetadata.logicSummary || runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`,
-          analysisTimestamp: runningLengthMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: runningLengthMetadata.confidence || analysisResults.phase1.confidence?.businessRunningLength || 0.8,
-          summary: runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (runningLengthMetadata.sourceQuotes?.length > 0 && 
+          (runningLengthMetadata.confidence || 0) > 0.3) {
+        step2Metadata.businessRunningLengthAnalysis = {
+          confidence: runningLengthMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: runningLengthMetadata.summary || `In business: ${analysisResults.phase1.businessRunningLength}`,
+          details: runningLengthMetadata
+        };
+      }
     }
     
+    // Only add primaryClientTypes metadata if we have real source quotes
     if (!step2Metadata.primaryClientTypesAnalysis && analysisResults.phase2.primaryClientTypes) {
       const clientTypesMetadata = (analysisResults.phase2 as any).metadata?.primaryClientTypesAnalysis || {};
-      step2Metadata.primaryClientTypesAnalysis = {
-        confidence: analysisResults.phase2.confidence?.primaryClientTypes || clientTypesMetadata.confidence || 0.7,
-        dataSource: 'ai_analysis',
-        summary: clientTypesMetadata.summary || 'Primary client types identified from transcript',
-        details: {
-          analysisPrompt: clientTypesMetadata.analysisPrompt || 'Extract primary client types from business discussion',
-          sourceQuotes: clientTypesMetadata.sourceQuotes || [],
-          aiModel: clientTypesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: clientTypesMetadata.aiProvider || 'claude',
-          logicSummary: clientTypesMetadata.logicSummary || clientTypesMetadata.summary || 'Client types analyzed from business context',
-          analysisTimestamp: clientTypesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: clientTypesMetadata.confidence || analysisResults.phase2.confidence?.primaryClientTypes || 0.7,
-          summary: clientTypesMetadata.summary || 'Primary client types identified from transcript'
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (clientTypesMetadata.sourceQuotes?.length > 0 && 
+          (clientTypesMetadata.confidence || 0) > 0.3) {
+        step2Metadata.primaryClientTypesAnalysis = {
+          confidence: clientTypesMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: clientTypesMetadata.summary || 'Primary client types identified from transcript',
+          details: clientTypesMetadata
+        };
+      }
     }
     
+    // Only add coreCompanyValues metadata if we have real source quotes
     if (!step2Metadata.coreCompanyValuesAnalysis && analysisResults.phase2.coreCompanyValues) {
       const valuesMetadata = (analysisResults.phase2 as any).metadata?.coreCompanyValuesAnalysis || {};
-      step2Metadata.coreCompanyValuesAnalysis = {
-        confidence: analysisResults.phase2.confidence?.coreCompanyValues || valuesMetadata.confidence || 0.7,
-        dataSource: 'ai_analysis',
-        summary: valuesMetadata.summary || 'Core company values extracted from discussion',
-        details: {
-          analysisPrompt: valuesMetadata.analysisPrompt || 'Extract core company values and principles',
-          sourceQuotes: valuesMetadata.sourceQuotes || [],
-          aiModel: valuesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: valuesMetadata.aiProvider || 'claude',
-          logicSummary: valuesMetadata.logicSummary || valuesMetadata.summary || 'Values identified from business philosophy discussion',
-          analysisTimestamp: valuesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: valuesMetadata.confidence || analysisResults.phase2.confidence?.coreCompanyValues || 0.7,
-          summary: valuesMetadata.summary || 'Core company values extracted from discussion'
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (valuesMetadata.sourceQuotes?.length > 0 && 
+          (valuesMetadata.confidence || 0) > 0.3) {
+        step2Metadata.coreCompanyValuesAnalysis = {
+          confidence: valuesMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: valuesMetadata.summary || 'Core company values extracted from discussion',
+          details: valuesMetadata
+        };
+      }
     }
     
+    // Only add currentSoftwareTools metadata if we have real source quotes
     if (!step2Metadata.currentSoftwareToolsAnalysis && analysisResults.phase1.currentSoftwareTools) {
       const toolsMetadata = analysisResults.phase1.metadata?.currentSoftwareToolsAnalysis || {};
-      step2Metadata.currentSoftwareToolsAnalysis = {
-        confidence: analysisResults.phase1.confidence?.currentSoftwareTools || toolsMetadata.confidence || 0.8,
-        dataSource: 'ai_analysis',
-        summary: toolsMetadata.summary || 'Software tools currently in use',
-        details: {
-          analysisPrompt: toolsMetadata.analysisPrompt || 'Extract current software tools and systems in use',
-          sourceQuotes: toolsMetadata.sourceQuotes || [],
-          aiModel: toolsMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: toolsMetadata.aiProvider || 'claude',
-          logicSummary: toolsMetadata.logicSummary || toolsMetadata.summary || 'Tools identified from technology discussion',
-          analysisTimestamp: toolsMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: toolsMetadata.confidence || analysisResults.phase1.confidence?.currentSoftwareTools || 0.8,
-          summary: toolsMetadata.summary || 'Software tools currently in use'
-        }
-      };
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (toolsMetadata.sourceQuotes?.length > 0 && 
+          (toolsMetadata.confidence || 0) > 0.3) {
+        step2Metadata.currentSoftwareToolsAnalysis = {
+          confidence: toolsMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: toolsMetadata.summary || 'Software tools currently in use',
+          details: toolsMetadata
+        };
+      }
     }
 
     // Generate Step 3 metadata with sourceQuotes
@@ -4991,95 +4940,84 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       SharedAnalysisLogger.error('Failed to generate detailed Step 3 metadata, using fallback', metadataError);
     }
     
-    // Add fallback metadata for Step 3 fields if not generated
+    // Only add currentChallenges metadata if we have real source quotes
     if (!step3Metadata.currentChallengesAnalysis && phase2Data.currentChallenges && phase2Data.currentChallenges.length > 0) {
-      step3Metadata.currentChallengesAnalysis = {
-        confidence: analysisResults.phase2.confidence?.currentChallenges || 0.7,
-        dataSource: 'ai_analysis',
-        summary: 'Current challenges identified from transcript',
-        details: {
-          analysisPrompt: 'Extract current business challenges and pain points',
-          sourceQuotes: [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: 'Challenges analyzed from business discussion',
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase2.confidence?.currentChallenges || 0.7,
-          summary: 'Current challenges identified from transcript'
-        }
-      };
+      const challengesMetadata = (analysisResults.phase2 as any).metadata?.currentChallengesAnalysis || {};
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (challengesMetadata.sourceQuotes?.length > 0 && 
+          (challengesMetadata.confidence || 0) > 0.3) {
+        step3Metadata.currentChallengesAnalysis = {
+          confidence: challengesMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: challengesMetadata.summary || 'Current challenges identified from transcript',
+          details: challengesMetadata
+        };
+      }
     }
     
+    // Only add goals12Months metadata if we have real source quotes
     if (!step3Metadata.goals12MonthsAnalysis && phase2Data.goals12Months) {
-      step3Metadata.goals12MonthsAnalysis = {
-        confidence: analysisResults.phase2.confidence?.goals12Months || 0.7,
-        dataSource: 'ai_analysis',
-        summary: '12-month goals extracted from discussion',
-        details: {
-          analysisPrompt: 'Extract goals and objectives for the next 12 months',
-          sourceQuotes: [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: 'Goals identified from future planning discussion',
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: analysisResults.phase2.confidence?.goals12Months || 0.7,
-          summary: '12-month goals extracted from discussion'
-        }
-      };
+      const goalsMetadata = (analysisResults.phase2 as any).metadata?.goals12MonthsAnalysis || {};
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (goalsMetadata.sourceQuotes?.length > 0 && 
+          (goalsMetadata.confidence || 0) > 0.3) {
+        step3Metadata.goals12MonthsAnalysis = {
+          confidence: goalsMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: goalsMetadata.summary || '12-month goals extracted from discussion',
+          details: goalsMetadata
+        };
+      }
     }
     
+    // Only add timeAllocation metadata if we have real source quotes
     if (!step3Metadata.timeAllocationAnalysis && analysisResults.phase2.timeAllocation) {
-      step3Metadata.timeAllocationAnalysis = {
-        confidence: 0.7,
-        dataSource: 'ai_analysis',
-        summary: 'Time allocation breakdown identified',
-        details: {
-          analysisPrompt: 'Extract time allocation percentages for different activities',
-          sourceQuotes: [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: 'Time allocation analyzed from work distribution discussion',
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: 0.7,
-          summary: 'Time allocation breakdown identified'
-        }
-      };
+      const timeMetadata = (analysisResults.phase2 as any).metadata?.timeAllocationAnalysis || {};
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (timeMetadata.sourceQuotes?.length > 0 && 
+          (timeMetadata.confidence || 0) > 0.3) {
+        step3Metadata.timeAllocationAnalysis = {
+          confidence: timeMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: timeMetadata.summary || 'Time allocation breakdown identified',
+          details: timeMetadata
+        };
+      }
     }
     
+    // Only add teamStructure metadata if we have real source quotes
     if (!step3Metadata.teamStructureAnalysis && analysisResults.phase1.teamStructure) {
-      step3Metadata.teamStructureAnalysis = {
-        confidence: 0.7,
-        dataSource: 'ai_analysis',
-        summary: 'Team structure and size analyzed',
-        details: {
-          analysisPrompt: 'Extract team structure, size, and organizational information',
-          sourceQuotes: [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: 'Team structure identified from organizational discussion',
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: 0.7,
-          summary: 'Team structure and size analyzed'
-        }
-      };
+      const teamMetadata = analysisResults.phase1.metadata?.teamStructureAnalysis || {};
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (teamMetadata.sourceQuotes?.length > 0 && 
+          (teamMetadata.confidence || 0) > 0.3) {
+        step3Metadata.teamStructureAnalysis = {
+          confidence: teamMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: teamMetadata.summary || 'Team structure and size analyzed',
+          details: teamMetadata
+        };
+      }
     }
     
+    // Only add busyImpact metadata if we have real source quotes
     if (!step3Metadata.busyImpactAnalysis && analysisResults.phase1.busyImpact) {
-      step3Metadata.busyImpactAnalysis = {
-        confidence: 0.7,
-        dataSource: 'ai_analysis',
-        summary: 'Business impact of workload analyzed',
-        details: {
-          analysisPrompt: 'Extract how being busy impacts quote response times and service quality',
-          sourceQuotes: [],
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'claude',
-          logicSummary: 'Busy impact analyzed from service quality discussion',
-          analysisTimestamp: analysisResults.analysisTimestamp || new Date().toISOString(),
-          confidence: 0.7,
-          summary: 'Business impact of workload analyzed'
-        }
-      };
+      const busyMetadata = analysisResults.phase1.metadata?.busyImpactAnalysis || {};
+      
+      // Only add metadata if we have real source quotes and confidence > 0.3
+      if (busyMetadata.sourceQuotes?.length > 0 && 
+          (busyMetadata.confidence || 0) > 0.3) {
+        step3Metadata.busyImpactAnalysis = {
+          confidence: busyMetadata.confidence,
+          dataSource: 'ai_analysis',
+          summary: busyMetadata.summary || 'Business impact of workload analyzed',
+          details: busyMetadata
+        };
+      }
     }
 
     // Combine all data for saving
