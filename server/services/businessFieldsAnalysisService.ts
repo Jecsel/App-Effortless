@@ -159,6 +159,7 @@ export class BusinessFieldsAnalysisService {
       // Generate detailed metadata for each field that has a value
       const fieldMappings = [
         { field: 'website', metadataKey: 'websiteAnalysis', displayName: 'Website URL' },
+        { field: 'socialPages', metadataKey: 'socialPagesAnalysis', displayName: 'Social Media Pages' },
         { field: 'industryType', metadataKey: 'industryAnalysis', displayName: 'Industry Type' },
         { field: 'businessDescription', metadataKey: 'businessDescriptionAnalysis', displayName: 'Business Description' },
         { field: 'businessRunningLength', metadataKey: 'businessRunningLengthAnalysis', displayName: 'Time in Business' },
@@ -395,6 +396,22 @@ Remember:
   "speaker": "Operations Manager",
   "timestamp": "[Line 102]",
   "reason": "Mentions specific software tools used",
+  "confidence": 0.95
+}`,
+      socialPages: `
+{
+  "quote": "You can follow us on Facebook at facebook.com/ourcompany and Instagram @ourcompany",
+  "speaker": "Marketing Manager",
+  "timestamp": "[Line 85]",
+  "reason": "Explicitly mentions social media presence",
+  "confidence": 0.9
+}`,
+      industryType: `
+{
+  "quote": "We're in the construction industry, specifically residential building",
+  "speaker": "Business Owner",
+  "timestamp": "[Line 12]",
+  "reason": "Direct statement about industry classification",
   "confidence": 0.95
 }`
     };

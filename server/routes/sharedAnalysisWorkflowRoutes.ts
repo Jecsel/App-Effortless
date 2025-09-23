@@ -4541,6 +4541,21 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       };
     }
     
+    // Add fallback metadata for socialPages field  
+    if (!step2Metadata.socialPagesAnalysis && analysisResults.phase1.socialPages) {
+      const socialPagesMetadata = analysisResults.phase1.metadata?.socialPagesAnalysis || {};
+      step2Metadata.socialPagesAnalysis = {
+        analysisPrompt: socialPagesMetadata.analysisPrompt || 'Extract social media pages and profiles from conversation',
+        sourceQuotes: socialPagesMetadata.sourceQuotes || [],
+        aiModel: socialPagesMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+        aiProvider: socialPagesMetadata.aiProvider || 'claude',
+        logicSummary: socialPagesMetadata.logicSummary || socialPagesMetadata.summary || 'Social media presence analyzed from discussion',
+        analysisTimestamp: socialPagesMetadata.analysisTimestamp || analysisResults.analysisTimestamp || new Date().toISOString(),
+        confidence: socialPagesMetadata.confidence || analysisResults.phase1.confidence?.socialPages || 0.7,
+        summary: socialPagesMetadata.summary || 'Social media pages identified from transcript'
+      };
+    }
+    
     if (!step2Metadata.businessDescriptionAnalysis && analysisResults.phase2.businessDescription) {
       const businessDescMetadata = (analysisResults.phase2 as any).metadata?.businessDescriptionAnalysis || {};
       step2Metadata.businessDescriptionAnalysis = {
