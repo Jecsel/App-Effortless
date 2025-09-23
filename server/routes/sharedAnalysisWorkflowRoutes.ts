@@ -2792,7 +2792,27 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           metadata.currentSoftwareToolsAnalysis = aiScores.currentSoftwareToolsAnalysis;
         }
         if (aiScores.socialPagesAnalysis) {
-          metadata.socialPagesAnalysis = aiScores.socialPagesAnalysis;
+          // Ensure socialPagesAnalysis has the complete details structure
+          const socialAnalysis = aiScores.socialPagesAnalysis;
+          if (socialAnalysis.details) {
+            // Already has details structure
+            metadata.socialPagesAnalysis = socialAnalysis;
+          } else {
+            // Add details structure if missing
+            metadata.socialPagesAnalysis = {
+              ...socialAnalysis,
+              details: {
+                analysisPrompt: socialAnalysis.analysisPrompt || 'Extract social media pages and profiles from conversation',
+                sourceQuotes: socialAnalysis.sourceQuotes || [],
+                aiModel: socialAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: socialAnalysis.aiProvider || 'claude',
+                logicSummary: socialAnalysis.logicSummary || socialAnalysis.summary || 'Social media pages extracted from transcript',
+                analysisTimestamp: socialAnalysis.analysisTimestamp || socialAnalysis.timestamp,
+                confidence: socialAnalysis.confidence || 0.7,
+                summary: socialAnalysis.summary || 'Social media pages extracted from transcript'
+              }
+            };
+          }
         }
         
         // Add field-specific evidence and confidence scores
