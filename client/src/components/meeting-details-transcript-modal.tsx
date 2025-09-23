@@ -32,7 +32,8 @@ import {
   Zap,
   ArrowUp,
   ArrowDown,
-  MapPin
+  MapPin,
+  Share2
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
@@ -217,6 +218,12 @@ export default function MeetingDetailsTranscriptModal({
     select: (data: any) => meeting?.id ? data?.[meeting.id] : null
   });
 
+  // Fetch share token for EVA Share URL
+  const { data: shareInfo } = useQuery<{ shareToken: string | null; expiresAt?: Date; url?: string }>({
+    queryKey: [`/api/meetings/${meeting?.id}/share-token`],
+    enabled: isOpen && !!meeting?.id,
+  });
+
   if (!meeting) return null;
 
   const formatDate = (dateString: string) => {
@@ -321,7 +328,7 @@ export default function MeetingDetailsTranscriptModal({
                       </div>
                     </div>
                     
-                    {/* Status Badge and Zoom Link */}
+                    {/* Status Badge and Action Buttons */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
                         <span className="text-sm font-medium">Status:</span>
@@ -335,24 +342,42 @@ export default function MeetingDetailsTranscriptModal({
                         </Badge>
                       </div>
                       
-                      {/* View in Zoom Button */}
-                      {meeting.zoomMeetingId && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            // Remove any non-numeric characters from the meeting ID
-                            const cleanMeetingId = meeting.zoomMeetingId!.replace(/\D/g, '');
-                            // Open Zoom web portal with the meeting ID
-                            window.open(`https://zoom.us/recording/management/detail?meeting_id=${cleanMeetingId}`, '_blank');
-                          }}
-                          className="flex items-center space-x-1"
-                        >
-                          <Video className="h-4 w-4" />
-                          <span>View in Zoom</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </Button>
-                      )}
+                      <div className="flex items-center space-x-2">
+                        {/* EVA Share URL Button */}
+                        {shareInfo?.shareToken && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              window.open(`/shared-analysis/${shareInfo.shareToken}`, '_blank');
+                            }}
+                            className="flex items-center space-x-1"
+                          >
+                            <Share2 className="h-4 w-4" />
+                            <span>EVA Share URL</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </Button>
+                        )}
+                        
+                        {/* View in Zoom Button */}
+                        {meeting.zoomMeetingId && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              // Remove any non-numeric characters from the meeting ID
+                              const cleanMeetingId = meeting.zoomMeetingId!.replace(/\D/g, '');
+                              // Open Zoom web portal with the meeting ID
+                              window.open(`https://zoom.us/recording/management/detail?meeting_id=${cleanMeetingId}`, '_blank');
+                            }}
+                            className="flex items-center space-x-1"
+                          >
+                            <Video className="h-4 w-4" />
+                            <span>View in Zoom</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

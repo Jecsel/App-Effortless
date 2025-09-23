@@ -37,7 +37,7 @@ import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
 import { db } from './db';
-import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers } from '../shared/schema';
+import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers, analysisShareLinks } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
 import { eq, inArray, isNotNull, isNull, not, and, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
@@ -1453,6 +1453,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error fetching validation status:', error);
       res.status(500).json({ error: 'Failed to fetch validation status' });
+    }
+  });
+
+  // Get share token for a meeting
+  app.get('/api/meetings/:meetingId/share-token', requireAuth, async (req: any, res: any) => {
+    try {
+      const { meetingId } = req.params;
+      
+      // Get the share link for the meeting
+      const [shareLink] = await db
+        .select({
+          shareToken: analysisShareLinks.shareToken,
+          expiresAt: analysisShareLinks.expiresAt,
+        })
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.meetingId, parseInt(meetingId)))
+        .limit(1);
+      
+      if (shareLink) {
+        res.json({ 
+          shareToken: shareLink.shareToken,
+          expiresAt: shareLink.expiresAt,
+          url: `/shared-analysis/${shareLink.shareToken}`
+        });
+      } else {
+        res.json({ shareToken: null });
+      }
+    } catch (error) {
+      console.error('Error fetching share token:', error);
+      res.status(500).json({ error: 'Failed to fetch share token' });
     }
   });
   
