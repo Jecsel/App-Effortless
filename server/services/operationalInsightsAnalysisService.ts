@@ -87,9 +87,11 @@ export class OperationalInsightsAnalysisService {
           evidence: teamStructureAnalysis.busyImpact.evidence
         };
 
-        // Merge with existing metadata (from Claude analysis) - don't overwrite
+        // Merge with existing metadata (from Claude analysis) - preserve all fields
+        // Only override teamStructureAnalysis and busyImpactAnalysis from TeamStructureAnalysisService
         combinedAnalysis.metadata = {
-          ...combinedAnalysis.metadata,
+          ...combinedAnalysis.metadata, // This preserves currentChallengesAnalysis, goals12MonthsAnalysis, timeAllocationAnalysis from Claude
+          // Override only these two fields from TeamStructureAnalysisService
           teamStructureAnalysis: {
             confidence: teamStructureAnalysis.teamStructure.confidence,
             evidence: teamStructureAnalysis.teamStructure.evidence,

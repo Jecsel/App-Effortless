@@ -1787,6 +1787,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               confidenceStep3: result.confidence || 0.75,
               currentChallengesAnalysis: result.metadata?.currentChallengesAnalysis,
               goals12MonthsAnalysis: result.metadata?.goals12MonthsAnalysis,
+              timeAllocationAnalysis: result.metadata?.timeAllocationAnalysis,
               teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
               busyImpactAnalysis: result.metadata?.busyImpactAnalysis
             };
