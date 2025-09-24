@@ -3504,14 +3504,15 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           }
         });
         
-        // Return Step 3 metadata under the step3 key
-        aiMetadata.step3 = step3Fields;
+        // Flatten Step 3 metadata directly into aiMetadata (don't wrap in step3 object)
+        Object.assign(aiMetadata, step3Fields);
         
-        SharedAnalysisLogger.info('Step 3 metadata generated for all 14 fields', {
+        SharedAnalysisLogger.info('Step 3 metadata generated for all 14 fields (flattened)', {
           token,
           step,
           fieldsGenerated: Object.keys(step3Fields),
-          fieldCount: Object.keys(step3Fields).length
+          fieldCount: Object.keys(step3Fields).length,
+          aiMetadataKeys: Object.keys(aiMetadata)
         });
       }
       
