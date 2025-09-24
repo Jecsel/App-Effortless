@@ -596,6 +596,19 @@ export function StepOperationalInsights({
     const analysisKey = `${fieldName}Analysis`;
     const fieldData = aiMetadata[analysisKey] || aiMetadata[fieldName];
     
+    // Debug logging for currentChallenges
+    if (fieldName === 'currentChallenges') {
+      console.log('🔍 DEBUG currentChallenges AI metadata:', {
+        hasFieldData: !!fieldData,
+        fieldDataKeys: fieldData ? Object.keys(fieldData) : [],
+        analysisPrompt: fieldData?.analysisPrompt,
+        sourceQuotesCount: fieldData?.sourceQuotes?.length,
+        aiModel: fieldData?.aiModel,
+        aiProvider: fieldData?.aiProvider,
+        confidence: fieldData?.confidence
+      });
+    }
+    
     if (fieldData) {
       // Extract source quotes from the correct path
       const sourceQuotes = fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.evidence || [];
@@ -618,11 +631,12 @@ export function StepOperationalInsights({
       const normalizedConfidence = fieldData.confidence ? 
         (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 0;
       
-      return {
+      const result = {
         confidence: normalizedConfidence,
         evidence: formattedEvidence,
         summary: fieldData.summary || fieldData.analysis || `AI analyzed this field from the meeting discussion`,
         fieldValue,
+        fieldName,
         dataSource: 'ai_analysis' as const,
         // Props for all 4 accordion sections
         analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract operational insights.',
@@ -635,9 +649,24 @@ export function StepOperationalInsights({
           analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract operational insights.',
           aiModel: fieldData.aiModel || aiMetadata.aiModel || 'unknown',
           aiProvider: fieldData.aiProvider || aiMetadata.aiProvider || 'unknown',
-          analysisTimestamp: fieldData.analysisTimestamp || aiMetadata.analysisTimestamp
+          analysisTimestamp: fieldData.analysisTimestamp || aiMetadata.analysisTimestamp,
+          logicSummary: fieldData.logicSummary
         }
       };
+      
+      // Debug logging for currentChallenges return value
+      if (fieldName === 'currentChallenges') {
+        console.log('🔍 DEBUG currentChallenges return value:', {
+          hasDetails: !!result.details,
+          detailsSourceQuotesCount: result.details?.sourceQuotes?.length,
+          detailsAnalysisPrompt: result.details?.analysisPrompt,
+          topLevelAnalysisPrompt: result.analysisPrompt,
+          dataSource: result.dataSource,
+          confidence: result.confidence
+        });
+      }
+      
+      return result;
     }
     
     // Fallback for old evidence structure

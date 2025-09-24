@@ -93,6 +93,22 @@ export function AIFieldIndicator({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   
+  // Debug logging for currentChallenges
+  if (fieldName === 'currentChallenges') {
+    console.log('🔍 DEBUG AIFieldIndicator props for currentChallenges:', {
+      hasDetails: !!details,
+      detailsKeys: details ? Object.keys(details) : [],
+      detailsSourceQuotes: details?.sourceQuotes?.length,
+      detailsAnalysisPrompt: !!details?.analysisPrompt,
+      topLevelAnalysisPrompt: !!analysisPrompt,
+      evidence: evidence?.length,
+      dataSource,
+      confidence,
+      aiModel,
+      aiProvider
+    });
+  }
+  
   // Normalize confidence to 0-100 range if it's in 0-1 range
   const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
   
