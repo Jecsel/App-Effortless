@@ -4151,7 +4151,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         enhancedMetadata = aiConfidenceScores.fieldMetadata.step3;
         
         SharedAnalysisLogger.info('Step 3 metadata loaded from database', {
-          token,
+          token: tempToken,
           hasCurrentChallengesMetadata: !!enhancedMetadata.currentChallenges,
           hasGoals12MonthsMetadata: !!enhancedMetadata.goals12Months,
           hasTeamStructureMetadata: !!enhancedMetadata.teamStructure,
@@ -4162,7 +4162,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       } else {
         enhancedMetadata = {};
         SharedAnalysisLogger.info('No Step 3 metadata found in database', {
-          token,
+          token: tempToken,
           hasFieldMetadata: !!aiConfidenceScores?.fieldMetadata,
           hasStep3: !!aiConfidenceScores?.fieldMetadata?.step3
         });

@@ -167,12 +167,22 @@ export class OperationalInsightsAnalysisService {
         return null;
       }
 
+      // Comprehensive analysis prompts for ALL 14 Step 3 fields with specific, meaningful descriptions
       const analysisPrompts = {
-        currentChallenges: "Extract current business challenges and pain points from the meeting transcript. Look for problems, frustrations, struggles, and obstacles mentioned.",
-        goals12Months: "Extract 12-month goals, plans, targets, and objectives mentioned or implied in the meeting transcript. Include both explicit goals and industry-standard objectives.",
-        timeAllocation: "Extract how the business owner allocates their work time across different activities. Calculate percentages for admin work, client work, business development, and other tasks.",
-        teamStructure: "Extract information about team size, roles, organization structure, and remote work arrangements from the meeting transcript.",
-        busyImpact: "Extract how being busy affects the business operations, including quote response times, job update frequency, and customer communication quality."
+        currentChallenges: "Identify business pain points, operational struggles, and recurring problems. Look for mentions of 'difficult', 'struggling with', 'issue is', 'problem with', missed opportunities, customer complaints, time wasters, and stress points that impact daily operations.",
+        currentTools: "Catalog all software systems, applications, and digital tools currently in use. Listen for software names, 'we use', 'our system', specific brands like QuickBooks, Xero, CRM systems, project management tools, and communication apps used for business operations.",
+        processImprovements: "Discover areas where business processes could be enhanced or streamlined. Look for mentions of 'need to improve', 'should be better', 'want to streamline', manual processes that could be automated, and inefficient workflows causing delays.",
+        efficiencyMetrics: "Extract key performance indicators (KPIs) and measurements the business tracks or should track. Listen for response times, completion rates, customer satisfaction scores, revenue per job, productivity metrics, and what they worry about measuring.",
+        workflowOptimization: "Identify workflow bottlenecks and opportunities for process optimization. Look for 'takes too long', 'too many steps', 'back and forth', communication flow issues, approval delays, job scheduling problems, and quoting process inefficiencies.",
+        technologyGaps: "Uncover missing technological capabilities preventing business efficiency. Listen for 'don't have', 'wish we had', 'manually doing', 'can't track', missing automation, lack of system integration, no mobile access, and tools competitors have.",
+        resourceConstraints: "Identify resource limitations affecting business growth and operations. Look for 'not enough', 'limited by', 'can't afford', 'don't have time', staff shortages, budget limits, skill gaps, and capacity constraints preventing expansion.",
+        performanceBottlenecks: "Pinpoint specific areas slowing down business operations and customer service. Listen for 'waiting for', 'delayed by', 'stuck on', approval delays, communication lags, capacity issues, and where work piles up or customers complain.",
+        goals12Months: "Extract 12-month business objectives, growth targets, and strategic plans. Capture explicit goals mentioned, industry-standard benchmarks for their business type, and intelligent recommendations based on identified challenges and opportunities.",
+        timeAllocation: "Analyze how business owners and staff distribute their work time. Calculate percentages for admin work, client-facing activities, business development, operational tasks, and identify time spent on low-value versus high-value activities.",
+        teamStructure: "Map out organizational structure, team composition, and workforce details. Extract total employee count, specific roles (foreman, admin, apprentice), reporting structures, remote work arrangements, and how teams collaborate.",
+        busyImpact: "Assess how high workload affects service delivery and customer relationships. Examine quote response delays, job update frequency gaps, communication breakdowns, missed opportunities due to capacity, and customer satisfaction impacts.",
+        currentSoftwareTools: "Legacy field for backward compatibility - same as currentTools. Captures all digital tools, software platforms, and systems currently deployed in the business for any operational purpose.",
+        generalOperationalInsights: "Catch-all for operational insights not captured in other fields. Includes seasonal patterns, customer preferences, competitive pressures, market conditions, and unique business characteristics affecting operations."
       };
 
       const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -404,7 +414,14 @@ INFERENCE RULES:
       const sourceEvidence = parsed.sourceEvidence || {};
       
       // Build field-specific metadata with proper structure expected by AIFieldIndicator
+      // Always generate metadata even for fields without data
       const buildFieldMetadata = (fieldName: keyof typeof analysisPrompts, fieldData: any, fieldSourceEvidence: any[]) => {
+        const hasData = fieldData && (
+          Array.isArray(fieldData) ? fieldData.length > 0 : 
+          typeof fieldData === 'object' ? Object.keys(fieldData).length > 0 :
+          Boolean(fieldData)
+        );
+        
         const normalizedEvidence = (fieldSourceEvidence || []).map(evidence => ({
           quote: evidence.quote || evidence.text || '',
           speaker: evidence.speaker || 'Unknown',
@@ -413,23 +430,39 @@ INFERENCE RULES:
           confidence: evidence.confidence || 0.7
         }));
 
+        // Generate appropriate summary based on whether data was found
+        const summary = hasData 
+          ? `AI successfully extracted ${fieldName.replace(/([A-Z])/g, ' $1').toLowerCase()} from meeting transcript`
+          : `No specific ${fieldName.replace(/([A-Z])/g, ' $1').toLowerCase()} were explicitly mentioned in the transcript. This field may require manual input or further discussion with the client.`;
+
+        // Adjust confidence based on data availability
+        const confidence = hasData 
+          ? (parsed.confidence || 0.7) * 100  // Convert to percentage (0-100)
+          : 20; // Low confidence when no data found
+
+        const logicSummary = hasData
+          ? `Extracted ${fieldName} by analyzing transcript for relevant patterns and explicit mentions`
+          : `Analyzed transcript but found no explicit mentions of ${fieldName}. The conversation may not have covered this topic or it requires inference beyond available context.`;
+
         return {
-          confidence: (parsed.confidence || 0.7) * 100, // Convert to percentage (0-100)
-          summary: `AI analyzed ${fieldName.replace(/([A-Z])/g, ' $1').toLowerCase()} from meeting transcript`,
+          confidence,
+          summary,
           analysisPrompt: analysisPrompts[fieldName],
           sourceQuotes: normalizedEvidence,
           aiModel: 'claude-3-5-sonnet-20241022', 
           aiProvider: 'claude',
-          logicSummary: `Extracted ${fieldName} by analyzing transcript for relevant patterns and explicit mentions`,
+          logicSummary,
           analysisTimestamp: new Date().toISOString(),
+          dataFound: hasData,
           // Include details sub-object for compatibility
           details: {
             analysisPrompt: analysisPrompts[fieldName],
             sourceQuotes: normalizedEvidence,
             aiModel: 'claude-3-5-sonnet-20241022',
             aiProvider: 'claude',
-            logicSummary: `Extracted ${fieldName} by analyzing transcript for relevant patterns and explicit mentions`,
-            analysisTimestamp: new Date().toISOString()
+            logicSummary,
+            analysisTimestamp: new Date().toISOString(),
+            dataFound: hasData
           }
         };
       };
@@ -452,13 +485,38 @@ INFERENCE RULES:
         source: 'transcript' as const,
         sourceDetails: { method: 'claude_analysis' },
         
-        // Add detailed metadata for Step 3 fields with proper structure
+        // Add detailed metadata for ALL 14 Step 3 fields with proper structure
+        // Always generate metadata even for fields without data to explain why
         metadata: {
+          // Primary operational challenges
           currentChallengesAnalysis: buildFieldMetadata('currentChallenges', parsed.currentChallenges, sourceEvidence.currentChallenges),
+          
+          // Technology and tools
+          currentToolsAnalysis: buildFieldMetadata('currentTools', parsed.currentTools, sourceEvidence.currentTools),
+          currentSoftwareToolsAnalysis: buildFieldMetadata('currentSoftwareTools', parsed.currentSoftwareTools || parsed.currentTools, sourceEvidence.currentSoftwareTools || sourceEvidence.currentTools),
+          technologyGapsAnalysis: buildFieldMetadata('technologyGaps', parsed.technologyGaps, sourceEvidence.technologyGaps),
+          
+          // Process and efficiency
+          processImprovementsAnalysis: buildFieldMetadata('processImprovements', parsed.processImprovements, sourceEvidence.processImprovements),
+          efficiencyMetricsAnalysis: buildFieldMetadata('efficiencyMetrics', parsed.efficiencyMetrics, sourceEvidence.efficiencyMetrics),
+          workflowOptimizationAnalysis: buildFieldMetadata('workflowOptimization', parsed.workflowOptimization, sourceEvidence.workflowOptimization),
+          
+          // Constraints and bottlenecks
+          resourceConstraintsAnalysis: buildFieldMetadata('resourceConstraints', parsed.resourceConstraints, sourceEvidence.resourceConstraints),
+          performanceBottlenecksAnalysis: buildFieldMetadata('performanceBottlenecks', parsed.performanceBottlenecks, sourceEvidence.performanceBottlenecks),
+          
+          // Strategic planning
           goals12MonthsAnalysis: buildFieldMetadata('goals12Months', parsed.goals12Months, sourceEvidence.goals12Months),
+          
+          // Organization and time management  
           timeAllocationAnalysis: buildFieldMetadata('timeAllocation', parsed.timeAllocation, sourceEvidence.timeAllocation),
           teamStructureAnalysis: buildFieldMetadata('teamStructure', parsed.teamStructure, sourceEvidence.teamStructure),
-          busyImpactAnalysis: buildFieldMetadata('busyImpact', parsed.busyImpact, sourceEvidence.busyImpact)
+          
+          // Impact assessment
+          busyImpactAnalysis: buildFieldMetadata('busyImpact', parsed.busyImpact, sourceEvidence.busyImpact),
+          
+          // General insights catch-all
+          generalOperationalInsightsAnalysis: buildFieldMetadata('generalOperationalInsights', parsed.generalOperationalInsights, sourceEvidence.generalOperationalInsights)
         }
       };
       
