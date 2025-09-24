@@ -592,8 +592,9 @@ export function StepOperationalInsights({
     }
     
     // Look for field-specific analysis data
+    // Try both with and without "Analysis" suffix since backend uses both patterns
     const analysisKey = `${fieldName}Analysis`;
-    const fieldData = aiMetadata[analysisKey];
+    const fieldData = aiMetadata[analysisKey] || aiMetadata[fieldName];
     
     if (fieldData) {
       // Extract source quotes from the correct path
