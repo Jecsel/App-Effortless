@@ -2235,6 +2235,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               });
             }
           }
+          }
         } catch (ghlError) {
           SharedAnalysisLogger.error('Failed to fetch or update GHL contact data', ghlError, { 
             token, 
