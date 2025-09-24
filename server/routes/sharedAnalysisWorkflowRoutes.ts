@@ -4337,9 +4337,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
     // Debug logging for step 2 response
     if (step === 2) {
-      const { meetingId } = req.params;
       SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
-        meetingId,
+        meetingId: parseInt(req.params.meetingId),
         stepDataKeys: Object.keys(stepData),
         hasSocialPages: !!stepData.socialPages,
         socialPagesLength: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not_array',
