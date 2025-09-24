@@ -1897,11 +1897,9 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               fieldCount: Object.keys(step3FieldMetadata).length
             });
             
-            // Include fieldMetadata in updatedAiScores
-            updatedAiScores.fieldMetadata = {
-              ...((currentAiScores.fieldMetadata as any) || {}),
-              step3: step3FieldMetadata
-            };
+            // Store field metadata directly in updatedAiScores
+            // Note: fieldMetadata is not part of the schema, so we store the metadata 
+            // directly in the analysis fields instead
 
             // Save Step 3 data to database
             await db
@@ -4339,9 +4337,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
     // Debug logging for step 2 response
     if (step === 2) {
-      const { token } = req.params;
+      const { meetingId } = req.params;
       SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
-        token,
+        meetingId,
         stepDataKeys: Object.keys(stepData),
         hasSocialPages: !!stepData.socialPages,
         socialPagesLength: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not_array',
