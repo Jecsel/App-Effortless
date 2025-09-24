@@ -2257,11 +2257,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           tasks: [] as any[]
         };
 
-        // Extract tasks from first meeting (limit to 3 for testing)
+        // Extract tasks from first meeting
         if (testContact.meetingsWithTasks && testContact.meetingsWithTasks[0]) {
           const meeting = testContact.meetingsWithTasks[0];
           if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
-            const meetingTasks = meeting.keyTasks.slice(0, 3).map((task: any) => ({
+            // Removed .slice(0, 3) test limitation to allow all tasks through
+            const meetingTasks = meeting.keyTasks.map((task: any) => ({
               title: task.title || task,
               description: task.description || `Task from meeting: ${meeting.title}`,
               status: 'pending' as const,
