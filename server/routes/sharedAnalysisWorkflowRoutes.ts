@@ -2189,7 +2189,19 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             const meetingId = shareLink[0].meetingId;
             SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
             
-            const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+            // Wrap GHL service call in try-catch to prevent 500 errors
+            let contactData: any = { source: 'none' };
+            try {
+              contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+            } catch (ghlServiceError) {
+              SharedAnalysisLogger.error('GHL service call failed - continuing without prefill data', ghlServiceError, {
+                token,
+                meetingId,
+                errorMessage: (ghlServiceError as Error).message
+              });
+              // Continue without GHL data rather than failing the entire request
+              contactData = { source: 'none' };
+            }
           
           if (contactData.source !== 'none') {
             // Update the submission with GHL data if fields are missing
@@ -3597,8 +3609,21 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
     });
 
-    // Generate aiMetadata for the response
-    const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
+    // Generate aiMetadata for the response with error handling
+    let aiMetadata: Record<string, any> = {};
+    try {
+      aiMetadata = extractAiMetadata(data.aiConfidenceScores);
+    } catch (aiMetadataError) {
+      SharedAnalysisLogger.error('Failed to extract AI metadata - using empty metadata', aiMetadataError, {
+        token,
+        step,
+        errorMessage: (aiMetadataError as Error).message,
+        aiConfidenceScoresType: typeof data.aiConfidenceScores,
+        aiConfidenceScoresKeys: data.aiConfidenceScores ? Object.keys(data.aiConfidenceScores) : []
+      });
+      // Continue with empty metadata instead of failing the entire request
+      aiMetadata = {};
+    }
 
     // DEBUG: Log the final response being sent
     SharedAnalysisLogger.info('DEBUG: Final response being sent', {
