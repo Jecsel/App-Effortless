@@ -1583,7 +1583,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
                 priority: priority
               };
             }) || []
-          ).slice(0, 5) || [];
+          ) || []; // Removed .slice(0, 5) to allow all tasks through
           
           // Save enhanced objectives data to database
           // Note: Step 4 should NOT save keyTasks - that's Step 5's responsibility
