@@ -823,6 +823,7 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
             .limit(1);
 
           if (meeting.length > 0) {
+            console.log(`[Step 5] Triggering TaskSync with ${simplifiedTasks.length} tasks for meeting ${meetingId}`);
             // Import the sync scheduler and trigger TaskSync sync
             const { globalSyncScheduler } = await import('../services/syncScheduler');
             
@@ -1584,6 +1585,8 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
               };
             }) || []
           ) || []; // Removed .slice(0, 5) to allow all tasks through
+          
+          console.log(`[Step 5] Generated ${simplifiedTasks.length} tasks from enhanced objectives`);
           
           // Save enhanced objectives data to database
           // Note: Step 4 should NOT save keyTasks - that's Step 5's responsibility
@@ -3649,6 +3652,7 @@ router.post('/:token/complete', async (req, res) => {
             .limit(1);
 
           if (meeting.length > 0) {
+            console.log(`[Step 5] Triggering TaskSync with ${simplifiedTasks.length} tasks for meeting ${meetingId}`);
             // Import the sync scheduler and trigger TaskSync sync
             const { globalSyncScheduler } = await import('../services/syncScheduler');
             

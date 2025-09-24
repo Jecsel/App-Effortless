@@ -153,6 +153,7 @@ class NewTaskSyncService {
     }
 
     console.log(`🔄 [TaskSync] Syncing contact: ${data.contact.firstName} ${data.contact.lastName} with ${data.tasks.length} tasks`);
+    console.log(`[TaskSync Service] Task titles:`, data.tasks.map(t => t.title));
 
     try {
       // Format data for TaskSync API (expects success/data wrapper)

@@ -390,6 +390,8 @@ export class AIWorkflowAnalyzer {
           hasWorkHours: !!workHoursData.talentWorkHours
         });
 
+        console.log(`[AI Analyzer] Generated ${keyTasks.length} key tasks and ${coreObjectives.length} core objectives`);
+
         return {
           data: {
             coreObjectives,
