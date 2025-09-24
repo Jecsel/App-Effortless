@@ -1066,7 +1066,29 @@ export function StepOperationalInsights({
                 shareToken={shareToken}
                 fieldPath="operationalInsights.currentChallenges"
                 fieldName="Current Challenges"
-                currentValue={Array.isArray(currentChallenges) ? currentChallenges.join(', ') : (typeof currentChallenges === 'object' ? JSON.stringify(currentChallenges) : String(currentChallenges) || '')}
+                currentValue={(() => {
+                  // Combine all challenge sources for display
+                  const allChallenges = [];
+                  // Sales analysis challenges
+                  if (salesAnalysisData?.currentChallenges?.challenges) {
+                    allChallenges.push(...salesAnalysisData.currentChallenges.challenges.filter((c: string) => !removedChallenges.has(c)));
+                  }
+                  // AI challenges (if no sales challenges)
+                  if (allChallenges.length === 0) {
+                    const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
+                    aiChallenges.forEach((challenge: any) => {
+                      const text = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                      if (text && !removedChallenges.has(text)) {
+                        allChallenges.push(text);
+                      }
+                    });
+                  }
+                  // User-added challenges
+                  currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c)).forEach((c: string) => {
+                    allChallenges.push(c);
+                  });
+                  return allChallenges.join(', ');
+                })()}
                 onVersionRestored={() => {
                   queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
                 }}
