@@ -334,7 +334,7 @@ export class AIWorkflowAnalyzer {
         // Also create key tasks from objectives with impact/effort ratings
         const keyTasks = improvedResult.objectives
           .filter(obj => obj.category === 'operational' || obj.category === 'technical')
-          .slice(0, 3)
+          // Removed .slice(0, 3) to allow all operational/technical objectives through
           .map((obj, index) => {
             // Convert priority to impact/effort ratings for delegation scoring
             const priority = obj.priority || 'medium';
