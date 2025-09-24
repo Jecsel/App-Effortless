@@ -338,22 +338,6 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Schedule database migrations to run asynchronously after server starts
-  // This prevents migrations from blocking server startup
-  try {
-    const { asyncMigrationRunner } = await import('./utils/asyncMigrationRunner');
-    
-    // Schedule migrations to run 5 seconds after server starts
-    // This ensures the server is responsive immediately
-    const delayMs = process.env.NODE_ENV === 'production' ? 10000 : 5000; // 10s in production, 5s in dev
-    console.log(`🗄️ Database migrations will be checked in ${delayMs/1000} seconds...`);
-    
-    asyncMigrationRunner.runMigrationsAsync(delayMs);
-  } catch (error) {
-    console.error('⚠️ Failed to schedule migration check:', error);
-    // Don't block server startup - migrations can be run manually if needed
-  }
-
   // Initialize sample data for demonstration (development only)
   // Multiple layers of error handling to prevent deployment crashes
   try {

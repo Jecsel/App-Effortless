@@ -7,7 +7,7 @@ export const config = {
     !!process.env.REPLIT_DEPLOYMENT ||
     !!process.env.REPLIT_ENVIRONMENT,
 
-  // Database configuration - properly separated production and development databases
+  // Database configuration - production now uses development database per user request
   database: {
     url: (() => {
       const isProduction =
@@ -15,12 +15,12 @@ export const config = {
         !!process.env.REPLIT_DEPLOYMENT ||
         !!process.env.REPLIT_ENVIRONMENT;
 
-      // Proper database separation: Production uses production DB, Development uses dev DB
+      // User requested: Production should use development database
       if (isProduction) {
-        // Production: use DATABASE_URL (production database)
-        return process.env.DATABASE_URL;
+        // Production: use DATABASE_URL_DEV (development database)
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
       } else {
-        // Development: use DATABASE_URL_DEV (development database) 
+        // Development: use DATABASE_URL_DEV
         return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
       }
     })(),
@@ -94,11 +94,9 @@ export const config = {
     }
 
     // Validate database URL based on environment
-    // Production needs DATABASE_URL, Development needs DATABASE_URL_DEV
-    if (this.isProduction && !process.env.DATABASE_URL) {
-      missing.push("DATABASE_URL");
-    } else if (!this.isProduction && !process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
-      missing.push("DATABASE_URL_DEV");
+    // Since production now uses development database, both need DEV URL
+    if (!process.env.DATABASE_URL_DEV && !process.env.DATABASE_URL) {
+      missing.push("DATABASE_URL_DEV or DATABASE_URL");
     }
     
     // SESSION_SECRET is only required in production

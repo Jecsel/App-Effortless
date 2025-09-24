@@ -568,135 +568,6 @@ export function StepOperationalInsights({
   // AI metadata for field indicators
   const [aiMetadata, setAiMetadata] = useState<any>(null);
   
-  // Helper function to get AI analysis data for a specific field
-  const getAIFieldData = (fieldName: string) => {
-    if (!aiMetadata) {
-      return {
-        confidence: 0,
-        evidence: [],
-        summary: '',
-        notAnalyzedReason: 'Analysis metadata not available yet. Please wait for AI processing to complete.',
-        dataSource: 'manual_entry' as const
-      };
-    }
-    
-    // Get the actual field value for display in modal
-    let fieldValue: any;
-    switch(fieldName) {
-      case 'currentChallenges': fieldValue = currentChallenges; break;
-      case 'goals12Months': fieldValue = goals12Months; break;
-      case 'busyImpact': fieldValue = busyImpact; break;
-      case 'teamStructure': fieldValue = teamStructure; break;
-      case 'timeAllocation': fieldValue = timeAllocation; break;
-      default: fieldValue = '';
-    }
-    
-    // Look for field-specific analysis data
-    // Try both with and without "Analysis" suffix since backend uses both patterns
-    const analysisKey = `${fieldName}Analysis`;
-    const fieldData = aiMetadata[analysisKey] || aiMetadata[fieldName];
-    
-    // Debug logging for currentChallenges
-    if (fieldName === 'currentChallenges') {
-      console.log('🔍 DEBUG currentChallenges AI metadata:', {
-        hasFieldData: !!fieldData,
-        fieldDataKeys: fieldData ? Object.keys(fieldData) : [],
-        analysisPrompt: fieldData?.analysisPrompt,
-        sourceQuotesCount: fieldData?.sourceQuotes?.length,
-        aiModel: fieldData?.aiModel,
-        aiProvider: fieldData?.aiProvider,
-        confidence: fieldData?.confidence
-      });
-    }
-    
-    if (fieldData) {
-      // Extract source quotes from the correct path
-      const sourceQuotes = fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.evidence || [];
-      
-      // Format evidence quotes if available
-      const formattedEvidence = sourceQuotes.map((item: any) => {
-        if (typeof item === 'object' && (item.quote || item.text)) {
-          return {
-            quote: item.quote || item.text,
-            speaker: item.speaker || 'Participant',
-            timestamp: item.timestamp,
-            reasoning: item.reasoning || item.reason || item.analysis,
-            confidence: item.confidence
-          };
-        }
-        return item;
-      });
-      
-      // Normalize confidence to percentage with double-scaling protection
-      const normalizedConfidence = fieldData.confidence ? 
-        (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 0;
-      
-      const result = {
-        confidence: normalizedConfidence,
-        evidence: formattedEvidence,
-        summary: fieldData.summary || fieldData.analysis || `AI analyzed this field from the meeting discussion`,
-        fieldValue,
-        fieldName,
-        dataSource: 'ai_analysis' as const,
-        // Props for all 4 accordion sections
-        analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract operational insights.',
-        aiModel: fieldData.aiModel || aiMetadata.aiModel || 'unknown',
-        aiProvider: fieldData.aiProvider || aiMetadata.aiProvider || 'unknown',
-        analysisTimestamp: fieldData.analysisTimestamp || aiMetadata.analysisTimestamp,
-        // Rich details object for enhanced display
-        details: {
-          sourceQuotes: formattedEvidence,
-          analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract operational insights.',
-          aiModel: fieldData.aiModel || aiMetadata.aiModel || 'unknown',
-          aiProvider: fieldData.aiProvider || aiMetadata.aiProvider || 'unknown',
-          analysisTimestamp: fieldData.analysisTimestamp || aiMetadata.analysisTimestamp,
-          logicSummary: fieldData.logicSummary
-        }
-      };
-      
-      // Debug logging for currentChallenges return value
-      if (fieldName === 'currentChallenges') {
-        console.log('🔍 DEBUG currentChallenges return value:', {
-          hasDetails: !!result.details,
-          detailsSourceQuotesCount: result.details?.sourceQuotes?.length,
-          detailsAnalysisPrompt: result.details?.analysisPrompt,
-          topLevelAnalysisPrompt: result.analysisPrompt,
-          dataSource: result.dataSource,
-          confidence: result.confidence
-        });
-      }
-      
-      return result;
-    }
-    
-    // Fallback for old evidence structure
-    const evidenceKey = `${fieldName}Evidence`;
-    const confidenceKey = `${fieldName}Confidence`;
-    
-    if (aiMetadata[evidenceKey]) {
-      return {
-        confidence: (aiMetadata[confidenceKey] || 0.75) * 100,
-        evidence: aiMetadata[evidenceKey],
-        summary: `AI extracted this information from the meeting transcript`,
-        fieldValue,
-        dataSource: 'ai_analysis' as const,
-        analysisPrompt: 'Analyze the following meeting transcript to extract operational insights.',
-        aiModel: aiMetadata.aiModel || 'unknown',
-        aiProvider: aiMetadata.aiProvider || 'unknown',
-        analysisTimestamp: aiMetadata.analysisTimestamp
-      };
-    }
-    
-    // No specific analysis found
-    return {
-      confidence: 0,
-      evidence: [],
-      summary: '',
-      notAnalyzedReason: 'This field has not been analyzed yet.',
-      dataSource: 'manual_entry' as const
-    };
-  };
-  
   // Local AI suggestions state (can be different from props)
   const [localAiSuggestions, setLocalAiSuggestions] = useState<Partial<OperationalInsights> | null>(null);
 
@@ -1091,34 +962,17 @@ export function StepOperationalInsights({
                 )}
               </CardTitle>
               <AIFieldIndicator 
-                {...getAIFieldData('currentChallenges')}
+                hasAnalysis={!!aiMetadata?.currentChallengesAnalysis || currentChallenges.length > 0}
+                confidence={aiMetadata?.currentChallengesAnalysis?.confidence || 
+                  (currentChallenges.length > 0 ? 75 : 0)}
+                summary={aiMetadata?.currentChallengesAnalysis?.evidenceQuotes?.[0] || 
+                  "AI-extracted from sales call analysis"}
+                evidence={aiMetadata?.currentChallengesEvidence || []}
                 analysisType="operational"
                 shareToken={shareToken}
                 fieldPath="operationalInsights.currentChallenges"
                 fieldName="Current Challenges"
-                currentValue={(() => {
-                  // Combine all challenge sources for display
-                  const allChallenges = [];
-                  // Sales analysis challenges
-                  if (salesAnalysisData?.currentChallenges?.challenges) {
-                    allChallenges.push(...salesAnalysisData.currentChallenges.challenges.filter((c: string) => !removedChallenges.has(c)));
-                  }
-                  // AI challenges (if no sales challenges)
-                  if (allChallenges.length === 0) {
-                    const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
-                    aiChallenges.forEach((challenge: any) => {
-                      const text = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                      if (text && !removedChallenges.has(text)) {
-                        allChallenges.push(text);
-                      }
-                    });
-                  }
-                  // User-added challenges
-                  currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c)).forEach((c: string) => {
-                    allChallenges.push(c);
-                  });
-                  return allChallenges.join(', ');
-                })()}
+                currentValue={currentChallenges.map(c => c).join(', ') || ''}
                 onVersionRestored={() => {
                   queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
                 }}
@@ -1292,8 +1146,8 @@ export function StepOperationalInsights({
               customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
                 ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
                 : ((localAiSuggestions?.busyImpact?.customerCommunication as any)?.current || (aiSuggestions?.busyImpact?.customerCommunication as any)?.current || ''),
-              confidence: getAIFieldData('busyImpact').confidence || 85,
-              evidence: getAIFieldData('busyImpact').evidence || ["Response times discussed", "Communication quality mentioned"]
+              confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
+              evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
             } : undefined}
           />
         </div>
@@ -1336,8 +1190,8 @@ export function StepOperationalInsights({
           aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
             totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
             otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others) || undefined,
-            confidence: getAIFieldData('teamStructure').confidence || 85,
-            evidence: getAIFieldData('teamStructure').evidence || ["Team size mentioned in transcript", "Role details discussed"]
+            confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
+            evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
           } : undefined}
         />
         
@@ -1350,12 +1204,17 @@ export function StepOperationalInsights({
                 12-Month Goals
               </CardTitle>
               <AIFieldIndicator 
-                {...getAIFieldData('goals12Months')}
+                hasAnalysis={!!aiMetadata?.goals12MonthsAnalysis || goals12Months.length > 0}
+                confidence={aiMetadata?.goals12MonthsAnalysis?.confidence || 
+                  (goals12Months.length > 0 ? 80 : 0)}
+                summary={aiMetadata?.goals12MonthsAnalysis?.evidenceQuotes?.[0] || 
+                  'AI-analyzed from meeting discussion'}
+                evidence={aiMetadata?.goals12MonthsEvidence || []}
                 analysisType="operational"
                 shareToken={shareToken}
                 fieldPath="operationalInsights.goals12Months"
                 fieldName="12-Month Goals"
-                currentValue={Array.isArray(goals12Months) ? goals12Months.join(', ') : (typeof goals12Months === 'object' ? JSON.stringify(goals12Months) : String(goals12Months) || '')}
+                currentValue={goals12Months.join(', ') || ''}
                 onVersionRestored={() => {
                   queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
                 }}

@@ -95,7 +95,6 @@ export async function reanalyzeMissingStep3Data() {
             confidenceStep3: result.confidence || 0.75,
             currentChallengesAnalysis: result.metadata?.currentChallengesAnalysis,
             goals12MonthsAnalysis: result.metadata?.goals12MonthsAnalysis,
-
             teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
             busyImpactAnalysis: result.metadata?.busyImpactAnalysis
           };
@@ -171,9 +170,6 @@ export async function reanalyzeSingleMeetingStep3(meetingId: number) {
             autoAnalyzedStep3: true,
             analysisTimestampStep3: new Date().toISOString(),
             confidenceStep3: result.confidence || 0.75,
-            currentChallengesAnalysis: result.metadata?.currentChallengesAnalysis,
-            goals12MonthsAnalysis: result.metadata?.goals12MonthsAnalysis,
-
             teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
             busyImpactAnalysis: result.metadata?.busyImpactAnalysis
           },

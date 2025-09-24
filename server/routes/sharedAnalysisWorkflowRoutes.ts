@@ -1787,7 +1787,6 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               confidenceStep3: result.confidence || 0.75,
               currentChallengesAnalysis: result.metadata?.currentChallengesAnalysis,
               goals12MonthsAnalysis: result.metadata?.goals12MonthsAnalysis,
-              timeAllocationAnalysis: result.metadata?.timeAllocationAnalysis,
               teamStructureAnalysis: result.metadata?.teamStructureAnalysis,
               busyImpactAnalysis: result.metadata?.busyImpactAnalysis
             };
@@ -1897,9 +1896,11 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               fieldCount: Object.keys(step3FieldMetadata).length
             });
             
-            // Store field metadata directly in updatedAiScores
-            // Note: fieldMetadata is not part of the schema, so we store the metadata 
-            // directly in the analysis fields instead
+            // Include fieldMetadata in updatedAiScores
+            updatedAiScores.fieldMetadata = {
+              ...((currentAiScores.fieldMetadata as any) || {}),
+              step3: step3FieldMetadata
+            };
 
             // Save Step 3 data to database
             await db
@@ -2177,31 +2178,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
       
       if (needsGHLData) {
-        try {
-          // Get the meeting ID from the share link to fetch GHL data
-          const shareLink = await db
-            .select()
-            .from(analysisShareLinks)
-            .where(eq(analysisShareLinks.shareToken, token))
-            .limit(1);
+        // Get the meeting ID from the share link to fetch GHL data
+        const shareLink = await db
+          .select()
+          .from(analysisShareLinks)
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
+        
+        if (shareLink.length > 0) {
+          const meetingId = shareLink[0].meetingId;
+          SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
           
-          if (shareLink.length > 0 && shareLink[0]) {
-            const meetingId = shareLink[0].meetingId;
-            SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
-            
-            // Wrap GHL service call in try-catch to prevent 500 errors
-            let contactData: any = { source: 'none' };
-            try {
-              contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
-            } catch (ghlServiceError) {
-              SharedAnalysisLogger.error('GHL service call failed - continuing without prefill data', ghlServiceError, {
-                token,
-                meetingId,
-                errorMessage: (ghlServiceError as Error).message
-              });
-              // Continue without GHL data rather than failing the entire request
-              contactData = { source: 'none' };
-            }
+          const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
           
           if (contactData.source !== 'none') {
             // Update the submission with GHL data if fields are missing
@@ -2247,46 +2235,35 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               });
             }
           }
-          }
-        } catch (ghlError) {
-          SharedAnalysisLogger.error('Failed to fetch or update GHL contact data', ghlError, { 
-            token, 
-            step,
-            errorMessage: (ghlError as Error).message,
-            errorStack: (ghlError as Error).stack 
-          });
-          // Continue without GHL data - don't fail the entire request
         }
       }
 
       // Trigger automatic GHL update when Step 1 data loads with contact info
       if (data.fullName?.trim() && data.email?.trim()) {
-        try {
-          const shareData = await db
-            .select({
-              meetingId: analysisShareLinks.meetingId,
-              meetingTitle: meetings.title,
-              meetingStartTime: meetings.startTime,
-              meetingDuration: meetings.duration,
-              meetingParticipants: meetings.participants
-            })
-            .from(analysisShareLinks)
-            .innerJoin(meetings, eq(meetings.id, analysisShareLinks.meetingId))
-            .where(eq(analysisShareLinks.shareToken, token))
-            .limit(1);
-          
-          if (shareData.length > 0 && shareData[0]) {
-            const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
+        const shareData = await db
+          .select({
+            meetingId: analysisShareLinks.meetingId,
+            meetingTitle: meetings.title,
+            meetingStartTime: meetings.startTime,
+            meetingDuration: meetings.duration,
+            meetingParticipants: meetings.participants
+          })
+          .from(analysisShareLinks)
+          .innerJoin(meetings, eq(meetings.id, analysisShareLinks.meetingId))
+          .where(eq(analysisShareLinks.shareToken, token))
+          .limit(1);
+        
+        if (shareData.length > 0) {
+          const { meetingId, meetingTitle, meetingStartTime, meetingDuration, meetingParticipants } = shareData[0];
           
           // Capture domain from the request context for use in setTimeout
           const proto = (req.headers['x-forwarded-proto'] as string) || req.protocol;
           const host = (req.headers['x-forwarded-host'] as string) || req.get('host');
           const baseUrl = `${proto}://${host}`;
           
-            // Trigger GHL webhook in background (non-blocking)
-            setTimeout(() => {
-              (async () => {
-                try {
+          // Trigger GHL webhook in background (non-blocking)
+          setTimeout(async () => {
+            try {
               SharedAnalysisLogger.info('Step 1 loaded with contact data - triggering automatic GHL update via webhook', {
                 token,
                 meetingId,
@@ -2396,26 +2373,13 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                   response: responseText
                 });
               }
-                } catch (error) {
-                  SharedAnalysisLogger.error('Error sending automatic GHL webhook on Step 1 load', error, {
-                    token,
-                    meetingId,
-                    errorMessage: (error as Error).message,
-                    errorStack: (error as Error).stack
-                  });
-                }
-              })().catch(err => {
-                SharedAnalysisLogger.error('Unhandled error in GHL webhook async operation', err, { token });
+            } catch (error) {
+              SharedAnalysisLogger.error('Error sending automatic GHL webhook on Step 1 load', error, {
+                token,
+                meetingId
               });
-            }, 100); // Small delay to ensure response is sent first
-          }
-        } catch (ghlWebhookError) {
-          SharedAnalysisLogger.error('Failed to prepare GHL webhook data', ghlWebhookError, { 
-            token, 
-            step,
-            errorMessage: (ghlWebhookError as Error).message 
-          });
-          // Continue without triggering webhook - don't fail the request
+            }
+          }, 100); // Small delay to ensure response is sent first
         }
       }
 
@@ -2458,9 +2422,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           .catch(err => console.error('Failed to mark analysis in progress:', err));
           
         // Run analysis in background - DO NOT AWAIT
-        setTimeout(() => {
-          (async () => {
-            try {
+        setTimeout(async () => {
+          try {
             SharedAnalysisLogger.info('Background AI analysis starting for step 1', { token });
 
             // Get the meeting ID from share token for AI analysis
@@ -2469,11 +2432,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               .from(analysisShareLinks)
               .where(eq(analysisShareLinks.shareToken, token))
               .limit(1);
-
-            if (shareLink.length === 0 || !shareLink[0]) {
-              SharedAnalysisLogger.warn('Share link not found in background analysis', { token });
-              return;
-            }
 
             if (shareLink.length > 0) {
               const transcript = await db
@@ -2541,16 +2499,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 }
               })
               .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
-              .catch((updateError) => {
-                SharedAnalysisLogger.error('Failed to update analysis status after error', updateError, { token });
-              });
-            }
-          })().catch(err => {
-            SharedAnalysisLogger.error('Unhandled error in AI analysis async operation', err, { 
-              token,
-              errorMessage: (err as Error).message 
-            });
-          });
+              .catch(() => {});
+          }
         }, 100); // Start after 100ms to not block response
         
         // Add analysis status to metadata for frontend
@@ -3609,21 +3559,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
     });
 
-    // Generate aiMetadata for the response with error handling
-    let aiMetadata: Record<string, any> = {};
-    try {
-      aiMetadata = extractAiMetadata(data.aiConfidenceScores);
-    } catch (aiMetadataError) {
-      SharedAnalysisLogger.error('Failed to extract AI metadata - using empty metadata', aiMetadataError, {
-        token,
-        step,
-        errorMessage: (aiMetadataError as Error).message,
-        aiConfidenceScoresType: typeof data.aiConfidenceScores,
-        aiConfidenceScoresKeys: data.aiConfidenceScores ? Object.keys(data.aiConfidenceScores) : []
-      });
-      // Continue with empty metadata instead of failing the entire request
-      aiMetadata = {};
-    }
+    // Generate aiMetadata for the response
+    const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
 
     // DEBUG: Log the final response being sent
     SharedAnalysisLogger.info('DEBUG: Final response being sent', {
@@ -3649,42 +3586,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     });
 
   } catch (error) {
-    const errorMessage = (error as Error).message || 'Unknown error';
-    const errorStack = (error as Error).stack || 'No stack trace';
-    const stepNumber = parseInt(req.params.stepNumber);
-    
-    SharedAnalysisLogger.error('Failed to get step data - detailed error', error, { 
+    SharedAnalysisLogger.error('Failed to get step data', error, { 
       token: req.params.token,
-      step: stepNumber,
-      errorMessage,
-      errorStack,
-      errorType: error?.constructor?.name || 'UnknownError',
-      fullError: JSON.stringify(error, Object.getOwnPropertyNames(error))
+      step: parseInt(req.params.stepNumber) 
     });
     
-    // Check if it's a specific type of error to provide better messages
-    let statusCode = 500;
-    let message = 'Failed to get step data';
-    
-    if (errorMessage.includes('not found') || errorMessage.includes('404')) {
-      statusCode = 404;
-      message = 'Requested data not found';
-    } else if (errorMessage.includes('validation') || errorMessage.includes('invalid')) {
-      statusCode = 400;
-      message = 'Invalid request parameters';
-    } else if (errorMessage.includes('timeout') || errorMessage.includes('ETIMEDOUT')) {
-      statusCode = 504;
-      message = 'Request timed out';
-    } else if (errorMessage.includes('database') || errorMessage.includes('ECONNREFUSED')) {
-      statusCode = 503;
-      message = 'Database service temporarily unavailable';
-    }
-    
-    res.status(statusCode).json({
+    res.status(500).json({
       success: false,
-      message,
-      step: stepNumber,
-      error: process.env.NODE_ENV === 'development' ? errorMessage : undefined
+      message: 'Failed to get step data'
     });
   }
 });
@@ -4241,7 +4150,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         enhancedMetadata = aiConfidenceScores.fieldMetadata.step3;
         
         SharedAnalysisLogger.info('Step 3 metadata loaded from database', {
-          token: tempToken,
+          token,
           hasCurrentChallengesMetadata: !!enhancedMetadata.currentChallenges,
           hasGoals12MonthsMetadata: !!enhancedMetadata.goals12Months,
           hasTeamStructureMetadata: !!enhancedMetadata.teamStructure,
@@ -4252,7 +4161,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       } else {
         enhancedMetadata = {};
         SharedAnalysisLogger.info('No Step 3 metadata found in database', {
-          token: tempToken,
+          token,
           hasFieldMetadata: !!aiConfidenceScores?.fieldMetadata,
           hasStep3: !!aiConfidenceScores?.fieldMetadata?.step3
         });
@@ -4429,8 +4338,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
     // Debug logging for step 2 response
     if (step === 2) {
+      const { token } = req.params;
       SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
-        meetingId: parseInt(req.params.meetingId),
+        token,
         stepDataKeys: Object.keys(stepData),
         hasSocialPages: !!stepData.socialPages,
         socialPagesLength: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not_array',
@@ -6491,15 +6401,6 @@ router.get('/:token/standardized-analysis', async (req, res) => {
       });
     }
     
-    // Double-check to prevent edge case crashes
-    if (!shareLink[0] || !shareLink[0].meetingId) {
-      SharedAnalysisLogger.error('Invalid share link data structure', { token: req.params.token, shareLink });
-      return res.status(500).json({
-        success: false,
-        message: 'Invalid share link data'
-      });
-    }
-    
     const meetingId = shareLink[0].meetingId;
     
     // Get comprehensive analysis
@@ -6560,15 +6461,6 @@ router.post('/link/:linkId/workflow/analysis', async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Share link not found'
-      });
-    }
-    
-    // Double-check to prevent edge case crashes
-    if (!shareLink[0] || !shareLink[0].meetingId) {
-      SharedAnalysisLogger.error('Invalid share link data structure', { linkId, shareLink });
-      return res.status(500).json({
-        success: false,
-        message: 'Invalid share link data'
       });
     }
     
