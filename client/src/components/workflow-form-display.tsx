@@ -94,15 +94,6 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
 
   const data = submission.submission;
 
-  // Debug logging to understand the data structure
-  console.log('WorkflowFormDisplay - Full submission data:', submission);
-  console.log('WorkflowFormDisplay - Data object:', data);
-  console.log('WorkflowFormDisplay - Step 2 data:', data.step2);
-  console.log('WorkflowFormDisplay - Step 3 data:', data.step3);
-  console.log('WorkflowFormDisplay - Step 4 data:', data.step4);
-  console.log('WorkflowFormDisplay - Step 5 data:', data.step5);
-  console.log('WorkflowFormDisplay - Step 5 keyTasks length:', data.step5?.keyTasks?.length);
-
   const formatArrayField = (value: any): string => {
     if (!value) return 'Not provided';
     if (typeof value === 'string') {
@@ -344,7 +335,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </Card>
 
         {/* Step 4: Role Objectives */}
-        {data.step4.coreObjectives && data.step4.coreObjectives.length > 0 && (
+        {data.step4 && (
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -353,47 +344,55 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
-                {data.step4.coreObjectives.map((objective: any, index: number) => (
-                  <div key={index} className="border-l-2 border-green-500 pl-3">
-                    <p className="text-sm font-medium">
-                      {objective.text || objective.objective || objective.keyPriority || `Objective ${index + 1}`}
-                    </p>
-                    {objective.isApproved && (
-                      <Badge variant="outline" className="mt-1 text-xs">
-                        <CheckCircle2 className="w-3 h-3 mr-1" />
-                        Approved
-                      </Badge>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {data.step4.coreObjectives && data.step4.coreObjectives.length > 0 ? (
+                <div className="space-y-3">
+                  {data.step4.coreObjectives.map((objective: any, index: number) => (
+                    <div key={index} className="border-l-2 border-green-500 pl-3">
+                      <p className="text-sm font-medium">
+                        {objective.text || objective.objective || objective.keyPriority || `Objective ${index + 1}`}
+                      </p>
+                      {objective.isApproved && (
+                        <Badge variant="outline" className="mt-1 text-xs">
+                          <CheckCircle2 className="w-3 h-3 mr-1" />
+                          Approved
+                        </Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 italic">No objectives defined</p>
+              )}
             </CardContent>
           </Card>
         )}
 
         {/* Step 5: Key Tasks */}
-        {data.step5.keyTasks && data.step5.keyTasks.length > 0 && (
+        {data.step5 && (
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <ListChecks className="w-5 h-5 text-indigo-600" />
-                Step 5: Key Tasks ({data.step5.keyTasks.length} tasks)
+                Step 5: Key Tasks {data.step5.keyTasks && data.step5.keyTasks.length > 0 && `(${data.step5.keyTasks.length} tasks)`}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2">
-                {data.step5.keyTasks.map((task: any, index: number) => (
-                  <div key={index} className="flex items-start gap-2">
-                    <span className="w-6 h-6 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
-                      {index + 1}
-                    </span>
-                    <p className="text-sm">
-                      {task.text || task.title || task.description || task.task || `Task ${index + 1}`}
-                    </p>
-                  </div>
-                ))}
-              </div>
+              {data.step5.keyTasks && data.step5.keyTasks.length > 0 ? (
+                <div className="space-y-2">
+                  {data.step5.keyTasks.map((task: any, index: number) => (
+                    <div key={index} className="flex items-start gap-2">
+                      <span className="w-6 h-6 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
+                        {index + 1}
+                      </span>
+                      <p className="text-sm">
+                        {task.text || task.title || task.description || task.task || `Task ${index + 1}`}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-gray-500 italic">No tasks defined</p>
+              )}
             </CardContent>
           </Card>
         )}
