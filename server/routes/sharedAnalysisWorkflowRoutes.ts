@@ -6623,4 +6623,118 @@ router.get('/link/:linkId/workflow/analysis-status', async (req, res) => {
   }
 });
 
+// Get complete workflow submission for a meeting
+router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId, 10);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    // Find the most recent submission for this meeting
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+      .orderBy(desc(sharedAnalysisWorkflowSubmissions.lastModifiedAt))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No workflow submission found for this meeting'
+      });
+    }
+
+    const data = submission[0];
+    
+    // Check if workflow is completed (all 5 steps done)
+    const isCompleted = data.currentStep >= 5 || data.isCompleted;
+    
+    if (!isCompleted) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow is not yet completed for this meeting',
+        currentStep: data.currentStep
+      });
+    }
+
+    // Structure the complete submission data for all 5 steps
+    const completeSubmission = {
+      id: data.id,
+      meetingId: data.meetingId,
+      shareToken: data.shareToken,
+      currentStep: data.currentStep,
+      isCompleted: data.isCompleted,
+      completedAt: data.completedAt,
+      
+      // Step 1: Personal Profile
+      step1: {
+        fullName: data.fullName,
+        email: data.email,
+        mobile: data.mobile,
+        passions: data.passions,
+        personality: data.personality,
+        techComfortLevel: data.techComfortLevel,
+        freeTimeActivities: data.freeTimeActivities,
+        currentReading: data.currentReading
+      },
+      
+      // Step 2: Business Intelligence
+      step2: {
+        industryType: data.industryType,
+        businessDescription: data.businessDescription,
+        primaryClientTypes: data.primaryClientTypes,
+        coreCompanyValues: data.coreCompanyValues,
+        businessRunningLength: data.businessRunningLength,
+        currentSoftwareTools: data.currentSoftwareTools,
+        website: data.website,
+        socialPages: data.socialPages
+      },
+      
+      // Step 3: Operational Insights
+      step3: {
+        currentChallenges: data.currentChallenges,
+        goals12Months: data.goals12Months,
+        timeAllocation: data.timeAllocation,
+        teamStructure: data.teamStructure,
+        busyImpact: data.busyImpact
+      },
+      
+      // Step 4: Role Objectives
+      step4: {
+        coreObjectives: data.coreObjectives
+      },
+      
+      // Step 5: Key Tasks
+      step5: {
+        keyTasks: data.keyTasks
+      },
+      
+      // AI Metadata and scores
+      aiMetadata: data.aiMetadata,
+      aiScores: data.aiScores
+    };
+
+    res.json({
+      success: true,
+      submission: completeSubmission
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get complete workflow submission', error, { 
+      meetingId: parseInt(req.params.meetingId) 
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get workflow submission',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;

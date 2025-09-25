@@ -6,11 +6,13 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { Brain, TrendingUp, Users, FileText, Target, Loader2, CheckCircle2, AlertCircle, Edit3, Share2, Copy, ExternalLink, List, Clock, Sparkles } from 'lucide-react';
 import { EditAnalysisModal } from './edit-analysis-modal';
+import { WorkflowFormDisplay } from './workflow-form-display';
 
 import { SalesAnalysisResult } from '@shared/types';
 
@@ -379,7 +381,14 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[70vh] pr-4">
+        <Tabs defaultValue="ai-analysis" className="mt-4">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="ai-analysis">AI Analysis</TabsTrigger>
+            <TabsTrigger value="workflow-form">Analysis Form</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="ai-analysis" className="mt-4">
+            <ScrollArea className="max-h-[60vh] pr-4">
           {(isStreaming || streamingProgress) && (
             <Card className="mb-6">
               <CardHeader>
@@ -1006,7 +1015,13 @@ export function SalesAnalysisModal({ meetingId, meetingTitle, isTradieVA, hasTra
               </Card>
             </div>
           ) : null}
-        </ScrollArea>
+            </ScrollArea>
+          </TabsContent>
+          
+          <TabsContent value="workflow-form" className="mt-4">
+            <WorkflowFormDisplay meetingId={meetingId} />
+          </TabsContent>
+        </Tabs>
       </DialogContent>
       
       {/* Edit Analysis Modal */}
