@@ -70,7 +70,7 @@ interface WorkflowFormDisplayProps {
 
 export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
   const { data: submission, isLoading, error } = useQuery<{ success: boolean; submission: WorkflowSubmission }>({
-    queryKey: ['/api/workflow', 'meeting', meetingId, 'complete-submission'],
+    queryKey: [`/api/shared-workflow/meeting/${meetingId}/complete-submission`],
     enabled: !!meetingId,
   });
 
