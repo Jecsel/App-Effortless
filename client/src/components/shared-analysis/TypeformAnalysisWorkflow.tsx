@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, startTransition } from 'react';
 import { useParams } from 'wouter';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
+import { useSharedWorkflowData } from '@/hooks/useSharedWorkflowData';
 import { useLocalStorageBackup } from '@/hooks/useLocalStorageBackup';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { useSaveQueue } from '@/hooks/useSaveQueue';
@@ -812,17 +813,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       try {
         // Use the new parallel loading function to fetch all steps at once
+        // This already fetches all steps in parallel using Promise.all()
         console.log('Loading all workflow data in parallel...');
+        const startTime = performance.now();
+        
+        // Fetch all data in one parallel operation (cached if already loaded)
         const allStepsData = await loadAllStepsData();
         
-        // Also fetch step metadata in parallel with data fetching for steps that need it
-        const [step1Response, step2Response, step3Response, step4Response, step5Response] = await Promise.all([
-          apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
-          apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' }),
-          apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, { method: 'GET' }),
-          apiRequest(`/api/shared-workflow/${shareToken}/step/4/data`, { method: 'GET' }),
-          getStepData(5).then(data => ({ stepData: data }))
-        ]);
+        const endTime = performance.now();
+        console.log(`✅ All workflow data loaded in ${Math.round(endTime - startTime)}ms`);
+        
+        // Transform the cached data into the expected format
+        const step1Response = { stepData: allStepsData[1], aiMetadata: allStepsData[1]?.aiMetadata };
+        const step2Response = { stepData: allStepsData[2], aiMetadata: allStepsData[2]?.aiMetadata };
+        const step3Response = { stepData: allStepsData[3], aiMetadata: allStepsData[3]?.aiMetadata };
+        const step4Response = { stepData: allStepsData[4], aiMetadata: allStepsData[4]?.aiMetadata };
+        const step5Response = { stepData: allStepsData[5] || await getStepData(5) };
         
         console.log('All workflow data loaded successfully in parallel');
         const step1Data = step1Response?.stepData;
