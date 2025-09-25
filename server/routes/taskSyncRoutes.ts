@@ -47,7 +47,9 @@ router.post('/test-sync', async (req, res) => {
           syncData.meetingId = meeting.id?.toString() || meeting.meetingId || `meeting-${Date.now()}`;
           
           if (meeting.keyTasks && Array.isArray(meeting.keyTasks)) {
-            const meetingTasks = meeting.keyTasks.slice(0, 3).map((task: any) => ({
+            // DEBUG: Log task count before processing
+            console.log(`[TaskSyncRoutes] Processing ${meeting.keyTasks.length} tasks from meeting ${meeting.id || meeting.meetingId}`);
+            const meetingTasks = meeting.keyTasks.map((task: any) => ({
               title: task.title || task,
               description: task.description || `Task from meeting: ${meeting.title}`,
               status: 'pending' as const,

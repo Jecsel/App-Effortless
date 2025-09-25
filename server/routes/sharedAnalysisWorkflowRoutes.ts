@@ -344,6 +344,15 @@ router.get('/:token/state', async (req, res) => {
       .limit(1);
 
     const submissionData = submission.length > 0 ? submission[0] : null;
+    
+    // DEBUG: Track keyTasks count when retrieving workflow state
+    if (submissionData && submissionData.keyTasks) {
+      console.log(`[GET State] Retrieved ${submissionData.keyTasks.length} keyTasks from database for token ${token}`);
+      if (submissionData.keyTasks.length > 0) {
+        console.log(`[GET State] First task:`, submissionData.keyTasks[0].title || submissionData.keyTasks[0]);
+        console.log(`[GET State] Last task:`, submissionData.keyTasks[submissionData.keyTasks.length - 1].title || submissionData.keyTasks[submissionData.keyTasks.length - 1]);
+      }
+    }
 
     res.json({
       success: true,
@@ -1650,6 +1659,12 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           console.log(`[Step 5 Save] Tasks received from AI: ${stepData.keyTasks?.length || 0}`);
           console.log(`[Step 5 Save] Tasks after filtering: ${filteredKeyTasks.length}`);
           console.log(`[Step 5 Save] About to save ${filteredKeyTasks.length} tasks to database`);
+          
+          // DEBUG: Log first and last task to verify all are present
+          if (filteredKeyTasks.length > 0) {
+            console.log(`[Step 5 Save] First task:`, filteredKeyTasks[0].title);
+            console.log(`[Step 5 Save] Last task:`, filteredKeyTasks[filteredKeyTasks.length - 1].title);
+          }
           
           // Save the key tasks from Step 5 analysis
           await db
