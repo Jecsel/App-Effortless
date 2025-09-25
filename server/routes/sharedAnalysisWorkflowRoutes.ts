@@ -1900,7 +1900,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
             });
             
             // Include fieldMetadata in updatedAiScores
-            updatedAiScores.fieldMetadata = {
+            (updatedAiScores as any).fieldMetadata = {
               ...((currentAiScores as any)?.fieldMetadata || {}),
               step3: step3FieldMetadata
             };
@@ -2192,51 +2192,61 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const meetingId = shareLink[0].meetingId;
           SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
           
-          const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
-          
-          if (contactData.source !== 'none') {
-            // Update the submission with GHL data if fields are missing
-            const updates: any = {};
+          try {
+            const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
             
-            if (!data.fullName?.trim() && contactData.fullName) {
-              updates.fullName = contactData.fullName;
-              data.fullName = contactData.fullName;
-            }
-            if (!data.email?.trim() && contactData.email) {
-              updates.email = contactData.email;
-              data.email = contactData.email;
-            }
-            if (!data.mobile?.trim() && contactData.mobile) {
-              updates.mobile = contactData.mobile;
-              data.mobile = contactData.mobile;
-            }
-            
-            if (Object.keys(updates).length > 0) {
-              // Get existing aiConfidenceScores to preserve them
-              const existingAiConfidenceScores = data.aiConfidenceScores || {};
+            if (contactData.source !== 'none') {
+              // Update the submission with GHL data if fields are missing
+              const updates: any = {};
               
-              // Update the database with GHL data AND aiConfidenceScores
-              await db
-                .update(sharedAnalysisWorkflowSubmissions)
-                .set({
-                  ...updates,
-                  aiConfidenceScores: {
-                    ...existingAiConfidenceScores,
-                    prefilledFrom: 'ghl_crm',
-                    prefilledConfidence: 0.95,
-                    prefilledTimestamp: new Date().toISOString()
-                  },
-                  lastModifiedAt: new Date()
-                })
-                .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+              if (!data.fullName?.trim() && contactData.fullName) {
+                updates.fullName = contactData.fullName;
+                data.fullName = contactData.fullName;
+              }
+              if (!data.email?.trim() && contactData.email) {
+                updates.email = contactData.email;
+                data.email = contactData.email;
+              }
+              if (!data.mobile?.trim() && contactData.mobile) {
+                updates.mobile = contactData.mobile;
+                data.mobile = contactData.mobile;
+              }
               
-              SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
-                token,
-                fieldsUpdated: Object.keys(updates),
-                source: contactData.source,
-                prefilledFrom: 'ghl_crm'
-              });
+              if (Object.keys(updates).length > 0) {
+                // Get existing aiConfidenceScores to preserve them
+                const existingAiConfidenceScores = data.aiConfidenceScores || {};
+                
+                // Update the database with GHL data AND aiConfidenceScores
+                await db
+                  .update(sharedAnalysisWorkflowSubmissions)
+                  .set({
+                    ...updates,
+                    aiConfidenceScores: {
+                      ...existingAiConfidenceScores,
+                      prefilledFrom: 'ghl_crm',
+                      prefilledConfidence: 0.95,
+                      prefilledTimestamp: new Date().toISOString()
+                    },
+                    lastModifiedAt: new Date()
+                  })
+                  .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+                
+                SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
+                  token,
+                  fieldsUpdated: Object.keys(updates),
+                  source: contactData.source,
+                  prefilledFrom: 'ghl_crm'
+                });
+              }
             }
+          } catch (ghlError) {
+            // Log the error but continue with empty GHL data
+            SharedAnalysisLogger.warn('Failed to fetch GHL contact data, continuing without prefill', {
+              token,
+              meetingId,
+              error: ghlError instanceof Error ? ghlError.message : String(ghlError)
+            });
+            // Continue with existing data - no need to throw error
           }
         }
       }
@@ -6798,7 +6808,7 @@ router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
       },
       
       // AI Metadata and scores
-      aiMetadata: parseJsonField((data as any).aiAnalysisMetadata || data.aiMetadata, {}),
+      aiMetadata: parseJsonField((data as any).aiAnalysisMetadata || (data as any).aiMetadata, {}),
       aiScores: parseJsonField(data.aiConfidenceScores, {})
     };
 
