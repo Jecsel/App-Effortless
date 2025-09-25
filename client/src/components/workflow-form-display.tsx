@@ -4,7 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, User, Briefcase, Target, CheckCircle2, ListChecks, AlertCircle, Clock, Users, TrendingUp, DollarSign } from 'lucide-react';
+import { Loader2, User, Briefcase, Target, CheckCircle2, ListChecks, AlertCircle, Clock, Users, TrendingUp, DollarSign, Brain } from 'lucide-react';
+import { AIMetadataDetailsModal } from './shared-analysis/AIMetadataDetailsModal';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 
 interface WorkflowSubmission {
   id: number;
@@ -62,6 +65,7 @@ interface WorkflowSubmission {
   
   aiMetadata?: any;
   aiScores?: any;
+  aiConfidenceScores?: any;
 }
 
 interface WorkflowFormDisplayProps {
@@ -69,6 +73,9 @@ interface WorkflowFormDisplayProps {
 }
 
 export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
+  const [showMetadataModal, setShowMetadataModal] = useState(false);
+  const [aiMetadata, setAiMetadata] = useState<any>(null);
+  
   const { data: submission, isLoading, error } = useQuery<{ success: boolean; submission: WorkflowSubmission }>({
     queryKey: [`/api/shared-workflow/meeting/${meetingId}/complete-submission`],
     enabled: !!meetingId,
@@ -93,6 +100,108 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
   }
 
   const data = submission.submission;
+
+  // Extract and process AI metadata when submission data is available
+  useEffect(() => {
+    if (data?.aiConfidenceScores) {
+      const metadata = extractComprehensiveMetadata(data);
+      setAiMetadata(metadata);
+    }
+  }, [data]);
+
+  // Helper to extract comprehensive metadata from AI confidence scores
+  const extractComprehensiveMetadata = (submission: any) => {
+    if (!submission?.aiConfidenceScores) return null;
+    
+    const scores = submission.aiConfidenceScores;
+    const metadata: any = {
+      overallMetrics: {
+        totalFields: 32,
+        analyzedFields: 0,
+        averageConfidence: 0,
+        aiModel: scores.model || 'claude-3-5-sonnet-20241022',
+        analysisTime: scores.analysisTime
+      }
+    };
+    
+    // Extract metadata for each step
+    if (scores.fieldMetadata?.step1) {
+      metadata.step1 = extractStepMetadata(scores.fieldMetadata.step1, 'Personal Profile');
+      metadata.overallMetrics.analyzedFields += metadata.step1.fields.length;
+    }
+    
+    if (scores.fieldMetadata?.step2) {
+      metadata.step2 = extractStepMetadata(scores.fieldMetadata.step2, 'Business Core');
+      metadata.overallMetrics.analyzedFields += metadata.step2.fields.length;
+    }
+    
+    if (scores.fieldMetadata?.step3) {
+      metadata.step3 = extractStepMetadata(scores.fieldMetadata.step3, 'Operational Insights');
+      metadata.overallMetrics.analyzedFields += metadata.step3.fields.length;
+    }
+    
+    if (scores.fieldMetadata?.step4) {
+      metadata.step4 = extractStepMetadata(scores.fieldMetadata.step4, 'Core Role Objectives');
+      metadata.overallMetrics.analyzedFields += metadata.step4.fields.length;
+    }
+    
+    if (scores.fieldMetadata?.step5) {
+      metadata.step5 = extractStepMetadata(scores.fieldMetadata.step5, 'Key Tasks');
+      metadata.overallMetrics.analyzedFields += metadata.step5.fields.length;
+    }
+    
+    // Calculate average confidence
+    const allConfidences: number[] = [];
+    ['step1', 'step2', 'step3', 'step4', 'step5'].forEach(step => {
+      if (metadata[step]) {
+        metadata[step].fields.forEach((field: any) => {
+          if (field.confidence) allConfidences.push(field.confidence);
+        });
+      }
+    });
+    
+    if (allConfidences.length > 0) {
+      metadata.overallMetrics.averageConfidence = 
+        allConfidences.reduce((sum, c) => sum + c, 0) / allConfidences.length;
+    }
+    
+    return metadata;
+  };
+  
+  // Helper to extract metadata for a specific step
+  const extractStepMetadata = (stepData: any, stepName: string) => {
+    const fields: any[] = [];
+    let totalConfidence = 0;
+    let confidenceCount = 0;
+    
+    Object.entries(stepData).forEach(([fieldName, fieldData]: [string, any]) => {
+      if (fieldData && typeof fieldData === 'object') {
+        const field = {
+          fieldName,
+          value: fieldData.value,
+          confidence: fieldData.confidence || 0.7,
+          model: fieldData.model || 'claude-3-5-sonnet-20241022',
+          source: fieldData.source || 'transcript',
+          sourceQuotes: fieldData.sourceQuotes || fieldData.details?.sourceQuotes || [],
+          logicSummary: fieldData.logicSummary,
+          details: fieldData.details
+        };
+        
+        fields.push(field);
+        if (field.confidence) {
+          totalConfidence += field.confidence;
+          confidenceCount++;
+        }
+      }
+    });
+    
+    return {
+      stepName,
+      fields,
+      completionPercentage: (fields.length / 11) * 100,
+      overallConfidence: confidenceCount > 0 ? totalConfidence / confidenceCount : 0.7
+    };
+  };
 
   const formatArrayField = (value: any): string => {
     if (!value) return 'Not provided';
@@ -123,6 +232,74 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         )}
       </div>
 
+      {/* AI Analysis Metrics Card */}
+      {aiMetadata && aiMetadata.overallMetrics && (
+        <Card className="mb-4">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center justify-between text-lg">
+              <div className="flex items-center gap-2">
+                <Brain className="w-5 h-5 text-blue-600" />
+                AI Analysis Overview
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => setShowMetadataModal(true)}
+                className="flex items-center gap-1"
+              >
+                <Brain className="w-4 h-4" />
+                View Details
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <span className="text-sm font-medium text-gray-600">Fields Analyzed</span>
+                <p className="text-lg font-semibold">
+                  {aiMetadata.overallMetrics.analyzedFields} / {aiMetadata.overallMetrics.totalFields}
+                </p>
+                <Progress 
+                  value={(aiMetadata.overallMetrics.analyzedFields / aiMetadata.overallMetrics.totalFields) * 100} 
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-600">Average Confidence</span>
+                <p className="text-lg font-semibold">
+                  {(aiMetadata.overallMetrics.averageConfidence * 100).toFixed(1)}%
+                </p>
+                <Badge 
+                  className={`mt-1 text-xs ${
+                    aiMetadata.overallMetrics.averageConfidence >= 0.8 
+                      ? 'bg-green-100 text-green-700' 
+                      : aiMetadata.overallMetrics.averageConfidence >= 0.6 
+                        ? 'bg-yellow-100 text-yellow-700' 
+                        : 'bg-red-100 text-red-700'
+                  }`}
+                >
+                  {aiMetadata.overallMetrics.averageConfidence >= 0.8 ? 'High' : 
+                   aiMetadata.overallMetrics.averageConfidence >= 0.6 ? 'Medium' : 'Low'} Confidence
+                </Badge>
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-600">AI Model</span>
+                <p className="text-sm font-medium mt-1">
+                  {aiMetadata.overallMetrics.aiModel?.includes('claude') ? 'Claude 3.5 Sonnet' : 
+                   aiMetadata.overallMetrics.aiModel?.includes('gpt-4') ? 'GPT-4' : 
+                   aiMetadata.overallMetrics.aiModel || 'AI Assistant'}
+                </p>
+                {aiMetadata.overallMetrics.analysisTime && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Analyzed: {new Date(aiMetadata.overallMetrics.analysisTime).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Tabs for each step */}
       <Tabs defaultValue="step1" className="w-full">
         <TabsList className="grid grid-cols-5 w-full">
@@ -152,9 +329,22 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         <TabsContent value="step1" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <User className="w-5 h-5 text-blue-600" />
-              Step 1: Personal Profile
+            <CardTitle className="flex items-center justify-between text-lg">
+              <div className="flex items-center gap-2">
+                <User className="w-5 h-5 text-blue-600" />
+                Step 1: Personal Profile
+              </div>
+              {aiMetadata?.step1 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => setShowMetadataModal(true)}
+                  className="flex items-center gap-1"
+                >
+                  <Brain className="w-4 h-4 text-blue-500" />
+                  <span className="text-xs">{(aiMetadata.step1.overallConfidence * 100).toFixed(0)}% AI</span>
+                </Button>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -207,9 +397,22 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         <TabsContent value="step2" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Briefcase className="w-5 h-5 text-purple-600" />
-              Step 2: Business Intelligence
+            <CardTitle className="flex items-center justify-between text-lg">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-purple-600" />
+                Step 2: Business Intelligence
+              </div>
+              {aiMetadata?.step2 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => setShowMetadataModal(true)}
+                  className="flex items-center gap-1"
+                >
+                  <Brain className="w-4 h-4 text-blue-500" />
+                  <span className="text-xs">{(aiMetadata.step2.overallConfidence * 100).toFixed(0)}% AI</span>
+                </Button>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -261,9 +464,22 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         <TabsContent value="step3" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Target className="w-5 h-5 text-orange-600" />
-              Step 3: Operational Insights
+            <CardTitle className="flex items-center justify-between text-lg">
+              <div className="flex items-center gap-2">
+                <Target className="w-5 h-5 text-orange-600" />
+                Step 3: Operational Insights
+              </div>
+              {aiMetadata?.step3 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => setShowMetadataModal(true)}
+                  className="flex items-center gap-1"
+                >
+                  <Brain className="w-4 h-4 text-blue-500" />
+                  <span className="text-xs">{(aiMetadata.step3.overallConfidence * 100).toFixed(0)}% AI</span>
+                </Button>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -369,9 +585,22 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
           {data.step4 && (
             <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Target className="w-5 h-5 text-green-600" />
-                Step 4: Core Role Objectives
+              <CardTitle className="flex items-center justify-between text-lg">
+                <div className="flex items-center gap-2">
+                  <Target className="w-5 h-5 text-green-600" />
+                  Step 4: Core Role Objectives
+                </div>
+                {aiMetadata?.step4 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setShowMetadataModal(true)}
+                    className="flex items-center gap-1"
+                  >
+                    <Brain className="w-4 h-4 text-blue-500" />
+                    <span className="text-xs">{(aiMetadata.step4.overallConfidence * 100).toFixed(0)}% AI</span>
+                  </Button>
+                )}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -404,9 +633,22 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
           {data.step5 && (
             <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <ListChecks className="w-5 h-5 text-indigo-600" />
-                Step 5: Key Tasks {data.step5.keyTasks && data.step5.keyTasks.length > 0 && `(${data.step5.keyTasks.length} tasks)`}
+              <CardTitle className="flex items-center justify-between text-lg">
+                <div className="flex items-center gap-2">
+                  <ListChecks className="w-5 h-5 text-indigo-600" />
+                  Step 5: Key Tasks {data.step5.keyTasks && data.step5.keyTasks.length > 0 && `(${data.step5.keyTasks.length} tasks)`}
+                </div>
+                {aiMetadata?.step5 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setShowMetadataModal(true)}
+                    className="flex items-center gap-1"
+                  >
+                    <Brain className="w-4 h-4 text-blue-500" />
+                    <span className="text-xs">{(aiMetadata.step5.overallConfidence * 100).toFixed(0)}% AI</span>
+                  </Button>
+                )}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -432,6 +674,15 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
       </Tabs>
 
+      {/* AI Metadata Details Modal */}
+      {aiMetadata && (
+        <AIMetadataDetailsModal
+          isOpen={showMetadataModal}
+          onClose={() => setShowMetadataModal(false)}
+          metadata={aiMetadata}
+          showProgressOnly={false}
+        />
+      )}
     </div>
   );
 }
