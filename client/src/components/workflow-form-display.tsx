@@ -432,44 +432,6 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
       </Tabs>
 
-      {/* AI Analysis Metadata */}
-      {data.aiScores && (
-        <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                AI Analysis Confidence
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-3 gap-4">
-                {data.aiScores.confidenceStep1 !== undefined && (
-                  <div>
-                    <span className="text-xs text-gray-600">Step 1</span>
-                    <Badge variant="outline" className="ml-1">
-                      {Math.round(data.aiScores.confidenceStep1 * 100)}%
-                    </Badge>
-                  </div>
-                )}
-                {data.aiScores.confidenceStep2 !== undefined && (
-                  <div>
-                    <span className="text-xs text-gray-600">Step 2</span>
-                    <Badge variant="outline" className="ml-1">
-                      {Math.round(data.aiScores.confidenceStep2 * 100)}%
-                    </Badge>
-                  </div>
-                )}
-                {data.aiScores.confidenceStep3 !== undefined && (
-                  <div>
-                    <span className="text-xs text-gray-600">Step 3</span>
-                    <Badge variant="outline" className="ml-1">
-                      {Math.round(data.aiScores.confidenceStep3 * 100)}%
-                    </Badge>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
