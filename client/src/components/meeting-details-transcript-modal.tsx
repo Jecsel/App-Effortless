@@ -659,7 +659,7 @@ export default function MeetingDetailsTranscriptModal({
             )}
           </TabsContent>
           
-          <TabsContent value="analysis-form" className="flex-1 overflow-hidden">
+          <TabsContent value="analysis-form" className="flex-1 overflow-auto">
             <WorkflowFormDisplay meetingId={meeting.id} />
           </TabsContent>
         </Tabs>
