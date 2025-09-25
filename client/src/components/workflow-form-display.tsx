@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, User, Briefcase, Target, CheckCircle2, ListChecks, AlertCircle, Clock, Users, TrendingUp, DollarSign } from 'lucide-react';
 
@@ -109,20 +108,19 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
   };
 
   return (
-    <ScrollArea className="max-h-[65vh] pr-4">
-      <div className="space-y-6">
-        {/* Completion Status */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-green-600" />
-            <span className="font-medium">Workflow Completed</span>
-          </div>
-          {data.completedAt && (
-            <Badge variant="outline" className="text-xs">
-              Completed: {new Date(data.completedAt).toLocaleDateString()}
-            </Badge>
-          )}
+    <div className="space-y-6 p-4">
+      {/* Completion Status */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-green-600" />
+          <span className="font-medium">Workflow Completed</span>
         </div>
+        {data.completedAt && (
+          <Badge variant="outline" className="text-xs">
+            Completed: {new Date(data.completedAt).toLocaleDateString()}
+          </Badge>
+        )}
+      </div>
 
         {/* Step 1: Personal Profile */}
         <Card>
@@ -435,7 +433,6 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
             </CardContent>
           </Card>
         )}
-      </div>
-    </ScrollArea>
+    </div>
   );
 }
