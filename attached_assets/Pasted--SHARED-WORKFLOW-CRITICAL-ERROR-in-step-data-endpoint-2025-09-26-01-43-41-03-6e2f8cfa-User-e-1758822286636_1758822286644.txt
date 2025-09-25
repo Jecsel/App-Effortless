@@ -1,0 +1,77 @@
+[SHARED-WORKFLOW] CRITICAL ERROR in step data endpoint: {
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+error: 'prefilledFrom.toLowerCase is not a function',
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+stack: 'TypeError: prefilledFrom.toLowerCase is not a function\n' +
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+' at getDataSource (file:///home/runner/workspace/dist/index.js:26360:31)\n' +
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+' at extractAiMetadata (file:///home/runner/workspace/dist/index.js:26388:32)\n' +
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+' at file:///home/runner/workspace/dist/index.js:26861:28\n' +
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+' at process.processTicksAndRejections (node:internal/process/task_queues:95:5)',
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+token: 'tf_61c184d10dd05a359fdf89674d618cbba860780ac38cc165c6f3f5e194dcf6fa',
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+step: 1,
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+errorType: 'TypeError',
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+errorDetails: TypeError: prefilledFrom.toLowerCase is not a function
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+at getDataSource (file:///home/runner/workspace/dist/index.js:26360:31)
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+at extractAiMetadata (file:///home/runner/workspace/dist/index.js:26388:32)
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+at file:///home/runner/workspace/dist/index.js:26861:28
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+}
+2025-09-26 01:43:41.03
+6e2f8cfa
+User
+[APP.EVA] [SharedAnalysis] [ERROR] Failed to get step data | Context: {"token":"tf_61c184d10dd05a359fdf89674d618cbba860780ac38cc165c6f3f5e194dcf6fa","step":1,"timestamp":"2025-09-25T17:43:41.038Z"} | Error: prefilledFrom.toLowerCase is not a function
+2025-09-26 01:43:45.16
+6e2f8cfa
+User
+[ioredis] Unhandled error event: Error: connect ECONNREFUSED 127.0.0.1:6379
+2025-09-26 01:43:45.16
+6e2f8cfa
+User
+at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)
+2025-09-26 01:43:45.16
+6e2f8cfa
+User
+at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
