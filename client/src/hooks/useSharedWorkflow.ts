@@ -112,9 +112,33 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Autosave step data
   const autosaveMutation = useMutation({
     mutationFn: async ({ stepNumber, data }: { stepNumber: number; data: any }) => {
+      // For Step 3, ensure numeric fields are actually numbers
+      let processedData = data;
+      if (stepNumber === 3) {
+        processedData = { ...data };
+        
+        // Convert timeAllocation values to numbers
+        if (data.timeAllocation) {
+          processedData.timeAllocation = {
+            adminWork: Number(data.timeAllocation.adminWork) || 0,
+            clientWork: Number(data.timeAllocation.clientWork) || 0,
+            businessDevelopment: Number(data.timeAllocation.businessDevelopment) || 0,
+            other: Number(data.timeAllocation.other) || 0
+          };
+        }
+        
+        // Convert teamStructure.totalEmployees to number
+        if (data.teamStructure && data.teamStructure.totalEmployees !== undefined) {
+          processedData.teamStructure = {
+            ...data.teamStructure,
+            totalEmployees: Number(data.teamStructure.totalEmployees) || 0
+          };
+        }
+      }
+      
       return apiRequest(`${apiPath}/step/${stepNumber}`, {
         method: 'PATCH',
-        data: data
+        data: processedData
       });
     },
     onSuccess: (response, { stepNumber, data }) => {
