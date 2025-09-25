@@ -43,6 +43,45 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 // Normalization utility functions
+// Filter keyTasks to only include valid database schema fields
+function filterKeyTasks(tasks: any[]): any[] {
+  if (!Array.isArray(tasks)) return [];
+  
+  return tasks.map(task => {
+    // Only include the fields that exist in the database schema
+    const filteredTask: any = {
+      title: task.title || '',
+      description: task.description || '',
+      impactRating: typeof task.impactRating === 'number' ? task.impactRating : undefined,
+      effortRating: typeof task.effortRating === 'number' ? task.effortRating : undefined,
+    };
+    
+    // Optional fields
+    if (typeof task.estimatedHours === 'number') {
+      filteredTask.estimatedHours = task.estimatedHours;
+    }
+    if (task.priority === 'high' || task.priority === 'medium' || task.priority === 'low') {
+      filteredTask.priority = task.priority;
+    }
+    
+    // Log if we're filtering out any extra fields
+    const extraFields = Object.keys(task).filter(key => 
+      !['title', 'description', 'impactRating', 'effortRating', 'estimatedHours', 'priority'].includes(key)
+    );
+    
+    if (extraFields.length > 0) {
+      SharedAnalysisLogger.debug('Filtering out extra keyTasks fields', {
+        taskTitle: task.title,
+        extraFields: extraFields,
+        originalKeys: Object.keys(task),
+        filteredKeys: Object.keys(filteredTask)
+      });
+    }
+    
+    return filteredTask;
+  });
+}
+
 function normalizeGoals12Months(input: any): Goals12Months {
   // Always return a valid object structure, even for null/undefined input
   if (!input) {
@@ -569,6 +608,16 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       }
       
       normalizedStepData = normalizedData;
+    }
+    
+    // Filter keyTasks for Step 5 to ensure only valid schema fields are saved
+    if (step === 5 && normalizedStepData.keyTasks) {
+      normalizedStepData.keyTasks = filterKeyTasks(normalizedStepData.keyTasks);
+      SharedAnalysisLogger.debug('Filtered keyTasks for Step 5', {
+        token,
+        originalCount: stepData.keyTasks?.length || 0,
+        filteredCount: normalizedStepData.keyTasks.length
+      });
     }
 
     // Validate step data based on step number
@@ -1646,14 +1695,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           };
           
           // Filter keyTasks to only include fields accepted by the database schema
-          const filteredKeyTasks = (stepData.keyTasks || []).map((task: any) => ({
-            title: task.title || '',
-            description: task.description || '',
-            impactRating: task.impactRating || undefined,
-            effortRating: task.effortRating || undefined,
-            estimatedHours: task.estimatedHours || undefined,
-            priority: task.priority || undefined
-          }));
+          const filteredKeyTasks = filterKeyTasks(stepData.keyTasks || []);
           
           // Log task counts for debugging production issues
           console.log(`[Step 5 Save] Tasks received from AI: ${stepData.keyTasks?.length || 0}`);

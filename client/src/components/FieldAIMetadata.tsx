@@ -23,6 +23,7 @@ interface FieldAIMetadataProps {
 }
 
 export function FieldAIMetadata({ fieldName, fieldLabel, fieldValue, aiMetadata }: FieldAIMetadataProps) {
+  const [sourceStatusOpen, setSourceStatusOpen] = useState(true);
   const [promptOpen, setPromptOpen] = useState(false);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
@@ -32,7 +33,7 @@ export function FieldAIMetadata({ fieldName, fieldLabel, fieldValue, aiMetadata 
     return (
       <div className="mb-4">
         <label className="text-sm font-medium text-gray-600">{fieldLabel}</label>
-        <p className="text-sm mt-1">{formatValue(fieldValue)}</p>
+        <p className="text-sm mt-1 whitespace-pre-line">{formatValue(fieldValue)}</p>
       </div>
     );
   }
@@ -52,34 +53,53 @@ export function FieldAIMetadata({ fieldName, fieldLabel, fieldValue, aiMetadata 
         <div className="flex items-start justify-between">
           <div className="flex-1">
             <h4 className="text-sm font-semibold text-gray-700">{fieldLabel}</h4>
-            <div className="flex items-center gap-2 mt-1">
-              <Badge variant={badgeVariant} className="text-xs">
-                <Brain className="w-3 h-3 mr-1" />
-                AI Analyzed - {confidenceLevel} Confidence
-              </Badge>
-              <span className="text-xs text-gray-500">{confidencePercent}%</span>
-            </div>
           </div>
         </div>
       </CardHeader>
       
-      <CardContent className="space-y-3">
-        {/* Confidence Progress Bar */}
-        <div>
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-gray-600">Confidence Level</span>
-            <span className="text-xs text-gray-500">{confidencePercent}%</span>
-          </div>
-          <Progress value={confidencePercent} className="h-2" />
-        </div>
+      <CardContent className="space-y-3 pt-0">
+        {/* Collapsible Source & Status Section */}
+        <Collapsible open={sourceStatusOpen} onOpenChange={setSourceStatusOpen}>
+          <CollapsibleTrigger asChild>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="w-full justify-between hover:bg-gray-50 px-0"
+            >
+              <div className="flex items-center">
+                <span className="text-sm font-medium">Source & Status</span>
+              </div>
+              {sourceStatusOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2 space-y-3">
+            {/* Status Badge */}
+            <div className="flex items-center gap-2">
+              <Badge variant={badgeVariant} className="text-xs">
+                <Brain className="w-3 h-3 mr-1" />
+                AI Analyzed - {confidenceLevel} Confidence
+              </Badge>
+              <span className="text-xs text-gray-500">{confidencePercent}% confidence</span>
+            </div>
+            
+            {/* Confidence Progress Bar */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-gray-600">Confidence Level</span>
+                <span className="text-xs text-gray-500">{confidencePercent}%</span>
+              </div>
+              <Progress value={confidencePercent} className="h-2" />
+            </div>
 
-        {/* Current Value */}
-        <div>
-          <span className="text-xs font-medium text-gray-600">Current Value</span>
-          <div className="mt-1 p-2 bg-gray-50 rounded text-sm">
-            {formatValue(aiValue)}
-          </div>
-        </div>
+            {/* Current Value */}
+            <div>
+              <span className="text-xs font-medium text-gray-600">Current Value</span>
+              <div className="mt-1 p-2 bg-gray-50 rounded text-sm">
+                <div className="whitespace-pre-line">{formatValue(aiValue)}</div>
+              </div>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
 
         {/* Expandable Sections */}
         <div className="space-y-2">
@@ -184,6 +204,15 @@ function formatValue(value: any): string {
   if (!value) return 'Not provided';
   
   if (typeof value === 'string') {
+    // Check if it's a comma-separated string that should be a list
+    if (value.includes(',') && !value.includes('\n')) {
+      const items = value.split(',').map(item => item.trim()).filter(item => item);
+      if (items.length > 1) {
+        return items.map(item => `• ${item}`).join('\n');
+      }
+    }
+    
+    // Try to parse JSON arrays
     try {
       const parsed = JSON.parse(value);
       if (Array.isArray(parsed)) {
@@ -219,7 +248,7 @@ function formatValue(value: any): string {
     if (value.totalEmployees !== undefined) {
       let result = `Total Employees: ${value.totalEmployees}`;
       if (value.roles && Array.isArray(value.roles)) {
-        result += '\nRoles: ' + value.roles.join(', ');
+        result += '\nRoles:\n' + value.roles.map((role: string) => `• ${role}`).join('\n');
       }
       return result;
     }

@@ -18,6 +18,45 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 export class WorkflowStepManager {
+  /**
+   * Filter keyTasks to only include valid database schema fields
+   */
+  private static filterKeyTasks(tasks: any[]): any[] {
+    if (!Array.isArray(tasks)) return [];
+    
+    return tasks.map(task => {
+      // Only include the fields that exist in the database schema
+      const filteredTask: any = {
+        title: task.title || '',
+        description: task.description || '',
+        impactRating: typeof task.impactRating === 'number' ? task.impactRating : undefined,
+        effortRating: typeof task.effortRating === 'number' ? task.effortRating : undefined,
+      };
+      
+      // Optional fields
+      if (typeof task.estimatedHours === 'number') {
+        filteredTask.estimatedHours = task.estimatedHours;
+      }
+      if (task.priority === 'high' || task.priority === 'medium' || task.priority === 'low') {
+        filteredTask.priority = task.priority;
+      }
+      
+      // Log if we're filtering out any extra fields
+      const extraFields = Object.keys(task).filter(key => 
+        !['title', 'description', 'impactRating', 'effortRating', 'estimatedHours', 'priority'].includes(key)
+      );
+      
+      if (extraFields.length > 0) {
+        SharedAnalysisLogger.debug('Filtering out extra keyTasks fields in WorkflowStepManager', {
+          taskTitle: task.title,
+          extraFields: extraFields
+        });
+      }
+      
+      return filteredTask;
+    });
+  }
+
   private static readonly STEP_SCHEMAS = {
     1: personalProfileSchema,
     2: businessCoreSchema,
@@ -680,8 +719,16 @@ export class WorkflowStepManager {
           coreObjectives: stepData.coreObjectives,
         });
       } else if (stepNumber === 5) {
+        // Filter keyTasks to ensure only valid schema fields are saved
+        const filteredKeyTasks = this.filterKeyTasks(stepData.keyTasks);
+        SharedAnalysisLogger.debug('Filtering keyTasks in WorkflowStepManager', {
+          originalCount: stepData.keyTasks?.length || 0,
+          filteredCount: filteredKeyTasks.length,
+          shareToken
+        });
+        
         Object.assign(updateData, {
-          keyTasks: stepData.keyTasks,
+          keyTasks: filteredKeyTasks,
           talentWorkHours: stepData.talentWorkHours,
           talentWorkTimezone: stepData.talentWorkTimezone,
         });
