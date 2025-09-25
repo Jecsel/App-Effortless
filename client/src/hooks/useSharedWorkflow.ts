@@ -27,6 +27,8 @@ interface WorkflowData {
 export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowProps) {
   const [workflowData, setWorkflowData] = useState<WorkflowData>({});
   const [isInitialized, setIsInitialized] = useState(false);
+  const [cachedAllStepsData, setCachedAllStepsData] = useState<Record<number, any>>({});
+  const [isLoadingAllSteps, setIsLoadingAllSteps] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -275,6 +277,69 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   }, [apiPath, queryClient]);
 
+  // Load all workflow steps data at once with caching
+  const loadAllStepsData = useCallback(async (forceRefresh = false) => {
+    // Return cached data if available and not forcing refresh
+    if (!forceRefresh && Object.keys(cachedAllStepsData).length >= 4) {
+      console.log('🚀 Returning cached workflow data');
+      return cachedAllStepsData;
+    }
+    
+    // If already loading, wait for the current load to complete
+    if (isLoadingAllSteps) {
+      console.log('⏳ Waiting for current load to complete');
+      return new Promise((resolve) => {
+        const checkInterval = setInterval(() => {
+          if (!isLoadingAllSteps) {
+            clearInterval(checkInterval);
+            resolve(cachedAllStepsData);
+          }
+        }, 100);
+      });
+    }
+    
+    setIsLoadingAllSteps(true);
+    console.log('🚀 Loading all workflow steps in parallel');
+    
+    try {
+      // Load all steps in parallel for maximum performance
+      const [step1Data, step2Data, step3Data, step4Data] = await Promise.all([
+        apiRequest(`${apiPath}/step/1/data`, { method: 'GET' }).catch(err => ({ stepData: null, error: err })),
+        apiRequest(`${apiPath}/step/2/data`, { method: 'GET' }).catch(err => ({ stepData: null, error: err })),
+        apiRequest(`${apiPath}/step/3/data`, { method: 'GET' }).catch(err => ({ stepData: null, error: err })),
+        apiRequest(`${apiPath}/step/4/data`, { method: 'GET' }).catch(err => ({ stepData: null, error: err }))
+      ]);
+      
+      const allData = {
+        1: step1Data.stepData,
+        2: step2Data.stepData,
+        3: step3Data.stepData,
+        4: step4Data.stepData
+      };
+      
+      // Cache the data
+      setCachedAllStepsData(allData);
+      setIsLoadingAllSteps(false);
+      
+      console.log('✅ All workflow steps loaded successfully');
+      return allData;
+    } catch (error) {
+      console.error('❌ Failed to load all workflow steps:', error);
+      setIsLoadingAllSteps(false);
+      return cachedAllStepsData; // Return existing cache on error
+    }
+  }, [apiPath, cachedAllStepsData, isLoadingAllSteps]);
+
+  // Prefetch all steps data when workflow initializes
+  useEffect(() => {
+    if (isInitialized && !Object.keys(cachedAllStepsData).length) {
+      // Prefetch all steps data in the background
+      loadAllStepsData().catch(err => {
+        console.error('Failed to prefetch workflow data:', err);
+      });
+    }
+  }, [isInitialized, loadAllStepsData, cachedAllStepsData]);
+
   // Autosave with debouncing
   const [autosaveTimeouts, setAutosaveTimeouts] = useState<Record<number, NodeJS.Timeout>>({});
 
@@ -424,10 +489,13 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     isTransitioning: transitionMutation.isPending,
     isAutoSaving: autosaveMutation.isPending,
     isAnalyzing: aiAnalysisMutation.isPending || comprehensiveAnalysisMutation.isPending,
+    isLoadingAllSteps, // New loading state for parallel data fetch
     
     // Data management
     updateStepData,
     getStepData,
+    loadAllStepsData, // New function for parallel data loading with caching
+    cachedAllStepsData, // Expose cached data
     
     // Navigation
     goToStep,

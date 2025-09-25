@@ -115,6 +115,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     isInitializing,
     updateStepData,
     getStepData,
+    loadAllStepsData, // New parallel loading function
+    cachedAllStepsData, // Cached data from all steps
+    isLoadingAllSteps, // Loading state for parallel fetch
     analyzeStep,
     completeWorkflow
   } = workflow;
@@ -808,11 +811,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const loadedMetadata: Record<string, any> = {};
       
       try {
-        // Fetch step 1 data with metadata
-        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
-          method: 'GET'
-        });
-        console.log('Step 1 API response:', step1Response);
+        // Use the new parallel loading function to fetch all steps at once
+        console.log('Loading all workflow data in parallel...');
+        const allStepsData = await loadAllStepsData();
+        
+        // Also fetch step metadata in parallel with data fetching for steps that need it
+        const [step1Response, step2Response, step3Response, step4Response, step5Response] = await Promise.all([
+          apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
+          apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' }),
+          apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, { method: 'GET' }),
+          apiRequest(`/api/shared-workflow/${shareToken}/step/4/data`, { method: 'GET' }),
+          getStepData(5).then(data => ({ stepData: data }))
+        ]);
+        
+        console.log('All workflow data loaded successfully in parallel');
         const step1Data = step1Response?.stepData;
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
@@ -914,10 +926,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Fetch step 2 data with metadata
-        const step2Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
-          method: 'GET'
-        });
+        // Step 2 data already loaded in parallel
         const step2Data = step2Response?.stepData;
         if (step2Data) {
           console.log('Step 2 data loaded:', step2Data);
@@ -1003,10 +1012,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           loadedResponses.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
         }
         
-        // Fetch step 3 data with metadata
-        const step3Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
-          method: 'GET'
-        });
+        // Step 3 data already loaded in parallel
         const step3Data = step3Response?.stepData;
         if (step3Data) {
           console.log('Step 3 data loaded:', step3Data);
@@ -1242,10 +1248,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Fetch step 4 data with metadata
-        const step4Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/4/data`, {
-          method: 'GET'
-        });
+        // Step 4 data already loaded in parallel
         const step4Data = step4Response?.stepData;
         if (step4Data) {
           console.log('Step 4 data loaded:', step4Data);
@@ -1301,8 +1304,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Fetch step 5 data
-        const step5Data = await getStepData(5);
+        // Step 5 data already loaded in parallel
+        const step5Data = step5Response?.stepData;
         if (step5Data) {
           console.log('Step 5 data loaded:', step5Data);
           Object.keys(step5Data).forEach(key => {
@@ -1416,7 +1419,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     };
     
     loadInitialData();
-  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
+  }, [isInitialized, dataInitialized, getStepData, loadAllStepsData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
   
   // Auto-save to localStorage whenever responses change
   useEffect(() => {

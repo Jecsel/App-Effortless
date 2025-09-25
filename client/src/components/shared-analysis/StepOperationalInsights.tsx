@@ -219,8 +219,11 @@ export function StepOperationalInsights({
       // Create initial snapshot of all relevant fields from previous steps
       const createFieldsSnapshot = async () => {
         try {
-          const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
-          const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
+          // Fetch both steps in parallel for better performance
+          const [step1Data, step2Data] = await Promise.all([
+            apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
+            apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' })
+          ]);
           
           const snapshot = {
             step1: {
@@ -257,8 +260,11 @@ export function StepOperationalInsights({
     if (!fieldsSnapshot || !shareToken) return false;
     
     try {
-      const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
-      const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
+      // Fetch both steps in parallel for better performance
+      const [step1Data, step2Data] = await Promise.all([
+        apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' }),
+        apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' })
+      ]);
       
       const currentFields = {
         step1: {
