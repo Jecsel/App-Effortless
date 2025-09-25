@@ -680,13 +680,14 @@ export class AIWorkflowAnalyzer {
 
       ## Step by step instruction:
       Step 1: Identify EXACTLY ${actualObjectivesCount} core role outcomes from the conversation
-      Step 2: For each outcome, determine which tasks directly contribute to achieving it
-      Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
-      Step 4: Format each task in "Verb Noun Tool Frequency" structure
-      Step 5: Organize everything under clear headings following the template
+      Step 2: Generate EXACTLY 16 critical tasks total that directly contribute to achieving these outcomes
+      Step 3: Distribute the 16 tasks across the ${actualObjectivesCount} outcomes (aim for 3-4 tasks per outcome, but some can have more or fewer as appropriate)
+      Step 4: Write a brief explanation of how these tasks overcome challenges and ensure success
+      Step 5: Format each task in "Verb Noun Tool Frequency" structure
+      Step 6: Organize everything under clear headings following the template
 
       ## Instruction:
-      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
+      Analyze the conversation to identify EXACTLY 16 critical tasks organized by ${actualObjectivesCount} core role outcomes. You MUST generate a total of 16 tasks distributed across these outcomes. For each outcome, explain how the listed tasks will ensure success and address key challenges.
 
       Structure the output as follows:
 
@@ -713,38 +714,51 @@ export class AIWorkflowAnalyzer {
 
       ## Template:
 
-      Core Role Outcomes & Critical Tasks
+      Core Role Outcomes & Critical Tasks (16 tasks total)
 
       [Outcome 1 Name]
       How these tasks ensure success: [Brief explanation of how consistent execution of these tasks achieves the outcome and addresses challenges]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format] (if needed for proper distribution)
 
       [Outcome 2 Name]
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format] (if needed for proper distribution)
 
       [Outcome 3 Name]
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format] (if needed for proper distribution)
 
       [Outcome 4 Name] (if applicable)
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format] (if needed for proper distribution)
+
+      [Outcome 5 Name] (if applicable)
+      How these tasks ensure success: [Brief explanation]
+      - [Task 1 in Verb Noun Tool Frequency format]
+      - [Task 2 in Verb Noun Tool Frequency format]
+      - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format] (if needed for proper distribution)
 
       ## OUTPUT STRUCTURE (JSON):
-      Return ONLY the following JSON structure with EXACTLY ${actualObjectivesCount} core outcomes.
+      Return ONLY the following JSON structure with EXACTLY ${actualObjectivesCount} core outcomes and EXACTLY 16 tasks total distributed across them.
       Each outcome MUST have these exact property names:
       - outcomeName: string (the outcome title)
       - successExplanation: string (1-2 sentences explaining how tasks ensure success)
       - tasks: string[] (array of tasks, each MUST follow "Verb Noun Tool Frequency" format)
+      
+      IMPORTANT: The total number of tasks across all outcomes MUST equal 16. Distribute them appropriately (3-4 per outcome on average).
 
       ${objectives.length > 0 ? `
       IMPORTANT: Use the ${actualObjectivesCount} Role Objectives listed above as the outcome names for your coreOutcomes array.
@@ -759,7 +773,8 @@ export class AIWorkflowAnalyzer {
             "tasks": [
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Additional tasks as needed to reach 16 total]"
             ]
           },
           {
@@ -768,7 +783,8 @@ export class AIWorkflowAnalyzer {
             "tasks": [
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Additional tasks as needed to reach 16 total]"
             ]
           },
           {
@@ -777,25 +793,28 @@ export class AIWorkflowAnalyzer {
             "tasks": [
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]"
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Additional tasks as needed to reach 16 total]"
             ]
           }
         ],
-        "totalTaskCount": 9,
+        "totalTaskCount": 16,
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
       }
 
       ## CRITICAL REQUIREMENTS:
-      1. Identify 3-4 core role outcomes based on the conversation
-      2. Each outcome should have 3-5 tasks that directly contribute to achieving it
-      3. Every task MUST follow "Verb Noun Tool Frequency" format
-      4. Success explanations must reference specific challenges from the conversation
-      5. Group related tasks under their corresponding outcome
-      6. Ensure tasks have direct causal relationships to their outcome
-      7. Include timing/frequency for EVERY task (Within X Minutes/Hours, Daily, Weekly, Real-time, etc.)
-      8. Base outcomes and tasks on transcript content, supplemented with industry standards if needed
+      1. Identify EXACTLY ${actualObjectivesCount} core role outcomes based on the conversation
+      2. Generate EXACTLY 16 critical tasks total across all outcomes
+      3. Distribute the 16 tasks appropriately (aim for 3-4 tasks per outcome, but adjust as needed)
+      4. Every task MUST follow "Verb Noun Tool Frequency" format
+      5. Success explanations must reference specific challenges from the conversation
+      6. Group related tasks under their corresponding outcome
+      7. Ensure tasks have direct causal relationships to their outcome
+      8. Include timing/frequency for EVERY task (Within X Minutes/Hours, Daily, Weekly, Real-time, etc.)
+      9. Base outcomes and tasks on transcript content, supplemented with industry standards if needed
+      10. MANDATORY: Total task count across ALL outcomes must equal exactly 16
     `;
   }
 
