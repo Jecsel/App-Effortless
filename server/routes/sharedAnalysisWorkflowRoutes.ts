@@ -2112,24 +2112,42 @@ router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
 });
 
 router.get('/:token/step/:stepNumber/data', async (req, res) => {
+  console.log('[SHARED-WORKFLOW] Step data request received:', {
+    token: req.params.token,
+    stepNumber: req.params.stepNumber,
+    url: req.url,
+    method: req.method
+  });
+  
   try {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber, 10);
+    
+    console.log('[SHARED-WORKFLOW] Parsed step number:', { step, isValid: !isNaN(step) });
 
     if (isNaN(step) || step < 1 || step > 6) {
+      console.log('[SHARED-WORKFLOW] Invalid step number, returning 400');
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
       });
     }
 
+    console.log('[SHARED-WORKFLOW] Fetching submission from database for token:', token);
+    
     const submission = await db
       .select()
       .from(sharedAnalysisWorkflowSubmissions)
       .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
       .limit(1);
+    
+    console.log('[SHARED-WORKFLOW] Database query result:', {
+      found: submission.length > 0,
+      submissionId: submission.length > 0 ? submission[0].id : null
+    });
 
     if (submission.length === 0) {
+      console.log('[SHARED-WORKFLOW] Submission not found, returning 404');
       return res.status(404).json({
         success: false,
         message: 'Submission not found'
@@ -2177,8 +2195,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
+      console.log('[SHARED-WORKFLOW] Processing Step 1 data request');
+      
       // Check if we need to fetch GHL contact data
       const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
+      
+      console.log('[SHARED-WORKFLOW] GHL data check:', {
+        needsGHLData,
+        hasFullName: !!data.fullName?.trim(),
+        hasEmail: !!data.email?.trim(),
+        hasMobile: !!data.mobile?.trim()
+      });
       
       if (needsGHLData) {
         // Get the meeting ID from the share link to fetch GHL data
@@ -2193,7 +2220,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
           
           try {
+            console.log('[SHARED-WORKFLOW] Attempting to fetch GHL contact data for meeting:', meetingId);
             const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+            console.log('[SHARED-WORKFLOW] GHL contact data received:', {
+              source: contactData.source,
+              hasData: contactData.source !== 'none'
+            });
             
             if (contactData.source !== 'none') {
               // Update the submission with GHL data if fields are missing
@@ -2241,6 +2273,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             }
           } catch (ghlError) {
             // Log the error but continue with empty GHL data
+            console.error('[SHARED-WORKFLOW] GHL contact fetch error:', {
+              error: ghlError instanceof Error ? ghlError.message : String(ghlError),
+              stack: ghlError instanceof Error ? ghlError.stack : undefined,
+              meetingId,
+              token
+            });
             SharedAnalysisLogger.warn('Failed to fetch GHL contact data, continuing without prefill', {
               token,
               meetingId,
@@ -3599,14 +3637,32 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     });
 
   } catch (error) {
+    console.error('[SHARED-WORKFLOW] CRITICAL ERROR in step data endpoint:', {
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      token: req.params.token,
+      step: parseInt(req.params.stepNumber),
+      errorType: error?.constructor?.name,
+      errorDetails: error
+    });
+    
     SharedAnalysisLogger.error('Failed to get step data', error, { 
       token: req.params.token,
       step: parseInt(req.params.stepNumber) 
     });
     
+    // Send more detailed error in development, generic in production
+    const errorMessage = process.env.NODE_ENV === 'development' 
+      ? `Failed to get step data: ${error instanceof Error ? error.message : 'Unknown error'}`
+      : 'Failed to get step data';
+    
     res.status(500).json({
       success: false,
-      message: 'Failed to get step data'
+      message: errorMessage,
+      ...(process.env.NODE_ENV === 'development' && {
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      })
     });
   }
 });
