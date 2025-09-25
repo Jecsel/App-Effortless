@@ -8,6 +8,7 @@ import { Loader2, User, Briefcase, Target, CheckCircle2, ListChecks, AlertCircle
 import { AIMetadataDetailsModal } from './shared-analysis/AIMetadataDetailsModal';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { FieldAIMetadata } from './FieldAIMetadata';
 
 interface WorkflowSubmission {
   id: number;
@@ -184,7 +185,8 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
           source: fieldData.source || 'transcript',
           sourceQuotes: fieldData.sourceQuotes || fieldData.details?.sourceQuotes || [],
           logicSummary: fieldData.logicSummary,
-          details: fieldData.details
+          details: fieldData.details,
+          prompt: fieldData.prompt || fieldData.details?.prompt
         };
         
         fields.push(field);
@@ -200,6 +202,20 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
       fields,
       completionPercentage: (fields.length / 11) * 100,
       overallConfidence: confidenceCount > 0 ? totalConfidence / confidenceCount : 0.7
+    };
+  };
+  
+  // Helper to get field metadata
+  const getFieldMetadata = (step: number, fieldName: string) => {
+    if (!data?.aiConfidenceScores?.fieldMetadata) return undefined;
+    const stepKey = `step${step}`;
+    const metadata = data.aiConfidenceScores.fieldMetadata[stepKey]?.[fieldName];
+    if (!metadata) return undefined;
+    
+    // Add prompt if it exists in details or root
+    return {
+      ...metadata,
+      prompt: metadata.prompt || metadata.details?.prompt || `Extract ${fieldName} from the transcript`
     };
   };
 
@@ -372,22 +388,30 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
             <Separator className="my-3" />
             
             <div className="space-y-2">
-              <div>
-                <span className="text-sm font-medium text-gray-600">Passions</span>
-                <p className="text-sm">{formatArrayField(data.step1.passions)}</p>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-600">Personality Traits</span>
-                <p className="text-sm">{formatArrayField(data.step1.personality)}</p>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-600">Free Time Activities</span>
-                <p className="text-sm">{formatArrayField(data.step1.freeTimeActivities)}</p>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-600">Currently Reading</span>
-                <p className="text-sm">{formatArrayField(data.step1.currentReading)}</p>
-              </div>
+              <FieldAIMetadata
+                fieldName="passions"
+                fieldLabel="Passions"
+                fieldValue={data.step1.passions}
+                aiMetadata={getFieldMetadata(1, 'passions')}
+              />
+              <FieldAIMetadata
+                fieldName="personality"
+                fieldLabel="Personality Traits"
+                fieldValue={data.step1.personality}
+                aiMetadata={getFieldMetadata(1, 'personality')}
+              />
+              <FieldAIMetadata
+                fieldName="freeTimeActivities"
+                fieldLabel="Free Time Activities"
+                fieldValue={data.step1.freeTimeActivities}
+                aiMetadata={getFieldMetadata(1, 'freeTimeActivities')}
+              />
+              <FieldAIMetadata
+                fieldName="currentReading"
+                fieldLabel="Currently Reading"
+                fieldValue={data.step1.currentReading}
+                aiMetadata={getFieldMetadata(1, 'currentReading')}
+              />
             </div>
           </CardContent>
           </Card>
@@ -422,10 +446,12 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
             </div>
             
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="text-sm font-medium text-gray-600">Industry Type</span>
-                <p className="text-sm">{formatArrayField(data.step2.industryType)}</p>
-              </div>
+              <FieldAIMetadata
+                fieldName="industryType"
+                fieldLabel="Industry Type"
+                fieldValue={data.step2.industryType}
+                aiMetadata={getFieldMetadata(2, 'industryType')}
+              />
               <div>
                 <span className="text-sm font-medium text-gray-600">Years in Business</span>
                 <Badge variant="secondary" className="mt-1">
@@ -437,18 +463,24 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
             <Separator className="my-3" />
             
             <div className="space-y-2">
-              <div>
-                <span className="text-sm font-medium text-gray-600">Primary Client Types</span>
-                <p className="text-sm">{formatArrayField(data.step2.primaryClientTypes)}</p>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-600">Core Company Values</span>
-                <p className="text-sm">{formatArrayField(data.step2.coreCompanyValues)}</p>
-              </div>
-              <div>
-                <span className="text-sm font-medium text-gray-600">Current Software Tools</span>
-                <p className="text-sm">{formatArrayField(data.step2.currentSoftwareTools)}</p>
-              </div>
+              <FieldAIMetadata
+                fieldName="primaryClientTypes"
+                fieldLabel="Primary Client Types"
+                fieldValue={data.step2.primaryClientTypes}
+                aiMetadata={getFieldMetadata(2, 'primaryClientTypes')}
+              />
+              <FieldAIMetadata
+                fieldName="coreCompanyValues"
+                fieldLabel="Core Company Values"
+                fieldValue={data.step2.coreCompanyValues}
+                aiMetadata={getFieldMetadata(2, 'coreCompanyValues')}
+              />
+              <FieldAIMetadata
+                fieldName="currentSoftwareTools"
+                fieldLabel="Current Software Tools"
+                fieldValue={data.step2.currentSoftwareTools}
+                aiMetadata={getFieldMetadata(2, 'currentSoftwareTools')}
+              />
               {data.step2.website && (
                 <div>
                   <span className="text-sm font-medium text-gray-600">Website</span>
@@ -484,97 +516,45 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Current Challenges */}
-            {data.step3.currentChallenges && data.step3.currentChallenges.length > 0 && (
-              <div>
-                <span className="text-sm font-medium text-gray-600 flex items-center gap-1 mb-2">
-                  <AlertCircle className="w-4 h-4 text-red-500" />
-                  Current Challenges
-                </span>
-                <ul className="space-y-1">
-                  {data.step3.currentChallenges.map((challenge: any, index: number) => (
-                    <li key={index} className="text-sm flex items-start gap-2">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                      {typeof challenge === 'string' ? challenge : challenge.challenge || challenge.title || 'Challenge'}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <FieldAIMetadata
+              fieldName="currentChallenges"
+              fieldLabel="Current Challenges"
+              fieldValue={data.step3.currentChallenges}
+              aiMetadata={getFieldMetadata(3, 'currentChallenges')}
+            />
 
             {/* 12-Month Goals */}
-            {data.step3.goals12Months && data.step3.goals12Months.length > 0 && (
-              <div>
-                <span className="text-sm font-medium text-gray-600 flex items-center gap-1 mb-2">
-                  <TrendingUp className="w-4 h-4 text-green-500" />
-                  12-Month Goals
-                </span>
-                <ul className="space-y-1">
-                  {data.step3.goals12Months.map((goal: any, index: number) => (
-                    <li key={index} className="text-sm flex items-start gap-2">
-                      <span className="w-2 h-2 bg-green-500 rounded-full mt-1.5 flex-shrink-0" />
-                      {typeof goal === 'string' ? goal : goal.goal || goal.title || 'Goal'}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <FieldAIMetadata
+              fieldName="goals12Months"
+              fieldLabel="12-Month Goals"
+              fieldValue={data.step3.goals12Months}
+              aiMetadata={getFieldMetadata(3, 'goals12Months')}
+            />
 
             {/* Time Allocation */}
-            {data.step3.timeAllocation && (
-              <div>
-                <span className="text-sm font-medium text-gray-600 flex items-center gap-1 mb-2">
-                  <Clock className="w-4 h-4 text-blue-500" />
-                  Time Allocation
-                </span>
-                <div className="grid grid-cols-2 gap-3">
-                  {data.step3.timeAllocation.adminWork !== undefined && (
-                    <div className="flex justify-between items-center bg-gray-50 rounded px-2 py-1">
-                      <span className="text-sm">Admin Work</span>
-                      <Badge variant="secondary">{data.step3.timeAllocation.adminWork}%</Badge>
-                    </div>
-                  )}
-                  {data.step3.timeAllocation.clientWork !== undefined && (
-                    <div className="flex justify-between items-center bg-gray-50 rounded px-2 py-1">
-                      <span className="text-sm">Client Work</span>
-                      <Badge variant="secondary">{data.step3.timeAllocation.clientWork}%</Badge>
-                    </div>
-                  )}
-                  {data.step3.timeAllocation.businessDevelopment !== undefined && (
-                    <div className="flex justify-between items-center bg-gray-50 rounded px-2 py-1">
-                      <span className="text-sm">Business Development</span>
-                      <Badge variant="secondary">{data.step3.timeAllocation.businessDevelopment}%</Badge>
-                    </div>
-                  )}
-                  {data.step3.timeAllocation.other !== undefined && (
-                    <div className="flex justify-between items-center bg-gray-50 rounded px-2 py-1">
-                      <span className="text-sm">Other</span>
-                      <Badge variant="secondary">{data.step3.timeAllocation.other}%</Badge>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+            <FieldAIMetadata
+              fieldName="timeAllocation"
+              fieldLabel="Time Allocation"
+              fieldValue={data.step3.timeAllocation}
+              aiMetadata={getFieldMetadata(3, 'timeAllocation')}
+            />
 
             {/* Team Structure */}
-            {data.step3.teamStructure && (
-              <div>
-                <span className="text-sm font-medium text-gray-600 flex items-center gap-1 mb-2">
-                  <Users className="w-4 h-4 text-purple-500" />
-                  Team Structure
-                </span>
-                <div className="space-y-1">
-                  {data.step3.teamStructure.totalEmployees !== undefined && (
-                    <p className="text-sm">
-                      <span className="font-medium">Total Employees:</span> {data.step3.teamStructure.totalEmployees}
-                    </p>
-                  )}
-                  {data.step3.teamStructure.roles && data.step3.teamStructure.roles.length > 0 && (
-                    <p className="text-sm">
-                      <span className="font-medium">Roles:</span> {data.step3.teamStructure.roles.join(', ')}
-                    </p>
-                  )}
-                </div>
-              </div>
+            <FieldAIMetadata
+              fieldName="teamStructure"
+              fieldLabel="Team Structure"
+              fieldValue={data.step3.teamStructure}
+              aiMetadata={getFieldMetadata(3, 'teamStructure')}
+            />
+            
+            {/* Busy Impact */}
+            {data.step3.busyImpact && (
+              <FieldAIMetadata
+                fieldName="busyImpact"
+                fieldLabel="Impact When Busy"
+                fieldValue={data.step3.busyImpact}
+                aiMetadata={getFieldMetadata(3, 'busyImpact')}
+              />
             )}
           </CardContent>
           </Card>
@@ -604,25 +584,12 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {data.step4.coreObjectives && data.step4.coreObjectives.length > 0 ? (
-                <div className="space-y-3">
-                  {data.step4.coreObjectives.map((objective: any, index: number) => (
-                    <div key={index} className="border-l-2 border-green-500 pl-3">
-                      <p className="text-sm font-medium">
-                        {objective.text || objective.objective || objective.keyPriority || `Objective ${index + 1}`}
-                      </p>
-                      {objective.isApproved && (
-                        <Badge variant="outline" className="mt-1 text-xs">
-                          <CheckCircle2 className="w-3 h-3 mr-1" />
-                          Approved
-                        </Badge>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No objectives defined</p>
-              )}
+              <FieldAIMetadata
+                fieldName="coreObjectives"
+                fieldLabel="Core Role Objectives"
+                fieldValue={data.step4.coreObjectives}
+                aiMetadata={getFieldMetadata(4, 'coreObjectives')}
+              />
             </CardContent>
             </Card>
           )}
@@ -652,22 +619,12 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {data.step5.keyTasks && data.step5.keyTasks.length > 0 ? (
-                <div className="space-y-2">
-                  {data.step5.keyTasks.map((task: any, index: number) => (
-                    <div key={index} className="flex items-start gap-2">
-                      <span className="w-6 h-6 bg-indigo-100 text-indigo-700 rounded-full flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
-                        {index + 1}
-                      </span>
-                      <p className="text-sm">
-                        {task.text || task.title || task.description || task.task || `Task ${index + 1}`}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-gray-500 italic">No tasks defined</p>
-              )}
+              <FieldAIMetadata
+                fieldName="keyTasks"
+                fieldLabel="Key Tasks to Complete"
+                fieldValue={data.step5.keyTasks}
+                aiMetadata={getFieldMetadata(5, 'keyTasks')}
+              />
             </CardContent>
             </Card>
           )}
