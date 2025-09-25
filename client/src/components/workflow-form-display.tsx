@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, User, Briefcase, Target, CheckCircle2, ListChecks, AlertCircle, Clock, Users, TrendingUp, DollarSign } from 'lucide-react';
 
@@ -108,7 +109,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
   };
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-4 p-4">
       {/* Completion Status */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
@@ -122,8 +123,34 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         )}
       </div>
 
+      {/* Tabs for each step */}
+      <Tabs defaultValue="step1" className="w-full">
+        <TabsList className="grid grid-cols-5 w-full">
+          <TabsTrigger value="step1" className="text-xs">
+            <User className="w-4 h-4 mr-1" />
+            Personal
+          </TabsTrigger>
+          <TabsTrigger value="step2" className="text-xs">
+            <Briefcase className="w-4 h-4 mr-1" />
+            Business
+          </TabsTrigger>
+          <TabsTrigger value="step3" className="text-xs">
+            <Target className="w-4 h-4 mr-1" />
+            Operational
+          </TabsTrigger>
+          <TabsTrigger value="step4" className="text-xs">
+            <Target className="w-4 h-4 mr-1" />
+            Objectives
+          </TabsTrigger>
+          <TabsTrigger value="step5" className="text-xs">
+            <ListChecks className="w-4 h-4 mr-1" />
+            Tasks{data.step5?.keyTasks && data.step5.keyTasks.length > 0 && ` (${data.step5.keyTasks.length})`}
+          </TabsTrigger>
+        </TabsList>
+
         {/* Step 1: Personal Profile */}
-        <Card>
+        <TabsContent value="step1" className="mt-4">
+          <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <User className="w-5 h-5 text-blue-600" />
@@ -173,10 +200,12 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               </div>
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        </TabsContent>
 
         {/* Step 2: Business Intelligence */}
-        <Card>
+        <TabsContent value="step2" className="mt-4">
+          <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Briefcase className="w-5 h-5 text-purple-600" />
@@ -225,10 +254,12 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               )}
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        </TabsContent>
 
         {/* Step 3: Operational Insights */}
-        <Card>
+        <TabsContent value="step3" className="mt-4">
+          <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Target className="w-5 h-5 text-orange-600" />
@@ -330,11 +361,13 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
               </div>
             )}
           </CardContent>
-        </Card>
+          </Card>
+        </TabsContent>
 
         {/* Step 4: Role Objectives */}
-        {data.step4 && (
-          <Card>
+        <TabsContent value="step4" className="mt-4">
+          {data.step4 && (
+            <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Target className="w-5 h-5 text-green-600" />
@@ -362,12 +395,14 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
                 <p className="text-sm text-gray-500 italic">No objectives defined</p>
               )}
             </CardContent>
-          </Card>
-        )}
+            </Card>
+          )}
+        </TabsContent>
 
         {/* Step 5: Key Tasks */}
-        {data.step5 && (
-          <Card>
+        <TabsContent value="step5" className="mt-4">
+          {data.step5 && (
+            <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 <ListChecks className="w-5 h-5 text-indigo-600" />
@@ -392,12 +427,14 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
                 <p className="text-sm text-gray-500 italic">No tasks defined</p>
               )}
             </CardContent>
-          </Card>
-        )}
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
 
-        {/* AI Analysis Metadata */}
-        {data.aiScores && (
-          <Card>
+      {/* AI Analysis Metadata */}
+      {data.aiScores && (
+        <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-lg">
                 AI Analysis Confidence
@@ -431,8 +468,8 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
                 )}
               </div>
             </CardContent>
-          </Card>
-        )}
+        </Card>
+      )}
     </div>
   );
 }
