@@ -1636,11 +1636,21 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             keyTasksAnalysis: analysisResult.metadata
           };
           
+          // Filter keyTasks to only include fields accepted by the database schema
+          const filteredKeyTasks = (stepData.keyTasks || []).map((task: any) => ({
+            title: task.title || '',
+            description: task.description || '',
+            impactRating: task.impactRating || undefined,
+            effortRating: task.effortRating || undefined,
+            estimatedHours: task.estimatedHours || undefined,
+            priority: task.priority || undefined
+          }));
+          
           // Save the key tasks from Step 5 analysis
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              keyTasks: stepData.keyTasks || [],
+              keyTasks: filteredKeyTasks,
               talentWorkHours: stepData.talentWorkHours || undefined,
               talentWorkTimezone: stepData.talentWorkTimezone || undefined,
               aiConfidenceScores: updatedAiScores,

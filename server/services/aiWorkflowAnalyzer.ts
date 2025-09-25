@@ -1889,8 +1889,9 @@ Transcript: ${transcript}`
     ];
     
     for (const pattern of toolPatterns) {
-      const matches = taskTitle.matchAll(pattern);
-      for (const match of matches) {
+      // Use exec() in a while loop instead of matchAll() for TypeScript compatibility
+      let match;
+      while ((match = pattern.exec(taskTitle)) !== null) {
         if (match[1]) {
           return match[1];
         }
