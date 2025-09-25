@@ -269,8 +269,8 @@ router.get('/contacts',
       const onlyWithTasks = withTasksOnly === 'true';
 
       if (onlyWithTasks) {
-        // Find contacts that have meetings with tasks
-        const contactsWithTasks = await db.select({
+        // Query 1: Find contacts that have meetings with tasks through meetingClientLinks (existing logic)
+        const contactsWithTasksThroughMeetings = await db.select({
           id: ghlContacts.id,
           ghlContactId: ghlContacts.ghlContactId,
           firstName: ghlContacts.firstName,
@@ -306,9 +306,39 @@ router.get('/contacts',
         )
         .orderBy(ghlContacts.lastName, ghlContacts.firstName);
 
-        // Group by contact to avoid duplicates
+        // Query 2: Find contacts that have tasks directly in sharedAnalysisWorkflowSubmissions (via email match)
+        const contactsWithTasksDirectly = await db.select({
+          id: ghlContacts.id,
+          ghlContactId: ghlContacts.ghlContactId,
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+          email: ghlContacts.email,
+          phone: ghlContacts.phone,
+          companyName: ghlContacts.companyName,
+          tags: ghlContacts.tags,
+          meetingId: meetings.id,
+          meetingTitle: meetings.title,
+          meetingDate: meetings.startTime,
+          keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
+          submissionEmail: sharedAnalysisWorkflowSubmissions.email,
+        })
+        .from(ghlContacts)
+        .innerJoin(
+          sharedAnalysisWorkflowSubmissions,
+          and(
+            eq(ghlContacts.email, sharedAnalysisWorkflowSubmissions.email),
+            isNotNull(sharedAnalysisWorkflowSubmissions.keyTasks),
+            sql`json_array_length(${sharedAnalysisWorkflowSubmissions.keyTasks}) > 0`
+          )
+        )
+        .innerJoin(meetings, eq(sharedAnalysisWorkflowSubmissions.meetingId, meetings.id))
+        .orderBy(ghlContacts.lastName, ghlContacts.firstName);
+
+        // Combine results and group by contact to avoid duplicates
         const contactMap = new Map();
-        contactsWithTasks.forEach(contact => {
+        
+        // Process contacts from Query 1 (through meetingClientLinks)
+        contactsWithTasksThroughMeetings.forEach(contact => {
           const contactId = contact.id;
           if (!contactMap.has(contactId)) {
             contactMap.set(contactId, {
@@ -329,10 +359,46 @@ router.get('/contacts',
             meetingId: contact.meetingId,
             title: contact.meetingTitle,
             date: contact.meetingDate,
-            keyTasks: contact.keyTasks || contact.taskList || null
+            keyTasks: contact.keyTasks || contact.taskList || null,
+            source: 'meetingClientLinks'
           };
           
           contactMap.get(contactId).meetingsWithTasks.push(meetingWithTasks);
+        });
+
+        // Process contacts from Query 2 (direct email match)
+        contactsWithTasksDirectly.forEach(contact => {
+          const contactId = contact.id;
+          if (!contactMap.has(contactId)) {
+            contactMap.set(contactId, {
+              id: contact.id,
+              ghlContactId: contact.ghlContactId,
+              firstName: contact.firstName,
+              lastName: contact.lastName,
+              email: contact.email,
+              phone: contact.phone,
+              companyName: contact.companyName,
+              tags: contact.tags,
+              meetingsWithTasks: []
+            });
+          }
+          
+          // Check if this meeting was already added from Query 1
+          const existingMeetings = contactMap.get(contactId).meetingsWithTasks;
+          const alreadyHasMeeting = existingMeetings.some(m => m.meetingId === contact.meetingId);
+          
+          if (!alreadyHasMeeting) {
+            // Add meeting info with tasks
+            const meetingWithTasks = {
+              meetingId: contact.meetingId,
+              title: contact.meetingTitle,
+              date: contact.meetingDate,
+              keyTasks: contact.keyTasks || null,
+              source: 'directEmailMatch'
+            };
+            
+            contactMap.get(contactId).meetingsWithTasks.push(meetingWithTasks);
+          }
         });
 
         const contacts = Array.from(contactMap.values());
