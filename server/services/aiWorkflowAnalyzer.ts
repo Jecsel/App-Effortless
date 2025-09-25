@@ -136,7 +136,7 @@ export class AIWorkflowAnalyzer {
         // Convert orchestrator result to AIWorkflowAnalyzer format
         const data: Partial<BusinessCore> = {
           website: orchestratorResult.website,
-          industryType: orchestratorResult.industryType,
+          industryType: orchestratorResult.industryType ? [orchestratorResult.industryType] : undefined,
           businessDescription: orchestratorResult.businessDescription,
           primaryClientTypes: orchestratorResult.primaryClientTypes,
           coreCompanyValues: orchestratorResult.coreCompanyValues,
@@ -1407,7 +1407,7 @@ export class AIWorkflowAnalyzer {
     // Extract industry type
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.industryType = this.inferIndustryFromTranscript(transcript);
+      data.industryType = [this.inferIndustryFromTranscript(transcript)];
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1454,8 +1454,7 @@ export class AIWorkflowAnalyzer {
         if (teamAnalysisResult.teamStructure.confidence > 0.3) {
           teamStructureData = {
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors,
-            others: teamAnalysisResult.teamStructure.otherTeamDetails,
+            otherTeamDetails: teamAnalysisResult.teamStructure.otherTeamDetails,
             remoteWorkArrangement: 'flexible' // Default fallback
           };
           
@@ -1467,7 +1466,7 @@ export class AIWorkflowAnalyzer {
           SharedAnalysisLogger.info('Team structure analysis successful', {
             confidence: teamAnalysisResult.teamStructure.confidence,
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors
+            otherTeamDetails: teamAnalysisResult.teamStructure.otherTeamDetails
           });
         }
         
@@ -1487,12 +1486,12 @@ export class AIWorkflowAnalyzer {
             }
           };
           
-          // Extract time allocation from busy impact data
+          // Set default time allocation data (not available from busy impact)
           timeAllocationData = {
-            adminWork: teamAnalysisResult.busyImpact.adminTimePercentage || 30,
-            clientWork: teamAnalysisResult.busyImpact.clientTimePercentage || 40,
-            businessDevelopment: teamAnalysisResult.busyImpact.businessDevPercentage || 20,
-            other: teamAnalysisResult.busyImpact.otherTimePercentage || 10,
+            adminWork: 30,
+            clientWork: 40,
+            businessDevelopment: 20,
+            other: 10,
             confidence: teamAnalysisResult.busyImpact.confidence || 0.5,
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
@@ -1901,19 +1900,18 @@ Transcript: ${transcript}`
     // Extract tool/system from task title
     // Examples: "in Facebook Messenger", "in Spreadsheet", "in QuickBooks", "on Social Media"
     const toolPatterns = [
-      /in ([A-Z]\w+(?:\s+\w+)*)/g,  // "in Simpro", "in Google Drive"
-      /via ([A-Z]\w+(?:\s+\w+)*)/g, // "via SMS", "via Email"
-      /on ([A-Z]\w+(?:\s+\w+)*)/g,  // "on Social Media", "on Google Business"
-      /using ([A-Z]\w+(?:\s+\w+)*)/g // "using CRM System"
+      /in ([A-Z]\w+(?:\s+\w+)*)/,  // "in Simpro", "in Google Drive"
+      /via ([A-Z]\w+(?:\s+\w+)*)/,  // "via SMS", "via Email"
+      /on ([A-Z]\w+(?:\s+\w+)*)/,  // "on Social Media", "on Google Business"
+      /using ([A-Z]\w+(?:\s+\w+)*)/  // "using CRM System"
     ];
     
     for (const pattern of toolPatterns) {
-      // Use exec() in a while loop instead of matchAll() for TypeScript compatibility
-      let match;
-      while ((match = pattern.exec(taskTitle)) !== null) {
-        if (match[1]) {
-          return match[1];
-        }
+      // Use match() since we only need the first match, not all matches
+      // This avoids the matchAll compatibility issues and is simpler
+      const match = taskTitle.match(pattern);
+      if (match && match[1]) {
+        return match[1];
       }
     }
     
