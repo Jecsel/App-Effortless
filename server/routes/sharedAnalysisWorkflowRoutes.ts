@@ -6623,6 +6623,33 @@ router.get('/link/:linkId/workflow/analysis-status', async (req, res) => {
   }
 });
 
+// Helper function to parse JSON string or return as-is
+function parseJsonField(value: any, defaultValue: any = null): any {
+  if (!value) return defaultValue;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  return value;
+}
+
+// Helper function to ensure array format
+function ensureArray(value: any, defaultValue: any[] = []): any[] {
+  if (!value) return defaultValue;
+  
+  // Try to parse if it's a string
+  const parsed = parseJsonField(value, null);
+  if (Array.isArray(parsed)) return parsed;
+  
+  // If it's not an array but has value, wrap it
+  if (parsed) return [parsed];
+  
+  return defaultValue;
+}
+
 // Get complete workflow submission for a meeting
 router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
   try {
@@ -6663,6 +6690,62 @@ router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
       });
     }
 
+    // Helper to normalize goals12Months from object to array
+    const normalizeGoals = (goals: any): any[] => {
+      if (!goals) return [];
+      
+      // Parse if it's a JSON string
+      const parsed = parseJsonField(goals, null);
+      if (!parsed) return [];
+      
+      // If it's already an array, return it
+      if (Array.isArray(parsed)) return parsed;
+      
+      // If it's the structured object, combine all goals
+      if (typeof parsed === 'object') {
+        const allGoals = [];
+        if (parsed.transcriptGoals) allGoals.push(...ensureArray(parsed.transcriptGoals));
+        if (parsed.industryBenchmarkGoals) allGoals.push(...ensureArray(parsed.industryBenchmarkGoals));
+        if (parsed.suggestedGoals) allGoals.push(...ensureArray(parsed.suggestedGoals));
+        return allGoals;
+      }
+      
+      return [];
+    };
+
+    // Helper to normalize time allocation
+    const normalizeTimeAllocation = (timeData: any): any => {
+      // Try both timeAllocation and timeAllocationData fields
+      const source = timeData || data.timeAllocationData;
+      if (!source) return null;
+      
+      const parsed = parseJsonField(source, null);
+      if (!parsed) return null;
+      
+      // Map possible field variations to standard names
+      return {
+        adminWork: parsed.adminWork ?? parsed.admin ?? 0,
+        clientWork: parsed.clientWork ?? parsed.clients ?? parsed.client ?? 0,
+        businessDevelopment: parsed.businessDevelopment ?? parsed.bizDev ?? parsed.business ?? 0,
+        other: parsed.other ?? 0
+      };
+    };
+
+    // Helper to normalize team structure
+    const normalizeTeamStructure = (teamData: any): any => {
+      // Try both teamStructure and teamStructureData fields
+      const source = teamData || data.teamStructureData;
+      if (!source) return null;
+      
+      const parsed = parseJsonField(source, null);
+      if (!parsed) return null;
+      
+      return {
+        totalEmployees: parsed.totalEmployees ?? parsed.total ?? 0,
+        roles: ensureArray(parsed.roles)
+      };
+    };
+
     // Structure the complete submission data for all 5 steps
     const completeSubmission = {
       id: data.id,
@@ -6674,50 +6757,50 @@ router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
       
       // Step 1: Personal Profile
       step1: {
-        fullName: data.fullName,
-        email: data.email,
-        mobile: data.mobile,
-        passions: data.passions,
-        personality: data.personality,
-        techComfortLevel: data.techComfortLevel,
-        freeTimeActivities: data.freeTimeActivities,
-        currentReading: data.currentReading
+        fullName: data.fullName || '',
+        email: data.email || '',
+        mobile: data.mobile || '',
+        passions: parseJsonField(data.passions, ''),
+        personality: parseJsonField(data.personality, ''),
+        techComfortLevel: data.techComfortLevel || '',
+        freeTimeActivities: parseJsonField(data.freeTimeActivities, ''),
+        currentReading: parseJsonField(data.currentReading, '')
       },
       
-      // Step 2: Business Intelligence
+      // Step 2: Business Intelligence - ensure arrays are properly parsed
       step2: {
-        industryType: data.industryType,
-        businessDescription: data.businessDescription,
-        primaryClientTypes: data.primaryClientTypes,
-        coreCompanyValues: data.coreCompanyValues,
-        businessRunningLength: data.businessRunningLength,
-        currentSoftwareTools: data.currentSoftwareTools,
-        website: data.website,
-        socialPages: data.socialPages
+        industryType: ensureArray(data.industryType),
+        businessDescription: data.businessDescription || '',
+        primaryClientTypes: ensureArray(data.primaryClientTypes),
+        coreCompanyValues: ensureArray(data.coreCompanyValues),
+        businessRunningLength: data.businessRunningLength || '',
+        currentSoftwareTools: ensureArray(data.currentSoftwareTools),
+        website: data.website || '',
+        socialPages: ensureArray(data.socialPages)
       },
       
-      // Step 3: Operational Insights
+      // Step 3: Operational Insights - normalize complex fields
       step3: {
-        currentChallenges: data.currentChallenges,
-        goals12Months: data.goals12Months,
-        timeAllocation: data.timeAllocation,
-        teamStructure: data.teamStructure,
-        busyImpact: data.busyImpact
+        currentChallenges: ensureArray(data.currentChallenges),
+        goals12Months: normalizeGoals(data.goals12Months),
+        timeAllocation: normalizeTimeAllocation(data.timeAllocationData),
+        teamStructure: normalizeTeamStructure(data.teamStructureData),
+        busyImpact: parseJsonField(data.busyImpactData, null)
       },
       
-      // Step 4: Role Objectives
+      // Step 4: Role Objectives - ensure it's an array
       step4: {
-        coreObjectives: data.coreObjectives
+        coreObjectives: ensureArray(data.coreObjectives)
       },
       
-      // Step 5: Key Tasks
+      // Step 5: Key Tasks - ensure it's an array
       step5: {
-        keyTasks: data.keyTasks
+        keyTasks: ensureArray(data.keyTasks)
       },
       
       // AI Metadata and scores
-      aiMetadata: data.aiMetadata,
-      aiScores: data.aiScores
+      aiMetadata: parseJsonField(data.aiAnalysisMetadata, {}),
+      aiScores: parseJsonField(data.aiConfidenceScores, {})
     };
 
     res.json({
