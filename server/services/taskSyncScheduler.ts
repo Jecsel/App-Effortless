@@ -115,12 +115,13 @@ class TaskSyncScheduler {
           for (const meeting of contact.meetingsWithTasks || []) {
             if (meeting.keyTasks && Array.isArray(meeting.keyTasks) && meeting.keyTasks.length > 0) {
               const meetingTasks = meeting.keyTasks.map((task: any) => ({
-                title: task.title || task,
+                // Handle both 'text' (from shared analysis) and 'title' (from sales analysis) fields
+                title: task.text || task.title || (typeof task === 'string' ? task : 'Untitled Task'),
                 description: task.description || `Task from meeting: ${meeting.title}`,
                 priority: task.priority || 'medium',
-                impactRating: 8, // Default high impact
-                effortRating: 3, // Default medium effort
-                estimatedHours: 2 // Default 2 hours
+                impactRating: task.impactRating || 8, // Default high impact
+                effortRating: task.effortRating || 3, // Default medium effort
+                estimatedHours: task.estimatedHours || 2 // Default 2 hours
               }));
               (syncData.tasks as any[]).push(...meetingTasks);
             }
