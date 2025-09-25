@@ -1646,6 +1646,11 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             priority: task.priority || undefined
           }));
           
+          // Log task counts for debugging production issues
+          console.log(`[Step 5 Save] Tasks received from AI: ${stepData.keyTasks?.length || 0}`);
+          console.log(`[Step 5 Save] Tasks after filtering: ${filteredKeyTasks.length}`);
+          console.log(`[Step 5 Save] About to save ${filteredKeyTasks.length} tasks to database`);
+          
           // Save the key tasks from Step 5 analysis
           await db
             .update(sharedAnalysisWorkflowSubmissions)
@@ -4275,7 +4280,10 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               priority: priority
             };
           }) || []
-        ).slice(0, 5);
+        ); // FIXED: Removed .slice(0, 5) to allow all tasks through
+        
+        // Log task count for debugging
+        console.log(`[Step 4 Load] Generated ${enhancedTasks.length} tasks from ${simplifiedObjectives.length} objectives`);
         
         stepData = {
           coreObjectives: simplifiedObjectives,
@@ -4374,7 +4382,10 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                     priority: obj.priority || 'medium',
                     estimatedHours: 10
                   })) || []
-                ).slice(0, 5);
+                ); // FIXED: Removed .slice(0, 5) to allow all tasks through
+                
+                // Log task count for debugging
+                console.log(`[Step 4 AI Analysis] Generated ${enhancedTasks.length} tasks from ${simplifiedObjectives.length} objectives`);
                 
                 stepData = {
                   coreObjectives: simplifiedObjectives,
