@@ -149,7 +149,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsList>
 
         {/* Step 1: Personal Profile */}
-        <TabsContent value="step1" className="mt-4">
+        <TabsContent value="step1" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -204,7 +204,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
 
         {/* Step 2: Business Intelligence */}
-        <TabsContent value="step2" className="mt-4">
+        <TabsContent value="step2" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -258,7 +258,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
 
         {/* Step 3: Operational Insights */}
-        <TabsContent value="step3" className="mt-4">
+        <TabsContent value="step3" className="mt-4 max-h-[50vh] overflow-y-auto">
           <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg">
@@ -365,7 +365,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
 
         {/* Step 4: Role Objectives */}
-        <TabsContent value="step4" className="mt-4">
+        <TabsContent value="step4" className="mt-4 max-h-[50vh] overflow-y-auto">
           {data.step4 && (
             <Card>
             <CardHeader className="pb-3">
@@ -400,7 +400,7 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
         </TabsContent>
 
         {/* Step 5: Key Tasks */}
-        <TabsContent value="step5" className="mt-4">
+        <TabsContent value="step5" className="mt-4 max-h-[50vh] overflow-y-auto">
           {data.step5 && (
             <Card>
             <CardHeader className="pb-3">
