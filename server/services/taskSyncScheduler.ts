@@ -4,6 +4,19 @@ import { sharedAnalysisWorkflowSubmissions, syncHistory } from '../../shared/sch
 import { eq, desc, and, isNotNull } from 'drizzle-orm';
 import axios from 'axios';
 
+// Determine API URL based on environment
+const getApiBaseUrl = (): string => {
+  // Check if running in production (Replit specific)
+  if (process.env.REPL_ID || process.env.NODE_ENV === 'production') {
+    return 'https://task-flow-sync.replit.app';
+  }
+  // Default to localhost for development
+  return 'http://localhost:5000';
+};
+
+const API_BASE_URL = getApiBaseUrl();
+console.log(`[TaskSync] Using API base URL: ${API_BASE_URL}`);
+
 interface SyncResult {
   success: boolean;
   contactsSynced: number;
@@ -85,10 +98,18 @@ class TaskSyncScheduler {
     };
 
     try {
+      // Check if API_KEY is configured
+      if (!process.env.API_KEY) {
+        const errorMsg = 'API_KEY environment variable is not set. Cannot perform sync without authentication.';
+        console.error(`❌ [TaskSync] ${errorMsg}`);
+        result.errors.push(errorMsg);
+        throw new Error(errorMsg);
+      }
+
       // Fetch contacts with tasks from our system
-      const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
+      const response = await axios.get(`${API_BASE_URL}/api/external/contacts?withTasksOnly=true`, {
         headers: {
-          'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
+          'Authorization': `Bearer ${process.env.API_KEY}`
         }
       });
 
