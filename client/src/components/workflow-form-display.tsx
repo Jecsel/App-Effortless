@@ -94,6 +94,15 @@ export function WorkflowFormDisplay({ meetingId }: WorkflowFormDisplayProps) {
 
   const data = submission.submission;
 
+  // Debug logging to understand the data structure
+  console.log('WorkflowFormDisplay - Full submission data:', submission);
+  console.log('WorkflowFormDisplay - Data object:', data);
+  console.log('WorkflowFormDisplay - Step 2 data:', data.step2);
+  console.log('WorkflowFormDisplay - Step 3 data:', data.step3);
+  console.log('WorkflowFormDisplay - Step 4 data:', data.step4);
+  console.log('WorkflowFormDisplay - Step 5 data:', data.step5);
+  console.log('WorkflowFormDisplay - Step 5 keyTasks length:', data.step5?.keyTasks?.length);
+
   const formatArrayField = (value: any): string => {
     if (!value) return 'Not provided';
     if (typeof value === 'string') {
