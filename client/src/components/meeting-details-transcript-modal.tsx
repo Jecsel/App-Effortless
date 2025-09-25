@@ -36,6 +36,7 @@ import {
   Share2
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
+import { WorkflowFormDisplay } from "./workflow-form-display";
 
 interface MeetingDetailsTranscriptModalProps {
   meeting: Meeting | null;
@@ -288,7 +289,7 @@ export default function MeetingDetailsTranscriptModal({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -297,6 +298,10 @@ export default function MeetingDetailsTranscriptModal({
               <MessageSquare className="h-4 w-4" />
               <span>Transcript</span>
               {transcriptLoading && <RefreshCw className="h-3 w-3 animate-spin" />}
+            </TabsTrigger>
+            <TabsTrigger value="analysis-form" className="flex items-center space-x-2">
+              <Target className="h-4 w-4" />
+              <span>Analysis Form</span>
             </TabsTrigger>
           </TabsList>
 
@@ -652,6 +657,10 @@ export default function MeetingDetailsTranscriptModal({
                 </div>
               </>
             )}
+          </TabsContent>
+          
+          <TabsContent value="analysis-form" className="flex-1 overflow-hidden">
+            <WorkflowFormDisplay meetingId={meeting.id} />
           </TabsContent>
         </Tabs>
 
