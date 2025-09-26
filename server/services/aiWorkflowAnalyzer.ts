@@ -28,14 +28,57 @@ interface TranscriptSegment {
   timestamp: string;
 }
 
+// Field-level metadata structure for UI display
+interface FieldMetadata {
+  aiModel: string;
+  aiProvider: string;
+  analysisPrompt: string;
+  confidence: number;
+  logicSummary: string;
+  sourceQuotes: Array<{
+    quote: string;
+    timestamp?: string;
+    reason: string;
+  }>;
+  analysisTimestamp: string;
+}
+
+interface StepMetadata {
+  [fieldName: string]: FieldMetadata;
+}
+
 export class AIWorkflowAnalyzer {
   private static readonly CONFIDENCE_THRESHOLD = 0.7;
   private static analysisCache = new Map<string, any>();
 
+  // Helper function to create comprehensive field-level metadata
+  private static extractComprehensiveMetadata(
+    fieldName: string,
+    value: any,
+    confidence: number,
+    sourceQuotes: Array<{ quote: string; timestamp?: string; reason: string; }> = [],
+    analysisPrompt?: string,
+    aiModel: string = 'claude-3-5-sonnet-20241022',
+    aiProvider: string = 'anthropic',
+    logicSummary?: string
+  ): FieldMetadata {
+    return {
+      aiModel,
+      aiProvider,
+      analysisPrompt: analysisPrompt || `Extract ${fieldName} information from the transcript using contextual analysis and keyword matching.`,
+      confidence: Math.min(Math.max(confidence, 0), 1),
+      logicSummary: logicSummary || `Analyzed transcript to identify ${fieldName} through keyword extraction, context analysis, and AI-powered understanding of the conversation.`,
+      sourceQuotes,
+      analysisTimestamp: new Date().toISOString()
+    };
+  }
+
   // Step 1: Personal Profile AI Analysis
   static async analyzePersonalProfile(context: AIAnalysisContext): Promise<{
     data: Partial<PersonalProfile>;
-    metadata?: any;
+    metadata?: {
+      step1: StepMetadata;
+    };
     overallConfidence: number;
   }> {
     const endTimer = automationDebugLogger.startTimer('AIWorkflowAnalyzer', 'analyzePersonalProfile');
@@ -80,7 +123,9 @@ export class AIWorkflowAnalyzer {
 
         return {
           data: analysis.data,
-          metadata: analysis.metadata,
+          metadata: {
+            step1: analysis.metadata || {}
+          },
           overallConfidence: analysis.overallConfidence
         };
       } catch (error) {
@@ -101,7 +146,9 @@ export class AIWorkflowAnalyzer {
     personalProfile?: Partial<PersonalProfile>
   ): Promise<{
     data: Partial<BusinessCore>;
-    metadata?: any;
+    metadata?: {
+      step2: StepMetadata;
+    };
     overallConfidence: number;
   }> {
     const endTimer = automationDebugLogger.startTimer('AIWorkflowAnalyzer', 'analyzeBusinessCore');
@@ -162,9 +209,53 @@ export class AIWorkflowAnalyzer {
           sources: orchestratorResult.analysisMetadata.sources.length
         });
 
+        // Convert orchestrator metadata to field-level metadata
+        const step2Metadata: StepMetadata = {};
+        
+        if (data.website) {
+          step2Metadata.website = this.extractComprehensiveMetadata(
+            'website',
+            data.website,
+            orchestratorResult.analysisMetadata.websiteConfidence || 0.8,
+            [],
+            'Extract website URL from business information sources',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Identified website through multiple sources including transcript analysis and business records'
+          );
+        }
+        
+        if (data.industryType) {
+          step2Metadata.industryType = this.extractComprehensiveMetadata(
+            'industryType',
+            data.industryType,
+            orchestratorResult.analysisMetadata.combinedConfidence,
+            [],
+            'Determine the industry type and business sector',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Analyzed business context to identify industry classification'
+          );
+        }
+        
+        if (data.businessDescription) {
+          step2Metadata.businessDescription = this.extractComprehensiveMetadata(
+            'businessDescription',
+            data.businessDescription,
+            orchestratorResult.analysisMetadata.transcriptConfidence || 0.8,
+            [],
+            'Generate comprehensive business description from available information',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Synthesized business information from transcript and other sources'
+          );
+        }
+
         return {
           data,
-          metadata: orchestratorResult.analysisMetadata,
+          metadata: {
+            step2: step2Metadata
+          },
           overallConfidence: orchestratorResult.analysisMetadata.combinedConfidence
         };
         
@@ -186,6 +277,9 @@ export class AIWorkflowAnalyzer {
 
         return {
           data: analysis.data,
+          metadata: {
+            step2: {}
+          },
           overallConfidence: analysis.overallConfidence
         };
       }
@@ -199,7 +293,9 @@ export class AIWorkflowAnalyzer {
     salesAnalysisData?: any
   ): Promise<{
     data: Partial<OperationalInsights>;
-    metadata?: any;
+    metadata?: {
+      step3: StepMetadata;
+    };
     overallConfidence: number;
   }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
@@ -250,13 +346,53 @@ export class AIWorkflowAnalyzer {
         totalChallenges: analysis.data.currentChallenges?.length || 0
       });
 
+      // Build step3 field-level metadata
+      const step3Metadata: StepMetadata = {};
+      
+      if (analysis.data.currentChallenges) {
+        step3Metadata.currentChallenges = this.extractComprehensiveMetadata(
+          'currentChallenges',
+          analysis.data.currentChallenges,
+          analysis.overallConfidence,
+          analysis.metadata?.challengeQuotes || [],
+          'Identify and categorize current business challenges and pain points',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Extracted challenges from transcript and sales analysis data with impact and urgency ratings'
+        );
+      }
+      
+      if (analysis.data.goals12Months) {
+        step3Metadata.goals12Months = this.extractComprehensiveMetadata(
+          'goals12Months',
+          analysis.data.goals12Months,
+          analysis.overallConfidence,
+          analysis.metadata?.goalsQuotes || [],
+          'Extract 12-month business goals and objectives',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Identified goals from transcript, industry benchmarks, and AI suggestions'
+        );
+      }
+      
+      if (analysis.data.teamStructure) {
+        step3Metadata.teamStructure = this.extractComprehensiveMetadata(
+          'teamStructure',
+          analysis.data.teamStructure,
+          analysis.metadata?.teamStructureAnalysis?.confidence || 0.7,
+          analysis.metadata?.teamStructureAnalysis?.evidence || [],
+          'Analyze team structure and organization',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Determined team composition and remote work arrangements from conversation context'
+        );
+      }
+
       return {
         data: analysis.data,
         overallConfidence: analysis.overallConfidence,
         metadata: {
-          salesAnalysisIntegrated: !!salesAnalysisData,
-          salesChallengesIncluded: salesAnalysisData?.currentChallenges?.length || 0,
-          ...analysis.metadata // Include team structure and busy impact analysis metadata
+          step3: step3Metadata
         }
       };
     });
@@ -296,7 +432,9 @@ export class AIWorkflowAnalyzer {
     }
   ): Promise<{
     data: Partial<RoleObjectives>;
-    metadata?: any;
+    metadata?: {
+      step4: StepMetadata;
+    };
     overallConfidence: number;
   }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
@@ -392,6 +530,35 @@ export class AIWorkflowAnalyzer {
 
         console.log(`[AI Analyzer] Generated ${keyTasks.length} key tasks and ${coreObjectives.length} core objectives`);
 
+        // Build step4 field-level metadata
+        const step4Metadata: StepMetadata = {};
+        
+        if (coreObjectives.length > 0) {
+          step4Metadata.coreObjectives = this.extractComprehensiveMetadata(
+            'coreObjectives',
+            coreObjectives,
+            improvedResult.confidence,
+            improvedResult.metadata?.sourceQuotes || [],
+            'Generate strategic objectives based on business analysis',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Created SMART objectives aligned with business challenges and opportunities'
+          );
+        }
+        
+        if (workHoursData.talentWorkHours) {
+          step4Metadata.talentWorkHours = this.extractComprehensiveMetadata(
+            'talentWorkHours',
+            workHoursData.talentWorkHours,
+            workHoursMetadata.workHoursAnalysis?.confidence || 0.7,
+            workHoursMetadata.workHoursAnalysis?.sourceQuotes || [],
+            'Extract work hours and availability from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            workHoursMetadata.workHoursAnalysis?.summary || 'Identified work schedule from transcript'
+          );
+        }
+
         return {
           data: {
             coreObjectives,
@@ -399,11 +566,7 @@ export class AIWorkflowAnalyzer {
             ...workHoursData
           },
           metadata: {
-            ...improvedResult.metadata,
-            ...workHoursMetadata,
-            enhancedObjectives: improvedResult.objectives,
-            source: 'Improved Multi-Context Analysis',
-            rawObjectives: improvedResult.objectives // For UI display
+            step4: step4Metadata
           },
           overallConfidence: improvedResult.confidence
         };
@@ -418,7 +581,9 @@ export class AIWorkflowAnalyzer {
         
         return {
           data: fallbackAnalysis.data,
-          metadata: { source: 'Fallback Analysis', fallbackUsed: true },
+          metadata: {
+            step4: {}
+          },
           overallConfidence: fallbackAnalysis.overallConfidence
         };
       }
@@ -436,7 +601,9 @@ export class AIWorkflowAnalyzer {
     }
   ): Promise<{
     data: Partial<KeyTasks>;
-    metadata?: any;
+    metadata?: {
+      step5: StepMetadata;
+    };
     overallConfidence: number;
   }> {
     if (!RateLimiter.canMakeCall(context.participantEmails?.[0] || 'anonymous')) {
@@ -533,6 +700,35 @@ export class AIWorkflowAnalyzer {
           averageEffort: allTasks.length > 0 ? allTasks.reduce((sum: number, t: any) => sum + t.effortRating, 0) / allTasks.length : 0
         });
 
+        // Build step5 field-level metadata
+        const step5Metadata: StepMetadata = {};
+        
+        if (allTasks.length > 0) {
+          step5Metadata.keyTasks = this.extractComprehensiveMetadata(
+            'keyTasks',
+            allTasks,
+            analysis.overallConfidence || 0.8,
+            [],
+            'Generate actionable tasks with impact and effort ratings',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Created detailed task list with delegation scores based on objectives and outcomes'
+          );
+        }
+        
+        if (coreOutcomes.length > 0) {
+          step5Metadata.coreOutcomes = this.extractComprehensiveMetadata(
+            'coreOutcomes',
+            coreOutcomes,
+            analysis.overallConfidence || 0.8,
+            [],
+            'Define key business outcomes and success metrics',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Aligned outcomes with objectives and defined specific tasks for achievement'
+          );
+        }
+
         return {
           data: {
             keyTasks: allTasks,
@@ -541,11 +737,7 @@ export class AIWorkflowAnalyzer {
             talentWorkTimezone: analysis.workTimezone
           },
           metadata: {
-            source: 'AI Outcome-Based Task Analysis',
-            outcomesIdentified: coreOutcomes.length,
-            tasksFound: allTasks.length,
-            delegationReadiness: allTasks.filter((t: any) => t.delegationScore > 3).length,
-            contextSources: allPreviousData ? Object.keys(allPreviousData).length : 0
+            step5: step5Metadata
           },
           overallConfidence: analysis.overallConfidence || 0.8
         };
@@ -1126,63 +1318,12 @@ export class AIWorkflowAnalyzer {
   private static async extractPersonalProfileFromTranscript(transcript: string): Promise<{
     data: Partial<PersonalProfile>;
     overallConfidence: number;
-    metadata?: {
-      passionAnalysis?: {
-        sourceQuotes: Array<{
-          quote: string;
-          speaker: string;
-          timestamp?: string;
-          reason: string;
-          confidence: number;
-        }>;
-        summary: string;
-      };
-      personalityAnalysis?: {
-        sourceQuotes: Array<{
-          quote: string;
-          speaker: string;
-          timestamp?: string;
-          reason: string;
-          confidence: number;
-        }>;
-        summary: string;
-      };
-      techComfortAnalysis?: {
-        sourceQuotes: Array<{
-          quote: string;
-          speaker: string;
-          timestamp?: string;
-          reason: string;
-          confidence: number;
-        }>;
-        summary: string;
-      };
-      freeTimeAnalysis?: {
-        sourceQuotes: Array<{
-          quote: string;
-          speaker: string;
-          timestamp?: string;
-          reason: string;
-          confidence: number;
-        }>;
-        summary: string;
-      };
-      currentReadingAnalysis?: {
-        sourceQuotes: Array<{
-          quote: string;
-          speaker: string;
-          timestamp?: string;
-          reason: string;
-          confidence: number;
-        }>;
-        summary: string;
-      };
-    };
+    metadata?: StepMetadata;
   }> {
     const data: Partial<PersonalProfile> = {};
     let confidenceSum = 0;
     let fieldCount = 0;
-    const metadata: any = {};
+    const metadata: StepMetadata = {};
 
     try {
       // Use enhanced AI passion analysis
@@ -1191,16 +1332,20 @@ export class AIWorkflowAnalyzer {
       
       if (passionResult.confidence > 0.3) {
         data.passions = passionResult.passions;
-        metadata.passionAnalysis = {
-          sourceQuotes: passionResult.sourceQuotes,
-          summary: passionResult.summary,
-          analysisPrompt: passionResult.analysisPrompt,
-          aiModel: passionResult.aiModel,
-          aiProvider: passionResult.aiProvider,
-          logicSummary: passionResult.summary,
-          analysisTimestamp: passionResult.analysisTimestamp,
-          confidence: passionResult.confidence
-        };
+        metadata.passions = this.extractComprehensiveMetadata(
+          'passions',
+          passionResult.passions,
+          passionResult.confidence,
+          passionResult.sourceQuotes.map((q: any) => ({
+            quote: q.quote,
+            timestamp: q.timestamp,
+            reason: q.reason
+          })),
+          passionResult.analysisPrompt || 'Identify personal passions and interests from conversation',
+          passionResult.aiModel || 'claude-3-5-sonnet-20241022',
+          passionResult.aiProvider || 'anthropic',
+          passionResult.summary
+        );
         confidenceSum += passionResult.confidence;
         fieldCount++;
         
@@ -1263,16 +1408,20 @@ export class AIWorkflowAnalyzer {
       
       if (personalityResult.confidence > 0.3) {
         data.personality = personalityResult.personality;
-        metadata.personalityAnalysis = {
-          sourceQuotes: personalityResult.sourceQuotes,
-          summary: personalityResult.summary,
-          analysisPrompt: personalityResult.analysisPrompt,
-          aiModel: personalityResult.aiModel,
-          aiProvider: personalityResult.aiProvider,
-          logicSummary: personalityResult.summary,
-          analysisTimestamp: personalityResult.analysisTimestamp,
-          confidence: personalityResult.confidence
-        };
+        metadata.personality = this.extractComprehensiveMetadata(
+          'personality',
+          personalityResult.personality,
+          personalityResult.confidence,
+          personalityResult.sourceQuotes.map((q: any) => ({
+            quote: q.quote,
+            timestamp: q.timestamp,
+            reason: q.reason
+          })),
+          personalityResult.analysisPrompt || 'Analyze personality traits and communication style',
+          personalityResult.aiModel || 'claude-3-5-sonnet-20241022',
+          personalityResult.aiProvider || 'anthropic',
+          personalityResult.summary
+        );
         confidenceSum += personalityResult.confidence;
         fieldCount++;
         
@@ -1300,16 +1449,20 @@ export class AIWorkflowAnalyzer {
       
       if (techComfortResult.confidence > 0.3) {
         data.techComfortLevel = techComfortResult.techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert";
-        metadata.techComfortAnalysis = {
-          sourceQuotes: techComfortResult.sourceQuotes,
-          summary: techComfortResult.summary,
-          analysisPrompt: (techComfortResult as any).analysisPrompt,
-          aiModel: (techComfortResult as any).aiModel,
-          aiProvider: (techComfortResult as any).aiProvider,
-          logicSummary: techComfortResult.summary,
-          analysisTimestamp: (techComfortResult as any).analysisTimestamp,
-          confidence: techComfortResult.confidence
-        };
+        metadata.techComfortLevel = this.extractComprehensiveMetadata(
+          'techComfortLevel',
+          techComfortResult.techComfortLevel,
+          techComfortResult.confidence,
+          techComfortResult.sourceQuotes.map((q: any) => ({
+            quote: q.quote,
+            timestamp: q.timestamp,
+            reason: q.reason
+          })),
+          (techComfortResult as any).analysisPrompt || 'Assess technology comfort level and digital proficiency',
+          (techComfortResult as any).aiModel || 'claude-3-5-sonnet-20241022',
+          (techComfortResult as any).aiProvider || 'anthropic',
+          techComfortResult.summary
+        );
         confidenceSum += techComfortResult.confidence;
         fieldCount++;
         
@@ -1338,16 +1491,20 @@ export class AIWorkflowAnalyzer {
       
       if (freeTimeResult.confidence > 0.2) {
         data.freeTimeActivities = freeTimeResult.freeTimeActivities;
-        metadata.freeTimeAnalysis = {
-          sourceQuotes: freeTimeResult.sourceQuotes,
-          summary: freeTimeResult.summary,
-          analysisPrompt: (freeTimeResult as any).analysisPrompt,
-          aiModel: (freeTimeResult as any).aiModel,
-          aiProvider: (freeTimeResult as any).aiProvider,
-          logicSummary: freeTimeResult.summary,
-          analysisTimestamp: (freeTimeResult as any).analysisTimestamp,
-          confidence: freeTimeResult.confidence
-        };
+        metadata.freeTimeActivities = this.extractComprehensiveMetadata(
+          'freeTimeActivities',
+          freeTimeResult.freeTimeActivities,
+          freeTimeResult.confidence,
+          freeTimeResult.sourceQuotes.map((q: any) => ({
+            quote: q.quote,
+            timestamp: q.timestamp,
+            reason: q.reason
+          })),
+          (freeTimeResult as any).analysisPrompt || 'Extract free time activities and hobbies',
+          (freeTimeResult as any).aiModel || 'claude-3-5-sonnet-20241022',
+          (freeTimeResult as any).aiProvider || 'anthropic',
+          freeTimeResult.summary
+        );
         confidenceSum += freeTimeResult.confidence;
         fieldCount++;
         
@@ -1367,16 +1524,20 @@ export class AIWorkflowAnalyzer {
       
       if (currentReadingResult.confidence > 0.3) {
         data.currentReading = currentReadingResult.currentReading;
-        metadata.currentReadingAnalysis = {
-          sourceQuotes: currentReadingResult.sourceQuotes,
-          summary: currentReadingResult.summary,
-          analysisPrompt: (currentReadingResult as any).analysisPrompt,
-          aiModel: (currentReadingResult as any).aiModel,
-          aiProvider: (currentReadingResult as any).aiProvider,
-          logicSummary: currentReadingResult.summary,
-          analysisTimestamp: (currentReadingResult as any).analysisTimestamp,
-          confidence: currentReadingResult.confidence
-        };
+        metadata.currentReading = this.extractComprehensiveMetadata(
+          'currentReading',
+          currentReadingResult.currentReading,
+          currentReadingResult.confidence,
+          currentReadingResult.sourceQuotes.map((q: any) => ({
+            quote: q.quote,
+            timestamp: q.timestamp,
+            reason: q.reason
+          })),
+          (currentReadingResult as any).analysisPrompt || 'Identify current reading materials and learning resources',
+          (currentReadingResult as any).aiModel || 'claude-3-5-sonnet-20241022',
+          (currentReadingResult as any).aiProvider || 'anthropic',
+          currentReadingResult.summary
+        );
         confidenceSum += currentReadingResult.confidence;
         fieldCount++;
         
@@ -1389,6 +1550,46 @@ export class AIWorkflowAnalyzer {
       SharedAnalysisLogger.error('Enhanced current reading analysis failed', error);
     }
 
+    // Add metadata for fallback extracted fields
+    if (data.passions && !metadata.passions) {
+      metadata.passions = this.extractComprehensiveMetadata(
+        'passions',
+        data.passions,
+        0.5,
+        [],
+        'Extract passions using keyword-based fallback analysis',
+        'keyword-extraction',
+        'internal',
+        'Fallback keyword extraction for passions when AI analysis fails'
+      );
+    }
+    
+    if (data.personality && !metadata.personality) {
+      metadata.personality = this.extractComprehensiveMetadata(
+        'personality',
+        data.personality,
+        0.7,
+        [],
+        'Extract personality traits using keyword analysis',
+        'keyword-extraction',
+        'internal',
+        'Fallback keyword extraction for personality traits'
+      );
+    }
+    
+    if (data.techComfortLevel && !metadata.techComfortLevel) {
+      metadata.techComfortLevel = this.extractComprehensiveMetadata(
+        'techComfortLevel',
+        data.techComfortLevel,
+        0.6,
+        [],
+        'Infer technology comfort level from conversation context',
+        'keyword-extraction',
+        'internal',
+        'Fallback inference of tech comfort based on keyword patterns'
+      );
+    }
+
     return {
       data,
       overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0,
@@ -1399,15 +1600,28 @@ export class AIWorkflowAnalyzer {
   private static async extractBusinessCoreFromTranscript(transcript: string): Promise<{
     data: Partial<BusinessCore>;
     overallConfidence: number;
+    metadata?: StepMetadata;
   }> {
     const data: Partial<BusinessCore> = {};
+    const metadata: StepMetadata = {};
     let confidenceSum = 0;
     let fieldCount = 0;
 
     // Extract industry type
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.industryType = [this.inferIndustryFromTranscript(transcript)];
+      const industryType = this.inferIndustryFromTranscript(transcript);
+      data.industryType = [industryType];
+      metadata.industryType = this.extractComprehensiveMetadata(
+        'industryType',
+        industryType,
+        0.9,
+        [],
+        'Identify industry type using keyword-based fallback analysis',
+        'keyword-extraction',
+        'internal',
+        'Fallback industry identification through keyword matching and context analysis'
+      );
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1415,35 +1629,64 @@ export class AIWorkflowAnalyzer {
     // Extract business description
     const businessKeywords = ['we do', 'business is', 'company provides', 'we offer', 'services include'];
     if (businessKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.businessDescription = this.extractSentencesWithKeywords(transcript, businessKeywords).join('. ');
+      const businessDescription = this.extractSentencesWithKeywords(transcript, businessKeywords).join('. ');
+      data.businessDescription = businessDescription;
+      metadata.businessDescription = this.extractComprehensiveMetadata(
+        'businessDescription',
+        businessDescription,
+        0.8,
+        this.extractSentencesWithKeywords(transcript, businessKeywords).map(sentence => ({
+          quote: sentence,
+          reason: 'Contains business description keywords'
+        })),
+        'Extract business description using keyword-based analysis',
+        'keyword-extraction',
+        'internal',
+        'Fallback extraction of business description through keyword matching'
+      );
       confidenceSum += 0.8;
       fieldCount++;
     }
 
-    // Extract current challenges
-    const challengeKeywords = ['challenge', 'problem', 'struggle', 'difficult', 'issue', 'hard to'];
-    if (challengeKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.primaryClientTypes = this.extractSentencesWithKeywords(transcript, ['client', 'customer']).slice(0, 3);
+    // Extract primary client types
+    const clientKeywords = ['client', 'customer', 'work with', 'serve', 'help'];
+    if (clientKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      const primaryClientTypes = this.extractSentencesWithKeywords(transcript, ['client', 'customer']).slice(0, 3);
+      data.primaryClientTypes = primaryClientTypes;
+      metadata.primaryClientTypes = this.extractComprehensiveMetadata(
+        'primaryClientTypes',
+        primaryClientTypes,
+        0.7,
+        primaryClientTypes.map(client => ({
+          quote: client,
+          reason: 'Mentions client or customer types'
+        })),
+        'Extract primary client types from conversation',
+        'keyword-extraction',
+        'internal',
+        'Fallback identification of client types through keyword analysis'
+      );
       confidenceSum += 0.7;
       fieldCount++;
     }
 
     return {
       data,
-      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0
+      overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined
     };
   }
 
   private static async extractOperationalInsightsFromTranscript(transcript: string, customPrompt?: string): Promise<{
     data: Partial<OperationalInsights>;
     overallConfidence: number;
-    metadata?: any;
+    metadata?: StepMetadata;
   }> {
     try {
       // First, run specialized team structure analysis
+      const metadata: StepMetadata = {};
       let teamStructureData: any = {};
       let busyImpactData: any = {};
-      let teamStructureMetadata: any = {};
       let timeAllocationData: any = null;
       
       try {
@@ -1458,10 +1701,19 @@ export class AIWorkflowAnalyzer {
             remoteWorkArrangement: 'flexible' // Default fallback
           };
           
-          teamStructureMetadata.teamStructureAnalysis = {
-            confidence: teamAnalysisResult.teamStructure.confidence,
-            evidence: teamAnalysisResult.teamStructure.evidence
-          };
+          metadata.teamStructure = this.extractComprehensiveMetadata(
+            'teamStructure',
+            teamStructureData,
+            teamAnalysisResult.teamStructure.confidence,
+            teamAnalysisResult.teamStructure.evidence.map((e: any) => ({
+              quote: e.quote || e,
+              reason: 'Team structure evidence from transcript'
+            })),
+            'Analyze team structure and organization from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Extracted team composition, remote work arrangements, and organizational structure'
+          );
           
           SharedAnalysisLogger.info('Team structure analysis successful', {
             confidence: teamAnalysisResult.teamStructure.confidence,
@@ -1496,10 +1748,19 @@ export class AIWorkflowAnalyzer {
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
           
-          teamStructureMetadata.busyImpactAnalysis = {
-            confidence: teamAnalysisResult.busyImpact.confidence,
-            evidence: teamAnalysisResult.busyImpact.evidence
-          };
+          metadata.busyImpact = this.extractComprehensiveMetadata(
+            'busyImpact',
+            busyImpactData,
+            teamAnalysisResult.busyImpact.confidence,
+            teamAnalysisResult.busyImpact.evidence.map((e: any) => ({
+              quote: e.quote || e,
+              reason: 'Business impact and operational bottleneck evidence'
+            })),
+            'Assess business impact and operational efficiency',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Analyzed quote response times, job update frequency, and customer communication patterns'
+          );
           
           SharedAnalysisLogger.info('Busy impact analysis successful', {
             confidence: teamAnalysisResult.busyImpact.confidence,
@@ -1568,6 +1829,52 @@ Transcript: ${transcript}`
       // Parse the AI response
       const analysisData = JSON.parse(aiContent);
       
+      // Add metadata for AI-extracted fields
+      if (analysisData.currentChallenges && analysisData.currentChallenges.length > 0) {
+        metadata.currentChallenges = this.extractComprehensiveMetadata(
+          'currentChallenges',
+          analysisData.currentChallenges,
+          analysisData.confidence || 0.7,
+          analysisData.currentChallenges.slice(0, 3).map((c: any) => ({
+            quote: c.challenge || c,
+            reason: `Challenge identified: ${c.category || 'operational'} - ${c.urgency || 'near-term'}`
+          })),
+          customPrompt || 'Identify and categorize current business challenges',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'AI-powered extraction of business challenges with impact and urgency assessment'
+        );
+      }
+      
+      if (analysisData.goals12Months) {
+        metadata.goals12Months = this.extractComprehensiveMetadata(
+          'goals12Months',
+          analysisData.goals12Months,
+          analysisData.confidence || 0.7,
+          (analysisData.goals12Months.transcriptGoals || []).map((g: string) => ({
+            quote: g,
+            reason: 'Goal mentioned in transcript'
+          })),
+          'Extract 12-month business goals and objectives',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Extracted transcript goals and generated AI-suggested goals aligned with business needs'
+        );
+      }
+      
+      if (timeAllocationData) {
+        metadata.timeAllocation = this.extractComprehensiveMetadata(
+          'timeAllocation',
+          timeAllocationData,
+          timeAllocationData.confidence,
+          timeAllocationData.evidence || [],
+          'Analyze time allocation across business activities',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Time allocation analysis across admin work, client work, and business development'
+        );
+      }
+      
       return {
         data: {
           currentChallenges: analysisData.currentChallenges || [],
@@ -1578,13 +1885,7 @@ Transcript: ${transcript}`
           timeAllocation: timeAllocationData
         },
         overallConfidence: analysisData.confidence || 0.7,
-        metadata: {
-          ...teamStructureMetadata,
-          timeAllocationAnalysis: timeAllocationData ? {
-            confidence: timeAllocationData.confidence,
-            evidence: timeAllocationData.evidence
-          } : undefined
-        }
+        metadata: Object.keys(metadata).length > 0 ? metadata : undefined
       };
 
     } catch (error) {
@@ -1640,9 +1941,45 @@ Transcript: ${transcript}`
         fieldCount++;
       }
 
+      // Add fallback metadata for extracted fields
+      const fallbackMetadata: StepMetadata = {};
+      
+      if (data.currentChallenges && data.currentChallenges.length > 0) {
+        fallbackMetadata.currentChallenges = this.extractComprehensiveMetadata(
+          'currentChallenges',
+          data.currentChallenges,
+          0.6,
+          data.currentChallenges.slice(0, 3).map((c: any) => ({
+            quote: typeof c === 'string' ? c : c.challenge,
+            reason: 'Challenge keyword found in transcript'
+          })),
+          'Extract challenges using keyword-based fallback analysis',
+          'keyword-extraction',
+          'internal',
+          'Fallback extraction of challenges through keyword matching'
+        );
+      }
+      
+      if (data.goals12Months) {
+        fallbackMetadata.goals12Months = this.extractComprehensiveMetadata(
+          'goals12Months',
+          data.goals12Months,
+          0.5,
+          (data.goals12Months.transcriptGoals || []).map((g: string) => ({
+            quote: g,
+            reason: 'Goal keyword found in transcript'
+          })),
+          'Extract goals using keyword-based fallback analysis',
+          'keyword-extraction',
+          'internal',
+          'Fallback extraction of goals through keyword matching'
+        );
+      }
+      
       return {
         data,
-        overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0.3
+        overallConfidence: fieldCount > 0 ? confidenceSum / fieldCount : 0.3,
+        metadata: Object.keys(fallbackMetadata).length > 0 ? fallbackMetadata : undefined
       };
     }
   }

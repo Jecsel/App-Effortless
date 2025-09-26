@@ -43,6 +43,31 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 // Normalization utility functions
+// Helper function to handle both old and new metadata formats for backward compatibility
+function getFieldMetadata(metadata: any, fieldName: string): any {
+  // Check new structure first (step1.fieldName)
+  if (metadata?.step1?.[fieldName]) {
+    return metadata.step1[fieldName];
+  }
+  
+  // Map old field names to their analysis names for backward compatibility
+  const oldFieldMap: { [key: string]: string } = {
+    'passions': 'passionAnalysis',
+    'personality': 'personalityAnalysis',
+    'techComfortLevel': 'techComfortAnalysis',
+    'freeTimeActivities': 'freeTimeAnalysis',
+    'currentReading': 'currentReadingAnalysis'
+  };
+  
+  // Check old structure (metadata.fieldAnalysis)
+  const oldFieldName = oldFieldMap[fieldName];
+  if (oldFieldName && metadata?.[oldFieldName]) {
+    return metadata[oldFieldName];
+  }
+  
+  return null;
+}
+
 // Filter keyTasks to only include valid database schema fields
 function filterKeyTasks(tasks: any[]): any[] {
   if (!Array.isArray(tasks)) return [];
@@ -1192,115 +1217,120 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           console.log('DEBUG: Step 1 AI Analysis Result Metadata', {
             token,
             hasMetadata: !!analysisResult.metadata,
-            hasPassionAnalysis: !!analysisResult.metadata?.passionAnalysis,
-            passionAnalysisKeys: Object.keys(analysisResult.metadata?.passionAnalysis || {}),
-            passionPromptLength: analysisResult.metadata?.passionAnalysis?.analysisPrompt?.length || 0,
-            passionQuotesCount: analysisResult.metadata?.passionAnalysis?.sourceQuotes?.length || 0,
-            personalityPromptLength: analysisResult.metadata?.personalityAnalysis?.analysisPrompt?.length || 0,
-            personalityQuotesCount: analysisResult.metadata?.personalityAnalysis?.sourceQuotes?.length || 0
+            hasPassionAnalysis: !!getFieldMetadata(analysisResult.metadata, 'passions'),
+            passionAnalysisKeys: Object.keys(getFieldMetadata(analysisResult.metadata, 'passions') || {}),
+            passionPromptLength: getFieldMetadata(analysisResult.metadata, 'passions')?.analysisPrompt?.length || 0,
+            passionQuotesCount: getFieldMetadata(analysisResult.metadata, 'passions')?.sourceQuotes?.length || 0,
+            personalityPromptLength: getFieldMetadata(analysisResult.metadata, 'personality')?.analysisPrompt?.length || 0,
+            personalityQuotesCount: getFieldMetadata(analysisResult.metadata, 'personality')?.sourceQuotes?.length || 0
           });
           
           // Add metadata for passions field if analyzed
-          if (analysisResult.metadata?.passionAnalysis) {
+          const passionMetadata = getFieldMetadata(analysisResult.metadata, 'passions');
+          if (passionMetadata) {
             // DEBUG: Log passion analysis metadata details
             console.log('DEBUG: Passion Analysis Metadata', {
-              hasAnalysisPrompt: !!analysisResult.metadata.passionAnalysis.analysisPrompt,
-              analysisPromptLength: analysisResult.metadata.passionAnalysis.analysisPrompt?.length || 0,
-              analysisPromptPreview: analysisResult.metadata.passionAnalysis.analysisPrompt?.substring(0, 100) || 'N/A',
-              hasSourceQuotes: !!analysisResult.metadata.passionAnalysis.sourceQuotes,
-              sourceQuotesCount: analysisResult.metadata.passionAnalysis.sourceQuotes?.length || 0,
-              firstQuote: analysisResult.metadata.passionAnalysis.sourceQuotes?.[0] || 'no quotes'
+              hasAnalysisPrompt: !!passionMetadata.analysisPrompt,
+              analysisPromptLength: passionMetadata.analysisPrompt?.length || 0,
+              analysisPromptPreview: passionMetadata.analysisPrompt?.substring(0, 100) || 'N/A',
+              hasSourceQuotes: !!passionMetadata.sourceQuotes,
+              sourceQuotesCount: passionMetadata.sourceQuotes?.length || 0,
+              firstQuote: passionMetadata.sourceQuotes?.[0] || 'no quotes'
             });
             
             structuredMetadata.passions = {
-              confidence: analysisResult.metadata.passionAnalysis.confidence || 0.5,
+              confidence: passionMetadata.confidence || 0.5,
               dataSource: 'ai_analysis',
-              summary: analysisResult.metadata.passionAnalysis.summary || '',
+              summary: passionMetadata.summary || '',
               details: {
-                analysisPrompt: analysisResult.metadata.passionAnalysis.analysisPrompt || '',
-                sourceQuotes: analysisResult.metadata.passionAnalysis.sourceQuotes || [],
-                aiModel: analysisResult.metadata.passionAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysisResult.metadata.passionAnalysis.aiProvider || 'claude',
-                logicSummary: analysisResult.metadata.passionAnalysis.summary || '',
-                analysisTimestamp: analysisResult.metadata.passionAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: analysisResult.metadata.passionAnalysis.confidence || 0.5,
-                summary: analysisResult.metadata.passionAnalysis.summary || ''
+                analysisPrompt: passionMetadata.analysisPrompt || '',
+                sourceQuotes: passionMetadata.sourceQuotes || [],
+                aiModel: passionMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: passionMetadata.aiProvider || 'claude',
+                logicSummary: passionMetadata.summary || '',
+                analysisTimestamp: passionMetadata.analysisTimestamp || new Date().toISOString(),
+                confidence: passionMetadata.confidence || 0.5,
+                summary: passionMetadata.summary || ''
               }
             };
           }
           
           // Add metadata for personality field if analyzed
-          if (analysisResult.metadata?.personalityAnalysis) {
+          const personalityMetadata = getFieldMetadata(analysisResult.metadata, 'personality');
+          if (personalityMetadata) {
             structuredMetadata.personality = {
-              confidence: analysisResult.metadata.personalityAnalysis.confidence || 0.5,
+              confidence: personalityMetadata.confidence || 0.5,
               dataSource: 'ai_analysis',
-              summary: analysisResult.metadata.personalityAnalysis.summary || '',
+              summary: personalityMetadata.summary || '',
               details: {
-                analysisPrompt: analysisResult.metadata.personalityAnalysis.analysisPrompt || '',
-                sourceQuotes: analysisResult.metadata.personalityAnalysis.sourceQuotes || [],
-                aiModel: analysisResult.metadata.personalityAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysisResult.metadata.personalityAnalysis.aiProvider || 'claude',
-                logicSummary: analysisResult.metadata.personalityAnalysis.summary || '',
-                analysisTimestamp: analysisResult.metadata.personalityAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: analysisResult.metadata.personalityAnalysis.confidence || 0.5,
-                summary: analysisResult.metadata.personalityAnalysis.summary || ''
+                analysisPrompt: personalityMetadata.analysisPrompt || '',
+                sourceQuotes: personalityMetadata.sourceQuotes || [],
+                aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: personalityMetadata.aiProvider || 'claude',
+                logicSummary: personalityMetadata.summary || '',
+                analysisTimestamp: personalityMetadata.analysisTimestamp || new Date().toISOString(),
+                confidence: personalityMetadata.confidence || 0.5,
+                summary: personalityMetadata.summary || ''
               }
             };
           }
           
           // Add metadata for techComfortLevel field if analyzed
-          if (analysisResult.metadata?.techComfortAnalysis) {
+          const techComfortMetadata = getFieldMetadata(analysisResult.metadata, 'techComfortLevel');
+          if (techComfortMetadata) {
             structuredMetadata.techComfortLevel = {
-              confidence: analysisResult.metadata.techComfortAnalysis.confidence || 0.5,
+              confidence: techComfortMetadata.confidence || 0.5,
               dataSource: 'ai_analysis',
-              summary: analysisResult.metadata.techComfortAnalysis.summary || '',
+              summary: techComfortMetadata.summary || '',
               details: {
-                analysisPrompt: analysisResult.metadata.techComfortAnalysis.analysisPrompt || '',
-                sourceQuotes: analysisResult.metadata.techComfortAnalysis.sourceQuotes || [],
-                aiModel: analysisResult.metadata.techComfortAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysisResult.metadata.techComfortAnalysis.aiProvider || 'claude',
-                logicSummary: analysisResult.metadata.techComfortAnalysis.summary || '',
-                analysisTimestamp: analysisResult.metadata.techComfortAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: analysisResult.metadata.techComfortAnalysis.confidence || 0.5,
-                summary: analysisResult.metadata.techComfortAnalysis.summary || ''
+                analysisPrompt: techComfortMetadata.analysisPrompt || '',
+                sourceQuotes: techComfortMetadata.sourceQuotes || [],
+                aiModel: techComfortMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: techComfortMetadata.aiProvider || 'claude',
+                logicSummary: techComfortMetadata.summary || '',
+                analysisTimestamp: techComfortMetadata.analysisTimestamp || new Date().toISOString(),
+                confidence: techComfortMetadata.confidence || 0.5,
+                summary: techComfortMetadata.summary || ''
               }
             };
           }
           
           // Add metadata for freeTimeActivities field if analyzed
-          if (analysisResult.metadata?.freeTimeAnalysis) {
+          const freeTimeMetadata = getFieldMetadata(analysisResult.metadata, 'freeTimeActivities');
+          if (freeTimeMetadata) {
             structuredMetadata.freeTimeActivities = {
-              confidence: analysisResult.metadata.freeTimeAnalysis.confidence || 0.5,
+              confidence: freeTimeMetadata.confidence || 0.5,
               dataSource: 'ai_analysis',
-              summary: analysisResult.metadata.freeTimeAnalysis.summary || '',
+              summary: freeTimeMetadata.summary || '',
               details: {
-                analysisPrompt: analysisResult.metadata.freeTimeAnalysis.analysisPrompt || '',
-                sourceQuotes: analysisResult.metadata.freeTimeAnalysis.sourceQuotes || [],
-                aiModel: analysisResult.metadata.freeTimeAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysisResult.metadata.freeTimeAnalysis.aiProvider || 'claude',
-                logicSummary: analysisResult.metadata.freeTimeAnalysis.summary || '',
-                analysisTimestamp: analysisResult.metadata.freeTimeAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: analysisResult.metadata.freeTimeAnalysis.confidence || 0.5,
-                summary: analysisResult.metadata.freeTimeAnalysis.summary || ''
+                analysisPrompt: freeTimeMetadata.analysisPrompt || '',
+                sourceQuotes: freeTimeMetadata.sourceQuotes || [],
+                aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: freeTimeMetadata.aiProvider || 'claude',
+                logicSummary: freeTimeMetadata.summary || '',
+                analysisTimestamp: freeTimeMetadata.analysisTimestamp || new Date().toISOString(),
+                confidence: freeTimeMetadata.confidence || 0.5,
+                summary: freeTimeMetadata.summary || ''
               }
             };
           }
           
           // Add metadata for currentReading field if analyzed
-          if (analysisResult.metadata?.currentReadingAnalysis) {
+          const currentReadingMetadata = getFieldMetadata(analysisResult.metadata, 'currentReading');
+          if (currentReadingMetadata) {
             structuredMetadata.currentReading = {
-              confidence: analysisResult.metadata.currentReadingAnalysis.confidence || 0.5,
+              confidence: currentReadingMetadata.confidence || 0.5,
               dataSource: 'ai_analysis',
-              summary: analysisResult.metadata.currentReadingAnalysis.summary || '',
+              summary: currentReadingMetadata.summary || '',
               details: {
-                analysisPrompt: analysisResult.metadata.currentReadingAnalysis.analysisPrompt || '',
-                sourceQuotes: analysisResult.metadata.currentReadingAnalysis.sourceQuotes || [],
-                aiModel: analysisResult.metadata.currentReadingAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysisResult.metadata.currentReadingAnalysis.aiProvider || 'claude',
-                logicSummary: analysisResult.metadata.currentReadingAnalysis.summary || '',
-                analysisTimestamp: analysisResult.metadata.currentReadingAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: analysisResult.metadata.currentReadingAnalysis.confidence || 0.5,
-                summary: analysisResult.metadata.currentReadingAnalysis.summary || ''
+                analysisPrompt: currentReadingMetadata.analysisPrompt || '',
+                sourceQuotes: currentReadingMetadata.sourceQuotes || [],
+                aiModel: currentReadingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: currentReadingMetadata.aiProvider || 'claude',
+                logicSummary: currentReadingMetadata.summary || '',
+                analysisTimestamp: currentReadingMetadata.analysisTimestamp || new Date().toISOString(),
+                confidence: currentReadingMetadata.confidence || 0.5,
+                summary: currentReadingMetadata.summary || ''
               }
             };
           }
@@ -2591,11 +2621,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                         analysisStatus: 'completed',
                         analysisTimestamp: new Date().toISOString(),
                         confidence: analysisResult.overallConfidence,
-                        passionAnalysis: analysisResult.metadata?.passionAnalysis,
-                        personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
-                        techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
-                        freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
-                        currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis,
+                        passionAnalysis: getFieldMetadata(analysisResult.metadata, 'passions'),
+                        personalityAnalysis: getFieldMetadata(analysisResult.metadata, 'personality'),
+                        techComfortAnalysis: getFieldMetadata(analysisResult.metadata, 'techComfortLevel'),
+                        freeTimeAnalysis: getFieldMetadata(analysisResult.metadata, 'freeTimeActivities'),
+                        currentReadingAnalysis: getFieldMetadata(analysisResult.metadata, 'currentReading'),
                         // Add any missing properties from aiConfidenceScores type definition
                       },
                       lastModifiedAt: new Date(),
@@ -2871,20 +2901,24 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         metadata.autoAnalyzed = aiScores.autoAnalyzed;
         metadata.analysisTimestamp = aiScores.analysisTimestamp;
         metadata.confidence = aiScores.confidence;
+        
+        // Create step1 metadata structure for backward compatibility
+        metadata.step1 = metadata.step1 || {};
+        
         if (aiScores.passionAnalysis) {
-          metadata.passionAnalysis = aiScores.passionAnalysis;
+          metadata.step1.passions = aiScores.passionAnalysis;
         }
         if (aiScores.personalityAnalysis) {
-          metadata.personalityAnalysis = aiScores.personalityAnalysis;
+          metadata.step1.personality = aiScores.personalityAnalysis;
         }
         if (aiScores.techComfortAnalysis) {
-          metadata.techComfortAnalysis = aiScores.techComfortAnalysis;
+          metadata.step1.techComfortLevel = aiScores.techComfortAnalysis;
         }
         if (aiScores.freeTimeAnalysis) {
-          metadata.freeTimeAnalysis = aiScores.freeTimeAnalysis;
+          metadata.step1.freeTimeActivities = aiScores.freeTimeAnalysis;
         }
         if (aiScores.currentReadingAnalysis) {
-          metadata.currentReadingAnalysis = aiScores.currentReadingAnalysis;
+          metadata.step1.currentReading = aiScores.currentReadingAnalysis;
         }
       }
       
@@ -3698,8 +3732,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       stepDataHasFreeTimeActivities: !!stepData.freeTimeActivities,
       stepDataHasCurrentReading: !!stepData.currentReading,
       metadataKeys: Object.keys(metadata),
-      hasFreeTimeAnalysisInMetadata: !!metadata.freeTimeAnalysis,
-      hasCurrentReadingAnalysisInMetadata: !!metadata.currentReadingAnalysis
+      hasFreeTimeAnalysisInMetadata: !!getFieldMetadata(metadata, 'freeTimeActivities'),
+      hasCurrentReadingAnalysisInMetadata: !!getFieldMetadata(metadata, 'currentReading')
     });
 
     res.json({
@@ -4112,7 +4146,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
               hasPassionAnalysis: !!aiResult.data.passions,
-              passionQuotesFound: aiResult.metadata?.passionAnalysis?.evidenceQuotes?.length || 0,
+              passionQuotesFound: getFieldMetadata(aiResult.metadata, 'passions')?.evidenceQuotes?.length || 0,
               action: 'ai_analysis'
             });
 
@@ -4134,96 +4168,101 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             enhancedMetadata = {};
             
             // Add metadata for passions field if analyzed
-            if (aiResult.metadata?.passionAnalysis) {
+            const passionMetadata = getFieldMetadata(aiResult.metadata, 'passions');
+            if (passionMetadata) {
               enhancedMetadata.passions = {
-                confidence: aiResult.metadata.passionAnalysis.confidence || 0.5,
+                confidence: passionMetadata.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: aiResult.metadata.passionAnalysis.summary || '',
+                summary: passionMetadata.summary || '',
                 details: {
-                  analysisPrompt: aiResult.metadata.passionAnalysis.analysisPrompt || '',
-                  sourceQuotes: aiResult.metadata.passionAnalysis.sourceQuotes || [],
-                  aiModel: aiResult.metadata.passionAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: aiResult.metadata.passionAnalysis.aiProvider || 'claude',
-                  logicSummary: aiResult.metadata.passionAnalysis.summary || '',
-                  analysisTimestamp: aiResult.metadata.passionAnalysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: aiResult.metadata.passionAnalysis.confidence || 0.5,
-                  summary: aiResult.metadata.passionAnalysis.summary || ''
+                  analysisPrompt: passionMetadata.analysisPrompt || '',
+                  sourceQuotes: passionMetadata.sourceQuotes || [],
+                  aiModel: passionMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: passionMetadata.aiProvider || 'claude',
+                  logicSummary: passionMetadata.summary || '',
+                  analysisTimestamp: passionMetadata.analysisTimestamp || new Date().toISOString(),
+                  confidence: passionMetadata.confidence || 0.5,
+                  summary: passionMetadata.summary || ''
                 }
               };
             }
             
             // Add metadata for personality field if analyzed
-            if (aiResult.metadata?.personalityAnalysis) {
+            const personalityMetadata = getFieldMetadata(aiResult.metadata, 'personality');
+            if (personalityMetadata) {
               enhancedMetadata.personality = {
-                confidence: aiResult.metadata.personalityAnalysis.confidence || 0.5,
+                confidence: personalityMetadata.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: aiResult.metadata.personalityAnalysis.summary || '',
+                summary: personalityMetadata.summary || '',
                 details: {
-                  analysisPrompt: aiResult.metadata.personalityAnalysis.analysisPrompt || '',
-                  sourceQuotes: aiResult.metadata.personalityAnalysis.sourceQuotes || [],
-                  aiModel: aiResult.metadata.personalityAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: aiResult.metadata.personalityAnalysis.aiProvider || 'claude',
-                  logicSummary: aiResult.metadata.personalityAnalysis.summary || '',
-                  analysisTimestamp: aiResult.metadata.personalityAnalysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: aiResult.metadata.personalityAnalysis.confidence || 0.5,
-                  summary: aiResult.metadata.personalityAnalysis.summary || ''
+                  analysisPrompt: personalityMetadata.analysisPrompt || '',
+                  sourceQuotes: personalityMetadata.sourceQuotes || [],
+                  aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: personalityMetadata.aiProvider || 'claude',
+                  logicSummary: personalityMetadata.summary || '',
+                  analysisTimestamp: personalityMetadata.analysisTimestamp || new Date().toISOString(),
+                  confidence: personalityMetadata.confidence || 0.5,
+                  summary: personalityMetadata.summary || ''
                 }
               };
             }
             
             // Add metadata for techComfortLevel field if analyzed
-            if (aiResult.metadata?.techComfortAnalysis) {
+            const techComfortMetadata = getFieldMetadata(aiResult.metadata, 'techComfortLevel');
+            if (techComfortMetadata) {
               enhancedMetadata.techComfortLevel = {
-                confidence: aiResult.metadata.techComfortAnalysis.confidence || 0.5,
+                confidence: techComfortMetadata.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: aiResult.metadata.techComfortAnalysis.summary || '',
+                summary: techComfortMetadata.summary || '',
                 details: {
-                  analysisPrompt: aiResult.metadata.techComfortAnalysis.analysisPrompt || '',
-                  sourceQuotes: aiResult.metadata.techComfortAnalysis.sourceQuotes || [],
-                  aiModel: aiResult.metadata.techComfortAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: aiResult.metadata.techComfortAnalysis.aiProvider || 'claude',
-                  logicSummary: aiResult.metadata.techComfortAnalysis.summary || '',
-                  analysisTimestamp: aiResult.metadata.techComfortAnalysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: aiResult.metadata.techComfortAnalysis.confidence || 0.5,
-                  summary: aiResult.metadata.techComfortAnalysis.summary || ''
+                  analysisPrompt: techComfortMetadata.analysisPrompt || '',
+                  sourceQuotes: techComfortMetadata.sourceQuotes || [],
+                  aiModel: techComfortMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: techComfortMetadata.aiProvider || 'claude',
+                  logicSummary: techComfortMetadata.summary || '',
+                  analysisTimestamp: techComfortMetadata.analysisTimestamp || new Date().toISOString(),
+                  confidence: techComfortMetadata.confidence || 0.5,
+                  summary: techComfortMetadata.summary || ''
                 }
               };
             }
             
             // Add metadata for freeTimeActivities field if analyzed
-            if (aiResult.metadata?.freeTimeAnalysis) {
+            const freeTimeMetadata = getFieldMetadata(aiResult.metadata, 'freeTimeActivities');
+            if (freeTimeMetadata) {
               enhancedMetadata.freeTimeActivities = {
-                confidence: aiResult.metadata.freeTimeAnalysis.confidence || 0.5,
+                confidence: freeTimeMetadata.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: aiResult.metadata.freeTimeAnalysis.summary || '',
+                summary: freeTimeMetadata.summary || '',
                 details: {
-                  analysisPrompt: aiResult.metadata.freeTimeAnalysis.analysisPrompt || '',
-                  sourceQuotes: aiResult.metadata.freeTimeAnalysis.sourceQuotes || [],
-                  aiModel: aiResult.metadata.freeTimeAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: aiResult.metadata.freeTimeAnalysis.aiProvider || 'claude',
-                  logicSummary: aiResult.metadata.freeTimeAnalysis.summary || '',
-                  analysisTimestamp: aiResult.metadata.freeTimeAnalysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: aiResult.metadata.freeTimeAnalysis.confidence || 0.5,
-                  summary: aiResult.metadata.freeTimeAnalysis.summary || ''
+                  analysisPrompt: freeTimeMetadata.analysisPrompt || '',
+                  sourceQuotes: freeTimeMetadata.sourceQuotes || [],
+                  aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: freeTimeMetadata.aiProvider || 'claude',
+                  logicSummary: freeTimeMetadata.summary || '',
+                  analysisTimestamp: freeTimeMetadata.analysisTimestamp || new Date().toISOString(),
+                  confidence: freeTimeMetadata.confidence || 0.5,
+                  summary: freeTimeMetadata.summary || ''
                 }
               };
             }
             
             // Add metadata for currentReading field if analyzed
-            if (aiResult.metadata?.currentReadingAnalysis) {
+            const currentReadingMetadata = getFieldMetadata(aiResult.metadata, 'currentReading');
+            if (currentReadingMetadata) {
               enhancedMetadata.currentReading = {
-                confidence: aiResult.metadata.currentReadingAnalysis.confidence || 0.5,
+                confidence: currentReadingMetadata.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: aiResult.metadata.currentReadingAnalysis.summary || '',
+                summary: currentReadingMetadata.summary || '',
                 details: {
-                  analysisPrompt: aiResult.metadata.currentReadingAnalysis.analysisPrompt || '',
-                  sourceQuotes: aiResult.metadata.currentReadingAnalysis.sourceQuotes || [],
-                  aiModel: aiResult.metadata.currentReadingAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: aiResult.metadata.currentReadingAnalysis.aiProvider || 'claude',
-                  logicSummary: aiResult.metadata.currentReadingAnalysis.summary || '',
-                  analysisTimestamp: aiResult.metadata.currentReadingAnalysis.analysisTimestamp || new Date().toISOString(),
-                  confidence: aiResult.metadata.currentReadingAnalysis.confidence || 0.5,
-                  summary: aiResult.metadata.currentReadingAnalysis.summary || ''
+                  analysisPrompt: currentReadingMetadata.analysisPrompt || '',
+                  sourceQuotes: currentReadingMetadata.sourceQuotes || [],
+                  aiModel: currentReadingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: currentReadingMetadata.aiProvider || 'claude',
+                  logicSummary: currentReadingMetadata.summary || '',
+                  analysisTimestamp: currentReadingMetadata.analysisTimestamp || new Date().toISOString(),
+                  confidence: currentReadingMetadata.confidence || 0.5,
+                  summary: currentReadingMetadata.summary || ''
                 }
               };
             }
