@@ -28,6 +28,7 @@ import { StepVersionService } from '../services/stepVersionService';
 import { ghlService } from '../services/ghlService';
 import { industryDetectionService } from '../services/industryDetectionService';
 import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
+import { AIMetadataMigrationService } from '../services/aiMetadataMigrationService';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -7049,6 +7050,105 @@ router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to get workflow submission',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// AI Metadata Migration Endpoints
+
+/**
+ * POST /api/shared-analysis-workflow/migrate/metadata
+ * Run AI metadata migration for all or specific submissions
+ */
+router.post('/migrate/metadata', async (req, res) => {
+  try {
+    const { shareToken } = req.body;
+    
+    SharedAnalysisLogger.info('Starting AI metadata migration', {
+      shareToken: shareToken || 'all',
+      requestedBy: req.session?.userId || 'anonymous'
+    });
+
+    const stats = await AIMetadataMigrationService.runMigration(shareToken);
+
+    res.json({
+      success: true,
+      stats,
+      message: `Migration completed: ${stats.updatedRecords} records updated, ${stats.skippedRecords} skipped`
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('AI metadata migration failed', error);
+    res.status(500).json({
+      success: false,
+      message: 'Migration failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * GET /api/shared-analysis-workflow/migrate/verify/:shareToken
+ * Verify migration status for a specific submission
+ */
+router.get('/migrate/verify/:shareToken', async (req, res) => {
+  try {
+    const { shareToken } = req.params;
+    
+    const verification = await AIMetadataMigrationService.verifyMigration(shareToken);
+
+    res.json({
+      success: true,
+      verification,
+      message: verification.success ? 
+        'Submission has proper fieldMetadata structure' : 
+        'Submission needs migration'
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Migration verification failed', error, { 
+      shareToken: req.params.shareToken 
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Verification failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * POST /api/shared-analysis-workflow/migrate/test
+ * Test migration with the provided share token
+ */
+router.post('/migrate/test', async (req, res) => {
+  try {
+    // Test with the specific share token provided in requirements
+    const testToken = req.body.shareToken || 'tf_a34969da4e2db8cf0fb723e535cea97f0f83bfc3ebd9ea20f7d2cff88f355a0b';
+    
+    SharedAnalysisLogger.info('Testing migration with token', { shareToken: testToken });
+    
+    // First verify current state
+    const beforeVerification = await AIMetadataMigrationService.verifyMigration(testToken);
+    
+    // Run migration
+    const stats = await AIMetadataMigrationService.runMigration(testToken);
+    
+    // Verify after migration
+    const afterVerification = await AIMetadataMigrationService.verifyMigration(testToken);
+    
+    res.json({
+      success: true,
+      testToken,
+      before: beforeVerification,
+      migrationStats: stats,
+      after: afterVerification,
+      message: `Test completed. Fields with metadata: ${Object.keys(afterVerification.stepCoverage).reduce((acc, step) => acc + afterVerification.stepCoverage[step].length, 0)}`
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Migration test failed', error);
+    res.status(500).json({
+      success: false,
+      message: 'Test failed',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
