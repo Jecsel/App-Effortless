@@ -45,26 +45,58 @@ export class AIMetadataMigrationService {
       'currentReading'      // Maps to current_reading in DB
     ],
     step2: [
+      'website',            // Maps to website
+      'socialPages',        // Maps to social_pages
       'industryType',       // Maps to industry_type
       'businessDescription', // Maps to business_description
+      'businessRunningLength', // Maps to business_running_length
       'primaryClientTypes',  // Maps to primary_client_types
       'coreCompanyValues',   // Maps to core_company_values
-      'businessRunningLength', // Maps to business_running_length
       'currentSoftwareTools'  // Maps to current_software_tools
     ],
     step3: [
       'currentChallenges',   // Maps to current_challenges
       'goals12Months',       // Maps to goals_12_months
-      'timeAllocationData',  // Maps to time_allocation_data
-      'teamStructureData',   // Maps to team_structure_data
-      'busyImpactData'       // Maps to busy_impact_data
+      'timeAllocation',      // Maps to time_allocation
+      'teamStructure',       // Maps to team_structure
+      'busyImpact'           // Maps to busy_impact
     ],
     step4: [
       'coreObjectives'       // Maps to core_objectives
     ],
     step5: [
-      'keyTasks'             // Maps to key_tasks
+      'keyTasks',            // Maps to key_tasks
+      'coreOutcomes'         // Maps to core_outcomes
     ]
+  };
+
+  // Field name to Analysis suffix mapping
+  private static readonly FIELD_TO_ANALYSIS_MAP: { [key: string]: string } = {
+    // Step 1
+    'passions': 'passionAnalysis',
+    'personality': 'personalityAnalysis',
+    'techComfortLevel': 'techComfortAnalysis',
+    'freeTimeActivities': 'freeTimeAnalysis',
+    'currentReading': 'currentReadingAnalysis',
+    // Step 2
+    'website': 'websiteAnalysis',
+    'socialPages': 'socialPagesAnalysis',
+    'industryType': 'industryTypeAnalysis',
+    'businessDescription': 'businessDescriptionAnalysis',
+    'businessRunningLength': 'businessRunningLengthAnalysis',
+    'primaryClientTypes': 'primaryClientTypesAnalysis',
+    'coreCompanyValues': 'coreCompanyValuesAnalysis',
+    'currentSoftwareTools': 'currentSoftwareToolsAnalysis',
+    // Step 3
+    'currentChallenges': 'currentChallengesAnalysis',
+    'goals12Months': 'goals12MonthsAnalysis',
+    'timeAllocation': 'timeAllocationAnalysis',
+    'teamStructure': 'teamStructureAnalysis',
+    'busyImpact': 'busyImpactAnalysis',
+    // Step 5
+    'keyTasks': 'keyTasksAnalysis',
+    'coreOutcomes': 'coreOutcomesAnalysis'
+    // Note: Step 4 coreObjectives does not use Analysis suffix - special handling
   };
 
   // DB column name mapping (camelCase to snake_case)
@@ -72,6 +104,8 @@ export class AIMetadataMigrationService {
     'techComfortLevel': 'tech_comfort_level',
     'freeTimeActivities': 'free_time_activities',
     'currentReading': 'current_reading',
+    'website': 'website',
+    'socialPages': 'social_pages',
     'industryType': 'industry_type',
     'businessDescription': 'business_description',
     'primaryClientTypes': 'primary_client_types',
@@ -80,11 +114,12 @@ export class AIMetadataMigrationService {
     'currentSoftwareTools': 'current_software_tools',
     'currentChallenges': 'current_challenges',
     'goals12Months': 'goals_12_months',
-    'timeAllocationData': 'time_allocation_data',
-    'teamStructureData': 'team_structure_data',
-    'busyImpactData': 'busy_impact_data',
+    'timeAllocation': 'time_allocation',
+    'teamStructure': 'team_structure',
+    'busyImpact': 'busy_impact',
     'coreObjectives': 'core_objectives',
-    'keyTasks': 'key_tasks'
+    'keyTasks': 'key_tasks',
+    'coreOutcomes': 'core_outcomes'
   };
 
   /**
@@ -118,6 +153,44 @@ export class AIMetadataMigrationService {
   }
 
   /**
+   * Generate flat metadata structure for backward compatibility
+   */
+  private static generateFlatMetadata(
+    fieldName: string,
+    value: any,
+    updatedAt?: Date | null
+  ): any {
+    const timestamp = updatedAt ? updatedAt.toISOString() : new Date().toISOString();
+    const confidence = this.calculateConfidenceScore(value);
+    const analysisPrompt = this.getAnalysisPromptForField(fieldName);
+    const logicSummary = this.getLogicSummaryForField(fieldName, value);
+    
+    // Extract summary from value if it exists
+    let summary = '';
+    if (typeof value === 'string') {
+      summary = value.substring(0, 200) + (value.length > 200 ? '...' : '');
+    } else if (Array.isArray(value)) {
+      summary = `Found ${value.length} items`;
+    } else if (typeof value === 'object' && value !== null) {
+      summary = 'Structured data analyzed';
+    }
+    
+    return {
+      confidence,
+      dataSource: 'ai_analysis',
+      summary,
+      details: {
+        analysisPrompt,
+        sourceQuotes: [],
+        aiModel: 'gpt-4o',
+        aiProvider: 'OpenAI',
+        logicSummary,
+        analysisTimestamp: timestamp
+      }
+    };
+  }
+
+  /**
    * Get analysis prompt for a specific field
    */
   private static getAnalysisPromptForField(fieldName: string): string {
@@ -127,6 +200,8 @@ export class AIMetadataMigrationService {
       techComfortLevel: 'Assess technical proficiency level from context and experience shared',
       freeTimeActivities: 'Extract hobbies and activities mentioned during free time discussions',
       currentReading: 'Identify books, articles, or materials currently being read',
+      website: 'Extract website URLs and online presence information',
+      socialPages: 'Identify social media pages and profiles mentioned',
       industryType: 'Determine the industry or industries the business operates in',
       businessDescription: 'Extract a comprehensive description of the business and its offerings',
       primaryClientTypes: 'Identify the main types of clients or customers served',
@@ -135,11 +210,12 @@ export class AIMetadataMigrationService {
       currentSoftwareTools: 'Identify software tools and technologies currently in use',
       currentChallenges: 'Extract current business challenges and pain points',
       goals12Months: 'Identify goals and objectives for the next 12 months',
-      timeAllocationData: 'Analyze how time is allocated across different activities',
-      teamStructureData: 'Extract information about team size and structure',
-      busyImpactData: 'Assess the impact of being busy on various business aspects',
+      timeAllocation: 'Analyze how time is allocated across different activities',
+      teamStructure: 'Extract information about team size and structure',
+      busyImpact: 'Assess the impact of being busy on various business aspects',
       coreObjectives: 'Identify core business objectives and strategic goals',
-      keyTasks: 'Extract key tasks and activities critical to business success'
+      keyTasks: 'Extract key tasks and activities critical to business success',
+      coreOutcomes: 'Identify desired outcomes and results from key activities'
     };
     
     return prompts[fieldName] || `Extract ${fieldName} information from the conversation`;
@@ -157,6 +233,8 @@ export class AIMetadataMigrationService {
       techComfortLevel: `Assessed technical discussions and experience mentions to determine comfort level with technology.`,
       freeTimeActivities: `Identified activities and hobbies mentioned in casual conversation segments.`,
       currentReading: `Extracted mentions of books, articles, or reading materials from discussion.`,
+      website: `Identified website URLs and online presence from business discussions.`,
+      socialPages: `Extracted social media profiles and pages mentioned in conversation.`,
       industryType: `Analyzed business context and keywords to determine industry classification.`,
       businessDescription: `Synthesized various business mentions to create comprehensive description.`,
       primaryClientTypes: `Identified client segments from customer discussions and examples.`,
@@ -165,11 +243,12 @@ export class AIMetadataMigrationService {
       currentSoftwareTools: `Compiled list of mentioned software tools and technology stack.`,
       currentChallenges: `Identified pain points and challenges from problem-focused discussion segments.`,
       goals12Months: `Extracted forward-looking statements and objectives for the coming year.`,
-      timeAllocationData: `Analyzed time management discussions to determine allocation patterns.`,
-      teamStructureData: `Extracted team size and organizational structure from workforce discussions.`,
-      busyImpactData: `Assessed impact metrics from discussions about workload and capacity.`,
+      timeAllocation: `Analyzed time management discussions to determine allocation patterns.`,
+      teamStructure: `Extracted team size and organizational structure from workforce discussions.`,
+      busyImpact: `Assessed impact metrics from discussions about workload and capacity.`,
       coreObjectives: `Identified strategic objectives from goal-setting and planning discussions.`,
-      keyTasks: `Extracted critical business tasks from operational and priority discussions.`
+      keyTasks: `Extracted critical business tasks from operational and priority discussions.`,
+      coreOutcomes: `Identified desired outcomes and results from key business activities.`
     };
     
     return summaries[fieldName] || `Analyzed transcript to extract ${fieldName} through contextual analysis.`;
@@ -287,6 +366,9 @@ export class AIMetadataMigrationService {
       const fieldMetadata: { [step: string]: StepMetadata } = 
         normalizedScores.fieldMetadata || {};
       
+      // Build flat structure with Analysis suffix for backward compatibility
+      const flatMetadata: { [key: string]: any } = {};
+      
       let fieldsAdded = 0;
       
       // Process each step
@@ -316,11 +398,32 @@ export class AIMetadataMigrationService {
               if (keys.length === 0) continue;
             }
             
+            // Generate metadata for fieldMetadata structure
             stepMetadata[fieldName] = this.generateFieldMetadata(
               fieldName,
               value,
               submission.updatedAt
             );
+            
+            // Generate flat metadata with Analysis suffix for backward compatibility
+            const analysisFieldName = this.FIELD_TO_ANALYSIS_MAP[fieldName];
+            if (analysisFieldName) {
+              flatMetadata[analysisFieldName] = this.generateFlatMetadata(
+                fieldName,
+                value,
+                submission.updatedAt
+              );
+            } else if (fieldName === 'coreObjectives') {
+              // Special handling for Step 4 fields (no Analysis suffix)
+              flatMetadata.enhancedObjectives = value;
+              flatMetadata.rawObjectives = value;
+              flatMetadata.analysisMetadata = {
+                confidence: this.calculateConfidenceScore(value),
+                dataSource: 'ai_analysis',
+                analysisTimestamp: submission.updatedAt ? submission.updatedAt.toISOString() : new Date().toISOString()
+              };
+            }
+            
             fieldsAdded++;
           }
         }
@@ -331,7 +434,9 @@ export class AIMetadataMigrationService {
       }
       
       // If no fields were added and normalization didn't change anything, skip
-      if (fieldsAdded === 0 && JSON.stringify(normalizedScores.fieldMetadata) === JSON.stringify(existingScores.fieldMetadata)) {
+      if (fieldsAdded === 0 && 
+          JSON.stringify(normalizedScores.fieldMetadata) === JSON.stringify(existingScores.fieldMetadata) &&
+          Object.keys(flatMetadata).length === 0) {
         SharedAnalysisLogger.debug('No migration needed for submission', {
           id: submission.id,
           shareToken: submission.shareToken
@@ -339,11 +444,12 @@ export class AIMetadataMigrationService {
         return false;
       }
 
-      // Merge with normalized scores
+      // Merge with normalized scores and add flat metadata
       const updatedScores = {
         ...normalizedScores,
-        fieldMetadata,
-        migrationVersion: '1.0.0',
+        ...flatMetadata,  // Add flat structure with Analysis suffix
+        fieldMetadata,    // Keep nested structure for compatibility
+        migrationVersion: '2.0.0',
         migrationTimestamp: new Date().toISOString()
       };
 
@@ -362,7 +468,8 @@ export class AIMetadataMigrationService {
         fieldsWithMetadata: Object.keys(fieldMetadata).reduce((acc, step) => {
           acc[step] = Object.keys(fieldMetadata[step]);
           return acc;
-        }, {} as any)
+        }, {} as any),
+        flatFieldsAdded: Object.keys(flatMetadata)
       });
 
       return true;
