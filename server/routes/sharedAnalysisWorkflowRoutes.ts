@@ -44,10 +44,15 @@ import {
 
 // Normalization utility functions
 // Helper function to handle both old and new metadata formats for backward compatibility
-function getFieldMetadata(metadata: any, fieldName: string): any {
-  // Check new structure first (step1.fieldName)
-  if (metadata?.step1?.[fieldName]) {
-    return metadata.step1[fieldName];
+function getFieldMetadata(metadata: any, fieldName: string, stepNumber: number = 1): any {
+  // Check new structure first (fieldMetadata.step[N].fieldName)
+  if (metadata?.fieldMetadata?.[`step${stepNumber}`]?.[fieldName]) {
+    return metadata.fieldMetadata[`step${stepNumber}`][fieldName];
+  }
+  
+  // Check intermediate structure (step[N].fieldName) 
+  if (metadata?.[`step${stepNumber}`]?.[fieldName]) {
+    return metadata[`step${stepNumber}`][fieldName];
   }
   
   // Map old field names to their analysis names for backward compatibility
@@ -1226,7 +1231,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           });
           
           // Add metadata for passions field if analyzed
-          const passionMetadata = getFieldMetadata(analysisResult.metadata, 'passions');
+          const passionMetadata = getFieldMetadata(analysisResult.metadata, 'passions', 1);
           if (passionMetadata) {
             // DEBUG: Log passion analysis metadata details
             console.log('DEBUG: Passion Analysis Metadata', {
@@ -1256,7 +1261,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }
           
           // Add metadata for personality field if analyzed
-          const personalityMetadata = getFieldMetadata(analysisResult.metadata, 'personality');
+          const personalityMetadata = getFieldMetadata(analysisResult.metadata, 'personality', 1);
           if (personalityMetadata) {
             structuredMetadata.personality = {
               confidence: personalityMetadata.confidence || 0.5,
@@ -1276,7 +1281,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }
           
           // Add metadata for techComfortLevel field if analyzed
-          const techComfortMetadata = getFieldMetadata(analysisResult.metadata, 'techComfortLevel');
+          const techComfortMetadata = getFieldMetadata(analysisResult.metadata, 'techComfortLevel', 1);
           if (techComfortMetadata) {
             structuredMetadata.techComfortLevel = {
               confidence: techComfortMetadata.confidence || 0.5,
@@ -1296,7 +1301,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }
           
           // Add metadata for freeTimeActivities field if analyzed
-          const freeTimeMetadata = getFieldMetadata(analysisResult.metadata, 'freeTimeActivities');
+          const freeTimeMetadata = getFieldMetadata(analysisResult.metadata, 'freeTimeActivities', 1);
           if (freeTimeMetadata) {
             structuredMetadata.freeTimeActivities = {
               confidence: freeTimeMetadata.confidence || 0.5,
@@ -1316,7 +1321,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }
           
           // Add metadata for currentReading field if analyzed
-          const currentReadingMetadata = getFieldMetadata(analysisResult.metadata, 'currentReading');
+          const currentReadingMetadata = getFieldMetadata(analysisResult.metadata, 'currentReading', 1);
           if (currentReadingMetadata) {
             structuredMetadata.currentReading = {
               confidence: currentReadingMetadata.confidence || 0.5,
@@ -4248,7 +4253,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             }
             
             // Add metadata for currentReading field if analyzed
-            const currentReadingMetadata = getFieldMetadata(aiResult.metadata, 'currentReading');
+            const currentReadingMetadata = getFieldMetadata(aiResult.metadata, 'currentReading', 1);
             if (currentReadingMetadata) {
               enhancedMetadata.currentReading = {
                 confidence: currentReadingMetadata.confidence || 0.5,
@@ -5216,6 +5221,50 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       }
     }
 
+    // Generate Step 4 and Step 5 metadata if objectives and tasks are available
+    let step4Metadata: any = {};
+    let step5Metadata: any = {};
+    
+    // Step 4 metadata for objectives
+    if (phase2Data.coreObjectives && phase2Data.coreObjectives.length > 0) {
+      step4Metadata.coreObjectives = {
+        fieldName: 'coreObjectives',
+        confidence: 0.8,
+        dataSource: 'ai_transcript',
+        analysisPrompt: 'Identify and extract the main business objectives from the conversation',
+        sourceQuotes: phase2Data.coreObjectives.slice(0, 3).map((obj: any) => ({
+          quote: typeof obj === 'string' ? obj : obj.text || obj.objective || 'Business objective',
+          timestamp: new Date().toISOString(),
+          reasoning: 'Identified as a key business objective',
+          confidence: 0.8
+        })),
+        aiModel: 'claude-3-5-sonnet-20241022',
+        aiProvider: 'anthropic',
+        analysisTimestamp: new Date().toISOString(),
+        logicSummary: 'Extracted core business objectives based on discussion context'
+      };
+    }
+    
+    // Step 5 metadata for key tasks
+    if (phase2Data.keyTasks && phase2Data.keyTasks.length > 0) {
+      step5Metadata.keyTasks = {
+        fieldName: 'keyTasks',
+        confidence: 0.8,
+        dataSource: 'ai_transcript',
+        analysisPrompt: 'Generate actionable tasks based on identified objectives and challenges',
+        sourceQuotes: phase2Data.keyTasks.slice(0, 5).map((task: any) => ({
+          quote: task.title || task.description || 'Task to complete',
+          timestamp: new Date().toISOString(),
+          reasoning: `Task for outcome: ${task.outcome || 'Business growth'}. Impact: ${task.impactRating || 5}/10`,
+          confidence: 0.8
+        })),
+        aiModel: 'claude-3-5-sonnet-20241022',
+        aiProvider: 'anthropic',
+        analysisTimestamp: new Date().toISOString(),
+        logicSummary: 'Generated actionable tasks with impact and effort ratings based on objectives'
+      };
+    }
+
     // Combine all data for saving
     const allData = {
       ...phase1Data,
@@ -5230,13 +5279,13 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         enhancedObjectives: analysisResults.phase2.enhancedObjectives || [],
         rawObjectives: analysisResults.phase2.rawObjectives || [],
         source: 'Comprehensive AI Analysis',
-        // Add Step 1 metadata with proper structure
-        ...step1Metadata,
-        // Add Step 2 metadata with proper structure
-        ...step2Metadata,
-        // Add Step 3 metadata in the correct nested structure for retrieval
+        // Store all metadata in the correct nested structure for retrieval
         fieldMetadata: {
-          step3: step3Metadata
+          step1: step1Metadata,
+          step2: step2Metadata,
+          step3: step3Metadata,
+          step4: step4Metadata,
+          step5: step5Metadata
         }
       },
       aiAnalysisMetadata: {

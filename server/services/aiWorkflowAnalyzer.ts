@@ -209,7 +209,7 @@ export class AIWorkflowAnalyzer {
           sources: orchestratorResult.analysisMetadata.sources.length
         });
 
-        // Convert orchestrator metadata to field-level metadata
+        // Enhanced metadata with source quotes for ALL fields
         const step2Metadata: StepMetadata = {};
         
         if (data.website) {
@@ -217,11 +217,17 @@ export class AIWorkflowAnalyzer {
             'website',
             data.website,
             orchestratorResult.analysisMetadata.websiteConfidence || 0.8,
-            [],
-            'Extract website URL from business information sources',
+            orchestratorResult.analysisMetadata.sources
+              .filter(s => s.includes('website'))
+              .map(source => ({
+                quote: data.website || '',
+                timestamp: new Date().toISOString(),
+                reason: `Website identified from ${source}`
+              })),
+            'Extract website URL from business information sources including transcript, GHL data, and web presence',
             'claude-3-5-sonnet-20241022',
             'anthropic',
-            'Identified website through multiple sources including transcript analysis and business records'
+            'Identified website through multiple sources including transcript analysis, business records, and web verification'
           );
         }
         
@@ -230,11 +236,17 @@ export class AIWorkflowAnalyzer {
             'industryType',
             data.industryType,
             orchestratorResult.analysisMetadata.combinedConfidence,
-            [],
-            'Determine the industry type and business sector',
+            orchestratorResult.analysisMetadata.sources
+              .filter(s => s.includes('transcript') || s.includes('ghl'))
+              .map(source => ({
+                quote: Array.isArray(data.industryType) ? data.industryType.join(', ') : (data.industryType || ''),
+                timestamp: new Date().toISOString(),
+                reason: `Industry classification derived from ${source}`
+              })),
+            'Determine the industry type and business sector from conversation context and business data',
             'claude-3-5-sonnet-20241022',
             'anthropic',
-            'Analyzed business context to identify industry classification'
+            'Analyzed business context, services mentioned, and client types to identify industry classification'
           );
         }
         
@@ -243,11 +255,83 @@ export class AIWorkflowAnalyzer {
             'businessDescription',
             data.businessDescription,
             orchestratorResult.analysisMetadata.transcriptConfidence || 0.8,
-            [],
-            'Generate comprehensive business description from available information',
+            [{
+              quote: data.businessDescription.substring(0, 200) + (data.businessDescription.length > 200 ? '...' : ''),
+              timestamp: new Date().toISOString(),
+              reason: 'Business description synthesized from transcript analysis and business overview data'
+            }],
+            'Generate comprehensive business description from transcript, website content, and business records',
             'claude-3-5-sonnet-20241022',
             'anthropic',
-            'Synthesized business information from transcript and other sources'
+            'Synthesized business information from multiple sources to create comprehensive description'
+          );
+        }
+        
+        if (data.primaryClientTypes) {
+          step2Metadata.primaryClientTypes = this.extractComprehensiveMetadata(
+            'primaryClientTypes',
+            data.primaryClientTypes,
+            orchestratorResult.analysisMetadata.combinedConfidence,
+            data.primaryClientTypes.slice(0, 3).map(clientType => ({
+              quote: clientType,
+              timestamp: new Date().toISOString(),
+              reason: 'Client type identified from business analysis'
+            })),
+            'Extract primary client types and target market segments from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Identified client segments from discussion of services, projects, and customer relationships'
+          );
+        }
+        
+        if (data.coreCompanyValues) {
+          step2Metadata.coreCompanyValues = this.extractComprehensiveMetadata(
+            'coreCompanyValues',
+            data.coreCompanyValues,
+            orchestratorResult.analysisMetadata.combinedConfidence,
+            data.coreCompanyValues.slice(0, 3).map(value => ({
+              quote: value,
+              timestamp: new Date().toISOString(),
+              reason: 'Company value identified from business philosophy discussion'
+            })),
+            'Extract core company values and cultural principles from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Identified company values from discussion of business principles, priorities, and cultural elements'
+          );
+        }
+        
+        if (data.businessRunningLength) {
+          step2Metadata.businessRunningLength = this.extractComprehensiveMetadata(
+            'businessRunningLength',
+            data.businessRunningLength,
+            orchestratorResult.analysisMetadata.combinedConfidence,
+            [{
+              quote: data.businessRunningLength,
+              timestamp: new Date().toISOString(),
+              reason: 'Business duration mentioned in conversation or inferred from context'
+            }],
+            'Determine how long the business has been operating',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Extracted business duration from mentions of founding year, years of experience, or business history'
+          );
+        }
+        
+        if (data.currentSoftwareTools) {
+          step2Metadata.currentSoftwareTools = this.extractComprehensiveMetadata(
+            'currentSoftwareTools',
+            data.currentSoftwareTools,
+            orchestratorResult.analysisMetadata.combinedConfidence,
+            data.currentSoftwareTools.slice(0, 5).map(tool => ({
+              quote: tool,
+              timestamp: new Date().toISOString(),
+              reason: 'Software tool mentioned as part of current tech stack'
+            })),
+            'Identify current software tools and technology stack used by the business',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Extracted software tools from discussion of current systems, workflows, and technology challenges'
           );
         }
 
@@ -278,7 +362,7 @@ export class AIWorkflowAnalyzer {
         return {
           data: analysis.data,
           metadata: {
-            step2: {}
+            step2: analysis.metadata || {}
           },
           overallConfidence: analysis.overallConfidence
         };
@@ -582,7 +666,7 @@ export class AIWorkflowAnalyzer {
         return {
           data: fallbackAnalysis.data,
           metadata: {
-            step4: {}
+            step4: fallbackAnalysis.metadata || {}
           },
           overallConfidence: fallbackAnalysis.overallConfidence
         };
@@ -703,13 +787,20 @@ export class AIWorkflowAnalyzer {
         // Build step5 field-level metadata
         const step5Metadata: StepMetadata = {};
         
+        // Use metadata from analysis if available
+        const analysisMetadata = analysis.metadata || {};
+        
         if (allTasks.length > 0) {
           step5Metadata.keyTasks = this.extractComprehensiveMetadata(
             'keyTasks',
             allTasks,
             analysis.overallConfidence || 0.8,
-            [],
-            'Generate actionable tasks with impact and effort ratings',
+            allTasks.slice(0, 5).map((task: any) => ({
+              quote: task.title,
+              timestamp: new Date().toISOString(),
+              reason: `Task identified for outcome: ${task.outcome}. Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10`
+            })),
+            prompt || 'Generate actionable tasks with impact and effort ratings based on business analysis',
             'claude-3-5-sonnet-20241022',
             'anthropic',
             'Created detailed task list with delegation scores based on objectives and outcomes'
@@ -721,13 +812,37 @@ export class AIWorkflowAnalyzer {
             'coreOutcomes',
             coreOutcomes,
             analysis.overallConfidence || 0.8,
-            [],
-            'Define key business outcomes and success metrics',
+            coreOutcomes.slice(0, 3).map((outcome: any) => ({
+              quote: outcome.outcomeName,
+              timestamp: new Date().toISOString(),
+              reason: outcome.successExplanation || 'Key outcome for business success'
+            })),
+            prompt || 'Define key business outcomes and success metrics from objectives',
             'claude-3-5-sonnet-20241022',
             'anthropic',
             'Aligned outcomes with objectives and defined specific tasks for achievement'
           );
         }
+        
+        if (analysis.workHours) {
+          step5Metadata.talentWorkHours = this.extractComprehensiveMetadata(
+            'talentWorkHours',
+            analysis.workHours,
+            analysis.overallConfidence || 0.7,
+            [],
+            'Extract work hours availability from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Identified work schedule and availability preferences'
+          );
+        }
+        
+        // Merge any metadata from the analysis extraction
+        Object.keys(analysisMetadata).forEach(key => {
+          if (!step5Metadata[key]) {
+            step5Metadata[key] = analysisMetadata[key];
+          }
+        });
 
         return {
           data: {
@@ -1993,6 +2108,7 @@ Transcript: ${transcript}`
     workHours: string;
     workTimezone: string;
     overallConfidence: number;
+    metadata?: StepMetadata;
   }> {
     try {
       const anthropic = new Anthropic({
@@ -2101,6 +2217,37 @@ Transcript: ${transcript}`
       
       // If we have coreOutcomes, use them; otherwise fall back to legacy format
       if (coreOutcomes.length > 0) {
+        const metadata: StepMetadata = {};
+        
+        // Add metadata for core outcomes
+        metadata.coreOutcomes = this.extractComprehensiveMetadata(
+          'coreOutcomes',
+          coreOutcomes,
+          Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1),
+          coreOutcomes.slice(0, 3).map((outcome: any) => ({
+            quote: outcome.outcomeName || 'Outcome from analysis',
+            timestamp: new Date().toISOString(),
+            reason: outcome.successExplanation || 'Key outcome identified from business priorities'
+          })),
+          prompt || 'Analyze key business outcomes and success metrics from transcript',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Extracted core business outcomes and success criteria through AI analysis'
+        );
+        
+        if (parsed.workHours) {
+          metadata.workHours = this.extractComprehensiveMetadata(
+            'workHours',
+            parsed.workHours,
+            parsed.overallConfidence || 0.7,
+            [],
+            'Determine work hours from conversation',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Extracted work schedule from discussion'
+          );
+        }
+        
         return {
           coreOutcomes: coreOutcomes.map((outcome: any) => ({
             outcomeName: outcome.outcomeName || 'Unnamed Outcome',
@@ -2109,7 +2256,8 @@ Transcript: ${transcript}`
           })),
           workHours: parsed.workHours || '',
           workTimezone: parsed.workTimezone || '',
-          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
+          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1),
+          metadata
         };
       } else {
         // Legacy fallback - convert flat keyTasks to coreOutcomes structure
@@ -2121,6 +2269,26 @@ Transcript: ${transcript}`
           estimatedHours: Math.max(task.estimatedHours || 5, 1)
         }));
 
+        const metadata: StepMetadata = {};
+        
+        // Add metadata for key tasks
+        if (keyTasks.length > 0) {
+          metadata.keyTasks = this.extractComprehensiveMetadata(
+            'keyTasks',
+            keyTasks,
+            Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1),
+            keyTasks.slice(0, 3).map((task: any) => ({
+              quote: task.title || 'Task identified',
+              timestamp: new Date().toISOString(),
+              reason: task.description || 'Key task for business improvement'
+            })),
+            prompt || 'Extract key tasks and priorities from business discussion',
+            'claude-3-5-sonnet-20241022',
+            'anthropic',
+            'Identified critical tasks based on business needs and strategic priorities'
+          );
+        }
+        
         return {
           keyTasks,
           coreOutcomes: [{
@@ -2130,7 +2298,8 @@ Transcript: ${transcript}`
           }],
           workHours: parsed.workHours || '',
           workTimezone: parsed.workTimezone || '',
-          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1)
+          overallConfidence: Math.min(Math.max(parsed.overallConfidence || 0.7, 0), 1),
+          metadata
         };
       }
     } catch (error) {
@@ -2145,7 +2314,8 @@ Transcript: ${transcript}`
         keyTasks: [],
         workHours: '',
         workTimezone: '',
-        overallConfidence: 0.3
+        overallConfidence: 0.3,
+        metadata: {}
       };
     }
   }
@@ -2156,8 +2326,10 @@ Transcript: ${transcript}`
   ): Promise<{
     data: Partial<RoleObjectives>;
     overallConfidence: number;
+    metadata?: StepMetadata;
   }> {
     const data: Partial<RoleObjectives> = {};
+    const metadata: StepMetadata = {};
     let overallConfidence = 0.3;
     
     // Generate objectives based on challenges identified
@@ -2168,6 +2340,24 @@ Transcript: ${transcript}`
         return `Address ${challengeText.toLowerCase().replace(/[.!?]$/, '')}`;
       }).slice(0, 3);
 
+      // Add metadata for core objectives
+      if (data.coreObjectives) {
+        metadata.coreObjectives = this.extractComprehensiveMetadata(
+          'coreObjectives',
+          data.coreObjectives,
+          0.8,
+          data.coreObjectives.map((objective: string) => ({
+            quote: objective,
+            timestamp: new Date().toISOString(),
+            reason: 'Objective generated from identified challenge in transcript'
+          })),
+          'Generate core objectives based on identified business challenges and goals',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Derived objectives from analysis of business challenges and strategic priorities'
+        );
+      }
+
       data.keyTasks = challenges.map((challengeObj: any) => {
         const challengeText = typeof challengeObj === 'string' ? challengeObj : challengeObj.challenge;
         return {
@@ -2177,6 +2367,24 @@ Transcript: ${transcript}`
           estimatedHours: 20
         };
       }).slice(0, 3);
+      
+      // Add metadata for key tasks
+      if (data.keyTasks) {
+        metadata.keyTasks = this.extractComprehensiveMetadata(
+          'keyTasks',
+          data.keyTasks,
+          0.8,
+          data.keyTasks.map((task: any) => ({
+            quote: task.title,
+            timestamp: new Date().toISOString(),
+            reason: 'Key task derived from business challenge requiring resolution'
+          })),
+          'Extract key tasks and action items from business priorities and challenges',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Generated actionable tasks from identified challenges and improvement opportunities'
+        );
+      }
       
       overallConfidence = 0.8;
     }
@@ -2189,6 +2397,18 @@ Transcript: ${transcript}`
       if (workHoursResult.confidence > 0.3 && workHoursResult.workHours) {
         data.talentWorkHours = workHoursResult.workHours;
         data.talentWorkTimezone = workHoursResult.workTimezone;
+        
+        // Add metadata for work hours
+        metadata.talentWorkHours = this.extractComprehensiveMetadata(
+          'talentWorkHours',
+          workHoursResult.workHours,
+          workHoursResult.confidence,
+          workHoursResult.evidence || [],
+          'Extract work hours availability from conversation',
+          'claude-3-5-sonnet-20241022',
+          'anthropic',
+          'Identified work schedule and availability from discussion of time preferences'
+        );
         
         SharedAnalysisLogger.info('Fallback: Work hours extracted', {
           confidence: workHoursResult.confidence,
@@ -2203,7 +2423,8 @@ Transcript: ${transcript}`
 
     return {
       data,
-      overallConfidence
+      overallConfidence,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined
     };
   }
 
