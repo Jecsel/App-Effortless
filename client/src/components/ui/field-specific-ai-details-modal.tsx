@@ -169,30 +169,28 @@ export function FieldSpecificAIDetailsModal({
             </AccordionItem>
 
             {/* Analysis Prompt Section - Collapsed */}
-            {analysisPrompt && (
-              <AccordionItem value="analysis-prompt" className="border rounded-lg">
-                <AccordionTrigger className="px-4 hover:no-underline">
-                  <span className="font-medium">Analysis Prompt</span>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 pb-4">
-                  <div className="p-3 bg-blue-50 rounded-md">
-                    <p className="text-sm text-gray-700 font-mono whitespace-pre-wrap">
-                      {analysisPrompt}
-                    </p>
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-            )}
+            <AccordionItem value="analysis-prompt" className="border rounded-lg">
+              <AccordionTrigger className="px-4 hover:no-underline">
+                <span className="font-medium">Analysis Prompt</span>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                <div className="p-3 bg-blue-50 rounded-md">
+                  <p className="text-sm text-gray-700 font-mono whitespace-pre-wrap">
+                    {analysisPrompt || "No analysis prompt available"}
+                  </p>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
 
             {/* Source Evidence Section - Collapsed */}
-            {processedEvidence.length > 0 && (
-              <AccordionItem value="source-evidence" className="border rounded-lg">
-                <AccordionTrigger className="px-4 hover:no-underline">
-                  <span className="font-medium">
-                    Source Evidence ({processedEvidence.length} quote{processedEvidence.length !== 1 ? 's' : ''})
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 pb-4">
+            <AccordionItem value="source-evidence" className="border rounded-lg">
+              <AccordionTrigger className="px-4 hover:no-underline">
+                <span className="font-medium">
+                  Source Evidence ({processedEvidence.length} quote{processedEvidence.length !== 1 ? 's' : ''})
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="px-4 pb-4">
+                {processedEvidence.length > 0 ? (
                   <div className="space-y-3">
                     {processedEvidence.map((item, idx) => {
                       const quote = item.quote || item.text || '';
@@ -224,9 +222,13 @@ export function FieldSpecificAIDetailsModal({
                       );
                     })}
                   </div>
-                </AccordionContent>
-              </AccordionItem>
-            )}
+                ) : (
+                  <div className="p-3 bg-gray-50 rounded-md">
+                    <p className="text-sm text-gray-500">No source evidence available</p>
+                  </div>
+                )}
+              </AccordionContent>
+            </AccordionItem>
 
             {/* AI Model Details Section - Collapsed */}
             <AccordionItem value="ai-model-details" className="border rounded-lg">
