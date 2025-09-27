@@ -1046,18 +1046,66 @@ export class WorkflowStepManager {
             if (personalAnalysis.data.freeTimeActivities) updates.freeTimeActivities = personalAnalysis.data.freeTimeActivities;
             if (personalAnalysis.data.currentReading) updates.currentReading = personalAnalysis.data.currentReading;
             
-            // Store metadata with evidence quotes
+            // Store metadata with evidence quotes in the proper structure with details object
             if (personalAnalysis.metadata?.passionAnalysis) {
-              aiMetadata.passionAnalysis = personalAnalysis.metadata.passionAnalysis;
+              aiMetadata.passionAnalysis = {
+                confidence: personalAnalysis.metadata.passionAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: personalAnalysis.metadata.passionAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: personalAnalysis.metadata.passionAnalysis.analysisPrompt,
+                  sourceQuotes: personalAnalysis.metadata.passionAnalysis.sourceQuotes || [],
+                  aiModel: personalAnalysis.metadata.passionAnalysis.aiModel,
+                  aiProvider: personalAnalysis.metadata.passionAnalysis.aiProvider,
+                  logicSummary: personalAnalysis.metadata.passionAnalysis.logicSummary,
+                  analysisTimestamp: personalAnalysis.metadata.passionAnalysis.analysisTimestamp
+                }
+              };
             }
             if (personalAnalysis.metadata?.personalityAnalysis) {
-              aiMetadata.personalityAnalysis = personalAnalysis.metadata.personalityAnalysis;
+              aiMetadata.personalityAnalysis = {
+                confidence: personalAnalysis.metadata.personalityAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: personalAnalysis.metadata.personalityAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: personalAnalysis.metadata.personalityAnalysis.analysisPrompt,
+                  sourceQuotes: personalAnalysis.metadata.personalityAnalysis.sourceQuotes || [],
+                  aiModel: personalAnalysis.metadata.personalityAnalysis.aiModel,
+                  aiProvider: personalAnalysis.metadata.personalityAnalysis.aiProvider,
+                  logicSummary: personalAnalysis.metadata.personalityAnalysis.logicSummary,
+                  analysisTimestamp: personalAnalysis.metadata.personalityAnalysis.analysisTimestamp
+                }
+              };
             }
             if (personalAnalysis.metadata?.techComfortAnalysis) {
-              aiMetadata.techComfortAnalysis = personalAnalysis.metadata.techComfortAnalysis;
+              aiMetadata.techComfortAnalysis = {
+                confidence: personalAnalysis.metadata.techComfortAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: personalAnalysis.metadata.techComfortAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: personalAnalysis.metadata.techComfortAnalysis.analysisPrompt,
+                  sourceQuotes: personalAnalysis.metadata.techComfortAnalysis.sourceQuotes || [],
+                  aiModel: personalAnalysis.metadata.techComfortAnalysis.aiModel,
+                  aiProvider: personalAnalysis.metadata.techComfortAnalysis.aiProvider,
+                  logicSummary: personalAnalysis.metadata.techComfortAnalysis.logicSummary,
+                  analysisTimestamp: personalAnalysis.metadata.techComfortAnalysis.analysisTimestamp
+                }
+              };
             }
             if (personalAnalysis.metadata?.freeTimeAnalysis) {
-              aiMetadata.freeTimeAnalysis = personalAnalysis.metadata.freeTimeAnalysis;
+              aiMetadata.freeTimeAnalysis = {
+                confidence: personalAnalysis.metadata.freeTimeAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: personalAnalysis.metadata.freeTimeAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: personalAnalysis.metadata.freeTimeAnalysis.analysisPrompt,
+                  sourceQuotes: personalAnalysis.metadata.freeTimeAnalysis.sourceQuotes || [],
+                  aiModel: personalAnalysis.metadata.freeTimeAnalysis.aiModel,
+                  aiProvider: personalAnalysis.metadata.freeTimeAnalysis.aiProvider,
+                  logicSummary: personalAnalysis.metadata.freeTimeAnalysis.logicSummary,
+                  analysisTimestamp: personalAnalysis.metadata.freeTimeAnalysis.analysisTimestamp
+                }
+              };
             }
             
             SharedAnalysisLogger.info('Step 1 analysis completed', {
@@ -1096,30 +1144,126 @@ export class WorkflowStepManager {
             if (businessAnalysis.data.currentSoftwareTools) updates.currentSoftwareTools = businessAnalysis.data.currentSoftwareTools;
             if (businessAnalysis.data.socialPages) updates.socialPages = businessAnalysis.data.socialPages;
             
-            // Store metadata with evidence quotes
+            // Store metadata with evidence quotes in the proper structure with details object
             if (businessAnalysis.metadata?.websiteAnalysis) {
-              aiMetadata.websiteAnalysis = businessAnalysis.metadata.websiteAnalysis;
+              aiMetadata.websiteAnalysis = {
+                confidence: businessAnalysis.metadata.websiteAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.websiteAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.websiteAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.websiteAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.websiteAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.websiteAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.websiteAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.websiteAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.industryAnalysis) {
-              aiMetadata.industryAnalysis = businessAnalysis.metadata.industryAnalysis;
+              aiMetadata.industryAnalysis = {
+                confidence: businessAnalysis.metadata.industryAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.industryAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.industryAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.industryAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.industryAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.industryAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.industryAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.industryAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.businessDescriptionAnalysis) {
-              aiMetadata.businessDescriptionAnalysis = businessAnalysis.metadata.businessDescriptionAnalysis;
+              aiMetadata.businessDescriptionAnalysis = {
+                confidence: businessAnalysis.metadata.businessDescriptionAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.businessDescriptionAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.businessDescriptionAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.businessDescriptionAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.businessDescriptionAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.businessDescriptionAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.businessDescriptionAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.businessDescriptionAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.businessRunningLengthAnalysis) {
-              aiMetadata.businessRunningLengthAnalysis = businessAnalysis.metadata.businessRunningLengthAnalysis;
+              aiMetadata.businessRunningLengthAnalysis = {
+                confidence: businessAnalysis.metadata.businessRunningLengthAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.businessRunningLengthAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.businessRunningLengthAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.businessRunningLengthAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.businessRunningLengthAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.businessRunningLengthAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.businessRunningLengthAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.businessRunningLengthAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.primaryClientTypesAnalysis) {
-              aiMetadata.primaryClientTypesAnalysis = businessAnalysis.metadata.primaryClientTypesAnalysis;
+              aiMetadata.primaryClientTypesAnalysis = {
+                confidence: businessAnalysis.metadata.primaryClientTypesAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.primaryClientTypesAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.primaryClientTypesAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.primaryClientTypesAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.primaryClientTypesAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.primaryClientTypesAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.primaryClientTypesAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.primaryClientTypesAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.coreCompanyValuesAnalysis) {
-              aiMetadata.coreCompanyValuesAnalysis = businessAnalysis.metadata.coreCompanyValuesAnalysis;
+              aiMetadata.coreCompanyValuesAnalysis = {
+                confidence: businessAnalysis.metadata.coreCompanyValuesAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.coreCompanyValuesAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.coreCompanyValuesAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.coreCompanyValuesAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.coreCompanyValuesAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.coreCompanyValuesAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.coreCompanyValuesAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.coreCompanyValuesAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.currentSoftwareToolsAnalysis) {
-              aiMetadata.currentSoftwareToolsAnalysis = businessAnalysis.metadata.currentSoftwareToolsAnalysis;
+              aiMetadata.currentSoftwareToolsAnalysis = {
+                confidence: businessAnalysis.metadata.currentSoftwareToolsAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.currentSoftwareToolsAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.currentSoftwareToolsAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.currentSoftwareToolsAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.currentSoftwareToolsAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.currentSoftwareToolsAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.currentSoftwareToolsAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.currentSoftwareToolsAnalysis.analysisTimestamp
+                }
+              };
             }
             if (businessAnalysis.metadata?.socialPagesAnalysis) {
-              aiMetadata.socialPagesAnalysis = businessAnalysis.metadata.socialPagesAnalysis;
+              aiMetadata.socialPagesAnalysis = {
+                confidence: businessAnalysis.metadata.socialPagesAnalysis.confidence || 0,
+                dataSource: 'ai_analysis',
+                summary: businessAnalysis.metadata.socialPagesAnalysis.summary || 'Data analyzed from meeting transcript using AI',
+                details: {
+                  analysisPrompt: businessAnalysis.metadata.socialPagesAnalysis.analysisPrompt,
+                  sourceQuotes: businessAnalysis.metadata.socialPagesAnalysis.sourceQuotes || [],
+                  aiModel: businessAnalysis.metadata.socialPagesAnalysis.aiModel,
+                  aiProvider: businessAnalysis.metadata.socialPagesAnalysis.aiProvider,
+                  logicSummary: businessAnalysis.metadata.socialPagesAnalysis.logicSummary,
+                  analysisTimestamp: businessAnalysis.metadata.socialPagesAnalysis.analysisTimestamp
+                }
+              };
             }
             
             // Store field-specific evidence from enhanced services
