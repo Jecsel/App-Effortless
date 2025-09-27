@@ -695,6 +695,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const rawEvidence = aiData.evidence || aiData.quotes || [];
       const evidence = normalizeEvidence(rawEvidence);
       
+      // Build the properly nested structure for the modal
+      // The modal expects field-specific metadata to be nested
+      const fieldMetadata = {
+        confidence: aiData.confidence || 0,
+        analysisPrompt: aiData.details?.analysisPrompt || aiData.analysisPrompt || '',
+        sourceQuotes: aiData.details?.sourceQuotes || aiData.sourceQuotes || evidence,
+        logicSummary: aiData.details?.logicSummary || aiData.logicSummary || aiData.summary || '',
+        aiModel: aiData.details?.aiModel || aiData.aiModel || 'unknown',
+        aiProvider: aiData.details?.aiProvider || aiData.aiProvider || 'unknown',
+        analysisTimestamp: aiData.details?.analysisTimestamp || aiData.analysisTimestamp || aiData.timestamp || new Date().toISOString(),
+        dataSource: aiData.dataSource || 'ai_transcript'
+      };
+      
       return {
         confidence,
         evidence,
@@ -704,8 +717,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         aiProvider: aiData.aiProvider || 'unknown',
         aiModel: aiData.aiModel || 'unknown',
         hasAnalysis: true,
-        // Include the complete details field with sourceQuotes, analysisPrompt, etc.
-        details: aiData.details || null
+        // Include both the complete details and create nested structure for modal
+        details: aiData.details || null,
+        // Add the field name as a nested object for the modal to extract
+        [aiKey]: fieldMetadata
       };
     }
     
@@ -869,57 +884,132 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             
             // Map Step 1 metadata fields for personal profile - using correct field names from API
             if (step1Response.aiMetadata.passions) {
+              const passionsData = step1Response.aiMetadata.passions;
               loadedMetadata.passions = {
-                confidence: step1Response.aiMetadata.passions.confidence || 0.8,
-                evidence: step1Response.aiMetadata.passions.details?.sourceQuotes || [],
-                summary: step1Response.aiMetadata.passions.summary || 'AI-analyzed personal passions from discussion',
-                dataSource: step1Response.aiMetadata.passions.dataSource || 'ai_transcript',
+                confidence: passionsData.confidence || 0.8,
+                evidence: passionsData.details?.sourceQuotes || passionsData.sourceQuotes || [],
+                summary: passionsData.summary || 'AI-analyzed personal passions from discussion',
+                dataSource: passionsData.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: step1Response.aiMetadata.passions.details
+                details: {
+                  analysisPrompt: passionsData.analysisPrompt || passionsData.details?.analysisPrompt || '',
+                  sourceQuotes: passionsData.sourceQuotes || passionsData.details?.sourceQuotes || [],
+                  logicSummary: passionsData.logicSummary || passionsData.details?.logicSummary || passionsData.summary || '',
+                  aiModel: passionsData.aiModel || passionsData.details?.aiModel || 'gpt-4o',
+                  aiProvider: passionsData.aiProvider || passionsData.details?.aiProvider || 'openai',
+                  analysisTimestamp: passionsData.analysisTimestamp || passionsData.details?.analysisTimestamp || new Date().toISOString()
+                },
+                // Also include these at the top level for compatibility
+                analysisPrompt: passionsData.analysisPrompt || passionsData.details?.analysisPrompt || '',
+                sourceQuotes: passionsData.sourceQuotes || passionsData.details?.sourceQuotes || [],
+                logicSummary: passionsData.logicSummary || passionsData.details?.logicSummary || passionsData.summary || '',
+                aiModel: passionsData.aiModel || passionsData.details?.aiModel || 'gpt-4o',
+                aiProvider: passionsData.aiProvider || passionsData.details?.aiProvider || 'openai',
+                analysisTimestamp: passionsData.analysisTimestamp || passionsData.details?.analysisTimestamp || new Date().toISOString()
               };
             }
             
             if (step1Response.aiMetadata.personality) {
+              const personalityData = step1Response.aiMetadata.personality;
               loadedMetadata.personality = {
-                confidence: step1Response.aiMetadata.personality.confidence || 0.8,
-                evidence: step1Response.aiMetadata.personality.details?.sourceQuotes || [],
-                summary: step1Response.aiMetadata.personality.summary || 'AI-analyzed personality traits',
-                dataSource: step1Response.aiMetadata.personality.dataSource || 'ai_transcript',
+                confidence: personalityData.confidence || 0.8,
+                evidence: personalityData.details?.sourceQuotes || personalityData.sourceQuotes || [],
+                summary: personalityData.summary || 'AI-analyzed personality traits',
+                dataSource: personalityData.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: step1Response.aiMetadata.personality.details
+                details: {
+                  analysisPrompt: personalityData.analysisPrompt || personalityData.details?.analysisPrompt || '',
+                  sourceQuotes: personalityData.sourceQuotes || personalityData.details?.sourceQuotes || [],
+                  logicSummary: personalityData.logicSummary || personalityData.details?.logicSummary || personalityData.summary || '',
+                  aiModel: personalityData.aiModel || personalityData.details?.aiModel || 'gpt-4o',
+                  aiProvider: personalityData.aiProvider || personalityData.details?.aiProvider || 'openai',
+                  analysisTimestamp: personalityData.analysisTimestamp || personalityData.details?.analysisTimestamp || new Date().toISOString()
+                },
+                // Also include these at the top level for compatibility
+                analysisPrompt: personalityData.analysisPrompt || personalityData.details?.analysisPrompt || '',
+                sourceQuotes: personalityData.sourceQuotes || personalityData.details?.sourceQuotes || [],
+                logicSummary: personalityData.logicSummary || personalityData.details?.logicSummary || personalityData.summary || '',
+                aiModel: personalityData.aiModel || personalityData.details?.aiModel || 'gpt-4o',
+                aiProvider: personalityData.aiProvider || personalityData.details?.aiProvider || 'openai',
+                analysisTimestamp: personalityData.analysisTimestamp || personalityData.details?.analysisTimestamp || new Date().toISOString()
               };
             }
             
             if (step1Response.aiMetadata.techComfortLevel) {
+              const techData = step1Response.aiMetadata.techComfortLevel;
               loadedMetadata.techComfortLevel = {
-                confidence: step1Response.aiMetadata.techComfortLevel.confidence || 0.8,
-                evidence: step1Response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
-                summary: step1Response.aiMetadata.techComfortLevel.summary || 'AI-assessed technology comfort level',
-                dataSource: step1Response.aiMetadata.techComfortLevel.dataSource || 'ai_transcript',
+                confidence: techData.confidence || 0.8,
+                evidence: techData.details?.sourceQuotes || techData.sourceQuotes || [],
+                summary: techData.summary || 'AI-assessed technology comfort level',
+                dataSource: techData.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: step1Response.aiMetadata.techComfortLevel.details
+                details: {
+                  analysisPrompt: techData.analysisPrompt || techData.details?.analysisPrompt || '',
+                  sourceQuotes: techData.sourceQuotes || techData.details?.sourceQuotes || [],
+                  logicSummary: techData.logicSummary || techData.details?.logicSummary || techData.summary || '',
+                  aiModel: techData.aiModel || techData.details?.aiModel || 'gpt-4o',
+                  aiProvider: techData.aiProvider || techData.details?.aiProvider || 'openai',
+                  analysisTimestamp: techData.analysisTimestamp || techData.details?.analysisTimestamp || new Date().toISOString()
+                },
+                // Also include these at the top level for compatibility
+                analysisPrompt: techData.analysisPrompt || techData.details?.analysisPrompt || '',
+                sourceQuotes: techData.sourceQuotes || techData.details?.sourceQuotes || [],
+                logicSummary: techData.logicSummary || techData.details?.logicSummary || techData.summary || '',
+                aiModel: techData.aiModel || techData.details?.aiModel || 'gpt-4o',
+                aiProvider: techData.aiProvider || techData.details?.aiProvider || 'openai',
+                analysisTimestamp: techData.analysisTimestamp || techData.details?.analysisTimestamp || new Date().toISOString()
               };
             }
             
             if (step1Response.aiMetadata.freeTimeActivities) {
+              const freeTimeData = step1Response.aiMetadata.freeTimeActivities;
               loadedMetadata.freeTime = {
-                confidence: step1Response.aiMetadata.freeTimeActivities.confidence || 0.7,
-                evidence: step1Response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
-                summary: step1Response.aiMetadata.freeTimeActivities.summary || 'AI-extracted free time activities',
-                dataSource: step1Response.aiMetadata.freeTimeActivities.dataSource || 'ai_transcript',
+                confidence: freeTimeData.confidence || 0.7,
+                evidence: freeTimeData.details?.sourceQuotes || freeTimeData.sourceQuotes || [],
+                summary: freeTimeData.summary || 'AI-extracted free time activities',
+                dataSource: freeTimeData.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: step1Response.aiMetadata.freeTimeActivities.details
+                details: {
+                  analysisPrompt: freeTimeData.analysisPrompt || freeTimeData.details?.analysisPrompt || '',
+                  sourceQuotes: freeTimeData.sourceQuotes || freeTimeData.details?.sourceQuotes || [],
+                  logicSummary: freeTimeData.logicSummary || freeTimeData.details?.logicSummary || freeTimeData.summary || '',
+                  aiModel: freeTimeData.aiModel || freeTimeData.details?.aiModel || 'gpt-4o',
+                  aiProvider: freeTimeData.aiProvider || freeTimeData.details?.aiProvider || 'openai',
+                  analysisTimestamp: freeTimeData.analysisTimestamp || freeTimeData.details?.analysisTimestamp || new Date().toISOString()
+                },
+                // Also include these at the top level for compatibility
+                analysisPrompt: freeTimeData.analysisPrompt || freeTimeData.details?.analysisPrompt || '',
+                sourceQuotes: freeTimeData.sourceQuotes || freeTimeData.details?.sourceQuotes || [],
+                logicSummary: freeTimeData.logicSummary || freeTimeData.details?.logicSummary || freeTimeData.summary || '',
+                aiModel: freeTimeData.aiModel || freeTimeData.details?.aiModel || 'gpt-4o',
+                aiProvider: freeTimeData.aiProvider || freeTimeData.details?.aiProvider || 'openai',
+                analysisTimestamp: freeTimeData.analysisTimestamp || freeTimeData.details?.analysisTimestamp || new Date().toISOString()
               };
             }
             
             if (step1Response.aiMetadata.currentReading) {
+              const readingData = step1Response.aiMetadata.currentReading;
               loadedMetadata.currentReading = {
-                confidence: step1Response.aiMetadata.currentReading.confidence || 0.7,
-                evidence: step1Response.aiMetadata.currentReading.details?.sourceQuotes || [],
-                summary: step1Response.aiMetadata.currentReading.summary || 'AI-extracted reading habits',
-                dataSource: step1Response.aiMetadata.currentReading.dataSource || 'ai_transcript',
+                confidence: readingData.confidence || 0.7,
+                evidence: readingData.details?.sourceQuotes || readingData.sourceQuotes || [],
+                summary: readingData.summary || 'AI-extracted reading habits',
+                dataSource: readingData.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: step1Response.aiMetadata.currentReading.details
+                details: {
+                  analysisPrompt: readingData.analysisPrompt || readingData.details?.analysisPrompt || '',
+                  sourceQuotes: readingData.sourceQuotes || readingData.details?.sourceQuotes || [],
+                  logicSummary: readingData.logicSummary || readingData.details?.logicSummary || readingData.summary || '',
+                  aiModel: readingData.aiModel || readingData.details?.aiModel || 'gpt-4o',
+                  aiProvider: readingData.aiProvider || readingData.details?.aiProvider || 'openai',
+                  analysisTimestamp: readingData.analysisTimestamp || readingData.details?.analysisTimestamp || new Date().toISOString()
+                },
+                // Also include these at the top level for compatibility
+                analysisPrompt: readingData.analysisPrompt || readingData.details?.analysisPrompt || '',
+                sourceQuotes: readingData.sourceQuotes || readingData.details?.sourceQuotes || [],
+                logicSummary: readingData.logicSummary || readingData.details?.logicSummary || readingData.summary || '',
+                aiModel: readingData.aiModel || readingData.details?.aiModel || 'gpt-4o',
+                aiProvider: readingData.aiProvider || readingData.details?.aiProvider || 'openai',
+                analysisTimestamp: readingData.analysisTimestamp || readingData.details?.analysisTimestamp || new Date().toISOString()
               };
             }
             
