@@ -29,6 +29,7 @@ import { ghlService } from '../services/ghlService';
 import { industryDetectionService } from '../services/industryDetectionService';
 import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
 import { AIMetadataMigrationService } from '../services/aiMetadataMigrationService';
+import { buildAiMetadataEntry, normalizeAiMetadata, normalizeAllAiMetadata } from '../utils/aiMetadataHelpers';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -1231,114 +1232,34 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             personalityQuotesCount: getFieldMetadata(analysisResult.metadata, 'personality')?.sourceQuotes?.length || 0
           });
           
-          // Add metadata for passions field if analyzed
+          // Add metadata for passions field if analyzed using centralized helper
           const passionMetadata = getFieldMetadata(analysisResult.metadata, 'passions', 1);
           if (passionMetadata) {
-            // DEBUG: Log passion analysis metadata details
-            console.log('DEBUG: Passion Analysis Metadata', {
-              hasAnalysisPrompt: !!passionMetadata.analysisPrompt,
-              analysisPromptLength: passionMetadata.analysisPrompt?.length || 0,
-              analysisPromptPreview: passionMetadata.analysisPrompt?.substring(0, 100) || 'N/A',
-              hasSourceQuotes: !!passionMetadata.sourceQuotes,
-              sourceQuotesCount: passionMetadata.sourceQuotes?.length || 0,
-              firstQuote: passionMetadata.sourceQuotes?.[0] || 'no quotes'
-            });
-            
-            structuredMetadata.passions = {
-              confidence: passionMetadata.confidence || 0.5,
-              dataSource: 'ai_analysis',
-              summary: passionMetadata.summary || '',
-              details: {
-                analysisPrompt: passionMetadata.analysisPrompt || '',
-                sourceQuotes: passionMetadata.sourceQuotes || [],
-                aiModel: passionMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: passionMetadata.aiProvider || 'claude',
-                logicSummary: passionMetadata.summary || '',
-                analysisTimestamp: passionMetadata.analysisTimestamp || new Date().toISOString(),
-                confidence: passionMetadata.confidence || 0.5,
-                summary: passionMetadata.summary || ''
-              }
-            };
+            structuredMetadata.passions = buildAiMetadataEntry(passionMetadata);
           }
           
-          // Add metadata for personality field if analyzed
+          // Add metadata for personality field if analyzed using centralized helper
           const personalityMetadata = getFieldMetadata(analysisResult.metadata, 'personality', 1);
           if (personalityMetadata) {
-            structuredMetadata.personality = {
-              confidence: personalityMetadata.confidence || 0.5,
-              dataSource: 'ai_analysis',
-              summary: personalityMetadata.summary || '',
-              details: {
-                analysisPrompt: personalityMetadata.analysisPrompt || '',
-                sourceQuotes: personalityMetadata.sourceQuotes || [],
-                aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: personalityMetadata.aiProvider || 'claude',
-                logicSummary: personalityMetadata.summary || '',
-                analysisTimestamp: personalityMetadata.analysisTimestamp || new Date().toISOString(),
-                confidence: personalityMetadata.confidence || 0.5,
-                summary: personalityMetadata.summary || ''
-              }
-            };
+            structuredMetadata.personality = buildAiMetadataEntry(personalityMetadata);
           }
           
-          // Add metadata for techComfortLevel field if analyzed
+          // Add metadata for techComfortLevel field if analyzed using centralized helper
           const techComfortMetadata = getFieldMetadata(analysisResult.metadata, 'techComfortLevel', 1);
           if (techComfortMetadata) {
-            structuredMetadata.techComfortLevel = {
-              confidence: techComfortMetadata.confidence || 0.5,
-              dataSource: 'ai_analysis',
-              summary: techComfortMetadata.summary || '',
-              details: {
-                analysisPrompt: techComfortMetadata.analysisPrompt || '',
-                sourceQuotes: techComfortMetadata.sourceQuotes || [],
-                aiModel: techComfortMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: techComfortMetadata.aiProvider || 'claude',
-                logicSummary: techComfortMetadata.summary || '',
-                analysisTimestamp: techComfortMetadata.analysisTimestamp || new Date().toISOString(),
-                confidence: techComfortMetadata.confidence || 0.5,
-                summary: techComfortMetadata.summary || ''
-              }
-            };
+            structuredMetadata.techComfortLevel = buildAiMetadataEntry(techComfortMetadata);
           }
           
-          // Add metadata for freeTimeActivities field if analyzed
+          // Add metadata for freeTimeActivities field if analyzed using centralized helper
           const freeTimeMetadata = getFieldMetadata(analysisResult.metadata, 'freeTimeActivities', 1);
           if (freeTimeMetadata) {
-            structuredMetadata.freeTimeActivities = {
-              confidence: freeTimeMetadata.confidence || 0.5,
-              dataSource: 'ai_analysis',
-              summary: freeTimeMetadata.summary || '',
-              details: {
-                analysisPrompt: freeTimeMetadata.analysisPrompt || '',
-                sourceQuotes: freeTimeMetadata.sourceQuotes || [],
-                aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: freeTimeMetadata.aiProvider || 'claude',
-                logicSummary: freeTimeMetadata.summary || '',
-                analysisTimestamp: freeTimeMetadata.analysisTimestamp || new Date().toISOString(),
-                confidence: freeTimeMetadata.confidence || 0.5,
-                summary: freeTimeMetadata.summary || ''
-              }
-            };
+            structuredMetadata.freeTimeActivities = buildAiMetadataEntry(freeTimeMetadata);
           }
           
-          // Add metadata for currentReading field if analyzed
+          // Add metadata for currentReading field if analyzed using centralized helper
           const currentReadingMetadata = getFieldMetadata(analysisResult.metadata, 'currentReading', 1);
           if (currentReadingMetadata) {
-            structuredMetadata.currentReading = {
-              confidence: currentReadingMetadata.confidence || 0.5,
-              dataSource: 'ai_analysis',
-              summary: currentReadingMetadata.summary || '',
-              details: {
-                analysisPrompt: currentReadingMetadata.analysisPrompt || '',
-                sourceQuotes: currentReadingMetadata.sourceQuotes || [],
-                aiModel: currentReadingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: currentReadingMetadata.aiProvider || 'claude',
-                logicSummary: currentReadingMetadata.summary || '',
-                analysisTimestamp: currentReadingMetadata.analysisTimestamp || new Date().toISOString(),
-                confidence: currentReadingMetadata.confidence || 0.5,
-                summary: currentReadingMetadata.summary || ''
-              }
-            };
+            structuredMetadata.currentReading = buildAiMetadataEntry(currentReadingMetadata);
           }
           
           const updatedAiScores = {
@@ -1930,19 +1851,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               
               if (metadata) {
                 // Direct field metadata (from individual field analysis)
-                step3FieldMetadata[fieldPath] = {
-                  dataSource: 'ai_analysis',
-                  confidence: Math.round((metadata.confidence || 0.75) * 100),
-                  summary: metadata.summary || `AI analyzed ${fieldPath}`,
-                  details: {
-                    analysisPrompt: metadata.analysisPrompt || `Extract ${fieldPath} information`,
-                    sourceQuotes: metadata.sourceQuotes || [],
-                    aiModel: metadata.aiModel || 'claude-3-5-sonnet-20241022',
-                    aiProvider: metadata.aiProvider || 'claude',
-                    logicSummary: metadata.logicSummary || metadata.summary || `Analyzed ${fieldPath}`,
-                    analysisTimestamp: metadata.analysisTimestamp || new Date().toISOString()
-                  }
-                };
+                step3FieldMetadata[fieldPath] = buildAiMetadataEntry(metadata, `AI analyzed ${fieldPath}`);
               } else {
                 // Try to get metadata from aggregate analysis
                 let aggregateMetadata: any = null;
@@ -1969,19 +1878,7 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
                 }
                 
                 if (aggregateMetadata) {
-                  step3FieldMetadata[fieldPath] = {
-                    dataSource: 'ai_analysis',
-                    confidence: Math.round((aggregateMetadata.confidence || 0.75) * 100),
-                    summary: aggregateMetadata.summary || `AI analyzed ${fieldPath}`,
-                    details: {
-                      analysisPrompt: aggregateMetadata.analysisPrompt || `Extract ${fieldPath.replace(/\./g, ' ')} information`,
-                      sourceQuotes: aggregateMetadata.sourceQuotes || [],
-                      aiModel: aggregateMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                      aiProvider: aggregateMetadata.aiProvider || 'claude',
-                      logicSummary: aggregateMetadata.logicSummary || aggregateMetadata.summary || `Analyzed ${fieldPath}`,
-                      analysisTimestamp: aggregateMetadata.analysisTimestamp || new Date().toISOString()
-                    }
-                  };
+                  step3FieldMetadata[fieldPath] = buildAiMetadataEntry(aggregateMetadata, `AI analyzed ${fieldPath}`);
                 } else {
                   // Default metadata for fields without analysis
                   step3FieldMetadata[fieldPath] = {
@@ -2968,19 +2865,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             metadata.socialPagesAnalysis = socialAnalysis;
           } else {
             // Add details structure if missing
-            metadata.socialPagesAnalysis = {
-              ...socialAnalysis,
-              details: {
-                analysisPrompt: socialAnalysis.analysisPrompt || 'Extract social media pages and profiles from conversation',
-                sourceQuotes: socialAnalysis.sourceQuotes || [],
-                aiModel: socialAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: socialAnalysis.aiProvider || 'claude',
-                logicSummary: socialAnalysis.logicSummary || socialAnalysis.summary || 'Social media pages extracted from transcript',
-                analysisTimestamp: socialAnalysis.analysisTimestamp || socialAnalysis.timestamp,
-                confidence: socialAnalysis.confidence || 0.7,
-                summary: socialAnalysis.summary || 'Social media pages extracted from transcript'
-              }
-            };
+            metadata.socialPagesAnalysis = buildAiMetadataEntry(socialAnalysis, 'Social media pages extracted from transcript');
           }
         }
         
@@ -3682,21 +3567,29 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
       }
       
+      // Normalize all AI metadata to ensure proper details structure
+      const normalizedAiMetadata: Record<string, any> = {};
+      Object.entries(aiMetadata).forEach(([key, value]) => {
+        normalizedAiMetadata[key] = normalizeAiMetadata(value);
+      });
+      
       SharedAnalysisLogger.info('DEBUG: extractAiMetadata function complete', {
         token,
         step,
-        finalAiMetadata: aiMetadata,
-        aiMetadataKeys: Object.keys(aiMetadata),
-        aiMetadataFieldCount: Object.keys(aiMetadata).length,
-        detailedAiMetadata: Object.entries(aiMetadata).map(([key, value]) => ({
+        finalAiMetadata: normalizedAiMetadata,
+        aiMetadataKeys: Object.keys(normalizedAiMetadata),
+        aiMetadataFieldCount: Object.keys(normalizedAiMetadata).length,
+        detailedAiMetadata: Object.entries(normalizedAiMetadata).map(([key, value]) => ({
           field: key,
           dataSource: value?.dataSource,
           confidence: value?.confidence,
-          summary: value?.summary
+          summary: value?.summary,
+          hasDetails: !!value?.details,
+          hasAnalysisPrompt: !!value?.details?.analysisPrompt
         }))
       });
       
-      return aiMetadata;
+      return normalizedAiMetadata;
     };
 
     // DEBUG: Log data before extractAiMetadata function call
@@ -3727,25 +3620,29 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Generate aiMetadata for the response
     const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
+    
+    // Apply normalization to ensure all AI metadata has proper details structure
+    const normalizedAiMetadata = normalizeAllAiMetadata(aiMetadata);
 
     // DEBUG: Log the final response being sent
     SharedAnalysisLogger.info('DEBUG: Final response being sent', {
       token,
       step,
-      aiMetadataKeys: Object.keys(aiMetadata),
-      aiMetadataFreeTimeActivities: aiMetadata.freeTimeActivities,
-      aiMetadataCurrentReading: aiMetadata.currentReading,
+      aiMetadataKeys: Object.keys(normalizedAiMetadata),
+      aiMetadataFreeTimeActivities: normalizedAiMetadata.freeTimeActivities,
+      aiMetadataCurrentReading: normalizedAiMetadata.currentReading,
       stepDataHasFreeTimeActivities: !!stepData.freeTimeActivities,
       stepDataHasCurrentReading: !!stepData.currentReading,
       metadataKeys: Object.keys(metadata),
       hasFreeTimeAnalysisInMetadata: !!getFieldMetadata(metadata, 'freeTimeActivities'),
-      hasCurrentReadingAnalysisInMetadata: !!getFieldMetadata(metadata, 'currentReading')
+      hasCurrentReadingAnalysisInMetadata: !!getFieldMetadata(metadata, 'currentReading'),
+      normalizedCount: Object.keys(normalizedAiMetadata).length
     });
 
     res.json({
       success: true,
       stepData,
-      aiMetadata,
+      aiMetadata: normalizedAiMetadata,
       metadata,
       step,
       isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false

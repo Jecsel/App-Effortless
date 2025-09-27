@@ -16,25 +16,7 @@ import {
   coreObjectivesSchema,
   keyTasksSchema
 } from '../../shared/types/sharedAnalysisWorkflow';
-
-// Helper function to create properly structured AI metadata entries
-function buildAiMetadataEntry(analysis: any, defaultSummary?: string): any {
-  if (!analysis) return null;
-  
-  return {
-    confidence: typeof analysis.confidence === 'number' ? Math.round(analysis.confidence * 100) : 0,
-    dataSource: 'ai_analysis',
-    summary: analysis.summary || defaultSummary || 'Data analyzed from meeting transcript using AI',
-    details: {
-      analysisPrompt: analysis.analysisPrompt || '',
-      sourceQuotes: analysis.sourceQuotes || [],
-      aiModel: analysis.aiModel || analysis.model || 'unknown',
-      aiProvider: analysis.aiProvider || analysis.provider || 'unknown',
-      logicSummary: analysis.logicSummary || analysis.summary || '',
-      analysisTimestamp: analysis.analysisTimestamp || analysis.timestamp || new Date().toISOString()
-    }
-  };
-}
+import { buildAiMetadataEntry } from '../utils/aiMetadataHelpers';
 
 export class WorkflowStepManager {
   /**
