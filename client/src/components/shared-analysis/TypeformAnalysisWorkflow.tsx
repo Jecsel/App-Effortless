@@ -713,14 +713,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         evidence,
         summary: aiData.summary || aiData.analysis || '',
         dataSource: aiData.dataSource || 'ai_transcript' as const,
+        hasAnalysis: true,
         analysisTimestamp: aiData.analysisTimestamp || aiData.timestamp,
         aiProvider: aiData.aiProvider || 'unknown',
         aiModel: aiData.aiModel || 'unknown',
-        hasAnalysis: true,
-        // Include both the complete details and create nested structure for modal
-        details: aiData.details || null,
-        // Add the field name as a nested object for the modal to extract
-        [aiKey]: fieldMetadata
+        // Pass the details structure that the AIFieldIndicator expects
+        details: {
+          // Include the properly nested field metadata for the modal
+          [aiKey]: fieldMetadata
+        }
       };
     }
     
@@ -833,7 +834,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const startTime = performance.now();
         
         // Fetch all data in one parallel operation (cached if already loaded)
-        const allStepsData = await loadAllStepsData();
+        const allStepsData = await loadAllStepsData() as Record<number, any>;
         
         const endTime = performance.now();
         console.log(`✅ All workflow data loaded in ${Math.round(endTime - startTime)}ms`);
