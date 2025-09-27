@@ -33,6 +33,16 @@ interface AnalysisTrace {
   logicSummary?: string;
 }
 
+// Field-specific metadata that can be nested
+interface FieldMetadata extends AnalysisTrace {
+  confidence?: number;
+  dataSource?: string;
+  summary?: string;
+}
+
+// Extended details type that can contain nested field metadata
+type ExtendedDetails = AnalysisTrace | { [fieldName: string]: FieldMetadata } | any;
+
 interface AIFieldIndicatorProps {
   confidence?: number;
   evidence?: (string | EvidenceQuote)[];
@@ -53,7 +63,7 @@ interface AIFieldIndicatorProps {
   onVersionRestored?: () => void; // Callback when version is restored
   notAnalyzedReason?: string; // Reason why field wasn't analyzed
   dataSource?: 'ai_transcript' | 'ai_analysis' | 'ghl_crm' | 'manual_entry' | 'unknown'; // Data source
-  details?: AnalysisTrace; // New enhanced details field
+  details?: ExtendedDetails; // Enhanced details field that can be nested or flat
 }
 
 export function AIFieldIndicator({ 
@@ -80,16 +90,44 @@ export function AIFieldIndicator({
 }: AIFieldIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   
-  // Normalize confidence to 0-100 range if it's in 0-1 range
-  const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
+  // Check if we have nested field-specific metadata
+  // The parent component might pass the entire aiMetadata object with nested field data
+  let fieldSpecificMetadata: any = null;
   
-  // Merge legacy props with new details structure
-  const effectiveAnalysisPrompt = details?.analysisPrompt || analysisPrompt;
-  const effectiveAiModel = details?.aiModel || aiModel;
-  const effectiveAiProvider = details?.aiProvider || aiProvider;
-  const effectiveAnalysisTimestamp = details?.analysisTimestamp || analysisTimestamp;
-  const effectiveSourceQuotes = details?.sourceQuotes || evidence;
-  const effectiveLogicSummary = details?.logicSummary || summary;
+  // If details contains the fieldName as a key, it means we have nested field metadata
+  if (details && fieldName && typeof details === 'object' && fieldName in details) {
+    fieldSpecificMetadata = details[fieldName];
+  } else if (details && typeof details === 'object') {
+    // Check for common field patterns in the details (e.g., passions, personality, etc.)
+    const possibleFieldNames = [fieldName, fieldName?.toLowerCase()];
+    for (const name of possibleFieldNames) {
+      if (name && name in details) {
+        fieldSpecificMetadata = details[name];
+        break;
+      }
+    }
+  }
+  
+  // Extract data from field-specific metadata if available, otherwise use the passed props
+  const extractedConfidence = fieldSpecificMetadata?.confidence ?? confidence;
+  const extractedAnalysisPrompt = fieldSpecificMetadata?.analysisPrompt || details?.analysisPrompt || analysisPrompt;
+  const extractedAiModel = fieldSpecificMetadata?.aiModel || details?.aiModel || aiModel;
+  const extractedAiProvider = fieldSpecificMetadata?.aiProvider || details?.aiProvider || aiProvider;
+  const extractedAnalysisTimestamp = fieldSpecificMetadata?.analysisTimestamp || details?.analysisTimestamp || analysisTimestamp;
+  const extractedSourceQuotes = fieldSpecificMetadata?.sourceQuotes || details?.sourceQuotes || evidence;
+  const extractedSummary = fieldSpecificMetadata?.summary || fieldSpecificMetadata?.logicSummary || details?.logicSummary || summary;
+  const extractedDataSource = fieldSpecificMetadata?.dataSource || dataSource;
+  
+  // Normalize confidence to 0-100 range if it's in 0-1 range
+  const normalizedConfidence = extractedConfidence <= 1 && extractedConfidence > 0 ? extractedConfidence * 100 : extractedConfidence;
+  
+  // Use extracted values as effective values
+  const effectiveAnalysisPrompt = extractedAnalysisPrompt;
+  const effectiveAiModel = extractedAiModel;
+  const effectiveAiProvider = extractedAiProvider;
+  const effectiveAnalysisTimestamp = extractedAnalysisTimestamp;
+  const effectiveSourceQuotes = extractedSourceQuotes;
+  const effectiveLogicSummary = extractedSummary;
 
   // Check for real source quotes - must have actual content
   const hasRealSourceQuotes = effectiveSourceQuotes && effectiveSourceQuotes.length > 0 && 
