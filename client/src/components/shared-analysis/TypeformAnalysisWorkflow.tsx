@@ -840,10 +840,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         console.log(`✅ All workflow data loaded in ${Math.round(endTime - startTime)}ms`);
         
         // Transform the cached data into the expected format
-        const step1Response = { stepData: allStepsData[1], aiMetadata: allStepsData[1]?.aiMetadata };
-        const step2Response = { stepData: allStepsData[2], aiMetadata: allStepsData[2]?.aiMetadata };
-        const step3Response = { stepData: allStepsData[3], aiMetadata: allStepsData[3]?.aiMetadata };
-        const step4Response = { stepData: allStepsData[4], aiMetadata: allStepsData[4]?.aiMetadata };
+        // allStepsData now contains the full response objects including aiMetadata
+        const step1Response = allStepsData[1] || { stepData: null, aiMetadata: null };
+        const step2Response = allStepsData[2] || { stepData: null, aiMetadata: null };
+        const step3Response = allStepsData[3] || { stepData: null, aiMetadata: null };
+        const step4Response = allStepsData[4] || { stepData: null, aiMetadata: null };
         const step5Response = { stepData: allStepsData[5] || await getStepData(5) };
         
         console.log('All workflow data loaded successfully in parallel');

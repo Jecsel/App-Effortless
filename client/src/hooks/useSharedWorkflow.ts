@@ -311,10 +311,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       ]);
       
       const allData = {
-        1: step1Data.stepData,
-        2: step2Data.stepData,
-        3: step3Data.stepData,
-        4: step4Data.stepData
+        1: step1Data, // Return full response including aiMetadata
+        2: step2Data, // Return full response including aiMetadata
+        3: step3Data, // Return full response including aiMetadata
+        4: step4Data  // Return full response including aiMetadata
       };
       
       // Cache the data
