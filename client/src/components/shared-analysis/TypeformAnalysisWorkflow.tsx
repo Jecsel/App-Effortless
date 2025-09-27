@@ -691,6 +691,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     
     // If we found AI data, process it
     if (aiData) {
+      console.log(`🧠 [DEBUG] AI data found for ${aiKey}:`, aiData);
+      console.log(`🧠 [DEBUG] AI data keys:`, Object.keys(aiData));
+      console.log(`🧠 [DEBUG] analysisPrompt attempts:`, {
+        'aiData.details?.analysisPrompt': aiData.details?.analysisPrompt,
+        'aiData.analysisPrompt': aiData.analysisPrompt,
+        'aiData.prompt': aiData.prompt,
+        'aiData.analysis_prompt': aiData.analysis_prompt
+      });
+      console.log(`🧠 [DEBUG] sourceQuotes attempts:`, {
+        'aiData.details?.sourceQuotes': aiData.details?.sourceQuotes,
+        'aiData.sourceQuotes': aiData.sourceQuotes,
+        'aiData.quotes': aiData.quotes,
+        'aiData.evidence': aiData.evidence,
+        'aiData.source_quotes': aiData.source_quotes
+      });
+      
       const confidence = aiData.confidence || 0;
       const rawEvidence = aiData.evidence || aiData.quotes || [];
       const evidence = normalizeEvidence(rawEvidence);
@@ -699,14 +715,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // The modal expects field-specific metadata to be nested
       const fieldMetadata = {
         confidence: aiData.confidence || 0,
-        analysisPrompt: aiData.details?.analysisPrompt || aiData.analysisPrompt || '',
-        sourceQuotes: aiData.details?.sourceQuotes || aiData.sourceQuotes || evidence,
+        analysisPrompt: aiData.details?.analysisPrompt || aiData.analysisPrompt || aiData.prompt || aiData.analysis_prompt || '',
+        sourceQuotes: aiData.details?.sourceQuotes || aiData.sourceQuotes || aiData.quotes || aiData.source_quotes || evidence,
         logicSummary: aiData.details?.logicSummary || aiData.logicSummary || aiData.summary || '',
         aiModel: aiData.details?.aiModel || aiData.aiModel || 'unknown',
         aiProvider: aiData.details?.aiProvider || aiData.aiProvider || 'unknown',
         analysisTimestamp: aiData.details?.analysisTimestamp || aiData.analysisTimestamp || aiData.timestamp || new Date().toISOString(),
         dataSource: aiData.dataSource || 'ai_transcript'
       };
+      
+      console.log(`🧠 [DEBUG] Built fieldMetadata:`, fieldMetadata);
       
       return {
         confidence,
