@@ -16,7 +16,7 @@ import {
   coreObjectivesSchema,
   keyTasksSchema
 } from '../../shared/types/sharedAnalysisWorkflow';
-import { buildAiMetadataEntry } from '../utils/aiMetadataHelpers';
+import { buildAiMetadataEntry, normalizeAllAiMetadata } from '../utils/aiMetadataHelpers';
 
 export class WorkflowStepManager {
   /**
@@ -1490,7 +1490,7 @@ export class WorkflowStepManager {
       // Include submission data for immediate frontend access
       submissionData: {
         shareToken: submission.shareToken,
-        aiConfidenceScores: submission.aiConfidenceScores,
+        aiConfidenceScores: normalizeAllAiMetadata(submission.aiConfidenceScores || {}),
         // Mirror prefilled data at top level for easier access
         prefilledFrom: submission.aiConfidenceScores?.prefilledFrom || submission.prefilledFrom,
         prefilledFields: submission.aiConfidenceScores?.prefilledFields || submission.prefilledFields || [],

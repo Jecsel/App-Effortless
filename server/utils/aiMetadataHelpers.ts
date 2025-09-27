@@ -29,9 +29,20 @@ export function buildAiMetadataEntry(analysis: any, defaultSummary?: string): an
 export function normalizeAiMetadata(metadata: any): any {
   if (!metadata) return metadata;
   
-  // If it already has a proper details structure, return as is
+  // If it already has a proper details structure, ensure the details are accessible at the right level
   if (metadata.details && typeof metadata.details === 'object') {
-    return metadata;
+    // Preserve the existing structure but ensure we flatten key fields for easy access
+    return {
+      ...metadata,
+      // Make the nested details fields easily accessible at the top level for frontend
+      analysisPrompt: metadata.details.analysisPrompt || metadata.analysisPrompt || '',
+      sourceQuotes: metadata.details.sourceQuotes || metadata.sourceQuotes || [],
+      aiModel: metadata.details.aiModel || metadata.aiModel || 'unknown',
+      aiProvider: metadata.details.aiProvider || metadata.aiProvider || 'unknown',
+      confidence: metadata.confidence || 0,
+      dataSource: metadata.dataSource || 'ai_analysis',
+      summary: metadata.summary || 'Data analyzed from meeting transcript using AI'
+    };
   }
   
   // If it has flat AI metadata fields, restructure into proper format
@@ -47,7 +58,12 @@ export function normalizeAiMetadata(metadata: any): any {
         aiProvider: metadata.aiProvider || 'unknown',
         logicSummary: metadata.logicSummary || metadata.summary || '',
         analysisTimestamp: metadata.analysisTimestamp || metadata.timestamp || new Date().toISOString()
-      }
+      },
+      // Also flatten for easy access
+      analysisPrompt: metadata.analysisPrompt || '',
+      sourceQuotes: metadata.sourceQuotes || [],
+      aiModel: metadata.aiModel || 'unknown',
+      aiProvider: metadata.aiProvider || 'unknown'
     };
   }
   

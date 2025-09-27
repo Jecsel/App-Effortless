@@ -425,10 +425,16 @@ router.get('/:token/state', async (req, res) => {
       }
     }
 
+    // Normalize AI metadata before sending to frontend
+    const normalizedSubmissionData = submissionData ? {
+      ...submissionData,
+      aiConfidenceScores: normalizeAllAiMetadata(submissionData.aiConfidenceScores || {})
+    } : null;
+
     res.json({
       success: true,
       workflowState,
-      submissionData // Include structured data like coreObjectives
+      submissionData: normalizedSubmissionData // Include structured data like coreObjectives
     });
 
   } catch (error) {
