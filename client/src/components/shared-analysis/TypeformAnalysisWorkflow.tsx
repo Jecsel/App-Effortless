@@ -691,22 +691,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     
     // If we found AI data, process it
     if (aiData) {
-      console.log(`🧠 [DEBUG] AI data found for ${aiKey}:`, aiData);
-      console.log(`🧠 [DEBUG] AI data keys:`, Object.keys(aiData));
-      console.log(`🧠 [DEBUG] analysisPrompt attempts:`, {
-        'aiData.details?.analysisPrompt': aiData.details?.analysisPrompt,
-        'aiData.analysisPrompt': aiData.analysisPrompt,
-        'aiData.prompt': aiData.prompt,
-        'aiData.analysis_prompt': aiData.analysis_prompt
-      });
-      console.log(`🧠 [DEBUG] sourceQuotes attempts:`, {
-        'aiData.details?.sourceQuotes': aiData.details?.sourceQuotes,
-        'aiData.sourceQuotes': aiData.sourceQuotes,
-        'aiData.quotes': aiData.quotes,
-        'aiData.evidence': aiData.evidence,
-        'aiData.source_quotes': aiData.source_quotes
-      });
-      
       const confidence = aiData.confidence || 0;
       const rawEvidence = aiData.evidence || aiData.quotes || [];
       const evidence = normalizeEvidence(rawEvidence);
@@ -723,8 +707,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         analysisTimestamp: aiData.details?.analysisTimestamp || aiData.analysisTimestamp || aiData.timestamp || new Date().toISOString(),
         dataSource: aiData.dataSource || 'ai_transcript'
       };
-      
-      console.log(`🧠 [DEBUG] Built fieldMetadata:`, fieldMetadata);
       
       return {
         confidence,
