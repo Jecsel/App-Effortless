@@ -1048,17 +1048,19 @@ export class WorkflowStepManager {
             if (personalAnalysis.data.currentReading) updates.currentReading = personalAnalysis.data.currentReading;
             
             // Store metadata with evidence quotes using centralized helper function
-            if (personalAnalysis.metadata?.passionAnalysis) {
-              aiMetadata.passionAnalysis = buildAiMetadataEntry(personalAnalysis.metadata.passionAnalysis);
+            // The metadata is structured as { step1: { passionAnalysis: {...}, ... } }
+            const step1Metadata = personalAnalysis.metadata?.step1;
+            if (step1Metadata?.passionAnalysis) {
+              aiMetadata.passionAnalysis = buildAiMetadataEntry(step1Metadata.passionAnalysis);
             }
-            if (personalAnalysis.metadata?.personalityAnalysis) {
-              aiMetadata.personalityAnalysis = buildAiMetadataEntry(personalAnalysis.metadata.personalityAnalysis);
+            if (step1Metadata?.personalityAnalysis) {
+              aiMetadata.personalityAnalysis = buildAiMetadataEntry(step1Metadata.personalityAnalysis);
             }
-            if (personalAnalysis.metadata?.techComfortAnalysis) {
-              aiMetadata.techComfortAnalysis = buildAiMetadataEntry(personalAnalysis.metadata.techComfortAnalysis);
+            if (step1Metadata?.techComfortAnalysis) {
+              aiMetadata.techComfortAnalysis = buildAiMetadataEntry(step1Metadata.techComfortAnalysis);
             }
-            if (personalAnalysis.metadata?.freeTimeAnalysis) {
-              aiMetadata.freeTimeAnalysis = buildAiMetadataEntry(personalAnalysis.metadata.freeTimeAnalysis);
+            if (step1Metadata?.freeTimeAnalysis) {
+              aiMetadata.freeTimeAnalysis = buildAiMetadataEntry(step1Metadata.freeTimeAnalysis);
             }
             
             SharedAnalysisLogger.info('Step 1 analysis completed', {
@@ -1098,43 +1100,46 @@ export class WorkflowStepManager {
             if (businessAnalysis.data.socialPages) updates.socialPages = businessAnalysis.data.socialPages;
             
             // Store metadata with evidence quotes using centralized helper function
-            if (businessAnalysis.metadata?.websiteAnalysis) {
-              aiMetadata.websiteAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.websiteAnalysis);
+            // The metadata is structured as { step2: { websiteAnalysis: {...}, ... } }
+            const step2Metadata = businessAnalysis.metadata?.step2;
+            if (step2Metadata?.websiteAnalysis) {
+              aiMetadata.websiteAnalysis = buildAiMetadataEntry(step2Metadata.websiteAnalysis);
             }
-            if (businessAnalysis.metadata?.industryAnalysis) {
-              aiMetadata.industryAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.industryAnalysis);
+            if (step2Metadata?.industryAnalysis) {
+              aiMetadata.industryAnalysis = buildAiMetadataEntry(step2Metadata.industryAnalysis);
             }
-            if (businessAnalysis.metadata?.businessDescriptionAnalysis) {
-              aiMetadata.businessDescriptionAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.businessDescriptionAnalysis);
+            if (step2Metadata?.businessDescriptionAnalysis) {
+              aiMetadata.businessDescriptionAnalysis = buildAiMetadataEntry(step2Metadata.businessDescriptionAnalysis);
             }
-            if (businessAnalysis.metadata?.businessRunningLengthAnalysis) {
-              aiMetadata.businessRunningLengthAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.businessRunningLengthAnalysis);
+            if (step2Metadata?.businessRunningLengthAnalysis) {
+              aiMetadata.businessRunningLengthAnalysis = buildAiMetadataEntry(step2Metadata.businessRunningLengthAnalysis);
             }
-            if (businessAnalysis.metadata?.primaryClientTypesAnalysis) {
-              aiMetadata.primaryClientTypesAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.primaryClientTypesAnalysis);
+            if (step2Metadata?.primaryClientTypesAnalysis) {
+              aiMetadata.primaryClientTypesAnalysis = buildAiMetadataEntry(step2Metadata.primaryClientTypesAnalysis);
             }
-            if (businessAnalysis.metadata?.coreCompanyValuesAnalysis) {
-              aiMetadata.coreCompanyValuesAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.coreCompanyValuesAnalysis);
+            if (step2Metadata?.coreCompanyValuesAnalysis) {
+              aiMetadata.coreCompanyValuesAnalysis = buildAiMetadataEntry(step2Metadata.coreCompanyValuesAnalysis);
             }
-            if (businessAnalysis.metadata?.currentSoftwareToolsAnalysis) {
-              aiMetadata.currentSoftwareToolsAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.currentSoftwareToolsAnalysis);
+            if (step2Metadata?.currentSoftwareToolsAnalysis) {
+              aiMetadata.currentSoftwareToolsAnalysis = buildAiMetadataEntry(step2Metadata.currentSoftwareToolsAnalysis);
             }
-            if (businessAnalysis.metadata?.socialPagesAnalysis) {
-              aiMetadata.socialPagesAnalysis = buildAiMetadataEntry(businessAnalysis.metadata.socialPagesAnalysis);
+            if (step2Metadata?.socialPagesAnalysis) {
+              aiMetadata.socialPagesAnalysis = buildAiMetadataEntry(step2Metadata.socialPagesAnalysis);
             }
             
             // Store field-specific evidence from enhanced services
-            if (businessAnalysis.metadata?.clientTypesAnalysis?.evidenceQuotes) {
-              aiMetadata.primaryClientTypesEvidence = businessAnalysis.metadata.clientTypesAnalysis.evidenceQuotes;
-              aiMetadata.primaryClientTypesConfidence = businessAnalysis.metadata.clientTypesAnalysis.confidence;
+            // The metadata structure includes sourceQuotes, not evidenceQuotes
+            if (step2Metadata?.clientTypesAnalysis?.sourceQuotes) {
+              aiMetadata.primaryClientTypesEvidence = step2Metadata.clientTypesAnalysis.sourceQuotes;
+              aiMetadata.primaryClientTypesConfidence = step2Metadata.clientTypesAnalysis.confidence;
             }
-            if (businessAnalysis.metadata?.companyValuesAnalysis?.evidenceQuotes) {
-              aiMetadata.coreCompanyValuesEvidence = businessAnalysis.metadata.companyValuesAnalysis.evidenceQuotes;
-              aiMetadata.coreCompanyValuesConfidence = businessAnalysis.metadata.companyValuesAnalysis.confidence;
+            if (step2Metadata?.companyValuesAnalysis?.sourceQuotes) {
+              aiMetadata.coreCompanyValuesEvidence = step2Metadata.companyValuesAnalysis.sourceQuotes;
+              aiMetadata.coreCompanyValuesConfidence = step2Metadata.companyValuesAnalysis.confidence;
             }
-            if (businessAnalysis.metadata?.softwareToolsAnalysis?.evidenceQuotes) {
-              aiMetadata.currentSoftwareToolsEvidence = businessAnalysis.metadata.softwareToolsAnalysis.evidenceQuotes;
-              aiMetadata.currentSoftwareToolsConfidence = businessAnalysis.metadata.softwareToolsAnalysis.confidence;
+            if (step2Metadata?.softwareToolsAnalysis?.sourceQuotes) {
+              aiMetadata.currentSoftwareToolsEvidence = step2Metadata.softwareToolsAnalysis.sourceQuotes;
+              aiMetadata.currentSoftwareToolsConfidence = step2Metadata.softwareToolsAnalysis.confidence;
             }
             
             SharedAnalysisLogger.info('Step 2 analysis completed', {

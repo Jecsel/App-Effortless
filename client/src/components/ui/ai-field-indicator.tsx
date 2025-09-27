@@ -131,25 +131,6 @@ export function AIFieldIndicator({
   
   // Extract data from field-specific metadata if available, otherwise use the passed props
   // Check both flat and nested structure for normalized AI metadata
-  
-  // Debug logging to understand what data is being received
-  if (fieldName === "What are you passionate about?") {
-    console.log('🔍 [AI Field Debug] Field name:', fieldName);
-    console.log('🔍 [AI Field Debug] Received props:', { confidence, aiModel, aiProvider, analysisPrompt, sourceQuotes });
-    console.log('🔍 [AI Field Debug] Details object:', details);
-    console.log('🔍 [AI Field Debug] Field metadata:', fieldSpecificMetadata);
-    if (fieldSpecificMetadata) {
-      console.log('🔍 [AI Field Debug] Metadata keys:', Object.keys(fieldSpecificMetadata));
-      console.log('🔍 [AI Field Debug] Metadata AI fields:', {
-        confidence: fieldSpecificMetadata.confidence,
-        aiModel: fieldSpecificMetadata.aiModel,
-        aiProvider: fieldSpecificMetadata.aiProvider,
-        analysisPrompt: fieldSpecificMetadata.analysisPrompt,
-        sourceQuotes: fieldSpecificMetadata.sourceQuotes
-      });
-    }
-  }
-  
   const extractedConfidence = fieldSpecificMetadata?.confidence ?? confidence;
   const extractedAnalysisPrompt = fieldSpecificMetadata?.analysisPrompt || 
                                   fieldSpecificMetadata?.details?.analysisPrompt || 
