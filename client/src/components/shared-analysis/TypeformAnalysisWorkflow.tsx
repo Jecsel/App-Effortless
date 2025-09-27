@@ -712,12 +712,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const evidence = normalizeEvidence(rawEvidence);
       
       // Build the properly nested structure for the modal
-      // The modal expects field-specific metadata to be nested
+      // The backend returns AI analysis details nested inside a 'details' object
       const fieldMetadata = {
         confidence: aiData.confidence || 0,
-        analysisPrompt: aiData.details?.analysisPrompt || aiData.analysisPrompt || aiData.prompt || aiData.analysis_prompt || '',
-        sourceQuotes: aiData.details?.sourceQuotes || aiData.sourceQuotes || aiData.quotes || aiData.source_quotes || evidence,
-        logicSummary: aiData.details?.logicSummary || aiData.logicSummary || aiData.summary || '',
+        analysisPrompt: aiData.details?.analysisPrompt || '',
+        sourceQuotes: aiData.details?.sourceQuotes || evidence,
+        logicSummary: aiData.details?.logicSummary || aiData.summary || '',
         aiModel: aiData.details?.aiModel || aiData.aiModel || 'unknown',
         aiProvider: aiData.details?.aiProvider || aiData.aiProvider || 'unknown',
         analysisTimestamp: aiData.details?.analysisTimestamp || aiData.analysisTimestamp || aiData.timestamp || new Date().toISOString(),
