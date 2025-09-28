@@ -3195,16 +3195,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
 
         // Define all Step 1 fields with their corresponding analysis keys
+        // Check for individual field metadata stored directly in aiConfidenceScores
         const allStep1Fields = [
-          { field: 'fullName', analysis: null }, // Basic contact field
-          { field: 'email', analysis: null }, // Basic contact field
-          { field: 'mobile', analysis: null }, // Basic contact field
-          { field: 'birthday', analysis: null }, // birthday doesn't have AI analysis
-          { field: 'passions', analysis: aiConfidenceScores.passionAnalysis },
-          { field: 'personality', analysis: aiConfidenceScores.personalityAnalysis },
-          { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortAnalysis },
-          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeAnalysis },
-          { field: 'currentReading', analysis: aiConfidenceScores.currentReadingAnalysis }
+          { field: 'fullName', analysis: aiConfidenceScores.fullName || aiConfidenceScores.fullNameAnalysis || null }, 
+          { field: 'email', analysis: aiConfidenceScores.email || aiConfidenceScores.emailAnalysis || null }, 
+          { field: 'mobile', analysis: aiConfidenceScores.mobile || aiConfidenceScores.mobileAnalysis || null }, 
+          { field: 'birthday', analysis: aiConfidenceScores.birthday || aiConfidenceScores.birthdayAnalysis || null },
+          { field: 'passions', analysis: aiConfidenceScores.passions || aiConfidenceScores.passionAnalysis },
+          { field: 'personality', analysis: aiConfidenceScores.personality || aiConfidenceScores.personalityAnalysis },
+          { field: 'techComfortLevel', analysis: aiConfidenceScores.techComfortLevel || aiConfidenceScores.techComfortAnalysis },
+          { field: 'freeTimeActivities', analysis: aiConfidenceScores.freeTimeActivities || aiConfidenceScores.freeTimeAnalysis },
+          { field: 'currentReading', analysis: aiConfidenceScores.currentReading || aiConfidenceScores.currentReadingAnalysis }
         ];
         
         SharedAnalysisLogger.info('DEBUG: All Step 1 fields to process', {
