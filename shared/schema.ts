@@ -144,7 +144,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   // Step 2: Business Core
   website: text("website"),
   socialPages: json("social_pages").$type<string[]>(),
-  industryType: json("industry_type").$type<string[]>(),
+  industryType: text("industry_type"),
   businessDescription: text("business_description"),
   primaryClientTypes: json("primary_client_types").$type<string[]>(),
   coreCompanyValues: json("core_company_values").$type<string[]>(),
@@ -224,6 +224,7 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     isApproved: boolean;
     id?: number;
   }> | string[]>(), // Support both new structure and legacy string array
+  objectiveApprovals: json("objective_approvals").$type<any[]>().default([]), // Legacy field for backward compatibility
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
     description: string;
@@ -946,7 +947,7 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   currentReading: true,
   website: true,
   socialPages: true,
-  industryType: true,
+  industryType: true, // Now text field, not json
   businessDescription: true,
   primaryClientTypes: true,
   coreCompanyValues: true,
@@ -967,6 +968,7 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   performanceBottlenecks: true,
   coreObjectives: true,
   keyTasks: true,
+  objectiveApprovals: true, // Legacy field
   talentWorkHours: true,
   talentWorkTimezone: true,
   stepCompletionStatus: true,
