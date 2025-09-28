@@ -4002,14 +4002,36 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         };
       }
 
-      // Create submission entry with prefilled contact data
+      // Get operational data from sales_analyses if it exists
+      let operationalData = {};
+      const salesAnalysis = await db
+        .select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .limit(1);
+      
+      if (salesAnalysis.length > 0) {
+        const analysis = salesAnalysis[0];
+        
+        // Extract current challenges if available
+        if (analysis.currentChallenges) {
+          const challenges = analysis.currentChallenges as any;
+          operationalData['currentChallenges'] = challenges.challenges || [];
+        }
+        
+        // TODO: Extract other operational fields when they're available in sales_analyses
+        // For now, we'll need to trigger AI analysis for these fields
+      }
+
+      // Create submission entry with prefilled contact and operational data
       await db.insert(sharedAnalysisWorkflowSubmissions).values({
         shareToken: tempToken,
         meetingId: meetingId,
         currentStep: 1,
         lastModifiedAt: new Date(),
         isCompleted: false,
-        ...contactData
+        ...contactData,
+        ...operationalData
       });
 
       // Fetch the newly created submission
