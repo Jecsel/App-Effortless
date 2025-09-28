@@ -39,6 +39,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [step4PreFetched, setStep4PreFetched] = useState(false);
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
+  const [isStep1Loading, setIsStep1Loading] = useState(false);
+  const [step1DonePolling, setStep1DonePolling] = useState(false);
   const [isStep2Loading, setIsStep2Loading] = useState(false);
   const [step2DonePolling, setStep2DonePolling] = useState(false);
   
@@ -57,6 +59,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const { getCachedData, setCachedData, invalidateKey } = useStepDataCache();
   
   // Use ref for cancellation to ensure proper cleanup
+  const step1CancelledRef = useRef(false);
   const step2CancelledRef = useRef(false);
 
 
@@ -243,14 +246,114 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
 
 
-  // Load step data when step changes - with fixed Step 2 handling
+  // Load step data when step changes - with fixed Step 1 & 2 handling
   useEffect(() => {
     if (workflowState?.currentStep && isInitialized) {
       const loadStepData = async () => {
         const cacheKey = `step-${shareToken}-${workflowState.currentStep}`;
         
-        // For Step 2, always force fresh data fetch (no cache checking)
-        if (workflowState.currentStep === 2) {
+        // For Step 1, check if fields are empty and trigger AI analysis if needed
+        if (workflowState.currentStep === 1) {
+          console.log('[Workflow] Step 1 - checking for data and triggering analysis if needed');
+          
+          // Reset cancellation flag for this step
+          step1CancelledRef.current = false;
+          
+          // Clear cache and set loading state
+          invalidateKey(cacheKey);
+          setIsStep1Loading(true);
+          setStep1DonePolling(false);
+          setCurrentStepData({}); // Clear any stale data
+          
+          // First, check if we have any data
+          const initialData = await getStepData(1);
+          const isEmpty = checkIfStepEmpty(1, initialData);
+          
+          if (isEmpty && !hasAutoTriggered.has(1)) {
+            console.log('[Workflow] Step 1 is empty - triggering AI analysis');
+            setHasAutoTriggered(prev => new Set(prev).add(1));
+            
+            // Trigger comprehensive analysis
+            analyzeComprehensive().then(() => {
+              console.log('[Workflow] Step 1 AI analysis triggered successfully');
+            }).catch(err => {
+              console.error('[Workflow] Step 1 AI analysis failed:', err);
+            });
+          }
+          
+          // Start polling for data completion
+          let attempts = 0;
+          const maxAttempts = 20; // More attempts for Step 1 as AI analysis can take time
+          const getPollingInterval = (attempt: number) => {
+            if (attempt === 0) return 0;     // First attempt: immediate
+            if (attempt === 1) return 500;   // Second: 500ms
+            if (attempt < 5) return 1000;    // Next 3: 1 second
+            if (attempt < 10) return 2000;   // Next 5: 2 seconds
+            return 3000;                     // Remaining: 3 seconds
+          };
+          
+          while (attempts < maxAttempts && !step1CancelledRef.current) {
+            const pollingInterval = getPollingInterval(attempts);
+            if (pollingInterval > 0) {
+              await new Promise(resolve => setTimeout(resolve, pollingInterval));
+            }
+            
+            if (step1CancelledRef.current) break;
+            
+            // Force cache bypass before fetch
+            await queryClient.invalidateQueries({ 
+              queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/1/data` : `/api/shared-workflow/meeting/${meetingId}/step/1/data`] 
+            });
+            
+            const data = await getStepData(1);
+            
+            if (step1CancelledRef.current) {
+              console.log('[Workflow] Step 1 fetch cancelled');
+              break;
+            }
+            
+            if (data) {
+              // Check if we have key fields populated
+              const hasData = data.fullName || data.email || data.passions || data.personality;
+              
+              console.log(`[Workflow] Step 1 fetch attempt ${attempts + 1}:`, {
+                hasFullName: !!data.fullName,
+                hasEmail: !!data.email,
+                hasPassions: !!data.passions,
+                hasPersonality: !!data.personality
+              });
+              
+              if (hasData || attempts === maxAttempts - 1) {
+                // We have data or reached max attempts
+                if (!step1CancelledRef.current) {
+                  setCurrentStepData(data);
+                  setIsStep1Loading(false);
+                  setStep1DonePolling(true);
+                  setCachedData(cacheKey, data, 120000);
+                  console.log('[Workflow] Step 1 data loaded successfully');
+                }
+                break;
+              } else {
+                // Update with partial data but continue polling
+                if (data && !step1CancelledRef.current) {
+                  setCurrentStepData(data);
+                }
+                attempts++;
+                console.log(`[Workflow] Step 1 continuing polling (attempt ${attempts + 1}/${maxAttempts})`);
+              }
+            } else {
+              console.log('[Workflow] Step 1 - no data returned from API, continuing...');
+              attempts++;
+            }
+          }
+          
+          // Ensure loading states are cleared
+          if (!step1CancelledRef.current) {
+            setIsStep1Loading(false);
+            setStep1DonePolling(true);
+            console.log('[Workflow] Step 1 polling completed');
+          }
+        } else if (workflowState.currentStep === 2) {
           console.log('[Workflow] Step 2 - forcing fresh data fetch (bypassing cache)');
           
           // Reset cancellation flag for this step
@@ -422,23 +525,33 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     
     // Return cleanup function that sets cancellation flag
     return () => {
-      if (workflowState?.currentStep === 2) {
+      if (workflowState?.currentStep === 1) {
+        step1CancelledRef.current = true;
+        console.log('[Workflow] Step 1 cleanup - cancelling any ongoing polling');
+      } else if (workflowState?.currentStep === 2) {
         step2CancelledRef.current = true;
         console.log('[Workflow] Step 2 cleanup - cancelling any ongoing polling');
       }
     };
-  }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey]);
+  }, [workflowState?.currentStep, isInitialized, getStepData, shareToken, getCachedData, setCachedData, invalidateKey, hasAutoTriggered, analyzeComprehensive, meetingId, queryClient]);
 
-  // Entry effect for Step 2 - ensure clean state for loading
+  // Entry effect for Step 1 & 2 - ensure clean state for loading
   useEffect(() => {
-    if (workflowState?.currentStep === 2) {
+    if (workflowState?.currentStep === 1) {
+      console.log('[Workflow] Step 1 ENTRY - preparing for data fetch and potential analysis');
+      setStep1DonePolling(false);     // Reset polling completion flag
+    } else if (workflowState?.currentStep === 2) {
       console.log('[Workflow] Step 2 ENTRY - preparing for fresh data fetch');
       setStep2DonePolling(false);     // Reset polling completion flag
     }
   }, [workflowState?.currentStep]);
 
-  // Reset Step 2 polling state when leaving step
+  // Reset Step 1 & 2 polling states when leaving steps
   useEffect(() => {
+    if (workflowState?.currentStep !== 1) {
+      setIsStep1Loading(false);
+      setStep1DonePolling(false);
+    }
     if (workflowState?.currentStep !== 2) {
       setIsStep2Loading(false);
       setStep2DonePolling(false);
@@ -906,6 +1019,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
     switch (currentStep) {
       case 1:
+        // Check if we should show loading state
+        const shouldShowStep1Loading = isStep1Loading || (!currentStepData?.fullName && !currentStepData?.email && !step1DonePolling);
+        
+        if (shouldShowStep1Loading) {
+          return (
+            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <div className="text-center space-y-2">
+                <p className="text-gray-700 font-medium">Analyzing meeting transcript...</p>
+                <p className="text-gray-500 text-sm">Extracting your personal information and preferences</p>
+              </div>
+            </div>
+          );
+        }
+        
         return (
           <div>
             <StepPersonalProfile
