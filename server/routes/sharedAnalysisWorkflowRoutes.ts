@@ -2404,7 +2404,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       // Check if analysis is currently in progress
       const analysisInProgress = data.aiConfidenceScores?.analysisStatus === 'analyzing';
       
-      const criticalFieldsMissing = !data.passions?.trim() && !data.personality?.trim() && !data.techComfortLevel;
+      const criticalFieldsMissing = !data.passions?.trim() || !data.personality?.trim() || !data.techComfortLevel;
       const shouldRunAnalysis = !hasBeenAnalyzed && !isRecentAnalysis && criticalFieldsMissing && !analysisInProgress;
       
       // Trigger AI analysis in background (non-blocking)
