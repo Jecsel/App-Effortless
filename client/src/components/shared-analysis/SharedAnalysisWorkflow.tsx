@@ -320,15 +320,22 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             }
             
             if (data) {
-              // Check if we have ALL key fields populated for complete data
-              const hasCompleteData = 
+              // Check if we have ALL aiMetadata fields complete
+              const hasCompleteMetadata = 
                 data.fullName && 
                 data.email && 
                 data.passions && 
                 data.personality &&
                 data.techComfortLevel &&
                 data.freeTime &&
-                data.currentReading;
+                data.currentReading &&
+                data.aiMetadata?.fullName &&
+                data.aiMetadata?.email &&
+                data.aiMetadata?.passions &&
+                data.aiMetadata?.personality &&
+                data.aiMetadata?.techComfortLevel &&
+                data.aiMetadata?.freeTime &&
+                data.aiMetadata?.currentReading;
               
               console.log(`[Workflow] Step 1 fetch attempt ${attempts + 1}:`, {
                 hasFullName: !!data.fullName,
@@ -338,17 +345,19 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 hasTechComfort: !!data.techComfortLevel,
                 hasFreeTime: !!data.freeTime,
                 hasReading: !!data.currentReading,
-                isComplete: hasCompleteData
+                hasAIMetadata: !!data.aiMetadata,
+                aiMetadataFields: data.aiMetadata ? Object.keys(data.aiMetadata).length : 0,
+                isComplete: hasCompleteMetadata
               });
               
-              if (hasCompleteData || attempts === maxAttempts - 1) {
-                // We have complete data or reached max attempts (6-8 minutes)
+              if (hasCompleteMetadata || attempts === maxAttempts - 1) {
+                // We have complete aiMetadata or reached max attempts (6-8 minutes)
                 if (!step1CancelledRef.current) {
                   setCurrentStepData(data);
                   setIsStep1Loading(false);
                   setStep1DonePolling(true);
                   setCachedData(cacheKey, data, 120000);
-                  console.log('[Workflow] Step 1 data loaded successfully with complete data');
+                  console.log('[Workflow] Step 1 data loaded successfully with complete aiMetadata');
                 }
                 break;
               } else {
