@@ -4,19 +4,6 @@ import { sharedAnalysisWorkflowSubmissions, syncHistory } from '../../shared/sch
 import { eq, desc, and, isNotNull } from 'drizzle-orm';
 import axios from 'axios';
 
-// Determine API URL based on environment
-const getApiBaseUrl = (): string => {
-  // Check if running in production (Replit specific)
-  if (process.env.REPL_ID || process.env.NODE_ENV === 'production') {
-    return 'https://task-flow-sync.replit.app';
-  }
-  // Default to localhost for development
-  return 'http://localhost:5000';
-};
-
-const API_BASE_URL = getApiBaseUrl();
-console.log(`[TaskSync] Using API base URL: ${API_BASE_URL}`);
-
 interface SyncResult {
   success: boolean;
   contactsSynced: number;
@@ -98,18 +85,10 @@ class TaskSyncScheduler {
     };
 
     try {
-      // Check if API_KEY is configured
-      if (!process.env.API_KEY) {
-        const errorMsg = 'API_KEY environment variable is not set. Cannot perform sync without authentication.';
-        console.error(`❌ [TaskSync] ${errorMsg}`);
-        result.errors.push(errorMsg);
-        throw new Error(errorMsg);
-      }
-
       // Fetch contacts with tasks from our system
-      const response = await axios.get(`${API_BASE_URL}/api/external/contacts?withTasksOnly=true`, {
+      const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
         headers: {
-          'Authorization': `Bearer ${process.env.API_KEY}`
+          'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
         }
       });
 
@@ -136,13 +115,12 @@ class TaskSyncScheduler {
           for (const meeting of contact.meetingsWithTasks || []) {
             if (meeting.keyTasks && Array.isArray(meeting.keyTasks) && meeting.keyTasks.length > 0) {
               const meetingTasks = meeting.keyTasks.map((task: any) => ({
-                // Handle both 'text' (from shared analysis) and 'title' (from sales analysis) fields
-                title: task.text || task.title || (typeof task === 'string' ? task : 'Untitled Task'),
+                title: task.title || task,
                 description: task.description || `Task from meeting: ${meeting.title}`,
                 priority: task.priority || 'medium',
-                impactRating: task.impactRating || 8, // Default high impact
-                effortRating: task.effortRating || 3, // Default medium effort
-                estimatedHours: task.estimatedHours || 2 // Default 2 hours
+                impactRating: 8, // Default high impact
+                effortRating: 3, // Default medium effort
+                estimatedHours: 2 // Default 2 hours
               }));
               (syncData.tasks as any[]).push(...meetingTasks);
             }

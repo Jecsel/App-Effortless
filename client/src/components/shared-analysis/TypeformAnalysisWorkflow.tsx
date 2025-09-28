@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, startTransition } from 'react';
 import { useParams } from 'wouter';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
-import { useSharedWorkflowData } from '@/hooks/useSharedWorkflowData';
 import { useLocalStorageBackup } from '@/hooks/useLocalStorageBackup';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { useSaveQueue } from '@/hooks/useSaveQueue';
@@ -116,9 +115,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     isInitializing,
     updateStepData,
     getStepData,
-    loadAllStepsData, // New parallel loading function
-    cachedAllStepsData, // Cached data from all steps
-    isLoadingAllSteps, // Loading state for parallel fetch
     analyzeStep,
     completeWorkflow
   } = workflow;
@@ -695,33 +691,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const rawEvidence = aiData.evidence || aiData.quotes || [];
       const evidence = normalizeEvidence(rawEvidence);
       
-      // Build the properly nested structure for the modal
-      // The backend returns AI analysis details nested inside a 'details' object
-      const fieldMetadata = {
-        confidence: aiData.confidence || 0,
-        analysisPrompt: aiData.details?.analysisPrompt || '',
-        sourceQuotes: aiData.details?.sourceQuotes || evidence,
-        logicSummary: aiData.details?.logicSummary || aiData.summary || '',
-        aiModel: aiData.details?.aiModel || aiData.aiModel || 'unknown',
-        aiProvider: aiData.details?.aiProvider || aiData.aiProvider || 'unknown',
-        analysisTimestamp: aiData.details?.analysisTimestamp || aiData.analysisTimestamp || aiData.timestamp || new Date().toISOString(),
-        dataSource: aiData.dataSource || 'ai_transcript'
-      };
-      
       return {
         confidence,
         evidence,
         summary: aiData.summary || aiData.analysis || '',
         dataSource: aiData.dataSource || 'ai_transcript' as const,
-        hasAnalysis: true,
         analysisTimestamp: aiData.analysisTimestamp || aiData.timestamp,
         aiProvider: aiData.aiProvider || 'unknown',
         aiModel: aiData.aiModel || 'unknown',
-        // Pass the details structure that the AIFieldIndicator expects
-        details: {
-          // Include the properly nested field metadata for the modal
-          [aiKey]: fieldMetadata
-        }
+        hasAnalysis: true,
+        // Include the complete details field with sourceQuotes, analysisPrompt, etc.
+        details: aiData.details || null
       };
     }
     
@@ -828,26 +808,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const loadedMetadata: Record<string, any> = {};
       
       try {
-        // Use the new parallel loading function to fetch all steps at once
-        // This already fetches all steps in parallel using Promise.all()
-        console.log('Loading all workflow data in parallel...');
-        const startTime = performance.now();
-        
-        // Fetch all data in one parallel operation (cached if already loaded)
-        const allStepsData = await loadAllStepsData() as Record<number, any>;
-        
-        const endTime = performance.now();
-        console.log(`✅ All workflow data loaded in ${Math.round(endTime - startTime)}ms`);
-        
-        // Transform the cached data into the expected format
-        // allStepsData now contains the full response objects including aiMetadata
-        const step1Response = allStepsData[1] || { stepData: null, aiMetadata: null };
-        const step2Response = allStepsData[2] || { stepData: null, aiMetadata: null };
-        const step3Response = allStepsData[3] || { stepData: null, aiMetadata: null };
-        const step4Response = allStepsData[4] || { stepData: null, aiMetadata: null };
-        const step5Response = { stepData: allStepsData[5] || await getStepData(5) };
-        
-        console.log('All workflow data loaded successfully in parallel');
+        // Fetch step 1 data with metadata
+        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        console.log('Step 1 API response:', step1Response);
         const step1Data = step1Response?.stepData;
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
@@ -886,132 +851,57 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             
             // Map Step 1 metadata fields for personal profile - using correct field names from API
             if (step1Response.aiMetadata.passions) {
-              const passionsData = step1Response.aiMetadata.passions;
               loadedMetadata.passions = {
-                confidence: passionsData.confidence || 0.8,
-                evidence: passionsData.details?.sourceQuotes || passionsData.sourceQuotes || [],
-                summary: passionsData.summary || 'AI-analyzed personal passions from discussion',
-                dataSource: passionsData.dataSource || 'ai_transcript',
+                confidence: step1Response.aiMetadata.passions.confidence || 0.8,
+                evidence: step1Response.aiMetadata.passions.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.passions.summary || 'AI-analyzed personal passions from discussion',
+                dataSource: step1Response.aiMetadata.passions.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: {
-                  analysisPrompt: passionsData.analysisPrompt || passionsData.details?.analysisPrompt || '',
-                  sourceQuotes: passionsData.sourceQuotes || passionsData.details?.sourceQuotes || [],
-                  logicSummary: passionsData.logicSummary || passionsData.details?.logicSummary || passionsData.summary || '',
-                  aiModel: passionsData.aiModel || passionsData.details?.aiModel || 'gpt-4o',
-                  aiProvider: passionsData.aiProvider || passionsData.details?.aiProvider || 'openai',
-                  analysisTimestamp: passionsData.analysisTimestamp || passionsData.details?.analysisTimestamp || new Date().toISOString()
-                },
-                // Also include these at the top level for compatibility
-                analysisPrompt: passionsData.analysisPrompt || passionsData.details?.analysisPrompt || '',
-                sourceQuotes: passionsData.sourceQuotes || passionsData.details?.sourceQuotes || [],
-                logicSummary: passionsData.logicSummary || passionsData.details?.logicSummary || passionsData.summary || '',
-                aiModel: passionsData.aiModel || passionsData.details?.aiModel || 'gpt-4o',
-                aiProvider: passionsData.aiProvider || passionsData.details?.aiProvider || 'openai',
-                analysisTimestamp: passionsData.analysisTimestamp || passionsData.details?.analysisTimestamp || new Date().toISOString()
+                details: step1Response.aiMetadata.passions.details
               };
             }
             
             if (step1Response.aiMetadata.personality) {
-              const personalityData = step1Response.aiMetadata.personality;
               loadedMetadata.personality = {
-                confidence: personalityData.confidence || 0.8,
-                evidence: personalityData.details?.sourceQuotes || personalityData.sourceQuotes || [],
-                summary: personalityData.summary || 'AI-analyzed personality traits',
-                dataSource: personalityData.dataSource || 'ai_transcript',
+                confidence: step1Response.aiMetadata.personality.confidence || 0.8,
+                evidence: step1Response.aiMetadata.personality.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.personality.summary || 'AI-analyzed personality traits',
+                dataSource: step1Response.aiMetadata.personality.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: {
-                  analysisPrompt: personalityData.analysisPrompt || personalityData.details?.analysisPrompt || '',
-                  sourceQuotes: personalityData.sourceQuotes || personalityData.details?.sourceQuotes || [],
-                  logicSummary: personalityData.logicSummary || personalityData.details?.logicSummary || personalityData.summary || '',
-                  aiModel: personalityData.aiModel || personalityData.details?.aiModel || 'gpt-4o',
-                  aiProvider: personalityData.aiProvider || personalityData.details?.aiProvider || 'openai',
-                  analysisTimestamp: personalityData.analysisTimestamp || personalityData.details?.analysisTimestamp || new Date().toISOString()
-                },
-                // Also include these at the top level for compatibility
-                analysisPrompt: personalityData.analysisPrompt || personalityData.details?.analysisPrompt || '',
-                sourceQuotes: personalityData.sourceQuotes || personalityData.details?.sourceQuotes || [],
-                logicSummary: personalityData.logicSummary || personalityData.details?.logicSummary || personalityData.summary || '',
-                aiModel: personalityData.aiModel || personalityData.details?.aiModel || 'gpt-4o',
-                aiProvider: personalityData.aiProvider || personalityData.details?.aiProvider || 'openai',
-                analysisTimestamp: personalityData.analysisTimestamp || personalityData.details?.analysisTimestamp || new Date().toISOString()
+                details: step1Response.aiMetadata.personality.details
               };
             }
             
             if (step1Response.aiMetadata.techComfortLevel) {
-              const techData = step1Response.aiMetadata.techComfortLevel;
               loadedMetadata.techComfortLevel = {
-                confidence: techData.confidence || 0.8,
-                evidence: techData.details?.sourceQuotes || techData.sourceQuotes || [],
-                summary: techData.summary || 'AI-assessed technology comfort level',
-                dataSource: techData.dataSource || 'ai_transcript',
+                confidence: step1Response.aiMetadata.techComfortLevel.confidence || 0.8,
+                evidence: step1Response.aiMetadata.techComfortLevel.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.techComfortLevel.summary || 'AI-assessed technology comfort level',
+                dataSource: step1Response.aiMetadata.techComfortLevel.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: {
-                  analysisPrompt: techData.analysisPrompt || techData.details?.analysisPrompt || '',
-                  sourceQuotes: techData.sourceQuotes || techData.details?.sourceQuotes || [],
-                  logicSummary: techData.logicSummary || techData.details?.logicSummary || techData.summary || '',
-                  aiModel: techData.aiModel || techData.details?.aiModel || 'gpt-4o',
-                  aiProvider: techData.aiProvider || techData.details?.aiProvider || 'openai',
-                  analysisTimestamp: techData.analysisTimestamp || techData.details?.analysisTimestamp || new Date().toISOString()
-                },
-                // Also include these at the top level for compatibility
-                analysisPrompt: techData.analysisPrompt || techData.details?.analysisPrompt || '',
-                sourceQuotes: techData.sourceQuotes || techData.details?.sourceQuotes || [],
-                logicSummary: techData.logicSummary || techData.details?.logicSummary || techData.summary || '',
-                aiModel: techData.aiModel || techData.details?.aiModel || 'gpt-4o',
-                aiProvider: techData.aiProvider || techData.details?.aiProvider || 'openai',
-                analysisTimestamp: techData.analysisTimestamp || techData.details?.analysisTimestamp || new Date().toISOString()
+                details: step1Response.aiMetadata.techComfortLevel.details
               };
             }
             
             if (step1Response.aiMetadata.freeTimeActivities) {
-              const freeTimeData = step1Response.aiMetadata.freeTimeActivities;
               loadedMetadata.freeTime = {
-                confidence: freeTimeData.confidence || 0.7,
-                evidence: freeTimeData.details?.sourceQuotes || freeTimeData.sourceQuotes || [],
-                summary: freeTimeData.summary || 'AI-extracted free time activities',
-                dataSource: freeTimeData.dataSource || 'ai_transcript',
+                confidence: step1Response.aiMetadata.freeTimeActivities.confidence || 0.7,
+                evidence: step1Response.aiMetadata.freeTimeActivities.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.freeTimeActivities.summary || 'AI-extracted free time activities',
+                dataSource: step1Response.aiMetadata.freeTimeActivities.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: {
-                  analysisPrompt: freeTimeData.analysisPrompt || freeTimeData.details?.analysisPrompt || '',
-                  sourceQuotes: freeTimeData.sourceQuotes || freeTimeData.details?.sourceQuotes || [],
-                  logicSummary: freeTimeData.logicSummary || freeTimeData.details?.logicSummary || freeTimeData.summary || '',
-                  aiModel: freeTimeData.aiModel || freeTimeData.details?.aiModel || 'gpt-4o',
-                  aiProvider: freeTimeData.aiProvider || freeTimeData.details?.aiProvider || 'openai',
-                  analysisTimestamp: freeTimeData.analysisTimestamp || freeTimeData.details?.analysisTimestamp || new Date().toISOString()
-                },
-                // Also include these at the top level for compatibility
-                analysisPrompt: freeTimeData.analysisPrompt || freeTimeData.details?.analysisPrompt || '',
-                sourceQuotes: freeTimeData.sourceQuotes || freeTimeData.details?.sourceQuotes || [],
-                logicSummary: freeTimeData.logicSummary || freeTimeData.details?.logicSummary || freeTimeData.summary || '',
-                aiModel: freeTimeData.aiModel || freeTimeData.details?.aiModel || 'gpt-4o',
-                aiProvider: freeTimeData.aiProvider || freeTimeData.details?.aiProvider || 'openai',
-                analysisTimestamp: freeTimeData.analysisTimestamp || freeTimeData.details?.analysisTimestamp || new Date().toISOString()
+                details: step1Response.aiMetadata.freeTimeActivities.details
               };
             }
             
             if (step1Response.aiMetadata.currentReading) {
-              const readingData = step1Response.aiMetadata.currentReading;
               loadedMetadata.currentReading = {
-                confidence: readingData.confidence || 0.7,
-                evidence: readingData.details?.sourceQuotes || readingData.sourceQuotes || [],
-                summary: readingData.summary || 'AI-extracted reading habits',
-                dataSource: readingData.dataSource || 'ai_transcript',
+                confidence: step1Response.aiMetadata.currentReading.confidence || 0.7,
+                evidence: step1Response.aiMetadata.currentReading.details?.sourceQuotes || [],
+                summary: step1Response.aiMetadata.currentReading.summary || 'AI-extracted reading habits',
+                dataSource: step1Response.aiMetadata.currentReading.dataSource || 'ai_transcript',
                 hasAnalysis: true,
-                details: {
-                  analysisPrompt: readingData.analysisPrompt || readingData.details?.analysisPrompt || '',
-                  sourceQuotes: readingData.sourceQuotes || readingData.details?.sourceQuotes || [],
-                  logicSummary: readingData.logicSummary || readingData.details?.logicSummary || readingData.summary || '',
-                  aiModel: readingData.aiModel || readingData.details?.aiModel || 'gpt-4o',
-                  aiProvider: readingData.aiProvider || readingData.details?.aiProvider || 'openai',
-                  analysisTimestamp: readingData.analysisTimestamp || readingData.details?.analysisTimestamp || new Date().toISOString()
-                },
-                // Also include these at the top level for compatibility
-                analysisPrompt: readingData.analysisPrompt || readingData.details?.analysisPrompt || '',
-                sourceQuotes: readingData.sourceQuotes || readingData.details?.sourceQuotes || [],
-                logicSummary: readingData.logicSummary || readingData.details?.logicSummary || readingData.summary || '',
-                aiModel: readingData.aiModel || readingData.details?.aiModel || 'gpt-4o',
-                aiProvider: readingData.aiProvider || readingData.details?.aiProvider || 'openai',
-                analysisTimestamp: readingData.analysisTimestamp || readingData.details?.analysisTimestamp || new Date().toISOString()
+                details: step1Response.aiMetadata.currentReading.details
               };
             }
             
@@ -1024,7 +914,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Step 2 data already loaded in parallel
+        // Fetch step 2 data with metadata
+        const step2Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, {
+          method: 'GET'
+        });
         const step2Data = step2Response?.stepData;
         if (step2Data) {
           console.log('Step 2 data loaded:', step2Data);
@@ -1110,7 +1003,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           loadedResponses.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
         }
         
-        // Step 3 data already loaded in parallel
+        // Fetch step 3 data with metadata
+        const step3Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
+          method: 'GET'
+        });
         const step3Data = step3Response?.stepData;
         if (step3Data) {
           console.log('Step 3 data loaded:', step3Data);
@@ -1346,7 +1242,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Step 4 data already loaded in parallel
+        // Fetch step 4 data with metadata
+        const step4Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/4/data`, {
+          method: 'GET'
+        });
         const step4Data = step4Response?.stepData;
         if (step4Data) {
           console.log('Step 4 data loaded:', step4Data);
@@ -1402,8 +1301,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         }
         
-        // Step 5 data already loaded in parallel
-        const step5Data = step5Response?.stepData;
+        // Fetch step 5 data
+        const step5Data = await getStepData(5);
         if (step5Data) {
           console.log('Step 5 data loaded:', step5Data);
           Object.keys(step5Data).forEach(key => {
@@ -1517,7 +1416,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     };
     
     loadInitialData();
-  }, [isInitialized, dataInitialized, getStepData, loadAllStepsData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
+  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
   
   // Auto-save to localStorage whenever responses change
   useEffect(() => {

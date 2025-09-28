@@ -28,8 +28,6 @@ import { StepVersionService } from '../services/stepVersionService';
 import { ghlService } from '../services/ghlService';
 import { industryDetectionService } from '../services/industryDetectionService';
 import { BusinessFieldsAnalysisService } from '../services/businessFieldsAnalysisService';
-import { AIMetadataMigrationService } from '../services/aiMetadataMigrationService';
-import { buildAiMetadataEntry, normalizeAiMetadata, normalizeAllAiMetadata } from '../utils/aiMetadataHelpers';
 
 const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
@@ -45,75 +43,6 @@ import {
 } from '../../shared/types/sharedAnalysisWorkflow';
 
 // Normalization utility functions
-// Helper function to handle both old and new metadata formats for backward compatibility
-function getFieldMetadata(metadata: any, fieldName: string, stepNumber: number = 1): any {
-  // Check new structure first (fieldMetadata.step[N].fieldName)
-  if (metadata?.fieldMetadata?.[`step${stepNumber}`]?.[fieldName]) {
-    return metadata.fieldMetadata[`step${stepNumber}`][fieldName];
-  }
-  
-  // Check intermediate structure (step[N].fieldName) 
-  if (metadata?.[`step${stepNumber}`]?.[fieldName]) {
-    return metadata[`step${stepNumber}`][fieldName];
-  }
-  
-  // Map old field names to their analysis names for backward compatibility
-  const oldFieldMap: { [key: string]: string } = {
-    'passions': 'passionAnalysis',
-    'personality': 'personalityAnalysis',
-    'techComfortLevel': 'techComfortAnalysis',
-    'freeTimeActivities': 'freeTimeAnalysis',
-    'currentReading': 'currentReadingAnalysis'
-  };
-  
-  // Check old structure (metadata.fieldAnalysis)
-  const oldFieldName = oldFieldMap[fieldName];
-  if (oldFieldName && metadata?.[oldFieldName]) {
-    return metadata[oldFieldName];
-  }
-  
-  return null;
-}
-
-// Filter keyTasks to only include valid database schema fields
-function filterKeyTasks(tasks: any[]): any[] {
-  if (!Array.isArray(tasks)) return [];
-  
-  return tasks.map(task => {
-    // Only include the fields that exist in the database schema
-    const filteredTask: any = {
-      title: task.title || '',
-      description: task.description || '',
-      impactRating: typeof task.impactRating === 'number' ? task.impactRating : undefined,
-      effortRating: typeof task.effortRating === 'number' ? task.effortRating : undefined,
-    };
-    
-    // Optional fields
-    if (typeof task.estimatedHours === 'number') {
-      filteredTask.estimatedHours = task.estimatedHours;
-    }
-    if (task.priority === 'high' || task.priority === 'medium' || task.priority === 'low') {
-      filteredTask.priority = task.priority;
-    }
-    
-    // Log if we're filtering out any extra fields
-    const extraFields = Object.keys(task).filter(key => 
-      !['title', 'description', 'impactRating', 'effortRating', 'estimatedHours', 'priority'].includes(key)
-    );
-    
-    if (extraFields.length > 0) {
-      SharedAnalysisLogger.debug('Filtering out extra keyTasks fields', {
-        taskTitle: task.title,
-        extraFields: extraFields,
-        originalKeys: Object.keys(task),
-        filteredKeys: Object.keys(filteredTask)
-      });
-    }
-    
-    return filteredTask;
-  });
-}
-
 function normalizeGoals12Months(input: any): Goals12Months {
   // Always return a valid object structure, even for null/undefined input
   if (!input) {
@@ -415,26 +344,11 @@ router.get('/:token/state', async (req, res) => {
       .limit(1);
 
     const submissionData = submission.length > 0 ? submission[0] : null;
-    
-    // DEBUG: Track keyTasks count when retrieving workflow state
-    if (submissionData && submissionData.keyTasks) {
-      console.log(`[GET State] Retrieved ${submissionData.keyTasks.length} keyTasks from database for token ${token}`);
-      if (submissionData.keyTasks.length > 0) {
-        console.log(`[GET State] First task:`, submissionData.keyTasks[0].title || submissionData.keyTasks[0]);
-        console.log(`[GET State] Last task:`, submissionData.keyTasks[submissionData.keyTasks.length - 1].title || submissionData.keyTasks[submissionData.keyTasks.length - 1]);
-      }
-    }
-
-    // Normalize AI metadata before sending to frontend
-    const normalizedSubmissionData = submissionData ? {
-      ...submissionData,
-      aiConfidenceScores: normalizeAllAiMetadata(submissionData.aiConfidenceScores || {})
-    } : null;
 
     res.json({
       success: true,
       workflowState,
-      submissionData: normalizedSubmissionData // Include structured data like coreObjectives
+      submissionData // Include structured data like coreObjectives
     });
 
   } catch (error) {
@@ -646,16 +560,6 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
       }
       
       normalizedStepData = normalizedData;
-    }
-    
-    // Filter keyTasks for Step 5 to ensure only valid schema fields are saved
-    if (step === 5 && normalizedStepData.keyTasks) {
-      normalizedStepData.keyTasks = filterKeyTasks(normalizedStepData.keyTasks);
-      SharedAnalysisLogger.debug('Filtered keyTasks for Step 5', {
-        token,
-        originalCount: stepData.keyTasks?.length || 0,
-        filteredCount: normalizedStepData.keyTasks.length
-      });
     }
 
     // Validate step data based on step number
@@ -919,7 +823,6 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
             .limit(1);
 
           if (meeting.length > 0) {
-            console.log(`[Step 5] Triggering TaskSync with ${stepData.keyTasks?.length || 0} tasks for meeting ${shareLink[0].meetingId}`);
             // Import the sync scheduler and trigger TaskSync sync
             const { globalSyncScheduler } = await import('../services/syncScheduler');
             
@@ -1230,42 +1133,117 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           console.log('DEBUG: Step 1 AI Analysis Result Metadata', {
             token,
             hasMetadata: !!analysisResult.metadata,
-            hasPassionAnalysis: !!getFieldMetadata(analysisResult.metadata, 'passions'),
-            passionAnalysisKeys: Object.keys(getFieldMetadata(analysisResult.metadata, 'passions') || {}),
-            passionPromptLength: getFieldMetadata(analysisResult.metadata, 'passions')?.analysisPrompt?.length || 0,
-            passionQuotesCount: getFieldMetadata(analysisResult.metadata, 'passions')?.sourceQuotes?.length || 0,
-            personalityPromptLength: getFieldMetadata(analysisResult.metadata, 'personality')?.analysisPrompt?.length || 0,
-            personalityQuotesCount: getFieldMetadata(analysisResult.metadata, 'personality')?.sourceQuotes?.length || 0
+            hasPassionAnalysis: !!analysisResult.metadata?.passionAnalysis,
+            passionAnalysisKeys: Object.keys(analysisResult.metadata?.passionAnalysis || {}),
+            passionPromptLength: analysisResult.metadata?.passionAnalysis?.analysisPrompt?.length || 0,
+            passionQuotesCount: analysisResult.metadata?.passionAnalysis?.sourceQuotes?.length || 0,
+            personalityPromptLength: analysisResult.metadata?.personalityAnalysis?.analysisPrompt?.length || 0,
+            personalityQuotesCount: analysisResult.metadata?.personalityAnalysis?.sourceQuotes?.length || 0
           });
           
-          // Add metadata for passions field if analyzed using centralized helper
-          const passionMetadata = getFieldMetadata(analysisResult.metadata, 'passions', 1);
-          if (passionMetadata) {
-            structuredMetadata.passions = buildAiMetadataEntry(passionMetadata);
+          // Add metadata for passions field if analyzed
+          if (analysisResult.metadata?.passionAnalysis) {
+            // DEBUG: Log passion analysis metadata details
+            console.log('DEBUG: Passion Analysis Metadata', {
+              hasAnalysisPrompt: !!analysisResult.metadata.passionAnalysis.analysisPrompt,
+              analysisPromptLength: analysisResult.metadata.passionAnalysis.analysisPrompt?.length || 0,
+              analysisPromptPreview: analysisResult.metadata.passionAnalysis.analysisPrompt?.substring(0, 100) || 'N/A',
+              hasSourceQuotes: !!analysisResult.metadata.passionAnalysis.sourceQuotes,
+              sourceQuotesCount: analysisResult.metadata.passionAnalysis.sourceQuotes?.length || 0,
+              firstQuote: analysisResult.metadata.passionAnalysis.sourceQuotes?.[0] || 'no quotes'
+            });
+            
+            structuredMetadata.passions = {
+              confidence: analysisResult.metadata.passionAnalysis.confidence || 0.5,
+              dataSource: 'ai_analysis',
+              summary: analysisResult.metadata.passionAnalysis.summary || '',
+              details: {
+                analysisPrompt: analysisResult.metadata.passionAnalysis.analysisPrompt || '',
+                sourceQuotes: analysisResult.metadata.passionAnalysis.sourceQuotes || [],
+                aiModel: analysisResult.metadata.passionAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysisResult.metadata.passionAnalysis.aiProvider || 'claude',
+                logicSummary: analysisResult.metadata.passionAnalysis.summary || '',
+                analysisTimestamp: analysisResult.metadata.passionAnalysis.analysisTimestamp || new Date().toISOString(),
+                confidence: analysisResult.metadata.passionAnalysis.confidence || 0.5,
+                summary: analysisResult.metadata.passionAnalysis.summary || ''
+              }
+            };
           }
           
-          // Add metadata for personality field if analyzed using centralized helper
-          const personalityMetadata = getFieldMetadata(analysisResult.metadata, 'personality', 1);
-          if (personalityMetadata) {
-            structuredMetadata.personality = buildAiMetadataEntry(personalityMetadata);
+          // Add metadata for personality field if analyzed
+          if (analysisResult.metadata?.personalityAnalysis) {
+            structuredMetadata.personality = {
+              confidence: analysisResult.metadata.personalityAnalysis.confidence || 0.5,
+              dataSource: 'ai_analysis',
+              summary: analysisResult.metadata.personalityAnalysis.summary || '',
+              details: {
+                analysisPrompt: analysisResult.metadata.personalityAnalysis.analysisPrompt || '',
+                sourceQuotes: analysisResult.metadata.personalityAnalysis.sourceQuotes || [],
+                aiModel: analysisResult.metadata.personalityAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysisResult.metadata.personalityAnalysis.aiProvider || 'claude',
+                logicSummary: analysisResult.metadata.personalityAnalysis.summary || '',
+                analysisTimestamp: analysisResult.metadata.personalityAnalysis.analysisTimestamp || new Date().toISOString(),
+                confidence: analysisResult.metadata.personalityAnalysis.confidence || 0.5,
+                summary: analysisResult.metadata.personalityAnalysis.summary || ''
+              }
+            };
           }
           
-          // Add metadata for techComfortLevel field if analyzed using centralized helper
-          const techComfortMetadata = getFieldMetadata(analysisResult.metadata, 'techComfortLevel', 1);
-          if (techComfortMetadata) {
-            structuredMetadata.techComfortLevel = buildAiMetadataEntry(techComfortMetadata);
+          // Add metadata for techComfortLevel field if analyzed
+          if (analysisResult.metadata?.techComfortAnalysis) {
+            structuredMetadata.techComfortLevel = {
+              confidence: analysisResult.metadata.techComfortAnalysis.confidence || 0.5,
+              dataSource: 'ai_analysis',
+              summary: analysisResult.metadata.techComfortAnalysis.summary || '',
+              details: {
+                analysisPrompt: analysisResult.metadata.techComfortAnalysis.analysisPrompt || '',
+                sourceQuotes: analysisResult.metadata.techComfortAnalysis.sourceQuotes || [],
+                aiModel: analysisResult.metadata.techComfortAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysisResult.metadata.techComfortAnalysis.aiProvider || 'claude',
+                logicSummary: analysisResult.metadata.techComfortAnalysis.summary || '',
+                analysisTimestamp: analysisResult.metadata.techComfortAnalysis.analysisTimestamp || new Date().toISOString(),
+                confidence: analysisResult.metadata.techComfortAnalysis.confidence || 0.5,
+                summary: analysisResult.metadata.techComfortAnalysis.summary || ''
+              }
+            };
           }
           
-          // Add metadata for freeTimeActivities field if analyzed using centralized helper
-          const freeTimeMetadata = getFieldMetadata(analysisResult.metadata, 'freeTimeActivities', 1);
-          if (freeTimeMetadata) {
-            structuredMetadata.freeTimeActivities = buildAiMetadataEntry(freeTimeMetadata);
+          // Add metadata for freeTimeActivities field if analyzed
+          if (analysisResult.metadata?.freeTimeAnalysis) {
+            structuredMetadata.freeTimeActivities = {
+              confidence: analysisResult.metadata.freeTimeAnalysis.confidence || 0.5,
+              dataSource: 'ai_analysis',
+              summary: analysisResult.metadata.freeTimeAnalysis.summary || '',
+              details: {
+                analysisPrompt: analysisResult.metadata.freeTimeAnalysis.analysisPrompt || '',
+                sourceQuotes: analysisResult.metadata.freeTimeAnalysis.sourceQuotes || [],
+                aiModel: analysisResult.metadata.freeTimeAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysisResult.metadata.freeTimeAnalysis.aiProvider || 'claude',
+                logicSummary: analysisResult.metadata.freeTimeAnalysis.summary || '',
+                analysisTimestamp: analysisResult.metadata.freeTimeAnalysis.analysisTimestamp || new Date().toISOString(),
+                confidence: analysisResult.metadata.freeTimeAnalysis.confidence || 0.5,
+                summary: analysisResult.metadata.freeTimeAnalysis.summary || ''
+              }
+            };
           }
           
-          // Add metadata for currentReading field if analyzed using centralized helper
-          const currentReadingMetadata = getFieldMetadata(analysisResult.metadata, 'currentReading', 1);
-          if (currentReadingMetadata) {
-            structuredMetadata.currentReading = buildAiMetadataEntry(currentReadingMetadata);
+          // Add metadata for currentReading field if analyzed
+          if (analysisResult.metadata?.currentReadingAnalysis) {
+            structuredMetadata.currentReading = {
+              confidence: analysisResult.metadata.currentReadingAnalysis.confidence || 0.5,
+              dataSource: 'ai_analysis',
+              summary: analysisResult.metadata.currentReadingAnalysis.summary || '',
+              details: {
+                analysisPrompt: analysisResult.metadata.currentReadingAnalysis.analysisPrompt || '',
+                sourceQuotes: analysisResult.metadata.currentReadingAnalysis.sourceQuotes || [],
+                aiModel: analysisResult.metadata.currentReadingAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysisResult.metadata.currentReadingAnalysis.aiProvider || 'claude',
+                logicSummary: analysisResult.metadata.currentReadingAnalysis.summary || '',
+                analysisTimestamp: analysisResult.metadata.currentReadingAnalysis.analysisTimestamp || new Date().toISOString(),
+                confidence: analysisResult.metadata.currentReadingAnalysis.confidence || 0.5,
+                summary: analysisResult.metadata.currentReadingAnalysis.summary || ''
+              }
+            };
           }
           
           const updatedAiScores = {
@@ -1331,31 +1309,29 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
         if (currentSubmission.length > 0) {
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
-          // Extract Step 2 metadata using bracket notation to handle union type
-          const step2Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step2'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzed: true,
             analysisTimestamp: new Date().toISOString(),
             confidence: analysisResult.overallConfidence,
             // Add business-specific analysis metadata from BusinessOverviewOrchestrator
-            sources: step2Meta?.sources || [],
-            websiteAnalysis: step2Meta?.websiteAnalysis,
-            industryTypeAnalysis: step2Meta?.industryTypeAnalysis,
-            businessDescriptionAnalysis: step2Meta?.businessDescriptionAnalysis,
-            businessRunningLengthAnalysis: step2Meta?.businessRunningLengthAnalysis,
-            primaryClientTypesAnalysis: step2Meta?.primaryClientTypesAnalysis,
-            coreCompanyValuesAnalysis: step2Meta?.coreCompanyValuesAnalysis,
-            currentSoftwareToolsAnalysis: step2Meta?.currentSoftwareToolsAnalysis,
-            socialPagesAnalysis: step2Meta?.socialPagesAnalysis,
+            sources: analysisResult.metadata?.sources || [],
+            websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
+            industryTypeAnalysis: analysisResult.metadata?.industryTypeAnalysis,
+            businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
+            businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
+            primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
+            coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
+            currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
+            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis,
             // Add detailed field-specific evidence from EnhancedBusinessAnalysisService
-            primaryClientTypesEvidence: step2Meta?.clientTypesAnalysis?.evidenceQuotes || [],
-            coreCompanyValuesEvidence: step2Meta?.companyValuesAnalysis?.evidenceQuotes || [],
-            currentSoftwareToolsEvidence: step2Meta?.softwareToolsAnalysis?.evidenceQuotes || [],
+            primaryClientTypesEvidence: analysisResult.metadata?.clientTypesAnalysis?.evidenceQuotes || [],
+            coreCompanyValuesEvidence: analysisResult.metadata?.companyValuesAnalysis?.evidenceQuotes || [],
+            currentSoftwareToolsEvidence: analysisResult.metadata?.softwareToolsAnalysis?.evidenceQuotes || [],
             // Field-specific confidence scores
-            primaryClientTypesConfidence: step2Meta?.clientTypesAnalysis?.confidence,
-            coreCompanyValuesConfidence: step2Meta?.companyValuesAnalysis?.confidence,
-            currentSoftwareToolsConfidence: step2Meta?.softwareToolsAnalysis?.confidence
+            primaryClientTypesConfidence: analysisResult.metadata?.clientTypesAnalysis?.confidence,
+            coreCompanyValuesConfidence: analysisResult.metadata?.companyValuesAnalysis?.confidence,
+            currentSoftwareToolsConfidence: analysisResult.metadata?.softwareToolsAnalysis?.confidence
           };
 
           // Update both the actual data fields AND aiConfidenceScores in database
@@ -1490,23 +1466,21 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           
           // Save Step 3 AI analysis metadata to aiConfidenceScores
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
-          // Extract Step 3 metadata using bracket notation to handle union type
-          const step3Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step3'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzedStep3: true,
             analysisTimestampStep3: new Date().toISOString(),
             confidenceStep3: analysisResult.overallConfidence,
             // Add operational insights-specific analysis metadata
-            currentChallengesAnalysis: step3Meta?.currentChallengesAnalysis,
-            goals12MonthsAnalysis: step3Meta?.goals12MonthsAnalysis,
-            timeAllocationAnalysis: step3Meta?.timeAllocationAnalysis,
-            teamStructureAnalysis: step3Meta?.teamStructureAnalysis,
-            busyImpactAnalysis: step3Meta?.busyImpactAnalysis,
+            currentChallengesAnalysis: analysisResult.metadata?.currentChallengesAnalysis,
+            goals12MonthsAnalysis: analysisResult.metadata?.goals12MonthsAnalysis,
+            timeAllocationAnalysis: analysisResult.metadata?.timeAllocationAnalysis,
+            teamStructureAnalysis: analysisResult.metadata?.teamStructureAnalysis,
+            busyImpactAnalysis: analysisResult.metadata?.busyImpactAnalysis,
             // Add detailed evidence if available
-            currentChallengesEvidence: step3Meta?.currentChallengesEvidence || [],
-            goals12MonthsEvidence: step3Meta?.goals12MonthsEvidence || [],
-            sourcesStep3: step3Meta?.sources || []
+            currentChallengesEvidence: analysisResult.metadata?.currentChallengesEvidence || [],
+            goals12MonthsEvidence: analysisResult.metadata?.goals12MonthsEvidence || [],
+            sourcesStep3: analysisResult.metadata?.sources || []
           };
           
           await db
@@ -1554,24 +1528,22 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
         if (currentSubmission.length > 0) {
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
-          // Extract Step 4 metadata using bracket notation to handle union type
-          const step4Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step4'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzed: true,
             analysisTimestamp: new Date().toISOString(),
             confidence: analysisResult.overallConfidence,
-            enhancedObjectives: step4Meta?.enhancedObjectives,
-            rawObjectives: step4Meta?.rawObjectives,
-            analysisMetadata: step4Meta?.analysisMetadata,
-            source: step4Meta?.source || 'Enhanced Multi-Source Analysis'
+            enhancedObjectives: analysisResult.metadata.enhancedObjectives,
+            rawObjectives: analysisResult.metadata.rawObjectives,
+            analysisMetadata: analysisResult.metadata.analysisMetadata,
+            source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
           };
 
           // Get existing objectives to preserve approval status
           const existingObjectives = currentSubmission[0].coreObjectives || [];
           
           // Extract simplified objectives from enhanced objectives while preserving approval status
-          const simplifiedObjectives = step4Meta?.enhancedObjectives?.map((obj: any, index: number) => {
+          const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any, index: number) => {
             // Check if there's an existing objective with approval status
             const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
             const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
@@ -1594,7 +1566,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }) || [];
           
           // Convert enhanced objectives to tasks with impact/effort ratings
-          const simplifiedTasks = step4Meta?.enhancedObjectives?.flatMap((obj: any) => 
+          const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
             obj.dependencies?.map((dep: string) => {
               // Convert priority to impact/effort ratings
               const priority = obj.priority || 'medium';
@@ -1611,9 +1583,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
                 priority: priority
               };
             }) || []
-          ) || []; // Removed .slice(0, 5) to allow all tasks through
-          
-          console.log(`[Step 5] Generated ${simplifiedTasks.length} tasks from enhanced objectives`);
+          ).slice(0, 5) || [];
           
           // Save enhanced objectives data to database
           // Note: Step 4 should NOT save keyTasks - that's Step 5's responsibility
@@ -1630,7 +1600,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           SharedAnalysisLogger.info('Enhanced objectives analysis saved to database', {
             token,
             confidence: analysisResult.overallConfidence,
-            objectivesCount: step4Meta?.enhancedObjectives?.length || 0
+            objectivesCount: analysisResult.metadata.enhancedObjectives?.length || 0
           });
           
           // Mark Step 4 as complete after successful AI analysis and data save
@@ -1663,25 +1633,11 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             keyTasksAnalysis: analysisResult.metadata
           };
           
-          // Filter keyTasks to only include fields accepted by the database schema
-          const filteredKeyTasks = filterKeyTasks(stepData.keyTasks || []);
-          
-          // Log task counts for debugging production issues
-          console.log(`[Step 5 Save] Tasks received from AI: ${stepData.keyTasks?.length || 0}`);
-          console.log(`[Step 5 Save] Tasks after filtering: ${filteredKeyTasks.length}`);
-          console.log(`[Step 5 Save] About to save ${filteredKeyTasks.length} tasks to database`);
-          
-          // DEBUG: Log first and last task to verify all are present
-          if (filteredKeyTasks.length > 0) {
-            console.log(`[Step 5 Save] First task:`, filteredKeyTasks[0].title);
-            console.log(`[Step 5 Save] Last task:`, filteredKeyTasks[filteredKeyTasks.length - 1].title);
-          }
-          
           // Save the key tasks from Step 5 analysis
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
-              keyTasks: filteredKeyTasks,
+              keyTasks: stepData.keyTasks || [],
               talentWorkHours: stepData.talentWorkHours || undefined,
               talentWorkTimezone: stepData.talentWorkTimezone || undefined,
               aiConfidenceScores: updatedAiScores,
@@ -1863,7 +1819,19 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
               
               if (metadata) {
                 // Direct field metadata (from individual field analysis)
-                step3FieldMetadata[fieldPath] = buildAiMetadataEntry(metadata, `AI analyzed ${fieldPath}`);
+                step3FieldMetadata[fieldPath] = {
+                  dataSource: 'ai_analysis',
+                  confidence: Math.round((metadata.confidence || 0.75) * 100),
+                  summary: metadata.summary || `AI analyzed ${fieldPath}`,
+                  details: {
+                    analysisPrompt: metadata.analysisPrompt || `Extract ${fieldPath} information`,
+                    sourceQuotes: metadata.sourceQuotes || [],
+                    aiModel: metadata.aiModel || 'claude-3-5-sonnet-20241022',
+                    aiProvider: metadata.aiProvider || 'claude',
+                    logicSummary: metadata.logicSummary || metadata.summary || `Analyzed ${fieldPath}`,
+                    analysisTimestamp: metadata.analysisTimestamp || new Date().toISOString()
+                  }
+                };
               } else {
                 // Try to get metadata from aggregate analysis
                 let aggregateMetadata: any = null;
@@ -1890,7 +1858,19 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
                 }
                 
                 if (aggregateMetadata) {
-                  step3FieldMetadata[fieldPath] = buildAiMetadataEntry(aggregateMetadata, `AI analyzed ${fieldPath}`);
+                  step3FieldMetadata[fieldPath] = {
+                    dataSource: 'ai_analysis',
+                    confidence: Math.round((aggregateMetadata.confidence || 0.75) * 100),
+                    summary: aggregateMetadata.summary || `AI analyzed ${fieldPath}`,
+                    details: {
+                      analysisPrompt: aggregateMetadata.analysisPrompt || `Extract ${fieldPath.replace(/\./g, ' ')} information`,
+                      sourceQuotes: aggregateMetadata.sourceQuotes || [],
+                      aiModel: aggregateMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+                      aiProvider: aggregateMetadata.aiProvider || 'claude',
+                      logicSummary: aggregateMetadata.logicSummary || aggregateMetadata.summary || `Analyzed ${fieldPath}`,
+                      analysisTimestamp: aggregateMetadata.analysisTimestamp || new Date().toISOString()
+                    }
+                  };
                 } else {
                   // Default metadata for fields without analysis
                   step3FieldMetadata[fieldPath] = {
@@ -1917,8 +1897,8 @@ router.get('/:token/step/:stepNumber/ai-suggestions', async (req, res) => {
             });
             
             // Include fieldMetadata in updatedAiScores
-            (updatedAiScores as any).fieldMetadata = {
-              ...((currentAiScores as any)?.fieldMetadata || {}),
+            updatedAiScores.fieldMetadata = {
+              ...((currentAiScores.fieldMetadata as any) || {}),
               step3: step3FieldMetadata
             };
 
@@ -2129,42 +2109,24 @@ router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
 });
 
 router.get('/:token/step/:stepNumber/data', async (req, res) => {
-  console.log('[SHARED-WORKFLOW] Step data request received:', {
-    token: req.params.token,
-    stepNumber: req.params.stepNumber,
-    url: req.url,
-    method: req.method
-  });
-  
   try {
     const { token, stepNumber } = req.params;
     const step = parseInt(stepNumber, 10);
-    
-    console.log('[SHARED-WORKFLOW] Parsed step number:', { step, isValid: !isNaN(step) });
 
     if (isNaN(step) || step < 1 || step > 6) {
-      console.log('[SHARED-WORKFLOW] Invalid step number, returning 400');
       return res.status(400).json({
         success: false,
         message: 'Invalid step number'
       });
     }
 
-    console.log('[SHARED-WORKFLOW] Fetching submission from database for token:', token);
-    
     const submission = await db
       .select()
       .from(sharedAnalysisWorkflowSubmissions)
       .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
       .limit(1);
-    
-    console.log('[SHARED-WORKFLOW] Database query result:', {
-      found: submission.length > 0,
-      submissionId: submission.length > 0 ? submission[0].id : null
-    });
 
     if (submission.length === 0) {
-      console.log('[SHARED-WORKFLOW] Submission not found, returning 404');
       return res.status(404).json({
         success: false,
         message: 'Submission not found'
@@ -2212,17 +2174,8 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Return data specific to the requested step with automatic AI analysis for step 1
     if (step === 1) {
-      console.log('[SHARED-WORKFLOW] Processing Step 1 data request');
-      
       // Check if we need to fetch GHL contact data
       const needsGHLData = !data.fullName?.trim() || !data.email?.trim() || !data.mobile?.trim();
-      
-      console.log('[SHARED-WORKFLOW] GHL data check:', {
-        needsGHLData,
-        hasFullName: !!data.fullName?.trim(),
-        hasEmail: !!data.email?.trim(),
-        hasMobile: !!data.mobile?.trim()
-      });
       
       if (needsGHLData) {
         // Get the meeting ID from the share link to fetch GHL data
@@ -2236,72 +2189,51 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const meetingId = shareLink[0].meetingId;
           SharedAnalysisLogger.info('Fetching GHL contact data for step 1', { token, meetingId });
           
-          try {
-            console.log('[SHARED-WORKFLOW] Attempting to fetch GHL contact data for meeting:', meetingId);
-            const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
-            console.log('[SHARED-WORKFLOW] GHL contact data received:', {
-              source: contactData.source,
-              hasData: contactData.source !== 'none'
-            });
+          const contactData = await GHLContactPrefillingService.getContactDataForMeeting(meetingId);
+          
+          if (contactData.source !== 'none') {
+            // Update the submission with GHL data if fields are missing
+            const updates: any = {};
             
-            if (contactData.source !== 'none') {
-              // Update the submission with GHL data if fields are missing
-              const updates: any = {};
-              
-              if (!data.fullName?.trim() && contactData.fullName) {
-                updates.fullName = contactData.fullName;
-                data.fullName = contactData.fullName;
-              }
-              if (!data.email?.trim() && contactData.email) {
-                updates.email = contactData.email;
-                data.email = contactData.email;
-              }
-              if (!data.mobile?.trim() && contactData.mobile) {
-                updates.mobile = contactData.mobile;
-                data.mobile = contactData.mobile;
-              }
-              
-              if (Object.keys(updates).length > 0) {
-                // Get existing aiConfidenceScores to preserve them
-                const existingAiConfidenceScores = data.aiConfidenceScores || {};
-                
-                // Update the database with GHL data AND aiConfidenceScores
-                await db
-                  .update(sharedAnalysisWorkflowSubmissions)
-                  .set({
-                    ...updates,
-                    aiConfidenceScores: {
-                      ...existingAiConfidenceScores,
-                      prefilledFrom: 'ghl_crm',
-                      prefilledConfidence: 0.95,
-                      prefilledTimestamp: new Date().toISOString()
-                    },
-                    lastModifiedAt: new Date()
-                  })
-                  .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
-                
-                SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
-                  token,
-                  fieldsUpdated: Object.keys(updates),
-                  source: contactData.source,
-                  prefilledFrom: 'ghl_crm'
-                });
-              }
+            if (!data.fullName?.trim() && contactData.fullName) {
+              updates.fullName = contactData.fullName;
+              data.fullName = contactData.fullName;
             }
-          } catch (ghlError) {
-            // Log the error but continue with empty GHL data
-            console.error('[SHARED-WORKFLOW] GHL contact fetch error:', {
-              error: ghlError instanceof Error ? ghlError.message : String(ghlError),
-              stack: ghlError instanceof Error ? ghlError.stack : undefined,
-              meetingId,
-              token
-            });
-            SharedAnalysisLogger.warn('Failed to fetch GHL contact data, continuing without prefill', {
-              token,
-              meetingId,
-              error: ghlError instanceof Error ? ghlError.message : String(ghlError)
-            });
-            // Continue with existing data - no need to throw error
+            if (!data.email?.trim() && contactData.email) {
+              updates.email = contactData.email;
+              data.email = contactData.email;
+            }
+            if (!data.mobile?.trim() && contactData.mobile) {
+              updates.mobile = contactData.mobile;
+              data.mobile = contactData.mobile;
+            }
+            
+            if (Object.keys(updates).length > 0) {
+              // Get existing aiConfidenceScores to preserve them
+              const existingAiConfidenceScores = data.aiConfidenceScores || {};
+              
+              // Update the database with GHL data AND aiConfidenceScores
+              await db
+                .update(sharedAnalysisWorkflowSubmissions)
+                .set({
+                  ...updates,
+                  aiConfidenceScores: {
+                    ...existingAiConfidenceScores,
+                    prefilledFrom: 'ghl_crm',
+                    prefilledConfidence: 0.95,
+                    prefilledTimestamp: new Date().toISOString()
+                  },
+                  lastModifiedAt: new Date()
+                })
+                .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+              
+              SharedAnalysisLogger.info('Updated step 1 with GHL contact data', {
+                token,
+                fieldsUpdated: Object.keys(updates),
+                source: contactData.source,
+                prefilledFrom: 'ghl_crm'
+              });
+            }
           }
         }
       }
@@ -2536,11 +2468,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                         analysisStatus: 'completed',
                         analysisTimestamp: new Date().toISOString(),
                         confidence: analysisResult.overallConfidence,
-                        passionAnalysis: getFieldMetadata(analysisResult.metadata, 'passions'),
-                        personalityAnalysis: getFieldMetadata(analysisResult.metadata, 'personality'),
-                        techComfortAnalysis: getFieldMetadata(analysisResult.metadata, 'techComfortLevel'),
-                        freeTimeAnalysis: getFieldMetadata(analysisResult.metadata, 'freeTimeActivities'),
-                        currentReadingAnalysis: getFieldMetadata(analysisResult.metadata, 'currentReading'),
+                        passionAnalysis: analysisResult.metadata?.passionAnalysis,
+                        personalityAnalysis: analysisResult.metadata?.personalityAnalysis,
+                        techComfortAnalysis: analysisResult.metadata?.techComfortAnalysis,
+                        freeTimeAnalysis: analysisResult.metadata?.freeTimeAnalysis,
+                        currentReadingAnalysis: analysisResult.metadata?.currentReadingAnalysis,
                         // Add any missing properties from aiConfidenceScores type definition
                       },
                       lastModifiedAt: new Date(),
@@ -2816,24 +2748,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         metadata.autoAnalyzed = aiScores.autoAnalyzed;
         metadata.analysisTimestamp = aiScores.analysisTimestamp;
         metadata.confidence = aiScores.confidence;
-        
-        // Create step1 metadata structure for backward compatibility
-        metadata.step1 = metadata.step1 || {};
-        
         if (aiScores.passionAnalysis) {
-          metadata.step1.passions = aiScores.passionAnalysis;
+          metadata.passionAnalysis = aiScores.passionAnalysis;
         }
         if (aiScores.personalityAnalysis) {
-          metadata.step1.personality = aiScores.personalityAnalysis;
+          metadata.personalityAnalysis = aiScores.personalityAnalysis;
         }
         if (aiScores.techComfortAnalysis) {
-          metadata.step1.techComfortLevel = aiScores.techComfortAnalysis;
+          metadata.techComfortAnalysis = aiScores.techComfortAnalysis;
         }
         if (aiScores.freeTimeAnalysis) {
-          metadata.step1.freeTimeActivities = aiScores.freeTimeAnalysis;
+          metadata.freeTimeAnalysis = aiScores.freeTimeAnalysis;
         }
         if (aiScores.currentReadingAnalysis) {
-          metadata.step1.currentReading = aiScores.currentReadingAnalysis;
+          metadata.currentReadingAnalysis = aiScores.currentReadingAnalysis;
         }
       }
       
@@ -2877,7 +2805,19 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             metadata.socialPagesAnalysis = socialAnalysis;
           } else {
             // Add details structure if missing
-            metadata.socialPagesAnalysis = buildAiMetadataEntry(socialAnalysis, 'Social media pages extracted from transcript');
+            metadata.socialPagesAnalysis = {
+              ...socialAnalysis,
+              details: {
+                analysisPrompt: socialAnalysis.analysisPrompt || 'Extract social media pages and profiles from conversation',
+                sourceQuotes: socialAnalysis.sourceQuotes || [],
+                aiModel: socialAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: socialAnalysis.aiProvider || 'claude',
+                logicSummary: socialAnalysis.logicSummary || socialAnalysis.summary || 'Social media pages extracted from transcript',
+                analysisTimestamp: socialAnalysis.analysisTimestamp || socialAnalysis.timestamp,
+                confidence: socialAnalysis.confidence || 0.7,
+                summary: socialAnalysis.summary || 'Social media pages extracted from transcript'
+              }
+            };
           }
         }
         
@@ -2994,15 +2934,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
       
       // Helper function to determine data source from prefilled info
-      const getDataSource = (prefilledFrom: any): string => {
-        // Ensure prefilledFrom is a string before calling toLowerCase
-        if (!prefilledFrom || typeof prefilledFrom !== 'string') return 'transcript';
-        
-        const prefilledLower = prefilledFrom.toLowerCase();
-        if (prefilledLower.includes('ghl') || prefilledLower.includes('gohighlevel')) {
+      const getDataSource = (prefilledFrom: string | undefined): string => {
+        if (!prefilledFrom) return 'transcript';
+        if (prefilledFrom.toLowerCase().includes('ghl') || prefilledFrom.toLowerCase().includes('gohighlevel')) {
           return 'ghl_crm';
         }
-        if (prefilledLower.includes('crm')) {
+        if (prefilledFrom.toLowerCase().includes('crm')) {
           return 'crm';
         }
         return 'transcript';
@@ -3579,29 +3516,21 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
       }
       
-      // Normalize all AI metadata to ensure proper details structure
-      const normalizedAiMetadata: Record<string, any> = {};
-      Object.entries(aiMetadata).forEach(([key, value]) => {
-        normalizedAiMetadata[key] = normalizeAiMetadata(value);
-      });
-      
       SharedAnalysisLogger.info('DEBUG: extractAiMetadata function complete', {
         token,
         step,
-        finalAiMetadata: normalizedAiMetadata,
-        aiMetadataKeys: Object.keys(normalizedAiMetadata),
-        aiMetadataFieldCount: Object.keys(normalizedAiMetadata).length,
-        detailedAiMetadata: Object.entries(normalizedAiMetadata).map(([key, value]) => ({
+        finalAiMetadata: aiMetadata,
+        aiMetadataKeys: Object.keys(aiMetadata),
+        aiMetadataFieldCount: Object.keys(aiMetadata).length,
+        detailedAiMetadata: Object.entries(aiMetadata).map(([key, value]) => ({
           field: key,
           dataSource: value?.dataSource,
           confidence: value?.confidence,
-          summary: value?.summary,
-          hasDetails: !!value?.details,
-          hasAnalysisPrompt: !!value?.details?.analysisPrompt
+          summary: value?.summary
         }))
       });
       
-      return normalizedAiMetadata;
+      return aiMetadata;
     };
 
     // DEBUG: Log data before extractAiMetadata function call
@@ -3632,61 +3561,39 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
 
     // Generate aiMetadata for the response
     const aiMetadata = extractAiMetadata(data.aiConfidenceScores);
-    
-    // Apply normalization to ensure all AI metadata has proper details structure
-    const normalizedAiMetadata = normalizeAllAiMetadata(aiMetadata);
 
     // DEBUG: Log the final response being sent
     SharedAnalysisLogger.info('DEBUG: Final response being sent', {
       token,
       step,
-      aiMetadataKeys: Object.keys(normalizedAiMetadata),
-      aiMetadataFreeTimeActivities: normalizedAiMetadata.freeTimeActivities,
-      aiMetadataCurrentReading: normalizedAiMetadata.currentReading,
+      aiMetadataKeys: Object.keys(aiMetadata),
+      aiMetadataFreeTimeActivities: aiMetadata.freeTimeActivities,
+      aiMetadataCurrentReading: aiMetadata.currentReading,
       stepDataHasFreeTimeActivities: !!stepData.freeTimeActivities,
       stepDataHasCurrentReading: !!stepData.currentReading,
       metadataKeys: Object.keys(metadata),
-      hasFreeTimeAnalysisInMetadata: !!getFieldMetadata(metadata, 'freeTimeActivities'),
-      hasCurrentReadingAnalysisInMetadata: !!getFieldMetadata(metadata, 'currentReading'),
-      normalizedCount: Object.keys(normalizedAiMetadata).length
+      hasFreeTimeAnalysisInMetadata: !!metadata.freeTimeAnalysis,
+      hasCurrentReadingAnalysisInMetadata: !!metadata.currentReadingAnalysis
     });
 
     res.json({
       success: true,
       stepData,
-      aiMetadata: normalizedAiMetadata,
+      aiMetadata,
       metadata,
       step,
       isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false
     });
 
   } catch (error) {
-    console.error('[SHARED-WORKFLOW] CRITICAL ERROR in step data endpoint:', {
-      error: error instanceof Error ? error.message : String(error),
-      stack: error instanceof Error ? error.stack : undefined,
-      token: req.params.token,
-      step: parseInt(req.params.stepNumber),
-      errorType: error?.constructor?.name,
-      errorDetails: error
-    });
-    
     SharedAnalysisLogger.error('Failed to get step data', error, { 
       token: req.params.token,
       step: parseInt(req.params.stepNumber) 
     });
     
-    // Send more detailed error in development, generic in production
-    const errorMessage = process.env.NODE_ENV === 'development' 
-      ? `Failed to get step data: ${error instanceof Error ? error.message : 'Unknown error'}`
-      : 'Failed to get step data';
-    
     res.status(500).json({
       success: false,
-      message: errorMessage,
-      ...(process.env.NODE_ENV === 'development' && {
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined
-      })
+      message: 'Failed to get step data'
     });
   }
 });
@@ -3742,7 +3649,6 @@ router.post('/:token/complete', async (req, res) => {
             .limit(1);
 
           if (meeting.length > 0) {
-            console.log(`[Step 5] Triggering TaskSync with ${submissionData.keyTasks?.length || 0} tasks for meeting ${shareLink[0].meetingId}`);
             // Import the sync scheduler and trigger TaskSync sync
             const { globalSyncScheduler } = await import('../services/syncScheduler');
             
@@ -4061,7 +3967,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             SharedAnalysisLogger.info(`AI analysis completed for step ${step} in ${perfTime}ms (confidence: ${aiResult.overallConfidence})`, {
               fieldsExtracted: Object.keys(aiResult.data).length,
               hasPassionAnalysis: !!aiResult.data.passions,
-              passionQuotesFound: getFieldMetadata(aiResult.metadata, 'passions')?.evidenceQuotes?.length || 0,
+              passionQuotesFound: aiResult.metadata?.passionAnalysis?.evidenceQuotes?.length || 0,
               action: 'ai_analysis'
             });
 
@@ -4083,101 +3989,96 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
             enhancedMetadata = {};
             
             // Add metadata for passions field if analyzed
-            const passionMetadata = getFieldMetadata(aiResult.metadata, 'passions');
-            if (passionMetadata) {
+            if (aiResult.metadata?.passionAnalysis) {
               enhancedMetadata.passions = {
-                confidence: passionMetadata.confidence || 0.5,
+                confidence: aiResult.metadata.passionAnalysis.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: passionMetadata.summary || '',
+                summary: aiResult.metadata.passionAnalysis.summary || '',
                 details: {
-                  analysisPrompt: passionMetadata.analysisPrompt || '',
-                  sourceQuotes: passionMetadata.sourceQuotes || [],
-                  aiModel: passionMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: passionMetadata.aiProvider || 'claude',
-                  logicSummary: passionMetadata.summary || '',
-                  analysisTimestamp: passionMetadata.analysisTimestamp || new Date().toISOString(),
-                  confidence: passionMetadata.confidence || 0.5,
-                  summary: passionMetadata.summary || ''
+                  analysisPrompt: aiResult.metadata.passionAnalysis.analysisPrompt || '',
+                  sourceQuotes: aiResult.metadata.passionAnalysis.sourceQuotes || [],
+                  aiModel: aiResult.metadata.passionAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: aiResult.metadata.passionAnalysis.aiProvider || 'claude',
+                  logicSummary: aiResult.metadata.passionAnalysis.summary || '',
+                  analysisTimestamp: aiResult.metadata.passionAnalysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: aiResult.metadata.passionAnalysis.confidence || 0.5,
+                  summary: aiResult.metadata.passionAnalysis.summary || ''
                 }
               };
             }
             
             // Add metadata for personality field if analyzed
-            const personalityMetadata = getFieldMetadata(aiResult.metadata, 'personality');
-            if (personalityMetadata) {
+            if (aiResult.metadata?.personalityAnalysis) {
               enhancedMetadata.personality = {
-                confidence: personalityMetadata.confidence || 0.5,
+                confidence: aiResult.metadata.personalityAnalysis.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: personalityMetadata.summary || '',
+                summary: aiResult.metadata.personalityAnalysis.summary || '',
                 details: {
-                  analysisPrompt: personalityMetadata.analysisPrompt || '',
-                  sourceQuotes: personalityMetadata.sourceQuotes || [],
-                  aiModel: personalityMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: personalityMetadata.aiProvider || 'claude',
-                  logicSummary: personalityMetadata.summary || '',
-                  analysisTimestamp: personalityMetadata.analysisTimestamp || new Date().toISOString(),
-                  confidence: personalityMetadata.confidence || 0.5,
-                  summary: personalityMetadata.summary || ''
+                  analysisPrompt: aiResult.metadata.personalityAnalysis.analysisPrompt || '',
+                  sourceQuotes: aiResult.metadata.personalityAnalysis.sourceQuotes || [],
+                  aiModel: aiResult.metadata.personalityAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: aiResult.metadata.personalityAnalysis.aiProvider || 'claude',
+                  logicSummary: aiResult.metadata.personalityAnalysis.summary || '',
+                  analysisTimestamp: aiResult.metadata.personalityAnalysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: aiResult.metadata.personalityAnalysis.confidence || 0.5,
+                  summary: aiResult.metadata.personalityAnalysis.summary || ''
                 }
               };
             }
             
             // Add metadata for techComfortLevel field if analyzed
-            const techComfortMetadata = getFieldMetadata(aiResult.metadata, 'techComfortLevel');
-            if (techComfortMetadata) {
+            if (aiResult.metadata?.techComfortAnalysis) {
               enhancedMetadata.techComfortLevel = {
-                confidence: techComfortMetadata.confidence || 0.5,
+                confidence: aiResult.metadata.techComfortAnalysis.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: techComfortMetadata.summary || '',
+                summary: aiResult.metadata.techComfortAnalysis.summary || '',
                 details: {
-                  analysisPrompt: techComfortMetadata.analysisPrompt || '',
-                  sourceQuotes: techComfortMetadata.sourceQuotes || [],
-                  aiModel: techComfortMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: techComfortMetadata.aiProvider || 'claude',
-                  logicSummary: techComfortMetadata.summary || '',
-                  analysisTimestamp: techComfortMetadata.analysisTimestamp || new Date().toISOString(),
-                  confidence: techComfortMetadata.confidence || 0.5,
-                  summary: techComfortMetadata.summary || ''
+                  analysisPrompt: aiResult.metadata.techComfortAnalysis.analysisPrompt || '',
+                  sourceQuotes: aiResult.metadata.techComfortAnalysis.sourceQuotes || [],
+                  aiModel: aiResult.metadata.techComfortAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: aiResult.metadata.techComfortAnalysis.aiProvider || 'claude',
+                  logicSummary: aiResult.metadata.techComfortAnalysis.summary || '',
+                  analysisTimestamp: aiResult.metadata.techComfortAnalysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: aiResult.metadata.techComfortAnalysis.confidence || 0.5,
+                  summary: aiResult.metadata.techComfortAnalysis.summary || ''
                 }
               };
             }
             
             // Add metadata for freeTimeActivities field if analyzed
-            const freeTimeMetadata = getFieldMetadata(aiResult.metadata, 'freeTimeActivities');
-            if (freeTimeMetadata) {
+            if (aiResult.metadata?.freeTimeAnalysis) {
               enhancedMetadata.freeTimeActivities = {
-                confidence: freeTimeMetadata.confidence || 0.5,
+                confidence: aiResult.metadata.freeTimeAnalysis.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: freeTimeMetadata.summary || '',
+                summary: aiResult.metadata.freeTimeAnalysis.summary || '',
                 details: {
-                  analysisPrompt: freeTimeMetadata.analysisPrompt || '',
-                  sourceQuotes: freeTimeMetadata.sourceQuotes || [],
-                  aiModel: freeTimeMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: freeTimeMetadata.aiProvider || 'claude',
-                  logicSummary: freeTimeMetadata.summary || '',
-                  analysisTimestamp: freeTimeMetadata.analysisTimestamp || new Date().toISOString(),
-                  confidence: freeTimeMetadata.confidence || 0.5,
-                  summary: freeTimeMetadata.summary || ''
+                  analysisPrompt: aiResult.metadata.freeTimeAnalysis.analysisPrompt || '',
+                  sourceQuotes: aiResult.metadata.freeTimeAnalysis.sourceQuotes || [],
+                  aiModel: aiResult.metadata.freeTimeAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: aiResult.metadata.freeTimeAnalysis.aiProvider || 'claude',
+                  logicSummary: aiResult.metadata.freeTimeAnalysis.summary || '',
+                  analysisTimestamp: aiResult.metadata.freeTimeAnalysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: aiResult.metadata.freeTimeAnalysis.confidence || 0.5,
+                  summary: aiResult.metadata.freeTimeAnalysis.summary || ''
                 }
               };
             }
             
             // Add metadata for currentReading field if analyzed
-            const currentReadingMetadata = getFieldMetadata(aiResult.metadata, 'currentReading', 1);
-            if (currentReadingMetadata) {
+            if (aiResult.metadata?.currentReadingAnalysis) {
               enhancedMetadata.currentReading = {
-                confidence: currentReadingMetadata.confidence || 0.5,
+                confidence: aiResult.metadata.currentReadingAnalysis.confidence || 0.5,
                 dataSource: 'ai_analysis',
-                summary: currentReadingMetadata.summary || '',
+                summary: aiResult.metadata.currentReadingAnalysis.summary || '',
                 details: {
-                  analysisPrompt: currentReadingMetadata.analysisPrompt || '',
-                  sourceQuotes: currentReadingMetadata.sourceQuotes || [],
-                  aiModel: currentReadingMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: currentReadingMetadata.aiProvider || 'claude',
-                  logicSummary: currentReadingMetadata.summary || '',
-                  analysisTimestamp: currentReadingMetadata.analysisTimestamp || new Date().toISOString(),
-                  confidence: currentReadingMetadata.confidence || 0.5,
-                  summary: currentReadingMetadata.summary || ''
+                  analysisPrompt: aiResult.metadata.currentReadingAnalysis.analysisPrompt || '',
+                  sourceQuotes: aiResult.metadata.currentReadingAnalysis.sourceQuotes || [],
+                  aiModel: aiResult.metadata.currentReadingAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: aiResult.metadata.currentReadingAnalysis.aiProvider || 'claude',
+                  logicSummary: aiResult.metadata.currentReadingAnalysis.summary || '',
+                  analysisTimestamp: aiResult.metadata.currentReadingAnalysis.analysisTimestamp || new Date().toISOString(),
+                  confidence: aiResult.metadata.currentReadingAnalysis.confidence || 0.5,
+                  summary: aiResult.metadata.currentReadingAnalysis.summary || ''
                 }
               };
             }
@@ -4249,7 +4150,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         enhancedMetadata = aiConfidenceScores.fieldMetadata.step3;
         
         SharedAnalysisLogger.info('Step 3 metadata loaded from database', {
-          tempToken,
+          token,
           hasCurrentChallengesMetadata: !!enhancedMetadata.currentChallenges,
           hasGoals12MonthsMetadata: !!enhancedMetadata.goals12Months,
           hasTeamStructureMetadata: !!enhancedMetadata.teamStructure,
@@ -4260,7 +4161,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       } else {
         enhancedMetadata = {};
         SharedAnalysisLogger.info('No Step 3 metadata found in database', {
-          tempToken,
+          token,
           hasFieldMetadata: !!aiConfidenceScores?.fieldMetadata,
           hasStep3: !!aiConfidenceScores?.fieldMetadata?.step3
         });
@@ -4291,10 +4192,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
               priority: priority
             };
           }) || []
-        ); // FIXED: Removed .slice(0, 5) to allow all tasks through
-        
-        // Log task count for debugging
-        console.log(`[Step 4 Load] Generated ${enhancedTasks.length} tasks from ${simplifiedObjectives.length} objectives`);
+        ).slice(0, 5);
         
         stepData = {
           coreObjectives: simplifiedObjectives,
@@ -4393,10 +4291,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
                     priority: obj.priority || 'medium',
                     estimatedHours: 10
                   })) || []
-                ); // FIXED: Removed .slice(0, 5) to allow all tasks through
-                
-                // Log task count for debugging
-                console.log(`[Step 4 AI Analysis] Generated ${enhancedTasks.length} tasks from ${simplifiedObjectives.length} objectives`);
+                ).slice(0, 5);
                 
                 stepData = {
                   coreObjectives: simplifiedObjectives,
@@ -4443,8 +4338,9 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
 
     // Debug logging for step 2 response
     if (step === 2) {
+      const { token } = req.params;
       SharedAnalysisLogger.info('DEBUG: Step 2 response being sent', {
-        tempToken,
+        token,
         stepDataKeys: Object.keys(stepData),
         hasSocialPages: !!stepData.socialPages,
         socialPagesLength: Array.isArray(stepData.socialPages) ? stepData.socialPages.length : 'not_array',
@@ -5131,50 +5027,6 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       }
     }
 
-    // Generate Step 4 and Step 5 metadata if objectives and tasks are available
-    let step4Metadata: any = {};
-    let step5Metadata: any = {};
-    
-    // Step 4 metadata for objectives
-    if (phase2Data.coreObjectives && phase2Data.coreObjectives.length > 0) {
-      step4Metadata.coreObjectives = {
-        fieldName: 'coreObjectives',
-        confidence: 0.8,
-        dataSource: 'ai_transcript',
-        analysisPrompt: 'Identify and extract the main business objectives from the conversation',
-        sourceQuotes: phase2Data.coreObjectives.slice(0, 3).map((obj: any) => ({
-          quote: typeof obj === 'string' ? obj : obj.text || obj.objective || 'Business objective',
-          timestamp: new Date().toISOString(),
-          reasoning: 'Identified as a key business objective',
-          confidence: 0.8
-        })),
-        aiModel: 'claude-3-5-sonnet-20241022',
-        aiProvider: 'anthropic',
-        analysisTimestamp: new Date().toISOString(),
-        logicSummary: 'Extracted core business objectives based on discussion context'
-      };
-    }
-    
-    // Step 5 metadata for key tasks
-    if (phase2Data.keyTasks && phase2Data.keyTasks.length > 0) {
-      step5Metadata.keyTasks = {
-        fieldName: 'keyTasks',
-        confidence: 0.8,
-        dataSource: 'ai_transcript',
-        analysisPrompt: 'Generate actionable tasks based on identified objectives and challenges',
-        sourceQuotes: phase2Data.keyTasks.slice(0, 5).map((task: any) => ({
-          quote: task.title || task.description || 'Task to complete',
-          timestamp: new Date().toISOString(),
-          reasoning: `Task for outcome: ${task.outcome || 'Business growth'}. Impact: ${task.impactRating || 5}/10`,
-          confidence: 0.8
-        })),
-        aiModel: 'claude-3-5-sonnet-20241022',
-        aiProvider: 'anthropic',
-        analysisTimestamp: new Date().toISOString(),
-        logicSummary: 'Generated actionable tasks with impact and effort ratings based on objectives'
-      };
-    }
-
     // Combine all data for saving
     const allData = {
       ...phase1Data,
@@ -5189,13 +5041,13 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
         enhancedObjectives: analysisResults.phase2.enhancedObjectives || [],
         rawObjectives: analysisResults.phase2.rawObjectives || [],
         source: 'Comprehensive AI Analysis',
-        // Store all metadata in the correct nested structure for retrieval
+        // Add Step 1 metadata with proper structure
+        ...step1Metadata,
+        // Add Step 2 metadata with proper structure
+        ...step2Metadata,
+        // Add Step 3 metadata in the correct nested structure for retrieval
         fieldMetadata: {
-          step1: step1Metadata,
-          step2: step2Metadata,
-          step3: step3Metadata,
-          step4: step4Metadata,
-          step5: step5Metadata
+          step3: step3Metadata
         }
       },
       aiAnalysisMetadata: {
@@ -6763,302 +6615,6 @@ router.get('/link/:linkId/workflow/analysis-status', async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to get analysis status'
-    });
-  }
-});
-
-// Helper function to parse JSON string or return as-is
-function parseJsonField(value: any, defaultValue: any = null): any {
-  if (!value) return defaultValue;
-  if (typeof value === 'string') {
-    try {
-      return JSON.parse(value);
-    } catch {
-      return value;
-    }
-  }
-  return value;
-}
-
-// Helper function to ensure array format
-function ensureArray(value: any, defaultValue: any[] = []): any[] {
-  if (!value) return defaultValue;
-  
-  // Try to parse if it's a string
-  const parsed = parseJsonField(value, null);
-  if (Array.isArray(parsed)) return parsed;
-  
-  // If it's not an array but has value, wrap it
-  if (parsed) return [parsed];
-  
-  return defaultValue;
-}
-
-// Get complete workflow submission for a meeting
-router.get('/meeting/:meetingId/complete-submission', async (req, res) => {
-  try {
-    const meetingId = parseInt(req.params.meetingId, 10);
-    
-    if (isNaN(meetingId)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid meeting ID'
-      });
-    }
-
-    // Find the most recent submission for this meeting
-    const submission = await db
-      .select()
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
-      .orderBy(desc(sharedAnalysisWorkflowSubmissions.lastModifiedAt))
-      .limit(1);
-
-    if (submission.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'No workflow submission found for this meeting'
-      });
-    }
-
-    const data = submission[0];
-    
-    // Check if workflow is completed (all 5 steps done)
-    const isCompleted = data.currentStep >= 5 || data.isCompleted;
-    
-    if (!isCompleted) {
-      return res.status(404).json({
-        success: false,
-        message: 'Workflow is not yet completed for this meeting',
-        currentStep: data.currentStep
-      });
-    }
-
-    // Helper to normalize goals12Months from object to array
-    const normalizeGoals = (goals: any): any[] => {
-      if (!goals) return [];
-      
-      // Parse if it's a JSON string
-      const parsed = parseJsonField(goals, null);
-      if (!parsed) return [];
-      
-      // If it's already an array, return it
-      if (Array.isArray(parsed)) return parsed;
-      
-      // If it's the structured object, combine all goals
-      if (typeof parsed === 'object') {
-        const allGoals = [];
-        if (parsed.transcriptGoals) allGoals.push(...ensureArray(parsed.transcriptGoals));
-        if (parsed.industryBenchmarkGoals) allGoals.push(...ensureArray(parsed.industryBenchmarkGoals));
-        if (parsed.suggestedGoals) allGoals.push(...ensureArray(parsed.suggestedGoals));
-        return allGoals;
-      }
-      
-      return [];
-    };
-
-    // Helper to normalize time allocation
-    const normalizeTimeAllocation = (timeData: any): any => {
-      // Try both timeAllocation and timeAllocationData fields
-      const source = timeData || data.timeAllocationData;
-      if (!source) return null;
-      
-      const parsed = parseJsonField(source, null);
-      if (!parsed) return null;
-      
-      // Map possible field variations to standard names
-      return {
-        adminWork: parsed.adminWork ?? parsed.admin ?? 0,
-        clientWork: parsed.clientWork ?? parsed.clients ?? parsed.client ?? 0,
-        businessDevelopment: parsed.businessDevelopment ?? parsed.bizDev ?? parsed.business ?? 0,
-        other: parsed.other ?? 0
-      };
-    };
-
-    // Helper to normalize team structure
-    const normalizeTeamStructure = (teamData: any): any => {
-      // Try both teamStructure and teamStructureData fields
-      const source = teamData || data.teamStructureData;
-      if (!source) return null;
-      
-      const parsed = parseJsonField(source, null);
-      if (!parsed) return null;
-      
-      return {
-        totalEmployees: parsed.totalEmployees ?? parsed.total ?? 0,
-        roles: ensureArray(parsed.roles)
-      };
-    };
-
-    // Structure the complete submission data for all 5 steps
-    const completeSubmission = {
-      id: data.id,
-      meetingId: data.meetingId,
-      shareToken: data.shareToken,
-      currentStep: data.currentStep,
-      isCompleted: data.isCompleted,
-      completedAt: data.completedAt,
-      
-      // Step 1: Personal Profile
-      step1: {
-        fullName: data.fullName || '',
-        email: data.email || '',
-        mobile: data.mobile || '',
-        passions: parseJsonField(data.passions, ''),
-        personality: parseJsonField(data.personality, ''),
-        techComfortLevel: data.techComfortLevel || '',
-        freeTimeActivities: parseJsonField(data.freeTimeActivities, ''),
-        currentReading: parseJsonField(data.currentReading, '')
-      },
-      
-      // Step 2: Business Intelligence - ensure arrays are properly parsed
-      step2: {
-        industryType: ensureArray(data.industryType),
-        businessDescription: data.businessDescription || '',
-        primaryClientTypes: ensureArray(data.primaryClientTypes),
-        coreCompanyValues: ensureArray(data.coreCompanyValues),
-        businessRunningLength: data.businessRunningLength || '',
-        currentSoftwareTools: ensureArray(data.currentSoftwareTools),
-        website: data.website || '',
-        socialPages: ensureArray(data.socialPages)
-      },
-      
-      // Step 3: Operational Insights - normalize complex fields
-      step3: {
-        currentChallenges: ensureArray(data.currentChallenges),
-        goals12Months: normalizeGoals(data.goals12Months),
-        timeAllocation: normalizeTimeAllocation(data.timeAllocationData),
-        teamStructure: normalizeTeamStructure(data.teamStructureData),
-        busyImpact: parseJsonField(data.busyImpactData, null)
-      },
-      
-      // Step 4: Role Objectives - ensure it's an array
-      step4: {
-        coreObjectives: ensureArray(data.coreObjectives)
-      },
-      
-      // Step 5: Key Tasks - ensure it's an array
-      step5: {
-        keyTasks: ensureArray(data.keyTasks)
-      },
-      
-      // AI Metadata and scores
-      aiMetadata: parseJsonField((data as any).aiAnalysisMetadata || (data as any).aiMetadata, {}),
-      aiScores: parseJsonField(data.aiConfidenceScores, {})
-    };
-
-    res.json({
-      success: true,
-      submission: completeSubmission
-    });
-
-  } catch (error) {
-    SharedAnalysisLogger.error('Failed to get complete workflow submission', error, { 
-      meetingId: parseInt(req.params.meetingId) 
-    });
-    res.status(500).json({
-      success: false,
-      message: 'Failed to get workflow submission',
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
-});
-
-// AI Metadata Migration Endpoints
-
-/**
- * POST /api/shared-analysis-workflow/migrate/metadata
- * Run AI metadata migration for all or specific submissions
- */
-router.post('/migrate/metadata', async (req, res) => {
-  try {
-    const { shareToken } = req.body;
-    
-    SharedAnalysisLogger.info('Starting AI metadata migration', {
-      shareToken: shareToken || 'all',
-      requestedBy: req.session?.userId || 'anonymous'
-    });
-
-    const stats = await AIMetadataMigrationService.runMigration(shareToken);
-
-    res.json({
-      success: true,
-      stats,
-      message: `Migration completed: ${stats.updatedRecords} records updated, ${stats.skippedRecords} skipped`
-    });
-  } catch (error) {
-    SharedAnalysisLogger.error('AI metadata migration failed', error);
-    res.status(500).json({
-      success: false,
-      message: 'Migration failed',
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
-});
-
-/**
- * GET /api/shared-analysis-workflow/migrate/verify/:shareToken
- * Verify migration status for a specific submission
- */
-router.get('/migrate/verify/:shareToken', async (req, res) => {
-  try {
-    const { shareToken } = req.params;
-    
-    const verification = await AIMetadataMigrationService.verifyMigration(shareToken);
-
-    res.json({
-      success: true,
-      verification,
-      message: verification.success ? 
-        'Submission has proper fieldMetadata structure' : 
-        'Submission needs migration'
-    });
-  } catch (error) {
-    SharedAnalysisLogger.error('Migration verification failed', error, { 
-      shareToken: req.params.shareToken 
-    });
-    res.status(500).json({
-      success: false,
-      message: 'Verification failed',
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
-});
-
-/**
- * POST /api/shared-analysis-workflow/migrate/test
- * Test migration with the provided share token
- */
-router.post('/migrate/test', async (req, res) => {
-  try {
-    // Test with the specific share token provided in requirements
-    const testToken = req.body.shareToken || 'tf_a34969da4e2db8cf0fb723e535cea97f0f83bfc3ebd9ea20f7d2cff88f355a0b';
-    
-    SharedAnalysisLogger.info('Testing migration with token', { shareToken: testToken });
-    
-    // First verify current state
-    const beforeVerification = await AIMetadataMigrationService.verifyMigration(testToken);
-    
-    // Run migration
-    const stats = await AIMetadataMigrationService.runMigration(testToken);
-    
-    // Verify after migration
-    const afterVerification = await AIMetadataMigrationService.verifyMigration(testToken);
-    
-    res.json({
-      success: true,
-      testToken,
-      before: beforeVerification,
-      migrationStats: stats,
-      after: afterVerification,
-      message: `Test completed. Fields with metadata: ${Object.keys(afterVerification.stepCoverage).reduce((acc, step) => acc + afterVerification.stepCoverage[step].length, 0)}`
-    });
-  } catch (error) {
-    SharedAnalysisLogger.error('Migration test failed', error);
-    res.status(500).json({
-      success: false,
-      message: 'Test failed',
-      error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
 });
