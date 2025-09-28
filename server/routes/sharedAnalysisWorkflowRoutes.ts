@@ -3029,81 +3029,37 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       };
       
       // Check for prefilled fields from GHL/CRM
-      SharedAnalysisLogger.info('DEBUG: Checking for prefilled fields', {
-        token,
-        step,
-        hasPrefilledFrom: !!aiConfidenceScores.prefilledFrom,
-        prefilledFromValue: aiConfidenceScores.prefilledFrom,
-        prefilledFromType: typeof aiConfidenceScores.prefilledFrom
-      });
-      
       if (aiConfidenceScores.prefilledFrom) {
         const dataSource = getDataSource(aiConfidenceScores.prefilledFrom);
         const confidence = Math.round((aiConfidenceScores.prefilledConfidence || 0.95) * 100);
         
-        SharedAnalysisLogger.info('DEBUG: Processing prefilled fields', {
-          token,
-          step,
-          prefilledFrom: aiConfidenceScores.prefilledFrom,
-          detectedDataSource: dataSource,
-          calculatedConfidence: confidence,
-          isStep1: step === 1
-        });
-        
         // Add metadata for common step 1 fields that might be prefilled
         if (step === 1) {
           const step1Fields = ['fullName', 'email', 'mobile'];
-          SharedAnalysisLogger.info('DEBUG: Processing step 1 fields for prefilled data', {
-            token,
-            step,
-            step1Fields,
-            stepDataFieldsAvailable: step1Fields.map(field => ({
-              fieldName: field,
-              hasValue: !!stepData[field],
-              value: stepData[field]
-            }))
-          });
-          
           step1Fields.forEach(fieldName => {
-            SharedAnalysisLogger.info('DEBUG: Processing individual field', {
-              token,
-              step,
-              fieldName,
-              hasFieldValue: !!stepData[fieldName],
-              fieldValue: stepData[fieldName],
-              willAddToAiMetadata: !!stepData[fieldName]
-            });
-            
             if (stepData[fieldName] && !isDataField(fieldName)) {
-              const fieldMetadata = {
-                dataSource,
-                confidence,
-                summary: getSummary(dataSource, fieldName)
-              };
+              // Check if metadata already exists in aiConfidenceScores from database (e.g., GHL metadata)
+              // Don't create new metadata if it already exists with correct attribution
+              const existingMetadata = aiConfidenceScores[fieldName];
               
-              aiMetadata[fieldName] = fieldMetadata;
-              
-              SharedAnalysisLogger.info('DEBUG: Added field to aiMetadata', {
-                token,
-                step,
-                fieldName,
-                addedMetadata: fieldMetadata
-              });
+              if (existingMetadata && existingMetadata.dataSource) {
+                // Use existing metadata from database (preserves GHL attribution)
+                aiMetadata[fieldName] = existingMetadata;
+              } else {
+                // Create new metadata based on prefilledFrom
+                const fieldMetadata = {
+                  dataSource,
+                  confidence,
+                  summary: getSummary(dataSource, fieldName)
+                };
+                
+                aiMetadata[fieldName] = fieldMetadata;
+                
+              }
             } else {
-              SharedAnalysisLogger.info('DEBUG: Skipped field - no value', {
-                token,
-                step,
-                fieldName,
-                stepDataValue: stepData[fieldName]
-              });
             }
           });
         } else {
-          SharedAnalysisLogger.info('DEBUG: Skipped step 1 processing - not step 1', {
-            token,
-            step,
-            actualStep: step
-          });
         }
       }
       
@@ -3111,38 +3067,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       if (step === 1 && !aiConfidenceScores.prefilledFrom) {
         const step1Fields = ['fullName', 'email', 'mobile'];
         
-        // Debug each field individually BEFORE filtering
-        SharedAnalysisLogger.info('DEBUG: Fallback logic starting', {
-          token,
-          step,
-          step1Fields,
-          stepDataKeys: Object.keys(stepData),
-          autoAnalyzed: aiConfidenceScores.autoAnalyzed,
-          prefilledFrom: aiConfidenceScores.prefilledFrom,
-          stepDataValues: {
-            fullName: stepData.fullName,
-            email: stepData.email,
-            mobile: stepData.mobile
-          }
-        });
-        
         step1Fields.forEach(fieldName => {
           const hasValue = stepData[fieldName] && stepData[fieldName].trim();
           const hasAiAnalysis = aiConfidenceScores.autoAnalyzed && 
             (fieldName === 'passions' || fieldName === 'personality' || 
              fieldName === 'techComfortLevel' || fieldName === 'freeTimeActivities');
           
-          SharedAnalysisLogger.info('DEBUG: Field evaluation', {
-            token,
-            fieldName,
-            hasValue: !!hasValue,
-            fieldValue: stepData[fieldName],
-            fieldValueType: typeof stepData[fieldName],
-            fieldValueTrimmed: stepData[fieldName] ? stepData[fieldName].trim() : null,
-            hasAiAnalysis,
-            autoAnalyzed: aiConfidenceScores.autoAnalyzed,
-            wouldInclude: hasValue && !hasAiAnalysis
-          });
         });
         
         const ghlPrefilledFields = step1Fields.filter(fieldName => {
@@ -3162,19 +3092,23 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
         
         if (ghlPrefilledFields.length > 0) {
-          SharedAnalysisLogger.info('DEBUG: Fallback GHL field detection', {
-            token,
-            detectedGhlFields: ghlPrefilledFields,
-            fieldValues: ghlPrefilledFields.map(f => ({ field: f, value: stepData[f] }))
-          });
-          
           ghlPrefilledFields.forEach(fieldName => {
             if (!isDataField(fieldName)) {
-              aiMetadata[fieldName] = {
-                dataSource: 'ghl_crm',
-                confidence: 95,
-                summary: 'Data synced from GoHighLevel CRM'
-              };
+              // Check if metadata already exists in aiConfidenceScores from database
+              const existingMetadata = aiConfidenceScores[fieldName];
+              
+              if (existingMetadata && existingMetadata.dataSource) {
+                // Use existing metadata from database (preserves correct attribution)
+                aiMetadata[fieldName] = existingMetadata;
+              } else {
+                // Create new GHL metadata for fallback detection
+                aiMetadata[fieldName] = {
+                  dataSource: 'ghl_crm',
+                  confidence: 95,
+                  summary: 'Data synced from GoHighLevel CRM'
+                };
+                
+              }
             }
           });
         }
@@ -3182,17 +3116,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       
       // Process all Step 1 fields to ensure they have metadata
       if (step === 1) {
-        SharedAnalysisLogger.info('DEBUG: Processing ALL Step 1 fields for metadata', {
-          token,
-          step,
-          autoAnalyzed: aiConfidenceScores.autoAnalyzed,
-          hasPassionAnalysis: !!aiConfidenceScores.passionAnalysis,
-          hasPersonalityAnalysis: !!aiConfidenceScores.personalityAnalysis,
-          hasTechComfortAnalysis: !!aiConfidenceScores.techComfortAnalysis,
-          hasFreeTimeAnalysis: !!aiConfidenceScores.freeTimeAnalysis,
-          hasCurrentReadingAnalysis: !!aiConfidenceScores.currentReadingAnalysis,
-          allAiConfidenceScoreKeys: Object.keys(aiConfidenceScores)
-        });
 
         // Define all Step 1 fields with their corresponding analysis keys
         // Check for individual field metadata stored directly in aiConfidenceScores
