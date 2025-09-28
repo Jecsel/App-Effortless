@@ -495,7 +495,7 @@ export function StepPersonalProfile({
           });
           
           if (response.status === 'completed') {
-            console.log('✅ AI analysis completed, updating fields');
+            console.log('✅ AI analysis completed, updating fields and metadata');
             
             // Update form fields with new data
             if (response.updatedFields?.passions && !form.getValues('passions')) {
@@ -519,13 +519,31 @@ export function StepPersonalProfile({
               setPrefilledFields(prev => new Set([...Array.from(prev), 'currentReading']));
             }
             
-            // Update metadata to stop polling
-            setAiAnalysisMetadata({
-              ...aiAnalysisMetadata,
-              analysisStatus: 'completed',
-              analysisTimestamp: response.timestamp,
-              confidence: response.confidence
-            });
+            // Update metadata for brain icons if provided
+            if (response.aiMetadata) {
+              console.log('📊 Updating AI metadata for brain icons:', response.aiMetadata);
+              
+              // Merge new metadata with existing metadata
+              const updatedMetadata = {
+                ...aiAnalysisMetadata,
+                ...response.aiMetadata
+              };
+              
+              setAiAnalysisMetadata({
+                ...updatedMetadata,
+                analysisStatus: 'completed',
+                analysisTimestamp: response.timestamp,
+                confidence: response.confidence
+              });
+            } else {
+              // Update metadata to stop polling even if no metadata provided
+              setAiAnalysisMetadata({
+                ...aiAnalysisMetadata,
+                analysisStatus: 'completed',
+                analysisTimestamp: response.timestamp,
+                confidence: response.confidence
+              });
+            }
             
             clearInterval(pollInterval);
           } else if (response.status === 'failed') {

@@ -2084,7 +2084,63 @@ router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
     const data = submission[0];
     const aiScores = data.aiConfidenceScores as any || {};
     
-    // Return analysis status and any newly analyzed fields
+    // Build metadata for each field that has AI analysis
+    const fieldMetadata: any = {};
+    
+    // Check for freeTimeActivities metadata
+    if (aiScores.freeTimeAnalysis) {
+      fieldMetadata.freeTimeActivities = {
+        confidence: aiScores.freeTimeAnalysis.confidence || 0.7,
+        evidence: aiScores.freeTimeAnalysis.evidence || [],
+        summary: aiScores.freeTimeAnalysis.summary || 'AI-analyzed free time activities',
+        dataSource: 'ai_transcript',
+        hasAnalysis: true
+      };
+    }
+    
+    // Check for currentReading metadata
+    if (aiScores.currentReadingAnalysis) {
+      fieldMetadata.currentReading = {
+        confidence: aiScores.currentReadingAnalysis.confidence || 0.7,
+        evidence: aiScores.currentReadingAnalysis.evidence || [],
+        summary: aiScores.currentReadingAnalysis.summary || 'AI-analyzed current reading habits',
+        dataSource: 'ai_transcript',
+        hasAnalysis: true
+      };
+    }
+    
+    // Check for other Step 1 field metadata
+    if (aiScores.passionAnalysis) {
+      fieldMetadata.passions = {
+        confidence: aiScores.passionAnalysis.confidence || 0.8,
+        evidence: aiScores.passionAnalysis.evidence || [],
+        summary: aiScores.passionAnalysis.summary || 'AI-analyzed passions from discussion',
+        dataSource: 'ai_transcript',
+        hasAnalysis: true
+      };
+    }
+    
+    if (aiScores.personalityAnalysis) {
+      fieldMetadata.personality = {
+        confidence: aiScores.personalityAnalysis.confidence || 0.8,
+        evidence: aiScores.personalityAnalysis.evidence || [],
+        summary: aiScores.personalityAnalysis.summary || 'AI-analyzed personality traits',
+        dataSource: 'ai_transcript',
+        hasAnalysis: true
+      };
+    }
+    
+    if (aiScores.techComfortAnalysis) {
+      fieldMetadata.techComfortLevel = {
+        confidence: aiScores.techComfortAnalysis.confidence || 0.7,
+        evidence: aiScores.techComfortAnalysis.evidence || [],
+        summary: aiScores.techComfortAnalysis.summary || 'AI-analyzed tech comfort level',
+        dataSource: 'ai_transcript',
+        hasAnalysis: true
+      };
+    }
+    
+    // Return analysis status and any newly analyzed fields with metadata
     res.json({
       success: true,
       status: aiScores.analysisStatus || 'idle',
@@ -2097,7 +2153,9 @@ router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
         techComfortLevel: data.techComfortLevel,
         freeTimeActivities: data.freeTimeActivities,
         currentReading: data.currentReading
-      }
+      },
+      // Include metadata for brain icons
+      aiMetadata: fieldMetadata
     });
   } catch (error) {
     SharedAnalysisLogger.error('Failed to get analysis status', error, { token: req.params.token });
