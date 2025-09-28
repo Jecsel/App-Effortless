@@ -1447,6 +1447,117 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     loadInitialData();
   }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
   
+  // Poll for Step 1 AI-analyzed data updates after clear and re-analyze
+  useEffect(() => {
+    if (!dataInitialized || !shareToken) return;
+    
+    // Check if we have basic GHL data but missing AI fields
+    const hasGHLData = responses.fullName || responses.email || responses.mobile;
+    const missingAIFields = !responses.passions && !responses.personality && !responses.techComfort;
+    
+    if (!hasGHLData || !missingAIFields) return;
+    
+    console.log('Starting polling for Step 1 AI data updates...');
+    
+    const pollForUpdates = async () => {
+      try {
+        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        
+        const step1Data = step1Response?.stepData;
+        if (step1Data) {
+          // Check if we have new AI-analyzed fields
+          let hasNewData = false;
+          const updates: Record<string, any> = {};
+          
+          // Check for new AI fields
+          if (step1Data.passions && !responses.passions) {
+            updates.passions = step1Data.passions;
+            hasNewData = true;
+          }
+          if (step1Data.personality && !responses.personality) {
+            updates.personality = step1Data.personality;
+            hasNewData = true;
+          }
+          if (step1Data.techComfortLevel && !responses.techComfort) {
+            const techComfortMapping: Record<string, string> = {
+              'beginner': 'Beginner - Need help with basics',
+              'intermediate': 'Intermediate - Can handle most tasks', 
+              'advanced': 'Advanced - Very comfortable',
+              'expert': 'Expert - Can troubleshoot anything'
+            };
+            const mappedValue = techComfortMapping[step1Data.techComfortLevel];
+            if (mappedValue) {
+              updates.techComfort = mappedValue;
+              hasNewData = true;
+            }
+          }
+          if (step1Data.currentReading && !responses.currentReading) {
+            updates.currentReading = step1Data.currentReading;
+            hasNewData = true;
+          }
+          if (step1Data.freeTimeActivities && !responses.freeTime) {
+            updates.freeTime = step1Data.freeTimeActivities;
+            hasNewData = true;
+          }
+          
+          // Apply updates if we found new data
+          if (hasNewData) {
+            console.log('Found new Step 1 AI data:', updates);
+            setResponses(prev => ({ ...prev, ...updates }));
+            
+            // Also update AI metadata if available
+            if (step1Response?.aiMetadata) {
+              const newMetadata: Record<string, any> = {};
+              
+              // Update metadata for newly loaded fields
+              Object.keys(step1Response.aiMetadata).forEach(field => {
+                if (updates[field] || updates[field === 'freeTimeActivities' ? 'freeTime' : field]) {
+                  newMetadata[field === 'freeTimeActivities' ? 'freeTime' : field] = step1Response.aiMetadata[field];
+                }
+              });
+              
+              if (Object.keys(newMetadata).length > 0) {
+                setAiMetadata(prev => ({ ...prev, ...newMetadata }));
+              }
+            }
+            
+            // Stop polling once we have the data
+            return true;
+          }
+        }
+        
+        return false;
+      } catch (error) {
+        console.error('Error polling for Step 1 updates:', error);
+        return false;
+      }
+    };
+    
+    // Poll every 3 seconds for up to 30 seconds
+    let pollCount = 0;
+    const maxPolls = 10;
+    const pollInterval = setInterval(async () => {
+      pollCount++;
+      
+      const foundData = await pollForUpdates();
+      
+      if (foundData || pollCount >= maxPolls) {
+        clearInterval(pollInterval);
+        if (pollCount >= maxPolls) {
+          console.log('Stopped polling after maximum attempts');
+        }
+      }
+    }, 3000);
+    
+    return () => {
+      clearInterval(pollInterval);
+    };
+  }, [dataInitialized, shareToken, responses.fullName, responses.email, responses.mobile, 
+      responses.passions, responses.personality, responses.techComfort, 
+      responses.currentReading, responses.freeTime]);
+  
   // Auto-save to localStorage whenever responses change
   useEffect(() => {
     if (dataInitialized && Object.keys(responses).length > 0) {
