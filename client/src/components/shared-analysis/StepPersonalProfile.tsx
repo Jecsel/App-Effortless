@@ -71,6 +71,8 @@ interface PrefilledMetadata {
   autoAnalyzed?: boolean;
   analysisTimestamp?: string;
   confidence?: number;
+  dataSources?: Record<string, string>; // Added to store field data sources
+  [key: string]: any; // Allow dynamic property access for analysis fields
   passionAnalysis?: {
     sourceQuotes: Array<{
       quote: string;
@@ -533,7 +535,7 @@ export function StepPersonalProfile({
               };
               
               const dataSources: Record<string, string> = {};
-              const updatedPrefilledMetadata: any = { ...prefilledMetadata };
+              const updatedPrefilledMetadata: PrefilledMetadata = { ...prefilledMetadata };
               
               // Process each metadata field
               Object.entries(fieldMapping).forEach(([apiField, frontendField]) => {
