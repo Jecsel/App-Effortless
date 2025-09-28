@@ -290,13 +290,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           
           // Start polling for data completion
           let attempts = 0;
-          const maxAttempts = 20; // More attempts for Step 1 as AI analysis can take time
+          const maxAttempts = 160; // 6-8 minutes of polling for complete data
           const getPollingInterval = (attempt: number) => {
             if (attempt === 0) return 0;     // First attempt: immediate
-            if (attempt === 1) return 500;   // Second: 500ms
-            if (attempt < 5) return 1000;    // Next 3: 1 second
-            if (attempt < 10) return 2000;   // Next 5: 2 seconds
-            return 3000;                     // Remaining: 3 seconds
+            if (attempt === 1) return 1000;  // Second: 1 second
+            if (attempt < 10) return 2000;   // Next 8: 2 seconds
+            if (attempt < 30) return 3000;   // Next 20: 3 seconds
+            return 5000;                     // Remaining: 5 seconds (main interval for 6-8 min wait)
           };
           
           while (attempts < maxAttempts && !step1CancelledRef.current) {
@@ -320,33 +320,41 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             }
             
             if (data) {
-              // Check if we have key fields populated
-              const hasData = data.fullName || data.email || data.passions || data.personality;
+              // Check if we have ALL key fields populated for complete data
+              const hasCompleteData = 
+                data.fullName && 
+                data.email && 
+                data.passions && 
+                data.personality &&
+                data.techComfortLevel &&
+                data.freeTime &&
+                data.currentReading;
               
               console.log(`[Workflow] Step 1 fetch attempt ${attempts + 1}:`, {
                 hasFullName: !!data.fullName,
                 hasEmail: !!data.email,
                 hasPassions: !!data.passions,
-                hasPersonality: !!data.personality
+                hasPersonality: !!data.personality,
+                hasTechComfort: !!data.techComfortLevel,
+                hasFreeTime: !!data.freeTime,
+                hasReading: !!data.currentReading,
+                isComplete: hasCompleteData
               });
               
-              if (hasData || attempts === maxAttempts - 1) {
-                // We have data or reached max attempts
+              if (hasCompleteData || attempts === maxAttempts - 1) {
+                // We have complete data or reached max attempts (6-8 minutes)
                 if (!step1CancelledRef.current) {
                   setCurrentStepData(data);
                   setIsStep1Loading(false);
                   setStep1DonePolling(true);
                   setCachedData(cacheKey, data, 120000);
-                  console.log('[Workflow] Step 1 data loaded successfully');
+                  console.log('[Workflow] Step 1 data loaded successfully with complete data');
                 }
                 break;
               } else {
-                // Update with partial data but continue polling
-                if (data && !step1CancelledRef.current) {
-                  setCurrentStepData(data);
-                }
+                // Don't update partial data to avoid flickering - wait for complete data
                 attempts++;
-                console.log(`[Workflow] Step 1 continuing polling (attempt ${attempts + 1}/${maxAttempts})`);
+                console.log(`[Workflow] Step 1 continuing polling for complete data (attempt ${attempts + 1}/${maxAttempts})`);
               }
             } else {
               console.log('[Workflow] Step 1 - no data returned from API, continuing...');
@@ -1124,7 +1132,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
               <div className="text-center space-y-2">
                 <p className="text-gray-700 font-medium">Analyzing meeting transcript...</p>
-                <p className="text-gray-500 text-sm">Extracting your personal information and preferences</p>
+                <p className="text-gray-500 text-sm">This will take 6-8 minutes to ensure complete and accurate data extraction</p>
               </div>
             </div>
           );
