@@ -4003,7 +4003,7 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
       }
 
       // Get operational data from sales_analyses if it exists
-      let operationalData = {};
+      let operationalData: any = {};
       const salesAnalysis = await db
         .select()
         .from(salesAnalyses)
@@ -4016,11 +4016,74 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         // Extract current challenges if available
         if (analysis.currentChallenges) {
           const challenges = analysis.currentChallenges as any;
-          operationalData['currentChallenges'] = challenges.challenges || [];
+          // The JSON structure is { challenges: [...], confidenceScore: N, keyQuotes: [...] }
+          // We need just the challenges array for the shared workflow
+          if (challenges && challenges.challenges) {
+            operationalData.currentChallenges = challenges.challenges;
+            
+            SharedAnalysisLogger.info(`Populating currentChallenges from sales_analyses`, {
+              meetingId,
+              challengesCount: challenges.challenges.length,
+              confidence: challenges.confidenceScore
+            });
+          }
         }
         
-        // TODO: Extract other operational fields when they're available in sales_analyses
-        // For now, we'll need to trigger AI analysis for these fields
+        // Extract goals12Months if available
+        if (analysis.goals12Months) {
+          const goals = analysis.goals12Months as any;
+          if (goals && goals.goals) {
+            operationalData.goals12Months = goals.goals;
+            
+            SharedAnalysisLogger.info(`Populating goals12Months from sales_analyses`, {
+              meetingId,
+              goalsCount: goals.goals.length,
+              confidence: goals.confidenceScore
+            });
+          }
+        }
+        
+        // Extract timeAllocation if available
+        if (analysis.timeAllocation) {
+          const timeAllocation = analysis.timeAllocation as any;
+          if (timeAllocation && timeAllocation.allocation) {
+            operationalData.timeAllocationData = timeAllocation.allocation;
+            
+            SharedAnalysisLogger.info(`Populating timeAllocation from sales_analyses`, {
+              meetingId,
+              hasAdminWork: !!timeAllocation.allocation.adminWork,
+              confidence: timeAllocation.confidenceScore
+            });
+          }
+        }
+        
+        // Extract teamStructure if available
+        if (analysis.teamStructure) {
+          const teamStructure = analysis.teamStructure as any;
+          if (teamStructure && teamStructure.structure) {
+            operationalData.teamStructureData = teamStructure.structure;
+            
+            SharedAnalysisLogger.info(`Populating teamStructure from sales_analyses`, {
+              meetingId,
+              totalEmployees: teamStructure.structure.totalEmployees,
+              confidence: teamStructure.confidenceScore
+            });
+          }
+        }
+        
+        // Extract busyImpact if available
+        if (analysis.busyImpact) {
+          const busyImpact = analysis.busyImpact as any;
+          if (busyImpact && busyImpact.impact) {
+            operationalData.busyImpactData = busyImpact.impact;
+            
+            SharedAnalysisLogger.info(`Populating busyImpact from sales_analyses`, {
+              meetingId,
+              hasQuoteResponseTimes: !!busyImpact.impact.quoteResponseTimes,
+              confidence: busyImpact.confidenceScore
+            });
+          }
+        }
       }
 
       // Create submission entry with prefilled contact and operational data
