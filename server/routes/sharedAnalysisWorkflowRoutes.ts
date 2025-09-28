@@ -2534,10 +2534,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           socialPagesCoerced: safeArrayCoercion(data.socialPages)
         });
         
+        // Convert industryType to array if it's a string (database stores as string, client expects array)
+        const industryTypeValue = businessAnalysis.industryType || data.industryType || '';
+        const industryTypeArray = typeof industryTypeValue === 'string' && industryTypeValue 
+          ? [industryTypeValue]
+          : Array.isArray(industryTypeValue) 
+            ? industryTypeValue 
+            : [];
+        
         stepData = {
           website: data.website || businessAnalysis.website || '',
           socialPages: safeArrayCoercion(data.socialPages) || [],
-          industryType: businessAnalysis.industryType || data.industryType || '',
+          industryType: industryTypeArray,
           businessDescription: businessAnalysis.businessDescription || data.businessDescription || '',
           primaryClientTypes: businessAnalysis.primaryClientTypes || safeArrayCoercion(data.primaryClientTypes) || [],
           coreCompanyValues: businessAnalysis.coreCompanyValues || safeArrayCoercion(data.coreCompanyValues) || [],
@@ -2569,10 +2577,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           socialPagesCoerced: safeArrayCoercion(data.socialPages)
         });
         
+        // Convert industryType to array if it's a string (database stores as string, client expects array)
+        const industryTypeArray = typeof data.industryType === 'string' && data.industryType 
+          ? [data.industryType]
+          : Array.isArray(data.industryType) 
+            ? data.industryType 
+            : [];
+        
         stepData = {
           website: data.website,
           socialPages: safeArrayCoercion(data.socialPages) || [],
-          industryType: data.industryType,
+          industryType: industryTypeArray,
           businessDescription: data.businessDescription,
           primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
           coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
@@ -2695,7 +2710,11 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         businessCore: {
           website: data.website,
           socialPages: safeArrayCoercion(data.socialPages) || [],
-          industryType: data.industryType,
+          industryType: typeof data.industryType === 'string' && data.industryType 
+            ? [data.industryType]
+            : Array.isArray(data.industryType) 
+              ? data.industryType 
+              : [],
           businessDescription: data.businessDescription,
           primaryClientTypes: safeArrayCoercion(data.primaryClientTypes) || [],
           coreCompanyValues: safeArrayCoercion(data.coreCompanyValues) || [],
