@@ -1019,7 +1019,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         },
         businessCore: {
           website: submission[0].website || undefined,
-          industryType: submission[0].industryType || undefined,
+          industryType: submission[0].industryType ? [submission[0].industryType] : undefined,
           businessDescription: submission[0].businessDescription || undefined,
         }
       } : undefined;
@@ -1056,7 +1056,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           techComfortLevel: (submission[0].techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert") || undefined,
         },
         businessCore: {
-          industryType: submission[0].industryType || undefined,
+          industryType: submission[0].industryType ? [submission[0].industryType] : undefined,
           businessDescription: submission[0].businessDescription || undefined,
           businessRunningLength: submission[0].businessRunningLength || undefined,
           primaryClientTypes: submission[0].primaryClientTypes || undefined,
@@ -1083,7 +1083,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           techComfortLevel: (submission[0].techComfortLevel as "beginner" | "intermediate" | "advanced" | "expert") || undefined,
         },
         businessCore: {
-          industryType: submission[0].industryType || undefined,
+          industryType: submission[0].industryType ? [submission[0].industryType] : undefined,
           businessDescription: submission[0].businessDescription || undefined,
           businessRunningLength: submission[0].businessRunningLength || undefined,
           primaryClientTypes: submission[0].primaryClientTypes || undefined,
