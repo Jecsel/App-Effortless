@@ -1331,29 +1331,31 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
         if (currentSubmission.length > 0) {
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          // Extract Step 2 metadata using bracket notation to handle union type
+          const step2Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step2'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzed: true,
             analysisTimestamp: new Date().toISOString(),
             confidence: analysisResult.overallConfidence,
             // Add business-specific analysis metadata from BusinessOverviewOrchestrator
-            sources: analysisResult.metadata?.sources || [],
-            websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
-            industryTypeAnalysis: analysisResult.metadata?.industryTypeAnalysis,
-            businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
-            businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
-            primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
-            coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
-            currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
-            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis,
+            sources: step2Meta?.sources || [],
+            websiteAnalysis: step2Meta?.websiteAnalysis,
+            industryTypeAnalysis: step2Meta?.industryTypeAnalysis,
+            businessDescriptionAnalysis: step2Meta?.businessDescriptionAnalysis,
+            businessRunningLengthAnalysis: step2Meta?.businessRunningLengthAnalysis,
+            primaryClientTypesAnalysis: step2Meta?.primaryClientTypesAnalysis,
+            coreCompanyValuesAnalysis: step2Meta?.coreCompanyValuesAnalysis,
+            currentSoftwareToolsAnalysis: step2Meta?.currentSoftwareToolsAnalysis,
+            socialPagesAnalysis: step2Meta?.socialPagesAnalysis,
             // Add detailed field-specific evidence from EnhancedBusinessAnalysisService
-            primaryClientTypesEvidence: analysisResult.metadata?.clientTypesAnalysis?.evidenceQuotes || [],
-            coreCompanyValuesEvidence: analysisResult.metadata?.companyValuesAnalysis?.evidenceQuotes || [],
-            currentSoftwareToolsEvidence: analysisResult.metadata?.softwareToolsAnalysis?.evidenceQuotes || [],
+            primaryClientTypesEvidence: step2Meta?.clientTypesAnalysis?.evidenceQuotes || [],
+            coreCompanyValuesEvidence: step2Meta?.companyValuesAnalysis?.evidenceQuotes || [],
+            currentSoftwareToolsEvidence: step2Meta?.softwareToolsAnalysis?.evidenceQuotes || [],
             // Field-specific confidence scores
-            primaryClientTypesConfidence: analysisResult.metadata?.clientTypesAnalysis?.confidence,
-            coreCompanyValuesConfidence: analysisResult.metadata?.companyValuesAnalysis?.confidence,
-            currentSoftwareToolsConfidence: analysisResult.metadata?.softwareToolsAnalysis?.confidence
+            primaryClientTypesConfidence: step2Meta?.clientTypesAnalysis?.confidence,
+            coreCompanyValuesConfidence: step2Meta?.companyValuesAnalysis?.confidence,
+            currentSoftwareToolsConfidence: step2Meta?.softwareToolsAnalysis?.confidence
           };
 
           // Update both the actual data fields AND aiConfidenceScores in database
@@ -1488,21 +1490,23 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           
           // Save Step 3 AI analysis metadata to aiConfidenceScores
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          // Extract Step 3 metadata using bracket notation to handle union type
+          const step3Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step3'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzedStep3: true,
             analysisTimestampStep3: new Date().toISOString(),
             confidenceStep3: analysisResult.overallConfidence,
             // Add operational insights-specific analysis metadata
-            currentChallengesAnalysis: analysisResult.metadata?.currentChallengesAnalysis,
-            goals12MonthsAnalysis: analysisResult.metadata?.goals12MonthsAnalysis,
-            timeAllocationAnalysis: analysisResult.metadata?.timeAllocationAnalysis,
-            teamStructureAnalysis: analysisResult.metadata?.teamStructureAnalysis,
-            busyImpactAnalysis: analysisResult.metadata?.busyImpactAnalysis,
+            currentChallengesAnalysis: step3Meta?.currentChallengesAnalysis,
+            goals12MonthsAnalysis: step3Meta?.goals12MonthsAnalysis,
+            timeAllocationAnalysis: step3Meta?.timeAllocationAnalysis,
+            teamStructureAnalysis: step3Meta?.teamStructureAnalysis,
+            busyImpactAnalysis: step3Meta?.busyImpactAnalysis,
             // Add detailed evidence if available
-            currentChallengesEvidence: analysisResult.metadata?.currentChallengesEvidence || [],
-            goals12MonthsEvidence: analysisResult.metadata?.goals12MonthsEvidence || [],
-            sourcesStep3: analysisResult.metadata?.sources || []
+            currentChallengesEvidence: step3Meta?.currentChallengesEvidence || [],
+            goals12MonthsEvidence: step3Meta?.goals12MonthsEvidence || [],
+            sourcesStep3: step3Meta?.sources || []
           };
           
           await db
@@ -1550,22 +1554,24 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
 
         if (currentSubmission.length > 0) {
           const currentAiScores = currentSubmission[0].aiConfidenceScores || {};
+          // Extract Step 4 metadata using bracket notation to handle union type
+          const step4Meta = analysisResult.metadata ? (analysisResult.metadata as any)['step4'] : null;
           const updatedAiScores = {
             ...currentAiScores,
             autoAnalyzed: true,
             analysisTimestamp: new Date().toISOString(),
             confidence: analysisResult.overallConfidence,
-            enhancedObjectives: analysisResult.metadata.enhancedObjectives,
-            rawObjectives: analysisResult.metadata.rawObjectives,
-            analysisMetadata: analysisResult.metadata.analysisMetadata,
-            source: analysisResult.metadata.source || 'Enhanced Multi-Source Analysis'
+            enhancedObjectives: step4Meta?.enhancedObjectives,
+            rawObjectives: step4Meta?.rawObjectives,
+            analysisMetadata: step4Meta?.analysisMetadata,
+            source: step4Meta?.source || 'Enhanced Multi-Source Analysis'
           };
 
           // Get existing objectives to preserve approval status
           const existingObjectives = currentSubmission[0].coreObjectives || [];
           
           // Extract simplified objectives from enhanced objectives while preserving approval status
-          const simplifiedObjectives = analysisResult.metadata.enhancedObjectives?.map((obj: any, index: number) => {
+          const simplifiedObjectives = step4Meta?.enhancedObjectives?.map((obj: any, index: number) => {
             // Check if there's an existing objective with approval status
             const existingObj = Array.isArray(existingObjectives) && existingObjectives[index];
             const hasApprovalStatus = existingObj && typeof existingObj === 'object' && 'isApproved' in existingObj;
@@ -1588,7 +1594,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           }) || [];
           
           // Convert enhanced objectives to tasks with impact/effort ratings
-          const simplifiedTasks = analysisResult.metadata.enhancedObjectives?.flatMap((obj: any) => 
+          const simplifiedTasks = step4Meta?.enhancedObjectives?.flatMap((obj: any) => 
             obj.dependencies?.map((dep: string) => {
               // Convert priority to impact/effort ratings
               const priority = obj.priority || 'medium';
@@ -1624,7 +1630,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
           SharedAnalysisLogger.info('Enhanced objectives analysis saved to database', {
             token,
             confidence: analysisResult.overallConfidence,
-            objectivesCount: analysisResult.metadata.enhancedObjectives?.length || 0
+            objectivesCount: step4Meta?.enhancedObjectives?.length || 0
           });
           
           // Mark Step 4 as complete after successful AI analysis and data save
