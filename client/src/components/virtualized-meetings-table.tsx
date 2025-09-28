@@ -457,10 +457,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
       
-      // Step 3: Run phased AI analysis after clearing (fast approach)
+      // Step 3: ALWAYS run comprehensive AI analysis after clearing
       toast({
-        title: "Analyzing Step 1 Fields",
-        description: "Quickly analyzing personal profile information...",
+        title: "Populating All Fields",
+        description: "Running comprehensive AI analysis to populate all steps...",
       });
 
       try {
@@ -469,46 +469,18 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           method: 'POST'
         });
         
-        // Run Step 1 analysis only (quick 10-20 seconds)
-        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-step1`, {
-          method: 'POST'
+        // Run comprehensive analysis to populate ALL fields including Step 3
+        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+          method: 'POST',
+          data: { progressive: false } // Force full comprehensive analysis
         });
-        
-        // Update loading message in window briefly before navigating
-        newWindow.document.body.innerHTML = `
-          <div class="loader">
-            <div class="spinner"></div>
-            <h2>Opening your fresh analysis...</h2>
-            <p>Step 1 analysis complete - loading form now</p>
-          </div>
-        `;
         
         toast({
-          title: "Form Ready",
-          description: "Step 1 analysis complete. Steps 2 & 3 will populate automatically.",
+          title: "Analysis Complete",
+          description: "All steps have been analyzed and populated with fresh data.",
         });
-        
-        // Navigate to the typeform URL immediately after Step 1 completes
-        if (shareResponse.shareUrl) {
-          newWindow.location.href = shareResponse.shareUrl;
-        }
-        
-        // Trigger Steps 2 & 3 in background (don't await)
-        // These will run while user reviews Step 1
-        Promise.all([
-          apiRequest(`/api/shared-workflow/${shareToken}/analyze-step2`, {
-            method: 'POST'
-          }).catch(err => console.warn('Step 2 background analysis failed:', err)),
-          
-          apiRequest(`/api/shared-workflow/${shareToken}/analyze-step3`, {
-            method: 'POST'
-          }).catch(err => console.warn('Step 3 background analysis failed:', err))
-        ]).then(() => {
-          console.log('✅ Background analysis completed for Steps 2 & 3 (after clear)');
-        });
-        
       } catch (analysisError) {
-        console.error('Step 1 analysis failed:', analysisError);
+        console.error('Comprehensive analysis failed:', analysisError);
         toast({
           title: "Partial Analysis",
           description: "Some fields may need manual input.",
@@ -655,11 +627,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
       const isExistingLink = shareResponse.isExisting === true;
       
-      // Step 3: Run phased AI analysis for NEW links
+      // Step 3: Only run comprehensive AI analysis for NEW links (not existing ones with saved data)
       if (!isExistingLink && !hasExistingAnalysis && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
         toast({
-          title: "Analyzing Step 1 Fields",
-          description: "Quickly analyzing personal profile information...",
+          title: "Populating Fields",
+          description: "Running AI analysis to prefill all form fields...",
         });
 
         try {
@@ -668,41 +640,17 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             method: 'POST'
           });
           
-          // Run Step 1 analysis only (quick 10-20 seconds)
-          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-step1`, {
+          // Run comprehensive analysis to populate all fields
+          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
             method: 'POST'
           });
           
-          // Update loading message in window
-          newWindow.document.body.innerHTML = `
-            <div class="loader">
-              <div class="spinner"></div>
-              <h2>Opening your analysis form...</h2>
-              <p>Step 1 analysis complete - loading form now</p>
-            </div>
-          `;
-          
           toast({
-            title: "Form Ready",
-            description: "Step 1 analysis complete. Steps 2 & 3 will run in background.",
+            title: "Analysis Complete",
+            description: "All fields have been analyzed and prefilled.",
           });
-          
-          // Trigger Steps 2 & 3 in background (don't await)
-          // These will run while user reviews Step 1
-          Promise.all([
-            apiRequest(`/api/shared-workflow/${shareToken}/analyze-step2`, {
-              method: 'POST'
-            }).catch(err => console.warn('Step 2 background analysis failed:', err)),
-            
-            apiRequest(`/api/shared-workflow/${shareToken}/analyze-step3`, {
-              method: 'POST'
-            }).catch(err => console.warn('Step 3 background analysis failed:', err))
-          ]).then(() => {
-            console.log('✅ Background analysis completed for Steps 2 & 3');
-          });
-          
         } catch (analysisError) {
-          console.warn('Could not run Step 1 analysis, continuing anyway:', analysisError);
+          console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
         }
       } else if (isExistingLink || hasExistingAnalysis) {
         toast({
