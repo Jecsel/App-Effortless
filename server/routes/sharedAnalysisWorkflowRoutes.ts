@@ -2933,6 +2933,50 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         return aiMetadata;
       }
       
+      // IMPORTANT: Filter out actual data fields from aiConfidenceScores
+      // These fields contain actual data values, not metadata
+      const dataFieldsToExclude = [
+        'goals12Months',
+        'currentChallenges', 
+        'teamStructure',
+        'busyImpact',
+        'timeAllocation',
+        'primaryClientTypes',
+        'coreCompanyValues',
+        'currentSoftwareTools',
+        'socialPages',
+        'removedChallenges',
+        'coreObjectives',
+        'keyTasks'
+      ];
+      
+      // Helper function to check if a field should be excluded
+      const isDataField = (fieldName: string): boolean => {
+        // Check if field name starts with any of the excluded fields
+        return dataFieldsToExclude.some(excludedField => 
+          fieldName === excludedField || 
+          fieldName.startsWith(excludedField + '.') ||
+          fieldName.startsWith(excludedField + '[')
+        );
+      };
+      
+      // Clean up aiConfidenceScores by removing actual data fields
+      // This ensures we only process metadata fields
+      if (aiConfidenceScores) {
+        Object.keys(aiConfidenceScores).forEach(key => {
+          if (isDataField(key)) {
+            SharedAnalysisLogger.info('DEBUG: Excluding data field from processing', {
+              token,
+              step,
+              fieldName: key,
+              fieldType: typeof aiConfidenceScores[key],
+              isArray: Array.isArray(aiConfidenceScores[key])
+            });
+            // Don't process this field as it contains actual data, not metadata
+          }
+        });
+      }
+      
       // Helper function to determine data source from prefilled info
       const getDataSource = (prefilledFrom: string | undefined): string => {
         if (!prefilledFrom) return 'transcript';
@@ -3005,7 +3049,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               willAddToAiMetadata: !!stepData[fieldName]
             });
             
-            if (stepData[fieldName]) {
+            if (stepData[fieldName] && !isDataField(fieldName)) {
               const fieldMetadata = {
                 dataSource,
                 confidence,
@@ -3100,11 +3144,13 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           });
           
           ghlPrefilledFields.forEach(fieldName => {
-            aiMetadata[fieldName] = {
-              dataSource: 'ghl_crm',
-              confidence: 95,
-              summary: 'Data synced from GoHighLevel CRM'
-            };
+            if (!isDataField(fieldName)) {
+              aiMetadata[fieldName] = {
+                dataSource: 'ghl_crm',
+                confidence: 95,
+                summary: 'Data synced from GoHighLevel CRM'
+              };
+            }
           });
         }
       }
@@ -3299,7 +3345,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             }
           }
           
-          aiMetadata[field] = fieldMetadata;
+          // Only add to aiMetadata if it's not a data field
+          if (!isDataField(field)) {
+            aiMetadata[field] = fieldMetadata;
+          } else {
+            SharedAnalysisLogger.info('DEBUG: Excluded data field from aiMetadata', {
+              token,
+              step,
+              field,
+              reason: 'Field contains actual data values, not metadata'
+            });
+          }
           
           SharedAnalysisLogger.info('DEBUG: Added field to metadata', {
             token,
@@ -3322,7 +3378,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
         
         // Handle industryType field specifically
-        if (stepData?.industryType && !aiMetadata['industryType']) {
+        if (stepData?.industryType && !aiMetadata['industryType'] && !isDataField('industryType')) {
           // Check if we have industry detection metadata
           const industryMetadata = aiConfidenceScores?.industryMetadata || 
                                     aiConfidenceScores?.industryTypeAnalysis;
@@ -3374,6 +3430,17 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         ];
         
         step2AIFields.forEach(({ field, analysis }) => {
+          // Skip if it's a data field
+          if (isDataField(field)) {
+            SharedAnalysisLogger.info('DEBUG: Skipping data field in Step 2', {
+              token,
+              step,
+              field,
+              reason: 'Field contains actual data values'
+            });
+            return;
+          }
+          
           if (stepData[field] && !aiMetadata[field]) {
             if (analysis) {
               // Pass through the complete analysis structure directly
