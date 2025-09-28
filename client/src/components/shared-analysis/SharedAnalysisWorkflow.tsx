@@ -41,6 +41,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
   const [isStep1Loading, setIsStep1Loading] = useState(false);
   const [step1DonePolling, setStep1DonePolling] = useState(false);
+  const [step1Error, setStep1Error] = useState<string | null>(null);
   const [isStep2Loading, setIsStep2Loading] = useState(false);
   const [step2DonePolling, setStep2DonePolling] = useState(false);
   
@@ -61,6 +62,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Use ref for cancellation to ensure proper cleanup
   const step1CancelledRef = useRef(false);
   const step2CancelledRef = useRef(false);
+  const step1AnalysisTriggeredRef = useRef(false); // Ref-based flag for exactly-once execution
 
 
   
@@ -89,15 +91,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Get query client for cache invalidation
   const queryClient = useQueryClient();
   
-  // Auto-trigger analysis for empty fields
+  // Auto-trigger analysis for empty fields (Steps 2-3 only, Step 1 handled in loadStepData)
   useEffect(() => {
     const checkAndTriggerAnalysis = async () => {
       if (!isInitialized || !workflowState || autoTriggerStatus !== 'idle') return;
       
       const currentStep = workflowState.currentStep;
       
-      // Only auto-trigger for steps 1-3 which have comprehensive analysis
-      if (currentStep >= 1 && currentStep <= 3 && !hasAutoTriggered.has(currentStep)) {
+      // Only auto-trigger for steps 2-3 (Step 1 handled in loadStepData for race condition prevention)
+      if (currentStep >= 2 && currentStep <= 3 && !hasAutoTriggered.has(currentStep)) {
         setAutoTriggerStatus('checking');
         
         const data = await getStepData(currentStep);
@@ -263,21 +265,26 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           invalidateKey(cacheKey);
           setIsStep1Loading(true);
           setStep1DonePolling(false);
+          setStep1Error(null); // Clear any previous errors
           setCurrentStepData({}); // Clear any stale data
           
           // First, check if we have any data
           const initialData = await getStepData(1);
           const isEmpty = checkIfStepEmpty(1, initialData);
           
-          if (isEmpty && !hasAutoTriggered.has(1)) {
+          // Use ref-based flag for exactly-once execution
+          if (isEmpty && !step1AnalysisTriggeredRef.current) {
             console.log('[Workflow] Step 1 is empty - triggering AI analysis');
-            setHasAutoTriggered(prev => new Set(prev).add(1));
+            step1AnalysisTriggeredRef.current = true;
             
             // Trigger comprehensive analysis
             analyzeComprehensive().then(() => {
               console.log('[Workflow] Step 1 AI analysis triggered successfully');
             }).catch(err => {
               console.error('[Workflow] Step 1 AI analysis failed:', err);
+              setStep1Error('Failed to analyze meeting transcript. Please try again.');
+              setIsStep1Loading(false);
+              setStep1DonePolling(true);
             });
           }
           
@@ -540,6 +547,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     if (workflowState?.currentStep === 1) {
       console.log('[Workflow] Step 1 ENTRY - preparing for data fetch and potential analysis');
       setStep1DonePolling(false);     // Reset polling completion flag
+      step1AnalysisTriggeredRef.current = false; // Reset the analysis trigger flag
     } else if (workflowState?.currentStep === 2) {
       console.log('[Workflow] Step 2 ENTRY - preparing for fresh data fetch');
       setStep2DonePolling(false);     // Reset polling completion flag
@@ -964,6 +972,53 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   const currentStep = workflowState.currentStep;
 
+  // Render guard for Step 1 - compute aligned data source and loading state  
+  const getStep1RenderState = () => {
+    if (currentStep !== 1) return { shouldShowLoading: false, shouldShowForm: false, readyData: null, showError: false };
+    
+    const cacheKey = `step-${shareToken}-1`;
+    const cached = getCachedData(cacheKey);
+    
+    // Check if current step data has populated fields
+    const hasCurrentData = Boolean(currentStepData && (
+      currentStepData.fullName ||
+      currentStepData.email ||
+      currentStepData.passions ||
+      currentStepData.personality
+    ));
+    
+    // Check if cached data has populated fields
+    const hasCachedData = Boolean(cached && (
+      cached.fullName ||
+      cached.email ||
+      cached.passions ||
+      cached.personality
+    ));
+    
+    // Compute ready data - prioritize current, fallback to cache, then null
+    const readyData = hasCurrentData ? currentStepData : hasCachedData ? cached : null;
+    
+    // Show loading if we don't have data and polling isn't complete (and no error)
+    const shouldShowLoading = !step1Error && (isStep1Loading || (!readyData && !step1DonePolling));
+    const shouldShowForm = !shouldShowLoading && !step1Error;
+    const showError = Boolean(step1Error);
+    
+    console.log('[Workflow] Step 1 render state:', {
+      currentStep,
+      hasCurrentData,
+      hasCachedData,
+      readyData: !!readyData,
+      isStep1Loading,
+      step1DonePolling,
+      shouldShowLoading,
+      shouldShowForm,
+      showError,
+      error: step1Error
+    });
+    
+    return { shouldShowLoading, shouldShowForm, readyData, showError };
+  };
+
   // Render guard for Step 2 - compute aligned data source and loading state
   const getStep2RenderState = () => {
     if (currentStep !== 2) return { shouldShowLoading: false, shouldShowForm: false, readyData: null };
@@ -1008,6 +1063,26 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     return { shouldShowLoading, shouldShowForm, readyData };
   };
 
+  // Helper function to handle Step 1 manual analysis trigger
+  const handleStep1ManualAnalyze = useCallback(async () => {
+    console.log('[Workflow] Manual Step 1 analysis triggered');
+    setStep1Error(null);
+    setIsStep1Loading(true);
+    setStep1DonePolling(false);
+    step1AnalysisTriggeredRef.current = false; // Reset to allow retrigger
+    
+    try {
+      await analyzeComprehensive();
+      console.log('[Workflow] Manual Step 1 analysis completed');
+      // Data will be fetched via the existing polling mechanism
+    } catch (err) {
+      console.error('[Workflow] Manual Step 1 analysis failed:', err);
+      setStep1Error('Failed to analyze meeting transcript. Please try again.');
+      setIsStep1Loading(false);
+      setStep1DonePolling(true);
+    }
+  }, [analyzeComprehensive]);
+
   const renderCurrentStep = () => {
     const commonProps = {
       shareToken,
@@ -1019,10 +1094,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
     switch (currentStep) {
       case 1:
-        // Check if we should show loading state
-        const shouldShowStep1Loading = isStep1Loading || (!currentStepData?.fullName && !currentStepData?.email && !step1DonePolling);
+        const step1RenderState = getStep1RenderState();
         
-        if (shouldShowStep1Loading) {
+        // Show error state
+        if (step1RenderState.showError) {
+          return (
+            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+              <Alert className="max-w-md">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="space-y-4">
+                  <p>{step1Error}</p>
+                  <Button 
+                    onClick={handleStep1ManualAnalyze}
+                    size="sm"
+                    className="w-full"
+                  >
+                    Retry Analysis
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            </div>
+          );
+        }
+        
+        // Show loading state while waiting for data
+        if (step1RenderState.shouldShowLoading) {
           return (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -1034,22 +1130,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           );
         }
         
-        return (
-          <div>
-            <StepPersonalProfile
-              {...commonProps}
-              meetingId={workflowData?.meetingId}
-              initialData={currentStepData}
-              standardizedData={submissionData?.standardizedAnalysis}
-              onDataChange={(data) => handleStepDataChange(1, data)}
-              onAiAnalyze={() => handleAiAnalyze(1)}
-            />
-            <AnalysisStatusIndicator 
-              nextStepNumber={2} 
-              status={analysisStatuses[2]} 
-            />
-          </div>
-        );
+        // Only show form when we have data or polling is complete
+        if (step1RenderState.shouldShowForm) {
+          // Use readyData for both the form and key computation to ensure alignment
+          const formData = step1RenderState.readyData || currentStepData || {};
+          
+          return (
+            <div>
+              <StepPersonalProfile
+                {...commonProps}
+                meetingId={workflowData?.meetingId}
+                initialData={formData}
+                standardizedData={submissionData?.standardizedAnalysis}
+                onDataChange={(data) => handleStepDataChange(1, data)}
+                onAiAnalyze={() => handleAiAnalyze(1)}
+              />
+              <AnalysisStatusIndicator 
+                nextStepNumber={2} 
+                status={analysisStatuses[2]} 
+              />
+            </div>
+          );
+        }
+        
+        // Fallback (shouldn't normally reach here)
+        return null;
       
       case 2:
         const { shouldShowLoading, shouldShowForm, readyData } = getStep2RenderState();
