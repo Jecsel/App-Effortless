@@ -1400,7 +1400,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         // Try to restore from backup on error
         const backup = loadFromLocalStorage();
-        if (backup) {
+        if (backup && backup.responses && typeof backup.currentQuestionIndex === 'number') {
           toast({
             title: 'Loading from backup',
             description: 'Unable to load from server, restoring your saved progress.',
@@ -1408,6 +1408,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           });
           setResponses(backup.responses);
           setCurrentQuestionIndex(backup.currentQuestionIndex);
+        } else {
+          // No valid backup available, initialize with empty data
+          setResponses({});
+          setCurrentQuestionIndex(0);
+          if (!backup) {
+            console.log('No backup available to restore');
+          } else {
+            console.error('Backup data is invalid:', backup);
+          }
         }
         
         // Even if loading fails, mark as initialized to prevent infinite loop
