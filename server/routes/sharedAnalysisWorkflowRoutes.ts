@@ -4086,6 +4086,24 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         }
       }
 
+      // Create aiConfidenceScores to indicate which fields were prefilled from GHL
+      let aiConfidenceScores: any = {};
+      
+      if (Object.keys(contactData).length > 0) {
+        // Mark contact fields as prefilled from GHL
+        aiConfidenceScores.prefilledFrom = Object.keys(contactData); // Array of field names
+        aiConfidenceScores.prefilledConfidence = 95;
+        aiConfidenceScores.prefilledSource = 'ghl_crm';
+        
+        SharedAnalysisLogger.info(`Setting GHL prefilled metadata for contact fields`, {
+          meetingId,
+          prefilledFields: Object.keys(contactData),
+          hasFullName: !!contactData.fullName,
+          hasEmail: !!contactData.email,
+          hasMobile: !!contactData.mobile
+        });
+      }
+      
       // Create submission entry with prefilled contact and operational data
       await db.insert(sharedAnalysisWorkflowSubmissions).values({
         shareToken: tempToken,
@@ -4094,7 +4112,8 @@ router.get('/meeting/:meetingId/step/:stepNumber/data', async (req, res) => {
         lastModifiedAt: new Date(),
         isCompleted: false,
         ...contactData,
-        ...operationalData
+        ...operationalData,
+        aiConfidenceScores: Object.keys(aiConfidenceScores).length > 0 ? aiConfidenceScores : null
       });
 
       // Fetch the newly created submission
