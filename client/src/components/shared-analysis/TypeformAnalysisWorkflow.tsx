@@ -798,6 +798,123 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [currentQuestion?.type, isApplyingBatch]); // Only depend on question type, not responses
   
+  // Poll for background Step 2 and Step 3 data
+  useEffect(() => {
+    if (!isInitialized || !shareToken) return;
+    
+    let pollInterval: NodeJS.Timeout;
+    let attempts = 0;
+    const maxAttempts = 30; // Poll for max 45 seconds (30 * 1.5 sec)
+    let hasLoadedStep2 = false;
+    let hasLoadedStep3 = false;
+    
+    const pollForBackgroundData = async () => {
+      attempts++;
+      
+      try {
+        // Get the current submission data to check analysis status
+        const submissionResponse = await fetch(`/api/shared-workflow/${shareToken}/submission`);
+        const submission = await submissionResponse.json();
+        
+        // Check Step 2 completion
+        if (!hasLoadedStep2 && submission?.data?.aiConfidenceScores?.analysisStatus?.includes('step2_complete')) {
+          console.log('✅ Background Step 2 analysis completed');
+          hasLoadedStep2 = true;
+          
+          // Load Step 2 data
+          const step2Response = await fetch(`/api/shared-workflow/${shareToken}/step/2/data`);
+          const step2Data = await step2Response.json();
+          
+          if (step2Data?.data) {
+            // Update responses with Step 2 data (only if field is empty)
+            setResponses(prevResponses => {
+              const updated = { ...prevResponses };
+              let hasUpdates = false;
+              
+              Object.entries(step2Data.data).forEach(([key, value]) => {
+                const question = questions.find(q => q.fieldPath === `step2.${key}`);
+                if (question && !updated[question.id] && value) {
+                  updated[question.id] = value;
+                  hasUpdates = true;
+                }
+              });
+              
+              // Only trigger state update if there were actual changes
+              return hasUpdates ? updated : prevResponses;
+            });
+            
+            toast({
+              title: "Step 2 Data Ready",
+              description: "Business overview fields have been analyzed",
+              duration: 3000
+            });
+          }
+        }
+        
+        // Check Step 3 completion
+        if (!hasLoadedStep3 && submission?.data?.aiConfidenceScores?.analysisStatus?.includes('step3_complete')) {
+          console.log('✅ Background Step 3 analysis completed');
+          hasLoadedStep3 = true;
+          
+          // Load Step 3 data
+          const step3Response = await fetch(`/api/shared-workflow/${shareToken}/step/3/data`);
+          const step3Data = await step3Response.json();
+          
+          if (step3Data?.data) {
+            // Update responses with Step 3 data (only if field is empty)
+            setResponses(prevResponses => {
+              const updated = { ...prevResponses };
+              let hasUpdates = false;
+              
+              Object.entries(step3Data.data).forEach(([key, value]) => {
+                const question = questions.find(q => q.fieldPath === `step3.${key}`);
+                if (question && !updated[question.id] && value) {
+                  updated[question.id] = value;
+                  hasUpdates = true;
+                }
+              });
+              
+              // Only trigger state update if there were actual changes
+              return hasUpdates ? updated : prevResponses;
+            });
+            
+            toast({
+              title: "Step 3 Data Ready",
+              description: "Operational insights have been analyzed",
+              duration: 3000
+            });
+          }
+        }
+        
+        // Stop polling if both are loaded or max attempts reached
+        if ((hasLoadedStep2 && hasLoadedStep3) || attempts >= maxAttempts) {
+          console.log('🛑 Stopping background polling', { hasLoadedStep2, hasLoadedStep3, attempts });
+          clearInterval(pollInterval);
+        }
+      } catch (error) {
+        console.error('Failed to poll background data:', error);
+        if (attempts >= maxAttempts) {
+          clearInterval(pollInterval);
+        }
+      }
+    };
+    
+    // Start polling after 5 seconds (give time for Step 1 to be viewed first)
+    const timeoutId = setTimeout(() => {
+      console.log('🔄 Starting background data polling');
+      pollForBackgroundData(); // Run immediately
+      pollInterval = setInterval(pollForBackgroundData, 2000); // Then poll every 2 seconds
+    }, 5000);
+    
+    // Cleanup
+    return () => {
+      clearTimeout(timeoutId);
+      if (pollInterval) {
+        clearInterval(pollInterval);
+      }
+    };
+  }, [isInitialized, shareToken]); // Remove responses dependency to avoid re-running
+  
   // Load initial data from workflow
   useEffect(() => {
     const loadInitialData = async () => {

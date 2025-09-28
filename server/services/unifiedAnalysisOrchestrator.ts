@@ -565,6 +565,237 @@ export class UnifiedAnalysisOrchestrator {
     };
   }
   /**
+   * Analyze only Step 1 fields (Personal Profile)
+   * Quick analysis for immediate form display
+   */
+  static async analyzeStep1Only(meetingId: number): Promise<any> {
+    const startTime = Date.now();
+    SharedAnalysisLogger.info('Starting Step 1 analysis only', { meetingId });
+
+    // Load transcript
+    const transcript = await storage.getTranscriptByMeetingId(meetingId);
+    const transcriptText = transcript?.rawText || '';
+    const transcriptAvailable = !!transcriptText;
+
+    // Load meeting data for participant emails
+    const meeting = await storage.getMeetingById(meetingId);
+    let participantEmails: string[] = [];
+    if (meeting?.participants) {
+      if (Array.isArray(meeting.participants)) {
+        participantEmails = meeting.participants
+          .map((p: any) => p.email || p.user_email || '')
+          .filter((email: string) => email && email.includes('@'));
+      } else if (typeof meeting.participants === 'string') {
+        participantEmails = (meeting.participants as string)
+          .split(',')
+          .map((p: string) => p.trim())
+          .filter((e: string) => e.includes('@'));
+      }
+    }
+
+    const results: any = { confidence: {} };
+
+    // Run Step 1 analyses in parallel
+    const promises = [];
+
+    if (transcriptAvailable) {
+      // Extract personal info
+      promises.push(
+        this.extractPersonalInfo(transcriptText, participantEmails).then(result => {
+          if (result.fullName) {
+            results.fullName = result.fullName;
+            results.confidence.fullName = result.confidence;
+          }
+          if (result.email) {
+            results.email = result.email;
+            results.confidence.email = result.confidence;
+          }
+          if (result.mobile) {
+            results.mobile = result.mobile;
+            results.confidence.mobile = result.confidence;
+          }
+        })
+      );
+
+      // Passions
+      promises.push(
+        (async () => {
+          try {
+            const service = new PassionAnalysisService();
+            const result = await service.analyzePassionsAndInterests(transcriptText);
+            if (result?.passions) {
+              results.passions = result.passions.split(',').map(p => p.trim());
+              results.confidence.passions = result.confidence || 0;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Passion analysis failed', err);
+          }
+        })()
+      );
+
+      // Personality
+      promises.push(
+        (async () => {
+          try {
+            const service = new PersonalityAnalysisService();
+            const result = await service.analyzePersonalityAndCommunication(transcriptText);
+            if (result?.personality) {
+              results.personality = result.personality;
+              results.confidence.personality = result.confidence || 0;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Personality analysis failed', err);
+          }
+        })()
+      );
+
+      // Tech Comfort
+      promises.push(
+        (async () => {
+          try {
+            const service = new TechComfortAnalysisService();
+            const result = await service.analyzeTechComfort(transcriptText);
+            if (result?.techComfortLevel) {
+              results.techComfortLevel = result.techComfortLevel;
+              results.confidence.techComfortLevel = result.confidence || 0;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Tech comfort analysis failed', err);
+          }
+        })()
+      );
+
+      // Free time activities
+      promises.push(
+        (async () => {
+          try {
+            const service = new FreeTimeAnalysisService();
+            const result = await service.analyzeFreeTimeActivities(transcriptText);
+            if (result?.freeTimeActivities) {
+              results.freeTimeActivities = result.freeTimeActivities;
+              results.confidence.freeTimeActivities = result.confidence || 0;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Free time analysis failed', err);
+          }
+        })()
+      );
+
+      // Current reading
+      promises.push(
+        (async () => {
+          try {
+            const service = new CurrentReadingAnalysisService();
+            const result = await service.analyzeCurrentReading(transcriptText);
+            if (result?.currentReading) {
+              results.currentReading = result.currentReading;
+              results.confidence.currentReading = result.confidence || 0;
+            }
+          } catch (err) {
+            SharedAnalysisLogger.error('Reading habits analysis failed', err);
+          }
+        })()
+      );
+    }
+
+    await Promise.all(promises);
+
+    const duration = Date.now() - startTime;
+    SharedAnalysisLogger.info('Step 1 analysis completed', { meetingId, duration });
+
+    return results;
+  }
+
+  /**
+   * Analyze only Step 2 fields (Business Overview)
+   * Runs in background while user reviews Step 1
+   */
+  static async analyzeStep2Only(meetingId: number): Promise<any> {
+    const startTime = Date.now();
+    SharedAnalysisLogger.info('Starting Step 2 analysis only', { meetingId });
+
+    // Load transcript
+    const transcript = await storage.getTranscriptByMeetingId(meetingId);
+    const transcriptText = transcript?.rawText || '';
+    const transcriptAvailable = !!transcriptText;
+
+    const results: any = { confidence: {} };
+
+    // Run Step 2 analyses using the existing orchestrator
+    if (transcriptAvailable) {
+      try {
+        // Use BusinessOverviewOrchestrator for all Step 2 fields
+        const businessOverview = await BusinessOverviewOrchestrator.analyzeBusinessOverview(transcriptText, meetingId);
+        
+        // Map the results
+        if (businessOverview) {
+          results.website = businessOverview.website;
+          results.socialPages = businessOverview.socialPages || [];
+          results.industryType = businessOverview.industryType;
+          results.primaryClientTypes = businessOverview.primaryClientTypes || [];
+          results.coreCompanyValues = businessOverview.coreCompanyValues || [];
+          results.currentSoftwareTools = businessOverview.currentSoftwareTools || [];
+          results.goals12Months = businessOverview.goals12Months;
+          results.timeAllocation = businessOverview.timeAllocation || {};
+          
+          // Map confidence scores
+          results.confidence = businessOverview.confidence || {};
+        }
+      } catch (err) {
+        SharedAnalysisLogger.error('Business overview analysis failed', err);
+      }
+    }
+
+    const duration = Date.now() - startTime;
+    SharedAnalysisLogger.info('Step 2 analysis completed', { meetingId, duration });
+
+    return results;
+  }
+
+  /**
+   * Analyze only Step 3 fields (Operational Insights)
+   * Runs in background while user reviews Step 2
+   */
+  static async analyzeStep3Only(meetingId: number): Promise<any> {
+    const startTime = Date.now();
+    SharedAnalysisLogger.info('Starting Step 3 analysis only', { meetingId });
+
+    // Load transcript
+    const transcript = await storage.getTranscriptByMeetingId(meetingId);
+    const transcriptText = transcript?.rawText || '';
+    const transcriptAvailable = !!transcriptText;
+
+    const results: any = { confidence: {} };
+
+    // Run Step 3 analyses using the existing services
+    if (transcriptAvailable) {
+      try {
+        // Use OperationalInsightsAnalysisService for Step 3 fields
+        const operationalService = new OperationalInsightsAnalysisService();
+        const operationalResults = await operationalService.analyzeOperationalInsights(transcriptText);
+        
+        if (operationalResults) {
+          results.currentChallenges = operationalResults.currentChallenges;
+          results.teamStructure = operationalResults.teamStructure || {};
+          results.busyImpact = operationalResults.busyImpact || {};
+          
+          // Map confidence scores
+          if (operationalResults.confidence) {
+            results.confidence = operationalResults.confidence;
+          }
+        }
+      } catch (err) {
+        SharedAnalysisLogger.error('Operational insights analysis failed', err);
+      }
+    }
+
+    const duration = Date.now() - startTime;
+    SharedAnalysisLogger.info('Step 3 analysis completed', { meetingId, duration });
+
+    return results;
+  }
+
+  /**
    * Run Phase 1 analysis only (Steps 1-3: Personal, Business, Challenges)
    * This is for progressive analysis where objectives and tasks are generated later
    */

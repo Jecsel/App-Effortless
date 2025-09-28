@@ -627,11 +627,11 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
       const isExistingLink = shareResponse.isExisting === true;
       
-      // Step 3: Only run comprehensive AI analysis for NEW links (not existing ones with saved data)
+      // Step 3: Run phased AI analysis for NEW links
       if (!isExistingLink && !hasExistingAnalysis && shareResponse.shareUrl && shareResponse.shareUrl.includes('/typeform/')) {
         toast({
-          title: "Populating Fields",
-          description: "Running AI analysis to prefill all form fields...",
+          title: "Analyzing Step 1 Fields",
+          description: "Quickly analyzing personal profile information...",
         });
 
         try {
@@ -640,17 +640,41 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             method: 'POST'
           });
           
-          // Run comprehensive analysis to populate all fields
-          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+          // Run Step 1 analysis only (quick 10-20 seconds)
+          await apiRequest(`/api/shared-workflow/${shareToken}/analyze-step1`, {
             method: 'POST'
           });
           
+          // Update loading message in window
+          newWindow.document.body.innerHTML = `
+            <div class="loader">
+              <div class="spinner"></div>
+              <h2>Opening your analysis form...</h2>
+              <p>Step 1 analysis complete - loading form now</p>
+            </div>
+          `;
+          
           toast({
-            title: "Analysis Complete",
-            description: "All fields have been analyzed and prefilled.",
+            title: "Form Ready",
+            description: "Step 1 analysis complete. Steps 2 & 3 will run in background.",
           });
+          
+          // Trigger Steps 2 & 3 in background (don't await)
+          // These will run while user reviews Step 1
+          Promise.all([
+            apiRequest(`/api/shared-workflow/${shareToken}/analyze-step2`, {
+              method: 'POST'
+            }).catch(err => console.warn('Step 2 background analysis failed:', err)),
+            
+            apiRequest(`/api/shared-workflow/${shareToken}/analyze-step3`, {
+              method: 'POST'
+            }).catch(err => console.warn('Step 3 background analysis failed:', err))
+          ]).then(() => {
+            console.log('✅ Background analysis completed for Steps 2 & 3');
+          });
+          
         } catch (analysisError) {
-          console.warn('Could not run comprehensive analysis, continuing anyway:', analysisError);
+          console.warn('Could not run Step 1 analysis, continuing anyway:', analysisError);
         }
       } else if (isExistingLink || hasExistingAnalysis) {
         toast({

@@ -4586,6 +4586,301 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
   }
 });
 
+// Analyze only Step 1 fields (Personal Profile) - Quick 10-20 seconds
+router.post('/:token/analyze-step1', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Starting Step 1 analysis only', { token });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+
+    // Analyze only Step 1 fields
+    const step1Results = await UnifiedAnalysisOrchestrator.analyzeStep1Only(meetingId);
+
+    // Get existing submission or create new one
+    let submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    const submissionId = submission.length > 0 ? submission[0].id : null;
+
+    // Map Step 1 results to database fields
+    const step1Data: any = {
+      // Personal Profile (Step 1)
+      fullName: step1Results.fullName,
+      email: step1Results.email,
+      mobile: step1Results.mobile,
+      passions: Array.isArray(step1Results.passions) 
+        ? step1Results.passions.join(', ') 
+        : step1Results.passions,
+      personality: step1Results.personality,
+      techComfortLevel: step1Results.techComfortLevel,
+      freeTimeActivities: Array.isArray(step1Results.freeTimeActivities) 
+        ? step1Results.freeTimeActivities.join(', ') 
+        : step1Results.freeTimeActivities,
+      currentReading: Array.isArray(step1Results.currentReading) 
+        ? step1Results.currentReading.join(', ') 
+        : step1Results.currentReading,
+    };
+
+    // Save Step 1 data
+    if (submissionId) {
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          ...step1Data,
+          step1Completed: true,
+          lastStepCompleted: 1,
+          updatedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.id, submissionId));
+    } else {
+      const newSubmission = await db.insert(sharedAnalysisWorkflowSubmissions).values({
+        shareToken: token,
+        meetingId,
+        ...step1Data,
+        step1Completed: true,
+        lastStepCompleted: 1,
+        isComplete: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }).returning();
+    }
+
+    // Also save AI confidence scores for Step 1
+    const confidenceData = {
+      autoAnalyzed: true,
+      analysisStatus: 'step1_complete',
+      step1Confidence: step1Results.confidence || {}
+    };
+
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        aiConfidenceScores: confidenceData,
+        updatedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+    res.json({
+      success: true,
+      message: 'Step 1 analysis completed successfully',
+      data: step1Data,
+      confidence: step1Results.confidence
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to analyze Step 1', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to analyze Step 1',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Analyze Step 2 fields (Business Overview) - Runs in background
+router.post('/:token/analyze-step2', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Starting Step 2 analysis', { token });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+
+    // Analyze only Step 2 fields
+    const step2Results = await UnifiedAnalysisOrchestrator.analyzeStep2Only(meetingId);
+
+    // Map Step 2 results to database fields
+    const step2Data: any = {
+      // Business Core (Step 2)
+      website: step2Results.website,
+      socialPages: Array.isArray(step2Results.socialPages) 
+        ? step2Results.socialPages 
+        : [],
+      industryType: step2Results.industryType,
+      primaryClientTypes: Array.isArray(step2Results.primaryClientTypes) 
+        ? step2Results.primaryClientTypes 
+        : [],
+      coreCompanyValues: Array.isArray(step2Results.coreCompanyValues) 
+        ? step2Results.coreCompanyValues 
+        : [],
+      currentSoftwareTools: Array.isArray(step2Results.currentSoftwareTools) 
+        ? step2Results.currentSoftwareTools 
+        : [],
+      goals12Months: step2Results.goals12Months,
+      timeAllocation: step2Results.timeAllocation || {}
+    };
+
+    // Update Step 2 data
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        ...step2Data,
+        step2Completed: true,
+        lastStepCompleted: 2,
+        updatedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+    // Update AI confidence scores for Step 2
+    const existingSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (existingSubmission.length > 0) {
+      const existingConfidence = existingSubmission[0].aiConfidenceScores || {};
+      const updatedConfidence = {
+        ...existingConfidence,
+        analysisStatus: 'step2_complete',
+        step2Confidence: step2Results.confidence || {}
+      };
+
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          aiConfidenceScores: updatedConfidence,
+          updatedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    }
+
+    res.json({
+      success: true,
+      message: 'Step 2 analysis completed successfully',
+      data: step2Data,
+      confidence: step2Results.confidence
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to analyze Step 2', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to analyze Step 2',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Analyze Step 3 fields (Operational Insights) - Runs in background
+router.post('/:token/analyze-step3', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Starting Step 3 analysis', { token });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+
+    // Analyze only Step 3 fields
+    const step3Results = await UnifiedAnalysisOrchestrator.analyzeStep3Only(meetingId);
+
+    // Map Step 3 results to database fields
+    const step3Data: any = {
+      // Operational Insights (Step 3)
+      currentChallenges: step3Results.currentChallenges,
+      teamStructure: step3Results.teamStructure || {},
+      busyImpact: step3Results.busyImpact || {}
+    };
+
+    // Update Step 3 data
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        ...step3Data,
+        step3Completed: true,
+        lastStepCompleted: 3,
+        updatedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+
+    // Update AI confidence scores for Step 3
+    const existingSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (existingSubmission.length > 0) {
+      const existingConfidence = existingSubmission[0].aiConfidenceScores || {};
+      const updatedConfidence = {
+        ...existingConfidence,
+        analysisStatus: 'step3_complete',
+        step3Confidence: step3Results.confidence || {}
+      };
+
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          aiConfidenceScores: updatedConfidence,
+          updatedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    }
+
+    res.json({
+      success: true,
+      message: 'Step 3 analysis completed successfully',
+      data: step3Data,
+      confidence: step3Results.confidence
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to analyze Step 3', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to analyze Step 3',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Comprehensive AI analysis for all steps at once (two-phase approach)
 router.post('/:token/analyze-comprehensive', async (req, res) => {
   try {
