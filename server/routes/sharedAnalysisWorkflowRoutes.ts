@@ -3668,7 +3668,6 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       success: true,
       stepData,
       aiMetadata,
-      metadata,
       step,
       isComplete: data.stepCompletionStatus?.[`step${step}` as keyof typeof data.stepCompletionStatus] || false
     });
