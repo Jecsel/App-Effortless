@@ -523,14 +523,56 @@ export function StepPersonalProfile({
             if (response.aiMetadata) {
               console.log('📊 Updating AI metadata for brain icons:', response.aiMetadata);
               
-              // Merge new metadata with existing metadata
-              const updatedMetadata = {
-                ...aiAnalysisMetadata,
-                ...response.aiMetadata
+              // Map field metadata to the frontend expected structure
+              const fieldMapping: Record<string, string> = {
+                passions: 'passionAnalysis',
+                personality: 'personalityAnalysis',
+                tech_comfort_level: 'techComfortAnalysis',
+                free_time_activities: 'freeTimeAnalysis',
+                current_reading: 'currentReadingAnalysis'
               };
               
+              const dataSources: Record<string, string> = {};
+              const updatedPrefilledMetadata: any = { ...prefilledMetadata };
+              
+              // Process each metadata field
+              Object.entries(fieldMapping).forEach(([apiField, frontendField]) => {
+                const apiData = response.aiMetadata?.[apiField];
+                if (apiData) {
+                  // Store the data source for this field
+                  dataSources[apiField] = apiData.dataSource || 'ai_analysis';
+                  
+                  // Normalize confidence from 0-1 to 0-100 if needed
+                  const normalizedConfidence = typeof apiData.confidence === 'number' && apiData.confidence <= 1 
+                    ? Math.round(apiData.confidence * 100) 
+                    : Math.round(apiData.confidence || 0);
+                  
+                  // Map to frontend expected structure
+                  updatedPrefilledMetadata[frontendField] = {
+                    sourceQuotes: apiData.details?.sourceQuotes || [],
+                    summary: apiData.summary,
+                    confidence: normalizedConfidence,
+                    analysisPrompt: apiData.details?.analysisPrompt,
+                    aiModel: apiData.details?.aiModel,
+                    aiProvider: apiData.details?.aiProvider,
+                    analysisTimestamp: apiData.details?.analysisTimestamp,
+                    logicSummary: apiData.details?.logicSummary,
+                    transcript: apiData.details?.transcript,
+                    dataSource: apiData.dataSource || 'ai_analysis'
+                  };
+                }
+              });
+              
+              // Store the data sources in metadata for later retrieval
+              updatedPrefilledMetadata.dataSources = dataSources;
+              
+              // Update prefilled metadata with new AI analysis data
+              setPrefilledMetadata(updatedPrefilledMetadata);
+              
+              // Also update AI analysis metadata for status tracking
               setAiAnalysisMetadata({
-                ...updatedMetadata,
+                ...aiAnalysisMetadata,
+                ...response.aiMetadata,
                 analysisStatus: 'completed',
                 analysisTimestamp: response.timestamp,
                 confidence: response.confidence
