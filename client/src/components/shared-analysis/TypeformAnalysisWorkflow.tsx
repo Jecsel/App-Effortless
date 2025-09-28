@@ -817,21 +817,32 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (step1Data) {
           console.log('Step 1 data loaded:', step1Data);
           console.log('Full name from API:', step1Data.fullName);
-          // Basic contact info - from GHL - Only set if data exists
-          if (step1Data.fullName) {
+          // Basic contact info - from GHL - Set all fields even if empty strings
+          if (step1Data.fullName !== undefined && step1Data.fullName !== null) {
             loadedResponses.fullName = step1Data.fullName;
             console.log('Setting fullName in loadedResponses:', step1Data.fullName);
           }
-          if (step1Data.email) loadedResponses.email = step1Data.email;
-          if (step1Data.mobile || step1Data.phone) loadedResponses.mobile = step1Data.mobile || step1Data.phone;
-          if (step1Data.birthday) loadedResponses.birthday = step1Data.birthday;
+          if (step1Data.email !== undefined && step1Data.email !== null) {
+            loadedResponses.email = step1Data.email;
+          }
+          if ((step1Data.mobile !== undefined && step1Data.mobile !== null) || 
+              (step1Data.phone !== undefined && step1Data.phone !== null)) {
+            loadedResponses.mobile = step1Data.mobile || step1Data.phone;
+          }
+          if (step1Data.birthday !== undefined && step1Data.birthday !== null) {
+            loadedResponses.birthday = step1Data.birthday;
+          }
           
-          // Personal insights - from AI analysis - Only set if data exists
-          if (step1Data.passions) loadedResponses.passions = step1Data.passions;
-          if (step1Data.personality) loadedResponses.personality = step1Data.personality;
+          // Personal insights - from AI analysis - Set all fields even if empty strings
+          if (step1Data.passions !== undefined && step1Data.passions !== null) {
+            loadedResponses.passions = step1Data.passions;
+          }
+          if (step1Data.personality !== undefined && step1Data.personality !== null) {
+            loadedResponses.personality = step1Data.personality;
+          }
           
-          // Map tech comfort level enum to form option values - Only set if data exists
-          if (step1Data.techComfortLevel) {
+          // Map tech comfort level enum to form option values - Set even if empty
+          if (step1Data.techComfortLevel !== undefined && step1Data.techComfortLevel !== null) {
             const techComfortMapping: Record<string, string> = {
               'beginner': 'Beginner - Need help with basics',
               'intermediate': 'Intermediate - Can handle most tasks', 
@@ -839,11 +850,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               'expert': 'Expert - Can troubleshoot anything'
             };
             const mappedValue = techComfortMapping[step1Data.techComfortLevel];
-            if (mappedValue) loadedResponses.techComfort = mappedValue;
+            if (mappedValue) {
+              loadedResponses.techComfort = mappedValue;
+            } else {
+              // Set the raw value if no mapping exists
+              loadedResponses.techComfort = step1Data.techComfortLevel;
+            }
           }
           
-          if (step1Data.currentReading) loadedResponses.currentReading = step1Data.currentReading;
-          if (step1Data.freeTimeActivities) loadedResponses.freeTime = step1Data.freeTimeActivities;
+          if (step1Data.currentReading !== undefined && step1Data.currentReading !== null) {
+            loadedResponses.currentReading = step1Data.currentReading;
+          }
+          if (step1Data.freeTimeActivities !== undefined && step1Data.freeTimeActivities !== null) {
+            loadedResponses.freeTime = step1Data.freeTimeActivities;
+          }
           
           // Load AI metadata from response
           if (step1Response?.aiMetadata) {
