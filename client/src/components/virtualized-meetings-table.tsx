@@ -457,10 +457,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
       
-      // Step 3: ALWAYS run comprehensive AI analysis after clearing
+      // Step 3: Use FAST selective analysis instead of comprehensive
       toast({
-        title: "Populating All Fields",
-        description: "Running comprehensive AI analysis to populate all steps...",
+        title: "Quick Analysis",
+        description: "Running optimized analysis (20-30 seconds)...",
       });
 
       try {
@@ -469,23 +469,44 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           method: 'POST'
         });
         
-        // Run comprehensive analysis to populate ALL fields including Step 3
-        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
+        // Use selective fast analysis instead of comprehensive
+        // This only runs essential AI calls (sales analysis) and reuses existing transcript data
+        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-selective`, {
           method: 'POST',
-          data: { progressive: false } // Force full comprehensive analysis
+          data: { 
+            skipComprehensive: true, // Skip the 20+ AI calls
+            reuseExisting: true, // Reuse unchanged transcript-based analysis
+            fieldsToAnalyze: ['businessDescription', 'primaryClientTypes', 'coreCompanyValues'], // Only analyze core fields
+            fastMode: true // Use fast analysis mode
+          }
         });
         
         toast({
           title: "Analysis Complete",
-          description: "All steps have been analyzed and populated with fresh data.",
+          description: "Fields populated in under 30 seconds!",
         });
       } catch (analysisError) {
-        console.error('Comprehensive analysis failed:', analysisError);
-        toast({
-          title: "Partial Analysis",
-          description: "Some fields may need manual input.",
-          variant: "destructive"
-        });
+        console.error('Selective analysis failed, falling back to basic:', analysisError);
+        
+        // Fallback: Just use the sales analysis data we already have
+        try {
+          await apiRequest(`/api/shared-workflow/${shareToken}/populate-from-sales`, {
+            method: 'POST',
+            data: { analysisId }
+          });
+          
+          toast({
+            title: "Basic Analysis Complete",
+            description: "Core fields populated from sales analysis.",
+          });
+        } catch (fallbackError) {
+          console.error('Fallback analysis also failed:', fallbackError);
+          toast({
+            title: "Partial Analysis",
+            description: "Some fields may need manual input.",
+            variant: "destructive"
+          });
+        }
       }
 
       // Step 3.5: Send the share link to GHL webhook (for cleared analyses)

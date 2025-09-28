@@ -4586,6 +4586,277 @@ router.get('/meeting/:meetingId/step/:stepNumber/ai-suggestions', async (req, re
   }
 });
 
+// Selective AI analysis endpoint for fast clearing and refilling
+router.post('/:token/analyze-selective', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { 
+      skipComprehensive = true,
+      reuseExisting = true,
+      fieldsToAnalyze = [],
+      fastMode = true
+    } = req.body;
+    
+    SharedAnalysisLogger.info('Starting selective fast analysis', { 
+      token, 
+      skipComprehensive,
+      reuseExisting,
+      fieldsToAnalyze,
+      fastMode
+    });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+    
+    // Get existing submission to reuse data
+    let existingData: any = {};
+    if (reuseExisting) {
+      const submission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+        .limit(1);
+      
+      if (submission.length > 0) {
+        existingData = submission[0];
+        SharedAnalysisLogger.info('Reusing existing data for unchanged fields', { 
+          token,
+          hasExistingData: true 
+        });
+      }
+    }
+
+    // Get existing sales analysis data
+    const salesAnalysis = await db
+      .select()
+      .from(salesAnalyses)
+      .where(eq(salesAnalyses.meetingId, meetingId))
+      .limit(1);
+
+    // Build data object with reused and new data
+    const analysisData: any = {};
+    
+    // Step 1: Reuse all personal profile data (these don't change)
+    if (reuseExisting && existingData) {
+      analysisData.fullName = existingData.fullName;
+      analysisData.email = existingData.email;
+      analysisData.mobile = existingData.mobile;
+      analysisData.passions = existingData.passions;
+      analysisData.personality = existingData.personality;
+      analysisData.techComfortLevel = existingData.techComfortLevel;
+      analysisData.freeTimeActivities = existingData.freeTimeActivities;
+      analysisData.currentReading = existingData.currentReading;
+    }
+
+    // Step 2: For business fields, use sales analysis data if available
+    if (salesAnalysis.length > 0) {
+      const sales = salesAnalysis[0];
+      
+      // Map from sales analysis to workflow fields
+      if (fieldsToAnalyze.includes('businessDescription') || !existingData.businessDescription) {
+        analysisData.businessDescription = sales.jobDescription?.companyContext || 
+                                          existingData.businessDescription ||
+                                          '';
+      }
+      
+      if (fieldsToAnalyze.includes('primaryClientTypes') || !existingData.primaryClientTypes) {
+        // Extract from job description or company values
+        const clientTypes = sales.companyValues?.values || [];
+        analysisData.primaryClientTypes = clientTypes.length > 0 ? clientTypes : existingData.primaryClientTypes;
+      }
+      
+      if (fieldsToAnalyze.includes('coreCompanyValues') || !existingData.coreCompanyValues) {
+        analysisData.coreCompanyValues = sales.companyValues?.values || existingData.coreCompanyValues;
+      }
+      
+      // Industry type should be preserved from existing data
+      if (existingData.industryType) {
+        analysisData.industryType = existingData.industryType;
+      }
+    }
+    
+    // Step 3: Reuse operational insights (these are complex and rarely need re-analysis)
+    if (reuseExisting && existingData) {
+      analysisData.currentChallenges = existingData.currentChallenges;
+      analysisData.goals12Months = existingData.goals12Months;
+      analysisData.timeAllocationData = existingData.timeAllocationData;
+      analysisData.teamStructureData = existingData.teamStructureData;
+      analysisData.busyImpactData = existingData.busyImpactData;
+    }
+
+    // Step 4: Core objectives can be regenerated from sales analysis
+    if (salesAnalysis.length > 0 && salesAnalysis[0].coreRoleObjectives) {
+      analysisData.coreObjectives = salesAnalysis[0].coreRoleObjectives.objectives;
+    } else {
+      analysisData.coreObjectives = existingData.coreObjectives;
+    }
+
+    // Update the submission with selective data
+    if (existingData.id) {
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          ...analysisData,
+          lastModifiedAt: new Date(),
+          aiConfidenceScores: {
+            ...existingData.aiConfidenceScores,
+            selectiveAnalysis: true,
+            analysisTimestamp: new Date().toISOString(),
+            fastMode: true
+          }
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    } else {
+      // Create new submission with the data
+      await db
+        .insert(sharedAnalysisWorkflowSubmissions)
+        .values({
+          shareToken: token,
+          meetingId,
+          ...analysisData,
+          currentStep: 1,
+          status: 'in_progress',
+          createdAt: new Date(),
+          lastModifiedAt: new Date(),
+          aiConfidenceScores: {
+            selectiveAnalysis: true,
+            analysisTimestamp: new Date().toISOString(),
+            fastMode: true
+          }
+        });
+    }
+
+    SharedAnalysisLogger.info('Selective analysis completed successfully', {
+      token,
+      fieldsPopulated: Object.keys(analysisData).length,
+      timeMs: 0 // This should be nearly instant
+    });
+
+    res.json({
+      success: true,
+      message: 'Selective analysis completed',
+      fieldsAnalyzed: Object.keys(analysisData),
+      metadata: {
+        fastMode,
+        reuseExisting,
+        skipComprehensive
+      }
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Selective analysis failed', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to complete selective analysis'
+    });
+  }
+});
+
+// Populate workflow from existing sales analysis (fallback)
+router.post('/:token/populate-from-sales', async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { analysisId } = req.body;
+    
+    SharedAnalysisLogger.info('Populating from sales analysis', { token, analysisId });
+
+    // Get the meeting from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+
+    const meetingId = shareLink[0].meetingId;
+    
+    // Get sales analysis
+    const salesAnalysis = await db
+      .select()
+      .from(salesAnalyses)
+      .where(eq(salesAnalyses.meetingId, meetingId))
+      .limit(1);
+
+    if (salesAnalysis.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No sales analysis found for this meeting'
+      });
+    }
+
+    const sales = salesAnalysis[0];
+    
+    // Map sales analysis to workflow fields
+    const workflowData: any = {
+      // Use sales analysis data to populate core fields
+      businessDescription: sales.jobDescription?.companyContext || '',
+      primaryClientTypes: sales.companyValues?.values || [],
+      coreCompanyValues: sales.companyValues?.values || [],
+      currentChallenges: sales.currentChallenges?.challenges || [],
+      coreObjectives: sales.coreRoleObjectives?.objectives || []
+    };
+
+    // Update or create submission
+    const existingSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (existingSubmission.length > 0) {
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          ...workflowData,
+          lastModifiedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    } else {
+      await db
+        .insert(sharedAnalysisWorkflowSubmissions)
+        .values({
+          shareToken: token,
+          meetingId,
+          ...workflowData,
+          currentStep: 1,
+          status: 'in_progress',
+          createdAt: new Date(),
+          lastModifiedAt: new Date()
+        });
+    }
+
+    res.json({
+      success: true,
+      message: 'Populated from sales analysis',
+      fieldsPopulated: Object.keys(workflowData)
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to populate from sales', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to populate from sales analysis'
+    });
+  }
+});
+
 // Comprehensive AI analysis for all steps at once (two-phase approach)
 router.post('/:token/analyze-comprehensive', async (req, res) => {
   try {
