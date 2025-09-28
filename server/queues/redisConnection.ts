@@ -61,6 +61,21 @@ export const getWorkerConnection = (): Redis => {
   return workerConnection;
 };
 
+// Check if Redis is available
+export const isRedisAvailable = async (): Promise<boolean> => {
+  try {
+    if (!queueConnection) {
+      queueConnection = createRedisConnection();
+    }
+    // Try to ping Redis
+    const result = await queueConnection.ping();
+    return result === 'PONG';
+  } catch (error) {
+    console.log('⚠️ Redis is not available, using synchronous fallback');
+    return false;
+  }
+};
+
 // Graceful shutdown
 export const closeRedisConnections = async () => {
   const promises = [];
