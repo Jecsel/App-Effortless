@@ -121,7 +121,7 @@ export const AIMetadataDetailsModal: React.FC<AIMetadataDetailsModalProps> = ({
     const isExpanded = expandedFields.has(fieldKey);
     
     // Check for real sourceQuotes - must have actual content
-    const realSourceQuotes = (field.sourceQuotes || field.details?.sourceQuotes || []).filter(q => {
+    const realSourceQuotes = (field.sourceQuotes || field.details?.sourceQuotes || []).filter((q: any) => {
       const quoteText = (q as any).text || (q as any).quote || '';
       const reason = (q as any).reason || '';
       return quoteText.trim().length > 0 || reason.trim().length > 0;
