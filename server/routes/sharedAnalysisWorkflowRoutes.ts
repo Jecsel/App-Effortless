@@ -3284,11 +3284,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           const isLikelyGhlField = isBasicContactField && hasFieldValue && !hasAnalysisData;
           
           if (hasAnalysisData) {
-            // Field has AI analysis data - don't require global autoAnalyzed flag
+            // Check if the analysis object already has a dataSource (e.g., from GHL metadata)
+            // If it does, use that instead of assuming it's AI analysis
+            const existingDataSource = analysis.dataSource;
+            
             fieldMetadata = {
-              dataSource: 'ai_analysis',
+              dataSource: existingDataSource || 'ai_analysis',
               confidence: Math.round((analysis.confidence || aiConfidenceScores.confidence || 0.7) * 100),
-              summary: analysis.summary || 'Data analyzed from meeting transcript using AI'
+              summary: analysis.summary || (existingDataSource === 'ghl_crm' ? 'Data synced from GoHighLevel CRM' : 'Data analyzed from meeting transcript using AI')
             };
             
             // Handle both structures: direct fields or nested in details
@@ -3316,17 +3319,28 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
               confidence: quote.confidence ? Math.round(quote.confidence * 100) : quote.confidence
             }));
             
-            // Always add details structure for AI analysis fields to ensure consistency
-            fieldMetadata.details = {
-              analysisPrompt: analysisPrompt,
-              sourceQuotes: normalizedSourceQuotes,
-              aiModel: analysis.aiModel || analysis.details?.aiModel || 'claude-3-5-sonnet-20241022',
-              aiProvider: analysis.aiProvider || analysis.details?.aiProvider || 'claude',
-              logicSummary: analysis.logicSummary || analysis.details?.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-              analysisTimestamp: analysis.analysisTimestamp || analysis.details?.analysisTimestamp || new Date().toISOString(),
-              confidence: Math.round((analysis.confidence || analysis.details?.confidence || 0.7) * 100),
-              summary: analysis.summary || analysis.details?.summary || 'Data analyzed from meeting transcript using AI'
-            };
+            // Only add details structure if this is truly AI analysis, not GHL metadata
+            if (!existingDataSource || existingDataSource === 'ai_analysis') {
+              fieldMetadata.details = {
+                analysisPrompt: analysisPrompt,
+                sourceQuotes: normalizedSourceQuotes,
+                aiModel: analysis.aiModel || analysis.details?.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: analysis.aiProvider || analysis.details?.aiProvider || 'claude',
+                logicSummary: analysis.logicSummary || analysis.details?.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+                analysisTimestamp: analysis.analysisTimestamp || analysis.details?.analysisTimestamp || new Date().toISOString(),
+                confidence: Math.round((analysis.confidence || analysis.details?.confidence || 0.7) * 100),
+                summary: analysis.summary || analysis.details?.summary || 'Data analyzed from meeting transcript using AI'
+              };
+            } else {
+              // For GHL metadata, preserve whatever details structure exists
+              if (analysis.details) {
+                fieldMetadata.details = analysis.details;
+              }
+              // Also preserve other fields like aiProvider, aiModel if they exist
+              if (analysis.aiProvider) fieldMetadata.aiProvider = analysis.aiProvider;
+              if (analysis.aiModel) fieldMetadata.aiModel = analysis.aiModel;
+              if (analysis.analysisTimestamp) fieldMetadata.analysisTimestamp = analysis.analysisTimestamp;
+            }
           } else if (isBasicContactField && (isGhlPrefilled || isLikelyGhlField)) {
             // Basic contact fields from GHL should always be marked as GHL source
             // This includes fields that are explicitly marked as prefilled OR
