@@ -2997,12 +2997,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       }
       
       // Helper function to determine data source from prefilled info
-      const getDataSource = (prefilledFrom: string | undefined): string => {
+      const getDataSource = (prefilledFrom: string | string[] | undefined): string => {
         if (!prefilledFrom) return 'transcript';
-        if (prefilledFrom.toLowerCase().includes('ghl') || prefilledFrom.toLowerCase().includes('gohighlevel')) {
+        
+        // Handle both string and array cases
+        const searchString = Array.isArray(prefilledFrom) 
+          ? prefilledFrom.join(' ').toLowerCase() 
+          : prefilledFrom.toLowerCase();
+        
+        if (searchString.includes('ghl') || searchString.includes('gohighlevel')) {
           return 'ghl_crm';
         }
-        if (prefilledFrom.toLowerCase().includes('crm')) {
+        if (searchString.includes('crm')) {
           return 'crm';
         }
         return 'transcript';
