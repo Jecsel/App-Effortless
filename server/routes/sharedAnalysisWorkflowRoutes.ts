@@ -2599,8 +2599,44 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
     } else if (step === 2) {
       // Check if we have AI-analyzed business data stored in the metadata
       const aiScores = data.aiConfidenceScores as any;
-      const businessAnalysis = aiScores?.businessAnalysis;
-      const enhancedAnalysis = aiScores?.enhancedAnalysis;
+      
+      // DEBUG: Log specifically for Step 2 fields to understand what's available
+      SharedAnalysisLogger.info('DEBUG: Step 2 aiConfidenceScores structure', {
+        token,
+        hasAiScores: !!aiScores,
+        aiScoresType: typeof aiScores,
+        topLevelKeys: aiScores ? Object.keys(aiScores) : [],
+        // Check each Step 2 field metadata explicitly
+        hasWebsiteAnalysis: !!aiScores?.websiteAnalysis,
+        hasSocialPagesAnalysis: !!aiScores?.socialPagesAnalysis,
+        hasIndustryTypeAnalysis: !!aiScores?.industryTypeAnalysis,
+        hasBusinessDescriptionAnalysis: !!aiScores?.businessDescriptionAnalysis,
+        hasBusinessRunningLengthAnalysis: !!aiScores?.businessRunningLengthAnalysis,
+        hasPrimaryClientTypesAnalysis: !!aiScores?.primaryClientTypesAnalysis,
+        hasCoreCompanyValuesAnalysis: !!aiScores?.coreCompanyValuesAnalysis,
+        hasCurrentSoftwareToolsAnalysis: !!aiScores?.currentSoftwareToolsAnalysis,
+        // Check if data might be stringified
+        isString: typeof aiScores === 'string'
+      });
+      
+      // If aiScores is a string, try to parse it
+      let parsedAiScores = aiScores;
+      if (typeof aiScores === 'string') {
+        try {
+          parsedAiScores = JSON.parse(aiScores);
+          SharedAnalysisLogger.info('Parsed stringified aiConfidenceScores', {
+            token,
+            parsedKeys: Object.keys(parsedAiScores)
+          });
+        } catch (e) {
+          SharedAnalysisLogger.error('Failed to parse stringified aiConfidenceScores', e, { token });
+        }
+      }
+      
+      // Use parsed scores
+      const effectiveAiScores = parsedAiScores || {};
+      const businessAnalysis = effectiveAiScores?.businessAnalysis;
+      const enhancedAnalysis = effectiveAiScores?.enhancedAnalysis;
       
       // Use AI-analyzed data if available, otherwise fall back to stored column data
       if (businessAnalysis) {
@@ -2643,21 +2679,21 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         // Include ALL 8 Step 2 field metadata for frontend display
         enhancedMetadata = {
           ...enhancedMetadata,
-          // Include all individual field metadata
-          websiteAnalysis: aiScores?.websiteAnalysis,
-          socialPagesAnalysis: aiScores?.socialPagesAnalysis,
-          industryTypeAnalysis: aiScores?.industryTypeAnalysis,
-          businessDescriptionAnalysis: aiScores?.businessDescriptionAnalysis,
-          businessRunningLengthAnalysis: aiScores?.businessRunningLengthAnalysis,
-          primaryClientTypesAnalysis: aiScores?.primaryClientTypesAnalysis,
-          coreCompanyValuesAnalysis: aiScores?.coreCompanyValuesAnalysis,
-          currentSoftwareToolsAnalysis: aiScores?.currentSoftwareToolsAnalysis,
+          // Include all individual field metadata (use effectiveAiScores instead of aiScores)
+          websiteAnalysis: effectiveAiScores?.websiteAnalysis,
+          socialPagesAnalysis: effectiveAiScores?.socialPagesAnalysis,
+          industryTypeAnalysis: effectiveAiScores?.industryTypeAnalysis,
+          businessDescriptionAnalysis: effectiveAiScores?.businessDescriptionAnalysis,
+          businessRunningLengthAnalysis: effectiveAiScores?.businessRunningLengthAnalysis,
+          primaryClientTypesAnalysis: effectiveAiScores?.primaryClientTypesAnalysis,
+          coreCompanyValuesAnalysis: effectiveAiScores?.coreCompanyValuesAnalysis,
+          currentSoftwareToolsAnalysis: effectiveAiScores?.currentSoftwareToolsAnalysis,
           // Also include business analysis if available
           businessAnalysis,
           enhancedAnalysis,
-          aiProvider: businessAnalysis?.aiProvider || aiScores?.aiProvider,
-          aiModel: businessAnalysis?.aiModel || aiScores?.aiModel,
-          analysisTimestamp: businessAnalysis?.analysisTimestamp || aiScores?.analysisTimestamp
+          aiProvider: businessAnalysis?.aiProvider || effectiveAiScores?.aiProvider,
+          aiModel: businessAnalysis?.aiModel || effectiveAiScores?.aiModel,
+          analysisTimestamp: businessAnalysis?.analysisTimestamp || effectiveAiScores?.analysisTimestamp
         };
         
         SharedAnalysisLogger.info('Step 2 metadata being sent to frontend', {
@@ -2705,19 +2741,19 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         // Even when using stored data, include field metadata if available
         enhancedMetadata = {
           ...enhancedMetadata,
-          // Include all individual field metadata
-          websiteAnalysis: aiScores?.websiteAnalysis,
-          socialPagesAnalysis: aiScores?.socialPagesAnalysis,
-          industryTypeAnalysis: aiScores?.industryTypeAnalysis,
-          businessDescriptionAnalysis: aiScores?.businessDescriptionAnalysis,
-          businessRunningLengthAnalysis: aiScores?.businessRunningLengthAnalysis,
-          primaryClientTypesAnalysis: aiScores?.primaryClientTypesAnalysis,
-          coreCompanyValuesAnalysis: aiScores?.coreCompanyValuesAnalysis,
-          currentSoftwareToolsAnalysis: aiScores?.currentSoftwareToolsAnalysis,
+          // Include all individual field metadata (use effectiveAiScores instead of aiScores)
+          websiteAnalysis: effectiveAiScores?.websiteAnalysis,
+          socialPagesAnalysis: effectiveAiScores?.socialPagesAnalysis,
+          industryTypeAnalysis: effectiveAiScores?.industryTypeAnalysis,
+          businessDescriptionAnalysis: effectiveAiScores?.businessDescriptionAnalysis,
+          businessRunningLengthAnalysis: effectiveAiScores?.businessRunningLengthAnalysis,
+          primaryClientTypesAnalysis: effectiveAiScores?.primaryClientTypesAnalysis,
+          coreCompanyValuesAnalysis: effectiveAiScores?.coreCompanyValuesAnalysis,
+          currentSoftwareToolsAnalysis: effectiveAiScores?.currentSoftwareToolsAnalysis,
           // Include any general metadata if available
-          aiProvider: aiScores?.aiProvider,
-          aiModel: aiScores?.aiModel,
-          analysisTimestamp: aiScores?.analysisTimestamp
+          aiProvider: effectiveAiScores?.aiProvider,
+          aiModel: effectiveAiScores?.aiModel,
+          analysisTimestamp: effectiveAiScores?.analysisTimestamp
         };
         
         SharedAnalysisLogger.info('Step 2 metadata being sent to frontend (fallback path)', {
