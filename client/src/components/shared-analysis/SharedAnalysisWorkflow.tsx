@@ -136,13 +136,19 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     checkAndTriggerAnalysis();
   }, [workflowState?.currentStep, isInitialized, autoTriggerStatus, hasAutoTriggered, getStepData, analyzeComprehensive]);
   
-  // Helper to check if step is empty
+  // Helper to check if step is empty or incomplete
   const checkIfStepEmpty = (stepNumber: number, data: any) => {
     if (!data) return true;
     
     switch (stepNumber) {
-      case 1: // Personal Profile
-        return !data.fullName && !data.email;
+      case 1: // Personal Profile - consider empty if ANY required field is missing
+        return !data.fullName || 
+               !data.email || 
+               !data.passions || 
+               !data.personality || 
+               !data.techComfortLevel || 
+               !data.freeTime || 
+               !data.currentReading;
       case 2: // Business Core
         return !data.website && 
                (!data.primaryClientTypes || data.primaryClientTypes.length === 0) &&
@@ -155,6 +161,52 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       default:
         return false;
     }
+  };
+  
+  // Helper to check if ALL Steps 1-3 have complete data with aiMetadata
+  const checkIfAllStepsComplete = (step1Data: any, step2Data: any, step3Data: any) => {
+    // Check Step 1 completeness (all required fields + aiMetadata)
+    const hasStep1Complete = step1Data && 
+      step1Data.fullName && 
+      step1Data.email && 
+      step1Data.passions && 
+      step1Data.personality &&
+      step1Data.techComfortLevel &&
+      step1Data.freeTime &&
+      step1Data.currentReading &&
+      step1Data.aiMetadata?.fullName &&
+      step1Data.aiMetadata?.email &&
+      step1Data.aiMetadata?.passions &&
+      step1Data.aiMetadata?.personality &&
+      step1Data.aiMetadata?.techComfortLevel &&
+      step1Data.aiMetadata?.freeTime &&
+      step1Data.aiMetadata?.currentReading;
+    
+    // Check Step 2 completeness
+    const hasStep2Complete = step2Data && (
+      step2Data.website ||
+      (step2Data.primaryClientTypes?.length > 0) ||
+      (step2Data.coreCompanyValues?.length > 0) ||
+      (step2Data.currentSoftwareTools?.length > 0)
+    );
+    
+    // Check Step 3 completeness
+    const hasStep3Complete = step3Data && (
+      (step3Data.currentChallenges?.length > 0) ||
+      (step3Data.goals12Months && (
+        typeof step3Data.goals12Months === 'string' ||
+        step3Data.goals12Months.transcriptGoals?.length > 0
+      )) ||
+      step3Data.adminWork !== undefined ||
+      step3Data.clientWork !== undefined
+    );
+    
+    return {
+      step1Complete: hasStep1Complete,
+      step2Complete: hasStep2Complete,
+      step3Complete: hasStep3Complete,
+      allComplete: hasStep1Complete && hasStep2Complete && hasStep3Complete
+    };
   };
   
   // Collect and structure AI metadata from submission data
@@ -273,16 +325,21 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           setStep1Error(null); // Clear any previous errors
           setCurrentStepData({}); // Clear any stale data
           
-          // First, check if we have any data
-          const initialData = await getStepData(1);
-          const isEmpty = checkIfStepEmpty(1, initialData);
+          // First, fetch initial data for ALL Steps 1-3 to check completeness
+          const [initialStep1, initialStep2, initialStep3] = await Promise.all([
+            getStepData(1),
+            getStepData(2), 
+            getStepData(3)
+          ]);
           
-          // Use ref-based flag for exactly-once execution
-          if (isEmpty && !step1AnalysisTriggeredRef.current) {
-            console.log('[Workflow] Step 1 is empty - triggering comprehensive AI analysis for Steps 1-3');
+          const completionStatus = checkIfAllStepsComplete(initialStep1, initialStep2, initialStep3);
+          
+          // If ANY step is incomplete, trigger master loading and comprehensive analysis
+          if (!completionStatus.allComplete && !step1AnalysisTriggeredRef.current) {
+            console.log('[Workflow] Steps 1-3 incomplete - triggering comprehensive AI analysis', completionStatus);
             step1AnalysisTriggeredRef.current = true;
             
-            // Set master loading state
+            // Set master loading state - this ensures comprehensive loading screen shows
             setIsAllStepsAnalyzing(true);
             setAllStepsAnalysisComplete(false);
             
@@ -306,6 +363,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               setStep1DonePolling(true);
               setIsAllStepsAnalyzing(false);
             });
+          } else if (completionStatus.allComplete) {
+            // All steps already complete - no need for master loading
+            console.log('[Workflow] All Steps 1-3 already complete, no analysis needed');
+            setCurrentStepData(initialStep1);
+            setIsStep1Loading(false);
+            setStep1DonePolling(true);
+            setIsAllStepsAnalyzing(false);
+            setAllStepsAnalysisComplete(true);
+            
+            // Cache all data
+            setCachedData(`step-${shareToken}-1`, initialStep1, 120000);
+            setCachedData(`step-${shareToken}-2`, initialStep2, 120000);
+            setCachedData(`step-${shareToken}-3`, initialStep3, 120000);
+            
+            // Set analysis statuses to complete
+            setAnalysisStatuses({
+              1: 'complete',
+              2: 'complete', 
+              3: 'complete',
+              4: 'idle',
+              5: 'idle'
+            });
+            
+            // Exit early - no need to poll
+            return;
           }
           
           // Start polling for data completion
@@ -319,7 +401,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             return 5000;                     // Remaining: 5 seconds (main interval for 6-8 min wait)
           };
           
-          while (attempts < maxAttempts && !step1CancelledRef.current && isAllStepsAnalyzing) {
+          // Always poll to check for complete data, regardless of isAllStepsAnalyzing state
+          // This ensures we wait for ALL Steps 1-3 to complete before showing forms
+          while (attempts < maxAttempts && !step1CancelledRef.current) {
             const pollingInterval = getPollingInterval(attempts);
             if (pollingInterval > 0) {
               await new Promise(resolve => setTimeout(resolve, pollingInterval));
@@ -351,46 +435,13 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             }
             
             // Check if ALL steps have complete data with aiMetadata
-            const hasStep1Complete = step1Data && 
-              step1Data.fullName && 
-              step1Data.email && 
-              step1Data.passions && 
-              step1Data.personality &&
-              step1Data.techComfortLevel &&
-              step1Data.freeTime &&
-              step1Data.currentReading &&
-              step1Data.aiMetadata?.fullName &&
-              step1Data.aiMetadata?.email &&
-              step1Data.aiMetadata?.passions &&
-              step1Data.aiMetadata?.personality &&
-              step1Data.aiMetadata?.techComfortLevel &&
-              step1Data.aiMetadata?.freeTime &&
-              step1Data.aiMetadata?.currentReading;
-            
-            const hasStep2Complete = step2Data && (
-              step2Data.website ||
-              (step2Data.primaryClientTypes?.length > 0) ||
-              (step2Data.coreCompanyValues?.length > 0) ||
-              (step2Data.currentSoftwareTools?.length > 0)
-            );
-            
-            const hasStep3Complete = step3Data && (
-              (step3Data.currentChallenges?.length > 0) ||
-              (step3Data.goals12Months && (
-                typeof step3Data.goals12Months === 'string' ||
-                step3Data.goals12Months.transcriptGoals?.length > 0
-              )) ||
-              step3Data.adminWork !== undefined ||
-              step3Data.clientWork !== undefined
-            );
-            
-            const allStepsComplete = hasStep1Complete && hasStep2Complete && hasStep3Complete;
+            const completionStatus = checkIfAllStepsComplete(step1Data, step2Data, step3Data);
               
             console.log(`[Master Loading] Polling attempt ${attempts + 1}/${maxAttempts}:`, {
-              step1Complete: hasStep1Complete,
-              step2Complete: hasStep2Complete,
-              step3Complete: hasStep3Complete,
-              allComplete: allStepsComplete,
+              step1Complete: completionStatus.step1Complete,
+              step2Complete: completionStatus.step2Complete,
+              step3Complete: completionStatus.step3Complete,
+              allComplete: completionStatus.allComplete,
               step1Fields: step1Data ? Object.keys(step1Data).length : 0,
               step2Arrays: step2Data ? [
                 step2Data.primaryClientTypes?.length || 0,
@@ -400,7 +451,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
               step3Fields: step3Data ? Object.keys(step3Data).length : 0
             });
               
-            if (allStepsComplete || attempts === maxAttempts - 1) {
+            if (completionStatus.allComplete || attempts === maxAttempts - 1) {
               // ALL Steps 1-3 are complete or we've reached max wait time
               if (!step1CancelledRef.current) {
                 console.log('[Master Loading] All Steps 1-3 analysis complete!');
