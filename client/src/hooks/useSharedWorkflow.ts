@@ -1,5 +1,5 @@
 // Custom hook for managing 6-step shared analysis workflow
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
@@ -251,25 +251,26 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   }, [apiPath, queryClient]);
 
-  // Autosave with debouncing
-  const [autosaveTimeouts, setAutosaveTimeouts] = useState<Record<number, NodeJS.Timeout>>({});
+  // Autosave with debouncing - using useRef to avoid closure issues
+  const autosaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
 
-  const autosaveStepData = useCallback((stepNumber: number, data: any) => {
+  const autosaveStepData = useCallback((stepNumber: number, data: any, immediate?: boolean) => {
     // Clear existing timeout for this step
-    if (autosaveTimeouts[stepNumber]) {
-      clearTimeout(autosaveTimeouts[stepNumber]);
+    if (autosaveTimeouts.current[stepNumber]) {
+      clearTimeout(autosaveTimeouts.current[stepNumber]);
     }
+
+    // For approval status changes (step 4), save immediately
+    const delay = immediate || stepNumber === 4 ? 100 : 1000; // 100ms for immediate, 1s for normal
 
     // Set new timeout for autosave
     const timeout = setTimeout(() => {
+      console.log(`[Autosave] Saving Step ${stepNumber} data...`, data);
       autosaveMutation.mutate({ stepNumber, data });
-    }, 1000); // 1 second debounce
+    }, delay);
 
-    setAutosaveTimeouts(prev => ({
-      ...prev,
-      [stepNumber]: timeout
-    }));
-  }, [autosaveMutation, autosaveTimeouts]);
+    autosaveTimeouts.current[stepNumber] = timeout;
+  }, [autosaveMutation]);
 
   // Update workflow data
   const updateStepData = useCallback((stepNumber: number, data: any) => {
@@ -383,9 +384,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Cleanup timeouts on unmount
   useEffect(() => {
     return () => {
-      Object.values(autosaveTimeouts).forEach(timeout => clearTimeout(timeout));
+      // Clear all pending autosave timeouts when unmounting
+      Object.values(autosaveTimeouts.current).forEach(timeout => clearTimeout(timeout));
     };
-  }, [autosaveTimeouts]);
+  }, []);
 
   return {
     // State
