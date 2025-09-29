@@ -2259,11 +2259,13 @@ router.get('/:token/comprehensive-analysis-status', async (req, res) => {
     // Calculate completion for each step
     const step1Fields = [...requiredFields.step1.personal, ...requiredFields.step1.optional];
     const step1Analyzed = step1Fields.filter(checkFieldAnalysis);
-    const step1Progress = (step1Analyzed.length / requiredFields.step1.personal.length) * 100;
+    const step1TotalFields = step1Fields.length; // 5 fields total
+    const step1Progress = step1TotalFields > 0 ? (step1Analyzed.length / step1TotalFields) * 100 : 0;
     
     const step2Fields = [...requiredFields.step2.required, ...requiredFields.step2.optional];
     const step2Analyzed = step2Fields.filter(checkFieldAnalysis);
-    const step2Progress = (step2Analyzed.length / requiredFields.step2.required.length) * 100;
+    const step2TotalFields = step2Fields.length; // 5 fields total
+    const step2Progress = step2TotalFields > 0 ? (step2Analyzed.length / step2TotalFields) * 100 : 0;
     
     // For Step 3, check composite fields
     const step3CoreAnalyzed = requiredFields.step3.required.filter(checkFieldAnalysis);
@@ -2273,10 +2275,10 @@ router.get('/:token/comprehensive-analysis-status', async (req, res) => {
     
     const step3TotalFields = 5; // currentChallenges, goals12Months, timeAllocation, teamStructure, busyImpact
     const step3AnalyzedCount = step3CoreAnalyzed.length + timeAllocationAnalyzed + teamStructureAnalyzed + busyImpactAnalyzed;
-    const step3Progress = (step3AnalyzedCount / step3TotalFields) * 100;
+    const step3Progress = step3TotalFields > 0 ? (step3AnalyzedCount / step3TotalFields) * 100 : 0;
     
-    // Calculate overall progress
-    const overallProgress = Math.round((step1Progress + step2Progress + step3Progress) / 3);
+    // Calculate overall progress - ensure it doesn't exceed 100%
+    const overallProgress = Math.min(100, Math.round((step1Progress + step2Progress + step3Progress) / 3));
     
     // Determine if analysis is complete
     const isComplete = step1Progress >= 100 && step2Progress >= 100 && step3Progress >= 100;
