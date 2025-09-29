@@ -871,14 +871,46 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         urlParams.delete('afterClear');
         const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
         window.history.replaceState({}, '', newUrl);
+        
+        // When afterClear is true, skip checking analysis status and start polling immediately
+        console.log('Starting immediate polling for cleared analysis...');
+        
+        // Start polling for analysis completion
+        const pollInterval = setInterval(async () => {
+          const status = await checkAnalysisStatus();
+          
+          if (status.isComplete) {
+            console.log('AI analysis complete, loading data...');
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            
+            // Now load the data
+            await loadDataAfterAnalysis();
+          }
+        }, 5000); // Poll every 5 seconds
+        
+        setAnalysisCheckInterval(pollInterval);
+        
+        // Set a timeout to stop polling after 10 minutes
+        setTimeout(() => {
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            // Load data anyway after timeout
+            loadDataAfterAnalysis();
+          }
+        }, 600000); // 10 minutes timeout
+        
+        return; // Exit early when afterClear is true
       }
       
-      // IMPORTANT: Check for running analysis FIRST (before checking for existing data)
-      // This ensures that after clearing, we show the loading screen for the new analysis
+      // Only check for running analysis if NOT after clear
       const analysisStatus = await checkAnalysisStatus();
       
-      // If analysis is actively running (e.g., after clear), show loading screen regardless of existing data
-      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete || isAfterClear) {
+      // If analysis is actively running (not after clear), show loading screen regardless of existing data
+      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete) {
         console.log('AI analysis is in progress, showing loading screen...');
         setIsWaitingForAnalysis(true);
         
