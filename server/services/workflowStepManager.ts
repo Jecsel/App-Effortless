@@ -781,6 +781,40 @@ export class WorkflowStepManager {
       throw new Error('Submission not found');
     }
 
+    // VALIDATION: Special checks for Step 4 - ensure objectives are approved
+    if (stepNumber === 4) {
+      const coreObjectives = submission.coreObjectives as any[];
+      const hasApprovedObjectives = coreObjectives && coreObjectives.length > 0 && 
+        coreObjectives.some((obj: any) => {
+          // Handle both string and object formats
+          if (typeof obj === 'string') return false; // String format doesn't have approval
+          return obj.isApproved === true;
+        });
+
+      if (!hasApprovedObjectives) {
+        SharedAnalysisLogger.warn('Cannot mark Step 4 complete - no objectives approved', {
+          token: shareToken,
+          totalObjectives: coreObjectives?.length || 0,
+          approvedCount: 0
+        });
+        throw new Error('Cannot mark Step 4 complete: No objectives have been approved. Please approve at least one objective before proceeding.');
+      }
+    }
+
+    // VALIDATION: Special checks for Step 5 - ensure key tasks exist
+    if (stepNumber === 5) {
+      const keyTasks = submission.keyTasks as any[];
+      const hasKeyTasks = keyTasks && keyTasks.length > 0;
+
+      if (!hasKeyTasks) {
+        SharedAnalysisLogger.warn('Cannot mark Step 5 complete - no key tasks generated', {
+          token: shareToken,
+          keyTasksCount: 0
+        });
+        throw new Error('Cannot mark Step 5 complete: No key tasks have been generated. Key tasks are automatically generated after objectives are approved in Step 4.');
+      }
+    }
+
     const stepKey = `step${stepNumber}` as keyof typeof submission.stepCompletionStatus;
     const currentStatus = submission.stepCompletionStatus || {
       step1: false,

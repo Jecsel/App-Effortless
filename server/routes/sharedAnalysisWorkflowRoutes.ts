@@ -3915,7 +3915,59 @@ router.post('/:token/complete', async (req, res) => {
 
     const submissionData = submission[0];
 
-    // Mark submission as completed
+    // VALIDATION: Check if workflow can be completed
+    // 1. Check if at least one objective is approved
+    const coreObjectives = submissionData.coreObjectives as any[];
+    const hasApprovedObjectives = coreObjectives && coreObjectives.length > 0 && 
+      coreObjectives.some((obj: any) => {
+        // Handle both string and object formats
+        if (typeof obj === 'string') return false; // String format doesn't have approval
+        return obj.isApproved === true;
+      });
+
+    if (!hasApprovedObjectives) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot complete workflow: No objectives have been approved in Step 4. Please approve at least one objective before proceeding.',
+        details: {
+          totalObjectives: coreObjectives?.length || 0,
+          approvedCount: 0
+        }
+      });
+    }
+
+    // 2. Check if key tasks are generated
+    const keyTasks = submissionData.keyTasks as any[];
+    const hasKeyTasks = keyTasks && keyTasks.length > 0;
+
+    if (!hasKeyTasks) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot complete workflow: No key tasks have been generated in Step 5. Key tasks are automatically generated after objectives are approved.',
+        details: {
+          keyTasksCount: 0,
+          hint: 'Ensure objectives are approved in Step 4, then key tasks will generate in Step 5'
+        }
+      });
+    }
+
+    // 3. Check step completion status
+    const stepStatus = submissionData.stepCompletionStatus as any;
+    const requiredSteps = ['step2', 'step3', 'step4', 'step5'];
+    const missingSteps = requiredSteps.filter(step => !stepStatus?.[step]);
+
+    if (missingSteps.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot complete workflow: The following steps are not marked as complete: ${missingSteps.map(s => s.replace('step', 'Step ')).join(', ')}`,
+        details: {
+          missingSteps,
+          completedSteps: requiredSteps.filter(step => stepStatus?.[step])
+        }
+      });
+    }
+
+    // All validations passed - mark submission as completed
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({ 
