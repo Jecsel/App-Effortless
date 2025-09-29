@@ -1084,6 +1084,33 @@ export class UnifiedAnalysisOrchestrator {
               phase1Results.website = result.website;
               phase1Results.confidence.website = result.analysisMetadata?.websiteConfidence || 0.8;
             }
+            
+            // IMPORTANT: Store all Step 2 metadata from BusinessOverviewOrchestrator
+            // This includes websiteAnalysis, socialPagesAnalysis, primaryClientTypesAnalysis,
+            // coreCompanyValuesAnalysis, currentSoftwareToolsAnalysis, etc.
+            if (result.analysisMetadata) {
+              if (!phase1Results.metadata) {
+                phase1Results.metadata = {};
+              }
+              // Store all the detailed Step 2 field metadata
+              phase1Results.metadata = {
+                ...phase1Results.metadata,
+                ...result.analysisMetadata  // This contains all 8 Step 2 fields' analysis metadata
+              };
+              
+              SharedAnalysisLogger.info('Stored Step 2 analysis metadata from BusinessOverviewOrchestrator', {
+                meetingId,
+                metadataFields: Object.keys(result.analysisMetadata).filter(k => k.includes('Analysis')),
+                hasWebsiteAnalysis: !!result.analysisMetadata.websiteAnalysis,
+                hasSocialPagesAnalysis: !!result.analysisMetadata.socialPagesAnalysis,
+                hasPrimaryClientTypesAnalysis: !!result.analysisMetadata.primaryClientTypesAnalysis,
+                hasCoreCompanyValuesAnalysis: !!result.analysisMetadata.coreCompanyValuesAnalysis,
+                hasCurrentSoftwareToolsAnalysis: !!result.analysisMetadata.currentSoftwareToolsAnalysis,
+                hasIndustryTypeAnalysis: !!result.analysisMetadata.industryTypeAnalysis,
+                hasBusinessDescriptionAnalysis: !!result.analysisMetadata.businessDescriptionAnalysis,
+                hasBusinessRunningLengthAnalysis: !!result.analysisMetadata.businessRunningLengthAnalysis
+              });
+            }
           }
         }).catch(err => SharedAnalysisLogger.error('Business overview orchestration failed', err))
       );

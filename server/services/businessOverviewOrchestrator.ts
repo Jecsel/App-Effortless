@@ -158,7 +158,16 @@ export class BusinessOverviewOrchestrator {
             consolidatedResult
           );
           SharedAnalysisLogger.info('Generated detailed Step 2 metadata', { 
-            fieldsWithMetadata: Object.keys(detailedMetadata).length 
+            fieldsWithMetadata: Object.keys(detailedMetadata).length,
+            metadataFields: Object.keys(detailedMetadata),
+            hasWebsiteAnalysis: !!detailedMetadata.websiteAnalysis,
+            hasSocialPagesAnalysis: !!detailedMetadata.socialPagesAnalysis,
+            hasPrimaryClientTypesAnalysis: !!detailedMetadata.primaryClientTypesAnalysis,
+            hasCoreCompanyValuesAnalysis: !!detailedMetadata.coreCompanyValuesAnalysis,
+            hasCurrentSoftwareToolsAnalysis: !!detailedMetadata.currentSoftwareToolsAnalysis,
+            hasIndustryTypeAnalysis: !!detailedMetadata.industryTypeAnalysis,
+            hasBusinessDescriptionAnalysis: !!detailedMetadata.businessDescriptionAnalysis,
+            hasBusinessRunningLengthAnalysis: !!detailedMetadata.businessRunningLengthAnalysis
           });
         }
       } catch (error) {
@@ -167,34 +176,82 @@ export class BusinessOverviewOrchestrator {
 
       const processingTime = Date.now() - startTime;
       
-
-      return {
-        ...consolidatedResult,
-        analysisMetadata: {
-          ghlConfidence: ghlData.confidence || 0,
-          transcriptConfidence: transcriptAnalysis?.confidence || 0,
-          websiteConfidence: websiteAnalysis?.confidence || 0,
-          socialConfidence: socialAnalysis?.confidence || 0,
-          combinedConfidence: this.calculateCombinedConfidence(
-            ghlData,
-            transcriptAnalysis,
-            websiteAnalysis,
-            socialAnalysis,
-            enhancedArrayAnalysis
-          ),
-          sources,
-          analysisDate: new Date().toISOString(),
-          processingTime,
-          // Pass through enhanced analysis metadata for field-specific evidence
-          ...(enhancedArrayAnalysis?.metadata && {
-            clientTypesAnalysis: enhancedArrayAnalysis.metadata.clientTypesAnalysis,
-            companyValuesAnalysis: enhancedArrayAnalysis.metadata.companyValuesAnalysis,
-            softwareToolsAnalysis: enhancedArrayAnalysis.metadata.softwareToolsAnalysis
-          }),
-          // Include detailed Step 2 metadata
-          ...detailedMetadata
-        }
+      // Log what's in detailedMetadata before merging
+      SharedAnalysisLogger.info('About to merge detailedMetadata into analysisMetadata', {
+        detailedMetadataKeys: Object.keys(detailedMetadata),
+        detailedMetadataCount: Object.keys(detailedMetadata).length,
+        hasWebsite: !!detailedMetadata.websiteAnalysis,
+        hasSocialPages: !!detailedMetadata.socialPagesAnalysis,
+        hasPrimaryClientTypes: !!detailedMetadata.primaryClientTypesAnalysis,
+        hasCoreCompanyValues: !!detailedMetadata.coreCompanyValuesAnalysis,
+        hasCurrentSoftwareTools: !!detailedMetadata.currentSoftwareToolsAnalysis,
+        hasIndustryType: !!detailedMetadata.industryTypeAnalysis,
+        hasBusinessDescription: !!detailedMetadata.businessDescriptionAnalysis,
+        hasBusinessRunningLength: !!detailedMetadata.businessRunningLengthAnalysis
+      });
+      
+      const analysisMetadata = {
+        ghlConfidence: ghlData.confidence || 0,
+        transcriptConfidence: transcriptAnalysis?.confidence || 0,
+        websiteConfidence: websiteAnalysis?.confidence || 0,
+        socialConfidence: socialAnalysis?.confidence || 0,
+        combinedConfidence: this.calculateCombinedConfidence(
+          ghlData,
+          transcriptAnalysis,
+          websiteAnalysis,
+          socialAnalysis,
+          enhancedArrayAnalysis
+        ),
+        sources,
+        analysisDate: new Date().toISOString(),
+        processingTime,
+        // Pass through enhanced analysis metadata for field-specific evidence
+        ...(enhancedArrayAnalysis?.metadata && {
+          clientTypesAnalysis: enhancedArrayAnalysis.metadata.clientTypesAnalysis,
+          companyValuesAnalysis: enhancedArrayAnalysis.metadata.companyValuesAnalysis,
+          softwareToolsAnalysis: enhancedArrayAnalysis.metadata.softwareToolsAnalysis
+        }),
+        // Include detailed Step 2 metadata - explicit spread
+        ...detailedMetadata
       };
+      
+      // Log what's actually in the merged analysisMetadata
+      SharedAnalysisLogger.info('After merging detailedMetadata', {
+        analysisMetadataKeys: Object.keys(analysisMetadata),
+        analysisMetadataCount: Object.keys(analysisMetadata).length,
+        hasWebsiteAnalysisAfterMerge: !!analysisMetadata.websiteAnalysis,
+        hasSocialPagesAnalysisAfterMerge: !!analysisMetadata.socialPagesAnalysis,
+        hasPrimaryClientTypesAnalysisAfterMerge: !!analysisMetadata.primaryClientTypesAnalysis,
+        hasCoreCompanyValuesAnalysisAfterMerge: !!analysisMetadata.coreCompanyValuesAnalysis,
+        hasCurrentSoftwareToolsAnalysisAfterMerge: !!analysisMetadata.currentSoftwareToolsAnalysis,
+        hasIndustryTypeAnalysisAfterMerge: !!analysisMetadata.industryTypeAnalysis,
+        hasBusinessDescriptionAnalysisAfterMerge: !!analysisMetadata.businessDescriptionAnalysis,
+        hasBusinessRunningLengthAnalysisAfterMerge: !!analysisMetadata.businessRunningLengthAnalysis
+      });
+      
+      const result = {
+        ...consolidatedResult,
+        analysisMetadata
+      };
+
+      // Log the final metadata being returned
+      SharedAnalysisLogger.info('BusinessOverviewOrchestrator returning complete result', {
+        meetingId,
+        totalMetadataFields: Object.keys(result.analysisMetadata).length,
+        hasAllStep2Metadata: !!(
+          result.analysisMetadata.websiteAnalysis &&
+          result.analysisMetadata.socialPagesAnalysis &&
+          result.analysisMetadata.primaryClientTypesAnalysis &&
+          result.analysisMetadata.coreCompanyValuesAnalysis &&
+          result.analysisMetadata.currentSoftwareToolsAnalysis &&
+          result.analysisMetadata.industryTypeAnalysis &&
+          result.analysisMetadata.businessDescriptionAnalysis &&
+          result.analysisMetadata.businessRunningLengthAnalysis
+        ),
+        step2MetadataFields: Object.keys(result.analysisMetadata).filter(k => k.includes('Analysis'))
+      });
+
+      return result;
 
     } catch (error) {
       

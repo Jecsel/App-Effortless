@@ -201,6 +201,13 @@ export class BusinessFieldsAnalysisService {
           // Always store metadata, never skip
           metadata[mapping.metadataKey] = fieldMetadata;
           
+          SharedAnalysisLogger.info(`Generated metadata for Step 2 field: ${mapping.field}`, {
+            metadataKey: mapping.metadataKey,
+            hasValue: !!fieldValue,
+            confidence: fieldMetadata.confidence,
+            quotesCount: fieldMetadata.sourceQuotes?.length || 0
+          });
+          
         } catch (error) {
           SharedAnalysisLogger.error(`Failed to generate metadata for ${mapping.field}, creating fallback`, error);
           
@@ -217,6 +224,15 @@ export class BusinessFieldsAnalysisService {
           };
         }
       }
+      
+      SharedAnalysisLogger.info('Completed generating Step 2 metadata', {
+        totalFieldsGenerated: Object.keys(metadata).length,
+        fields: Object.keys(metadata),
+        hasAllFields: Object.keys(metadata).length === fieldMappings.length,
+        missingFields: fieldMappings
+          .filter(m => !metadata[m.metadataKey])
+          .map(m => m.metadataKey)
+      });
       
       return metadata;
     } catch (error) {

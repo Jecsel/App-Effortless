@@ -1300,6 +1300,21 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
       }
     } else if (step === 2 && analysisResult?.data) {
       try {
+        // Log the metadata received from AI analysis
+        SharedAnalysisLogger.info('Step 2 AI analysis metadata received', {
+          token,
+          hasMetadata: !!analysisResult.metadata,
+          metadataKeys: Object.keys(analysisResult.metadata || {}),
+          hasWebsiteAnalysis: !!analysisResult.metadata?.websiteAnalysis,
+          hasSocialPagesAnalysis: !!analysisResult.metadata?.socialPagesAnalysis,
+          hasPrimaryClientTypesAnalysis: !!analysisResult.metadata?.primaryClientTypesAnalysis,
+          hasCoreCompanyValuesAnalysis: !!analysisResult.metadata?.coreCompanyValuesAnalysis,
+          hasCurrentSoftwareToolsAnalysis: !!analysisResult.metadata?.currentSoftwareToolsAnalysis,
+          hasIndustryTypeAnalysis: !!analysisResult.metadata?.industryTypeAnalysis,
+          hasBusinessDescriptionAnalysis: !!analysisResult.metadata?.businessDescriptionAnalysis,
+          hasBusinessRunningLengthAnalysis: !!analysisResult.metadata?.businessRunningLengthAnalysis
+        });
+        
         // Save Step 2 AI analysis metadata to aiConfidenceScores
         const currentSubmission = await db
           .select()
@@ -1428,6 +1443,20 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
               length: Array.isArray(stepData.currentSoftwareTools) ? stepData.currentSoftwareTools.length : 'not an array' 
             });
           }
+          
+          // Log what metadata is being saved to database
+          SharedAnalysisLogger.info('Saving Step 2 metadata to database', {
+            token,
+            metadataFieldsInUpdateData: Object.keys(updatedAiScores).filter(k => k.includes('Analysis')),
+            hasWebsiteAnalysisInDB: !!updatedAiScores.websiteAnalysis,
+            hasSocialPagesAnalysisInDB: !!updatedAiScores.socialPagesAnalysis,
+            hasPrimaryClientTypesAnalysisInDB: !!updatedAiScores.primaryClientTypesAnalysis,
+            hasCoreCompanyValuesAnalysisInDB: !!updatedAiScores.coreCompanyValuesAnalysis,
+            hasCurrentSoftwareToolsAnalysisInDB: !!updatedAiScores.currentSoftwareToolsAnalysis,
+            hasIndustryTypeAnalysisInDB: !!updatedAiScores.industryTypeAnalysis,
+            hasBusinessDescriptionAnalysisInDB: !!updatedAiScores.businessDescriptionAnalysis,
+            hasBusinessRunningLengthAnalysisInDB: !!updatedAiScores.businessRunningLengthAnalysis
+          });
           
           await db
             .update(sharedAnalysisWorkflowSubmissions)
