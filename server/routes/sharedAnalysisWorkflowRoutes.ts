@@ -2285,10 +2285,19 @@ router.get('/:token/comprehensive-analysis-status', async (req, res) => {
     
     // Check if analysis is currently running
     const analysisTimestamp = aiScores.analysisTimestamp;
+    const analysisStatus = aiScores.analysisStatus;
+    
     // Check if analysis is in progress based on:
-    // 1. Has a timestamp AND
-    // 2. Is not yet complete
-    const isAnalyzing = analysisTimestamp && !isComplete;
+    // 1. Explicitly marked as analyzing OR
+    // 2. Has a timestamp AND is not yet complete OR
+    // 3. Started less than 10 minutes ago and not complete
+    const analysisStartedAt = aiScores.analysisStartedAt;
+    const isRecentlyStarted = analysisStartedAt && 
+      (new Date().getTime() - new Date(analysisStartedAt).getTime()) < (10 * 60 * 1000); // 10 minutes
+    
+    const isAnalyzing = analysisStatus === 'analyzing' || 
+                        (analysisTimestamp && !isComplete) || 
+                        (isRecentlyStarted && !isComplete);
     
     SharedAnalysisLogger.info('Comprehensive analysis status check', {
       token,
@@ -5422,6 +5431,29 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
     }
 
     const meetingId = shareLink[0].meetingId;
+    
+    // Mark the submission as analyzing so the loading screen shows
+    // First get the existing submission to preserve existing aiConfidenceScores
+    const existingSubmission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (existingSubmission.length > 0) {
+      const existingScores = (existingSubmission[0].aiConfidenceScores as any) || {};
+      await db.update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          aiConfidenceScores: {
+            ...existingScores,
+            analysisStatus: 'analyzing',
+            analysisStartedAt: new Date().toISOString(),
+            analysisTimestamp: new Date().toISOString()
+          }
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+        .catch(err => SharedAnalysisLogger.error('Failed to mark analysis in progress', err));
+    }
 
     // Use progressive analysis by default - only generate Steps 1-3
     // Progressive analysis means we generate foundation data first, then objectives, then tasks
@@ -5916,7 +5948,9 @@ router.post('/:token/analyze-comprehensive', async (req, res) => {
       updatedAt: new Date(), // Add updatedAt timestamp as specified in requirements
       aiConfidenceScores: {
         autoAnalyzed: true,
+        analysisStatus: 'completed', // Mark as completed when saving results
         analysisTimestamp: analysisResults.analysisTimestamp,
+        analysisStartedAt: undefined, // Clear the started timestamp
         confidence: analysisResults.overallConfidence,
         enhancedObjectives: analysisResults.phase2.enhancedObjectives || [],
         rawObjectives: analysisResults.phase2.rawObjectives || [],
