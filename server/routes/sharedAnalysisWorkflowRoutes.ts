@@ -6429,12 +6429,17 @@ router.post('/:token/generate-tasks', async (req, res) => {
     );
 
     // Update submission with Core Role Outcomes structure
+    // CRITICAL FIX: Save key tasks to the correct field (keyTasks, not coreObjectives)
+    // This preserves the approved objectives from Step 4
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreObjectives: (coreOutcomesResult?.data?.keyTasks || []).map((task: any) => ({
-          text: task.title || task.description || 'Untitled Task',
-          isApproved: false
+        keyTasks: (coreOutcomesResult?.data?.keyTasks || []).map((task: any) => ({
+          title: task.title || task.description || 'Untitled Task',
+          description: task.description || task.explanation || '',
+          impactRating: task.impactRating || 7,
+          effortRating: task.effortRating || 5,
+          estimatedHours: task.estimatedHours
         })),
         lastModifiedAt: new Date()
       })
@@ -6458,9 +6463,20 @@ router.post('/:token/generate-tasks', async (req, res) => {
           title: task,
           description: `Part of ${outcome.outcomeName}`,
           outcome: outcome.outcomeName,
-          outcomeExplanation: outcome.successExplanation
+          outcomeExplanation: outcome.successExplanation,
+          impactRating: 7,
+          effortRating: 5
         }))
       );
+      
+      // Update the database with flattened tasks from coreOutcomes
+      await db
+        .update(sharedAnalysisWorkflowSubmissions)
+        .set({
+          keyTasks: flattenedTasks,
+          lastModifiedAt: new Date()
+        })
+        .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
     }
 
     res.json({
