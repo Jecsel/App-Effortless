@@ -841,12 +841,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
         });
         
-        return response.isComplete;
+        // Return both the completion status and whether analysis is in progress
+        return {
+          isComplete: response.isComplete || false,
+          isAnalyzing: response.isAnalyzing || false
+        };
       }
-      return false;
+      return { isComplete: false, isAnalyzing: false };
     } catch (error) {
       console.error('Error checking analysis status:', error);
-      return false;
+      return { isComplete: false, isAnalyzing: false };
     }
   };
   
@@ -856,29 +860,68 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       console.log('Loading step data for typeform workflow...');
       
-      // First, try to load existing data
-      // If data exists, we don't need to wait for analysis
+      // IMPORTANT: Check for running analysis FIRST (before checking for existing data)
+      // This ensures that after clearing, we show the loading screen for the new analysis
+      const analysisStatus = await checkAnalysisStatus();
+      
+      // If analysis is actively running (e.g., after clear), show loading screen regardless of existing data
+      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete) {
+        console.log('AI analysis is in progress, showing loading screen...');
+        setIsWaitingForAnalysis(true);
+        
+        // Start polling for analysis completion
+        const pollInterval = setInterval(async () => {
+          const status = await checkAnalysisStatus();
+          
+          if (status.isComplete) {
+            console.log('AI analysis complete, loading data...');
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            
+            // Now load the data
+            await loadDataAfterAnalysis();
+          }
+        }, 5000); // Poll every 5 seconds
+        
+        setAnalysisCheckInterval(pollInterval);
+        
+        // Set a timeout to stop polling after 10 minutes
+        setTimeout(() => {
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            // Load data anyway after timeout
+            loadDataAfterAnalysis();
+          }
+        }, 600000); // 10 minutes timeout
+        
+        return; // Exit early, data will be loaded after analysis completes
+      }
+      
+      // Only check for existing data if no analysis is running
       const hasExistingData = await checkForExistingData();
       
       if (hasExistingData) {
-        console.log('Existing data found, loading immediately...');
+        console.log('Existing data found and no analysis running, loading immediately...');
         setIsWaitingForAnalysis(false);
         await loadDataAfterAnalysis();
         return;
       }
       
-      // No existing data, check if AI analysis is in progress
-      const isAnalysisComplete = await checkAnalysisStatus();
+      // No existing data and no running analysis, check if AI analysis needs to start
+      const isAnalysisComplete = analysisStatus.isComplete;
       
-      if (!isAnalysisComplete) {
+      if (!isAnalysisComplete && !analysisStatus.isAnalyzing) {
         console.log('AI analysis not complete, starting polling...');
         // Keep isWaitingForAnalysis as true since analysis is still running
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
-          const complete = await checkAnalysisStatus();
+          const status = await checkAnalysisStatus();
           
-          if (complete) {
+          if (status.isComplete) {
             console.log('AI analysis complete, loading data...');
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
