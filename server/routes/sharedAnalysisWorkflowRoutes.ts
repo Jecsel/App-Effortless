@@ -2640,17 +2640,37 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           currentSoftwareTools: businessAnalysis.currentSoftwareTools || safeArrayCoercion(data.currentSoftwareTools) || [],
         };
         
-        // Also include the enhanced analysis metadata if available
-        if (enhancedAnalysis) {
-          enhancedMetadata = {
-            ...enhancedMetadata,
-            businessAnalysis,
-            enhancedAnalysis,
-            aiProvider: businessAnalysis.aiProvider || aiScores.aiProvider,
-            aiModel: businessAnalysis.aiModel || aiScores.aiModel,
-            analysisTimestamp: businessAnalysis.analysisTimestamp || aiScores.analysisTimestamp
-          };
-        }
+        // Include ALL 8 Step 2 field metadata for frontend display
+        enhancedMetadata = {
+          ...enhancedMetadata,
+          // Include all individual field metadata
+          websiteAnalysis: aiScores?.websiteAnalysis,
+          socialPagesAnalysis: aiScores?.socialPagesAnalysis,
+          industryTypeAnalysis: aiScores?.industryTypeAnalysis,
+          businessDescriptionAnalysis: aiScores?.businessDescriptionAnalysis,
+          businessRunningLengthAnalysis: aiScores?.businessRunningLengthAnalysis,
+          primaryClientTypesAnalysis: aiScores?.primaryClientTypesAnalysis,
+          coreCompanyValuesAnalysis: aiScores?.coreCompanyValuesAnalysis,
+          currentSoftwareToolsAnalysis: aiScores?.currentSoftwareToolsAnalysis,
+          // Also include business analysis if available
+          businessAnalysis,
+          enhancedAnalysis,
+          aiProvider: businessAnalysis?.aiProvider || aiScores?.aiProvider,
+          aiModel: businessAnalysis?.aiModel || aiScores?.aiModel,
+          analysisTimestamp: businessAnalysis?.analysisTimestamp || aiScores?.analysisTimestamp
+        };
+        
+        SharedAnalysisLogger.info('Step 2 metadata being sent to frontend', {
+          token,
+          hasWebsiteAnalysis: !!enhancedMetadata.websiteAnalysis,
+          hasSocialPagesAnalysis: !!enhancedMetadata.socialPagesAnalysis,
+          hasIndustryTypeAnalysis: !!enhancedMetadata.industryTypeAnalysis,
+          hasBusinessDescriptionAnalysis: !!enhancedMetadata.businessDescriptionAnalysis,
+          hasBusinessRunningLengthAnalysis: !!enhancedMetadata.businessRunningLengthAnalysis,
+          hasPrimaryClientTypesAnalysis: !!enhancedMetadata.primaryClientTypesAnalysis,
+          hasCoreCompanyValuesAnalysis: !!enhancedMetadata.coreCompanyValuesAnalysis,
+          hasCurrentSoftwareToolsAnalysis: !!enhancedMetadata.currentSoftwareToolsAnalysis
+        });
       } else {
         // Fall back to stored column data (original behavior)
         SharedAnalysisLogger.info('No AI business analysis found, using stored column data', { token });
@@ -2681,6 +2701,36 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
           businessRunningLength: data.businessRunningLength,
           currentSoftwareTools: safeArrayCoercion(data.currentSoftwareTools) || [],
         };
+        
+        // Even when using stored data, include field metadata if available
+        enhancedMetadata = {
+          ...enhancedMetadata,
+          // Include all individual field metadata
+          websiteAnalysis: aiScores?.websiteAnalysis,
+          socialPagesAnalysis: aiScores?.socialPagesAnalysis,
+          industryTypeAnalysis: aiScores?.industryTypeAnalysis,
+          businessDescriptionAnalysis: aiScores?.businessDescriptionAnalysis,
+          businessRunningLengthAnalysis: aiScores?.businessRunningLengthAnalysis,
+          primaryClientTypesAnalysis: aiScores?.primaryClientTypesAnalysis,
+          coreCompanyValuesAnalysis: aiScores?.coreCompanyValuesAnalysis,
+          currentSoftwareToolsAnalysis: aiScores?.currentSoftwareToolsAnalysis,
+          // Include any general metadata if available
+          aiProvider: aiScores?.aiProvider,
+          aiModel: aiScores?.aiModel,
+          analysisTimestamp: aiScores?.analysisTimestamp
+        };
+        
+        SharedAnalysisLogger.info('Step 2 metadata being sent to frontend (fallback path)', {
+          token,
+          hasWebsiteAnalysis: !!enhancedMetadata.websiteAnalysis,
+          hasSocialPagesAnalysis: !!enhancedMetadata.socialPagesAnalysis,
+          hasIndustryTypeAnalysis: !!enhancedMetadata.industryTypeAnalysis,
+          hasBusinessDescriptionAnalysis: !!enhancedMetadata.businessDescriptionAnalysis,
+          hasBusinessRunningLengthAnalysis: !!enhancedMetadata.businessRunningLengthAnalysis,
+          hasPrimaryClientTypesAnalysis: !!enhancedMetadata.primaryClientTypesAnalysis,
+          hasCoreCompanyValuesAnalysis: !!enhancedMetadata.coreCompanyValuesAnalysis,
+          hasCurrentSoftwareToolsAnalysis: !!enhancedMetadata.currentSoftwareToolsAnalysis
+        });
       }
     } else if (step === 3) {
       stepData = {
