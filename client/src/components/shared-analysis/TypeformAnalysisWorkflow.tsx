@@ -860,12 +860,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       console.log('Loading step data for typeform workflow...');
       
+      // Check if this is after a clear action (URL parameter)
+      const urlParams = new URLSearchParams(window.location.search);
+      const isAfterClear = urlParams.get('afterClear') === 'true';
+      
+      if (isAfterClear) {
+        console.log('After clear action detected, showing loading screen immediately...');
+        setIsWaitingForAnalysis(true);
+        // Remove the parameter from the URL to prevent it from persisting
+        urlParams.delete('afterClear');
+        const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+        window.history.replaceState({}, '', newUrl);
+      }
+      
       // IMPORTANT: Check for running analysis FIRST (before checking for existing data)
       // This ensures that after clearing, we show the loading screen for the new analysis
       const analysisStatus = await checkAnalysisStatus();
       
       // If analysis is actively running (e.g., after clear), show loading screen regardless of existing data
-      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete) {
+      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete || isAfterClear) {
         console.log('AI analysis is in progress, showing loading screen...');
         setIsWaitingForAnalysis(true);
         

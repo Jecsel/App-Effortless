@@ -373,7 +373,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Function to create and open the interactive analysis after clearing data
   // This version always runs comprehensive analysis regardless of existing data
   const createInteractiveAnalysisAfterClear = async (meeting: Meeting) => {
-    let newWindow: Window | null = null;
 
     try {
       // Step 1: Run sales analysis
@@ -484,27 +483,34 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         // Don't block the workflow if GHL update fails
       }
 
-      // Step 4: Open window directly to the typeform URL (no intermediate loading screen)
+      // Step 4: Add a small delay to ensure the analysis status is updated, then open window with clear flag
       if (shareResponse.shareUrl) {
-        const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
-        newWindow = window.open(shareResponse.shareUrl, '_blank', windowFeatures);
+        // Add ?afterClear=true to the URL so the component knows to show loading screen
+        const urlWithFlag = `${shareResponse.shareUrl}?afterClear=true`;
         
-        if (!newWindow) {
-          throw new Error('Please allow popups for this site to open the interactive analysis');
-        }
-        
-        toast({
-          title: "Fresh Analysis Created",
-          description: "A new comprehensive analysis has been created with all data populated.",
-        });
+        // Small delay to ensure database is updated with analyzing status
+        setTimeout(() => {
+          const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+          const newWindow = window.open(urlWithFlag, '_blank', windowFeatures);
+          
+          if (!newWindow) {
+            toast({
+              title: "Popup Blocked",
+              description: "Please allow popups for this site to open the interactive analysis",
+              variant: "destructive"
+            });
+          } else {
+            toast({
+              title: "Fresh Analysis Created",
+              description: "Comprehensive analysis started. This will take 6-8 minutes to complete.",
+            });
+          }
+        }, 500); // 500ms delay to ensure DB is updated
       } else {
         throw new Error('Failed to create share link');
       }
     } catch (error) {
-      // Close the window if there's an error
-      if (newWindow) {
-        newWindow.close();
-      }
+      // Just rethrow the error since window handling is in setTimeout
       throw error;
     }
   };
