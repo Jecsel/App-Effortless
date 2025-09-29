@@ -288,7 +288,7 @@ export default function MeetingDetailsTranscriptModal({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -297,6 +297,10 @@ export default function MeetingDetailsTranscriptModal({
               <MessageSquare className="h-4 w-4" />
               <span>Transcript</span>
               {transcriptLoading && <RefreshCw className="h-3 w-3 animate-spin" />}
+            </TabsTrigger>
+            <TabsTrigger value="interactive" className="flex items-center space-x-2">
+              <FileText className="h-4 w-4" />
+              <span>Interactive Form</span>
             </TabsTrigger>
           </TabsList>
 
@@ -652,6 +656,16 @@ export default function MeetingDetailsTranscriptModal({
                 </div>
               </>
             )}
+          </TabsContent>
+
+          <TabsContent value="interactive" className="flex-1 overflow-hidden">
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center p-8">
+                <FileText className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                <p className="text-lg font-medium text-gray-600">Interactive Form</p>
+                <p className="text-sm text-gray-500 mt-2">Coming soon...</p>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
 
