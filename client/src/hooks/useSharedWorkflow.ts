@@ -29,6 +29,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const [isInitialized, setIsInitialized] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // Autosave with debouncing - using useRef to avoid closure issues
+  const autosaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
+  const autosaveRetryTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
 
 
 
@@ -109,7 +113,51 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   });
 
-  // Autosave step data
+  // Retry autosave with exponential backoff
+  const retryAutosave = useCallback((stepNumber: number, data: any, attemptNumber: number) => {
+    const maxAttempts = 3;
+    
+    if (attemptNumber > maxAttempts) {
+      console.error(`[Autosave] Maximum retry attempts (${maxAttempts}) reached for Step ${stepNumber}`);
+      
+      // Show user-friendly error
+      toast({
+        title: "Save Failed",
+        description: "Your changes could not be saved. Please check your connection and try again.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    // Calculate exponential backoff delay: 1s, 2s, 4s
+    const delay = Math.pow(2, attemptNumber - 1) * 1000;
+    
+    console.log(`[Autosave] Retrying Step ${stepNumber} save (attempt ${attemptNumber}/${maxAttempts}) in ${delay}ms`);
+    
+    const timeoutId = setTimeout(() => {
+      // Retry the save
+      apiRequest(`${apiPath}/step/${stepNumber}`, {
+        method: 'PATCH',
+        data: data
+      })
+      .then(() => {
+        console.log(`[Autosave] Step ${stepNumber} saved successfully on retry attempt ${attemptNumber}`);
+      })
+      .catch((error) => {
+        console.error(`[Autosave] Retry attempt ${attemptNumber} failed for Step ${stepNumber}:`, error);
+        // Try again with next attempt
+        retryAutosave(stepNumber, data, attemptNumber + 1);
+      });
+    }, delay);
+    
+    // Store timeout for cleanup
+    if (!autosaveRetryTimeouts.current) {
+      autosaveRetryTimeouts.current = {};
+    }
+    autosaveRetryTimeouts.current[stepNumber] = timeoutId;
+  }, [apiPath, toast]);
+  
+  // Autosave step data with retry logic
   const autosaveMutation = useMutation({
     mutationFn: async ({ stepNumber, data }: { stepNumber: number; data: any }) => {
       return apiRequest(`${apiPath}/step/${stepNumber}`, {
@@ -120,10 +168,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     onSuccess: (response, { stepNumber, data }) => {
       // Version tracking is now handled atomically by the server
       // No separate API call needed
+      console.log(`[Autosave] Step ${stepNumber} saved successfully`);
     },
-    onError: (error: any) => {
-      // Autosave failed
-    }
+    onError: (error: any, variables) => {
+      // Autosave failed - trigger retry with exponential backoff
+      console.error(`[Autosave] Failed to save Step ${variables.stepNumber}:`, error);
+      retryAutosave(variables.stepNumber, variables.data, 1);
+    },
+    retry: false // We'll handle retries manually
   });
 
   // AI analysis
@@ -251,8 +303,6 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     }
   }, [apiPath, queryClient]);
 
-  // Autosave with debouncing - using useRef to avoid closure issues
-  const autosaveTimeouts = useRef<Record<number, NodeJS.Timeout>>({});
 
   const autosaveStepData = useCallback((stepNumber: number, data: any, immediate?: boolean) => {
     // Clear existing timeout for this step
@@ -386,6 +436,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     return () => {
       // Clear all pending autosave timeouts when unmounting
       Object.values(autosaveTimeouts.current).forEach(timeout => clearTimeout(timeout));
+      // Clear retry timeouts as well
+      if (autosaveRetryTimeouts.current) {
+        Object.values(autosaveRetryTimeouts.current).forEach(timeout => clearTimeout(timeout));
+      }
     };
   }, []);
 
