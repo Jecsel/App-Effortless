@@ -104,6 +104,24 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [refinementTask, setRefinementTask] = useState<any>(null);
   const [refinementTaskIndex, setRefinementTaskIndex] = useState<number>(0);
   
+  // Master loading state for AI analysis completion
+  const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(false);
+  const [analysisCheckInterval, setAnalysisCheckInterval] = useState<NodeJS.Timeout | null>(null);
+  const [masterAnalysisProgress, setMasterAnalysisProgress] = useState({
+    overall: 0,
+    step1: 0,
+    step2: 0,
+    step3: 0,
+    isComplete: false,
+    isAnalyzing: false,
+    estimatedTimeRemaining: 'Checking...',
+    details: {
+      step1: { analyzed: [], missing: [] },
+      step2: { analyzed: [], missing: [] },
+      step3: { analyzed: [], missing: [] }
+    }
+  });
+  
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
   
@@ -799,11 +817,88 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   }, [currentQuestion?.type, isApplyingBatch]); // Only depend on question type, not responses
   
   // Load initial data from workflow
+  // Function to check comprehensive analysis status
+  const checkAnalysisStatus = async () => {
+    try {
+      const response = await apiRequest(`/api/shared-workflow/${shareToken}/comprehensive-analysis-status`, {
+        method: 'GET'
+      });
+      
+      if (response) {
+        setMasterAnalysisProgress({
+          overall: response.progress?.overall || 0,
+          step1: response.progress?.step1 || 0,
+          step2: response.progress?.step2 || 0,
+          step3: response.progress?.step3 || 0,
+          isComplete: response.isComplete || false,
+          isAnalyzing: response.isAnalyzing || false,
+          estimatedTimeRemaining: response.estimatedTimeRemaining || 'Calculating...',
+          details: response.details || {
+            step1: { analyzed: [], missing: [] },
+            step2: { analyzed: [], missing: [] },
+            step3: { analyzed: [], missing: [] }
+          }
+        });
+        
+        return response.isComplete;
+      }
+      return false;
+    } catch (error) {
+      console.error('Error checking analysis status:', error);
+      return false;
+    }
+  };
+  
   useEffect(() => {
     const loadInitialData = async () => {
       if (!isInitialized || dataInitialized) return;
       
       console.log('Loading step data for typeform workflow...');
+      
+      // First check if AI analysis is complete
+      setIsWaitingForAnalysis(true);
+      const isAnalysisComplete = await checkAnalysisStatus();
+      
+      if (!isAnalysisComplete) {
+        console.log('AI analysis not complete, starting polling...');
+        
+        // Start polling for analysis completion
+        const pollInterval = setInterval(async () => {
+          const complete = await checkAnalysisStatus();
+          
+          if (complete) {
+            console.log('AI analysis complete, loading data...');
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            
+            // Now load the data
+            await loadDataAfterAnalysis();
+          }
+        }, 5000); // Poll every 5 seconds
+        
+        setAnalysisCheckInterval(pollInterval);
+        
+        // Set a timeout to stop polling after 10 minutes
+        setTimeout(() => {
+          if (pollInterval) {
+            clearInterval(pollInterval);
+            setAnalysisCheckInterval(null);
+            setIsWaitingForAnalysis(false);
+            // Load data anyway after timeout
+            loadDataAfterAnalysis();
+          }
+        }, 600000); // 10 minutes timeout
+        
+        return; // Exit early, data will be loaded after analysis completes
+      }
+      
+      // Analysis is already complete, load data immediately
+      setIsWaitingForAnalysis(false);
+      await loadDataAfterAnalysis();
+    };
+    
+    const loadDataAfterAnalysis = async () => {
       const loadedResponses: Record<string, any> = {};
       const loadedMetadata: Record<string, any> = {};
       
@@ -1472,7 +1567,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     };
     
     loadInitialData();
-  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
+  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast, shareToken]);
   
   // Poll for Step 1 AI-analyzed data updates after clear and re-analyze
   useEffect(() => {
