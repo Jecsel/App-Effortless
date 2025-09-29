@@ -2283,10 +2283,12 @@ router.get('/:token/comprehensive-analysis-status', async (req, res) => {
     // Determine if analysis is complete
     const isComplete = step1Progress >= 100 && step2Progress >= 100 && step3Progress >= 100;
     
-    // Check if analysis is currently running (based on recent timestamp)
+    // Check if analysis is currently running
     const analysisTimestamp = aiScores.analysisTimestamp;
-    const isAnalyzing = analysisTimestamp && 
-      (Date.now() - new Date(analysisTimestamp).getTime()) < 600000; // Within last 10 minutes
+    // Check if analysis is in progress based on:
+    // 1. Has a timestamp AND
+    // 2. Is not yet complete
+    const isAnalyzing = analysisTimestamp && !isComplete;
     
     SharedAnalysisLogger.info('Comprehensive analysis status check', {
       token,
@@ -2333,7 +2335,13 @@ router.get('/:token/comprehensive-analysis-status', async (req, res) => {
         }
       },
       timestamp: analysisTimestamp,
-      estimatedTimeRemaining: isComplete ? 0 : (isAnalyzing ? '2-5 minutes' : 'Not started')
+      estimatedTimeRemaining: isComplete ? 0 : (isAnalyzing ? 
+        // Estimate based on progress - roughly 6-8 minutes total
+        overallProgress < 20 ? '5-7 minutes' :
+        overallProgress < 50 ? '3-5 minutes' :
+        overallProgress < 80 ? '1-3 minutes' :
+        'Less than a minute'
+      : 'Not started')
     });
     
   } catch (error) {
