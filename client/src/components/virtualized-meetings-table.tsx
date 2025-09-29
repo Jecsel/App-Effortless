@@ -373,57 +373,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Function to create and open the interactive analysis after clearing data
   // This version always runs comprehensive analysis regardless of existing data
   const createInteractiveAnalysisAfterClear = async (meeting: Meeting) => {
-    // Open new window immediately to avoid popup blocker
-    const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
-    const newWindow = window.open('', '_blank', windowFeatures);
-    if (!newWindow) {
-      throw new Error('Please allow popups for this site to open the interactive analysis');
-    }
-    
-    // Show loading page in the new window
-    newWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Loading Analysis...</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-          }
-          .loader {
-            text-align: center;
-          }
-          .spinner {
-            border: 4px solid rgba(255, 255, 255, 0.3);
-            border-top: 4px solid white;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-          }
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="loader">
-          <div class="spinner"></div>
-          <h2>Creating fresh analysis...</h2>
-          <p>Running comprehensive AI analysis on your transcript</p>
-        </div>
-      </body>
-      </html>
-    `);
+    let newWindow: Window | null = null;
 
     try {
       // Step 1: Run sales analysis
@@ -534,77 +484,34 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         // Don't block the workflow if GHL update fails
       }
 
-      // Step 4: Navigate the already-open window to the typeform URL
+      // Step 4: Open window directly to the typeform URL (no intermediate loading screen)
       if (shareResponse.shareUrl) {
-        newWindow.location.href = shareResponse.shareUrl;
+        const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+        newWindow = window.open(shareResponse.shareUrl, '_blank', windowFeatures);
+        
+        if (!newWindow) {
+          throw new Error('Please allow popups for this site to open the interactive analysis');
+        }
+        
         toast({
           title: "Fresh Analysis Created",
           description: "A new comprehensive analysis has been created with all data populated.",
         });
       } else {
-        newWindow.close();
         throw new Error('Failed to create share link');
       }
     } catch (error) {
       // Close the window if there's an error
-      newWindow.close();
+      if (newWindow) {
+        newWindow.close();
+      }
       throw error;
     }
   };
 
   // Function to create and open the interactive analysis
   const createInteractiveAnalysis = async (meeting: Meeting, versionId?: number) => {
-    // Open new window immediately to avoid popup blocker
-    const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
-    const newWindow = window.open('', '_blank', windowFeatures);
-    if (!newWindow) {
-      throw new Error('Please allow popups for this site to open the interactive analysis');
-    }
-    
-    // Show loading page in the new window
-    newWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Loading Analysis...</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-          }
-          .loader {
-            text-align: center;
-          }
-          .spinner {
-            border: 4px solid rgba(255, 255, 255, 0.3);
-            border-top: 4px solid white;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-          }
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="loader">
-          <div class="spinner"></div>
-          <h2>Loading your interactive analysis...</h2>
-          <p>Please wait while we load your saved data</p>
-        </div>
-      </body>
-      </html>
-    `);
+    let newWindow: Window | null = null;
 
     try {
       // Step 1: Check if meeting has analysis, if not, run it
@@ -705,9 +612,15 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         // Don't block the workflow if GHL update fails
       }
 
-      // Step 4: Navigate the already-open window to the typeform URL
+      // Step 4: Open window directly to the typeform URL (no intermediate loading screen)
       if (shareResponse.shareUrl) {
-        newWindow.location.href = shareResponse.shareUrl;
+        const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+        newWindow = window.open(shareResponse.shareUrl, '_blank', windowFeatures);
+        
+        if (!newWindow) {
+          throw new Error('Please allow popups for this site to open the interactive analysis');
+        }
+        
         toast({
           title: isExistingLink || hasExistingAnalysis ? "Saved Analysis Loaded" : "New Analysis Created",
           description: isExistingLink || hasExistingAnalysis
@@ -715,12 +628,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             : "A new interactive analysis has been created.",
         });
       } else {
-        newWindow.close();
         throw new Error('Failed to create share link');
       }
     } catch (error) {
       // Close the window if there's an error
-      newWindow.close();
+      if (newWindow) {
+        newWindow.close();
+      }
       throw error;
     }
   };
