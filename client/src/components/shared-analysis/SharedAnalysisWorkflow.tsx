@@ -1012,11 +1012,35 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       cached.personality
     ));
     
+    // CRITICAL: Also check if aiMetadata is complete before showing form
+    const hasCompleteAiMetadata = Boolean(
+      currentStepData?.aiMetadata &&
+      currentStepData.aiMetadata.passions &&
+      currentStepData.aiMetadata.personality &&
+      currentStepData.aiMetadata.techComfortLevel &&
+      currentStepData.aiMetadata.freeTimeActivities &&
+      currentStepData.aiMetadata.currentReading
+    );
+    
+    // Check cached aiMetadata as fallback
+    const hasCachedCompleteAiMetadata = Boolean(
+      cached?.aiMetadata &&
+      cached.aiMetadata.passions &&
+      cached.aiMetadata.personality &&
+      cached.aiMetadata.techComfortLevel &&
+      cached.aiMetadata.freeTimeActivities &&
+      cached.aiMetadata.currentReading
+    );
+    
     // Compute ready data - prioritize current, fallback to cache, then null
     const readyData = hasCurrentData ? currentStepData : hasCachedData ? cached : null;
     
-    // Show loading if we don't have data and polling isn't complete (and no error)
-    const shouldShowLoading = !step1Error && (isStep1Loading || (!readyData && !step1DonePolling));
+    // Only consider data ready if BOTH basic data AND aiMetadata are complete
+    const hasCompleteData = (hasCurrentData && hasCompleteAiMetadata) || 
+                           (hasCachedData && hasCachedCompleteAiMetadata);
+    
+    // Show loading if we don't have complete data (including aiMetadata) and polling isn't complete
+    const shouldShowLoading = !step1Error && (isStep1Loading || (!hasCompleteData && !step1DonePolling));
     const shouldShowForm = !shouldShowLoading && !step1Error;
     const showError = Boolean(step1Error);
     
@@ -1024,13 +1048,17 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       currentStep,
       hasCurrentData,
       hasCachedData,
+      hasCompleteAiMetadata,
+      hasCachedCompleteAiMetadata,
+      hasCompleteData,
       readyData: !!readyData,
       isStep1Loading,
       step1DonePolling,
       shouldShowLoading,
       shouldShowForm,
       showError,
-      error: step1Error
+      error: step1Error,
+      aiMetadataFields: currentStepData?.aiMetadata ? Object.keys(currentStepData.aiMetadata) : []
     });
     
     return { shouldShowLoading, shouldShowForm, readyData, showError };
