@@ -379,9 +379,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
     
     // Check if key tasks are already generated
     const hasKeyTasks = initialData.keyTasks && initialData.keyTasks.length > 0;
+    const hasCoreOutcomes = initialData.coreOutcomes && 
+      (Array.isArray(initialData.coreOutcomes) ? initialData.coreOutcomes.length > 0 : 
+       Object.keys(initialData.coreOutcomes).some(key => (initialData.coreOutcomes as any)[key].tasks?.length > 0));
     
-    // If there are approved objectives but no key tasks, auto-trigger generation
-    if (hasApprovedObjectives && !hasKeyTasks) {
+    // If there are approved objectives but no key tasks or outcomes, auto-trigger generation
+    if (hasApprovedObjectives && !hasKeyTasks && !hasCoreOutcomes) {
       console.log('🚀 Auto-triggering key task generation: Approved objectives found, no key tasks present');
       
       // Mark that we've auto-triggered to prevent loops
@@ -412,7 +415,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         onAiAnalyze();
       }, 100);
     }
-  }, [step4Data, step4Loading, initialData.keyTasks, isLoading, onAiAnalyze]);
+  }, [step4Data, step4Loading, initialData.keyTasks, initialData.coreOutcomes, isLoading, onAiAnalyze]);
 
   // Auto-detect timezone on component mount if not set or fix bad values
   useEffect(() => {
@@ -720,6 +723,35 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       if (analysisProgress > 10) {
         setAnalysisStage('complete');
         setAnalysisProgress(100);
+        
+        // Save key tasks after AI generation completes
+        console.log('💾 Saving AI-generated key tasks to backend...');
+        
+        // Log to Sentry for monitoring
+        Sentry.captureMessage('[APP.EVA] Key Tasks AI Generation Complete - Saving', {
+          level: 'info',
+          tags: {
+            component: 'StepKeyTasks',
+            action: 'ai_generation_save',
+            stage: 'complete'
+          },
+          extra: {
+            keyTasksCount: keyTasks.length,
+            hasCoreOutcomes: !!coreOutcomes,
+            hasGroupedOutcomes: localGroupedOutcomes.length > 0
+          }
+        });
+        
+        // Trigger save by calling onDataChange with current data
+        const saveData = {
+          keyTasks,
+          coreOutcomes: localGroupedOutcomes.length > 0 ? localGroupedOutcomes : coreOutcomes,
+          talentWorkHours,
+          talentWorkTimezone
+        };
+        
+        onDataChange(saveData);
+        console.log('✅ Key tasks saved after AI generation');
         
         // Close modal after a short delay
         setTimeout(() => {

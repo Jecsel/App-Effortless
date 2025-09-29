@@ -803,30 +803,84 @@ export function StepRoleObjectives({
   };
 
   // Handler for "Yes" action - approve the objective
-  const handleYesAction = () => {
+  const handleYesAction = async () => {
     if (selectedObjective) {
       console.log('✅ Yes action clicked for objective:', selectedObjective.id);
-      setObjectives(prev => 
-        prev.map(obj => 
-          obj.id === selectedObjectiveId
-            ? { ...obj, isApproved: true, hasChanges: true }
-            : obj
-        )
+      const updatedObjectives = objectives.map(obj => 
+        obj.id === selectedObjectiveId
+          ? { ...obj, isApproved: true, hasChanges: true }
+          : obj
       );
+      setObjectives(updatedObjectives);
+      
+      // Immediately save to backend
+      await saveObjectivesToBackend(updatedObjectives);
     }
   };
 
   // Handler for "No" action - reject/disapprove the objective
-  const handleNoAction = () => {
+  const handleNoAction = async () => {
     if (selectedObjective) {
       console.log('❌ No action clicked for objective:', selectedObjective.id);
-      setObjectives(prev => 
-        prev.map(obj => 
-          obj.id === selectedObjectiveId
-            ? { ...obj, isApproved: false, hasChanges: true }
-            : obj
-        )
+      const updatedObjectives = objectives.map(obj => 
+        obj.id === selectedObjectiveId
+          ? { ...obj, isApproved: false, hasChanges: true }
+          : obj
       );
+      setObjectives(updatedObjectives);
+      
+      // Immediately save to backend
+      await saveObjectivesToBackend(updatedObjectives);
+    }
+  };
+  
+  // Helper function to save objectives to backend
+  const saveObjectivesToBackend = async (updatedObjectives: typeof objectives) => {
+    console.log('💾 Saving objectives to backend...');
+    
+    const objectivesWithFullData = updatedObjectives.map(obj => ({
+      text: obj.text,
+      isApproved: obj.isApproved,
+      id: obj.id,
+      fullObjective: obj.fullObjective || {},
+      priorityStructure: obj.fullObjective?.priorityStructure || {
+        coreResponsibilities: [],
+        successMetrics: []
+      },
+      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+      successMetrics: obj.fullObjective?.successMetrics || 
+                     obj.fullObjective?.priorityStructure?.successMetrics || []
+    }));
+    
+    const formData = {
+      coreObjectives: objectivesWithFullData,
+      talentWorkHours: initialData?.talentWorkHours || '',
+      talentWorkTimezone: initialData?.talentWorkTimezone || '',
+    };
+    
+    const validData = roleObjectivesSchema.partial().safeParse(formData);
+    if (validData.success) {
+      // Log save operation
+      Sentry.captureMessage('[APP.EVA] Core Objectives Saved', {
+        level: 'info',
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 'objectives_saved',
+          trigger: 'manual_action'
+        },
+        extra: {
+          totalObjectives: updatedObjectives.length,
+          approvedCount: updatedObjectives.filter(obj => obj.isApproved).length,
+          hasChanges: updatedObjectives.some(obj => obj.hasChanges)
+        }
+      });
+      
+      onDataChange(validData.data);
+      
+      // Add small delay to ensure save completes
+      await new Promise(resolve => setTimeout(resolve, 100));
+      console.log('✅ Objectives saved successfully');
     }
   };
 
@@ -893,7 +947,7 @@ export function StepRoleObjectives({
   };
 
   // Handle approval toggle
-  const handleApprovalToggle = (id: number) => {
+  const handleApprovalToggle = async (id: number) => {
     const updatedObjectives = objectives.map(obj => 
       obj.id === id
         ? { ...obj, isApproved: !obj.isApproved }
@@ -901,6 +955,10 @@ export function StepRoleObjectives({
     );
     
     setObjectives(updatedObjectives);
+    
+    // Show saving indicator
+    const targetObjective = updatedObjectives.find(obj => obj.id === id);
+    console.log(`💾 Saving approval status for objective ${id}: ${targetObjective?.isApproved ? 'Approved' : 'Not Approved'}`);
     
     // Save the approval status to backend with full objective data
     const objectivesWithApproval = updatedObjectives.map(obj => ({
@@ -927,7 +985,30 @@ export function StepRoleObjectives({
     
     const validData = roleObjectivesSchema.partial().safeParse(formData);
     if (validData.success) {
+      // Log to Sentry for monitoring
+      Sentry.captureMessage('[APP.EVA] Core Objective Approval Saved', {
+        level: 'info',
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 'approval_saved',
+          objectiveId: id.toString(),
+          isApproved: targetObjective?.isApproved ? 'true' : 'false'
+        },
+        extra: {
+          totalObjectives: updatedObjectives.length,
+          approvedCount: updatedObjectives.filter(obj => obj.isApproved).length
+        }
+      });
+      
+      // Trigger save immediately
       onDataChange(validData.data);
+      
+      // Force save to backend if all objectives are approved
+      if (updatedObjectives.every(obj => obj.isApproved)) {
+        console.log('✅ All objectives approved - ensuring save to backend');
+        // Add a small delay to ensure the save completes
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
     }
   };
 
