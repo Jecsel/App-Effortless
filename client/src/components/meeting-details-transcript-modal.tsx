@@ -306,8 +306,8 @@ export default function MeetingDetailsTranscriptModal({
           </div>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-3">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <TabsList className="grid w-full grid-cols-3 flex-shrink-0">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -677,9 +677,9 @@ export default function MeetingDetailsTranscriptModal({
             )}
           </TabsContent>
 
-          <TabsContent value="interactive" className="flex-1 overflow-hidden">
-            <ScrollArea className="h-full">
-              <div className="p-6 space-y-6">
+          <TabsContent value="interactive" className="flex-1 min-h-0">
+            <ScrollArea className="h-full w-full">
+              <div className="p-6 space-y-6 pb-8">
                 {objectivesLoading ? (
                   <div className="text-center py-8">
                     <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-400" />
