@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, AlertCircle, Trash2 } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -265,9 +265,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [selectedMeetingForInteractive, setSelectedMeetingForInteractive] = useState<Meeting | null>(null);
   const [hasExistingAnalysis, setHasExistingAnalysis] = useState(false);
   const [checkingAnalysis, setCheckingAnalysis] = useState(false);
-  
-  // Clear confirmation dialog state
-  const [showClearConfirmation, setShowClearConfirmation] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -727,14 +724,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const handleClearAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
-    // Show confirmation dialog instead of immediately clearing
-    setShowClearConfirmation(true);
-  };
-  
-  const handleConfirmClear = async () => {
-    if (!selectedMeetingForInteractive) return;
-    
-    setShowClearConfirmation(false);
     setShowInteractiveModal(false);
     toast({
       title: "Clearing Analysis Data",
@@ -1567,57 +1556,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                   Send SMS
                 </>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      
-      {/* Clear Confirmation Dialog */}
-      <Dialog open={showClearConfirmation} onOpenChange={setShowClearConfirmation}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-red-600" />
-              Confirm Clear Analysis
-            </DialogTitle>
-            <DialogDescription>
-              {selectedMeetingForInteractive && (
-                <>
-                  <div className="mt-3 p-3 bg-yellow-50 border border-yellow-200 rounded-md">
-                    <p className="text-sm text-yellow-800">
-                      <strong>Warning:</strong> This action will permanently delete all existing analysis data for this meeting:
-                    </p>
-                    <div className="mt-2 text-sm font-medium text-gray-900">
-                      {selectedMeetingForInteractive.title}
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm text-gray-600">
-                    After clearing, a fresh comprehensive AI analysis will be started automatically. This process will take approximately 6-8 minutes to complete.
-                  </p>
-                  <p className="mt-3 text-sm font-medium text-gray-900">
-                    Are you sure you want to continue?
-                  </p>
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <DialogFooter className="flex gap-2 sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowClearConfirmation(false)}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmClear}
-              className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-            >
-              <Trash2 className="w-4 h-4 mr-2" />
-              Clear and Re-analyze
             </Button>
           </DialogFooter>
         </DialogContent>
