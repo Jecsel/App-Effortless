@@ -1075,22 +1075,52 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             
             // Map Step 2 metadata fields
             if (step2Response.aiMetadata.industryTypeAnalysis) {
+              const analysis = step2Response.aiMetadata.industryTypeAnalysis;
               loadedMetadata.industryType = {
-                confidence: step2Response.aiMetadata.industryTypeAnalysis.confidence || 0.9,
+                confidence: analysis.confidence || 0.9,
                 evidence: step2Response.aiMetadata.industryTypeEvidence || [],
-                summary: 'AI-analyzed industry classification',
+                summary: analysis.summary || 'AI-analyzed industry classification',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true
+                hasAnalysis: true,
+                analysisPrompt: analysis.analysisPrompt,
+                aiModel: analysis.aiModel || analysis.model,
+                aiProvider: analysis.aiProvider,
+                analysisTimestamp: analysis.analysisTimestamp,
+                sourceQuotes: analysis.sourceQuotes,
+                metadata: analysis.metadata,
+                // Include the full details object for the modal
+                details: {
+                  analysisPrompt: analysis.analysisPrompt,
+                  sourceQuotes: analysis.sourceQuotes || [],
+                  aiModel: analysis.aiModel || analysis.model,
+                  aiProvider: analysis.aiProvider || 'Anthropic',
+                  analysisTimestamp: analysis.analysisTimestamp,
+                  logicSummary: analysis.summary || 'AI-analyzed industry classification'
+                }
               };
             }
             
             if (step2Response.aiMetadata.businessDescriptionAnalysis) {
+              const analysis = step2Response.aiMetadata.businessDescriptionAnalysis;
               loadedMetadata.businessDescription = {
-                confidence: step2Response.aiMetadata.businessDescriptionAnalysis.confidence || 0.9,
-                evidence: [],
-                summary: 'AI-generated business description',
+                confidence: analysis.confidence || 0.9,
+                evidence: analysis.sourceQuotes || [],
+                summary: analysis.summary || 'AI-generated business description',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true
+                hasAnalysis: true,
+                analysisPrompt: analysis.analysisPrompt,
+                aiModel: analysis.aiModel || analysis.model,
+                aiProvider: analysis.aiProvider,
+                analysisTimestamp: analysis.analysisTimestamp,
+                // Include the full details object for the modal
+                details: {
+                  analysisPrompt: analysis.analysisPrompt,
+                  sourceQuotes: analysis.sourceQuotes || [],
+                  aiModel: analysis.aiModel || analysis.model,
+                  aiProvider: analysis.aiProvider || 'Anthropic',
+                  analysisTimestamp: analysis.analysisTimestamp,
+                  logicSummary: analysis.summary || 'AI-generated business description'
+                }
               };
             }
             
@@ -1115,12 +1145,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step2Response.aiMetadata.currentSoftwareToolsAnalysis || step2Response.aiMetadata.currentSoftwareToolsConfidence) {
+              const analysis = step2Response.aiMetadata.currentSoftwareToolsAnalysis || {};
               loadedMetadata.currentSoftwareTools = {
-                confidence: step2Response.aiMetadata.currentSoftwareToolsConfidence || 0.8,
-                evidence: step2Response.aiMetadata.currentSoftwareToolsEvidence || [],
-                summary: 'AI-extracted software tools from discussion',
+                confidence: step2Response.aiMetadata.currentSoftwareToolsConfidence || analysis.confidence || 0.8,
+                evidence: step2Response.aiMetadata.currentSoftwareToolsEvidence || analysis.sourceQuotes || [],
+                summary: analysis.summary || 'AI-extracted software tools from discussion',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true
+                hasAnalysis: true,
+                analysisPrompt: analysis.analysisPrompt,
+                aiModel: analysis.aiModel || analysis.model,
+                aiProvider: analysis.aiProvider,
+                analysisTimestamp: analysis.analysisTimestamp,
+                // Include the full details object for the modal
+                details: {
+                  analysisPrompt: analysis.analysisPrompt,
+                  sourceQuotes: analysis.sourceQuotes || step2Response.aiMetadata.currentSoftwareToolsEvidence || [],
+                  aiModel: analysis.aiModel || analysis.model,
+                  aiProvider: analysis.aiProvider || 'Anthropic',
+                  analysisTimestamp: analysis.analysisTimestamp,
+                  logicSummary: analysis.summary || 'AI-extracted software tools from discussion'
+                }
               };
             }
             
@@ -1146,12 +1190,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step2Response.aiMetadata.socialPagesAnalysis) {
+              const analysis = step2Response.aiMetadata.socialPagesAnalysis;
               loadedMetadata.socialPages = {
-                confidence: step2Response.aiMetadata.socialPagesAnalysis.confidence || 0.7,
-                evidence: step2Response.aiMetadata.socialPagesAnalysis.sourceQuotes || [],
-                summary: step2Response.aiMetadata.socialPagesAnalysis.summary || 'AI-analyzed social media presence',
+                confidence: analysis.confidence || 0.7,
+                evidence: analysis.sourceQuotes || [],
+                summary: analysis.summary || 'AI-analyzed social media presence',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true
+                hasAnalysis: true,
+                analysisPrompt: analysis.analysisPrompt,
+                aiModel: analysis.aiModel || analysis.model,
+                aiProvider: analysis.aiProvider,
+                analysisTimestamp: analysis.analysisTimestamp,
+                // Include the full details object for the modal
+                details: {
+                  analysisPrompt: analysis.analysisPrompt,
+                  sourceQuotes: analysis.sourceQuotes || [],
+                  aiModel: analysis.aiModel || analysis.model,
+                  aiProvider: analysis.aiProvider || 'Anthropic',
+                  analysisTimestamp: analysis.analysisTimestamp,
+                  logicSummary: analysis.summary || 'AI-analyzed social media presence'
+                }
               };
             }
             
