@@ -997,12 +997,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               };
             }
             
-            // Load other metadata fields
-            Object.keys(step2Response.aiMetadata).forEach(field => {
-              if (!loadedMetadata[field]) {
-                loadedMetadata[field] = step2Response.aiMetadata[field];
-              }
-            });
+            // Add missing Step 2 field mappings for website, businessRunningLength, and socialPages
+            if (step2Response.aiMetadata.websiteAnalysis) {
+              loadedMetadata.website = {
+                confidence: step2Response.aiMetadata.websiteAnalysis.confidence || 0.7,
+                evidence: step2Response.aiMetadata.websiteAnalysis.sourceQuotes || [],
+                summary: step2Response.aiMetadata.websiteAnalysis.summary || 'AI-analyzed website URL',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.businessRunningLengthAnalysis) {
+              loadedMetadata.businessRunningLength = {
+                confidence: step2Response.aiMetadata.businessRunningLengthAnalysis.confidence || 0.8,
+                evidence: step2Response.aiMetadata.businessRunningLengthAnalysis.sourceQuotes || [],
+                summary: step2Response.aiMetadata.businessRunningLengthAnalysis.summary || 'AI-extracted business duration',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            if (step2Response.aiMetadata.socialPagesAnalysis) {
+              loadedMetadata.socialPages = {
+                confidence: step2Response.aiMetadata.socialPagesAnalysis.confidence || 0.7,
+                evidence: step2Response.aiMetadata.socialPagesAnalysis.sourceQuotes || [],
+                summary: step2Response.aiMetadata.socialPagesAnalysis.summary || 'AI-analyzed social media presence',
+                dataSource: 'ai_transcript',
+                hasAnalysis: true
+              };
+            }
+            
+            // All 8 Step 2 fields are now explicitly mapped above
+            // Removed generic loader that was creating incorrectly named keys
           }
           // Ensure industryType is always an array
           if (Array.isArray(step2Data.industryType)) {
