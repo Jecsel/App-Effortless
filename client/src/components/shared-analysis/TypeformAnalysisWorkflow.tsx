@@ -856,8 +856,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       console.log('Loading step data for typeform workflow...');
       
-      // First check if AI analysis is complete
-      // Don't set to true here since it's already true by default
+      // First, try to load existing data
+      // If data exists, we don't need to wait for analysis
+      const hasExistingData = await checkForExistingData();
+      
+      if (hasExistingData) {
+        console.log('Existing data found, loading immediately...');
+        setIsWaitingForAnalysis(false);
+        await loadDataAfterAnalysis();
+        return;
+      }
+      
+      // No existing data, check if AI analysis is in progress
       const isAnalysisComplete = await checkAnalysisStatus();
       
       if (!isAnalysisComplete) {
@@ -898,6 +908,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Analysis is already complete, load data immediately
       setIsWaitingForAnalysis(false);
       await loadDataAfterAnalysis();
+    };
+    
+    const checkForExistingData = async () => {
+      try {
+        // Quick check to see if we have data in step 1
+        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
+          method: 'GET'
+        });
+        
+        const step1Data = step1Response?.stepData;
+        // If we have any meaningful data in step 1, assume data exists
+        if (step1Data && (step1Data.fullName || step1Data.email || step1Data.businessDescription)) {
+          return true;
+        }
+        
+        return false;
+      } catch (error) {
+        console.error('Error checking for existing data:', error);
+        return false;
+      }
     };
     
     const loadDataAfterAnalysis = async () => {
