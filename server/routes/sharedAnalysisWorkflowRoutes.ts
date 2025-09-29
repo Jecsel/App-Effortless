@@ -7696,4 +7696,64 @@ router.post('/:token/step/2/reanalyze', async (req, res) => {
   }
 });
 
+// Get Core Role Objectives and Key Tasks for a meeting
+router.get('/meeting/:meetingId/objectives-and-tasks', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId, 10);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid meeting ID'
+      });
+    }
+
+    // Find submission by meeting ID
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+      .orderBy(desc(sharedAnalysisWorkflowSubmissions.lastModifiedAt))
+      .limit(1);
+    
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No shared analysis found for this meeting'
+      });
+    }
+
+    const data = submission[0];
+    
+    // Extract Core Role Objectives and Key Tasks
+    const coreObjectives = data.coreObjectives || [];
+    const keyTasks = data.keyTasks || [];
+    
+    SharedAnalysisLogger.info('Fetched objectives and tasks for meeting', {
+      meetingId,
+      objectivesCount: Array.isArray(coreObjectives) ? coreObjectives.length : 0,
+      tasksCount: Array.isArray(keyTasks) ? keyTasks.length : 0
+    });
+    
+    res.json({
+      success: true,
+      data: {
+        coreObjectives,
+        keyTasks,
+        fullName: data.fullName,
+        businessName: data.businessName || data.businessDescription
+      }
+    });
+
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get objectives and tasks for meeting', error, { 
+      meetingId: parseInt(req.params.meetingId) 
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve objectives and tasks'
+    });
+  }
+});
+
 export default router;
