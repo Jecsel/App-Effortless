@@ -188,9 +188,7 @@ export class EnhancedBusinessAnalysisService {
             evidenceQuotes: [],
             extractedTools: fallbackSoftwareTools
           },
-          industryTemplate,
-          error: error instanceof Error ? error.message : 'Unknown error',
-          fallbackUsed: true
+          industryTemplate
         }
       };
     }

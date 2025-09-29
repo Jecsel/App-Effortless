@@ -184,21 +184,37 @@ export class BusinessFieldsAnalysisService {
         { field: 'currentSoftwareTools', metadataKey: 'currentSoftwareToolsAnalysis', displayName: 'Current Software Tools' }
       ];
       
+      // Generate metadata for ALL Step 2 fields, even if they don't have values
+      // This ensures consistency with Step 1 which has complete metadata for all fields
       for (const mapping of fieldMappings) {
         const fieldValue = parsedResult[mapping.field];
-        if (fieldValue) {
-          try {
-            const fieldMetadata = await this.generateFieldMetadata(
-              transcriptText,
-              mapping.field,
-              fieldValue,
-              mapping.displayName
-            );
-            metadata[mapping.metadataKey] = fieldMetadata;
-          } catch (error) {
-            SharedAnalysisLogger.error(`Failed to generate metadata for ${mapping.field}`, error);
-            // Don't create fallback metadata - just skip if generation failed
-          }
+        
+        try {
+          // Always generate metadata, regardless of whether field has a value
+          const fieldMetadata = await this.generateFieldMetadata(
+            transcriptText,
+            mapping.field,
+            fieldValue || null,  // Pass null if no value
+            mapping.displayName
+          );
+          
+          // Always store metadata, never skip
+          metadata[mapping.metadataKey] = fieldMetadata;
+          
+        } catch (error) {
+          SharedAnalysisLogger.error(`Failed to generate metadata for ${mapping.field}, creating fallback`, error);
+          
+          // Create complete fallback metadata structure on error
+          metadata[mapping.metadataKey] = {
+            sourceQuotes: [],
+            logicSummary: `Error analyzing ${mapping.displayName}: Unable to process transcript for this field`,
+            confidence: 0,
+            summary: `Analysis failed for ${mapping.displayName}`,
+            analysisPrompt: `Analyze transcript for ${mapping.displayName}`,
+            aiModel: 'claude-3-5-sonnet-20241022',
+            aiProvider: 'claude',
+            analysisTimestamp: new Date().toISOString()
+          };
         }
       }
       
@@ -229,18 +245,30 @@ export class BusinessFieldsAnalysisService {
     
     let result = this.parseFieldAnalysisResponse(response.content, fieldValue);
     
-    // If no sourceQuotes found OR confidence <= 0.3, return null
+    // Always return complete metadata structure, even for low confidence or no quotes
+    // This ensures Step 2 fields have the same complete metadata as Step 1
     if (result.sourceQuotes.length === 0 || result.confidence <= 0.3) {
-      SharedAnalysisLogger.info('No valid metadata: insufficient quotes or low confidence', { 
+      SharedAnalysisLogger.info('Low confidence or no quotes found, but still returning complete metadata', { 
         fieldName, 
         displayName, 
         confidence: result.confidence,
         quotesCount: result.sourceQuotes.length 
       });
-      return null;
+      
+      // Return complete metadata structure with empty/low values
+      return {
+        sourceQuotes: result.sourceQuotes || [],
+        logicSummary: result.logicSummary || `No direct evidence found in transcript for ${displayName}. Field may have been populated from other sources or left empty.`,
+        confidence: result.confidence || 0,
+        summary: result.summary || `${displayName} was not explicitly mentioned in the meeting transcript`,
+        analysisPrompt: prompt,
+        aiModel: response.model,
+        aiProvider: response.provider,
+        analysisTimestamp: new Date().toISOString()
+      };
     }
     
-    // Add AI metadata
+    // For fields with good confidence and quotes, add AI metadata
     result.analysisPrompt = prompt;
     result.aiModel = response.model;
     result.aiProvider = response.provider;
