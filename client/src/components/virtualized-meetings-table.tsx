@@ -457,10 +457,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
 
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
       
-      // Step 3: Use FAST selective analysis instead of comprehensive
+      // Step 3: After clearing, trigger COMPREHENSIVE analysis for ALL Steps 1-3
       toast({
-        title: "Quick Analysis",
-        description: "Running optimized analysis (20-30 seconds)...",
+        title: "Comprehensive Analysis Started",
+        description: "Running full AI analysis (6-8 minutes)...",
       });
 
       try {
@@ -469,21 +469,20 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           method: 'POST'
         });
         
-        // Use selective fast analysis instead of comprehensive
-        // This only runs essential AI calls (sales analysis) and reuses existing transcript data
-        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-selective`, {
+        // After clearing, we MUST trigger comprehensive analysis for ALL Steps 1-3
+        // This ensures the master loading state waits for everything to complete
+        await apiRequest(`/api/shared-workflow/${shareToken}/analyze-comprehensive`, {
           method: 'POST',
           data: { 
-            skipComprehensive: true, // Skip the 20+ AI calls
-            reuseExisting: true, // Reuse unchanged transcript-based analysis
-            fieldsToAnalyze: ['businessDescription', 'primaryClientTypes', 'coreCompanyValues'], // Only analyze core fields
-            fastMode: true // Use fast analysis mode
+            forceAnalysis: true, // Force re-analysis even if data exists
+            analyzeAllSteps: true, // Analyze ALL Steps 1-3 completely
+            afterClear: true // Flag that this is after a clear action
           }
         });
         
         toast({
-          title: "Analysis Complete",
-          description: "Fields populated in under 30 seconds!",
+          title: "Comprehensive Analysis Triggered",
+          description: "Full analysis initiated for all steps (6-8 minutes)",
         });
       } catch (analysisError) {
         console.error('Selective analysis failed, falling back to basic:', analysisError);
