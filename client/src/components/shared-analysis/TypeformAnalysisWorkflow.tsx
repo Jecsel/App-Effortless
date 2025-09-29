@@ -1569,6 +1569,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     loadInitialData();
   }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast, shareToken]);
   
+  // Cleanup polling interval on unmount
+  useEffect(() => {
+    return () => {
+      if (analysisCheckInterval) {
+        clearInterval(analysisCheckInterval);
+      }
+    };
+  }, [analysisCheckInterval]);
+  
   // Poll for Step 1 AI-analyzed data updates after clear and re-analyze
   useEffect(() => {
     if (!dataInitialized || !shareToken) return;
@@ -3482,13 +3491,134 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     );
   }
   
-  // Show loading state
-  if (!isInitialized) {
+  // Show loading state or waiting for analysis
+  if (!isInitialized || isWaitingForAnalysis) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
-          <p className="text-gray-600">Loading your analysis...</p>
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full mx-4">
+          <div className="text-center space-y-6">
+            {/* Main Progress Circle */}
+            <div className="relative inline-flex items-center justify-center">
+              <svg className="w-32 h-32 transform -rotate-90">
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="58"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  className="text-gray-200"
+                />
+                <circle
+                  cx="64"
+                  cy="64"
+                  r="58"
+                  stroke="currentColor"
+                  strokeWidth="8"
+                  fill="none"
+                  strokeDasharray={364}
+                  strokeDashoffset={364 - (364 * masterAnalysisProgress.overall) / 100}
+                  className="text-blue-600 transition-all duration-500 ease-out"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-3xl font-bold text-gray-900">
+                  {masterAnalysisProgress.overall}%
+                </span>
+                <span className="text-sm text-gray-500">Complete</span>
+              </div>
+            </div>
+            
+            {/* Title and Description */}
+            <div>
+              <h2 className="text-2xl font-semibold text-gray-900 mb-2">
+                {isWaitingForAnalysis 
+                  ? "We're doing some awesome analysis to make sure we get the best talent for you"
+                  : "Loading your analysis..."}
+              </h2>
+              <p className="text-gray-600">
+                {masterAnalysisProgress.isAnalyzing
+                  ? "Analyzing your transcript data..."
+                  : masterAnalysisProgress.isComplete
+                  ? "Analysis complete! Preparing your forms..."
+                  : "Checking analysis status..."}
+              </p>
+            </div>
+            
+            {/* Step Progress Bars */}
+            <div className="space-y-3 text-left">
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-sm font-medium text-gray-700">Personal Profile</span>
+                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step1}%</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div 
+                    className="bg-green-500 h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${masterAnalysisProgress.step1}%` }}
+                  />
+                </div>
+                {masterAnalysisProgress.details.step1.missing.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Analyzing: {masterAnalysisProgress.details.step1.missing.join(', ')}
+                  </p>
+                )}
+              </div>
+              
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-sm font-medium text-gray-700">Business Profile</span>
+                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step2}%</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div 
+                    className="bg-blue-500 h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${masterAnalysisProgress.step2}%` }}
+                  />
+                </div>
+                {masterAnalysisProgress.details.step2.missing.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Analyzing: {masterAnalysisProgress.details.step2.missing.join(', ')}
+                  </p>
+                )}
+              </div>
+              
+              <div>
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-sm font-medium text-gray-700">Operational Insights</span>
+                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step3}%</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-2">
+                  <div 
+                    className="bg-purple-500 h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${masterAnalysisProgress.step3}%` }}
+                  />
+                </div>
+                {masterAnalysisProgress.details.step3.missing.length > 0 && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Analyzing: {masterAnalysisProgress.details.step3.missing.join(', ')}
+                  </p>
+                )}
+              </div>
+            </div>
+            
+            {/* Time Estimate */}
+            {masterAnalysisProgress.estimatedTimeRemaining && 
+             masterAnalysisProgress.estimatedTimeRemaining !== '0' && (
+              <div className="text-center">
+                <p className="text-sm text-gray-500">
+                  Estimated time remaining: {masterAnalysisProgress.estimatedTimeRemaining}
+                </p>
+              </div>
+            )}
+            
+            {/* Loading Animation */}
+            <div className="flex justify-center items-center gap-1">
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          </div>
         </div>
       </div>
     );
