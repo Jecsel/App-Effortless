@@ -156,6 +156,9 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   }, []);
 
 
+  // Track if we've auto-triggered analysis to avoid infinite loops
+  const hasAutoTriggered = useRef(false);
+
   // Fetch Step 4 data to get outcome-grouped information
   const { data: step4Data, isLoading: step4Loading } = useQuery({
     queryKey: shareToken 
@@ -353,6 +356,63 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       setTalentWorkTimezone(timezone);
     }
   }, [initialData, convertLegacyTask]);
+
+  // Auto-trigger key task generation when Step 5 loads with approved objectives but no key tasks
+  useEffect(() => {
+    // Check if Step 4 data is loaded and ready
+    if (!step4Data || step4Loading || isLoading) return;
+    
+    // Check if we've already auto-triggered to avoid infinite loops
+    if (hasAutoTriggered.current) return;
+    
+    // Check if there are approved objectives in Step 4
+    const stepData = (step4Data as any)?.stepData;
+    const coreObjectives = stepData?.coreObjectives;
+    
+    if (!coreObjectives || !Array.isArray(coreObjectives)) return;
+    
+    const hasApprovedObjectives = coreObjectives.some((obj: any) => {
+      // Handle both string and object formats
+      if (typeof obj === 'string') return false; // String format doesn't have approval
+      return obj.isApproved === true;
+    });
+    
+    // Check if key tasks are already generated
+    const hasKeyTasks = initialData.keyTasks && initialData.keyTasks.length > 0;
+    
+    // If there are approved objectives but no key tasks, auto-trigger generation
+    if (hasApprovedObjectives && !hasKeyTasks) {
+      console.log('🚀 Auto-triggering key task generation: Approved objectives found, no key tasks present');
+      
+      // Mark that we've auto-triggered to prevent loops
+      hasAutoTriggered.current = true;
+      
+      // Show the analysis modal
+      setIsAnalysisModalOpen(true);
+      setAnalysisStage('initializing');
+      setAnalysisProgress(0);
+      setAnalysisError(null);
+      
+      // Log to Sentry
+      Sentry.captureMessage('[APP.EVA] Key Tasks - Auto-triggered generation', {
+        level: 'info',
+        tags: {
+          component: 'StepKeyTasks',
+          action: 'auto_trigger',
+          trigger_type: 'approved_objectives_no_tasks'
+        },
+        extra: {
+          approvedObjectivesCount: coreObjectives.filter((obj: any) => obj.isApproved).length,
+          totalObjectives: coreObjectives.length
+        }
+      });
+      
+      // Trigger the AI analysis
+      setTimeout(() => {
+        onAiAnalyze();
+      }, 100);
+    }
+  }, [step4Data, step4Loading, initialData.keyTasks, isLoading, onAiAnalyze]);
 
   // Auto-detect timezone on component mount if not set or fix bad values
   useEffect(() => {
