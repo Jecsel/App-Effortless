@@ -4,6 +4,23 @@ import { db } from '../db';
 import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schema';
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
 
+interface FieldMetadata {
+  confidence: number;
+  sourceQuotes: Array<{
+    quote: string;
+    speaker: string;
+    timestamp?: string;
+    reason: string;
+    confidence: number;
+  }>;
+  summary: string;
+  logicSummary: string;
+  analysisTimestamp?: string;
+  aiModel?: string;
+  aiProvider?: string;
+  analysisPrompt?: string;
+}
+
 interface OperationalInsightsAnalysis {
   // All 14 Step 3 fields
   currentChallenges?: string[];
@@ -26,7 +43,14 @@ interface OperationalInsightsAnalysis {
   confidence: number;
   source: 'transcript' | 'ghl' | 'combined';
   sourceDetails?: any;
-  metadata?: any;
+  metadata?: {
+    currentChallengesAnalysis?: FieldMetadata;
+    goals12MonthsAnalysis?: FieldMetadata;
+    timeAllocationAnalysis?: FieldMetadata;
+    teamStructureAnalysis?: FieldMetadata;
+    busyImpactAnalysis?: FieldMetadata;
+    [key: string]: any;
+  };
 }
 
 export class OperationalInsightsAnalysisService {
@@ -140,25 +164,33 @@ export class OperationalInsightsAnalysisService {
         },
         body: JSON.stringify({
           model: 'claude-3-5-sonnet-20241022',
-          max_tokens: 3000,
+          max_tokens: 4000,
           temperature: 0.2,
           messages: [{
             role: 'user',
-            content: `Analyze this business conversation transcript and extract comprehensive operational insights for all 14 Step 3 fields:
+            content: `Analyze this business conversation transcript and extract comprehensive operational insights WITH EVIDENCE QUOTES for all Step 3 fields:
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with ALL these fields:
+Extract and return a JSON object with values AND metadata including evidence quotes. For EACH major field, include both the extracted values AND metadata with sourceQuotes showing WHERE in the transcript you found the evidence.
+
+RETURN THIS EXACT STRUCTURE:
 {
   "currentChallenges": ["Challenge 1", "Challenge 2"],
-  "currentTools": ["Tool/System 1", "Tool/System 2"],
-  "processImprovements": ["Improvement 1", "Improvement 2"],
-  "efficiencyMetrics": ["Metric 1", "Metric 2"],
-  "workflowOptimization": ["Area 1", "Area 2"],
-  "technologyGaps": ["Gap 1", "Gap 2"],
-  "resourceConstraints": ["Constraint 1", "Constraint 2"],
-  "performanceBottlenecks": ["Bottleneck 1", "Bottleneck 2"],
+  "currentChallengesMetadata": {
+    "confidence": 0.7,
+    "sourceQuotes": [
+      {
+        "quote": "exact quote from transcript showing this challenge",
+        "speaker": "Speaker name",
+        "reason": "why this quote indicates this challenge",
+        "confidence": 0.8
+      }
+    ],
+    "summary": "Brief summary of identified challenges",
+    "logicSummary": "Explanation of how challenges were identified"
+  },
   "goals12Months": {
     "transcriptGoals": ["Explicit goal 1", "Explicit goal 2"],
     "industryBenchmarkGoals": ["Industry goal 1", "Industry goal 2"],
@@ -172,11 +204,37 @@ Extract and return ONLY a JSON object with ALL these fields:
       }
     ]
   },
+  "goals12MonthsMetadata": {
+    "confidence": 0.7,
+    "sourceQuotes": [
+      {
+        "quote": "exact quote about goals or future plans",
+        "speaker": "Speaker name",
+        "reason": "why this indicates a 12-month goal",
+        "confidence": 0.8
+      }
+    ],
+    "summary": "Summary of identified goals",
+    "logicSummary": "How goals were extracted and categorized"
+  },
   "timeAllocation": {
     "adminWork": 25,
     "clientWork": 40,
     "businessDevelopment": 20,
     "other": 15
+  },
+  "timeAllocationMetadata": {
+    "confidence": 0.6,
+    "sourceQuotes": [
+      {
+        "quote": "quote about how time is spent",
+        "speaker": "Speaker name",
+        "reason": "how this indicates time allocation",
+        "confidence": 0.7
+      }
+    ],
+    "summary": "How time is distributed across activities",
+    "logicSummary": "Method used to estimate time percentages"
   },
   "teamStructure": {
     "totalEmployees": 5,
@@ -184,6 +242,19 @@ Extract and return ONLY a JSON object with ALL these fields:
     "others": "Additional team details",
     "organizationChart": "Team structure description",
     "remoteWorkArrangement": "onsite|hybrid|remote"
+  },
+  "teamStructureMetadata": {
+    "confidence": 0.7,
+    "sourceQuotes": [
+      {
+        "quote": "quote mentioning team members or structure",
+        "speaker": "Speaker name",
+        "reason": "how this reveals team structure",
+        "confidence": 0.8
+      }
+    ],
+    "summary": "Team composition and organization",
+    "logicSummary": "How team structure was determined"
   },
   "busyImpact": {
     "quoteResponseTimes": {
@@ -201,6 +272,19 @@ Extract and return ONLY a JSON object with ALL these fields:
       "challenges": ["Challenge 1", "Challenge 2"],
       "preferredMethods": ["Method 1", "Method 2"]
     }
+  },
+  "busyImpactMetadata": {
+    "confidence": 0.7,
+    "sourceQuotes": [
+      {
+        "quote": "quote about being busy or impact on business",
+        "speaker": "Speaker name",
+        "reason": "how being busy affects operations",
+        "confidence": 0.8
+      }
+    ],
+    "summary": "How being busy impacts business operations",
+    "logicSummary": "Analysis of busy impact on various metrics"
   },
   "confidence": 0.7
 }
@@ -293,10 +377,71 @@ INFERENCE RULES:
 
       const parsed = JSON.parse(jsonMatch[0]);
       
+      // Extract metadata for each field
+      const metadata: any = {};
+      
+      // Process currentChallenges metadata
+      if (parsed.currentChallengesMetadata) {
+        metadata.currentChallengesAnalysis = {
+          ...parsed.currentChallengesMetadata,
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        };
+      }
+      
+      // Process goals12Months metadata
+      if (parsed.goals12MonthsMetadata) {
+        metadata.goals12MonthsAnalysis = {
+          ...parsed.goals12MonthsMetadata,
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        };
+      }
+      
+      // Process timeAllocation metadata
+      if (parsed.timeAllocationMetadata) {
+        metadata.timeAllocationAnalysis = {
+          ...parsed.timeAllocationMetadata,
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        };
+      }
+      
+      // Process teamStructure metadata
+      if (parsed.teamStructureMetadata) {
+        metadata.teamStructureAnalysis = {
+          ...parsed.teamStructureMetadata,
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        };
+      }
+      
+      // Process busyImpact metadata
+      if (parsed.busyImpactMetadata) {
+        metadata.busyImpactAnalysis = {
+          ...parsed.busyImpactMetadata,
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic'
+        };
+      }
+      
       // Log what fields were actually extracted
-      console.log('[OperationalInsightsAnalysisService] AI returned fields:', {
+      console.log('[OperationalInsightsAnalysisService] AI returned fields with metadata:', {
         hasCurrentChallenges: !!parsed.currentChallenges,
-        hasCurrentTools: !!parsed.currentTools,
+        hasCurrentChallengesMetadata: !!parsed.currentChallengesMetadata,
+        hasGoals12Months: !!parsed.goals12Months,
+        hasGoals12MonthsMetadata: !!parsed.goals12MonthsMetadata,
+        hasTimeAllocation: !!parsed.timeAllocation,
+        hasTimeAllocationMetadata: !!parsed.timeAllocationMetadata,
+        hasTeamStructure: !!parsed.teamStructure,
+        hasTeamStructureMetadata: !!parsed.teamStructureMetadata,
+        hasBusyImpact: !!parsed.busyImpact,
+        hasBusyImpactMetadata: !!parsed.busyImpactMetadata,
         hasProcessImprovements: !!parsed.processImprovements,
         hasEfficiencyMetrics: !!parsed.efficiencyMetrics,
         hasWorkflowOptimization: !!parsed.workflowOptimization,
@@ -310,7 +455,7 @@ INFERENCE RULES:
       });
       
       // Ensure all fields are present, even if empty
-      const result = {
+      const result: OperationalInsightsAnalysis = {
         currentChallenges: parsed.currentChallenges || [],
         currentTools: parsed.currentTools || [],
         processImprovements: parsed.processImprovements || [],
@@ -325,7 +470,8 @@ INFERENCE RULES:
         busyImpact: parsed.busyImpact || {},
         confidence: parsed.confidence || 0.5,
         source: 'transcript' as const,
-        sourceDetails: { method: 'claude_analysis' }
+        sourceDetails: { method: 'claude_analysis' },
+        metadata: metadata // Include the extracted metadata
       };
       
       return result;
