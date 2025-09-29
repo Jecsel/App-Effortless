@@ -105,7 +105,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [refinementTaskIndex, setRefinementTaskIndex] = useState<number>(0);
   
   // Master loading state for AI analysis completion
-  const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(false);
+  // Start with true to show loading screen immediately when doing fresh analysis
+  const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(true);
   const [analysisCheckInterval, setAnalysisCheckInterval] = useState<NodeJS.Timeout | null>(null);
   const [masterAnalysisProgress, setMasterAnalysisProgress] = useState({
     overall: 0,
@@ -856,11 +857,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       console.log('Loading step data for typeform workflow...');
       
       // First check if AI analysis is complete
-      setIsWaitingForAnalysis(true);
+      // Don't set to true here since it's already true by default
       const isAnalysisComplete = await checkAnalysisStatus();
       
       if (!isAnalysisComplete) {
         console.log('AI analysis not complete, starting polling...');
+        // Keep isWaitingForAnalysis as true since analysis is still running
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
