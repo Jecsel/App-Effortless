@@ -2195,6 +2195,154 @@ router.get('/:token/step/:stepNumber/analysis-status', async (req, res) => {
   }
 });
 
+// Comprehensive analysis status check for Steps 1-3
+router.get('/:token/comprehensive-analysis-status', async (req, res) => {
+  try {
+    const { token } = req.params;
+
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+
+    const data = submission[0];
+    const aiScores = data.aiConfidenceScores as any || {};
+    
+    // Define required fields for each step
+    const requiredFields = {
+      step1: {
+        personal: ['passions', 'personality'],
+        optional: ['techComfortLevel', 'freeTimeActivities', 'currentReading']
+      },
+      step2: {
+        required: ['industryType', 'businessDescription'],
+        optional: ['companyValues', 'clientTypes', 'softwareTools']
+      },
+      step3: {
+        required: ['currentChallenges', 'goals12Months'],
+        timeAllocation: ['adminWork', 'clientWork', 'businessDevelopment', 'other'],
+        teamStructure: ['totalEmployees', 'roles'],
+        busyImpact: ['quoteResponseTimes', 'jobUpdateFrequency', 'customerCommunication']
+      }
+    };
+    
+    // Check if each field has AI metadata
+    const checkFieldAnalysis = (fieldName: string): boolean => {
+      const fieldValue = data[fieldName as keyof typeof data];
+      
+      // Check for AI metadata in various locations
+      if (aiScores?.fieldMetadata?.[fieldName]?.autoAnalyzed) return true;
+      if (aiScores?.[`${fieldName}Analysis`]) return true;
+      if (aiScores?.step1?.[fieldName]?.analyzed) return true;
+      if (aiScores?.step2?.[fieldName]?.analyzed) return true;
+      if (aiScores?.step3?.[fieldName]?.analyzed) return true;
+      
+      // Check if field has meaningful value (not just empty)
+      if (fieldName === 'currentChallenges' || fieldName === 'goals12Months') {
+        return fieldValue && Array.isArray(fieldValue) && fieldValue.length > 0;
+      }
+      if (fieldName === 'timeAllocation' || fieldName === 'teamStructure' || fieldName === 'busyImpact') {
+        return fieldValue && typeof fieldValue === 'object' && Object.keys(fieldValue).length > 0;
+      }
+      
+      return !!fieldValue && fieldValue !== '' && fieldValue !== '[]';
+    };
+    
+    // Calculate completion for each step
+    const step1Fields = [...requiredFields.step1.personal, ...requiredFields.step1.optional];
+    const step1Analyzed = step1Fields.filter(checkFieldAnalysis);
+    const step1Progress = (step1Analyzed.length / requiredFields.step1.personal.length) * 100;
+    
+    const step2Fields = [...requiredFields.step2.required, ...requiredFields.step2.optional];
+    const step2Analyzed = step2Fields.filter(checkFieldAnalysis);
+    const step2Progress = (step2Analyzed.length / requiredFields.step2.required.length) * 100;
+    
+    // For Step 3, check composite fields
+    const step3CoreAnalyzed = requiredFields.step3.required.filter(checkFieldAnalysis);
+    const timeAllocationAnalyzed = data.timeAllocation ? 1 : 0;
+    const teamStructureAnalyzed = data.teamStructure ? 1 : 0;
+    const busyImpactAnalyzed = data.busyImpact ? 1 : 0;
+    
+    const step3TotalFields = 5; // currentChallenges, goals12Months, timeAllocation, teamStructure, busyImpact
+    const step3AnalyzedCount = step3CoreAnalyzed.length + timeAllocationAnalyzed + teamStructureAnalyzed + busyImpactAnalyzed;
+    const step3Progress = (step3AnalyzedCount / step3TotalFields) * 100;
+    
+    // Calculate overall progress
+    const overallProgress = Math.round((step1Progress + step2Progress + step3Progress) / 3);
+    
+    // Determine if analysis is complete
+    const isComplete = step1Progress >= 100 && step2Progress >= 100 && step3Progress >= 100;
+    
+    // Check if analysis is currently running (based on recent timestamp)
+    const analysisTimestamp = aiScores.analysisTimestamp;
+    const isAnalyzing = analysisTimestamp && 
+      (Date.now() - new Date(analysisTimestamp).getTime()) < 600000; // Within last 10 minutes
+    
+    SharedAnalysisLogger.info('Comprehensive analysis status check', {
+      token,
+      step1Progress,
+      step2Progress,
+      step3Progress,
+      overallProgress,
+      isComplete,
+      isAnalyzing
+    });
+    
+    res.json({
+      success: true,
+      isComplete,
+      isAnalyzing,
+      progress: {
+        overall: overallProgress,
+        step1: Math.round(step1Progress),
+        step2: Math.round(step2Progress),
+        step3: Math.round(step3Progress)
+      },
+      details: {
+        step1: {
+          analyzed: step1Analyzed,
+          missing: step1Fields.filter(f => !checkFieldAnalysis(f)),
+          required: requiredFields.step1.personal
+        },
+        step2: {
+          analyzed: step2Analyzed,
+          missing: step2Fields.filter(f => !checkFieldAnalysis(f)),
+          required: requiredFields.step2.required
+        },
+        step3: {
+          analyzed: step3CoreAnalyzed.concat(
+            timeAllocationAnalyzed ? ['timeAllocation'] : [],
+            teamStructureAnalyzed ? ['teamStructure'] : [],
+            busyImpactAnalyzed ? ['busyImpact'] : []
+          ),
+          missing: requiredFields.step3.required.filter(f => !checkFieldAnalysis(f)).concat(
+            !timeAllocationAnalyzed ? ['timeAllocation'] : [],
+            !teamStructureAnalyzed ? ['teamStructure'] : [],
+            !busyImpactAnalyzed ? ['busyImpact'] : []
+          )
+        }
+      },
+      timestamp: analysisTimestamp,
+      estimatedTimeRemaining: isComplete ? 0 : (isAnalyzing ? '2-5 minutes' : 'Not started')
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to get comprehensive analysis status', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to get comprehensive analysis status'
+    });
+  }
+});
+
 router.get('/:token/step/:stepNumber/data', async (req, res) => {
   try {
     const { token, stepNumber } = req.params;
