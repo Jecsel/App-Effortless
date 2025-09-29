@@ -31,11 +31,16 @@ interface SharedAnalysisWorkflowProps {
 export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
   const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, AnalysisStatus>>({
+    1: 'idle',
     2: 'idle',
     3: 'idle', 
     4: 'idle',
     5: 'idle'
   });
+  
+  // Master loading state for Steps 1-3
+  const [isAllStepsAnalyzing, setIsAllStepsAnalyzing] = useState(false);
+  const [allStepsAnalysisComplete, setAllStepsAnalysisComplete] = useState(false);
   const [step4PreFetched, setStep4PreFetched] = useState(false);
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
@@ -274,17 +279,32 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           
           // Use ref-based flag for exactly-once execution
           if (isEmpty && !step1AnalysisTriggeredRef.current) {
-            console.log('[Workflow] Step 1 is empty - triggering AI analysis');
+            console.log('[Workflow] Step 1 is empty - triggering comprehensive AI analysis for Steps 1-3');
             step1AnalysisTriggeredRef.current = true;
             
-            // Trigger comprehensive analysis
+            // Set master loading state
+            setIsAllStepsAnalyzing(true);
+            setAllStepsAnalysisComplete(false);
+            
+            // Update status for all steps
+            setAnalysisStatuses({
+              1: 'analyzing',
+              2: 'analyzing',
+              3: 'analyzing',
+              4: 'idle',
+              5: 'idle'
+            });
+            
+            // Trigger comprehensive analysis for ALL Steps 1-3
             analyzeComprehensive().then(() => {
-              console.log('[Workflow] Step 1 AI analysis triggered successfully');
+              console.log('[Workflow] Steps 1-3 comprehensive AI analysis triggered successfully');
+              // Analysis complete will be detected by polling
             }).catch(err => {
-              console.error('[Workflow] Step 1 AI analysis failed:', err);
+              console.error('[Workflow] Steps 1-3 AI analysis failed:', err);
               setStep1Error('Failed to analyze meeting transcript. Please try again.');
               setIsStep1Loading(false);
               setStep1DonePolling(true);
+              setIsAllStepsAnalyzing(false);
             });
           }
           
@@ -299,7 +319,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             return 5000;                     // Remaining: 5 seconds (main interval for 6-8 min wait)
           };
           
-          while (attempts < maxAttempts && !step1CancelledRef.current) {
+          while (attempts < maxAttempts && !step1CancelledRef.current && isAllStepsAnalyzing) {
             const pollingInterval = getPollingInterval(attempts);
             if (pollingInterval > 0) {
               await new Promise(resolve => setTimeout(resolve, pollingInterval));
@@ -307,67 +327,118 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             
             if (step1CancelledRef.current) break;
             
-            // Force cache bypass before fetch
+            // Force cache bypass for ALL Steps 1-3
             await queryClient.invalidateQueries({ 
               queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/1/data` : `/api/shared-workflow/meeting/${meetingId}/step/1/data`] 
             });
+            await queryClient.invalidateQueries({ 
+              queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/2/data` : `/api/shared-workflow/meeting/${meetingId}/step/2/data`] 
+            });
+            await queryClient.invalidateQueries({ 
+              queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/step/3/data` : `/api/shared-workflow/meeting/${meetingId}/step/3/data`] 
+            });
             
-            const data = await getStepData(1);
+            // Fetch data for ALL Steps 1-3 in parallel
+            const [step1Data, step2Data, step3Data] = await Promise.all([
+              getStepData(1),
+              getStepData(2),
+              getStepData(3)
+            ]);
             
             if (step1CancelledRef.current) {
               console.log('[Workflow] Step 1 fetch cancelled');
               break;
             }
             
-            if (data) {
-              // Check if we have ALL aiMetadata fields complete
-              const hasCompleteMetadata = 
-                data.fullName && 
-                data.email && 
-                data.passions && 
-                data.personality &&
-                data.techComfortLevel &&
-                data.freeTime &&
-                data.currentReading &&
-                data.aiMetadata?.fullName &&
-                data.aiMetadata?.email &&
-                data.aiMetadata?.passions &&
-                data.aiMetadata?.personality &&
-                data.aiMetadata?.techComfortLevel &&
-                data.aiMetadata?.freeTime &&
-                data.aiMetadata?.currentReading;
+            // Check if ALL steps have complete data with aiMetadata
+            const hasStep1Complete = step1Data && 
+              step1Data.fullName && 
+              step1Data.email && 
+              step1Data.passions && 
+              step1Data.personality &&
+              step1Data.techComfortLevel &&
+              step1Data.freeTime &&
+              step1Data.currentReading &&
+              step1Data.aiMetadata?.fullName &&
+              step1Data.aiMetadata?.email &&
+              step1Data.aiMetadata?.passions &&
+              step1Data.aiMetadata?.personality &&
+              step1Data.aiMetadata?.techComfortLevel &&
+              step1Data.aiMetadata?.freeTime &&
+              step1Data.aiMetadata?.currentReading;
+            
+            const hasStep2Complete = step2Data && (
+              step2Data.website ||
+              (step2Data.primaryClientTypes?.length > 0) ||
+              (step2Data.coreCompanyValues?.length > 0) ||
+              (step2Data.currentSoftwareTools?.length > 0)
+            );
+            
+            const hasStep3Complete = step3Data && (
+              (step3Data.currentChallenges?.length > 0) ||
+              (step3Data.goals12Months && (
+                typeof step3Data.goals12Months === 'string' ||
+                step3Data.goals12Months.transcriptGoals?.length > 0
+              )) ||
+              step3Data.adminWork !== undefined ||
+              step3Data.clientWork !== undefined
+            );
+            
+            const allStepsComplete = hasStep1Complete && hasStep2Complete && hasStep3Complete;
               
-              console.log(`[Workflow] Step 1 fetch attempt ${attempts + 1}:`, {
-                hasFullName: !!data.fullName,
-                hasEmail: !!data.email,
-                hasPassions: !!data.passions,
-                hasPersonality: !!data.personality,
-                hasTechComfort: !!data.techComfortLevel,
-                hasFreeTime: !!data.freeTime,
-                hasReading: !!data.currentReading,
-                hasAIMetadata: !!data.aiMetadata,
-                aiMetadataFields: data.aiMetadata ? Object.keys(data.aiMetadata).length : 0,
-                isComplete: hasCompleteMetadata
-              });
+            console.log(`[Master Loading] Polling attempt ${attempts + 1}/${maxAttempts}:`, {
+              step1Complete: hasStep1Complete,
+              step2Complete: hasStep2Complete,
+              step3Complete: hasStep3Complete,
+              allComplete: allStepsComplete,
+              step1Fields: step1Data ? Object.keys(step1Data).length : 0,
+              step2Arrays: step2Data ? [
+                step2Data.primaryClientTypes?.length || 0,
+                step2Data.coreCompanyValues?.length || 0,
+                step2Data.currentSoftwareTools?.length || 0
+              ] : [0, 0, 0],
+              step3Fields: step3Data ? Object.keys(step3Data).length : 0
+            });
               
-              if (hasCompleteMetadata || attempts === maxAttempts - 1) {
-                // We have complete aiMetadata or reached max attempts (6-8 minutes)
-                if (!step1CancelledRef.current) {
-                  setCurrentStepData(data);
-                  setIsStep1Loading(false);
-                  setStep1DonePolling(true);
-                  setCachedData(cacheKey, data, 120000);
-                  console.log('[Workflow] Step 1 data loaded successfully with complete aiMetadata');
+            if (allStepsComplete || attempts === maxAttempts - 1) {
+              // ALL Steps 1-3 are complete or we've reached max wait time
+              if (!step1CancelledRef.current) {
+                console.log('[Master Loading] All Steps 1-3 analysis complete!');
+                
+                // Update states for all steps
+                setAnalysisStatuses({
+                  1: 'complete',
+                  2: 'complete',
+                  3: 'complete',
+                  4: 'idle',
+                  5: 'idle'
+                });
+                
+                // Cache all step data
+                setCachedData(`step-${shareToken}-1`, step1Data, 120000);
+                setCachedData(`step-${shareToken}-2`, step2Data, 120000);
+                setCachedData(`step-${shareToken}-3`, step3Data, 120000);
+                
+                // Set current step data based on which step we're on
+                if (workflowState.currentStep === 1) {
+                  setCurrentStepData(step1Data);
+                } else if (workflowState.currentStep === 2) {
+                  setCurrentStepData(step2Data);
+                } else if (workflowState.currentStep === 3) {
+                  setCurrentStepData(step3Data);
                 }
-                break;
-              } else {
-                // Don't update partial data to avoid flickering - wait for complete data
-                attempts++;
-                console.log(`[Workflow] Step 1 continuing polling for complete data (attempt ${attempts + 1}/${maxAttempts})`);
+                
+                // Clear loading states
+                setIsStep1Loading(false);
+                setStep1DonePolling(true);
+                setIsAllStepsAnalyzing(false);
+                setAllStepsAnalysisComplete(true);
               }
+              break;
             } else {
-              console.log('[Workflow] Step 1 - no data returned from API, continuing...');
+              // Continue polling - data not yet complete
               attempts++;
+              console.log(`[Master Loading] Waiting for all steps to complete (${Math.round(attempts * 3 / 60)} minutes elapsed)...`);
             }
           }
           
@@ -993,6 +1064,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const getStep1RenderState = () => {
     if (currentStep !== 1) return { shouldShowLoading: false, shouldShowForm: false, readyData: null, showError: false };
     
+    // MASTER LOADING CHECK: If analyzing ALL Steps 1-3, show loading
+    if (isAllStepsAnalyzing) {
+      return { shouldShowLoading: true, shouldShowForm: false, readyData: null, showError: false };
+    }
+    
     const cacheKey = `step-${shareToken}-1`;
     const cached = getCachedData(cacheKey);
     
@@ -1068,6 +1144,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const getStep2RenderState = () => {
     if (currentStep !== 2) return { shouldShowLoading: false, shouldShowForm: false, readyData: null };
     
+    // MASTER LOADING CHECK: If analyzing ALL Steps 1-3, show loading
+    if (isAllStepsAnalyzing) {
+      return { shouldShowLoading: true, shouldShowForm: false, readyData: null };
+    }
+    
     const cacheKey = `step-${shareToken}-2`;
     const cached = getCachedData(cacheKey);
     
@@ -1104,6 +1185,39 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       currentStepDataKeys: currentStepData ? Object.keys(currentStepData) : 'null',
       cachedDataKeys: cached ? Object.keys(cached) : 'null'
     });
+    
+    return { shouldShowLoading, shouldShowForm, readyData };
+  };
+
+  // Render guard for Step 3 - respect master loading state
+  const getStep3RenderState = () => {
+    if (currentStep !== 3) return { shouldShowLoading: false, shouldShowForm: false, readyData: null };
+    
+    // MASTER LOADING CHECK: If analyzing ALL Steps 1-3, show loading
+    if (isAllStepsAnalyzing) {
+      return { shouldShowLoading: true, shouldShowForm: false, readyData: null };
+    }
+    
+    const cacheKey = `step-${shareToken}-3`;
+    const cached = getCachedData(cacheKey);
+    
+    const hasCurrentData = Boolean(currentStepData && (
+      currentStepData.currentChallenges ||
+      currentStepData.goals12Months ||
+      currentStepData.adminWork !== undefined ||
+      currentStepData.clientWork !== undefined
+    ));
+    
+    const hasCachedData = Boolean(cached && (
+      cached.currentChallenges ||
+      cached.goals12Months ||
+      cached.adminWork !== undefined ||
+      cached.clientWork !== undefined
+    ));
+    
+    const readyData = hasCurrentData ? currentStepData : hasCachedData ? cached : null;
+    const shouldShowLoading = !readyData;
+    const shouldShowForm = !shouldShowLoading;
     
     return { shouldShowLoading, shouldShowForm, readyData };
   };
@@ -1164,12 +1278,65 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         
         // Show loading state while waiting for data
         if (step1RenderState.shouldShowLoading) {
+          // Show comprehensive loading screen if master analysis is running
+          if (isAllStepsAnalyzing) {
+            return (
+              <div className="flex flex-col items-center justify-center py-12 space-y-6">
+                <div className="relative">
+                  <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
+                  <div className="absolute -inset-4 bg-blue-100 rounded-full opacity-30 animate-pulse" />
+                </div>
+                <div className="text-center space-y-4 max-w-md">
+                  <h3 className="text-lg font-semibold text-gray-800">
+                    Comprehensive AI Analysis in Progress
+                  </h3>
+                  <p className="text-gray-600">
+                    We're analyzing your entire meeting transcript to extract all personal, business, and operational information.
+                  </p>
+                  <div className="bg-blue-50 rounded-lg p-4 space-y-2">
+                    <p className="text-sm font-medium text-blue-900">Currently analyzing:</p>
+                    <ul className="text-sm text-blue-800 space-y-1">
+                      <li className="flex items-center gap-2">
+                        {analysisStatuses[1] === 'complete' ? (
+                          <CheckCircle className="w-4 h-4 text-green-600" />
+                        ) : (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        )}
+                        Step 1: Personal Profile & Preferences
+                      </li>
+                      <li className="flex items-center gap-2">
+                        {analysisStatuses[2] === 'complete' ? (
+                          <CheckCircle className="w-4 h-4 text-green-600" />
+                        ) : (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        )}
+                        Step 2: Business Core Information
+                      </li>
+                      <li className="flex items-center gap-2">
+                        {analysisStatuses[3] === 'complete' ? (
+                          <CheckCircle className="w-4 h-4 text-green-600" />
+                        ) : (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        )}
+                        Step 3: Operational Insights
+                      </li>
+                    </ul>
+                  </div>
+                  <p className="text-gray-500 text-sm">
+                    This comprehensive analysis takes 6-8 minutes to ensure accurate and complete data extraction.
+                  </p>
+                </div>
+              </div>
+            );
+          }
+          
+          // Fallback loading for non-master analysis scenarios
           return (
             <div className="flex flex-col items-center justify-center py-12 space-y-4">
               <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
               <div className="text-center space-y-2">
-                <p className="text-gray-700 font-medium">Analyzing meeting transcript...</p>
-                <p className="text-gray-500 text-sm">This will take 6-8 minutes to ensure complete and accurate data extraction</p>
+                <p className="text-gray-700 font-medium">Loading personal profile...</p>
+                <p className="text-gray-500 text-sm">Please wait while we prepare your data</p>
               </div>
             </div>
           );
@@ -1255,22 +1422,44 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         return null;
       
       case 3:
-        return (
-          <div>
-            <StepOperationalInsights
-              {...commonProps}
-              meetingId={workflowData?.meetingId}
-              initialData={currentStepData}
-              standardizedData={submissionData?.standardizedAnalysis}
-              onDataChange={(data) => handleStepDataChange(3, data)}
-              onAiAnalyze={() => handleAiAnalyze(3)}
-            />
-            <AnalysisStatusIndicator 
-              nextStepNumber={4} 
-              status={analysisStatuses[4]} 
-            />
-          </div>
-        );
+        const step3RenderState = getStep3RenderState();
+        
+        // Show loading state while waiting for data
+        if (step3RenderState.shouldShowLoading) {
+          return (
+            <div className="flex flex-col items-center justify-center py-12 space-y-4">
+              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <div className="text-center space-y-2">
+                <p className="text-gray-700 font-medium">Loading operational insights...</p>
+                <p className="text-gray-500 text-sm">Please wait while we prepare your data</p>
+              </div>
+            </div>
+          );
+        }
+        
+        // Only show form when we have data
+        if (step3RenderState.shouldShowForm) {
+          const formData = step3RenderState.readyData || currentStepData || {};
+          
+          return (
+            <div>
+              <StepOperationalInsights
+                {...commonProps}
+                meetingId={workflowData?.meetingId}
+                initialData={formData}
+                standardizedData={submissionData?.standardizedAnalysis}
+                onDataChange={(data) => handleStepDataChange(3, data)}
+                onAiAnalyze={() => handleAiAnalyze(3)}
+              />
+              <AnalysisStatusIndicator 
+                nextStepNumber={4} 
+                status={analysisStatuses[4]} 
+              />
+            </div>
+          );
+        }
+        
+        return null;
       
       case 4:
       case 5:
