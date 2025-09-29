@@ -2628,6 +2628,12 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             token,
             parsedKeys: Object.keys(parsedAiScores)
           });
+          
+          // Check if the result is still a string (double-stringified)
+          if (typeof parsedAiScores === 'string') {
+            SharedAnalysisLogger.info('Double-stringified aiConfidenceScores detected, parsing again', { token });
+            parsedAiScores = JSON.parse(parsedAiScores);
+          }
         } catch (e) {
           SharedAnalysisLogger.error('Failed to parse stringified aiConfidenceScores', e, { token });
         }
@@ -2635,6 +2641,20 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
       
       // Use parsed scores
       const effectiveAiScores = parsedAiScores || {};
+      
+      // Log the final effective scores structure
+      SharedAnalysisLogger.info('DEBUG: Effective aiScores after parsing', {
+        token,
+        hasEffectiveScores: !!effectiveAiScores,
+        effectiveScoresType: typeof effectiveAiScores,
+        effectiveTopLevelKeys: effectiveAiScores ? Object.keys(effectiveAiScores).slice(0, 10) : [], // Limit to first 10 keys
+        // Check each field again after parsing
+        hasWebsiteAnalysisParsed: !!effectiveAiScores?.websiteAnalysis,
+        hasSocialPagesAnalysisParsed: !!effectiveAiScores?.socialPagesAnalysis,
+        hasPrimaryClientTypesAnalysisParsed: !!effectiveAiScores?.primaryClientTypesAnalysis,
+        hasCoreCompanyValuesAnalysisParsed: !!effectiveAiScores?.coreCompanyValuesAnalysis,
+        hasCurrentSoftwareToolsAnalysisParsed: !!effectiveAiScores?.currentSoftwareToolsAnalysis
+      });
       const businessAnalysis = effectiveAiScores?.businessAnalysis;
       const enhancedAnalysis = effectiveAiScores?.enhancedAnalysis;
       
