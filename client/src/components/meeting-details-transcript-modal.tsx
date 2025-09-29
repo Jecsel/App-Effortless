@@ -677,7 +677,7 @@ export default function MeetingDetailsTranscriptModal({
           </TabsContent>
 
           <TabsContent value="interactive" className="flex-1 overflow-hidden">
-            <div className="h-full overflow-y-auto">
+            <div className="h-full overflow-y-auto pr-4">
               <div className="p-6 space-y-6">
                 {objectivesLoading ? (
                   <div className="text-center py-8">
