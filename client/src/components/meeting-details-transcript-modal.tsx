@@ -7,7 +7,6 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Calendar,
   Clock,
@@ -677,9 +676,9 @@ export default function MeetingDetailsTranscriptModal({
             )}
           </TabsContent>
 
-          <TabsContent value="interactive" className="flex-1 min-h-0">
-            <ScrollArea className="h-full w-full">
-              <div className="p-6 space-y-6 pb-8">
+          <TabsContent value="interactive" className="flex-1 overflow-hidden">
+            <div className="h-full overflow-y-auto">
+              <div className="p-6 space-y-6">
                 {objectivesLoading ? (
                   <div className="text-center py-8">
                     <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-400" />
@@ -812,7 +811,7 @@ export default function MeetingDetailsTranscriptModal({
                   </div>
                 )}
               </div>
-            </ScrollArea>
+            </div>
           </TabsContent>
         </Tabs>
 
