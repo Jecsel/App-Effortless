@@ -3302,16 +3302,31 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             
             // Only add details structure if this is truly AI analysis, not GHL metadata
             if (!existingDataSource || existingDataSource === 'ai_analysis') {
-              fieldMetadata.details = {
-                analysisPrompt: analysisPrompt,
-                sourceQuotes: normalizedSourceQuotes,
-                aiModel: analysis.aiModel || analysis.details?.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: analysis.aiProvider || analysis.details?.aiProvider || 'claude',
-                logicSummary: analysis.logicSummary || analysis.details?.logicSummary || analysis.summary || 'AI-powered transcript analysis',
-                analysisTimestamp: analysis.analysisTimestamp || analysis.details?.analysisTimestamp || new Date().toISOString(),
-                confidence: Math.round((analysis.confidence || analysis.details?.confidence || 0.7) * 100),
-                summary: analysis.summary || analysis.details?.summary || 'Data analyzed from meeting transcript using AI'
-              };
+              // Special handling for currentReading to ensure it always has proper structure
+              // This fixes older data that may not have the complete details structure
+              if (field === 'currentReading' && !analysis.details) {
+                fieldMetadata.details = {
+                  analysisPrompt: analysis.analysisPrompt || analysisPrompt || '',
+                  sourceQuotes: analysis.sourceQuotes || normalizedSourceQuotes || [],
+                  aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: analysis.aiProvider || 'claude',
+                  logicSummary: analysis.logicSummary || analysis.summary || 'Current reading interests extracted from conversation',
+                  analysisTimestamp: analysis.analysisTimestamp || analysis.timestamp || new Date().toISOString(),
+                  confidence: Math.round((analysis.confidence || 0.7) * 100),
+                  summary: analysis.summary || 'Current reading interests extracted from conversation'
+                };
+              } else {
+                fieldMetadata.details = {
+                  analysisPrompt: analysisPrompt,
+                  sourceQuotes: normalizedSourceQuotes,
+                  aiModel: analysis.aiModel || analysis.details?.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: analysis.aiProvider || analysis.details?.aiProvider || 'claude',
+                  logicSummary: analysis.logicSummary || analysis.details?.logicSummary || analysis.summary || 'AI-powered transcript analysis',
+                  analysisTimestamp: analysis.analysisTimestamp || analysis.details?.analysisTimestamp || new Date().toISOString(),
+                  confidence: Math.round((analysis.confidence || analysis.details?.confidence || 0.7) * 100),
+                  summary: analysis.summary || analysis.details?.summary || 'Data analyzed from meeting transcript using AI'
+                };
+              }
             } else {
               // For GHL metadata, preserve whatever details structure exists
               if (analysis.details) {
