@@ -112,6 +112,8 @@ export function StepRoleObjectives({
   const [objectives, setObjectives] = useState<ReviewableObjective[]>([]);
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState<string>('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [editingResponsibilities, setEditingResponsibilities] = useState<string[]>([]);
   const [editingMetrics, setEditingMetrics] = useState<string[]>([]);
   const [needsEnhancedAnalysis, setNeedsEnhancedAnalysis] = useState(false);
@@ -837,50 +839,76 @@ export function StepRoleObjectives({
   // Helper function to save objectives to backend
   const saveObjectivesToBackend = async (updatedObjectives: typeof objectives) => {
     console.log('💾 Saving objectives to backend...');
+    setIsSaving(true);
+    setSaveStatus('saving');
     
-    const objectivesWithFullData = updatedObjectives.map(obj => ({
-      text: obj.text,
-      isApproved: obj.isApproved,
-      id: obj.id,
-      fullObjective: obj.fullObjective || {},
-      priorityStructure: obj.fullObjective?.priorityStructure || {
-        coreResponsibilities: [],
-        successMetrics: []
-      },
-      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
-                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
-      successMetrics: obj.fullObjective?.successMetrics || 
-                     obj.fullObjective?.priorityStructure?.successMetrics || []
-    }));
-    
-    const formData = {
-      coreObjectives: objectivesWithFullData,
-      talentWorkHours: initialData?.talentWorkHours || '',
-      talentWorkTimezone: initialData?.talentWorkTimezone || '',
-    };
-    
-    const validData = roleObjectivesSchema.partial().safeParse(formData);
-    if (validData.success) {
-      // Log save operation
-      Sentry.captureMessage('[APP.EVA] Core Objectives Saved', {
-        level: 'info',
+    try {
+      const objectivesWithFullData = updatedObjectives.map(obj => ({
+        text: obj.text,
+        isApproved: obj.isApproved,
+        id: obj.id,
+        fullObjective: obj.fullObjective || {},
+        priorityStructure: obj.fullObjective?.priorityStructure || {
+          coreResponsibilities: [],
+          successMetrics: []
+        },
+        coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                             obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+        successMetrics: obj.fullObjective?.successMetrics || 
+                       obj.fullObjective?.priorityStructure?.successMetrics || []
+      }));
+      
+      const formData = {
+        coreObjectives: objectivesWithFullData,
+        talentWorkHours: initialData?.talentWorkHours || '',
+        talentWorkTimezone: initialData?.talentWorkTimezone || '',
+      };
+      
+      const validData = roleObjectivesSchema.partial().safeParse(formData);
+      if (validData.success) {
+        // Log save operation
+        Sentry.captureMessage('[APP.EVA] Core Objectives Saved', {
+          level: 'info',
+          tags: {
+            component: 'StepRoleObjectives',
+            action: 'objectives_saved',
+            trigger: 'manual_action'
+          },
+          extra: {
+            totalObjectives: updatedObjectives.length,
+            approvedCount: updatedObjectives.filter(obj => obj.isApproved).length,
+            hasChanges: updatedObjectives.some(obj => obj.hasChanges)
+          }
+        });
+        
+        onDataChange(validData.data);
+        
+        // Add small delay to ensure save completes
+        await new Promise(resolve => setTimeout(resolve, 100));
+        console.log('✅ Objectives saved successfully');
+        setSaveStatus('saved');
+        
+        // Clear save indicator after 2 seconds
+        setTimeout(() => {
+          setSaveStatus('idle');
+        }, 2000);
+      }
+    } catch (error) {
+      console.error('Error saving objectives:', error);
+      setSaveStatus('error');
+      Sentry.captureException(error, {
         tags: {
           component: 'StepRoleObjectives',
-          action: 'objectives_saved',
-          trigger: 'manual_action'
-        },
-        extra: {
-          totalObjectives: updatedObjectives.length,
-          approvedCount: updatedObjectives.filter(obj => obj.isApproved).length,
-          hasChanges: updatedObjectives.some(obj => obj.hasChanges)
+          action: 'save_error'
         }
       });
       
-      onDataChange(validData.data);
-      
-      // Add small delay to ensure save completes
-      await new Promise(resolve => setTimeout(resolve, 100));
-      console.log('✅ Objectives saved successfully');
+      // Clear error indicator after 3 seconds
+      setTimeout(() => {
+        setSaveStatus('idle');
+      }, 3000);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -1250,10 +1278,30 @@ export function StepRoleObjectives({
         </Alert>
       )}
 
-      {/* Progress indicator */}
+      {/* Progress indicator with save status */}
       <div className="bg-gray-50 rounded-lg p-4">
         <div className="flex items-center justify-between text-sm text-gray-600 mb-2">
-          <span>Progress: {objectives.filter(obj => obj.isApproved).length} of {objectives.length} approved</span>
+          <div className="flex items-center gap-3">
+            <span>Progress: {objectives.filter(obj => obj.isApproved).length} of {objectives.length} approved</span>
+            {saveStatus === 'saving' && (
+              <span className="flex items-center gap-1 text-blue-600">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Saving...
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="flex items-center gap-1 text-green-600">
+                <CheckCircle className="h-3 w-3" />
+                Saved
+              </span>
+            )}
+            {saveStatus === 'error' && (
+              <span className="flex items-center gap-1 text-red-600">
+                <AlertCircle className="h-3 w-3" />
+                Save failed
+              </span>
+            )}
+          </div>
           <span>{allObjectivesApproved ? '🎉 Ready to proceed!' : 'Review remaining objectives'}</span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-2">

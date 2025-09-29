@@ -158,6 +158,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   // Track if we've auto-triggered analysis to avoid infinite loops
   const hasAutoTriggered = useRef(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   // Fetch Step 4 data to get outcome-grouped information
   const { data: step4Data, isLoading: step4Loading } = useQuery({
@@ -745,7 +746,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         // Trigger save by calling onDataChange with current data
         const saveData = {
           keyTasks,
-          coreOutcomes: localGroupedOutcomes.length > 0 ? localGroupedOutcomes : coreOutcomes,
+          coreOutcomes: localGroupedOutcomes.length > 0 ? localGroupedOutcomes as any : coreOutcomes,
           talentWorkHours,
           talentWorkTimezone
         };
@@ -912,6 +913,21 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
     // Update local state
     setLocalGroupedOutcomes(updatedOutcomes);
+    
+    // Show saving indicator
+    setSaveStatus('saving');
+    
+    // Log save operation
+    console.log('💾 Saving after task removal');
+    Sentry.captureMessage('[APP.EVA] Key Task Removed - Saving', {
+      level: 'info',
+      tags: {
+        component: 'StepKeyTasks',
+        action: 'task_removed',
+        outcomeIndex: outcomeIndex.toString(),
+        taskIndex: taskIndex.toString()
+      }
+    });
 
     // Update the parent component with the modified outcomes
     // Store as array format for AI-generated outcomes
@@ -921,6 +937,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       talentWorkHours,
       talentWorkTimezone
     });
+    
+    // Show saved status
+    setSaveStatus('saved');
+    setTimeout(() => {
+      setSaveStatus('idle');
+    }, 2000);
   }, [outcomesToRender, keyTasks, talentWorkHours, talentWorkTimezone, onDataChange]);
 
   const handleEditTaskInOutcome = useCallback((outcomeIndex: number, taskIndex: number) => {
