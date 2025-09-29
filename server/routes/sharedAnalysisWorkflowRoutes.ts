@@ -3226,6 +3226,24 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             return;
           }
           
+          // Special detailed logging for currentReading field
+          if (field === 'currentReading') {
+            SharedAnalysisLogger.info('DEBUG: CURRENT_READING DETAILED STRUCTURE', {
+              token,
+              field,
+              hasAnalysisData,
+              analysisType: typeof analysis,
+              analysisKeys: analysis ? Object.keys(analysis) : null,
+              analysisContent: analysis ? JSON.stringify(analysis) : null,
+              hasDetails: analysis?.details ? true : false,
+              detailsKeys: analysis?.details ? Object.keys(analysis.details) : null,
+              rawAiConfidenceScores: {
+                currentReading: aiConfidenceScores.currentReading,
+                currentReadingAnalysis: aiConfidenceScores.currentReadingAnalysis
+              }
+            });
+          }
+          
           SharedAnalysisLogger.info('DEBUG: Processing Step 1 field', {
             token,
             step,
@@ -3302,20 +3320,61 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             
             // Only add details structure if this is truly AI analysis, not GHL metadata
             if (!existingDataSource || existingDataSource === 'ai_analysis') {
-              // Special handling for currentReading to ensure it always has proper structure
-              // This fixes older data that may not have the complete details structure
-              if (field === 'currentReading' && !analysis.details) {
-                fieldMetadata.details = {
-                  analysisPrompt: analysis.analysisPrompt || analysisPrompt || '',
-                  sourceQuotes: analysis.sourceQuotes || normalizedSourceQuotes || [],
-                  aiModel: analysis.aiModel || 'claude-3-5-sonnet-20241022',
-                  aiProvider: analysis.aiProvider || 'claude',
-                  logicSummary: analysis.logicSummary || analysis.summary || 'Current reading interests extracted from conversation',
-                  analysisTimestamp: analysis.analysisTimestamp || analysis.timestamp || new Date().toISOString(),
-                  confidence: Math.round((analysis.confidence || 0.7) * 100),
-                  summary: analysis.summary || 'Current reading interests extracted from conversation'
+              // Special comprehensive handling for currentReading to ensure it always has proper structure
+              // This handles ALL possible structures from different analysis versions
+              if (field === 'currentReading') {
+                // Build details from whatever structure we have
+                const detailsObject = {
+                  analysisPrompt: 
+                    analysis.analysisPrompt || 
+                    analysis.details?.analysisPrompt || 
+                    analysisPrompt || 
+                    'Extract current reading interests and book recommendations from conversation',
+                  sourceQuotes: 
+                    analysis.sourceQuotes || 
+                    analysis.details?.sourceQuotes || 
+                    normalizedSourceQuotes || 
+                    [],
+                  aiModel: 
+                    analysis.aiModel || 
+                    analysis.details?.aiModel || 
+                    'claude-3-5-sonnet-20241022',
+                  aiProvider: 
+                    analysis.aiProvider || 
+                    analysis.details?.aiProvider || 
+                    'claude',
+                  logicSummary: 
+                    analysis.logicSummary || 
+                    analysis.details?.logicSummary || 
+                    analysis.summary || 
+                    'Current reading interests extracted from conversation',
+                  analysisTimestamp: 
+                    analysis.analysisTimestamp || 
+                    analysis.details?.analysisTimestamp || 
+                    analysis.timestamp || 
+                    new Date().toISOString(),
+                  confidence: Math.round(
+                    (analysis.confidence || 
+                     analysis.details?.confidence || 
+                     0.7) * 100
+                  ),
+                  summary: 
+                    analysis.summary || 
+                    analysis.details?.summary || 
+                    'Current reading interests extracted from conversation'
                 };
+                
+                // Always ensure details structure exists for currentReading
+                fieldMetadata.details = detailsObject;
+                
+                SharedAnalysisLogger.info('DEBUG: CURRENT_READING FIXED STRUCTURE', {
+                  token,
+                  field,
+                  fixedDetails: detailsObject,
+                  originalAnalysis: analysis
+                });
               } else {
+                // Standard handling for other fields
                 fieldMetadata.details = {
                   analysisPrompt: analysisPrompt,
                   sourceQuotes: normalizedSourceQuotes,
