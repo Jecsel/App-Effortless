@@ -7289,4 +7289,151 @@ router.get('/link/:linkId/workflow/analysis-status', async (req, res) => {
   }
 });
 
+// Re-analyze Step 2 fields when metadata is missing
+router.post('/:token/step/2/reanalyze', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Step 2 re-analysis requested', { token });
+    
+    // Get submission
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+      
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Submission not found'
+      });
+    }
+    
+    const meetingId = submission[0].meetingId;
+    if (!meetingId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting ID not found'
+      });
+    }
+    
+    // Verify meeting exists and has transcript
+    const meeting = await db
+      .select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+      
+    if (meeting.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting not found'
+      });
+    }
+    
+    // Always verify transcript exists and has content
+    const transcript = await db
+      .select()
+      .from(transcripts)
+      .where(eq(transcripts.meetingId, meetingId))
+      .limit(1);
+    
+    if (transcript.length === 0 || !transcript[0].content) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting transcript not found or is empty'
+      });
+    }
+    
+    // Re-analyze Step 2 fields with metadata generation
+    const businessFieldsAnalysisService = await import('../services/businessFieldsAnalysisService');
+    const analysisResult = await businessFieldsAnalysisService.BusinessFieldsAnalysisService.analyzeBusinessFields(meetingId);
+    
+    if (!analysisResult) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to generate Step 2 analysis'
+      });
+    }
+    
+    // Save the re-analyzed data with metadata
+    const currentAiScores = submission[0].aiConfidenceScores || {};
+    const updatedAiScores = {
+      ...currentAiScores,
+      autoAnalyzedStep2: true,
+      analysisTimestampStep2: new Date().toISOString(),
+      confidenceStep2: analysisResult.confidence || 0.75,
+      // Add all 8 Step 2 field metadata
+      websiteAnalysis: analysisResult.metadata?.websiteAnalysis,
+      socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis || {
+        // Generate placeholder metadata for socialPages since BusinessFieldsAnalysisService doesn't analyze it
+        confidence: 0.5,
+        sourceQuotes: [],
+        summary: 'Social pages field not analyzed from transcript',
+        logicSummary: 'Social pages analysis not available from BusinessFieldsAnalysisService',
+        analysisTimestamp: new Date().toISOString()
+      },
+      industryTypeAnalysis: analysisResult.metadata?.industryTypeAnalysis,
+      businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
+      primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
+      coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
+      businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
+      currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis
+    };
+    
+    // Update database with re-analyzed data (map from analysis result properties)
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        website: analysisResult.websiteUrl || submission[0].website,
+        socialPages: submission[0].socialPages || [], // PRESERVE existing socialPages data - don't overwrite
+        industryType: analysisResult.industryType || submission[0].industryType,
+        businessDescription: analysisResult.businessDescription || submission[0].businessDescription,
+        primaryClientTypes: analysisResult.primaryClientTypes || submission[0].primaryClientTypes,
+        coreCompanyValues: analysisResult.coreCompanyValues || submission[0].coreCompanyValues,
+        businessRunningLength: analysisResult.businessRunningLength || submission[0].businessRunningLength,
+        currentSoftwareTools: analysisResult.currentSoftwareTools || submission[0].currentSoftwareTools,
+        aiConfidenceScores: updatedAiScores, // IMPORTANT: This saves all the metadata
+        lastModifiedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+      
+    SharedAnalysisLogger.info('Step 2 re-analysis completed and saved', {
+      token,
+      confidence: analysisResult.confidence,
+      metadataFieldsAdded: Object.keys(analysisResult.metadata || {}).length,
+      hasWebsiteMetadata: !!analysisResult.metadata?.websiteAnalysis,
+      hasSocialPagesMetadata: !!analysisResult.metadata?.socialPagesAnalysis,
+      hasPrimaryClientTypesMetadata: !!analysisResult.metadata?.primaryClientTypesAnalysis,
+      hasCoreCompanyValuesMetadata: !!analysisResult.metadata?.coreCompanyValuesAnalysis,
+      hasCurrentSoftwareToolsMetadata: !!analysisResult.metadata?.currentSoftwareToolsAnalysis
+    });
+    
+    res.json({
+      success: true,
+      message: 'Step 2 re-analysis completed',
+      confidence: analysisResult.confidence,
+      metadataGenerated: {
+        website: !!analysisResult.metadata?.websiteAnalysis,
+        socialPages: !!analysisResult.metadata?.socialPagesAnalysis,
+        industryType: !!analysisResult.metadata?.industryTypeAnalysis,
+        businessDescription: !!analysisResult.metadata?.businessDescriptionAnalysis,
+        primaryClientTypes: !!analysisResult.metadata?.primaryClientTypesAnalysis,
+        coreCompanyValues: !!analysisResult.metadata?.coreCompanyValuesAnalysis,
+        businessRunningLength: !!analysisResult.metadata?.businessRunningLengthAnalysis,
+        currentSoftwareTools: !!analysisResult.metadata?.currentSoftwareToolsAnalysis
+      }
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Step 2 re-analysis failed', error, { token: req.params.token });
+    res.status(500).json({
+      success: false,
+      message: 'Re-analysis failed',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;
