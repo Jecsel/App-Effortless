@@ -265,6 +265,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [selectedMeetingForInteractive, setSelectedMeetingForInteractive] = useState<Meeting | null>(null);
   const [hasExistingAnalysis, setHasExistingAnalysis] = useState(false);
   const [checkingAnalysis, setCheckingAnalysis] = useState(false);
+  const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -373,64 +375,16 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Function to create and open the interactive analysis after clearing data
   // This version always runs comprehensive analysis regardless of existing data
   const createInteractiveAnalysisAfterClear = async (meeting: Meeting) => {
-    // Open new window immediately to avoid popup blocker
-    const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
-    const newWindow = window.open('', '_blank', windowFeatures);
-    if (!newWindow) {
-      throw new Error('Please allow popups for this site to open the interactive analysis');
-    }
+    // Show blue loading modal while processing
+    setIsWaitingForAnalysis(true);
+    setAnalysisProgress(0);
     
-    // Show loading page in the new window
-    newWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Loading Analysis...</title>
-        <style>
-          body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-          }
-          .loader {
-            text-align: center;
-          }
-          .spinner {
-            border: 4px solid rgba(255, 255, 255, 0.3);
-            border-top: 4px solid white;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 20px;
-          }
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="loader">
-          <div class="spinner"></div>
-          <h2>Creating fresh analysis...</h2>
-          <p>Running comprehensive AI analysis on your transcript</p>
-        </div>
-      </body>
-      </html>
-    `);
+    // We'll open the window later, after analysis is complete
+    let newWindow: Window | null = null;
 
     try {
       // Step 1: Run sales analysis
-      toast({
-        title: "Running Analysis",
-        description: "Analyzing meeting transcript...",
-      });
+      setAnalysisProgress(10);
       
       let analysisId: number | null = null;
       try {
@@ -439,9 +393,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           data: {}
         });
         
-        // Get the analysis ID after creation
+        // Get the analysis ID after creation  
         const newAnalysisResponse = await apiRequest(`/api/sales-analysis/meetings/${meeting.id}/sales-analysis`);
         analysisId = newAnalysisResponse.id;
+        setAnalysisProgress(20);
       } catch (error) {
         console.warn('Could not create sales analysis, continuing anyway:', error);
       }
@@ -456,13 +411,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       });
 
       const shareToken = shareResponse.shareUrl.split('/typeform/')[1];
+      setAnalysisProgress(30);
       
       // Step 3: After clearing, trigger COMPREHENSIVE analysis for ALL Steps 1-3
-      toast({
-        title: "Comprehensive Analysis Started",
-        description: "Running full AI analysis (6-8 minutes)...",
-      });
-
       try {
         // Initialize the workflow first
         await apiRequest(`/api/shared-workflow/${shareToken}/initialize`, {
@@ -480,10 +431,44 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           }
         });
         
-        toast({
-          title: "Comprehensive Analysis Triggered",
-          description: "Full analysis initiated for all steps (6-8 minutes)",
-        });
+        setAnalysisProgress(40);
+        
+        // Poll for completion
+        let analysisComplete = false;
+        const maxPollingTime = 60000; // 60 seconds
+        const pollInterval = 2000; // Check every 2 seconds
+        const startTime = Date.now();
+        let pollCount = 0;
+        
+        while (!analysisComplete && (Date.now() - startTime) < maxPollingTime) {
+          await new Promise(resolve => setTimeout(resolve, pollInterval));
+          pollCount++;
+          
+          // Update progress based on time elapsed
+          const elapsed = Date.now() - startTime;
+          const progress = Math.min(90, 40 + (elapsed / maxPollingTime) * 50);
+          setAnalysisProgress(progress);
+          
+          try {
+            const pollResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+              method: 'POST',
+              data: { 
+                mode: 'typeform', 
+                expiresInDays: 30
+              }
+            });
+            
+            const aiConfidenceScores = pollResponse?.analysisData?.aiConfidenceScores;
+            analysisComplete = aiConfidenceScores?.comprehensiveAnalysisCompleted === true;
+            
+            console.log(`⏳ [Clear] Polling #${pollCount}... Analysis complete: ${analysisComplete}`);
+          } catch (error) {
+            console.error('❌ [Clear] Polling error:', error);
+          }
+        }
+        
+        setAnalysisProgress(95);
+        
       } catch (analysisError) {
         console.error('Selective analysis failed, falling back to basic:', analysisError);
         
@@ -494,17 +479,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             data: { analysisId }
           });
           
-          toast({
-            title: "Basic Analysis Complete",
-            description: "Core fields populated from sales analysis.",
-          });
         } catch (fallbackError) {
           console.error('Fallback analysis also failed:', fallbackError);
-          toast({
-            title: "Partial Analysis",
-            description: "Some fields may need manual input.",
-            variant: "destructive"
-          });
         }
       }
 
@@ -534,27 +510,147 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         // Don't block the workflow if GHL update fails
       }
 
-      // Step 4: Navigate the already-open window to the typeform URL
+      // Hide the loading modal
+      setIsWaitingForAnalysis(false);
+      setAnalysisProgress(100);
+      
+      // Step 4: Now open the window and navigate to the typeform URL
       if (shareResponse.shareUrl) {
-        newWindow.location.href = shareResponse.shareUrl;
+        // Open window after analysis is complete to avoid popup blockers
+        const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
+        newWindow = window.open(shareResponse.shareUrl, '_blank', windowFeatures);
+        
+        if (!newWindow) {
+          throw new Error('Please allow popups for this site to open the interactive analysis');
+        }
+        
         toast({
           title: "Fresh Analysis Created",
           description: "A new comprehensive analysis has been created with all data populated.",
         });
       } else {
-        newWindow.close();
         throw new Error('Failed to create share link');
       }
     } catch (error) {
-      // Close the window if there's an error
-      newWindow.close();
+      // Hide the loading modal on error
+      setIsWaitingForAnalysis(false);
+      setAnalysisProgress(0);
+      
+      // Close the window if it was opened
+      if (newWindow) {
+        newWindow.close();
+      }
       throw error;
     }
   };
 
   // Function to create and open the interactive analysis
   const createInteractiveAnalysis = async (meeting: Meeting, versionId?: number) => {
-    // Open new window immediately to avoid popup blocker
+    // First, check if analysis is already complete
+    let analysisComplete = false;
+    let shareUrl = '';
+    
+    try {
+      // Try to get existing share data to check if analysis is complete
+      const existingShareResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+        method: 'POST',
+        data: { 
+          mode: 'typeform', 
+          expiresInDays: 30,
+          versionId: versionId 
+        }
+      });
+      
+      // Check if comprehensive analysis is completed
+      const aiConfidenceScores = existingShareResponse?.analysisData?.aiConfidenceScores;
+      analysisComplete = aiConfidenceScores?.comprehensiveAnalysisCompleted === true;
+      
+      if (existingShareResponse?.shareUrl) {
+        shareUrl = existingShareResponse.shareUrl;
+      }
+      
+      console.log('🔍 [Interactive] Analysis status check:', { 
+        analysisComplete, 
+        hasShareUrl: !!shareUrl,
+        comprehensiveAnalysisCompleted: aiConfidenceScores?.comprehensiveAnalysisCompleted 
+      });
+    } catch (error) {
+      console.log('📝 [Interactive] No existing share data, will create new analysis');
+    }
+    
+    // If analysis is not complete, show loading modal and poll for completion
+    if (!analysisComplete) {
+      // Show blue loading modal
+      setIsWaitingForAnalysis(true);
+      setAnalysisProgress(0);
+      
+      // Trigger comprehensive analysis if needed
+      if (!shareUrl) {
+        try {
+          const triggerResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/comprehensive-analysis`, {
+            method: 'POST',
+            data: { mode: 'typeform' }
+          });
+          console.log('✅ [Interactive] Comprehensive analysis triggered:', triggerResponse);
+          setAnalysisProgress(10);
+        } catch (error) {
+          console.log('⚠️ [Interactive] Analysis trigger failed, continuing anyway:', error);
+        }
+      }
+      
+      // Poll for analysis completion (max 60 seconds)
+      const maxPollingTime = 60000; // 60 seconds
+      const pollInterval = 2000; // Check every 2 seconds
+      const startTime = Date.now();
+      let pollCount = 0;
+      
+      while (!analysisComplete && (Date.now() - startTime) < maxPollingTime) {
+        await new Promise(resolve => setTimeout(resolve, pollInterval));
+        pollCount++;
+        
+        // Update progress based on time elapsed
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(90, (elapsed / maxPollingTime) * 90);
+        setAnalysisProgress(progress);
+        
+        try {
+          const pollResponse = await apiRequest(`/api/share-analysis/meetings/${meeting.id}/share`, {
+            method: 'POST',
+            data: { 
+              mode: 'typeform', 
+              expiresInDays: 30,
+              versionId: versionId 
+            }
+          });
+          
+          const aiConfidenceScores = pollResponse?.analysisData?.aiConfidenceScores;
+          analysisComplete = aiConfidenceScores?.comprehensiveAnalysisCompleted === true;
+          
+          if (pollResponse?.shareUrl) {
+            shareUrl = pollResponse.shareUrl;
+          }
+          
+          console.log(`⏳ [Interactive] Polling #${pollCount}... Analysis complete: ${analysisComplete}`);
+        } catch (error) {
+          console.error('❌ [Interactive] Polling error:', error);
+        }
+      }
+      
+      // Hide the loading modal
+      setIsWaitingForAnalysis(false);
+      setAnalysisProgress(100);
+      
+      // Show completion status
+      toast({
+        title: analysisComplete ? "✅ Analysis Ready" : "⚠️ Analysis In Progress",
+        description: analysisComplete 
+          ? "Opening your interactive analysis now..." 
+          : "Analysis is still processing, opening form with current data...",
+        duration: 3000,
+      });
+    }
+    
+    // Now open the window after analysis is complete or timeout
     const windowFeatures = 'width=1200,height=800,left=100,top=100,toolbar=no,menubar=no,scrollbars=yes,resizable=yes';
     const newWindow = window.open('', '_blank', windowFeatures);
     if (!newWindow) {
@@ -1573,6 +1669,71 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             >
               Cancel
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Analysis Loading Modal */}
+      <Dialog open={isWaitingForAnalysis} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className="w-5 h-5 text-blue-600 animate-pulse" />
+              Preparing Your Analysis
+            </DialogTitle>
+            <DialogDescription>
+              {selectedMeetingForInteractive && (
+                <div className="text-sm font-medium mt-2">
+                  {selectedMeetingForInteractive.title}
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-6 space-y-4">
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Processing AI Analysis...</span>
+                <span className="font-medium">{Math.round(analysisProgress)}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div 
+                  className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
+                  style={{ width: `${analysisProgress}%` }}
+                />
+              </div>
+            </div>
+            
+            {/* Loading Animation */}
+            <div className="flex justify-center py-4">
+              <div className="relative">
+                <div className="w-16 h-16 border-4 border-blue-200 rounded-full"></div>
+                <div className="absolute top-0 left-0 w-16 h-16 border-4 border-blue-600 rounded-full animate-spin border-t-transparent"></div>
+                <Brain className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-blue-600" />
+              </div>
+            </div>
+            
+            {/* Status Messages */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm text-blue-700">
+                {analysisProgress < 20 && "🔍 Checking existing analysis data..."}
+                {analysisProgress >= 20 && analysisProgress < 40 && "🧠 Processing meeting transcript with AI..."}
+                {analysisProgress >= 40 && analysisProgress < 60 && "📊 Extracting business insights..."}
+                {analysisProgress >= 60 && analysisProgress < 80 && "✨ Generating personalized recommendations..."}
+                {analysisProgress >= 80 && analysisProgress < 100 && "🎯 Finalizing your interactive analysis..."}
+                {analysisProgress >= 100 && "✅ Analysis complete! Opening your form..."}
+              </p>
+              <p className="text-xs text-blue-600 mt-1">
+                This may take up to 60 seconds for comprehensive analysis
+              </p>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <p className="text-xs text-gray-500 mr-auto">
+              Please wait while we ensure all data is ready...
+            </p>
           </DialogFooter>
         </DialogContent>
       </Dialog>
