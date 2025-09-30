@@ -118,8 +118,21 @@ export function SmartClientTypeSelector({
       }
     });
 
-    // Remove empty groups
-    return Object.entries(groups).filter(([_, types]) => types.length > 0);
+    // Remove empty groups but ensure at least something is available
+    const nonEmptyGroups = Object.entries(groups).filter(([_, types]) => types.length > 0);
+    
+    // If no groups have content (shouldn't happen with CLIENT_TYPES fallback), return a default set
+    if (nonEmptyGroups.length === 0) {
+      return [
+        ['Common', [
+          { value: 'Residential Customers', label: 'Residential Customers', description: 'Individual homeowners and tenants', industries: [] },
+          { value: 'Commercial Clients', label: 'Commercial Clients', description: 'Business and commercial establishments', industries: [] },
+          { value: 'Government', label: 'Government', description: 'Government and public sector', industries: [] }
+        ]]
+      ];
+    }
+    
+    return nonEmptyGroups;
   }, [relevantClientTypes]);
 
   // Check if "Other" is selected to show custom input
