@@ -25,6 +25,7 @@ import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw, Sparkle
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
+import { VideoWaitingRoom } from './VideoWaitingRoom';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
@@ -107,6 +108,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Master loading state for AI analysis completion
   // Start with true to show loading screen immediately when doing fresh analysis
   const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(true);
+  const [showVideoWaitingRoom, setShowVideoWaitingRoom] = useState(false);
+  const [videoCompleted, setVideoCompleted] = useState(false);
   const [analysisCheckInterval, setAnalysisCheckInterval] = useState<NodeJS.Timeout | null>(null);
   const [masterAnalysisProgress, setMasterAnalysisProgress] = useState({
     overall: 0,
@@ -817,6 +820,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [currentQuestion?.type, isApplyingBatch]); // Only depend on question type, not responses
   
+  // Handle video completion
+  const handleVideoComplete = useCallback(async () => {
+    console.log('Video completed, checking analysis status...');
+    setVideoCompleted(true);
+    
+    // Check if analysis is still running
+    const status = await checkAnalysisStatus();
+    
+    if (status.isComplete) {
+      // Analysis is complete, hide video and loading, show form
+      setShowVideoWaitingRoom(false);
+      setIsWaitingForAnalysis(false);
+    } else {
+      // Analysis still running, hide video but keep loading screen
+      setShowVideoWaitingRoom(false);
+      // Keep isWaitingForAnalysis as true to show loading screen
+    }
+  }, []);
+  
   // Load initial data from workflow
   // Function to check comprehensive analysis status
   const checkAnalysisStatus = async () => {
@@ -872,8 +894,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
         window.history.replaceState({}, '', newUrl);
         
-        // When afterClear is true, skip checking analysis status and start polling immediately
+        // When afterClear is true, show video first, then loading screen
         console.log('Starting immediate polling for cleared analysis...');
+        setShowVideoWaitingRoom(true); // Show video for cleared analysis
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
@@ -884,6 +907,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             
             // Now load the data
             await loadDataAfterAnalysis();
@@ -898,6 +923,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             // Load data anyway after timeout
             loadDataAfterAnalysis();
           }
@@ -909,10 +936,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Only check for running analysis if NOT after clear
       const analysisStatus = await checkAnalysisStatus();
       
-      // If analysis is actively running (not after clear), show loading screen regardless of existing data
+      // If analysis is actively running (not after clear), show video first, then loading screen
       if (analysisStatus.isAnalyzing && !analysisStatus.isComplete) {
-        console.log('AI analysis is in progress, showing loading screen...');
+        console.log('AI analysis is in progress, showing video waiting room...');
         setIsWaitingForAnalysis(true);
+        setShowVideoWaitingRoom(true); // Show video for new analyze/re-analyze
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
@@ -923,6 +951,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             
             // Now load the data
             await loadDataAfterAnalysis();
@@ -937,6 +967,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             // Load data anyway after timeout
             loadDataAfterAnalysis();
           }
@@ -961,6 +993,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       if (!isAnalysisComplete && !analysisStatus.isAnalyzing) {
         console.log('AI analysis not complete, starting polling...');
         // Keep isWaitingForAnalysis as true since analysis is still running
+        setShowVideoWaitingRoom(true); // Show video while waiting for analysis to start
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
@@ -971,6 +1004,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             
             // Now load the data
             await loadDataAfterAnalysis();
@@ -985,6 +1020,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             clearInterval(pollInterval);
             setAnalysisCheckInterval(null);
             setIsWaitingForAnalysis(false);
+            setShowVideoWaitingRoom(false);
+            setVideoCompleted(true);
             // Load data anyway after timeout
             loadDataAfterAnalysis();
           }
@@ -3666,6 +3703,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           </CardContent>
         </Card>
       </div>
+    );
+  }
+  
+  // Show video waiting room if analysis is running and video hasn't completed
+  if (showVideoWaitingRoom) {
+    return (
+      <VideoWaitingRoom 
+        onVideoComplete={handleVideoComplete}
+        analysisProgress={masterAnalysisProgress}
+      />
     );
   }
   
