@@ -311,8 +311,8 @@ export default function MeetingDetailsTranscriptModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
-        <DialogHeader>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center space-x-2">
             <Video className="h-5 w-5" />
             <span>{meeting.title}</span>
@@ -325,8 +325,8 @@ export default function MeetingDetailsTranscriptModal({
           </div>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-3">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 min-h-0 flex flex-col">
+          <TabsList className="grid w-full grid-cols-3 flex-shrink-0">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -342,8 +342,8 @@ export default function MeetingDetailsTranscriptModal({
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="details" className="flex-1 overflow-hidden">
-            <div className="h-full overflow-y-auto pr-4">
+          <TabsContent value="details" className="flex-1 overflow-hidden min-h-0">
+            <div className="h-full overflow-y-auto pr-4 pb-4">
               <div className="space-y-6">
                 {/* Meeting Information */}
                 <Card>
@@ -491,7 +491,7 @@ export default function MeetingDetailsTranscriptModal({
             </div>
           </TabsContent>
 
-          <TabsContent value="transcript" className="flex-1 flex flex-col min-h-0">
+          <TabsContent value="transcript" className="flex-1 overflow-hidden min-h-0">
             {transcriptLoading ? (
               <div className="flex items-center justify-center flex-1">
                 <div className="text-center">
@@ -696,9 +696,9 @@ export default function MeetingDetailsTranscriptModal({
             )}
           </TabsContent>
           
-          <TabsContent value="analysis-form" className="flex-1 overflow-hidden">
-            <div className="h-full overflow-y-auto pr-4">
-              <div className="space-y-6 p-6">
+          <TabsContent value="analysis-form" className="flex-1 overflow-hidden min-h-0">
+            <div className="h-full overflow-y-auto pr-4 pb-4">
+              <div className="space-y-6">
                 {submissionLoading ? (
                   <Card>
                     <CardContent className="flex items-center justify-center py-12">
@@ -907,7 +907,7 @@ export default function MeetingDetailsTranscriptModal({
         </Tabs>
 
         {/* Footer */}
-        <div className="flex items-center justify-between pt-4 border-t">
+        <div className="flex items-center justify-between pt-4 border-t flex-shrink-0">
           <div className="flex items-center space-x-4 text-sm text-gray-600">
             <span>Duration: {formatDuration(meeting.duration)}</span>
             <span>•</span>
