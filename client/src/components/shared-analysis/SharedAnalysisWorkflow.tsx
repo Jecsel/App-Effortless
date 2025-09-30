@@ -1711,7 +1711,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 onAiAnalyze={() => handleAiAnalyze(3)}
                 onNext={() => {
                   // Show Step 4 video modal instead of directly navigating
+                  console.log('[Workflow] Step 3 Next clicked - showing Step 4 video modal');
                   setShowStep4VideoModal(true);
+                  // Don't call nextStep() here - let the video modal handle navigation
                 }}
               />
               <AnalysisStatusIndicator 

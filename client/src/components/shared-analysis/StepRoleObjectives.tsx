@@ -453,7 +453,8 @@ export function StepRoleObjectives({
       !error && 
       onAiAnalyze && 
       !hasTriggeredAnalysisRef.current &&
-      analysisStatus !== 'analyzing'
+      analysisStatus !== 'analyzing' &&
+      !isInVideoContext // Don't auto-trigger if video modal should be shown
     ) {
       // Add a small delay to ensure the component is fully mounted
       const timeoutId = setTimeout(() => {
@@ -464,7 +465,7 @@ export function StepRoleObjectives({
 
       return () => clearTimeout(timeoutId);
     }
-  }, [objectives.length, isLoadingObjectives, error, onAiAnalyze, analysisStatus]);
+  }, [objectives.length, isLoadingObjectives, error, onAiAnalyze, analysisStatus, isInVideoContext]);
 
   // Auto-save changes (excluding initialData to prevent infinite loop)
   useEffect(() => {
