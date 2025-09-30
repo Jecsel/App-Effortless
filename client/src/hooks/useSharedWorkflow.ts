@@ -271,10 +271,35 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         method: 'POST'
       });
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Check if sync was successful
+      if (data.syncStatus) {
+        if (data.syncStatus.success) {
+          toast({
+            title: "Workflow Complete",
+            description: `Thank you for completing your analysis! ${data.syncStatus.itemsAdded} tasks have been synced.`
+          });
+        } else {
+          // Sync failed but workflow is still complete
+          toast({
+            title: "Workflow Complete",
+            description: "Your analysis is complete. Note: Task synchronization encountered an issue but your data has been saved.",
+            variant: "default"
+          });
+        }
+      } else {
+        // No sync status in response (backwards compatibility)
+        toast({
+          title: "Workflow Complete",
+          description: "Thank you for completing your analysis!"
+        });
+      }
+    },
+    onError: (error: any) => {
       toast({
-        title: "Workflow Complete",
-        description: "Thank you for completing your analysis!"
+        title: "Failed to complete workflow",
+        description: error.message || "An error occurred while completing the workflow",
+        variant: "destructive"
       });
     }
   });

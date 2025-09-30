@@ -1,10 +1,14 @@
 // End Step: Simple thank you message for shared analysis workflow completion
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { 
   CheckCircle,
   Loader2,
-  Heart
+  Heart,
+  AlertTriangle,
+  RefreshCw
 } from 'lucide-react';
 
 interface StepFinalReviewProps {
@@ -12,7 +16,7 @@ interface StepFinalReviewProps {
   workflowData: any;
   ghlContactId?: string; // Add GHL contact ID prop
   onDataChange: (data: any) => void;
-  onComplete: () => void;
+  onComplete: () => Promise<any>; // Returns promise with sync status
   onBack: () => void;
   isCompleting?: boolean;
 }
@@ -26,14 +30,49 @@ export function StepFinalReview({
   onBack,
   isCompleting = false
 }: StepFinalReviewProps) {
-  // Step 6 doesn't need any workflow data - just shows thank you message
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
 
-
-
-  const handleCompleteAnalysis = () => {
-    onDataChange({ reviewed: true, reviewedAt: new Date() });
-    onComplete();
+  const handleCompleteAnalysis = async () => {
+    // Clear any previous errors
+    setSyncError(null);
     
+    // Mark as reviewed
+    onDataChange({ reviewed: true, reviewedAt: new Date() });
+    
+    try {
+      // Call onComplete which returns a promise with sync status
+      // The onComplete should be the completeWorkflow function that waits for sync
+      const result = await onComplete();
+      
+      // Check if there was a sync error in the result
+      if (result && result.syncStatus && !result.syncStatus.success) {
+        setSyncError('Tasks could not be synced automatically. You can continue or try again.');
+        // Still allow redirect after a delay, but show warning
+        setTimeout(() => {
+          redirectToContact();
+        }, 3000);
+      } else {
+        // Sync was successful, redirect normally
+        setTimeout(() => {
+          redirectToContact();
+        }, 1500);
+      }
+    } catch (error) {
+      // Network or other error occurred
+      setSyncError('Unable to complete workflow. Please try again.');
+      console.error('Completion error:', error);
+    }
+  };
+  
+  const handleRetry = async () => {
+    setIsRetrying(true);
+    setSyncError(null);
+    await handleCompleteAnalysis();
+    setIsRetrying(false);
+  };
+  
+  const redirectToContact = () => {
     // Build dynamic redirect URL based on environment
     const isDevelopment = window.location.hostname.includes('replit.dev');
     const contactId = ghlContactId || 'b6YX1dif7b44wEMeSL8u'; // Use default if none found
@@ -45,12 +84,37 @@ export function StepFinalReview({
       redirectUrl = `https://task-flow-sync.replit.app/contact/${contactId}`;
     }
     
-    // Redirect to the dynamic URL
     window.location.href = redirectUrl;
   };
 
   return (
     <div className="max-w-2xl mx-auto">
+      {/* Error Alert if sync failed */}
+      {syncError && (
+        <Alert className="mb-4 border-yellow-200 bg-yellow-50">
+          <AlertTriangle className="h-4 w-4 text-yellow-600" />
+          <AlertDescription className="text-yellow-800">
+            {syncError}
+            {syncError.includes('continue') && (
+              <Button
+                onClick={handleRetry}
+                disabled={isRetrying}
+                variant="outline"
+                size="sm"
+                className="ml-4"
+              >
+                {isRetrying ? (
+                  <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                ) : (
+                  <RefreshCw className="w-3 h-3 mr-1" />
+                )}
+                Try Again
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Simple Thank You Message */}
       <Card className="border-0 shadow-lg">
         <CardContent className="p-12 text-center space-y-8">
@@ -77,15 +141,15 @@ export function StepFinalReview({
           <div className="pt-6">
             <Button 
               onClick={handleCompleteAnalysis}
-              disabled={isCompleting}
+              disabled={isCompleting || isRetrying}
               className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
             >
-              {isCompleting ? (
+              {(isCompleting || isRetrying) ? (
                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
               ) : (
                 <CheckCircle className="w-5 h-5 mr-2" />
               )}
-              Complete
+              {isCompleting ? 'Syncing Tasks...' : 'Complete'}
             </Button>
           </div>
         </CardContent>
