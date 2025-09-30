@@ -33,7 +33,8 @@ import {
   ArrowUp,
   ArrowDown,
   MapPin,
-  Share2
+  Share2,
+  ClipboardList
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
@@ -288,7 +289,7 @@ export default function MeetingDetailsTranscriptModal({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -297,6 +298,10 @@ export default function MeetingDetailsTranscriptModal({
               <MessageSquare className="h-4 w-4" />
               <span>Transcript</span>
               {transcriptLoading && <RefreshCw className="h-3 w-3 animate-spin" />}
+            </TabsTrigger>
+            <TabsTrigger value="analysis-form" className="flex items-center space-x-2">
+              <ClipboardList className="h-4 w-4" />
+              <span>Analysis Form</span>
             </TabsTrigger>
           </TabsList>
 
@@ -652,6 +657,26 @@ export default function MeetingDetailsTranscriptModal({
                 </div>
               </>
             )}
+          </TabsContent>
+          
+          <TabsContent value="analysis-form" className="flex-1 overflow-hidden">
+            <div className="h-full overflow-y-auto pr-4">
+              <div className="space-y-6 p-6">
+                {/* Empty Analysis Form Component */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Analysis Form</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="text-center py-12 text-gray-500">
+                      <ClipboardList className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                      <p className="text-lg font-medium">Analysis Form Coming Soon</p>
+                      <p className="text-sm mt-2">This feature is currently under development</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
 
