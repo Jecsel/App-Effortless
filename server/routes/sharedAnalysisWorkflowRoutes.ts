@@ -984,7 +984,38 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
         freeTimeActivities: submission[0].freeTimeActivities || undefined,
         currentReading: submission[0].currentReading || undefined,
       } : undefined;
-      analysisResult = await AIWorkflowAnalyzer.analyzeBusinessCore(context, personalProfile);
+      
+      // Use BusinessOverviewOrchestrator for Step 2 to get complete metadata for all fields including arrays
+      const { BusinessOverviewOrchestrator } = await import('../services/businessOverviewOrchestrator');
+      const businessOverviewResult = await BusinessOverviewOrchestrator.analyzeBusinessOverview(context.meetingId);
+      
+      // Convert the orchestrator result to the expected format for AI analysis result
+      analysisResult = {
+        data: {
+          website: businessOverviewResult.website,
+          socialPages: businessOverviewResult.socialPages,
+          industryType: businessOverviewResult.industryType,
+          businessDescription: businessOverviewResult.businessDescription,
+          businessRunningLength: businessOverviewResult.businessRunningLength,
+          primaryClientTypes: businessOverviewResult.primaryClientTypes,
+          coreCompanyValues: businessOverviewResult.coreCompanyValues,
+          currentSoftwareTools: businessOverviewResult.currentSoftwareTools
+        },
+        metadata: {
+          // Map the metadata from orchestrator to expected field names
+          websiteAnalysis: businessOverviewResult.analysisMetadata?.websiteAnalysis,
+          socialPagesAnalysis: businessOverviewResult.analysisMetadata?.socialPagesAnalysis || businessOverviewResult.analysisMetadata?.socialAnalysis,
+          industryTypeAnalysis: businessOverviewResult.analysisMetadata?.industryTypeAnalysis || businessOverviewResult.analysisMetadata?.industryAnalysis,
+          businessDescriptionAnalysis: businessOverviewResult.analysisMetadata?.businessDescriptionAnalysis,
+          businessRunningLengthAnalysis: businessOverviewResult.analysisMetadata?.businessRunningLengthAnalysis,
+          // Map the enhanced array field metadata correctly - these are directly on analysisMetadata, not nested
+          primaryClientTypesAnalysis: businessOverviewResult.analysisMetadata?.primaryClientTypesAnalysis || businessOverviewResult.analysisMetadata?.clientTypesAnalysis,
+          coreCompanyValuesAnalysis: businessOverviewResult.analysisMetadata?.coreCompanyValuesAnalysis || businessOverviewResult.analysisMetadata?.companyValuesAnalysis,
+          currentSoftwareToolsAnalysis: businessOverviewResult.analysisMetadata?.currentSoftwareToolsAnalysis || businessOverviewResult.analysisMetadata?.softwareToolsAnalysis,
+          sources: businessOverviewResult.analysisMetadata?.sources
+        },
+        overallConfidence: businessOverviewResult.analysisMetadata?.combinedConfidence || 0.7
+      };
     } else if (step === 3) {
       // Fetch Sales Analysis data for the meeting
       let salesAnalysisData;
@@ -1335,10 +1366,13 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             industryTypeAnalysis: analysisResult.metadata?.industryTypeAnalysis,
             businessDescriptionAnalysis: analysisResult.metadata?.businessDescriptionAnalysis,
             businessRunningLengthAnalysis: analysisResult.metadata?.businessRunningLengthAnalysis,
-            primaryClientTypesAnalysis: analysisResult.metadata?.primaryClientTypesAnalysis,
-            coreCompanyValuesAnalysis: analysisResult.metadata?.coreCompanyValuesAnalysis,
-            currentSoftwareToolsAnalysis: analysisResult.metadata?.currentSoftwareToolsAnalysis,
-            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis,
+            // Map the array field metadata correctly from EnhancedBusinessAnalysisService
+            // The service returns clientTypesAnalysis, companyValuesAnalysis, softwareToolsAnalysis
+            // But we need to store them as primaryClientTypesAnalysis, coreCompanyValuesAnalysis, currentSoftwareToolsAnalysis
+            primaryClientTypesAnalysis: analysisResult.metadata?.clientTypesAnalysis || analysisResult.metadata?.primaryClientTypesAnalysis,
+            coreCompanyValuesAnalysis: analysisResult.metadata?.companyValuesAnalysis || analysisResult.metadata?.coreCompanyValuesAnalysis,
+            currentSoftwareToolsAnalysis: analysisResult.metadata?.softwareToolsAnalysis || analysisResult.metadata?.currentSoftwareToolsAnalysis,
+            socialPagesAnalysis: analysisResult.metadata?.socialPagesAnalysis || analysisResult.metadata?.socialAnalysis,
             // Add detailed field-specific evidence from EnhancedBusinessAnalysisService
             primaryClientTypesEvidence: analysisResult.metadata?.clientTypesAnalysis?.evidenceQuotes || [],
             coreCompanyValuesEvidence: analysisResult.metadata?.companyValuesAnalysis?.evidenceQuotes || [],
