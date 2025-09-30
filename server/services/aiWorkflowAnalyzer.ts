@@ -9,6 +9,7 @@ import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
 import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 import { WorkHoursAnalysisService } from './workHoursAnalysisService';
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
+import { promptService } from './promptService';
 import { 
   AIAnalysisContext, 
   AIFieldResult,
@@ -453,8 +454,48 @@ export class AIWorkflowAnalyzer {
         const objectives = allPreviousData?.roleObjectives?.coreObjectives || [];
         const objectivesCount = objectives.length > 0 ? objectives.length : 3; // Only default to 3 if no objectives provided
         
-        // Build context-aware prompt for task analysis
-        const prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
+        // Build context variables for prompt
+        const personalContext = allPreviousData?.personalProfile ? 
+          `Tech Comfort: ${allPreviousData.personalProfile.techComfortLevel || 'Not specified'}\nPersonality: ${allPreviousData.personalProfile.personality || 'Not specified'}` : '';
+
+        const businessContext = allPreviousData?.businessCore ? 
+          `Industry: ${allPreviousData.businessCore.industryType || 'Not specified'}\nBusiness Description: ${allPreviousData.businessCore.businessDescription || 'Not specified'}\nCurrent Tools: ${allPreviousData.businessCore.currentSoftwareTools?.join(', ') || 'Not specified'}` : '';
+
+        const challengesContext = allPreviousData?.operationalInsights?.currentChallenges ? 
+          allPreviousData.operationalInsights.currentChallenges.map((challenge: any, index: number) => 
+            `${index + 1}. ${typeof challenge === 'string' ? challenge : challenge.challenge}`
+          ).join('\n') : '';
+
+        const objectivesContext = objectives.length > 0 ?
+          objectives.map((obj: any, index: number) => 
+            `${index + 1}. ${typeof obj === 'string' ? obj : (obj.objective || obj.text || obj.description || obj)}`
+          ).join('\n') : '';
+
+        // Try to fetch prompt from database first
+        let prompt: string;
+        try {
+          const dbPrompt = await promptService.getPromptWithVariables('key_tasks', {
+            objectives_count: objectivesCount.toString(),
+            personal_context: personalContext,
+            business_context: businessContext, 
+            challenges_context: challengesContext,
+            objectives_context: objectivesContext,
+            transcript: context.meetingTranscript
+          });
+          
+          if (dbPrompt) {
+            prompt = dbPrompt;
+            SharedAnalysisLogger.info('Using database prompt for key tasks analysis');
+          } else {
+            // Fallback to hardcoded prompt
+            prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
+            SharedAnalysisLogger.info('Using fallback hardcoded prompt for key tasks analysis');
+          }
+        } catch (promptError) {
+          SharedAnalysisLogger.error('Failed to fetch prompt from database, using hardcoded', promptError);
+          // Fallback to hardcoded prompt
+          prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
+        }
         
         // Analyze transcript to extract key tasks organized by outcomes
         const analysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, prompt);
