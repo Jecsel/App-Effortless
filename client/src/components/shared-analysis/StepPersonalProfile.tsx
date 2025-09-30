@@ -57,6 +57,7 @@ interface StepPersonalProfileProps {
   meetingId?: number;
   initialData?: Partial<PersonalProfile>;
   standardizedData?: any;
+  submissionData?: any;  // Add submissionData prop
   onDataChange: (data: Partial<PersonalProfile>) => void;
   onNext: () => void;
   onAiAnalyze?: () => void;
@@ -153,6 +154,7 @@ export function StepPersonalProfile({
   shareToken,
   initialData,
   standardizedData,
+  submissionData,
   onDataChange,
   onNext,
   onAiAnalyze,
@@ -188,6 +190,22 @@ export function StepPersonalProfile({
       currentReading: getFieldValue(standardizedData, 'currentReading', initialData?.currentReading || ''),
     },
   });
+
+  // Extract AI metadata from submissionData for Step 1 fields
+  useEffect(() => {
+    if (submissionData?.aiConfidenceScores?.fieldMetadata?.step1) {
+      console.log('📊 Step 1 AI metadata extracted from submissionData:', submissionData.aiConfidenceScores.fieldMetadata.step1);
+      setPrefilledMetadata(submissionData.aiConfidenceScores.fieldMetadata.step1);
+    } else if (submissionData?.aiConfidenceScores) {
+      // Fallback to general aiConfidenceScores if step1 specific metadata not available
+      console.log('📊 Step 1 using general AI metadata from submissionData');
+      setPrefilledMetadata(submissionData.aiConfidenceScores);
+    } else if ((initialData as any)?.aiMetadata) {
+      // Fallback to initialData if available (use any to bypass TypeScript type check)
+      console.log('📊 Step 1 using AI metadata from initialData');
+      setPrefilledMetadata((initialData as any).aiMetadata);
+    }
+  }, [submissionData, initialData]);
 
   // Fetch step data and metadata on mount (with retry for GHL data)
   useEffect(() => {
