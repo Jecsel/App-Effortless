@@ -110,12 +110,7 @@ export function Step4VideoModal({
               onAnalysisComplete();
             }
             
-            // Auto-navigate if video is also complete
-            if (videoCompleted && onContinue) {
-              setTimeout(() => {
-                onContinue();
-              }, 1000);
-            }
+            // Don't auto-navigate - let user click Continue button
           } else {
             // Update progress incrementally
             setAnalysisProgress(prev => Math.min(prev + 5, 90));
@@ -139,12 +134,7 @@ export function Step4VideoModal({
           onVideoComplete();
         }
         
-        // Auto-navigate if analysis is also complete
-        if (analysisCompleted && onContinue) {
-          setTimeout(() => {
-            onContinue();
-          }, 1000);
-        }
+        // Don't auto-navigate - let user click Continue button
       }, 120000); // 2 minutes
       
       return () => clearTimeout(timer);
@@ -173,7 +163,7 @@ export function Step4VideoModal({
   
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent className="sm:max-w-4xl z-[9999]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Video className="w-5 h-5 text-blue-600" />

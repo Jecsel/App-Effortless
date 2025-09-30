@@ -1378,12 +1378,62 @@ export function StepOperationalInsights({
         
         <Button 
           onClick={() => {
-            // Trigger re-analysis modal before proceeding
+            // First save all the data
+            const allChallenges: Array<{ challenge: string; source?: 'transcript' | 'sales-analysis' | 'inferred' }> = [];
+            
+            // Add sales analysis challenges that haven't been removed
+            if (salesAnalysisData?.currentChallenges?.challenges) {
+              salesAnalysisData.currentChallenges.challenges
+                .filter((challenge: string) => !removedChallenges.has(challenge))
+                .forEach((challenge: string) => {
+                  allChallenges.push({ challenge, source: 'sales-analysis' as const });
+                });
+            }
+            
+            // Add AI-generated challenges if no sales analysis challenges
+            if (allChallenges.length === 0) {
+              const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
+              aiChallenges
+                .filter((challenge: any) => {
+                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                  return challengeText && !removedChallenges.has(challengeText);
+                })
+                .forEach((challenge: any) => {
+                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
+                  if (challengeText) {
+                    allChallenges.push({ challenge: challengeText, source: 'inferred' as const });
+                  }
+                });
+            }
+            
+            // Add user-added challenges
+            currentChallenges
+              .filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c))
+              .forEach((challenge: string) => {
+                allChallenges.push({ challenge, source: 'inferred' as const });
+              });
+            
+            const completeData = {
+              currentChallenges: allChallenges,
+              busyImpact: {
+                quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
+                jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
+                customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
+              },
+              timeAllocation,
+              teamStructure,
+              goals12Months: { transcriptGoals: goals12Months },
+              removedChallenges: Array.from(removedChallenges), // Save removed challenges
+            };
+            
+            // Save the data
+            onDataChange(completeData);
+            
+            // Trigger re-analysis modal (non-blocking)
             triggerReanalysisModal();
-            // onSubmit will be called from within triggerReanalysisModal after the modal completes
-            setTimeout(() => {
-              onSubmit();
-            }, 3000); // Wait for modal to complete (2.5s) plus small buffer
+            
+            // Call onNext immediately - the workflow handler will show the video modal
+            onNext();
           }}
           disabled={!isFormValid}
           className="px-8"

@@ -193,7 +193,7 @@ export function Step5VideoModal({
         }
       }}
     >
-      <DialogContent className="max-w-4xl p-0 h-[80vh] flex flex-col overflow-hidden">
+      <DialogContent className="max-w-4xl p-0 h-[80vh] flex flex-col overflow-hidden z-[9999]">
         <div className="flex-1 flex flex-col h-full">
           {/* Header */}
           <div className="p-6 pb-4 border-b bg-gradient-to-r from-indigo-50 to-purple-50">
