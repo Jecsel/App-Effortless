@@ -89,6 +89,22 @@ export function StepBusinessCore({
   const [waitingForFieldPopulation, setWaitingForFieldPopulation] = useState(false);
   const [waitStartTime, setWaitStartTime] = useState<number | null>(null);
 
+  // Extract AI metadata from submissionData for Step 2 fields
+  useEffect(() => {
+    if (submissionData?.aiConfidenceScores?.fieldMetadata?.step2) {
+      console.log('📊 Step 2 AI metadata extracted from submissionData:', submissionData.aiConfidenceScores.fieldMetadata.step2);
+      setAiAnalysisMetadata(submissionData.aiConfidenceScores.fieldMetadata.step2);
+    } else if (submissionData?.aiConfidenceScores) {
+      // Fallback to general aiConfidenceScores if step2 specific metadata not available
+      console.log('📊 Step 2 using general AI metadata from submissionData');
+      setAiAnalysisMetadata(submissionData.aiConfidenceScores);
+    } else if ((initialData as any)?.aiMetadata) {
+      // Fallback to initialData if available
+      console.log('📊 Step 2 using AI metadata from initialData');
+      setAiAnalysisMetadata((initialData as any).aiMetadata);
+    }
+  }, [submissionData, initialData]);
+
   // Helper function to get AI analysis data for a specific field
   const getAIFieldData = (fieldName: string) => {
     // Check if comprehensive analysis has been triggered from submission data
