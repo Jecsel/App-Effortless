@@ -81,6 +81,11 @@ export function SmartSoftwareToolSelector({
     // Check for both "Other" and "Other - Custom Tool" for compatibility
     const hasOtherSelected = value.includes('Other') || value.includes('Other - Custom Tool');
     
+    console.log('[SmartSoftwareToolSelector] Value array:', value);
+    console.log('[SmartSoftwareToolSelector] Has Other selected:', hasOtherSelected);
+    console.log('[SmartSoftwareToolSelector] Custom entries:', customEntries);
+    console.log('[SmartSoftwareToolSelector] Should show custom input:', hasOtherSelected || customEntries.length > 0);
+    
     if (hasOtherSelected || customEntries.length > 0) {
       setShowCustomInput(true);
     } else {
@@ -142,12 +147,12 @@ export function SmartSoftwareToolSelector({
       try {
         const response = await apiRequest('/api/software-tools/match', {
           method: 'POST',
-          body: JSON.stringify({
+          data: {
             query: customInput,
             industries,
             existingTools: value,
             meetingId
-          })
+          }
         }) as any;
 
         if (response.suggestions) {
@@ -169,6 +174,9 @@ export function SmartSoftwareToolSelector({
   }, [customInput, industries, value, meetingId]);
 
   const handleSelect = (toolValue: string) => {
+    console.log('[handleSelect] Called with:', toolValue);
+    console.log('[handleSelect] Current value:', value);
+    
     // Handle both "Other" and "Other - Custom Tool" for compatibility
     const isOtherOption = toolValue === 'Other' || toolValue === 'Other - Custom Tool';
     
@@ -179,12 +187,15 @@ export function SmartSoftwareToolSelector({
       if (hasOther) {
         // Remove all "Other" variants and custom entries
         const filtered = value.filter(v => v !== 'Other' && v !== 'Other - Custom Tool' && !isCustomEntry(v));
+        console.log('[handleSelect] Removing Other, new value:', filtered);
         onChange(filtered);
         setShowCustomInput(false);
         setCustomToolInput('');
       } else {
         // Add "Other - Custom Tool" to match the display
-        onChange([...value, 'Other - Custom Tool']);
+        const newValue = [...value, 'Other - Custom Tool'];
+        console.log('[handleSelect] Adding Other, new value:', newValue);
+        onChange(newValue);
         setShowCustomInput(true);
       }
     } else {
