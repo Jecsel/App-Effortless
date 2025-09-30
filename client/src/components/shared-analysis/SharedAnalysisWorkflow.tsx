@@ -1957,7 +1957,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         isOpen={showStep4VideoModal}
         onClose={() => setShowStep4VideoModal(false)}
         shareToken={shareToken || ''}
-        meetingId={meetingId}
+        meetingId={meetingId?.toString()}
         onAnalysisComplete={() => {
           console.log('Step 4 Core Role Objectives analysis complete');
           setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
@@ -1982,7 +1982,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         isOpen={showStep5VideoModal}
         onClose={() => setShowStep5VideoModal(false)}
         shareToken={shareToken || ''}
-        meetingId={meetingId}
+        meetingId={meetingId?.toString()}
         onAnalysisComplete={() => {
           console.log('Step 5 Key Tasks analysis complete');
           setAnalysisStatuses(prev => ({ ...prev, 5: 'complete' }));
