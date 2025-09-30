@@ -1712,7 +1712,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 onNext={() => {
                   // Show Step 4 video modal instead of directly navigating
                   console.log('[Workflow] Step 3 Next clicked - showing Step 4 video modal');
+                  console.log('[DEBUG] Current step before:', currentStep);
+                  console.log('[DEBUG] showStep4VideoModal before:', showStep4VideoModal);
                   setShowStep4VideoModal(true);
+                  console.log('[DEBUG] Set showStep4VideoModal to true');
                   // Don't call nextStep() here - let the video modal handle navigation
                 }}
               />
@@ -1955,6 +1958,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       />
       
       {/* Step 4 Video Modal - Core Role Objectives */}
+      {console.log('[DEBUG] Rendering Step4VideoModal with showStep4VideoModal:', showStep4VideoModal)}
       <Step4VideoModal
         isOpen={showStep4VideoModal}
         onClose={() => setShowStep4VideoModal(false)}

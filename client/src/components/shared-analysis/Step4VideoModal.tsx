@@ -24,6 +24,7 @@ export function Step4VideoModal({
   onVideoComplete,
   onContinue
 }: Step4VideoModalProps) {
+  console.log('[Step4VideoModal] Rendering with isOpen:', isOpen);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisStatus, setAnalysisStatus] = useState<'idle' | 'analyzing' | 'complete' | 'error'>('idle');
   const [videoCompleted, setVideoCompleted] = useState(false);
