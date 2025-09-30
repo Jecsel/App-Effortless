@@ -267,6 +267,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [checkingAnalysis, setCheckingAnalysis] = useState(false);
   const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState(0);
+  
+  // Video modal state
+  const [showVideoModal, setShowVideoModal] = useState(false);
+  const [selectedMeetingForVideo, setSelectedMeetingForVideo] = useState<Meeting | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -829,13 +833,40 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
     
     try {
+      // Set the meeting for both video and interactive flows
       setSelectedMeetingForInteractive(meeting);
+      setSelectedMeetingForVideo(meeting);
+      
+      // Show video modal first
+      setShowVideoModal(true);
+      console.log('🔍 [DEBUG] Video modal opened');
+      
+    } catch (error) {
+      console.error('❌ [DEBUG] Failed to open video modal:', error);
+      toast({
+        title: "Failed to Start Process",
+        description: error instanceof Error ? error.message : "Please try again",
+        variant: "destructive"
+      });
+    }
+  }, [toast]);
+  
+  // Handler for when video modal continues to analysis
+  const handleVideoContinue = async () => {
+    if (!selectedMeetingForVideo) return;
+    
+    console.log('🔍 [DEBUG] Video continue clicked, proceeding to analysis check');
+    
+    // Hide video modal
+    setShowVideoModal(false);
+    
+    try {
       setCheckingAnalysis(true);
       setShowInteractiveModal(true);
       console.log('🔍 [DEBUG] Modal state set, checking analysis...');
       
       // Check if meeting has existing analysis data
-      const hasAnalysis = await checkExistingAnalysis(meeting);
+      const hasAnalysis = await checkExistingAnalysis(selectedMeetingForVideo);
       console.log('🔍 [DEBUG] Analysis check complete:', { hasAnalysis });
       setHasExistingAnalysis(hasAnalysis);
       setCheckingAnalysis(false);
@@ -850,8 +881,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         variant: "destructive"
       });
       setShowInteractiveModal(false);
+      setSelectedMeetingForVideo(null);
     }
-  }, [toast]);
+  };
 
   // Action handlers for interactive modal
   const handleAnalyzeAction = async () => {
@@ -1669,6 +1701,64 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             >
               Cancel
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* YouTube Video Modal */}
+      <Dialog open={showVideoModal} onOpenChange={setShowVideoModal}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Video className="w-5 h-5 text-blue-600" />
+              Watch This Brief Introduction
+            </DialogTitle>
+            <DialogDescription>
+              {selectedMeetingForVideo && (
+                <div className="text-sm font-medium mt-2">
+                  {selectedMeetingForVideo.title}
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            {/* YouTube Embed */}
+            <div className="relative" style={{ paddingBottom: '56.25%' }}>
+              <iframe
+                className="absolute top-0 left-0 w-full h-full rounded-lg"
+                src="https://www.youtube.com/embed/hyUye8mKGps?start=34&autoplay=1"
+                title="Interactive Analysis Introduction"
+                frameBorder="0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+          
+          <DialogFooter className="flex justify-between">
+            <p className="text-xs text-gray-500 mr-auto">
+              This video explains how the interactive analysis works
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowVideoModal(false);
+                  setSelectedMeetingForVideo(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleVideoContinue}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                Continue to Analysis
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
