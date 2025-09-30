@@ -138,18 +138,8 @@ export class CurrentReadingAnalysisService {
   }
 
   private async buildCurrentReadingPrompt(transcript: string): Promise<string> {
-    // Try to get prompt from database
-    const dbPrompt = await promptService.getPromptWithVariables('currentReading', {
-      transcript: transcript
-    });
-    
-    if (dbPrompt) {
-      SharedAnalysisLogger.info('Using database prompt for current reading analysis');
-      return dbPrompt;
-    }
-    
-    // Fallback to hardcoded prompt if database prompt not available
-    SharedAnalysisLogger.info('Using fallback prompt for current reading analysis');
+    // Always use hardcoded prompt for now
+    SharedAnalysisLogger.info('Using hardcoded prompt for current reading analysis');
     return `
     Analyze the following meeting transcript to identify what the main speaker is currently reading, learning, or studying.
 

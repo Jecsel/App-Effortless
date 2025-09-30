@@ -91,38 +91,8 @@ export class PersonalityAnalysisService {
   }
 
   private async buildPersonalityAnalysisPrompt(transcript: string, participantName?: string): Promise<string> {
-    // Try to get prompt from database
-    const dbPrompt = await promptService.getPromptWithVariables('personality', {
-      transcriptText: transcript,
-      participantName: participantName || 'the client'
-    });
-    
-    if (dbPrompt) {
-      SharedAnalysisLogger.info('Using database prompt for personality analysis');
-      // Add JSON format instructions
-      return `${dbPrompt}
-
-Return your analysis in the following JSON format:
-{
-  "personality": "Tell me what they're like in plain English (2-3 sentences)",
-  "confidence": 0.75,
-  "sourceQuotes": [
-    {
-      "quote": "Exactly what they said",
-      "speaker": "Who said it",
-      "timestamp": "When they said it",
-      "reason": "Why this shows their personality",
-      "confidence": 0.8
-    }
-  ],
-  "summary": "Bottom line: what's their style?"
-}
-
-Focus on how they communicate and their personality traits.`;
-    }
-    
-    // Fallback to hardcoded prompt if database prompt not available
-    SharedAnalysisLogger.info('Using fallback prompt for personality analysis');
+    // Always use hardcoded prompt for now
+    SharedAnalysisLogger.info('Using hardcoded prompt for personality analysis');
     const targetSpeaker = participantName || 'the client';
     
     return `

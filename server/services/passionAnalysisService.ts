@@ -102,38 +102,8 @@ export class PassionAnalysisService {
   }
 
   private async buildPassionAnalysisPrompt(transcript: string, participantName?: string): Promise<string> {
-    // Try to get prompt from database
-    const dbPrompt = await promptService.getPromptWithVariables('passions', {
-      transcriptText: transcript,
-      participantName: participantName || 'the main participant'
-    });
-    
-    if (dbPrompt) {
-      SharedAnalysisLogger.info('Using database prompt for passion analysis');
-      // Add JSON format instructions
-      return `${dbPrompt}
-
-Return your analysis in the following JSON format:
-{
-  "passions": "What they're really into (keep it simple and clear)",
-  "confidence": 0.85,
-  "sourceQuotes": [
-    {
-      "quote": "exactly what they said",
-      "speaker": "who said it",
-      "timestamp": "when they said it",
-      "reason": "why this shows what they're passionate about",
-      "confidence": 0.9
-    }
-  ],
-  "summary": "What really drives them as a person"
-}
-
-Keep it clean - just JSON, nothing else. Use their exact words.`;
-    }
-    
-    // Fallback to hardcoded prompt if database prompt not available
-    SharedAnalysisLogger.info('Using fallback prompt for passion analysis');
+    // Always use hardcoded prompt for now
+    SharedAnalysisLogger.info('Using hardcoded prompt for passion analysis');
     const participantContext = participantName 
       ? `Focus specifically on ${participantName}'s statements, but consider all speakers for context.`
       : 'Analyze all participants, but focus on the main client/customer being interviewed.';

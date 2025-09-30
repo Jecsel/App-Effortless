@@ -138,18 +138,8 @@ export class FreeTimeAnalysisService {
   }
 
   private async buildFreeTimePrompt(transcript: string): Promise<string> {
-    // Try to get prompt from database
-    const dbPrompt = await promptService.getPromptWithVariables('freeTimeActivities', {
-      transcript: transcript
-    });
-    
-    if (dbPrompt) {
-      SharedAnalysisLogger.info('Using database prompt for free time activities analysis');
-      return dbPrompt;
-    }
-    
-    // Fallback to hardcoded prompt if database prompt not available
-    SharedAnalysisLogger.info('Using fallback prompt for free time activities analysis');
+    // Always use hardcoded prompt for now
+    SharedAnalysisLogger.info('Using hardcoded prompt for free time activities analysis');
     return `
     Analyze the following meeting transcript to identify what the main speaker does in their free time or for leisure.
 

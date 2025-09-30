@@ -145,18 +145,8 @@ export class TechComfortAnalysisService {
   }
 
   private async buildTechComfortPrompt(transcript: string): Promise<string> {
-    // Try to get prompt from database
-    const dbPrompt = await promptService.getPromptWithVariables('techComfortLevel', {
-      transcript: transcript
-    });
-    
-    if (dbPrompt) {
-      SharedAnalysisLogger.info('Using database prompt for tech comfort analysis');
-      return dbPrompt;
-    }
-    
-    // Fallback to hardcoded prompt if database prompt not available
-    SharedAnalysisLogger.info('Using fallback prompt for tech comfort analysis');
+    // Always use hardcoded prompt for now
+    SharedAnalysisLogger.info('Using hardcoded prompt for tech comfort analysis');
     return `
     Analyze the following meeting transcript to determine the speaker's DIGITAL TECHNOLOGY COMFORT LEVEL with everyday apps, software, and digital tools.
 
