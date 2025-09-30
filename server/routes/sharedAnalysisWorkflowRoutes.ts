@@ -7504,4 +7504,43 @@ router.post('/:token/step/2/reanalyze', async (req, res) => {
   }
 });
 
+// Get submission data by meeting ID (for Analysis Form tab)
+router.get('/submission/by-meeting/:meetingId', async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId, 10);
+    
+    if (isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+    
+    // Fetch the submission data for this meeting
+    const submission = await db
+      .select({
+        id: sharedAnalysisWorkflowSubmissions.id,
+        fullName: sharedAnalysisWorkflowSubmissions.fullName,
+        coreObjectives: sharedAnalysisWorkflowSubmissions.coreObjectives,
+        keyTasks: sharedAnalysisWorkflowSubmissions.keyTasks,
+        currentStep: sharedAnalysisWorkflowSubmissions.currentStep
+      })
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.meetingId, meetingId))
+      .limit(1);
+    
+    if (submission.length === 0) {
+      return res.status(404).json({ error: 'No submission found for this meeting' });
+    }
+    
+    res.json({
+      success: true,
+      data: submission[0]
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to fetch submission by meeting ID', error, { meetingId: req.params.meetingId });
+    res.status(500).json({ 
+      success: false,
+      error: 'Failed to fetch submission data' 
+    });
+  }
+});
+
 export default router;

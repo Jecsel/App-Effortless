@@ -57,6 +57,34 @@ interface Transcript {
   rawText: string;
 }
 
+interface SubmissionData {
+  id: number;
+  fullName: string | null;
+  coreObjectives: Array<{
+    text?: string;
+    isApproved?: boolean;
+    id?: number;
+    // Extended fields from newer data structure
+    objective?: string;
+    metric?: string;
+    source?: string;
+    category?: string;
+    priority?: string;
+    timebound?: string;
+    confidence?: number;
+    dependencies?: string[];
+  }> | string[] | null;
+  keyTasks: Array<{
+    title: string;
+    description: string;
+    impactRating: number;
+    effortRating: number;
+    estimatedHours?: number;
+    priority?: 'high' | 'medium' | 'low';
+  }> | null;
+  currentStep: number;
+}
+
 export default function MeetingDetailsTranscriptModal({ 
   meeting, 
   isOpen, 
@@ -83,6 +111,15 @@ export default function MeetingDetailsTranscriptModal({
   const { data: transcript, isLoading: transcriptLoading, error: transcriptError } = useQuery<Transcript>({
     queryKey: ['/api/transcripts', meeting?.id],
     enabled: isOpen && !!meeting?.id,
+  });
+  
+  // Fetch submission data for Analysis Form tab
+  const { data: submissionData, isLoading: submissionLoading } = useQuery<{
+    success: boolean;
+    data: SubmissionData;
+  }>({
+    queryKey: ['/api/shared-analysis-workflow/submission/by-meeting', meeting?.id],
+    enabled: isOpen && !!meeting?.id && activeTab === 'analysis-form',
   });
 
   // AI-powered context detection
@@ -662,19 +699,208 @@ export default function MeetingDetailsTranscriptModal({
           <TabsContent value="analysis-form" className="flex-1 overflow-hidden">
             <div className="h-full overflow-y-auto pr-4">
               <div className="space-y-6 p-6">
-                {/* Empty Analysis Form Component */}
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Analysis Form</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="text-center py-12 text-gray-500">
-                      <ClipboardList className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                      <p className="text-lg font-medium">Analysis Form Coming Soon</p>
-                      <p className="text-sm mt-2">This feature is currently under development</p>
-                    </div>
-                  </CardContent>
-                </Card>
+                {submissionLoading ? (
+                  <Card>
+                    <CardContent className="flex items-center justify-center py-12">
+                      <RefreshCw className="h-8 w-8 animate-spin text-gray-400 mr-3" />
+                      <span className="text-gray-500">Loading analysis data...</span>
+                    </CardContent>
+                  </Card>
+                ) : submissionData?.data ? (
+                  <>
+                    {/* Core Role Objectives */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center">
+                          <Target className="h-5 w-5 mr-2" />
+                          Core Role Objectives
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        {submissionData.data.coreObjectives && submissionData.data.coreObjectives.length > 0 ? (
+                          <div className="space-y-3">
+                            {(Array.isArray(submissionData.data.coreObjectives) ? 
+                              submissionData.data.coreObjectives.map((objective: any) => {
+                                // Handle different objective formats
+                                if (typeof objective === 'string') {
+                                  return { text: objective, isApproved: false };
+                                } else if (typeof objective === 'object') {
+                                  // Use 'objective' field if available, otherwise use 'text'
+                                  return {
+                                    text: objective.objective || objective.text || '',
+                                    isApproved: objective.isApproved || false,
+                                    metric: objective.metric,
+                                    priority: objective.priority,
+                                    timebound: objective.timebound,
+                                    confidence: objective.confidence,
+                                    category: objective.category
+                                  };
+                                }
+                                return { text: '', isApproved: false };
+                              }) : []
+                            ).map((objective: any, index: number) => (
+                              <div 
+                                key={index}
+                                className="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg"
+                              >
+                                <div className="flex-shrink-0 mt-0.5">
+                                  {objective.isApproved ? (
+                                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                                  ) : (
+                                    <div className="h-5 w-5 rounded-full border-2 border-gray-300" />
+                                  )}
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium text-gray-900 mb-1">
+                                    {objective.text}
+                                  </p>
+                                  {objective.metric && (
+                                    <p className="text-sm text-gray-600 mb-1">
+                                      <span className="font-medium">Metric:</span> {objective.metric}
+                                    </p>
+                                  )}
+                                  {objective.timebound && (
+                                    <p className="text-sm text-gray-600 mb-2">
+                                      <span className="font-medium">Timeline:</span> {objective.timebound}
+                                    </p>
+                                  )}
+                                  <div className="flex items-center space-x-2 flex-wrap">
+                                    {objective.isApproved && (
+                                      <Badge className="bg-green-100 text-green-800">
+                                        Approved
+                                      </Badge>
+                                    )}
+                                    {objective.priority && (
+                                      <Badge 
+                                        className={
+                                          objective.priority === 'high' ? 'bg-red-100 text-red-800' :
+                                          objective.priority === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                          'bg-blue-100 text-blue-800'
+                                        }
+                                      >
+                                        {objective.priority} priority
+                                      </Badge>
+                                    )}
+                                    {objective.category && (
+                                      <Badge variant="outline">
+                                        {objective.category}
+                                      </Badge>
+                                    )}
+                                    {objective.confidence && (
+                                      <span className="text-xs text-gray-500">
+                                        {Math.round(objective.confidence * 100)}% confidence
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500 italic">No core role objectives defined yet</p>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Key Tasks */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-lg flex items-center">
+                          <Zap className="h-5 w-5 mr-2" />
+                          Key Tasks
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        {submissionData.data.keyTasks && submissionData.data.keyTasks.length > 0 ? (
+                          <div className="space-y-4">
+                            {submissionData.data.keyTasks.map((task, index) => (
+                              <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
+                                <h4 className="font-medium text-sm text-gray-900 mb-1">
+                                  {task.title}
+                                </h4>
+                                <p className="text-sm text-gray-600 mb-2">
+                                  {task.description}
+                                </p>
+                                <div className="flex items-center space-x-4 text-xs">
+                                  <div className="flex items-center space-x-1">
+                                    <span className="font-medium text-gray-500">Impact:</span>
+                                    <div className="flex items-center">
+                                      {[...Array(10)].map((_, i) => (
+                                        <div
+                                          key={i}
+                                          className={`h-2 w-2 rounded-full mx-0.5 ${
+                                            i < task.impactRating ? 'bg-orange-500' : 'bg-gray-200'
+                                          }`}
+                                        />
+                                      ))}
+                                      <span className="ml-1 text-gray-600">({task.impactRating}/10)</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center space-x-1">
+                                    <span className="font-medium text-gray-500">Effort:</span>
+                                    <div className="flex items-center">
+                                      {[...Array(10)].map((_, i) => (
+                                        <div
+                                          key={i}
+                                          className={`h-2 w-2 rounded-full mx-0.5 ${
+                                            i < task.effortRating ? 'bg-purple-500' : 'bg-gray-200'
+                                          }`}
+                                        />
+                                      ))}
+                                      <span className="ml-1 text-gray-600">({task.effortRating}/10)</span>
+                                    </div>
+                                  </div>
+                                  {task.estimatedHours && (
+                                    <div className="flex items-center space-x-1">
+                                      <Clock className="h-3 w-3 text-gray-500" />
+                                      <span className="text-gray-600">{task.estimatedHours}h</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500 italic">No key tasks defined yet</p>
+                        )}
+                      </CardContent>
+                    </Card>
+
+                    {/* Status Info */}
+                    {submissionData.data.fullName && (
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="text-sm text-gray-600">Submission Details</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="flex items-center justify-between text-sm">
+                            <div>
+                              <span className="font-medium text-gray-700">Name: </span>
+                              <span className="text-gray-600">{submissionData.data.fullName}</span>
+                            </div>
+                            <div>
+                              <span className="font-medium text-gray-700">Current Step: </span>
+                              <Badge variant="outline">Step {submissionData.data.currentStep}</Badge>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )}
+                  </>
+                ) : (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Analysis Form</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="text-center py-12 text-gray-500">
+                        <ClipboardList className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                        <p className="text-lg font-medium">No Analysis Data Available</p>
+                        <p className="text-sm mt-2">No shared analysis workflow has been started for this meeting</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             </div>
           </TabsContent>
