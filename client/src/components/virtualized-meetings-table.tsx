@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -272,6 +272,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   const [showVideoModal, setShowVideoModal] = useState(false);
   const [selectedMeetingForVideo, setSelectedMeetingForVideo] = useState<Meeting | null>(null);
   const [selectedAction, setSelectedAction] = useState<'analyze' | 're-analyze' | 'clear' | null>(null);
+  const [analysisInProgress, setAnalysisInProgress] = useState(false);
+  const [analysisCompleted, setAnalysisCompleted] = useState(false);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -860,98 +862,84 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   
   // Handler for when video modal continues to analysis
   const handleVideoContinue = async () => {
-    if (!selectedMeetingForVideo || !selectedAction) return;
+    if (!selectedMeetingForVideo) return;
     
-    console.log('🔍 [DEBUG] Video continue clicked, proceeding with action:', selectedAction);
+    console.log('🔍 [DEBUG] Video continue clicked, checking analysis status...');
     
     // Hide video modal
     setShowVideoModal(false);
     
-    // Execute the appropriate action based on what was selected
-    if (selectedAction === 'analyze' || selectedAction === 're-analyze') {
-      // For analyze and re-analyze, just create the analysis
-      toast({
-        title: selectedAction === 'analyze' ? "Creating Interactive Analysis" : "Re-analyzing Meeting",
-        description: selectedAction === 'analyze' ? "Preparing your typeform-style analysis..." : "Updating your analysis with fresh AI insights...",
-      });
+    // Check if analysis is already completed
+    if (analysisCompleted) {
+      console.log('✅ [DEBUG] Analysis already complete, navigation will happen automatically');
+      // The analysis is done, the navigation should have already happened
+      // Just clean up state
+      setSelectedMeetingForVideo(null);
+      setSelectedMeetingForInteractive(null);
+      setSelectedAction(null);
+      setAnalysisCompleted(false);
+      return;
+    }
+    
+    // If analysis is still in progress, show loading screen
+    if (analysisInProgress) {
+      console.log('⏳ [DEBUG] Analysis still in progress, showing loading screen...');
       
-      try {
-        console.log('🔍 [DEBUG] Starting createInteractiveAnalysis...');
-        await createInteractiveAnalysis(selectedMeetingForVideo);
-        console.log('✅ [DEBUG] createInteractiveAnalysis completed successfully');
-      } catch (error) {
-        console.error('❌ [DEBUG] Failed to create analysis:', error);
-        toast({
-          title: selectedAction === 'analyze' ? "Failed to Create Analysis" : "Failed to Re-analyze",
-          description: error instanceof Error ? error.message : "Please try again",
-          variant: "destructive"
-        });
-      } finally {
-        setSelectedMeetingForVideo(null);
-        setSelectedMeetingForInteractive(null);
-        setSelectedAction(null);
-      }
+      // Show the loading modal while waiting
+      setIsWaitingForAnalysis(true);
+      setAnalysisProgress(50); // Start at 50% since some time has passed
       
-    } else if (selectedAction === 'clear') {
-      // For clear action, clear existing data and create fresh analysis
-      toast({
-        title: "Clearing Analysis Data",
-        description: "Removing existing analysis and starting fresh...",
-      });
+      // Start polling for completion with progress updates
+      const pollInterval = setInterval(() => {
+        setAnalysisProgress(prev => Math.min(prev + 5, 95));
+      }, 1000);
       
-      try {
-        // Clear old sales analysis data (for backward compatibility)
-        try {
-          await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForVideo.id}/clear`, {
-            method: 'DELETE'
-          });
-          console.log('✅ Old sales analysis cleared successfully');
-        } catch (clearError: any) {
-          // 404 means no analysis to clear, which is fine
-          if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
-            console.log('ℹ️ No old sales analysis to clear');
-          } else {
-            // Other errors should be thrown
-            throw clearError;
-          }
+      // Wait for analysis to complete
+      const checkCompletion = setInterval(() => {
+        if (!analysisInProgress) {
+          console.log('✅ [DEBUG] Analysis completed while waiting');
+          clearInterval(pollInterval);
+          clearInterval(checkCompletion);
+          setIsWaitingForAnalysis(false);
+          setAnalysisProgress(100);
+          
+          // Clean up state
+          setSelectedMeetingForVideo(null);
+          setSelectedMeetingForInteractive(null);
+          setSelectedAction(null);
+          setAnalysisCompleted(false);
         }
-        
-        // Clear new shared workflow data
-        try {
-          await apiRequest(`/api/shared-workflow/meetings/${selectedMeetingForVideo.id}/clear`, {
-            method: 'DELETE'
+      }, 500);
+      
+      // Timeout after 60 seconds
+      setTimeout(() => {
+        if (analysisInProgress) {
+          console.log('⚠️ [DEBUG] Analysis timeout after 60 seconds');
+          clearInterval(pollInterval);
+          clearInterval(checkCompletion);
+          setIsWaitingForAnalysis(false);
+          setAnalysisInProgress(false);
+          setAnalysisProgress(0);
+          
+          toast({
+            title: "Analysis Taking Longer Than Expected",
+            description: "Please try again or contact support if the issue persists",
+            variant: "destructive"
           });
-          console.log('✅ Shared workflow data cleared successfully');
-        } catch (workflowError: any) {
-          // 404 means no workflow data to clear, which is fine
-          if (workflowError?.message?.includes('404') || workflowError?.message?.includes('No workflow analysis found')) {
-            console.log('ℹ️ No shared workflow data to clear');
-          } else {
-            // Other errors should be thrown
-            throw workflowError;
-          }
+          
+          // Clean up state
+          setSelectedMeetingForVideo(null);
+          setSelectedMeetingForInteractive(null);
+          setSelectedAction(null);
+          setAnalysisCompleted(false);
         }
-        
-        // Create fresh analysis with forced comprehensive analysis
-        // Pass a special flag to indicate this is after a clear action
-        await createInteractiveAnalysisAfterClear(selectedMeetingForVideo);
-        
-        toast({
-          title: "Analysis Cleared",
-          description: "Fresh analysis created successfully with all data populated",
-        });
-      } catch (error) {
-        console.error('Failed to clear analysis:', error);
-        toast({
-          title: "Failed to Clear Analysis",
-          description: error instanceof Error ? error.message : "Please try again",
-          variant: "destructive"
-        });
-      } finally {
-        setSelectedMeetingForVideo(null);
-        setSelectedMeetingForInteractive(null);
-        setSelectedAction(null);
-      }
+      }, 60000);
+    } else {
+      // Analysis hasn't started or failed - clean up
+      console.log('⚠️ [DEBUG] No analysis in progress');
+      setSelectedMeetingForVideo(null);
+      setSelectedMeetingForInteractive(null);
+      setSelectedAction(null);
     }
   };
 
@@ -966,6 +954,31 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setSelectedMeetingForVideo(selectedMeetingForInteractive);
     setSelectedAction('analyze');
     setShowVideoModal(true);
+    
+    // Start analysis immediately in the background
+    setAnalysisInProgress(true);
+    setAnalysisCompleted(false);
+    
+    toast({
+      title: "Creating Interactive Analysis",
+      description: "Analysis processing while you watch...",
+    });
+    
+    createInteractiveAnalysis(selectedMeetingForInteractive)
+      .then(() => {
+        console.log('✅ [DEBUG] Background analysis completed');
+        setAnalysisCompleted(true);
+        setAnalysisInProgress(false);
+      })
+      .catch((error) => {
+        console.error('❌ [DEBUG] Background analysis failed:', error);
+        setAnalysisInProgress(false);
+        toast({
+          title: "Failed to Create Analysis",
+          description: error instanceof Error ? error.message : "Please try again",
+          variant: "destructive"
+        });
+      });
   };
 
   const handleReAnalyzeAction = async () => {
@@ -978,6 +991,31 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setSelectedMeetingForVideo(selectedMeetingForInteractive);
     setSelectedAction('re-analyze');
     setShowVideoModal(true);
+    
+    // Start re-analysis immediately in the background
+    setAnalysisInProgress(true);
+    setAnalysisCompleted(false);
+    
+    toast({
+      title: "Re-analyzing Meeting",
+      description: "Updating analysis while you watch...",
+    });
+    
+    createInteractiveAnalysis(selectedMeetingForInteractive)
+      .then(() => {
+        console.log('✅ [DEBUG] Background re-analysis completed');
+        setAnalysisCompleted(true);
+        setAnalysisInProgress(false);
+      })
+      .catch((error) => {
+        console.error('❌ [DEBUG] Background re-analysis failed:', error);
+        setAnalysisInProgress(false);
+        toast({
+          title: "Failed to Re-analyze",
+          description: error instanceof Error ? error.message : "Please try again",
+          variant: "destructive"
+        });
+      });
   };
 
   const handleClearAction = async () => {
@@ -990,6 +1028,65 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     setSelectedMeetingForVideo(selectedMeetingForInteractive);
     setSelectedAction('clear');
     setShowVideoModal(true);
+    
+    // Start clear and analysis immediately in the background
+    setAnalysisInProgress(true);
+    setAnalysisCompleted(false);
+    
+    toast({
+      title: "Clearing and Recreating Analysis",
+      description: "Processing while you watch...",
+    });
+    
+    // Execute clear operation and create fresh analysis
+    const clearAndAnalyze = async () => {
+      try {
+        // Clear old sales analysis data (for backward compatibility)
+        try {
+          await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
+            method: 'DELETE'
+          });
+          console.log('✅ Old sales analysis cleared successfully');
+        } catch (clearError: any) {
+          if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
+            console.log('ℹ️ No old sales analysis to clear');
+          } else {
+            throw clearError;
+          }
+        }
+        
+        // Clear new shared workflow data
+        try {
+          await apiRequest(`/api/shared-workflow/meetings/${selectedMeetingForInteractive.id}/clear`, {
+            method: 'DELETE'
+          });
+          console.log('✅ Shared workflow data cleared successfully');
+        } catch (workflowError: any) {
+          if (workflowError?.message?.includes('404') || workflowError?.message?.includes('No workflow analysis found')) {
+            console.log('ℹ️ No shared workflow data to clear');
+          } else {
+            throw workflowError;
+          }
+        }
+        
+        // Create fresh analysis
+        await createInteractiveAnalysisAfterClear(selectedMeetingForInteractive);
+        
+        console.log('✅ [DEBUG] Background clear and analysis completed');
+        setAnalysisCompleted(true);
+        setAnalysisInProgress(false);
+      } catch (error) {
+        console.error('❌ [DEBUG] Background clear/analysis failed:', error);
+        setAnalysisInProgress(false);
+        toast({
+          title: "Failed to Clear Analysis",
+          description: error instanceof Error ? error.message : "Please try again",
+          variant: "destructive"
+        });
+      }
+    };
+    
+    clearAndAnalyze();
   };
 
   const handleSendSms = useMemo(() => (meeting: Meeting) => {
@@ -1717,7 +1814,27 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             </DialogDescription>
           </DialogHeader>
           
-          <div className="py-4">
+          <div className="py-4 space-y-4">
+            {/* Analysis Status Indicator */}
+            {analysisInProgress && (
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-3">
+                <div className="animate-spin rounded-full h-4 w-4 border-2 border-blue-600 border-t-transparent"></div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-blue-900">Analysis Running</p>
+                  <p className="text-xs text-blue-700">Your analysis is processing in the background while you watch</p>
+                </div>
+              </div>
+            )}
+            {analysisCompleted && (
+              <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-3">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-green-900">Analysis Complete!</p>
+                  <p className="text-xs text-green-700">Click "Continue to Analysis" to view your form</p>
+                </div>
+              </div>
+            )}
+            
             {/* YouTube Embed */}
             <div className="relative" style={{ paddingBottom: '56.25%' }}>
               <iframe
@@ -1733,7 +1850,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
           
           <DialogFooter className="flex justify-between">
             <p className="text-xs text-gray-500 mr-auto">
-              This video explains how the interactive analysis works
+              {analysisInProgress ? "Analysis processing while you watch..." : "This video explains how the interactive analysis works"}
             </p>
             <div className="flex gap-2">
               <Button
@@ -1742,6 +1859,10 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                 onClick={() => {
                   setShowVideoModal(false);
                   setSelectedMeetingForVideo(null);
+                  setSelectedMeetingForInteractive(null);
+                  setSelectedAction(null);
+                  setAnalysisInProgress(false);
+                  setAnalysisCompleted(false);
                 }}
               >
                 Cancel
