@@ -14,6 +14,7 @@ import { StepProgressIndicator } from './StepProgressIndicator';
 import { AnalysisStatusIndicator, type AnalysisStatus } from './AnalysisStatusIndicator';
 import { JobInviteModal } from '../job-invite/JobInviteModal';
 import { AIMetadataDetailsModal } from './AIMetadataDetailsModal';
+import { Step4VideoModal } from './Step4VideoModal';
 
 // Import step components normally for now (can be optimized with lazy loading later)
 import { StepPersonalProfile } from './StepPersonalProfile';
@@ -51,6 +52,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const [step1Error, setStep1Error] = useState<string | null>(null);
   const [isStep2Loading, setIsStep2Loading] = useState(false);
   const [step2DonePolling, setStep2DonePolling] = useState(false);
+  
+  // Step 4 Video Modal state
+  const [showStep4VideoModal, setShowStep4VideoModal] = useState(false);
+  const [step4VideoShown, setStep4VideoShown] = useState(false);
   
   // New state for enhanced metadata display and auto-trigger
   const [showMetadataModal, setShowMetadataModal] = useState(false);
@@ -1699,6 +1704,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 submissionData={submissionData}
                 onDataChange={(data) => handleStepDataChange(3, data)}
                 onAiAnalyze={() => handleAiAnalyze(3)}
+                onNext={() => {
+                  // Show Step 4 video modal instead of directly navigating
+                  setShowStep4VideoModal(true);
+                }}
               />
               <AnalysisStatusIndicator 
                 nextStepNumber={4} 
@@ -1747,6 +1756,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                   onDataChange={(data) => handleStepDataChange(4, data)}
                   onAiAnalyze={() => handleAiAnalyze(4)}
                   analysisStatus={analysisStatuses[4]}
+                  isInVideoContext={showStep4VideoModal}
                 />
               </TabsContent>
               
@@ -1930,6 +1940,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         onClose={() => setIsJobInviteModalOpen(false)}
         shareToken={shareToken || ''}
         workflowData={null} // Step 6 doesn't load data anymore
+      />
+      
+      {/* Step 4 Video Modal - Core Role Objectives */}
+      <Step4VideoModal
+        isOpen={showStep4VideoModal}
+        onClose={() => setShowStep4VideoModal(false)}
+        shareToken={shareToken || ''}
+        meetingId={meetingId}
+        onAnalysisComplete={() => {
+          console.log('Step 4 Core Role Objectives analysis complete');
+          setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
+        }}
+        onVideoComplete={() => {
+          console.log('Step 4 video complete');
+        }}
+        onContinue={() => {
+          // Navigate to Step 4 after video and analysis complete
+          setShowStep4VideoModal(false);
+          setStep4VideoShown(true);
+          nextStep(); // Move to Step 4
+          // Trigger Step 4 analysis if not already started
+          if (analysisStatuses[4] !== 'analyzing' && analysisStatuses[4] !== 'complete') {
+            handleAiAnalyze(4);
+          }
+        }}
       />
     </div>
   );

@@ -83,6 +83,7 @@ interface StepRoleObjectivesProps {
   isLoading?: boolean;
   aiSuggestions?: Partial<RoleObjectives>;
   analysisStatus?: 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready';
+  isInVideoContext?: boolean; // Add prop to control modal display
 }
 
 export function StepRoleObjectives({
@@ -96,6 +97,7 @@ export function StepRoleObjectives({
   isLoading = false,
   aiSuggestions,
   analysisStatus = 'idle',
+  isInVideoContext = false,
 }: StepRoleObjectivesProps) {
   // Modal state management
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
@@ -655,11 +657,13 @@ export function StepRoleObjectives({
     if (onAiAnalyze) {
       setNeedsEnhancedAnalysis(false);
       
-      // Show progress modal
-      setIsAnalysisModalOpen(true);
-      setAnalysisStage('initializing');
-      setAnalysisProgress(0);
-      setAnalysisError(null);
+      // Show progress modal only if not in video context
+      if (!isInVideoContext) {
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+      }
       
       // Log to Sentry
       Sentry.captureMessage('[APP.EVA] Role Objectives - Modal triggered (enhanced)', {
@@ -1160,8 +1164,8 @@ export function StepRoleObjectives({
 
   // Handle analysis status changes and show modal for automatic analysis
   useEffect(() => {
-    if (analysisStatus === 'analyzing' && !isAnalysisModalOpen) {
-      // Automatic analysis started - show modal
+    if (analysisStatus === 'analyzing' && !isAnalysisModalOpen && !isInVideoContext) {
+      // Automatic analysis started - show modal only if not in video context
       console.log('🤖 Auto-analysis detected, showing progress modal');
       setIsAnalysisModalOpen(true);
       setAnalysisStage('initializing');
