@@ -43,7 +43,7 @@ This AI-powered business intelligence platform enhances professional communicati
 - **TradieVA Strategy Session Automation**: Automatic detection and processing of TradieVA Strategy Session transcripts, triggering AI analysis and generating shared analysis links.
 - **Automated Shared Analysis Link System**: Webhook-based triggering from GoHighLevel, smart contact matching, secure link generation, and multi-channel notifications.
 - **Email Service**: Configured with Mailtrap Email Sending API.
-- **Analysis Prompts Configuration System**: Dynamic AI prompt management with UI-based editing, version control, and rollback capability. All 23 AI analysis prompts (Steps 1-5) are configurable via admin interface at /admin/analysis-prompts. Changes take effect immediately in real-time AI analysis workflows.
+- **Analysis Prompts Configuration System**: Dynamic AI prompt management with UI-based editing, version control, and rollback capability. All 24 AI analysis prompts (Steps 1-5) including Key Tasks are configurable via admin interface at /admin/analysis-prompts. Changes take effect immediately in real-time AI analysis workflows. Key Tasks prompt now properly fetches from database instead of using hardcoded prompt.
 
 ### System Design Choices
 - **Performance Optimization**: Comprehensive lazy loading, split Dashboard API with caching, and reduced bundle size.
