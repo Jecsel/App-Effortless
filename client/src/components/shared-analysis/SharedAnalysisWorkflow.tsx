@@ -98,57 +98,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Get query client for cache invalidation
   const queryClient = useQueryClient();
   
-  // Cleanup polling interval on unmount
-  useEffect(() => {
-    return () => {
-      if (pollingInterval) {
-        clearInterval(pollingInterval);
-      }
-    };
-  }, [pollingInterval]);
-  
-  // Auto-trigger analysis for empty fields (Steps 2-3 only, Step 1 handled in loadStepData)
-  useEffect(() => {
-    const checkAndTriggerAnalysis = async () => {
-      if (!isInitialized || !workflowState || autoTriggerStatus !== 'idle') return;
-      
-      const currentStep = workflowState.currentStep;
-      
-      // Only auto-trigger for steps 2-3 (Step 1 handled in loadStepData for race condition prevention)
-      if (currentStep >= 2 && currentStep <= 3 && !hasAutoTriggered.has(currentStep)) {
-        setAutoTriggerStatus('checking');
-        
-        const data = await getStepData(currentStep);
-        const isEmpty = checkIfStepEmpty(currentStep, data);
-        
-        if (isEmpty) {
-          console.log(`[AutoTrigger] Step ${currentStep} is empty, triggering analysis...`);
-          setAutoTriggerStatus('triggered');
-          setHasAutoTriggered(prev => new Set(prev).add(currentStep));
-          
-          // Trigger comprehensive analysis for empty fields
-          analyzeComprehensive().then(() => {
-            console.log('[AutoTrigger] Analysis complete');
-            setAutoTriggerStatus('complete');
-            // Refresh step data after analysis
-            getStepData(currentStep).then(freshData => {
-              setCurrentStepData(freshData);
-            });
-          }).catch(err => {
-            console.error('[AutoTrigger] Analysis failed:', err);
-            setAutoTriggerStatus('idle');
-          });
-        } else {
-          setAutoTriggerStatus('idle');
-        }
-      }
-    };
-    
-    checkAndTriggerAnalysis();
-  }, [workflowState?.currentStep, isInitialized, autoTriggerStatus, hasAutoTriggered, getStepData, analyzeComprehensive]);
-  
-  // Helper to check if step is empty or incomplete
-  const checkIfStepEmpty = (stepNumber: number, data: any) => {
+  // Helper to check if step is empty or incomplete (declare early for use in callbacks)
+  const checkIfStepEmpty = (stepNumber: number, data: any): boolean => {
     if (!data) return true;
     
     switch (stepNumber) {
@@ -174,7 +125,49 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   };
   
-  // Polling function to check when comprehensive analysis is complete
+  // Forward declare checkIfAllStepsComplete to use in startComprehensiveAnalysisPolling
+  const checkIfAllStepsComplete = (step1Data: any, step2Data: any, step3Data: any): any => {
+    // Check Step 1 completeness (all required fields + aiMetadata)
+    const hasStep1Complete = step1Data && 
+      step1Data.fullName && 
+      step1Data.email && 
+      step1Data.passions && 
+      step1Data.personality &&
+      step1Data.techComfortLevel &&
+      step1Data.freeTime &&
+      step1Data.currentReading &&
+      step1Data.aiMetadata?.fullName &&
+      step1Data.aiMetadata?.email &&
+      step1Data.aiMetadata?.passions &&
+      step1Data.aiMetadata?.personality &&
+      step1Data.aiMetadata?.techComfortLevel &&
+      step1Data.aiMetadata?.freeTime &&
+      step1Data.aiMetadata?.currentReading;
+    
+    // Check Step 2 completeness
+    const hasStep2Complete = step2Data && (
+      step2Data.website ||
+      (step2Data.primaryClientTypes?.length > 0) ||
+      (step2Data.coreCompanyValues?.length > 0) ||
+      (step2Data.currentSoftwareTools?.length > 0)
+    );
+    
+    // Check Step 3 completeness 
+    const hasStep3Complete = step3Data && (
+      step3Data.currentChallenges?.length > 0 ||
+      (step3Data.goals12Months && typeof step3Data.goals12Months === 'object' && 
+       step3Data.goals12Months.transcriptGoals?.length > 0)
+    );
+    
+    return {
+      step1Complete: hasStep1Complete,
+      step2Complete: hasStep2Complete,
+      step3Complete: hasStep3Complete,
+      allComplete: hasStep1Complete && hasStep2Complete && hasStep3Complete
+    };
+  };
+  
+  // Polling function to check when comprehensive analysis is complete (declare before use)
   const startComprehensiveAnalysisPolling = useCallback(() => {
     console.log('[Workflow] Starting comprehensive analysis polling');
     
@@ -241,51 +234,74 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     setPollingInterval(interval);
   }, [getStepData, setCachedData, shareToken, workflowState?.currentStep, pollingInterval]);
   
-  // Helper to check if ALL Steps 1-3 have complete data with aiMetadata
-  const checkIfAllStepsComplete = (step1Data: any, step2Data: any, step3Data: any) => {
-    // Check Step 1 completeness (all required fields + aiMetadata)
-    const hasStep1Complete = step1Data && 
-      step1Data.fullName && 
-      step1Data.email && 
-      step1Data.passions && 
-      step1Data.personality &&
-      step1Data.techComfortLevel &&
-      step1Data.freeTime &&
-      step1Data.currentReading &&
-      step1Data.aiMetadata?.fullName &&
-      step1Data.aiMetadata?.email &&
-      step1Data.aiMetadata?.passions &&
-      step1Data.aiMetadata?.personality &&
-      step1Data.aiMetadata?.techComfortLevel &&
-      step1Data.aiMetadata?.freeTime &&
-      step1Data.aiMetadata?.currentReading;
-    
-    // Check Step 2 completeness
-    const hasStep2Complete = step2Data && (
-      step2Data.website ||
-      (step2Data.primaryClientTypes?.length > 0) ||
-      (step2Data.coreCompanyValues?.length > 0) ||
-      (step2Data.currentSoftwareTools?.length > 0)
-    );
-    
-    // Check Step 3 completeness
-    const hasStep3Complete = step3Data && (
-      (step3Data.currentChallenges?.length > 0) ||
-      (step3Data.goals12Months && (
-        typeof step3Data.goals12Months === 'string' ||
-        step3Data.goals12Months.transcriptGoals?.length > 0
-      )) ||
-      step3Data.adminWork !== undefined ||
-      step3Data.clientWork !== undefined
-    );
-    
-    return {
-      step1Complete: hasStep1Complete,
-      step2Complete: hasStep2Complete,
-      step3Complete: hasStep3Complete,
-      allComplete: hasStep1Complete && hasStep2Complete && hasStep3Complete
+  // Cleanup polling interval on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
     };
-  };
+  }, [pollingInterval]);
+  
+  // Auto-trigger analysis for empty fields (Steps 2-3 only, Step 1 handled in loadStepData)
+  useEffect(() => {
+    const checkAndTriggerAnalysis = async () => {
+      if (!isInitialized || !workflowState || autoTriggerStatus !== 'idle') return;
+      
+      const currentStep = workflowState.currentStep;
+      
+      // Only auto-trigger for steps 2-3 (Step 1 handled in loadStepData for race condition prevention)
+      if (currentStep >= 2 && currentStep <= 3 && !hasAutoTriggered.has(currentStep)) {
+        setAutoTriggerStatus('checking');
+        
+        const data = await getStepData(currentStep);
+        const isEmpty = checkIfStepEmpty(currentStep, data);
+        
+        if (isEmpty) {
+          console.log(`[AutoTrigger] Step ${currentStep} is empty, triggering analysis...`);
+          setAutoTriggerStatus('triggered');
+          setHasAutoTriggered(prev => new Set(prev).add(currentStep));
+          
+          // Trigger comprehensive analysis for empty fields
+          // Set master loading state for auto-triggered analysis
+          setIsAllStepsAnalyzing(true);
+          setAllStepsAnalysisComplete(false);
+          setComprehensiveAnalysisStartTime(new Date());
+          
+          // Update status for all steps
+          setAnalysisStatuses({
+            1: 'analyzing',
+            2: 'analyzing',
+            3: 'analyzing',
+            4: 'idle',
+            5: 'idle'
+          });
+          
+          analyzeComprehensive().then(() => {
+            console.log('[AutoTrigger] Analysis triggered successfully');
+            setAutoTriggerStatus('complete');
+            // Start polling for completion
+            startComprehensiveAnalysisPolling();
+          }).catch(err => {
+            console.error('[AutoTrigger] Analysis failed:', err);
+            setAutoTriggerStatus('idle');
+            setIsAllStepsAnalyzing(false);
+            setComprehensiveAnalysisStartTime(null);
+          });
+        } else {
+          setAutoTriggerStatus('idle');
+        }
+      }
+    };
+    
+    checkAndTriggerAnalysis();
+  }, [workflowState?.currentStep, isInitialized, autoTriggerStatus, hasAutoTriggered, getStepData, analyzeComprehensive]);
+  
+  // Removed duplicate checkIfStepEmpty - now declared at top of component
+  
+  // Removed duplicate startComprehensiveAnalysisPolling - now declared at top of component
+  
+  // Removed duplicate checkIfAllStepsComplete - now declared at top of component
   
   // Collect and structure AI metadata from submission data
   useEffect(() => {
