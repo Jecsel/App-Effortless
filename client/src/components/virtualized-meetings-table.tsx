@@ -859,6 +859,30 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       setShowInteractiveModal(false);
     }
   }, [toast]);
+
+  // Watch for analysis completion while video is showing
+  useEffect(() => {
+    if (analysisCompleted && showVideoModal) {
+      console.log('✅ [DEBUG] Analysis completed while video showing, auto-navigating...');
+      
+      // Automatically close video modal and clean up
+      setShowVideoModal(false);
+      
+      // Clean up all state
+      setSelectedMeetingForVideo(null);
+      setSelectedMeetingForInteractive(null);
+      setSelectedAction(null);
+      setAnalysisCompleted(false);
+      setAnalysisInProgress(false);
+      
+      // The navigation should already have happened via createInteractiveAnalysis
+      // Show success message
+      toast({
+        title: "Analysis Ready!",
+        description: "Your analysis has been loaded in a new tab.",
+      });
+    }
+  }, [analysisCompleted, showVideoModal, toast]);
   
   // Handler for when video modal continues to analysis
   const handleVideoContinue = async () => {
@@ -866,13 +890,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     
     console.log('🔍 [DEBUG] Video continue clicked, checking analysis status...');
     
-    // Hide video modal
-    setShowVideoModal(false);
-    
     // Check if analysis is already completed
     if (analysisCompleted) {
-      console.log('✅ [DEBUG] Analysis already complete, navigation will happen automatically');
-      // The analysis is done, the navigation should have already happened
+      console.log('✅ [DEBUG] Analysis already complete, navigating now...');
+      // Hide video modal
+      setShowVideoModal(false);
+      
+      // The analysis is done, navigation should happen automatically
       // Just clean up state
       setSelectedMeetingForVideo(null);
       setSelectedMeetingForInteractive(null);
@@ -881,66 +905,27 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       return;
     }
     
-    // If analysis is still in progress, show loading screen
+    // If analysis is still in progress, keep video modal open
     if (analysisInProgress) {
-      console.log('⏳ [DEBUG] Analysis still in progress, showing loading screen...');
+      console.log('⏳ [DEBUG] Analysis still in progress, keeping video modal open...');
       
-      // Show the loading modal while waiting
-      setIsWaitingForAnalysis(true);
-      setAnalysisProgress(50); // Start at 50% since some time has passed
+      // Don't hide the video modal - let user continue watching
+      // The status indicator in the video modal will show progress
+      toast({
+        title: "Analysis Still Processing",
+        description: "Please wait while your analysis completes. You can continue watching the video.",
+      });
       
-      // Start polling for completion with progress updates
-      const pollInterval = setInterval(() => {
-        setAnalysisProgress(prev => Math.min(prev + 5, 95));
-      }, 1000);
-      
-      // Wait for analysis to complete
-      const checkCompletion = setInterval(() => {
-        if (!analysisInProgress) {
-          console.log('✅ [DEBUG] Analysis completed while waiting');
-          clearInterval(pollInterval);
-          clearInterval(checkCompletion);
-          setIsWaitingForAnalysis(false);
-          setAnalysisProgress(100);
-          
-          // Clean up state
-          setSelectedMeetingForVideo(null);
-          setSelectedMeetingForInteractive(null);
-          setSelectedAction(null);
-          setAnalysisCompleted(false);
-        }
-      }, 500);
-      
-      // Timeout after 60 seconds
-      setTimeout(() => {
-        if (analysisInProgress) {
-          console.log('⚠️ [DEBUG] Analysis timeout after 60 seconds');
-          clearInterval(pollInterval);
-          clearInterval(checkCompletion);
-          setIsWaitingForAnalysis(false);
-          setAnalysisInProgress(false);
-          setAnalysisProgress(0);
-          
-          toast({
-            title: "Analysis Taking Longer Than Expected",
-            description: "Please try again or contact support if the issue persists",
-            variant: "destructive"
-          });
-          
-          // Clean up state
-          setSelectedMeetingForVideo(null);
-          setSelectedMeetingForInteractive(null);
-          setSelectedAction(null);
-          setAnalysisCompleted(false);
-        }
-      }, 60000);
-    } else {
-      // Analysis hasn't started or failed - clean up
-      console.log('⚠️ [DEBUG] No analysis in progress');
-      setSelectedMeetingForVideo(null);
-      setSelectedMeetingForInteractive(null);
-      setSelectedAction(null);
+      // Don't set isWaitingForAnalysis - we want to keep video visible
+      return;
     }
+    
+    // If analysis isn't running (shouldn't happen), close everything
+    console.log('⚠️ [DEBUG] No analysis in progress, closing modal');
+    setShowVideoModal(false);
+    setSelectedMeetingForVideo(null);
+    setSelectedMeetingForInteractive(null);
+    setSelectedAction(null);
   };
 
   // Action handlers for interactive modal
@@ -1871,8 +1856,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                 type="button"
                 onClick={handleVideoContinue}
                 className="bg-blue-600 hover:bg-blue-700"
+                disabled={false}
               >
-                Continue to Analysis
+                {analysisCompleted ? "View Analysis" : analysisInProgress ? "Wait for Analysis" : "Continue to Analysis"}
               </Button>
             </div>
           </DialogFooter>
