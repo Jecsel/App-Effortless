@@ -78,7 +78,10 @@ export function SmartSoftwareToolSelector({
 
   // Check if "Other" is selected to show custom input
   useEffect(() => {
-    if (value.includes('Other') || customEntries.length > 0) {
+    // Check for both "Other" and "Other - Custom Tool" for compatibility
+    const hasOtherSelected = value.includes('Other') || value.includes('Other - Custom Tool');
+    
+    if (hasOtherSelected || customEntries.length > 0) {
       setShowCustomInput(true);
     } else {
       setShowCustomInput(false);
@@ -166,16 +169,22 @@ export function SmartSoftwareToolSelector({
   }, [customInput, industries, value, meetingId]);
 
   const handleSelect = (toolValue: string) => {
-    if (toolValue === 'Other') {
-      if (value.includes('Other')) {
-        // Remove "Other" and all custom entries
-        const filtered = value.filter(v => v !== 'Other' && !isCustomEntry(v));
+    // Handle both "Other" and "Other - Custom Tool" for compatibility
+    const isOtherOption = toolValue === 'Other' || toolValue === 'Other - Custom Tool';
+    
+    if (isOtherOption) {
+      // Check if any "Other" variant is already selected
+      const hasOther = value.includes('Other') || value.includes('Other - Custom Tool');
+      
+      if (hasOther) {
+        // Remove all "Other" variants and custom entries
+        const filtered = value.filter(v => v !== 'Other' && v !== 'Other - Custom Tool' && !isCustomEntry(v));
         onChange(filtered);
         setShowCustomInput(false);
         setCustomToolInput('');
       } else {
-        // Add "Other"
-        onChange([...value, 'Other']);
+        // Add "Other - Custom Tool" to match the display
+        onChange([...value, 'Other - Custom Tool']);
         setShowCustomInput(true);
       }
     } else {
@@ -191,13 +200,14 @@ export function SmartSoftwareToolSelector({
     // If removing a custom entry and no other custom entries exist, consider removing "Other"
     if (isCustomEntry(toolValue)) {
       const remainingCustomEntries = newValues.filter(v => isCustomEntry(v));
-      if (remainingCustomEntries.length === 0 && newValues.includes('Other')) {
+      if (remainingCustomEntries.length === 0 && (newValues.includes('Other') || newValues.includes('Other - Custom Tool'))) {
         // Keep "Other" if user wants to add more
       }
     }
-    // If removing "Other", also remove all custom entries
-    if (toolValue === 'Other') {
-      onChange(newValues.filter(v => !isCustomEntry(v) && v !== 'Other'));
+    // If removing "Other" or "Other - Custom Tool", also remove all custom entries
+    const isOtherOption = toolValue === 'Other' || toolValue === 'Other - Custom Tool';
+    if (isOtherOption) {
+      onChange(newValues.filter(v => !isCustomEntry(v) && v !== 'Other' && v !== 'Other - Custom Tool'));
     } else {
       onChange(newValues);
     }
@@ -485,7 +495,7 @@ export function SmartSoftwareToolSelector({
       {/* Selected Tools Display */}
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-2">
-          {value.filter(v => v !== 'Other').map((tool) => {
+          {value.filter(v => v !== 'Other' && v !== 'Other - Custom Tool').map((tool) => {
             const isCustom = isCustomEntry(tool);
             const displayLabel = isCustom ? getCustomEntryLabel(tool) : tool;
             
