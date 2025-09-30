@@ -342,7 +342,7 @@ export default function MeetingDetailsTranscriptModal({
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="details" className="flex-1 overflow-hidden min-h-0">
+          <TabsContent value="details" className="flex-1 overflow-scroll min-h-0">
             <div className="h-full overflow-y-auto pr-4 pb-4">
               <div className="space-y-6">
                 {/* Meeting Information */}
@@ -491,7 +491,7 @@ export default function MeetingDetailsTranscriptModal({
             </div>
           </TabsContent>
 
-          <TabsContent value="transcript" className="flex-1 overflow-hidden min-h-0">
+          <TabsContent value="transcript" className="flex-1 overflow-scroll min-h-0">
             {transcriptLoading ? (
               <div className="flex items-center justify-center flex-1">
                 <div className="text-center">
@@ -696,7 +696,7 @@ export default function MeetingDetailsTranscriptModal({
             )}
           </TabsContent>
           
-          <TabsContent value="analysis-form" className="flex-1 overflow-hidden min-h-0">
+          <TabsContent value="analysis-form" className="flex-1 overflow-scroll min-h-0">
             <div className="h-full overflow-y-auto pr-4 pb-4">
               <div className="space-y-6">
                 {submissionLoading ? (
