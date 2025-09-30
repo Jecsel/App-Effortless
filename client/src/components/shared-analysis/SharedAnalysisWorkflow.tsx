@@ -87,6 +87,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     workflowState,
     workflowData,
     submissionData,
+    ghlContactId,
     isInitialized,
     isInitializing,
     isStateLoading,
@@ -1817,6 +1818,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           <StepFinalReview
             shareToken={shareToken || ''}
             workflowData={{}} // No data needed - just pass empty object
+            ghlContactId={ghlContactId} // Pass the GHL contact ID
             onDataChange={(data: any) => handleStepDataChange(6, data)}
             onComplete={() => completeWorkflow()}
             onBack={previousStep}

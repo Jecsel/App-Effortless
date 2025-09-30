@@ -345,10 +345,28 @@ router.get('/:token/state', async (req, res) => {
 
     const submissionData = submission.length > 0 ? submission[0] : null;
 
+    // Fetch the GHL contact ID from meetingClientLinks table
+    let ghlContactId = null;
+    if (submissionData && submissionData.meetingId) {
+      const meetingLink = await db
+        .select({
+          ghlContactId: meetingClientLinks.ghlContactId
+        })
+        .from(meetingClientLinks)
+        .where(eq(meetingClientLinks.meetingId, submissionData.meetingId))
+        .orderBy(desc(meetingClientLinks.confidenceScore))
+        .limit(1);
+      
+      if (meetingLink.length > 0 && meetingLink[0].ghlContactId) {
+        ghlContactId = meetingLink[0].ghlContactId;
+      }
+    }
+
     res.json({
       success: true,
       workflowState,
-      submissionData // Include structured data like coreObjectives
+      submissionData, // Include structured data like coreObjectives
+      ghlContactId // Include the GHL contact ID
     });
 
   } catch (error) {
@@ -4223,10 +4241,26 @@ router.get('/meeting/:meetingId/state', async (req, res) => {
       workflowState = await WorkflowStepManager.initializeWorkflow(tempToken, meetingId);
     }
 
+    // Fetch the GHL contact ID from meetingClientLinks table
+    let ghlContactId = null;
+    const meetingLink = await db
+      .select({
+        ghlContactId: meetingClientLinks.ghlContactId
+      })
+      .from(meetingClientLinks)
+      .where(eq(meetingClientLinks.meetingId, meetingId))
+      .orderBy(desc(meetingClientLinks.confidenceScore))
+      .limit(1);
+    
+    if (meetingLink.length > 0 && meetingLink[0].ghlContactId) {
+      ghlContactId = meetingLink[0].ghlContactId;
+    }
+
     res.json({
       success: true,
       workflowState,
-      tempToken
+      tempToken,
+      ghlContactId // Include the GHL contact ID
     });
 
   } catch (error) {

@@ -10,6 +10,7 @@ import {
 interface StepFinalReviewProps {
   shareToken: string;
   workflowData: any;
+  ghlContactId?: string; // Add GHL contact ID prop
   onDataChange: (data: any) => void;
   onComplete: () => void;
   onBack: () => void;
@@ -19,6 +20,7 @@ interface StepFinalReviewProps {
 export function StepFinalReview({
   shareToken,
   workflowData,
+  ghlContactId,
   onDataChange,
   onComplete,
   onBack,
@@ -31,8 +33,20 @@ export function StepFinalReview({
   const handleCompleteAnalysis = () => {
     onDataChange({ reviewed: true, reviewedAt: new Date() });
     onComplete();
-    // Redirect to tradieva.com.au after completion
-    window.location.href = 'http://tradieva.com.au/';
+    
+    // Build dynamic redirect URL based on environment
+    const isDevelopment = window.location.hostname.includes('replit.dev');
+    const contactId = ghlContactId || 'b6YX1dif7b44wEMeSL8u'; // Use default if none found
+    
+    let redirectUrl: string;
+    if (isDevelopment) {
+      redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${contactId}`;
+    } else {
+      redirectUrl = `https://task-flow-sync.replit.app/contact/${contactId}`;
+    }
+    
+    // Redirect to the dynamic URL
+    window.location.href = redirectUrl;
   };
 
   return (

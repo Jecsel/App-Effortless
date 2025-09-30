@@ -86,9 +86,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     refetchOnWindowFocus: false // Disable refetch on window focus to prevent unexpected data changes
   });
 
-  // Extract workflowState and submissionData from response
+  // Extract workflowState, submissionData, and ghlContactId from response
   const workflowState = workflowResponse?.workflowState;
   const submissionData = workflowResponse?.submissionData;
+  const ghlContactId = workflowResponse?.ghlContactId;
 
   // Transition to step
   const transitionMutation = useMutation({
@@ -444,6 +445,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     workflowState: workflowState as WorkflowState,
     workflowData,
     submissionData, // Include structured data like coreObjectives
+    ghlContactId, // Include the GHL contact ID
     isInitialized,
     
     // Loading states
