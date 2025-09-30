@@ -137,7 +137,7 @@ export function SmartSoftwareToolSelector({
     debounceTimerRef.current = setTimeout(async () => {
       setIsLoadingAI(true);
       try {
-        const response = await apiRequest<{ suggestions: AISuggestion[] }>('/api/software-tools/match', {
+        const response = await apiRequest('/api/software-tools/match', {
           method: 'POST',
           body: JSON.stringify({
             query: customInput,
@@ -145,7 +145,7 @@ export function SmartSoftwareToolSelector({
             existingTools: value,
             meetingId
           })
-        });
+        }) as any;
 
         if (response.suggestions) {
           setAiSuggestions(response.suggestions);
