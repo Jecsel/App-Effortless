@@ -73,6 +73,11 @@ export function SmartClientTypeSelector({
 
   // Get relevant client types based on selected industries
   const relevantClientTypes = useMemo(() => {
+    // If no industries selected, show all client types
+    if (!industries || industries.length === 0) {
+      return CLIENT_TYPES;
+    }
+    
     const types = getClientTypesForIndustry(industries);
     // Sort by relevance (those with more industry matches first)
     return types.sort((a, b) => {
@@ -238,7 +243,7 @@ export function SmartClientTypeSelector({
   return (
     <div className={cn("space-y-3", className)}>
       {/* Selected client types display */}
-      {safeValue.length > 0 && !showCustomInput && (
+      {safeValue.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {safeValue.map((clientType) => (
             <Badge
