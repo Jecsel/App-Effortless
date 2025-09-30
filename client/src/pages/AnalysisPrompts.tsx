@@ -1,0 +1,415 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { 
+  Save, 
+  History, 
+  RotateCcw, 
+  Edit, 
+  Eye, 
+  EyeOff,
+  Info,
+  Code,
+  Plus,
+  Trash2
+} from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+
+interface AnalysisPrompt {
+  id: number;
+  promptKey: string;
+  category: string;
+  fieldName: string | null;
+  description: string | null;
+  promptTemplate: string;
+  variables: any;
+  examples: string | null;
+  isActive: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface PromptHistory {
+  id: number;
+  promptId: number;
+  version: number;
+  promptTemplate: string;
+  variables: any;
+  examples: string | null;
+  changeReason: string | null;
+  createdAt: string;
+}
+
+const promptCategories = [
+  { id: 'general', label: 'General Analysis', description: 'Base prompts for analysis setup' },
+  { id: 'step1', label: 'Step 1 - Communication', description: 'Communication preferences and style' },
+  { id: 'step2', label: 'Step 2 - Business', description: 'Business overview and goals' },
+  { id: 'step3', label: 'Step 3 - Operations', description: 'Operational insights and challenges' },
+  { id: 'step4', label: 'Core Role Objectives', description: 'Role-specific objectives and targets' },
+  { id: 'step5', label: 'Key Tasks', description: 'Task categories and outcomes' }
+];
+
+export function AnalysisPrompts() {
+  const { toast } = useToast();
+  const [activeCategory, setActiveCategory] = useState('general');
+  const [editingPrompt, setEditingPrompt] = useState<AnalysisPrompt | null>(null);
+  const [showHistory, setShowHistory] = useState<number | null>(null);
+  const [editedTemplate, setEditedTemplate] = useState('');
+  const [editedDescription, setEditedDescription] = useState('');
+  const [editedExamples, setEditedExamples] = useState('');
+  const [changeReason, setChangeReason] = useState('');
+
+  // Fetch all prompts
+  const { data: prompts = [], isLoading } = useQuery<AnalysisPrompt[]>({
+    queryKey: ['/api/analysis-prompts'],
+    enabled: true
+  });
+
+  // Fetch prompt history
+  const { data: history = [], isLoading: historyLoading } = useQuery<PromptHistory[]>({
+    queryKey: ['/api/analysis-prompts/history', showHistory],
+    enabled: !!showHistory
+  });
+
+  // Update prompt mutation
+  const updatePromptMutation = useMutation({
+    mutationFn: async (data: { id: number; updates: Partial<AnalysisPrompt>; changeReason?: string }) => {
+      return apiRequest('/api/analysis-prompts/' + data.id, {
+        method: 'PUT',
+        data: data.updates
+      });
+    },
+    onSuccess: () => {
+      toast({ title: 'Success', description: 'Prompt updated successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
+      setEditingPrompt(null);
+      setChangeReason('');
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to update prompt', 
+        variant: 'destructive' 
+      });
+      console.error('Update error:', error);
+    }
+  });
+
+  // Revert prompt mutation
+  const revertPromptMutation = useMutation({
+    mutationFn: async (data: { promptId: number; versionId: number }) => {
+      return apiRequest(`/api/analysis-prompts/${data.promptId}/revert/${data.versionId}`, {
+        method: 'POST'
+      });
+    },
+    onSuccess: () => {
+      toast({ title: 'Success', description: 'Prompt reverted successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
+      setShowHistory(null);
+    }
+  });
+
+  // Filter prompts by category
+  const categoryPrompts = prompts?.filter((p: AnalysisPrompt) => p.category === activeCategory) || [];
+
+  const handleEdit = (prompt: AnalysisPrompt) => {
+    setEditingPrompt(prompt);
+    setEditedTemplate(prompt.promptTemplate);
+    setEditedDescription(prompt.description || '');
+    setEditedExamples(prompt.examples || '');
+  };
+
+  const handleSave = () => {
+    if (!editingPrompt) return;
+    
+    updatePromptMutation.mutate({
+      id: editingPrompt.id,
+      updates: {
+        promptTemplate: editedTemplate,
+        description: editedDescription,
+        examples: editedExamples
+      },
+      changeReason
+    });
+  };
+
+  const handleRevert = (versionId: number) => {
+    if (!showHistory) return;
+    
+    revertPromptMutation.mutate({
+      promptId: showHistory,
+      versionId
+    });
+  };
+
+  return (
+    <div className="container mx-auto p-6 max-w-7xl" data-testid="page-analysis-prompts">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold mb-2">Analysis Prompt Configuration</h1>
+        <p className="text-muted-foreground">
+          Configure AI prompts for each field in the interactive analysis workflow. 
+          Changes are versioned and can be reverted at any time.
+        </p>
+      </div>
+
+      <Tabs value={activeCategory} onValueChange={setActiveCategory} className="space-y-4">
+        <TabsList className="grid grid-cols-3 lg:grid-cols-6 w-full">
+          {promptCategories.map(cat => (
+            <TabsTrigger key={cat.id} value={cat.id} className="text-xs">
+              {cat.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        {promptCategories.map(category => (
+          <TabsContent key={category.id} value={category.id} className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>{category.label}</CardTitle>
+                <CardDescription>{category.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[600px] pr-4">
+                  <Accordion type="single" collapsible className="w-full">
+                    {categoryPrompts.length === 0 ? (
+                      <Alert>
+                        <Info className="h-4 w-4" />
+                        <AlertDescription>
+                          No prompts configured for this category yet.
+                        </AlertDescription>
+                      </Alert>
+                    ) : (
+                      categoryPrompts.map((prompt: AnalysisPrompt) => (
+                        <AccordionItem key={prompt.id} value={prompt.promptKey}>
+                          <AccordionTrigger className="hover:no-underline">
+                            <div className="flex items-center justify-between w-full pr-4">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
+                                <Badge variant="outline" className="text-xs">
+                                  v{prompt.version}
+                                </Badge>
+                              </div>
+                              {prompt.description && (
+                                <span className="text-xs text-muted-foreground max-w-[300px] truncate">
+                                  {prompt.description}
+                                </span>
+                              )}
+                            </div>
+                          </AccordionTrigger>
+                          <AccordionContent className="space-y-4">
+                            {editingPrompt?.id === prompt.id ? (
+                              <div className="space-y-4">
+                                <div>
+                                  <Label htmlFor={`desc-${prompt.id}`}>Description</Label>
+                                  <Input
+                                    id={`desc-${prompt.id}`}
+                                    value={editedDescription}
+                                    onChange={(e) => setEditedDescription(e.target.value)}
+                                    placeholder="Brief description of this prompt"
+                                    className="mt-1"
+                                    data-testid={`input-description-${prompt.id}`}
+                                  />
+                                </div>
+                                
+                                <div>
+                                  <Label htmlFor={`template-${prompt.id}`}>Prompt Template</Label>
+                                  <Textarea
+                                    id={`template-${prompt.id}`}
+                                    value={editedTemplate}
+                                    onChange={(e) => setEditedTemplate(e.target.value)}
+                                    className="mt-1 font-mono text-sm min-h-[200px]"
+                                    data-testid={`textarea-template-${prompt.id}`}
+                                  />
+                                  {prompt.variables && Object.keys(prompt.variables).length > 0 && (
+                                    <div className="mt-2 p-2 bg-muted rounded">
+                                      <p className="text-xs font-medium mb-1">Available Variables:</p>
+                                      <div className="flex flex-wrap gap-1">
+                                        {Object.keys(prompt.variables).map(v => (
+                                          <Badge key={v} variant="secondary" className="text-xs">
+                                            {`{{${v}}}`}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                                
+                                <div>
+                                  <Label htmlFor={`examples-${prompt.id}`}>Examples (Optional)</Label>
+                                  <Textarea
+                                    id={`examples-${prompt.id}`}
+                                    value={editedExamples}
+                                    onChange={(e) => setEditedExamples(e.target.value)}
+                                    placeholder="Example outputs or usage notes"
+                                    className="mt-1 min-h-[100px]"
+                                    data-testid={`textarea-examples-${prompt.id}`}
+                                  />
+                                </div>
+                                
+                                <div>
+                                  <Label htmlFor={`reason-${prompt.id}`}>Change Reason (Optional)</Label>
+                                  <Input
+                                    id={`reason-${prompt.id}`}
+                                    value={changeReason}
+                                    onChange={(e) => setChangeReason(e.target.value)}
+                                    placeholder="Why are you making this change?"
+                                    className="mt-1"
+                                    data-testid={`input-reason-${prompt.id}`}
+                                  />
+                                </div>
+                                
+                                <div className="flex gap-2">
+                                  <Button 
+                                    onClick={handleSave} 
+                                    size="sm"
+                                    data-testid={`button-save-${prompt.id}`}
+                                  >
+                                    <Save className="h-4 w-4 mr-1" />
+                                    Save Changes
+                                  </Button>
+                                  <Button 
+                                    onClick={() => setEditingPrompt(null)} 
+                                    variant="outline" 
+                                    size="sm"
+                                    data-testid={`button-cancel-${prompt.id}`}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-4">
+                                {prompt.description && (
+                                  <div>
+                                    <p className="text-sm font-medium mb-1">Description</p>
+                                    <p className="text-sm text-muted-foreground">{prompt.description}</p>
+                                  </div>
+                                )}
+                                
+                                <div>
+                                  <p className="text-sm font-medium mb-1">Prompt Template</p>
+                                  <pre className="p-3 bg-muted rounded text-xs overflow-x-auto whitespace-pre-wrap">
+                                    {prompt.promptTemplate}
+                                  </pre>
+                                </div>
+                                
+                                {prompt.examples && (
+                                  <div>
+                                    <p className="text-sm font-medium mb-1">Examples</p>
+                                    <pre className="p-3 bg-muted rounded text-xs overflow-x-auto">
+                                      {prompt.examples}
+                                    </pre>
+                                  </div>
+                                )}
+                                
+                                <div className="flex gap-2">
+                                  <Button 
+                                    onClick={() => handleEdit(prompt)} 
+                                    size="sm"
+                                    data-testid={`button-edit-${prompt.id}`}
+                                  >
+                                    <Edit className="h-4 w-4 mr-1" />
+                                    Edit
+                                  </Button>
+                                  <Button 
+                                    onClick={() => setShowHistory(prompt.id)} 
+                                    variant="outline" 
+                                    size="sm"
+                                    data-testid={`button-history-${prompt.id}`}
+                                  >
+                                    <History className="h-4 w-4 mr-1" />
+                                    View History
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </AccordionContent>
+                        </AccordionItem>
+                      ))
+                    )}
+                  </Accordion>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      {/* History Dialog */}
+      <Dialog open={!!showHistory} onOpenChange={() => setShowHistory(null)}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Prompt Version History</DialogTitle>
+            <DialogDescription>
+              View and revert to previous versions of this prompt
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {historyLoading ? (
+              <p>Loading history...</p>
+            ) : (
+              history?.map((version: PromptHistory) => (
+                <Card key={version.id}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Badge>Version {version.version}</Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(version.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => handleRevert(version.id)}
+                        data-testid={`button-revert-${version.id}`}
+                      >
+                        <RotateCcw className="h-3 w-3 mr-1" />
+                        Revert
+                      </Button>
+                    </div>
+                    {version.changeReason && (
+                      <p className="text-sm text-muted-foreground mt-2">
+                        Reason: {version.changeReason}
+                      </p>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <pre className="p-3 bg-muted rounded text-xs overflow-x-auto">
+                      {version.promptTemplate}
+                    </pre>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

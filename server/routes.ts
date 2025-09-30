@@ -2305,6 +2305,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.use('/api/task-sync', newTaskSyncRoutes);
 
+  // Analysis Prompts API endpoints
+  app.get('/api/analysis-prompts', requireAuth, async (req: any, res: any) => {
+    try {
+      const prompts = await storage.getAnalysisPrompts();
+      res.json(prompts);
+    } catch (error) {
+      console.error('Error fetching analysis prompts:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch analysis prompts' });
+    }
+  });
+
+  app.get('/api/analysis-prompts/category/:category', requireAuth, async (req: any, res: any) => {
+    try {
+      const prompts = await storage.getAnalysisPromptsByCategory(req.params.category);
+      res.json(prompts);
+    } catch (error) {
+      console.error('Error fetching prompts by category:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch prompts' });
+    }
+  });
+
+  app.get('/api/analysis-prompts/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const promptId = parseInt(req.params.id);
+      const prompts = await storage.getAnalysisPrompts();
+      const prompt = prompts.find(p => p.id === promptId);
+      
+      if (!prompt) {
+        return res.status(404).json({ error: 'Prompt not found' });
+      }
+      
+      res.json(prompt);
+    } catch (error) {
+      console.error('Error fetching prompt:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch prompt' });
+    }
+  });
+
+  app.put('/api/analysis-prompts/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const promptId = parseInt(req.params.id);
+      const userId = req.user?.id || 1;
+      
+      const updatedPrompt = await storage.updateAnalysisPrompt(promptId, req.body, userId);
+      
+      if (!updatedPrompt) {
+        return res.status(404).json({ error: 'Prompt not found' });
+      }
+      
+      res.json(updatedPrompt);
+    } catch (error) {
+      console.error('Error updating prompt:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to update prompt' });
+    }
+  });
+
+  app.delete('/api/analysis-prompts/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const promptId = parseInt(req.params.id);
+      await storage.deleteAnalysisPrompt(promptId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting prompt:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to delete prompt' });
+    }
+  });
+
+  app.get('/api/analysis-prompts/history/:promptId', requireAuth, async (req: any, res: any) => {
+    try {
+      const promptId = parseInt(req.params.promptId);
+      const history = await storage.getAnalysisPromptHistory(promptId);
+      res.json(history);
+    } catch (error) {
+      console.error('Error fetching prompt history:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch prompt history' });
+    }
+  });
+
+  app.post('/api/analysis-prompts/:promptId/revert/:versionId', requireAuth, async (req: any, res: any) => {
+    try {
+      const promptId = parseInt(req.params.promptId);
+      const versionId = parseInt(req.params.versionId);
+      
+      const revertedPrompt = await storage.revertAnalysisPrompt(promptId, versionId);
+      
+      if (!revertedPrompt) {
+        return res.status(404).json({ error: 'Prompt or version not found' });
+      }
+      
+      res.json(revertedPrompt);
+    } catch (error) {
+      console.error('Error reverting prompt:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to revert prompt' });
+    }
+  });
+
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');
   app.use('/api/webhooks', webhookRouter);

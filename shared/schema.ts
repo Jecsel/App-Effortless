@@ -123,6 +123,40 @@ export const analysisFeedback = pgTable("analysis_feedback", {
   sessionId: text("session_id"), // Optional session tracking
 });
 
+// Analysis prompts configuration for customizable AI prompts
+export const analysisPrompts = pgTable("analysis_prompts", {
+  id: serial("id").primaryKey(),
+  promptKey: text("prompt_key").notNull().unique(), // Unique identifier like 'general_analysis', 'step1_passions', 'core_objectives', etc.
+  category: text("category").notNull(), // 'general', 'step1', 'step2', 'step3', 'objectives', 'tasks'
+  fieldName: text("field_name"), // Human-readable field name like 'Passions', 'Tech Comfort Level', etc.
+  description: text("description"), // Description of what this prompt does
+  promptTemplate: text("prompt_template").notNull(), // The actual prompt template with placeholders
+  variables: json("variables").$type<string[]>(), // List of available variables like ['transcript', 'industry', 'name']
+  examples: text("examples"), // Example usage or sample outputs
+  isActive: boolean("is_active").default(true),
+  version: integer("version").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by"), // User ID who last updated
+});
+
+// History of prompt changes for versioning and rollback
+export const analysisPromptHistory = pgTable("analysis_prompt_history", {
+  id: serial("id").primaryKey(),
+  promptId: integer("prompt_id").notNull(), // Reference to analysisPrompts.id
+  promptKey: text("prompt_key").notNull(),
+  category: text("category").notNull(),
+  fieldName: text("field_name"),
+  description: text("description"),
+  promptTemplate: text("prompt_template").notNull(), // The prompt template at this version
+  variables: json("variables").$type<string[]>(),
+  examples: text("examples"),
+  version: integer("version").notNull(),
+  changeReason: text("change_reason"), // Why this change was made
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: integer("created_by"), // User ID who made this change
+});
+
 // New 6-step shared analysis workflow submissions
 export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workflow_submissions", {
   id: serial("id").primaryKey(),
@@ -1586,6 +1620,24 @@ export type SyncHistory = typeof syncHistory.$inferSelect;
 export type InsertSyncHistory = z.infer<typeof insertSyncHistorySchema>;
 export type SyncSchedule = typeof syncSchedule.$inferSelect;
 export type InsertSyncSchedule = z.infer<typeof insertSyncScheduleSchema>;
+
+// Analysis prompts insert schemas and types
+export const insertAnalysisPromptSchema = createInsertSchema(analysisPrompts).omit({
+  id: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAnalysisPromptHistorySchema = createInsertSchema(analysisPromptHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type AnalysisPrompt = typeof analysisPrompts.$inferSelect;
+export type InsertAnalysisPrompt = z.infer<typeof insertAnalysisPromptSchema>;
+export type AnalysisPromptHistorY = typeof analysisPromptHistory.$inferSelect;
+export type InsertAnalysisPromptHistory = z.infer<typeof insertAnalysisPromptHistorySchema>;
 
 // API Key Management Tables
 export const apiKeys = pgTable('api_keys', {

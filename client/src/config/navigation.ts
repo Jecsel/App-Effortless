@@ -1,4 +1,4 @@
-import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book, Server, LineChart, FolderOpen, Wrench, CheckSquare } from "lucide-react";
+import { BarChart3, Calendar, Users, RefreshCw, Bug, Settings, FileBarChart2, PieChart, UserCheck, Database, Home, Mail, FileText, Key, TestTube, Book, Server, LineChart, FolderOpen, Wrench, CheckSquare, MessageSquare } from "lucide-react";
 
 export interface NavItem {
   path: string;
@@ -47,6 +47,7 @@ export const navigationConfig: Record<string, NavItem[]> = {
         { path: "/meeting-debug", label: "Meeting Debug", icon: Bug },
         { path: "/tradieva-test-hub", label: "TradieVA Test Hub", icon: Home },
         { path: "/field-version-demo", label: "Field Version Demo", icon: Bug },
+        { path: "/analysis-prompts", label: "Analysis Prompts", icon: MessageSquare },
         { path: "/email-management", label: "Email Management", icon: Mail },
         { path: "/test-sms", label: "Test SMS", icon: Mail }
       ]

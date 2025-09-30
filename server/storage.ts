@@ -8,6 +8,8 @@ import {
   uploadedTranscripts,
   apiKeys,
   apiKeyUsage,
+  analysisPrompts,
+  analysisPromptHistory,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -23,7 +25,11 @@ import {
   type ApiKey,
   type InsertApiKey,
   type ApiKeyUsage,
-  type InsertApiKeyUsage
+  type InsertApiKeyUsage,
+  type AnalysisPrompt,
+  type InsertAnalysisPrompt,
+  type AnalysisPromptHistorY,
+  type InsertAnalysisPromptHistory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, ilike } from "drizzle-orm";
@@ -90,6 +96,19 @@ export interface IStorage {
   createApiKeyUsage(usage: InsertApiKeyUsage): Promise<ApiKeyUsage>;
   getApiKeyUsage(apiKeyId: number, limit?: number): Promise<ApiKeyUsage[]>;
   getApiKeyUsageStats(apiKeyId: number): Promise<any>;
+  
+  // Analysis Prompt methods
+  getAnalysisPrompts(): Promise<AnalysisPrompt[]>;
+  getAnalysisPromptByKey(promptKey: string): Promise<AnalysisPrompt | undefined>;
+  getAnalysisPromptsByCategory(category: string): Promise<AnalysisPrompt[]>;
+  createAnalysisPrompt(prompt: InsertAnalysisPrompt): Promise<AnalysisPrompt>;
+  updateAnalysisPrompt(id: number, prompt: Partial<AnalysisPrompt>, userId: number): Promise<AnalysisPrompt | undefined>;
+  deleteAnalysisPrompt(id: number): Promise<void>;
+  
+  // Analysis Prompt History methods
+  createAnalysisPromptHistory(history: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY>;
+  getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]>;
+  revertAnalysisPrompt(promptId: number, versionId: number): Promise<AnalysisPrompt | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -637,6 +656,138 @@ export class DatabaseStorage implements IStorage {
       avgResponseTime: 0,
       lastUsed: null
     };
+  }
+
+  // Analysis Prompt methods
+  async getAnalysisPrompts(): Promise<AnalysisPrompt[]> {
+    return await db
+      .select()
+      .from(analysisPrompts)
+      .where(eq(analysisPrompts.isActive, true))
+      .orderBy(analysisPrompts.category, analysisPrompts.promptKey);
+  }
+
+  async getAnalysisPromptByKey(promptKey: string): Promise<AnalysisPrompt | undefined> {
+    const [prompt] = await db
+      .select()
+      .from(analysisPrompts)
+      .where(and(
+        eq(analysisPrompts.promptKey, promptKey),
+        eq(analysisPrompts.isActive, true)
+      ));
+    return prompt || undefined;
+  }
+
+  async getAnalysisPromptsByCategory(category: string): Promise<AnalysisPrompt[]> {
+    return await db
+      .select()
+      .from(analysisPrompts)
+      .where(and(
+        eq(analysisPrompts.category, category),
+        eq(analysisPrompts.isActive, true)
+      ))
+      .orderBy(analysisPrompts.promptKey);
+  }
+
+  async createAnalysisPrompt(insertPrompt: InsertAnalysisPrompt): Promise<AnalysisPrompt> {
+    const [prompt] = await db
+      .insert(analysisPrompts)
+      .values(insertPrompt)
+      .returning();
+    return prompt;
+  }
+
+  async updateAnalysisPrompt(id: number, updates: Partial<AnalysisPrompt>, userId: number): Promise<AnalysisPrompt | undefined> {
+    // First get the current prompt to save to history
+    const [currentPrompt] = await db
+      .select()
+      .from(analysisPrompts)
+      .where(eq(analysisPrompts.id, id));
+    
+    if (!currentPrompt) {
+      return undefined;
+    }
+
+    // Save current version to history
+    await this.createAnalysisPromptHistory({
+      promptId: id,
+      promptKey: currentPrompt.promptKey,
+      category: currentPrompt.category,
+      fieldName: currentPrompt.fieldName,
+      description: currentPrompt.description,
+      promptTemplate: currentPrompt.promptTemplate,
+      variables: currentPrompt.variables,
+      examples: currentPrompt.examples,
+      version: currentPrompt.version,
+      createdBy: userId
+    });
+
+    // Update the prompt with new version
+    const [updatedPrompt] = await db
+      .update(analysisPrompts)
+      .set({
+        ...updates,
+        version: currentPrompt.version + 1,
+        updatedAt: new Date(),
+        updatedBy: userId
+      })
+      .where(eq(analysisPrompts.id, id))
+      .returning();
+    
+    return updatedPrompt || undefined;
+  }
+
+  async deleteAnalysisPrompt(id: number): Promise<void> {
+    await db
+      .update(analysisPrompts)
+      .set({ isActive: false })
+      .where(eq(analysisPrompts.id, id));
+  }
+
+  async createAnalysisPromptHistory(insertHistory: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY> {
+    const [history] = await db
+      .insert(analysisPromptHistory)
+      .values(insertHistory)
+      .returning();
+    return history;
+  }
+
+  async getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]> {
+    return await db
+      .select()
+      .from(analysisPromptHistory)
+      .where(eq(analysisPromptHistory.promptId, promptId))
+      .orderBy(desc(analysisPromptHistory.version));
+  }
+
+  async revertAnalysisPrompt(promptId: number, versionId: number): Promise<AnalysisPrompt | undefined> {
+    // Get the historical version
+    const [historicalVersion] = await db
+      .select()
+      .from(analysisPromptHistory)
+      .where(and(
+        eq(analysisPromptHistory.promptId, promptId),
+        eq(analysisPromptHistory.id, versionId)
+      ));
+    
+    if (!historicalVersion) {
+      return undefined;
+    }
+
+    // Update the prompt with historical values
+    const [revertedPrompt] = await db
+      .update(analysisPrompts)
+      .set({
+        promptTemplate: historicalVersion.promptTemplate,
+        variables: historicalVersion.variables,
+        examples: historicalVersion.examples,
+        description: historicalVersion.description,
+        updatedAt: new Date()
+      })
+      .where(eq(analysisPrompts.id, promptId))
+      .returning();
+    
+    return revertedPrompt || undefined;
   }
 
   // Trigger TaskSync after analysis creation
