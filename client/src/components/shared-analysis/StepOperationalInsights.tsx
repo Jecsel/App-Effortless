@@ -38,6 +38,7 @@ interface StepOperationalInsightsProps {
   meetingId?: number;
   initialData?: Partial<OperationalInsights>;
   standardizedData?: any;
+  submissionData?: any;  // Add submissionData prop
   onDataChange: (data: Partial<OperationalInsights>) => void;
   onNext: () => void;
   onBack: () => void;
@@ -51,6 +52,7 @@ export function StepOperationalInsights({
   meetingId,
   initialData,
   standardizedData,
+  submissionData,
   onDataChange,
   onNext,
   onBack,
@@ -168,6 +170,9 @@ export function StepOperationalInsights({
       ? initialData.busyImpact.customerCommunication
       : initialData?.busyImpact?.customerCommunication?.current || '',
   });
+
+  // AI Analysis metadata state
+  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
 
   const form = useForm<OperationalInsights>({
     resolver: zodResolver(operationalInsightsSchema),
@@ -567,6 +572,22 @@ export function StepOperationalInsights({
   
   // AI metadata for field indicators
   const [aiMetadata, setAiMetadata] = useState<any>(null);
+  
+  // Extract AI metadata from submissionData for Step 3 fields
+  useEffect(() => {
+    if (submissionData?.aiConfidenceScores?.fieldMetadata?.step3) {
+      console.log('📊 Step 3 AI metadata extracted from submissionData:', submissionData.aiConfidenceScores.fieldMetadata.step3);
+      setAiMetadata(submissionData.aiConfidenceScores.fieldMetadata.step3);
+    } else if (submissionData?.aiConfidenceScores) {
+      // Fallback to general aiConfidenceScores if step3 specific metadata not available
+      console.log('📊 Step 3 using general AI metadata from submissionData');
+      setAiMetadata(submissionData.aiConfidenceScores);
+    } else if ((initialData as any)?.aiMetadata) {
+      // Fallback to initialData if available
+      console.log('📊 Step 3 using AI metadata from initialData');
+      setAiMetadata((initialData as any).aiMetadata);
+    }
+  }, [submissionData, initialData]);
   
   // Local AI suggestions state (can be different from props)
   const [localAiSuggestions, setLocalAiSuggestions] = useState<Partial<OperationalInsights> | null>(null);
