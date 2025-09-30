@@ -3378,7 +3378,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 onClick={() => {
                   // Build dynamic redirect URL based on environment
                   const isDevelopment = window.location.hostname.includes('replit.dev');
-                  const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/contact/';
+                  const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/';
                   
                   let redirectUrl: string;
                   if (isDevelopment) {
