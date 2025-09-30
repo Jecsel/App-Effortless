@@ -136,25 +136,37 @@ export function StepBusinessCore({
       const sources = metadata.sources || [];
       const confidence = industryAnalysis.confidence || 0;
       
-      // Build evidence from source quotes
-      const evidence = industryAnalysis.sourceQuotes?.map((quote: any) => ({
-        text: quote.quote,
-        source: quote.speaker,
+      // Build evidence from source quotes - FIXED: Using 'quote' instead of 'text'
+      const formattedEvidence = industryAnalysis.sourceQuotes?.map((quote: any) => ({
+        quote: quote.quote,  // Fixed: Using 'quote' property
+        speaker: quote.speaker || 'Participant',
         timestamp: quote.timestamp,
+        reasoning: quote.reasoning || quote.reason,
         confidence: quote.confidence
       })) || [];
       
       return {
-        hasEvidence: evidence.length > 0,
+        hasEvidence: formattedEvidence.length > 0,
         isAnalyzing: false,
         isTranscriptBased: sources.some((s: any) => s.type === 'transcript'),
-        evidenceCount: evidence.length,
+        evidenceCount: formattedEvidence.length,
         confidence: confidence * 100, // Convert to percentage
         dataSource: 'ai_analysis' as const,
         source: `Industry Detection (${sources.map((s: any) => s.type).join(', ')})`,
-        evidence,
-        aiModel: industryAnalysis.model,
-        summary: industryAnalysis.summary
+        evidence: formattedEvidence,
+        aiModel: industryAnalysis.model || industryAnalysis.aiModel,
+        aiProvider: industryAnalysis.provider || industryAnalysis.aiProvider,
+        summary: industryAnalysis.summary,
+        // CRITICAL: Include details structure for AIFieldIndicator
+        details: {
+          sourceQuotes: formattedEvidence,
+          analysisPrompt: industryAnalysis.analysisPrompt,
+          aiModel: industryAnalysis.model || industryAnalysis.aiModel,
+          aiProvider: industryAnalysis.provider || industryAnalysis.aiProvider,
+          analysisTimestamp: industryAnalysis.analysisTimestamp,
+          logicSummary: industryAnalysis.logicSummary || industryAnalysis.summary,
+          confidence: confidence * 100
+        }
       };
     }
     
