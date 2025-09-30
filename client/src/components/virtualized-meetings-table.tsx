@@ -1819,7 +1819,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
             <div className="relative" style={{ paddingBottom: '56.25%' }}>
               <iframe
                 className="absolute top-0 left-0 w-full h-full rounded-lg"
-                src="https://www.youtube.com/embed/hyUye8mKGps?start=34&autoplay=1"
+                src="https://www.youtube.com/embed/hyUye8mKGps?autoplay=1"
                 title="Interactive Analysis Introduction"
                 frameBorder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
