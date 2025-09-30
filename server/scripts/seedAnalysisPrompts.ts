@@ -21,51 +21,152 @@ Mark fields as null when no relevant information is discussed.`,
 
   // Step 1 - Personal Profile Fields
   {
-    promptKey: 'preferred_contact',
+    promptKey: 'fullName',
     category: 'step1',
-    fieldName: 'Preferred Contact Method',
-    description: 'Extract preferred communication channel',
-    promptTemplate: `From the transcript, identify the person's preferred method of communication.
-Look for mentions of:
-- "I prefer email/phone/text"
-- "The best way to reach me is..."
-- "I usually communicate via..."
-Return one of: Email, Phone, SMS, WhatsApp, Zoom, In-Person, or null if not mentioned.`,
-    variables: { transcriptText: 'string' },
-    examples: 'Email, Phone, SMS',
-    isActive: true,
-    version: 1
-  },
-  {
-    promptKey: 'communication_style',
-    category: 'step1',
-    fieldName: 'Communication Style',
-    description: 'Analyze communication preferences and style',
-    promptTemplate: `Analyze the person's communication style from how they speak and interact.
-Consider:
-- Formal vs informal language
-- Direct vs indirect communication
-- Detail-oriented vs big-picture
-- Analytical vs emotional
-Provide a brief description of their communication style.`,
-    variables: { transcriptText: 'string' },
-    examples: 'Direct and informal, prefers quick bullet points over long explanations',
-    isActive: true,
-    version: 1
-  },
-  {
-    promptKey: 'response_time',
-    category: 'step1',
-    fieldName: 'Expected Response Time',
-    description: 'Identify expected response timeframes',
-    promptTemplate: `From the conversation, extract any mentions of expected response times or urgency.
+    fieldName: 'Full Name',
+    description: 'Extract the person\'s full name',
+    promptTemplate: `From the transcript, identify the person's full name.
 Look for:
-- "I need this by..."
-- "We usually respond within..."
-- Mentions of deadlines or timeframes
-Return the expected timeframe or null if not mentioned.`,
+- Self-introductions: "I'm..." or "My name is..."
+- References by others
+- Email signatures or business cards mentioned
+Return the full name or null if not mentioned.`,
     variables: { transcriptText: 'string' },
-    examples: 'Within 24 hours, Same day, Within a week',
+    examples: 'John Smith, Jane Doe',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'email',
+    category: 'step1',
+    fieldName: 'Email',
+    description: 'Extract email address',
+    promptTemplate: `From the transcript, identify any email addresses mentioned.
+Look for:
+- Direct mentions of email
+- Contact information exchanges
+- Business card details
+Return the email address or null if not mentioned.`,
+    variables: { transcriptText: 'string' },
+    examples: 'john@example.com',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'mobile',
+    category: 'step1',
+    fieldName: 'Mobile',
+    description: 'Extract mobile phone number',
+    promptTemplate: `From the transcript, identify the person's mobile phone number.
+Look for:
+- Direct mentions of phone numbers
+- "You can reach me at..."
+- Contact information exchanges
+Return the phone number or null if not mentioned.`,
+    variables: { transcriptText: 'string' },
+    examples: '+1 555-123-4567',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'birthday',
+    category: 'step1',
+    fieldName: 'Birthday',
+    description: 'Extract birthday or age information',
+    promptTemplate: `From the transcript, identify any mentions of birthday or age.
+Look for:
+- Direct mentions of birthdate
+- Age references
+- Zodiac signs or birth months
+Return the birthday or null if not mentioned.`,
+    variables: { transcriptText: 'string' },
+    examples: '1985-05-15, May 15th',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'passions',
+    category: 'step1',
+    fieldName: 'Passions',
+    description: 'Identify personal passions and interests',
+    promptTemplate: `From the transcript, identify the person's passions and interests.
+Look for mentions of:
+- Hobbies and activities they love
+- Things they get excited about
+- Personal interests outside of work
+- What drives or motivates them
+Return a description of their passions or null if not mentioned.`,
+    variables: { transcriptText: 'string' },
+    examples: 'Passionate about sustainable living, loves hiking and outdoor photography',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'personality',
+    category: 'step1',
+    fieldName: 'Personality',
+    description: 'Analyze personality traits',
+    promptTemplate: `From the transcript, analyze the person's personality traits.
+Consider:
+- How they describe themselves
+- Their communication style
+- Values and beliefs they express
+- Behavioral patterns in conversation
+Provide a brief personality description.`,
+    variables: { transcriptText: 'string' },
+    examples: 'Outgoing and entrepreneurial, detail-oriented problem solver',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'techComfortLevel',
+    category: 'step1',
+    fieldName: 'Tech Comfort Level',
+    description: 'Assess technology comfort and expertise',
+    promptTemplate: `From the transcript, assess the person's comfort level with technology.
+Look for:
+- Mentions of technical skills
+- Software or tools they use
+- How they talk about technology
+- Technical challenges or successes
+Return one of: beginner, intermediate, advanced, expert`,
+    variables: { transcriptText: 'string' },
+    examples: 'intermediate, advanced',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'freeTimeActivities',
+    category: 'step1',
+    fieldName: 'Free Time Activities',
+    description: 'Extract leisure activities and hobbies',
+    promptTemplate: `From the transcript, identify what the person does in their free time.
+Look for mentions of:
+- Weekend activities
+- Hobbies
+- Sports or fitness activities
+- Social activities
+- Entertainment preferences
+Return a description of their free time activities.`,
+    variables: { transcriptText: 'string' },
+    examples: 'Enjoys golf on weekends, reading business books, family time',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'currentReading',
+    category: 'step1',
+    fieldName: 'Current Reading',
+    description: 'Identify books or materials they are reading',
+    promptTemplate: `From the transcript, identify any books, articles, or materials they mention reading.
+Look for:
+- Book titles or authors mentioned
+- "I'm currently reading..."
+- References to articles or publications
+- Learning resources they follow
+Return what they're currently reading or null if not mentioned.`,
+    variables: { transcriptText: 'string' },
+    examples: 'Atomic Habits by James Clear, Harvard Business Review articles',
     isActive: true,
     version: 1
   },
