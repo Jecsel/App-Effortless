@@ -577,6 +577,44 @@ router.patch('/:token/step/:stepNumber', async (req, res) => {
         normalizedData.goals12Months = normalizeGoals12Months(stepData.goals12Months);
       }
       
+      // Normalize timeAllocation - ensure all values are numbers
+      if ('timeAllocation' in stepData && stepData.timeAllocation) {
+        normalizedData.timeAllocation = {
+          adminWork: Number(stepData.timeAllocation.adminWork) || 25,
+          clientWork: Number(stepData.timeAllocation.clientWork) || 40,
+          businessDevelopment: Number(stepData.timeAllocation.businessDevelopment) || 20,
+          other: Number(stepData.timeAllocation.other) || 15
+        };
+      }
+      
+      // Normalize teamStructure - ensure numbers are numbers
+      if ('teamStructure' in stepData && stepData.teamStructure) {
+        normalizedData.teamStructure = {
+          totalEmployees: Number(stepData.teamStructure.totalEmployees) || 1,
+          roles: stepData.teamStructure.roles || [],
+          others: stepData.teamStructure.others || '',
+          remoteWorkPercentage: stepData.teamStructure.remoteWorkPercentage !== undefined 
+            ? Number(stepData.teamStructure.remoteWorkPercentage) || 0 
+            : undefined
+        };
+      }
+      
+      // Normalize busyImpact - ensure numbers are numbers
+      if ('busyImpact' in stepData && stepData.busyImpact) {
+        normalizedData.busyImpact = {
+          ...stepData.busyImpact,
+          quoteResponseTimes: stepData.busyImpact.quoteResponseTimes 
+            ? {
+                current: stepData.busyImpact.quoteResponseTimes.current !== undefined
+                  ? Number(stepData.busyImpact.quoteResponseTimes.current) || 48
+                  : stepData.busyImpact.quoteResponseTimes.current
+              }
+            : {},
+          jobUpdateFrequency: stepData.busyImpact.jobUpdateFrequency || {},
+          customerCommunication: stepData.busyImpact.customerCommunication || {}
+        };
+      }
+      
       normalizedStepData = normalizedData;
     }
 

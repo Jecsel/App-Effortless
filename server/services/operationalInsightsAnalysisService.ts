@@ -103,7 +103,7 @@ export class OperationalInsightsAnalysisService {
           totalEmployees: teamStructureAnalysis.teamStructure.totalEmployees,
           others: teamStructureAnalysis.teamStructure.otherTeamDetails,
           confidence: teamStructureAnalysis.teamStructure.confidence,
-          evidence: teamStructureAnalysis.teamStructure.evidence
+          sourceQuotes: teamStructureAnalysis.teamStructure.evidence || []
         };
         
         combinedAnalysis.busyImpact = {
@@ -111,18 +111,22 @@ export class OperationalInsightsAnalysisService {
           jobUpdateFrequency: teamStructureAnalysis.busyImpact.jobUpdateFrequency,
           customerCommunication: teamStructureAnalysis.busyImpact.customerCommunicationQuality,
           confidence: teamStructureAnalysis.busyImpact.confidence,
-          evidence: teamStructureAnalysis.busyImpact.evidence
+          sourceQuotes: teamStructureAnalysis.busyImpact.evidence || []
         };
 
         // Add metadata for AI indicators
         combinedAnalysis.metadata = {
           teamStructureAnalysis: {
             confidence: teamStructureAnalysis.teamStructure.confidence,
-            evidence: teamStructureAnalysis.teamStructure.evidence
+            sourceQuotes: teamStructureAnalysis.teamStructure.evidence || [],
+            summary: `Team structure analysis`,
+            logicSummary: `Extracted team structure information from transcript`
           },
           busyImpactAnalysis: {
             confidence: teamStructureAnalysis.busyImpact.confidence,
-            evidence: teamStructureAnalysis.busyImpact.evidence
+            sourceQuotes: teamStructureAnalysis.busyImpact.evidence || [],
+            summary: `Busy impact analysis`,
+            logicSummary: `Extracted business impact information from transcript`
           }
         };
       }
@@ -728,13 +732,20 @@ INFERENCE RULES:
         hasTechnologyGaps: !!parsed.technologyGaps,
         hasResourceConstraints: !!parsed.resourceConstraints,
         hasPerformanceBottlenecks: !!parsed.performanceBottlenecks,
-        hasGoals12Months: !!parsed.goals12Months,
-        hasTimeAllocation: !!parsed.timeAllocation,
-        hasTeamStructure: !!parsed.teamStructure,
-        hasBusyImpact: !!parsed.busyImpact
+        hasCommunicationGaps: !!parsed.communicationGaps,
+        hasVendorManagement: !!parsed.vendorManagement,
+        hasCustomerTouchpoints: !!parsed.customerTouchpoints,
+        hasQualityControl: !!parsed.qualityControl,
+        hasDataManagement: !!parsed.dataManagement
       });
       
-      // Ensure all fields are present, even if empty
+      // Helper function to convert to number with fallback
+      const toNumber = (value: any, fallback: number): number => {
+        const num = Number(value);
+        return isNaN(num) ? fallback : num;
+      };
+
+      // Ensure all fields are present with proper default values and type conversion
       const result: OperationalInsightsAnalysis = {
         currentChallenges: parsed.currentChallenges || [],
         currentTools: parsed.currentTools || [],
@@ -749,10 +760,40 @@ INFERENCE RULES:
         customerTouchpoints: parsed.customerTouchpoints || [],
         qualityControl: parsed.qualityControl || {},
         dataManagement: parsed.dataManagement || {},
-        goals12Months: parsed.goals12Months || {},
-        timeAllocation: parsed.timeAllocation || {},
-        teamStructure: parsed.teamStructure || {},
-        busyImpact: parsed.busyImpact || {},
+        goals12Months: parsed.goals12Months || {
+          transcriptGoals: [],
+          industryBenchmarkGoals: [],
+          suggestedGoals: []
+        },
+        timeAllocation: parsed.timeAllocation ? {
+          adminWork: toNumber(parsed.timeAllocation.adminWork, 25),
+          clientWork: toNumber(parsed.timeAllocation.clientWork, 40),
+          businessDevelopment: toNumber(parsed.timeAllocation.businessDevelopment, 20),
+          other: toNumber(parsed.timeAllocation.other, 15)
+        } : {
+          adminWork: 25,
+          clientWork: 40,
+          businessDevelopment: 20,
+          other: 15
+        },
+        teamStructure: parsed.teamStructure ? {
+          totalEmployees: toNumber(parsed.teamStructure.totalEmployees, 1),
+          roles: parsed.teamStructure.roles || [],
+          remoteWorkPercentage: toNumber(parsed.teamStructure.remoteWorkPercentage, 0)
+        } : {
+          totalEmployees: 1,
+          roles: [],
+          remoteWorkPercentage: 0
+        },
+        busyImpact: parsed.busyImpact ? {
+          quoteResponseTimes: toNumber(parsed.busyImpact.quoteResponseTimes, 48),
+          jobUpdateFrequency: parsed.busyImpact.jobUpdateFrequency || 'weekly',
+          customerCommunication: parsed.busyImpact.customerCommunication || []
+        } : {
+          quoteResponseTimes: 48,
+          jobUpdateFrequency: 'weekly',
+          customerCommunication: []
+        },
         confidence: parsed.confidence || 0.5,
         source: 'transcript' as const,
         sourceDetails: { method: 'claude_analysis' },
