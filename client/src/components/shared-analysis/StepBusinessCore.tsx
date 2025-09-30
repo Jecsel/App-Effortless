@@ -91,17 +91,32 @@ export function StepBusinessCore({
 
   // Extract AI metadata from submissionData for Step 2 fields
   useEffect(() => {
+    console.log('📊 [Step 2] Checking for AI metadata:', {
+      hasSubmissionData: !!submissionData,
+      hasAiConfidenceScores: !!submissionData?.aiConfidenceScores,
+      hasFieldMetadata: !!submissionData?.aiConfidenceScores?.fieldMetadata,
+      hasStep2Metadata: !!submissionData?.aiConfidenceScores?.fieldMetadata?.step2,
+      submissionDataKeys: submissionData ? Object.keys(submissionData) : [],
+      aiConfidenceScoresKeys: submissionData?.aiConfidenceScores ? Object.keys(submissionData.aiConfidenceScores) : []
+    });
+    
     if (submissionData?.aiConfidenceScores?.fieldMetadata?.step2) {
-      console.log('📊 Step 2 AI metadata extracted from submissionData:', submissionData.aiConfidenceScores.fieldMetadata.step2);
+      console.log('📊 [Step 2] AI metadata extracted from fieldMetadata.step2:', submissionData.aiConfidenceScores.fieldMetadata.step2);
       setAiAnalysisMetadata(submissionData.aiConfidenceScores.fieldMetadata.step2);
+    } else if (submissionData?.aiConfidenceScores?.step2) {
+      // Try direct step2 property
+      console.log('📊 [Step 2] AI metadata extracted from aiConfidenceScores.step2:', submissionData.aiConfidenceScores.step2);
+      setAiAnalysisMetadata(submissionData.aiConfidenceScores.step2);
     } else if (submissionData?.aiConfidenceScores) {
       // Fallback to general aiConfidenceScores if step2 specific metadata not available
-      console.log('📊 Step 2 using general AI metadata from submissionData');
+      console.log('📊 [Step 2] Using general AI metadata from submissionData:', submissionData.aiConfidenceScores);
       setAiAnalysisMetadata(submissionData.aiConfidenceScores);
     } else if ((initialData as any)?.aiMetadata) {
       // Fallback to initialData if available
-      console.log('📊 Step 2 using AI metadata from initialData');
+      console.log('📊 [Step 2] Using AI metadata from initialData:', (initialData as any).aiMetadata);
       setAiAnalysisMetadata((initialData as any).aiMetadata);
+    } else {
+      console.log('📊 [Step 2] No AI metadata found');
     }
   }, [submissionData, initialData]);
 
