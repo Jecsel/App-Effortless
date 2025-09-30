@@ -15,6 +15,7 @@ import { AnalysisStatusIndicator, type AnalysisStatus } from './AnalysisStatusIn
 import { JobInviteModal } from '../job-invite/JobInviteModal';
 import { AIMetadataDetailsModal } from './AIMetadataDetailsModal';
 import { Step4VideoModal } from './Step4VideoModal';
+import { Step5VideoModal } from './Step5VideoModal';
 
 // Import step components normally for now (can be optimized with lazy loading later)
 import { StepPersonalProfile } from './StepPersonalProfile';
@@ -56,6 +57,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Step 4 Video Modal state
   const [showStep4VideoModal, setShowStep4VideoModal] = useState(false);
   const [step4VideoShown, setStep4VideoShown] = useState(false);
+  
+  // Step 5 Video Modal state
+  const [showStep5VideoModal, setShowStep5VideoModal] = useState(false);
+  const [step5VideoShown, setStep5VideoShown] = useState(false);
   
   // New state for enhanced metadata display and auto-trigger
   const [showMetadataModal, setShowMetadataModal] = useState(false);
@@ -1757,6 +1762,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                   onAiAnalyze={() => handleAiAnalyze(4)}
                   analysisStatus={analysisStatuses[4]}
                   isInVideoContext={showStep4VideoModal}
+                  onNext={() => {
+                    // Show Step 5 video modal instead of directly navigating
+                    setShowStep5VideoModal(true);
+                  }}
                 />
               </TabsContent>
               
@@ -1767,6 +1776,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                   initialData={currentStep === 5 ? currentStepData : {}}
                   onDataChange={(data) => handleStepDataChange(5, data)}
                   onAiAnalyze={() => handleAiAnalyze(5)}
+                  isInVideoContext={showStep5VideoModal}
                 />
               </TabsContent>
             </Tabs>
@@ -1963,6 +1973,31 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // Trigger Step 4 analysis if not already started
           if (analysisStatuses[4] !== 'analyzing' && analysisStatuses[4] !== 'complete') {
             handleAiAnalyze(4);
+          }
+        }}
+      />
+      
+      {/* Step 5 Video Modal - Key Tasks */}
+      <Step5VideoModal
+        isOpen={showStep5VideoModal}
+        onClose={() => setShowStep5VideoModal(false)}
+        shareToken={shareToken || ''}
+        meetingId={meetingId}
+        onAnalysisComplete={() => {
+          console.log('Step 5 Key Tasks analysis complete');
+          setAnalysisStatuses(prev => ({ ...prev, 5: 'complete' }));
+        }}
+        onVideoComplete={() => {
+          console.log('Step 5 video complete');
+        }}
+        onContinue={() => {
+          // Navigate to Step 5 after video and analysis complete
+          setShowStep5VideoModal(false);
+          setStep5VideoShown(true);
+          nextStep(); // Move to Step 5
+          // Trigger Step 5 analysis if not already started
+          if (analysisStatuses[5] !== 'analyzing' && analysisStatuses[5] !== 'complete') {
+            handleAiAnalyze(5);
           }
         }}
       />

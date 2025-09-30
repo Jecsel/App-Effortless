@@ -94,6 +94,7 @@ interface StepKeyTasksProps {
   onAiAnalyze: () => void;
   isLoading?: boolean;
   aiSuggestions?: any;
+  isInVideoContext?: boolean;
 }
 
 export const StepKeyTasks = memo(function StepKeyTasks({
@@ -105,7 +106,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   onBack,
   onAiAnalyze,
   isLoading = false,
-  aiSuggestions
+  aiSuggestions,
+  isInVideoContext = false
 }: StepKeyTasksProps) {
   // Modal state management
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
@@ -391,11 +393,13 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       // Mark that we've auto-triggered to prevent loops
       hasAutoTriggered.current = true;
       
-      // Show the analysis modal
-      setIsAnalysisModalOpen(true);
-      setAnalysisStage('initializing');
-      setAnalysisProgress(0);
-      setAnalysisError(null);
+      // Show the analysis modal (skip if in video context)
+      if (!isInVideoContext) {
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+      }
       
       // Log to Sentry
       Sentry.captureMessage('[APP.EVA] Key Tasks - Auto-triggered generation', {
@@ -483,11 +487,13 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         console.log('🤖 Auto-triggering AI analysis for key tasks...');
         hasTriggeredAnalysisRef.current = true;
         
-        // Show progress modal
-        setIsAnalysisModalOpen(true);
-        setAnalysisStage('initializing');
-        setAnalysisProgress(0);
-        setAnalysisError(null);
+        // Show progress modal (skip if in video context)
+        if (!isInVideoContext) {
+          setIsAnalysisModalOpen(true);
+          setAnalysisStage('initializing');
+          setAnalysisProgress(0);
+          setAnalysisError(null);
+        }
         
         // Log to Sentry
         Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (auto)', {
@@ -1182,11 +1188,13 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               </p>
             </div>
             <Button onClick={() => {
-              // Show progress modal
-              setIsAnalysisModalOpen(true);
-              setAnalysisStage('initializing');
-              setAnalysisProgress(0);
-              setAnalysisError(null);
+              // Show progress modal (skip if in video context)
+              if (!isInVideoContext) {
+                setIsAnalysisModalOpen(true);
+                setAnalysisStage('initializing');
+                setAnalysisProgress(0);
+                setAnalysisError(null);
+              }
               
               // Log to Sentry
               Sentry.captureMessage('[APP.EVA] Key Tasks - Modal triggered (manual)', {
@@ -1272,10 +1280,12 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                 variant="outline" 
                 size="sm"
                 onClick={() => {
-                  setIsAnalysisModalOpen(true);
-                  setAnalysisStage('initializing');
-                  setAnalysisProgress(0);
-                  setAnalysisError(null);
+                  if (!isInVideoContext) {
+                    setIsAnalysisModalOpen(true);
+                    setAnalysisStage('initializing');
+                    setAnalysisProgress(0);
+                    setAnalysisError(null);
+                  }
                   onAiAnalyze();
                 }}
                 disabled={isLoading}
