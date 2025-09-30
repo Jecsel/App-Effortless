@@ -382,8 +382,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Function to create and open the interactive analysis after clearing data
   // This version always runs comprehensive analysis regardless of existing data
   const createInteractiveAnalysisAfterClear = async (meeting: Meeting) => {
-    // Show blue loading modal while processing
-    setIsWaitingForAnalysis(true);
+    // Don't show separate loading modal - analysis runs in background
     setAnalysisProgress(0);
     
     // We'll open the window later, after analysis is complete
@@ -517,8 +516,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         // Don't block the workflow if GHL update fails
       }
 
-      // Hide the loading modal
-      setIsWaitingForAnalysis(false);
+      // Analysis complete
       setAnalysisProgress(100);
       
       // Step 4: Now open the window and navigate to the typeform URL
@@ -539,8 +537,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         throw new Error('Failed to create share link');
       }
     } catch (error) {
-      // Hide the loading modal on error
-      setIsWaitingForAnalysis(false);
+      // Reset progress on error
       setAnalysisProgress(0);
       
       // Close the window if it was opened
@@ -585,10 +582,9 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       console.log('📝 [Interactive] No existing share data, will create new analysis');
     }
     
-    // If analysis is not complete, show loading modal and poll for completion
+    // If analysis is not complete, poll for completion in background
     if (!analysisComplete) {
-      // Show blue loading modal
-      setIsWaitingForAnalysis(true);
+      // Track progress without showing separate modal
       setAnalysisProgress(0);
       
       // Trigger comprehensive analysis if needed
@@ -643,8 +639,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         }
       }
       
-      // Hide the loading modal
-      setIsWaitingForAnalysis(false);
+      // Analysis complete
       setAnalysisProgress(100);
       
       // Show completion status
@@ -1861,71 +1856,6 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
                 {analysisCompleted ? "View Analysis" : analysisInProgress ? "Wait for Analysis" : "Continue to Analysis"}
               </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Analysis Loading Modal */}
-      <Dialog open={isWaitingForAnalysis} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Brain className="w-5 h-5 text-blue-600 animate-pulse" />
-              Preparing Your Analysis
-            </DialogTitle>
-            <DialogDescription>
-              {selectedMeetingForInteractive && (
-                <div className="text-sm font-medium mt-2">
-                  {selectedMeetingForInteractive.title}
-                </div>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-6 space-y-4">
-            {/* Progress Bar */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Processing AI Analysis...</span>
-                <span className="font-medium">{Math.round(analysisProgress)}%</span>
-              </div>
-              <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-                <div 
-                  className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500 ease-out"
-                  style={{ width: `${analysisProgress}%` }}
-                />
-              </div>
-            </div>
-            
-            {/* Loading Animation */}
-            <div className="flex justify-center py-4">
-              <div className="relative">
-                <div className="w-16 h-16 border-4 border-blue-200 rounded-full"></div>
-                <div className="absolute top-0 left-0 w-16 h-16 border-4 border-blue-600 rounded-full animate-spin border-t-transparent"></div>
-                <Brain className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 text-blue-600" />
-              </div>
-            </div>
-            
-            {/* Status Messages */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-sm text-blue-700">
-                {analysisProgress < 20 && "🔍 Checking existing analysis data..."}
-                {analysisProgress >= 20 && analysisProgress < 40 && "🧠 Processing meeting transcript with AI..."}
-                {analysisProgress >= 40 && analysisProgress < 60 && "📊 Extracting business insights..."}
-                {analysisProgress >= 60 && analysisProgress < 80 && "✨ Generating personalized recommendations..."}
-                {analysisProgress >= 80 && analysisProgress < 100 && "🎯 Finalizing your interactive analysis..."}
-                {analysisProgress >= 100 && "✅ Analysis complete! Opening your form..."}
-              </p>
-              <p className="text-xs text-blue-600 mt-1">
-                This may take up to 60 seconds for comprehensive analysis
-              </p>
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <p className="text-xs text-gray-500 mr-auto">
-              Please wait while we ensure all data is ready...
-            </p>
           </DialogFooter>
         </DialogContent>
       </Dialog>
