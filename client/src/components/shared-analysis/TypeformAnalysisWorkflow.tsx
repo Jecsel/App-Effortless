@@ -3378,13 +3378,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 onClick={() => {
                   // Build dynamic redirect URL based on environment
                   const isDevelopment = window.location.hostname.includes('replit.dev');
-                  const contactId = ghlContactId || 'b6YX1dif7b44wEMeSL8u'; // Use default if none found
+                  const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/contact/';
                   
                   let redirectUrl: string;
                   if (isDevelopment) {
-                    redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${contactId}`;
+                    redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev${contactPath}`;
                   } else {
-                    redirectUrl = `https://task-flow-sync.replit.app/contact/${contactId}`;
+                    redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
                   }
                   
                   window.location.href = redirectUrl;
