@@ -271,6 +271,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
   // Video modal state
   const [showVideoModal, setShowVideoModal] = useState(false);
   const [selectedMeetingForVideo, setSelectedMeetingForVideo] = useState<Meeting | null>(null);
+  const [selectedAction, setSelectedAction] = useState<'analyze' | 're-analyze' | 'clear' | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -833,40 +834,13 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
     
     try {
-      // Set the meeting for both video and interactive flows
       setSelectedMeetingForInteractive(meeting);
-      setSelectedMeetingForVideo(meeting);
-      
-      // Show video modal first
-      setShowVideoModal(true);
-      console.log('🔍 [DEBUG] Video modal opened');
-      
-    } catch (error) {
-      console.error('❌ [DEBUG] Failed to open video modal:', error);
-      toast({
-        title: "Failed to Start Process",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    }
-  }, [toast]);
-  
-  // Handler for when video modal continues to analysis
-  const handleVideoContinue = async () => {
-    if (!selectedMeetingForVideo) return;
-    
-    console.log('🔍 [DEBUG] Video continue clicked, proceeding to analysis check');
-    
-    // Hide video modal
-    setShowVideoModal(false);
-    
-    try {
       setCheckingAnalysis(true);
       setShowInteractiveModal(true);
       console.log('🔍 [DEBUG] Modal state set, checking analysis...');
       
       // Check if meeting has existing analysis data
-      const hasAnalysis = await checkExistingAnalysis(selectedMeetingForVideo);
+      const hasAnalysis = await checkExistingAnalysis(meeting);
       console.log('🔍 [DEBUG] Analysis check complete:', { hasAnalysis });
       setHasExistingAnalysis(hasAnalysis);
       setCheckingAnalysis(false);
@@ -881,7 +855,103 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         variant: "destructive"
       });
       setShowInteractiveModal(false);
-      setSelectedMeetingForVideo(null);
+    }
+  }, [toast]);
+  
+  // Handler for when video modal continues to analysis
+  const handleVideoContinue = async () => {
+    if (!selectedMeetingForVideo || !selectedAction) return;
+    
+    console.log('🔍 [DEBUG] Video continue clicked, proceeding with action:', selectedAction);
+    
+    // Hide video modal
+    setShowVideoModal(false);
+    
+    // Execute the appropriate action based on what was selected
+    if (selectedAction === 'analyze' || selectedAction === 're-analyze') {
+      // For analyze and re-analyze, just create the analysis
+      toast({
+        title: selectedAction === 'analyze' ? "Creating Interactive Analysis" : "Re-analyzing Meeting",
+        description: selectedAction === 'analyze' ? "Preparing your typeform-style analysis..." : "Updating your analysis with fresh AI insights...",
+      });
+      
+      try {
+        console.log('🔍 [DEBUG] Starting createInteractiveAnalysis...');
+        await createInteractiveAnalysis(selectedMeetingForVideo);
+        console.log('✅ [DEBUG] createInteractiveAnalysis completed successfully');
+      } catch (error) {
+        console.error('❌ [DEBUG] Failed to create analysis:', error);
+        toast({
+          title: selectedAction === 'analyze' ? "Failed to Create Analysis" : "Failed to Re-analyze",
+          description: error instanceof Error ? error.message : "Please try again",
+          variant: "destructive"
+        });
+      } finally {
+        setSelectedMeetingForVideo(null);
+        setSelectedMeetingForInteractive(null);
+        setSelectedAction(null);
+      }
+      
+    } else if (selectedAction === 'clear') {
+      // For clear action, clear existing data and create fresh analysis
+      toast({
+        title: "Clearing Analysis Data",
+        description: "Removing existing analysis and starting fresh...",
+      });
+      
+      try {
+        // Clear old sales analysis data (for backward compatibility)
+        try {
+          await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForVideo.id}/clear`, {
+            method: 'DELETE'
+          });
+          console.log('✅ Old sales analysis cleared successfully');
+        } catch (clearError: any) {
+          // 404 means no analysis to clear, which is fine
+          if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
+            console.log('ℹ️ No old sales analysis to clear');
+          } else {
+            // Other errors should be thrown
+            throw clearError;
+          }
+        }
+        
+        // Clear new shared workflow data
+        try {
+          await apiRequest(`/api/shared-workflow/meetings/${selectedMeetingForVideo.id}/clear`, {
+            method: 'DELETE'
+          });
+          console.log('✅ Shared workflow data cleared successfully');
+        } catch (workflowError: any) {
+          // 404 means no workflow data to clear, which is fine
+          if (workflowError?.message?.includes('404') || workflowError?.message?.includes('No workflow analysis found')) {
+            console.log('ℹ️ No shared workflow data to clear');
+          } else {
+            // Other errors should be thrown
+            throw workflowError;
+          }
+        }
+        
+        // Create fresh analysis with forced comprehensive analysis
+        // Pass a special flag to indicate this is after a clear action
+        await createInteractiveAnalysisAfterClear(selectedMeetingForVideo);
+        
+        toast({
+          title: "Analysis Cleared",
+          description: "Fresh analysis created successfully with all data populated",
+        });
+      } catch (error) {
+        console.error('Failed to clear analysis:', error);
+        toast({
+          title: "Failed to Clear Analysis",
+          description: error instanceof Error ? error.message : "Please try again",
+          variant: "destructive"
+        });
+      } finally {
+        setSelectedMeetingForVideo(null);
+        setSelectedMeetingForInteractive(null);
+        setSelectedAction(null);
+      }
     }
   };
 
@@ -890,111 +960,36 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     if (!selectedMeetingForInteractive) return;
     
     console.log('🔍 [DEBUG] Analyze button clicked for meeting:', selectedMeetingForInteractive.id);
-    setShowInteractiveModal(false);
-    toast({
-      title: "Creating Interactive Analysis",
-      description: "Preparing your typeform-style analysis...",
-    });
     
-    try {
-      console.log('🔍 [DEBUG] Starting createInteractiveAnalysis...');
-      await createInteractiveAnalysis(selectedMeetingForInteractive);
-      console.log('✅ [DEBUG] createInteractiveAnalysis completed successfully');
-    } catch (error) {
-      console.error('❌ [DEBUG] Failed to create analysis:', error);
-      toast({
-        title: "Failed to Create Analysis",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    } finally {
-      setSelectedMeetingForInteractive(null);
-    }
+    // Hide interactive modal and show video
+    setShowInteractiveModal(false);
+    setSelectedMeetingForVideo(selectedMeetingForInteractive);
+    setSelectedAction('analyze');
+    setShowVideoModal(true);
   };
 
   const handleReAnalyzeAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
-    setShowInteractiveModal(false);
-    toast({
-      title: "Re-analyzing Meeting",
-      description: "Updating your analysis with fresh AI insights...",
-    });
+    console.log('🔍 [DEBUG] Re-analyze button clicked for meeting:', selectedMeetingForInteractive.id);
     
-    try {
-      await createInteractiveAnalysis(selectedMeetingForInteractive);
-    } catch (error) {
-      console.error('Failed to re-analyze:', error);
-      toast({
-        title: "Failed to Re-analyze",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    } finally {
-      setSelectedMeetingForInteractive(null);
-    }
+    // Hide interactive modal and show video
+    setShowInteractiveModal(false);
+    setSelectedMeetingForVideo(selectedMeetingForInteractive);
+    setSelectedAction('re-analyze');
+    setShowVideoModal(true);
   };
 
   const handleClearAction = async () => {
     if (!selectedMeetingForInteractive) return;
     
-    setShowInteractiveModal(false);
-    toast({
-      title: "Clearing Analysis Data",
-      description: "Removing existing analysis and starting fresh...",
-    });
+    console.log('🔍 [DEBUG] Clear button clicked for meeting:', selectedMeetingForInteractive.id);
     
-    try {
-      // Clear old sales analysis data (for backward compatibility)
-      try {
-        await apiRequest(`/api/sales-analysis/meetings/${selectedMeetingForInteractive.id}/clear`, {
-          method: 'DELETE'
-        });
-        console.log('✅ Old sales analysis cleared successfully');
-      } catch (clearError: any) {
-        // 404 means no analysis to clear, which is fine
-        if (clearError?.message?.includes('404') || clearError?.message?.includes('No analysis found')) {
-          console.log('ℹ️ No old sales analysis to clear');
-        } else {
-          // Other errors should be thrown
-          throw clearError;
-        }
-      }
-      
-      // Clear new shared workflow data - THIS IS THE FIX
-      try {
-        await apiRequest(`/api/shared-workflow/meetings/${selectedMeetingForInteractive.id}/clear`, {
-          method: 'DELETE'
-        });
-        console.log('✅ Shared workflow data cleared successfully');
-      } catch (workflowError: any) {
-        // 404 means no workflow data to clear, which is fine
-        if (workflowError?.message?.includes('404') || workflowError?.message?.includes('No workflow analysis found')) {
-          console.log('ℹ️ No shared workflow data to clear');
-        } else {
-          // Other errors should be thrown
-          throw workflowError;
-        }
-      }
-      
-      // Create fresh analysis with forced comprehensive analysis
-      // Pass a special flag to indicate this is after a clear action
-      await createInteractiveAnalysisAfterClear(selectedMeetingForInteractive);
-      
-      toast({
-        title: "Analysis Cleared",
-        description: "Fresh analysis created successfully with all data populated",
-      });
-    } catch (error) {
-      console.error('Failed to clear analysis:', error);
-      toast({
-        title: "Failed to Clear Analysis",
-        description: error instanceof Error ? error.message : "Please try again",
-        variant: "destructive"
-      });
-    } finally {
-      setSelectedMeetingForInteractive(null);
-    }
+    // Hide interactive modal and show video
+    setShowInteractiveModal(false);
+    setSelectedMeetingForVideo(selectedMeetingForInteractive);
+    setSelectedAction('clear');
+    setShowVideoModal(true);
   };
 
   const handleSendSms = useMemo(() => (meeting: Meeting) => {
