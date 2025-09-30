@@ -3642,14 +3642,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         });
         
         // Handle industryType field specifically
-        if (stepData?.industryType && !aiMetadata['industryType'] && !isDataField('industryType')) {
+        if (stepData?.industryType && !aiMetadata['industryTypeAnalysis'] && !isDataField('industryType')) {
           // Check if we have industry detection metadata
           const industryMetadata = aiConfidenceScores?.industryMetadata || 
                                     aiConfidenceScores?.industryTypeAnalysis;
           
           if (industryMetadata) {
             // Use the enhanced industry detection metadata
-            aiMetadata['industryType'] = {
+            aiMetadata['industryTypeAnalysis'] = {
               dataSource: industryMetadata.sources?.length > 0 ? 'ai_analysis' : 'manual_entry',
               confidence: Math.round((industryMetadata.confidence || 0.5) * 100),
               summary: industryMetadata.sources?.length > 0 
@@ -3667,14 +3667,14 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             };
           } else if (aiConfidenceScores?.autoAnalyzed) {
             // Fallback to generic AI analysis metadata
-            aiMetadata['industryType'] = {
+            aiMetadata['industryTypeAnalysis'] = {
               dataSource: 'ai_analysis',
               confidence: Math.round((aiConfidenceScores.confidence || 0.7) * 100),
               summary: 'Industry analyzed from business context'
             };
           } else {
             // Manual entry
-            aiMetadata['industryType'] = {
+            aiMetadata['industryTypeAnalysis'] = {
               dataSource: 'manual_entry',
               confidence: 0,
               summary: 'Industry manually selected'
@@ -3694,22 +3694,18 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
         ];
         
         step2AIFields.forEach(({ field, analysis }) => {
-          // Skip if it's a data field
-          if (isDataField(field)) {
-            SharedAnalysisLogger.info('DEBUG: Skipping data field in Step 2', {
-              token,
-              step,
-              field,
-              reason: 'Field contains actual data values'
-            });
-            return;
-          }
+          // For Step 2, we DO want to generate metadata for all fields including arrays
+          // The isDataField check was incorrectly filtering out array field metadata
+          // We're generating metadata here, not adding data values
           
-          if (stepData[field] && !aiMetadata[field]) {
+          // Add 'Analysis' suffix to the metadata key name
+          const metadataKey = field + 'Analysis';
+          
+          if (stepData[field] && !aiMetadata[metadataKey]) {
             if (analysis) {
               // Pass through the complete analysis structure directly
               // The analysis object already contains all the detailed metadata
-              aiMetadata[field] = {
+              aiMetadata[metadataKey] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((analysis.confidence || 0.7) * 100),
                 summary: analysis.summary || 'Data analyzed from meeting transcript',
@@ -3728,7 +3724,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
             } else if (aiConfidenceScores?.autoAnalyzed) {
               // Only show metadata if we have actual source quotes
               // Don't show generic fallback messages
-              aiMetadata[field] = {
+              aiMetadata[metadataKey] = {
                 dataSource: 'ai_analysis',
                 confidence: Math.round((aiConfidenceScores.confidence || 0.6) * 100),
                 summary: 'Data extracted from meeting transcript',
@@ -3737,7 +3733,7 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
                 }
               };
             } else {
-              aiMetadata[field] = {
+              aiMetadata[metadataKey] = {
                 dataSource: 'manual_entry',
                 confidence: 0,
                 summary: 'Data manually entered'
