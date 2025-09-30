@@ -111,6 +111,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const {
     workflowState,
     workflowData,
+    ghlContactId, // Extract GHL contact ID
     isInitialized,
     isInitializing,
     updateStepData,
@@ -3374,7 +3375,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
 
             <div className="pt-6">
               <Button 
-                onClick={() => window.location.href = 'http://tradieva.com.au/'}
+                onClick={() => {
+                  // Build dynamic redirect URL based on environment
+                  const isDevelopment = window.location.hostname.includes('replit.dev');
+                  const contactId = ghlContactId || 'b6YX1dif7b44wEMeSL8u'; // Use default if none found
+                  
+                  let redirectUrl: string;
+                  if (isDevelopment) {
+                    redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${contactId}`;
+                  } else {
+                    redirectUrl = `https://task-flow-sync.replit.app/contact/${contactId}`;
+                  }
+                  
+                  window.location.href = redirectUrl;
+                }}
                 className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
               >
                 <CheckCircle className="w-5 h-5 mr-2" />
