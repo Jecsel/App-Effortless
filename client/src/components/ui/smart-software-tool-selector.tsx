@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Check, ChevronDown, X, Sparkles, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, X, Sparkles, Loader2, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
 import {
   Command,
   CommandEmpty,
@@ -56,10 +58,33 @@ export function SmartSoftwareToolSelector({
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [customInput, setCustomInput] = useState('');
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [customToolInput, setCustomToolInput] = useState('');
   const [aiSuggestions, setAiSuggestions] = useState<AISuggestion[]>([]);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
   const debounceTimerRef = useRef<NodeJS.Timeout>();
+  const { toast } = useToast();
+  
+  // Helper functions for custom entries
+  const isCustomEntry = (entry: string) => entry.startsWith('custom:');
+  const getCustomEntryLabel = (entry: string) => entry.replace('custom:', '');
+  const makeCustomEntry = (label: string) => `custom:${label}`;
+  
+  // Separate predefined and custom entries
+  const predefinedEntries = value.filter(v => !isCustomEntry(v) && v !== 'Other');
+  const customEntries = value.filter(v => isCustomEntry(v));
+  const hasOther = value.includes('Other');
+
+  // Check if "Other" is selected to show custom input
+  useEffect(() => {
+    if (value.includes('Other') || customEntries.length > 0) {
+      setShowCustomInput(true);
+    } else {
+      setShowCustomInput(false);
+      setCustomToolInput('');
+    }
+  }, [value, customEntries.length]);
 
   // Get recommended tools based on selected industries
   const recommendedTools = useMemo(() => {
@@ -141,14 +166,74 @@ export function SmartSoftwareToolSelector({
   }, [customInput, industries, value, meetingId]);
 
   const handleSelect = (toolValue: string) => {
-    const newValue = value.includes(toolValue)
-      ? value.filter(v => v !== toolValue)
-      : [...value, toolValue];
-    onChange(newValue);
+    if (toolValue === 'Other') {
+      if (value.includes('Other')) {
+        // Remove "Other" and all custom entries
+        const filtered = value.filter(v => v !== 'Other' && !isCustomEntry(v));
+        onChange(filtered);
+        setShowCustomInput(false);
+        setCustomToolInput('');
+      } else {
+        // Add "Other"
+        onChange([...value, 'Other']);
+        setShowCustomInput(true);
+      }
+    } else {
+      const newValue = value.includes(toolValue)
+        ? value.filter(v => v !== toolValue)
+        : [...value, toolValue];
+      onChange(newValue);
+    }
   };
 
   const handleRemove = (toolValue: string) => {
-    onChange(value.filter(v => v !== toolValue));
+    const newValues = value.filter(v => v !== toolValue);
+    // If removing a custom entry and no other custom entries exist, consider removing "Other"
+    if (isCustomEntry(toolValue)) {
+      const remainingCustomEntries = newValues.filter(v => isCustomEntry(v));
+      if (remainingCustomEntries.length === 0 && newValues.includes('Other')) {
+        // Keep "Other" if user wants to add more
+      }
+    }
+    // If removing "Other", also remove all custom entries
+    if (toolValue === 'Other') {
+      onChange(newValues.filter(v => !isCustomEntry(v) && v !== 'Other'));
+    } else {
+      onChange(newValues);
+    }
+  };
+  
+  const handleCustomToolAdd = () => {
+    const trimmedInput = customToolInput.trim();
+    if (!trimmedInput) return;
+    
+    const customEntry = makeCustomEntry(trimmedInput);
+    
+    // Check if it already exists
+    const alreadyExists = value.includes(customEntry) || 
+                         value.some(v => v.toLowerCase() === trimmedInput.toLowerCase()) ||
+                         SOFTWARE_TOOLS.some(t => t.label.toLowerCase() === trimmedInput.toLowerCase());
+    
+    if (!alreadyExists) {
+      const newValues = [...value];
+      // Ensure "Other" is selected
+      if (!newValues.includes('Other')) {
+        newValues.push('Other');
+      }
+      newValues.push(customEntry);
+      onChange(newValues);
+      setCustomToolInput('');
+      toast({
+        title: "Custom tool added",
+        description: `"${trimmedInput}" has been added to your software tools.`
+      });
+    } else {
+      toast({
+        title: "Already added",
+        description: `"${trimmedInput}" has already been added.`,
+        variant: "destructive"
+      });
+    }
   };
 
   const handleCustomAdd = () => {
@@ -357,6 +442,25 @@ export function SmartSoftwareToolSelector({
                       );
                     })}
                     
+                    {/* Other - Custom option */}
+                    <CommandGroup heading="Other">
+                      <CommandItem
+                        value="other-custom-tool"
+                        onSelect={() => handleSelect('Other')}
+                        className="flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Check
+                            className={cn(
+                              "w-4 h-4",
+                              value.includes('Other') ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          <span>Other (add custom below)</span>
+                        </div>
+                      </CommandItem>
+                    </CommandGroup>
+                    
                     {/* Show More Categories Button */}
                     {!showAllCategories && (
                       <div className="p-2">
@@ -381,15 +485,50 @@ export function SmartSoftwareToolSelector({
       {/* Selected Tools Display */}
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-2">
-          {value.map((tool) => (
-            <Badge key={tool} variant="secondary" className="flex items-center gap-1">
-              {tool}
-              <X
-                className="w-3 h-3 cursor-pointer hover:text-destructive"
-                onClick={() => handleRemove(tool)}
-              />
-            </Badge>
-          ))}
+          {value.filter(v => v !== 'Other').map((tool) => {
+            const isCustom = isCustomEntry(tool);
+            const displayLabel = isCustom ? getCustomEntryLabel(tool) : tool;
+            
+            return (
+              <Badge key={tool} variant={isCustom ? "outline" : "secondary"} className="flex items-center gap-1">
+                {displayLabel}
+                <X
+                  className="w-3 h-3 cursor-pointer hover:text-destructive"
+                  onClick={() => handleRemove(tool)}
+                />
+              </Badge>
+            );
+          })}
+        </div>
+      )}
+      
+      {/* Custom input field */}
+      {showCustomInput && (
+        <div className="flex gap-2 mt-2">
+          <Input
+            type="text"
+            placeholder="e.g., QuickBooks, Salesforce..."
+            value={customToolInput}
+            onChange={(e) => setCustomToolInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleCustomToolAdd();
+              }
+            }}
+            disabled={disabled}
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            onClick={handleCustomToolAdd}
+            disabled={disabled || !customToolInput.trim()}
+            size="sm"
+            className="px-4"
+          >
+            <Plus className="w-4 h-4 mr-1" />
+            Add
+          </Button>
         </div>
       )}
     </div>
