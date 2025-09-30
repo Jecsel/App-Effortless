@@ -41,6 +41,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Master loading state for Steps 1-3
   const [isAllStepsAnalyzing, setIsAllStepsAnalyzing] = useState(false);
   const [allStepsAnalysisComplete, setAllStepsAnalysisComplete] = useState(false);
+  const [comprehensiveAnalysisStartTime, setComprehensiveAnalysisStartTime] = useState<Date | null>(null);
+  const [pollingInterval, setPollingInterval] = useState<NodeJS.Timeout | null>(null);
   const [step4PreFetched, setStep4PreFetched] = useState(false);
   const [objectivesCompletionTimeout, setObjectivesCompletionTimeout] = useState<NodeJS.Timeout | null>(null);
   const [isJobInviteModalOpen, setIsJobInviteModalOpen] = useState(false);
@@ -95,6 +97,15 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   
   // Get query client for cache invalidation
   const queryClient = useQueryClient();
+  
+  // Cleanup polling interval on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
+    };
+  }, [pollingInterval]);
   
   // Auto-trigger analysis for empty fields (Steps 2-3 only, Step 1 handled in loadStepData)
   useEffect(() => {
@@ -162,6 +173,73 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         return false;
     }
   };
+  
+  // Polling function to check when comprehensive analysis is complete
+  const startComprehensiveAnalysisPolling = useCallback(() => {
+    console.log('[Workflow] Starting comprehensive analysis polling');
+    
+    // Clear any existing polling interval
+    if (pollingInterval) {
+      clearInterval(pollingInterval);
+    }
+    
+    const interval = setInterval(async () => {
+      try {
+        // Fetch latest data for ALL Steps 1-3
+        const [step1Data, step2Data, step3Data] = await Promise.all([
+          getStepData(1),
+          getStepData(2),
+          getStepData(3)
+        ]);
+        
+        const completionStatus = checkIfAllStepsComplete(step1Data, step2Data, step3Data);
+        
+        if (completionStatus.allComplete) {
+          console.log('[Workflow] Comprehensive analysis complete!', completionStatus);
+          
+          // Clear polling interval
+          clearInterval(interval);
+          setPollingInterval(null);
+          
+          // Update states
+          setIsAllStepsAnalyzing(false);
+          setAllStepsAnalysisComplete(true);
+          setComprehensiveAnalysisStartTime(null);
+          setIsStep1Loading(false);
+          setStep1DonePolling(true);
+          
+          // Update analysis statuses
+          setAnalysisStatuses({
+            1: 'complete',
+            2: 'complete',
+            3: 'complete',
+            4: 'idle',
+            5: 'idle'
+          });
+          
+          // Cache all data
+          setCachedData(`step-${shareToken}-1`, step1Data, 120000);
+          setCachedData(`step-${shareToken}-2`, step2Data, 120000);
+          setCachedData(`step-${shareToken}-3`, step3Data, 120000);
+          
+          // Set current step data
+          if (workflowState?.currentStep === 1) {
+            setCurrentStepData(step1Data);
+          } else if (workflowState?.currentStep === 2) {
+            setCurrentStepData(step2Data);
+          } else if (workflowState?.currentStep === 3) {
+            setCurrentStepData(step3Data);
+          }
+        } else {
+          console.log('[Workflow] Still analyzing...', completionStatus);
+        }
+      } catch (error) {
+        console.error('[Workflow] Error during polling:', error);
+      }
+    }, 10000); // Poll every 10 seconds
+    
+    setPollingInterval(interval);
+  }, [getStepData, setCachedData, shareToken, workflowState?.currentStep, pollingInterval]);
   
   // Helper to check if ALL Steps 1-3 have complete data with aiMetadata
   const checkIfAllStepsComplete = (step1Data: any, step2Data: any, step3Data: any) => {
@@ -353,15 +431,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             });
             
             // Trigger comprehensive analysis for ALL Steps 1-3
+            setComprehensiveAnalysisStartTime(new Date());
             analyzeComprehensive().then(() => {
               console.log('[Workflow] Steps 1-3 comprehensive AI analysis triggered successfully');
-              // Analysis complete will be detected by polling
+              // Start polling for completion
+              startComprehensiveAnalysisPolling();
             }).catch(err => {
               console.error('[Workflow] Steps 1-3 AI analysis failed:', err);
               setStep1Error('Failed to analyze meeting transcript. Please try again.');
               setIsStep1Loading(false);
               setStep1DonePolling(true);
               setIsAllStepsAnalyzing(false);
+              setComprehensiveAnalysisStartTime(null);
             });
           } else if (completionStatus.allComplete) {
             // All steps already complete - no need for master loading
@@ -1281,17 +1362,34 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     setStep1DonePolling(false);
     step1AnalysisTriggeredRef.current = false; // Reset to allow retrigger
     
+    // Set master loading state for comprehensive analysis
+    setIsAllStepsAnalyzing(true);
+    setAllStepsAnalysisComplete(false);
+    setComprehensiveAnalysisStartTime(new Date());
+    
+    // Update status for all steps
+    setAnalysisStatuses({
+      1: 'analyzing',
+      2: 'analyzing',
+      3: 'analyzing',
+      4: 'idle',
+      5: 'idle'
+    });
+    
     try {
       await analyzeComprehensive();
-      console.log('[Workflow] Manual Step 1 analysis completed');
-      // Data will be fetched via the existing polling mechanism
+      console.log('[Workflow] Manual Step 1 analysis triggered successfully');
+      // Start polling for completion
+      startComprehensiveAnalysisPolling();
     } catch (err) {
       console.error('[Workflow] Manual Step 1 analysis failed:', err);
       setStep1Error('Failed to analyze meeting transcript. Please try again.');
       setIsStep1Loading(false);
       setStep1DonePolling(true);
+      setIsAllStepsAnalyzing(false);
+      setComprehensiveAnalysisStartTime(null);
     }
-  }, [analyzeComprehensive]);
+  }, [analyzeComprehensive, startComprehensiveAnalysisPolling]);
 
   const renderCurrentStep = () => {
     const commonProps = {
@@ -1301,6 +1399,88 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       isLoading: isAnalyzing,
       aiSuggestions: aiAnalysisResult?.analysisResult,
     };
+
+    // Master loading state: Block ALL form rendering during comprehensive analysis
+    if (isAllStepsAnalyzing && currentStep >= 1 && currentStep <= 3) {
+      const elapsedTime = comprehensiveAnalysisStartTime 
+        ? Math.floor((Date.now() - comprehensiveAnalysisStartTime.getTime()) / 1000)
+        : 0;
+      const estimatedMinutes = 8; // 6-8 minutes typical
+      const estimatedSeconds = estimatedMinutes * 60;
+      const progress = Math.min((elapsedTime / estimatedSeconds) * 100, 95); // Cap at 95% until actually complete
+      
+      return (
+        <div className="flex flex-col items-center justify-center py-16 space-y-6">
+          <div className="relative">
+            <div className="h-20 w-20 rounded-full border-4 border-blue-200 animate-pulse" />
+            <Loader2 className="h-20 w-20 animate-spin text-blue-600 absolute inset-0" />
+          </div>
+          
+          <div className="text-center space-y-3 max-w-md">
+            <h3 className="text-lg font-semibold text-gray-900">
+              Analyzing Your Meeting Transcript
+            </h3>
+            <p className="text-gray-600">
+              We're extracting comprehensive insights from your meeting. This typically takes 6-8 minutes 
+              as we analyze personal profiles, business information, and operational details.
+            </p>
+            
+            <div className="space-y-2 mt-6">
+              <div className="flex justify-between text-sm text-gray-500">
+                <span>Progress</span>
+                <span>{Math.round(progress)}%</span>
+              </div>
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <div 
+                  className="bg-blue-600 h-2 rounded-full transition-all duration-1000"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                {elapsedTime < 60 
+                  ? `${elapsedTime} seconds elapsed`
+                  : `${Math.floor(elapsedTime / 60)} minutes ${elapsedTime % 60} seconds elapsed`
+                }
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-3 gap-3 mt-6">
+              <div className={`p-3 rounded-lg border ${
+                analysisStatuses[1] === 'complete' ? 'bg-green-50 border-green-300' : 
+                analysisStatuses[1] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
+                'bg-gray-50 border-gray-200'
+              }`}>
+                <p className="text-xs font-medium text-gray-700">Step 1</p>
+                <p className="text-xs text-gray-500">Personal Profile</p>
+              </div>
+              <div className={`p-3 rounded-lg border ${
+                analysisStatuses[2] === 'complete' ? 'bg-green-50 border-green-300' : 
+                analysisStatuses[2] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
+                'bg-gray-50 border-gray-200'
+              }`}>
+                <p className="text-xs font-medium text-gray-700">Step 2</p>
+                <p className="text-xs text-gray-500">Business Core</p>
+              </div>
+              <div className={`p-3 rounded-lg border ${
+                analysisStatuses[3] === 'complete' ? 'bg-green-50 border-green-300' : 
+                analysisStatuses[3] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
+                'bg-gray-50 border-gray-200'
+              }`}>
+                <p className="text-xs font-medium text-gray-700">Step 3</p>
+                <p className="text-xs text-gray-500">Operational</p>
+              </div>
+            </div>
+            
+            <Alert className="mt-6">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Please keep this page open. The form will appear automatically once analysis is complete.
+              </AlertDescription>
+            </Alert>
+          </div>
+        </div>
+      );
+    }
 
     switch (currentStep) {
       case 1:
