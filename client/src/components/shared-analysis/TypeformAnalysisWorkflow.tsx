@@ -452,7 +452,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How quickly can you respond to customer inquiries and provide quotes?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
@@ -463,7 +463,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How often do you provide progress updates to your clients?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
@@ -474,7 +474,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How effective is your overall communication with customers?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
@@ -485,7 +485,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How well do you meet project deadlines and complete work on time?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
@@ -496,7 +496,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How satisfied are your customers with your service overall?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
@@ -507,7 +507,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       description: 'How well is your business performing in terms of revenue growth?',
       type: 'number',
       required: false,
-      placeholder: '7',
+      placeholder: '0',
       hint: '1 = Terrible, 10 = Excellent'
     },
     {
