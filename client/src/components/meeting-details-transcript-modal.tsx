@@ -33,11 +33,7 @@ import {
   ArrowUp,
   ArrowDown,
   MapPin,
-  Share2,
-  CheckCircle,
-  Circle,
-  ClipboardList,
-  UserCheck
+  Share2
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
@@ -86,20 +82,6 @@ export default function MeetingDetailsTranscriptModal({
   const { data: transcript, isLoading: transcriptLoading, error: transcriptError } = useQuery<Transcript>({
     queryKey: ['/api/transcripts', meeting?.id],
     enabled: isOpen && !!meeting?.id,
-  });
-
-  // Fetch objectives and tasks data
-  const { data: objectivesAndTasks, isLoading: objectivesLoading } = useQuery<{
-    success: boolean;
-    data: {
-      coreObjectives: any[];
-      keyTasks: any[];
-      fullName?: string;
-      businessName?: string;
-    };
-  }>({
-    queryKey: [`/api/shared-workflow/meeting/${meeting?.id}/objectives-and-tasks`],
-    enabled: isOpen && !!meeting?.id && activeTab === 'interactive',
   });
 
   // AI-powered context detection
@@ -305,8 +287,8 @@ export default function MeetingDetailsTranscriptModal({
           </div>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <TabsList className="grid w-full grid-cols-3 flex-shrink-0">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="details" className="flex items-center space-x-2">
               <FileText className="h-4 w-4" />
               <span>Meeting Details</span>
@@ -315,10 +297,6 @@ export default function MeetingDetailsTranscriptModal({
               <MessageSquare className="h-4 w-4" />
               <span>Transcript</span>
               {transcriptLoading && <RefreshCw className="h-3 w-3 animate-spin" />}
-            </TabsTrigger>
-            <TabsTrigger value="interactive" className="flex items-center space-x-2">
-              <FileText className="h-4 w-4" />
-              <span>Interactive Form</span>
             </TabsTrigger>
           </TabsList>
 
@@ -674,142 +652,6 @@ export default function MeetingDetailsTranscriptModal({
                 </div>
               </>
             )}
-          </TabsContent>
-
-          <TabsContent value="interactive" className="flex-1 overflow-auto">
-            <div className="p-6 space-y-6">
-                {objectivesLoading ? (
-                  <div className="text-center py-8">
-                    <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-gray-400" />
-                    <p className="text-sm text-gray-500">Loading objectives and tasks...</p>
-                  </div>
-                ) : objectivesAndTasks?.data ? (
-                  <>
-                    {/* Header with client info */}
-                    {(objectivesAndTasks.data.fullName || objectivesAndTasks.data.businessName) && (
-                      <div className="mb-6">
-                        <h3 className="text-lg font-semibold mb-2">
-                          {objectivesAndTasks.data.fullName}
-                          {objectivesAndTasks.data.businessName && (
-                            <span className="text-sm text-gray-500 ml-2">
-                              - {objectivesAndTasks.data.businessName}
-                            </span>
-                          )}
-                        </h3>
-                        <Separator />
-                      </div>
-                    )}
-
-                    {/* Core Role Objectives Section */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2">
-                          <UserCheck className="h-5 w-5 text-blue-500" />
-                          Core Role Objectives
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {Array.isArray(objectivesAndTasks.data.coreObjectives) && objectivesAndTasks.data.coreObjectives.length > 0 ? (
-                          <div className="space-y-3">
-                            {objectivesAndTasks.data.coreObjectives.map((objective: any, index: number) => {
-                              const objText = typeof objective === 'string' ? objective : objective.text || objective;
-                              const isApproved = typeof objective === 'object' ? objective.isApproved : false;
-                              
-                              return (
-                                <div key={index} className="flex items-start gap-3">
-                                  <div className="mt-0.5">
-                                    {isApproved ? (
-                                      <CheckCircle className="h-5 w-5 text-green-500" />
-                                    ) : (
-                                      <Circle className="h-5 w-5 text-gray-400" />
-                                    )}
-                                  </div>
-                                  <div className="flex-1">
-                                    <p className="text-sm">{objText}</p>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <p className="text-sm text-gray-500">No core role objectives defined yet.</p>
-                        )}
-                      </CardContent>
-                    </Card>
-
-                    {/* Key Tasks Section */}
-                    <Card>
-                      <CardHeader className="pb-3">
-                        <CardTitle className="flex items-center gap-2">
-                          <ClipboardList className="h-5 w-5 text-purple-500" />
-                          Key Tasks
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        {Array.isArray(objectivesAndTasks.data.keyTasks) && objectivesAndTasks.data.keyTasks.length > 0 ? (
-                          <div className="space-y-4">
-                            {objectivesAndTasks.data.keyTasks.map((task: any, index: number) => (
-                              <div key={index} className="border-l-2 border-purple-200 pl-4">
-                                <h4 className="font-medium text-sm mb-1">
-                                  {task.title || task.category || `Task ${index + 1}`}
-                                </h4>
-                                {task.description && (
-                                  <p className="text-sm text-gray-600 mb-2">{task.description}</p>
-                                )}
-                                {task.successExplanation && (
-                                  <div className="bg-green-50 rounded p-2 mt-2">
-                                    <p className="text-xs text-green-700">
-                                      <strong>Success:</strong> {task.successExplanation}
-                                    </p>
-                                  </div>
-                                )}
-                                {Array.isArray(task.tasks) && task.tasks.length > 0 && (
-                                  <div className="mt-2 space-y-1">
-                                    {task.tasks.map((subtask: string, subIndex: number) => (
-                                      <div key={subIndex} className="flex items-start gap-2">
-                                        <span className="text-xs text-gray-400 mt-0.5">•</span>
-                                        <span className="text-sm text-gray-700">{subtask}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                                {task.impact && task.effort && (
-                                  <div className="flex gap-4 mt-2">
-                                    <Badge variant="outline" className="text-xs">
-                                      Impact: {task.impact}
-                                    </Badge>
-                                    <Badge variant="outline" className="text-xs">
-                                      Effort: {task.effort}
-                                    </Badge>
-                                    {task.delegationScore && (
-                                      <Badge 
-                                        variant={task.delegationScore >= 70 ? "default" : "secondary"}
-                                        className="text-xs"
-                                      >
-                                        Delegation Score: {task.delegationScore}%
-                                      </Badge>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-sm text-gray-500">No key tasks defined yet.</p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </>
-                ) : (
-                  <div className="text-center py-8">
-                    <FileText className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                    <p className="text-lg font-medium text-gray-600">No Analysis Data Available</p>
-                    <p className="text-sm text-gray-500 mt-2">
-                      Complete the shared analysis workflow to see objectives and tasks here.
-                    </p>
-                  </div>
-                )}
-            </div>
           </TabsContent>
         </Tabs>
 

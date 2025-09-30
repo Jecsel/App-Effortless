@@ -25,7 +25,6 @@ import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw, Sparkle
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
-import { VideoWaitingRoom } from './VideoWaitingRoom';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest } from '@/lib/queryClient';
@@ -104,27 +103,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isTaskRefinementDialogOpen, setIsTaskRefinementDialogOpen] = useState(false);
   const [refinementTask, setRefinementTask] = useState<any>(null);
   const [refinementTaskIndex, setRefinementTaskIndex] = useState<number>(0);
-  
-  // Master loading state for AI analysis completion
-  // Start with true to show loading screen immediately when doing fresh analysis
-  const [isWaitingForAnalysis, setIsWaitingForAnalysis] = useState(true);
-  const [showVideoWaitingRoom, setShowVideoWaitingRoom] = useState(false);
-  const [videoCompleted, setVideoCompleted] = useState(false);
-  const [analysisCheckInterval, setAnalysisCheckInterval] = useState<NodeJS.Timeout | null>(null);
-  const [masterAnalysisProgress, setMasterAnalysisProgress] = useState({
-    overall: 0,
-    step1: 0,
-    step2: 0,
-    step3: 0,
-    isComplete: false,
-    isAnalyzing: false,
-    estimatedTimeRemaining: 'Checking...',
-    details: {
-      step1: { analyzed: [], missing: [] },
-      step2: { analyzed: [], missing: [] },
-      step3: { analyzed: [], missing: [] }
-    }
-  });
   
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
@@ -820,252 +798,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
   }, [currentQuestion?.type, isApplyingBatch]); // Only depend on question type, not responses
   
-  // Handle video completion
-  const handleVideoComplete = useCallback(async () => {
-    console.log('Video completed, checking analysis status...');
-    setVideoCompleted(true);
-    
-    // Check if analysis is still running
-    const status = await checkAnalysisStatus();
-    
-    if (status.isComplete) {
-      // Analysis is complete, hide video and loading, show form
-      setShowVideoWaitingRoom(false);
-      setIsWaitingForAnalysis(false);
-    } else {
-      // Analysis still running, hide video but keep loading screen
-      setShowVideoWaitingRoom(false);
-      // Keep isWaitingForAnalysis as true to show loading screen
-    }
-  }, []);
-  
   // Load initial data from workflow
-  // Function to check comprehensive analysis status
-  const checkAnalysisStatus = async () => {
-    try {
-      const response = await apiRequest(`/api/shared-workflow/${shareToken}/comprehensive-analysis-status`, {
-        method: 'GET'
-      });
-      
-      if (response) {
-        setMasterAnalysisProgress({
-          overall: response.progress?.overall || 0,
-          step1: response.progress?.step1 || 0,
-          step2: response.progress?.step2 || 0,
-          step3: response.progress?.step3 || 0,
-          isComplete: response.isComplete || false,
-          isAnalyzing: response.isAnalyzing || false,
-          estimatedTimeRemaining: response.estimatedTimeRemaining || 'Calculating...',
-          details: response.details || {
-            step1: { analyzed: [], missing: [] },
-            step2: { analyzed: [], missing: [] },
-            step3: { analyzed: [], missing: [] }
-          }
-        });
-        
-        // Return both the completion status and whether analysis is in progress
-        return {
-          isComplete: response.isComplete || false,
-          isAnalyzing: response.isAnalyzing || false
-        };
-      }
-      return { isComplete: false, isAnalyzing: false };
-    } catch (error) {
-      console.error('Error checking analysis status:', error);
-      return { isComplete: false, isAnalyzing: false };
-    }
-  };
-  
   useEffect(() => {
     const loadInitialData = async () => {
-      // Check if this is after a clear action (URL parameter) BEFORE initialization check
-      const urlParams = new URLSearchParams(window.location.search);
-      const isAfterClear = urlParams.get('afterClear') === 'true';
-      
-      // If afterClear is true, immediately show the video regardless of initialization state
-      if (isAfterClear) {
-        console.log('After clear action detected, showing video immediately...');
-        setIsWaitingForAnalysis(true);
-        setShowVideoWaitingRoom(true);
-        
-        // Remove the parameter from the URL to prevent it from persisting
-        urlParams.delete('afterClear');
-        const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
-        window.history.replaceState({}, '', newUrl);
-        
-        // Don't return here - let the initialization continue
-      }
-      
-      // If afterClear, start polling and exit early - initialization will happen later
-      if (isAfterClear) {
-        console.log('Starting immediate polling for cleared analysis...');
-        
-        // Start polling for analysis completion
-        const pollInterval = setInterval(async () => {
-          const status = await checkAnalysisStatus();
-          
-          if (status.isComplete) {
-            console.log('AI analysis complete, loading data...');
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            
-            // Now load the data - but only after initialization
-            if (isInitialized) {
-              await loadDataAfterAnalysis();
-            }
-          }
-        }, 5000); // Poll every 5 seconds
-        
-        setAnalysisCheckInterval(pollInterval);
-        
-        // Set a timeout to stop polling after 10 minutes
-        setTimeout(() => {
-          if (pollInterval) {
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            // Load data anyway after timeout - but only after initialization
-            if (isInitialized) {
-              loadDataAfterAnalysis();
-            }
-          }
-        }, 600000); // 10 minutes timeout
-        
-        return; // Exit early when afterClear is true - initialization will continue in next effect run
-      }
-      
       if (!isInitialized || dataInitialized) return;
       
       console.log('Loading step data for typeform workflow...');
-      
-      // Only check for running analysis if NOT after clear
-      const analysisStatus = await checkAnalysisStatus();
-      
-      // If analysis is actively running (not after clear), show video first, then loading screen
-      if (analysisStatus.isAnalyzing && !analysisStatus.isComplete) {
-        console.log('AI analysis is in progress, showing video waiting room...');
-        setIsWaitingForAnalysis(true);
-        setShowVideoWaitingRoom(true); // Show video for new analyze/re-analyze
-        
-        // Start polling for analysis completion
-        const pollInterval = setInterval(async () => {
-          const status = await checkAnalysisStatus();
-          
-          if (status.isComplete) {
-            console.log('AI analysis complete, loading data...');
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            
-            // Now load the data
-            await loadDataAfterAnalysis();
-          }
-        }, 5000); // Poll every 5 seconds
-        
-        setAnalysisCheckInterval(pollInterval);
-        
-        // Set a timeout to stop polling after 10 minutes
-        setTimeout(() => {
-          if (pollInterval) {
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            // Load data anyway after timeout
-            loadDataAfterAnalysis();
-          }
-        }, 600000); // 10 minutes timeout
-        
-        return; // Exit early, data will be loaded after analysis completes
-      }
-      
-      // Only check for existing data if no analysis is running
-      const hasExistingData = await checkForExistingData();
-      
-      if (hasExistingData) {
-        console.log('Existing data found and no analysis running, loading immediately...');
-        setIsWaitingForAnalysis(false);
-        await loadDataAfterAnalysis();
-        return;
-      }
-      
-      // No existing data and no running analysis, check if AI analysis needs to start
-      const isAnalysisComplete = analysisStatus.isComplete;
-      
-      if (!isAnalysisComplete && !analysisStatus.isAnalyzing) {
-        console.log('AI analysis not complete, starting polling...');
-        // Keep isWaitingForAnalysis as true since analysis is still running
-        setShowVideoWaitingRoom(true); // Show video while waiting for analysis to start
-        
-        // Start polling for analysis completion
-        const pollInterval = setInterval(async () => {
-          const status = await checkAnalysisStatus();
-          
-          if (status.isComplete) {
-            console.log('AI analysis complete, loading data...');
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            
-            // Now load the data
-            await loadDataAfterAnalysis();
-          }
-        }, 5000); // Poll every 5 seconds
-        
-        setAnalysisCheckInterval(pollInterval);
-        
-        // Set a timeout to stop polling after 10 minutes
-        setTimeout(() => {
-          if (pollInterval) {
-            clearInterval(pollInterval);
-            setAnalysisCheckInterval(null);
-            setIsWaitingForAnalysis(false);
-            setShowVideoWaitingRoom(false);
-            setVideoCompleted(true);
-            // Load data anyway after timeout
-            loadDataAfterAnalysis();
-          }
-        }, 600000); // 10 minutes timeout
-        
-        return; // Exit early, data will be loaded after analysis completes
-      }
-      
-      // Analysis is already complete, load data immediately
-      setIsWaitingForAnalysis(false);
-      await loadDataAfterAnalysis();
-    };
-    
-    const checkForExistingData = async () => {
-      try {
-        // Quick check to see if we have data in step 1
-        const step1Response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
-          method: 'GET'
-        });
-        
-        const step1Data = step1Response?.stepData;
-        // If we have any meaningful data in step 1, assume data exists
-        if (step1Data && (step1Data.fullName || step1Data.email || step1Data.businessDescription)) {
-          return true;
-        }
-        
-        return false;
-      } catch (error) {
-        console.error('Error checking for existing data:', error);
-        return false;
-      }
-    };
-    
-    const loadDataAfterAnalysis = async () => {
       const loadedResponses: Record<string, any> = {};
       const loadedMetadata: Record<string, any> = {};
       
@@ -1210,52 +948,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             
             // Map Step 2 metadata fields
             if (step2Response.aiMetadata.industryTypeAnalysis) {
-              const analysis = step2Response.aiMetadata.industryTypeAnalysis;
               loadedMetadata.industryType = {
-                confidence: analysis.confidence || 0.9,
+                confidence: step2Response.aiMetadata.industryTypeAnalysis.confidence || 0.9,
                 evidence: step2Response.aiMetadata.industryTypeEvidence || [],
-                summary: analysis.summary || 'AI-analyzed industry classification',
+                summary: 'AI-analyzed industry classification',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true,
-                analysisPrompt: analysis.analysisPrompt,
-                aiModel: analysis.aiModel || analysis.model,
-                aiProvider: analysis.aiProvider,
-                analysisTimestamp: analysis.analysisTimestamp,
-                sourceQuotes: analysis.sourceQuotes,
-                metadata: analysis.metadata,
-                // Include the full details object for the modal
-                details: {
-                  analysisPrompt: analysis.analysisPrompt,
-                  sourceQuotes: analysis.sourceQuotes || [],
-                  aiModel: analysis.aiModel || analysis.model,
-                  aiProvider: analysis.aiProvider || 'Anthropic',
-                  analysisTimestamp: analysis.analysisTimestamp,
-                  logicSummary: analysis.summary || 'AI-analyzed industry classification'
-                }
+                hasAnalysis: true
               };
             }
             
             if (step2Response.aiMetadata.businessDescriptionAnalysis) {
-              const analysis = step2Response.aiMetadata.businessDescriptionAnalysis;
               loadedMetadata.businessDescription = {
-                confidence: analysis.confidence || 0.9,
-                evidence: analysis.sourceQuotes || [],
-                summary: analysis.summary || 'AI-generated business description',
+                confidence: step2Response.aiMetadata.businessDescriptionAnalysis.confidence || 0.9,
+                evidence: [],
+                summary: 'AI-generated business description',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true,
-                analysisPrompt: analysis.analysisPrompt,
-                aiModel: analysis.aiModel || analysis.model,
-                aiProvider: analysis.aiProvider,
-                analysisTimestamp: analysis.analysisTimestamp,
-                // Include the full details object for the modal
-                details: {
-                  analysisPrompt: analysis.analysisPrompt,
-                  sourceQuotes: analysis.sourceQuotes || [],
-                  aiModel: analysis.aiModel || analysis.model,
-                  aiProvider: analysis.aiProvider || 'Anthropic',
-                  analysisTimestamp: analysis.analysisTimestamp,
-                  logicSummary: analysis.summary || 'AI-generated business description'
-                }
+                hasAnalysis: true
               };
             }
             
@@ -1280,26 +988,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step2Response.aiMetadata.currentSoftwareToolsAnalysis || step2Response.aiMetadata.currentSoftwareToolsConfidence) {
-              const analysis = step2Response.aiMetadata.currentSoftwareToolsAnalysis || {};
               loadedMetadata.currentSoftwareTools = {
-                confidence: step2Response.aiMetadata.currentSoftwareToolsConfidence || analysis.confidence || 0.8,
-                evidence: step2Response.aiMetadata.currentSoftwareToolsEvidence || analysis.sourceQuotes || [],
-                summary: analysis.summary || 'AI-extracted software tools from discussion',
+                confidence: step2Response.aiMetadata.currentSoftwareToolsConfidence || 0.8,
+                evidence: step2Response.aiMetadata.currentSoftwareToolsEvidence || [],
+                summary: 'AI-extracted software tools from discussion',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true,
-                analysisPrompt: analysis.analysisPrompt,
-                aiModel: analysis.aiModel || analysis.model,
-                aiProvider: analysis.aiProvider,
-                analysisTimestamp: analysis.analysisTimestamp,
-                // Include the full details object for the modal
-                details: {
-                  analysisPrompt: analysis.analysisPrompt,
-                  sourceQuotes: analysis.sourceQuotes || step2Response.aiMetadata.currentSoftwareToolsEvidence || [],
-                  aiModel: analysis.aiModel || analysis.model,
-                  aiProvider: analysis.aiProvider || 'Anthropic',
-                  analysisTimestamp: analysis.analysisTimestamp,
-                  logicSummary: analysis.summary || 'AI-extracted software tools from discussion'
-                }
+                hasAnalysis: true
               };
             }
             
@@ -1325,26 +1019,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step2Response.aiMetadata.socialPagesAnalysis) {
-              const analysis = step2Response.aiMetadata.socialPagesAnalysis;
               loadedMetadata.socialPages = {
-                confidence: analysis.confidence || 0.7,
-                evidence: analysis.sourceQuotes || [],
-                summary: analysis.summary || 'AI-analyzed social media presence',
+                confidence: step2Response.aiMetadata.socialPagesAnalysis.confidence || 0.7,
+                evidence: step2Response.aiMetadata.socialPagesAnalysis.sourceQuotes || [],
+                summary: step2Response.aiMetadata.socialPagesAnalysis.summary || 'AI-analyzed social media presence',
                 dataSource: 'ai_transcript',
-                hasAnalysis: true,
-                analysisPrompt: analysis.analysisPrompt,
-                aiModel: analysis.aiModel || analysis.model,
-                aiProvider: analysis.aiProvider,
-                analysisTimestamp: analysis.analysisTimestamp,
-                // Include the full details object for the modal
-                details: {
-                  analysisPrompt: analysis.analysisPrompt,
-                  sourceQuotes: analysis.sourceQuotes || [],
-                  aiModel: analysis.aiModel || analysis.model,
-                  aiProvider: analysis.aiProvider || 'Anthropic',
-                  analysisTimestamp: analysis.analysisTimestamp,
-                  logicSummary: analysis.summary || 'AI-analyzed social media presence'
-                }
+                hasAnalysis: true
               };
             }
             
@@ -1792,16 +1472,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     };
     
     loadInitialData();
-  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast, shareToken]);
-  
-  // Cleanup polling interval on unmount
-  useEffect(() => {
-    return () => {
-      if (analysisCheckInterval) {
-        clearInterval(analysisCheckInterval);
-      }
-    };
-  }, [analysisCheckInterval]);
+  }, [isInitialized, dataInitialized, getStepData, loadFromLocalStorage, clearLocalStorage, getBackupAge, toast]);
   
   // Poll for Step 1 AI-analyzed data updates after clear and re-analyze
   useEffect(() => {
@@ -3716,144 +3387,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     );
   }
   
-  // Show video waiting room if analysis is running and video hasn't completed
-  if (showVideoWaitingRoom) {
+  // Show loading state
+  if (!isInitialized) {
     return (
-      <VideoWaitingRoom 
-        onVideoComplete={handleVideoComplete}
-        analysisProgress={masterAnalysisProgress}
-      />
-    );
-  }
-  
-  // Show loading state or waiting for analysis
-  if (!isInitialized || isWaitingForAnalysis) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="bg-white rounded-lg shadow-xl p-8 max-w-2xl w-full mx-4">
-          <div className="text-center space-y-6">
-            {/* Main Progress Circle */}
-            <div className="relative inline-flex items-center justify-center">
-              <svg className="w-32 h-32 transform -rotate-90">
-                <circle
-                  cx="64"
-                  cy="64"
-                  r="58"
-                  stroke="currentColor"
-                  strokeWidth="8"
-                  fill="none"
-                  className="text-gray-200"
-                />
-                <circle
-                  cx="64"
-                  cy="64"
-                  r="58"
-                  stroke="currentColor"
-                  strokeWidth="8"
-                  fill="none"
-                  strokeDasharray={364}
-                  strokeDashoffset={364 - (364 * masterAnalysisProgress.overall) / 100}
-                  className="text-blue-600 transition-all duration-500 ease-out"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-bold text-gray-900">
-                  {masterAnalysisProgress.overall}%
-                </span>
-                <span className="text-sm text-gray-500">Complete</span>
-              </div>
-            </div>
-            
-            {/* Title and Description */}
-            <div>
-              <h2 className="text-2xl font-semibold text-gray-900 mb-2">
-                {isWaitingForAnalysis 
-                  ? "We're doing some awesome analysis to make sure we get the best talent for you"
-                  : "Loading your analysis..."}
-              </h2>
-              <p className="text-gray-600">
-                {masterAnalysisProgress.isAnalyzing
-                  ? "Analyzing your transcript data..."
-                  : masterAnalysisProgress.isComplete
-                  ? "Analysis complete! Preparing your forms..."
-                  : "Checking analysis status..."}
-              </p>
-            </div>
-            
-            {/* Step Progress Bars */}
-            <div className="space-y-3 text-left">
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-sm font-medium text-gray-700">Personal Profile</span>
-                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step1}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="bg-green-500 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${masterAnalysisProgress.step1}%` }}
-                  />
-                </div>
-                {masterAnalysisProgress.details.step1.missing.length > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Analyzing: {masterAnalysisProgress.details.step1.missing.join(', ')}
-                  </p>
-                )}
-              </div>
-              
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-sm font-medium text-gray-700">Business Profile</span>
-                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step2}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="bg-blue-500 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${masterAnalysisProgress.step2}%` }}
-                  />
-                </div>
-                {masterAnalysisProgress.details.step2.missing.length > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Analyzing: {masterAnalysisProgress.details.step2.missing.join(', ')}
-                  </p>
-                )}
-              </div>
-              
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-sm font-medium text-gray-700">Operational Insights</span>
-                  <span className="text-sm text-gray-500">{masterAnalysisProgress.step3}%</span>
-                </div>
-                <div className="w-full bg-gray-200 rounded-full h-2">
-                  <div 
-                    className="bg-purple-500 h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${masterAnalysisProgress.step3}%` }}
-                  />
-                </div>
-                {masterAnalysisProgress.details.step3.missing.length > 0 && (
-                  <p className="text-xs text-gray-500 mt-1">
-                    Analyzing: {masterAnalysisProgress.details.step3.missing.join(', ')}
-                  </p>
-                )}
-              </div>
-            </div>
-            
-            {/* Time Estimate */}
-            {masterAnalysisProgress.estimatedTimeRemaining && 
-             masterAnalysisProgress.estimatedTimeRemaining !== '0' && (
-              <div className="text-center">
-                <p className="text-sm text-gray-500">
-                  Estimated time remaining: {masterAnalysisProgress.estimatedTimeRemaining}
-                </p>
-              </div>
-            )}
-            
-            {/* Loading Animation */}
-            <div className="flex justify-center items-center gap-1">
-              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-              <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-            </div>
-          </div>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-600" />
+          <p className="text-gray-600">Loading your analysis...</p>
         </div>
       </div>
     );

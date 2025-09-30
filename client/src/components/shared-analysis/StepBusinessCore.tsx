@@ -105,39 +105,25 @@ export function StepBusinessCore({
       const sources = metadata.sources || [];
       const confidence = industryAnalysis.confidence || 0;
       
-      // Build evidence from source quotes in the proper format
+      // Build evidence from source quotes
       const evidence = industryAnalysis.sourceQuotes?.map((quote: any) => ({
-        quote: quote.quote || quote.text || '',
-        speaker: quote.speaker || 'Unknown',
-        timestamp: quote.timestamp || '',
-        reasoning: quote.reasoning || quote.reason || '',
-        confidence: quote.confidence || 0.8
+        text: quote.quote,
+        source: quote.speaker,
+        timestamp: quote.timestamp,
+        confidence: quote.confidence
       })) || [];
       
       return {
-        hasAnalysis: true,
         hasEvidence: evidence.length > 0,
         isAnalyzing: false,
         isTranscriptBased: sources.some((s: any) => s.type === 'transcript'),
         evidenceCount: evidence.length,
         confidence: confidence * 100, // Convert to percentage
-        dataSource: 'ai_transcript' as const,
+        dataSource: 'ai_analysis' as const,
         source: `Industry Detection (${sources.map((s: any) => s.type).join(', ')})`,
         evidence,
-        aiModel: industryAnalysis.aiModel || industryAnalysis.model || 'claude-3-sonnet-20240229',
-        aiProvider: industryAnalysis.aiProvider || 'Anthropic',
-        analysisPrompt: industryAnalysis.analysisPrompt || 'Analyze the industry type based on the meeting transcript content',
-        analysisTimestamp: industryAnalysis.analysisTimestamp || new Date().toISOString(),
-        summary: industryAnalysis.summary || 'AI-analyzed industry classification',
-        // Add the details object for the modal
-        details: {
-          analysisPrompt: industryAnalysis.analysisPrompt || 'Analyze the industry type based on the meeting transcript content',
-          sourceQuotes: evidence,
-          aiModel: industryAnalysis.aiModel || industryAnalysis.model || 'claude-3-sonnet-20240229',
-          aiProvider: industryAnalysis.aiProvider || 'Anthropic',
-          analysisTimestamp: industryAnalysis.analysisTimestamp || new Date().toISOString(),
-          logicSummary: industryAnalysis.summary || 'AI-analyzed industry classification from meeting transcript'
-        }
+        aiModel: industryAnalysis.model,
+        summary: industryAnalysis.summary
       };
     }
     
@@ -1463,17 +1449,6 @@ export function StepBusinessCore({
                             />
                           )}
                         </FormLabel>
-                        <AIFieldIndicator 
-                          fieldName="Industry Type"
-                          {...getAIFieldData('industryType')}
-                          analysisType="businessCore"
-                          shareToken={shareToken}
-                          fieldPath="businessCore.industryType"
-                          currentValue={Array.isArray(field.value) ? field.value.join(', ') : (field.value || '')}
-                          onVersionRestored={() => {
-                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
-                          }}
-                        />
                       </div>
                       <FormControl>
                         <SmartIndustryMultiSelector
