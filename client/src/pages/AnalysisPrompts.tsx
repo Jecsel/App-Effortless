@@ -67,7 +67,7 @@ interface PromptHistory {
 
 const promptCategories = [
   { id: 'general', label: 'General Analysis', description: 'Base prompts for analysis setup' },
-  { id: 'step1', label: 'Step 1 - Communication', description: 'Communication preferences and style' },
+  { id: 'step1', label: 'Step 1 - Personal Profile', description: 'Personal information and communication preferences' },
   { id: 'step2', label: 'Step 2 - Business', description: 'Business overview and goals' },
   { id: 'step3', label: 'Step 3 - Operations', description: 'Operational insights and challenges' },
   { id: 'step4', label: 'Core Role Objectives', description: 'Role-specific objectives and targets' },

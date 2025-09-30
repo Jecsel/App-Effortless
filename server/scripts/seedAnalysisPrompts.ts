@@ -19,7 +19,7 @@ Mark fields as null when no relevant information is discussed.`,
     version: 1
   },
 
-  // Step 1 - Communication Fields
+  // Step 1 - Personal Profile Fields
   {
     promptKey: 'preferred_contact',
     category: 'step1',
