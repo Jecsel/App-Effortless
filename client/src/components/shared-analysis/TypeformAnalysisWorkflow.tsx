@@ -878,25 +878,27 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   useEffect(() => {
     const loadInitialData = async () => {
-      if (!isInitialized || dataInitialized) return;
-      
-      console.log('Loading step data for typeform workflow...');
-      
-      // Check if this is after a clear action (URL parameter)
+      // Check if this is after a clear action (URL parameter) BEFORE initialization check
       const urlParams = new URLSearchParams(window.location.search);
       const isAfterClear = urlParams.get('afterClear') === 'true';
       
+      // If afterClear is true, immediately show the video regardless of initialization state
       if (isAfterClear) {
-        console.log('After clear action detected, showing loading screen immediately...');
+        console.log('After clear action detected, showing video immediately...');
         setIsWaitingForAnalysis(true);
+        setShowVideoWaitingRoom(true);
+        
         // Remove the parameter from the URL to prevent it from persisting
         urlParams.delete('afterClear');
         const newUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
         window.history.replaceState({}, '', newUrl);
         
-        // When afterClear is true, show video first, then loading screen
+        // Don't return here - let the initialization continue
+      }
+      
+      // If afterClear, start polling and exit early - initialization will happen later
+      if (isAfterClear) {
         console.log('Starting immediate polling for cleared analysis...');
-        setShowVideoWaitingRoom(true); // Show video for cleared analysis
         
         // Start polling for analysis completion
         const pollInterval = setInterval(async () => {
@@ -910,8 +912,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             setShowVideoWaitingRoom(false);
             setVideoCompleted(true);
             
-            // Now load the data
-            await loadDataAfterAnalysis();
+            // Now load the data - but only after initialization
+            if (isInitialized) {
+              await loadDataAfterAnalysis();
+            }
           }
         }, 5000); // Poll every 5 seconds
         
@@ -925,13 +929,19 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             setIsWaitingForAnalysis(false);
             setShowVideoWaitingRoom(false);
             setVideoCompleted(true);
-            // Load data anyway after timeout
-            loadDataAfterAnalysis();
+            // Load data anyway after timeout - but only after initialization
+            if (isInitialized) {
+              loadDataAfterAnalysis();
+            }
           }
         }, 600000); // 10 minutes timeout
         
-        return; // Exit early when afterClear is true
+        return; // Exit early when afterClear is true - initialization will continue in next effect run
       }
+      
+      if (!isInitialized || dataInitialized) return;
+      
+      console.log('Loading step data for typeform workflow...');
       
       // Only check for running analysis if NOT after clear
       const analysisStatus = await checkAnalysisStatus();
