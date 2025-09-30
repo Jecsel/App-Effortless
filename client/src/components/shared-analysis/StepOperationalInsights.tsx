@@ -45,6 +45,7 @@ interface StepOperationalInsightsProps {
   onAiAnalyze?: () => void;
   isLoading?: boolean;
   aiSuggestions?: Partial<OperationalInsights>;
+  isTransitioning?: boolean;  // Add flag to prevent modals during transitions
 }
 
 export function StepOperationalInsights({
@@ -58,7 +59,8 @@ export function StepOperationalInsights({
   onBack,
   onAiAnalyze,
   isLoading = false,
-  aiSuggestions
+  aiSuggestions,
+  isTransitioning = false
 }: StepOperationalInsightsProps) {
   // Modal state management
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
@@ -619,7 +621,8 @@ export function StepOperationalInsights({
     });
     
     // Only auto-trigger once per session when meetingId exists and the field hasn't been analyzed
-    if (meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && onAiAnalyze) {
+    // AND we're not transitioning to another step
+    if (meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && !isTransitioning && onAiAnalyze) {
       // Check if required fields are empty
       const isEmpty = currentChallenges.length === 0 && 
                      goals12Months.length === 0;
@@ -652,11 +655,14 @@ export function StepOperationalInsights({
           try {
             console.log('🔍 Executing auto-triggered Operational Insights AI analysis');
             
-            // Show progress modal
-            setIsAnalysisModalOpen(true);
-            setAnalysisStage('initializing');
-            setAnalysisProgress(0);
-            setAnalysisError(null);
+            // Only show modal if not transitioning
+            if (!isTransitioning) {
+              // Show progress modal
+              setIsAnalysisModalOpen(true);
+              setAnalysisStage('initializing');
+              setAnalysisProgress(0);
+              setAnalysisError(null);
+            }
             
             // Log modal trigger to console
             console.log('[APP.EVA] Operational Insights - Modal triggered (auto)');
@@ -683,7 +689,7 @@ export function StepOperationalInsights({
         });
       }
     }
-  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, isLoadingData, currentChallenges, goals12Months]);
+  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, isLoadingData, isTransitioning, currentChallenges, goals12Months]);
   
   // Handle progress updates based on isLoading prop
   useEffect(() => {
@@ -831,11 +837,14 @@ export function StepOperationalInsights({
       // Reset the database loaded flag to allow AI suggestions to be applied
       setOperationalAnalysis((prev: any) => ({ ...prev, hasLoadedFromDatabase: false }));
       
-      // Show progress modal
-      setIsAnalysisModalOpen(true);
-      setAnalysisStage('initializing');
-      setAnalysisProgress(0);
-      setAnalysisError(null);
+      // Only show modal if not transitioning
+      if (!isTransitioning) {
+        // Show progress modal
+        setIsAnalysisModalOpen(true);
+        setAnalysisStage('initializing');
+        setAnalysisProgress(0);
+        setAnalysisError(null);
+      }
       
       // Log manual trigger to console
       console.log('[APP.EVA] Operational Insights - Modal triggered (manual)');
@@ -1429,9 +1438,7 @@ export function StepOperationalInsights({
             // Save the data
             onDataChange(completeData);
             
-            // Trigger re-analysis modal (non-blocking)
-            triggerReanalysisModal();
-            
+            // Don't trigger any modals here - let the workflow handler show the video modal
             // Call onNext immediately - the workflow handler will show the video modal
             onNext();
           }}

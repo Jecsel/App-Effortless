@@ -1709,6 +1709,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 submissionData={submissionData}
                 onDataChange={(data) => handleStepDataChange(3, data)}
                 onAiAnalyze={() => handleAiAnalyze(3)}
+                isTransitioning={showStep4VideoModal}
                 onNext={(e?: any) => {
                   // Show Step 4 video modal instead of directly navigating
                   console.log('[Workflow] Step 3 Next clicked - showing Step 4 video modal');
