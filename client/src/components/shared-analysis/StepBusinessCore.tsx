@@ -309,9 +309,15 @@ export function StepBusinessCore({
     const analysisKey = `${fieldName}Analysis`;
     const fieldData = aiAnalysisMetadata[analysisKey];
     
-    if (fieldData && (fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.confidence)) {
-      // Format evidence quotes if available
-      const quotes = fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.evidence || [];
+    if (fieldData && (fieldData.details?.sourceQuotes || fieldData.sourceQuotes || fieldData.evidenceQuotes || fieldData.confidence)) {
+      // CRITICAL FIX: Extract quotes from details object first (Step 2 API structure)
+      const quotes = fieldData.details?.sourceQuotes || 
+                     fieldData.sourceQuotes || 
+                     fieldData.details?.evidenceQuotes || 
+                     fieldData.evidenceQuotes || 
+                     fieldData.evidence || 
+                     [];
+      
       const formattedEvidence = quotes.map((item: any) => {
         if (typeof item === 'object' && (item.quote || item.text)) {
           return {
@@ -328,26 +334,30 @@ export function StepBusinessCore({
       // Return data with direct props AND details object for AIFieldIndicator
       const normalizedConfidence = fieldData.confidence ? (fieldData.confidence > 1 ? fieldData.confidence : fieldData.confidence * 100) : 75;
       
+      // Extract all details from the nested structure
+      const extractedDetails = fieldData.details || {};
+      
       return {
         confidence: normalizedConfidence,
         evidence: formattedEvidence,
-        summary: fieldData.summary || fieldData.analysis || `AI analyzed this field from the meeting discussion`,
+        summary: fieldData.summary || fieldData.analysis || extractedDetails.summary || `AI analyzed this field from the meeting discussion`,
         fieldValue,
-        dataSource: 'ai_transcript' as const,
+        dataSource: (fieldData.dataSource as any) || 'ai_analysis',
         // Direct props for legacy support
-        analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
-        aiModel: fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-        aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
-        analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
-        // Rich details object for enhanced display
+        analysisPrompt: extractedDetails.analysisPrompt || fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
+        aiModel: extractedDetails.aiModel || fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+        aiProvider: extractedDetails.aiProvider || fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
+        analysisTimestamp: extractedDetails.analysisTimestamp || fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
+        // Rich details object for enhanced display - REQUIRED for accordions to show
         details: {
           sourceQuotes: formattedEvidence,
-          analysisPrompt: fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
-          aiModel: fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
-          aiProvider: fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
-          analysisTimestamp: fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
-          logicSummary: fieldData.logicSummary || fieldData.reasoning || fieldData.summary || `The AI analyzed this field from the meeting transcript and extracted relevant information with ${Math.round(normalizedConfidence)}% confidence.`,
-          transcript: fieldData.transcript
+          analysisPrompt: extractedDetails.analysisPrompt || fieldData.analysisPrompt || 'Analyze the following meeting transcript to extract specific business information.',
+          aiModel: extractedDetails.aiModel || fieldData.aiModel || aiAnalysisMetadata.aiModel || 'claude-3-5-sonnet-20241022',
+          aiProvider: extractedDetails.aiProvider || fieldData.aiProvider || aiAnalysisMetadata.aiProvider || 'claude',
+          analysisTimestamp: extractedDetails.analysisTimestamp || fieldData.analysisTimestamp || aiAnalysisMetadata.analysisTimestamp,
+          logicSummary: extractedDetails.logicSummary || fieldData.logicSummary || fieldData.reasoning || fieldData.summary || `The AI analyzed this field from the meeting transcript and extracted relevant information with ${Math.round(normalizedConfidence)}% confidence.`,
+          transcript: extractedDetails.transcript || fieldData.transcript,
+          confidence: normalizedConfidence
         }
       };
     }
