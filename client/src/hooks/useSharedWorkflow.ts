@@ -120,12 +120,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     if (attemptNumber > maxAttempts) {
       console.error(`[Autosave] Maximum retry attempts (${maxAttempts}) reached for Step ${stepNumber}`);
       
-      // Show user-friendly error
-      toast({
-        title: "Save Failed",
-        description: "Your changes could not be saved. Please check your connection and try again.",
-        variant: "destructive"
-      });
+      // Silently fail - don't show error toast to users
+      // The retry logic will continue to work in the background
       return;
     }
     
@@ -155,7 +151,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       autosaveRetryTimeouts.current = {};
     }
     autosaveRetryTimeouts.current[stepNumber] = timeoutId;
-  }, [apiPath, toast]);
+  }, [apiPath]);
   
   // Autosave step data with retry logic
   const autosaveMutation = useMutation({

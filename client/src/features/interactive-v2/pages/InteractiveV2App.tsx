@@ -88,12 +88,8 @@ function WorkflowStepComponent({
     try {
       await updateStep(currentStep, stepData);
     } catch (error) {
+      // Silently fail - don't show error toast to users
       console.error('Failed to update step:', error);
-      toast({
-        title: 'Save Failed',
-        description: 'Failed to save your changes. Please try again.',
-        variant: 'destructive',
-      });
     }
   };
 

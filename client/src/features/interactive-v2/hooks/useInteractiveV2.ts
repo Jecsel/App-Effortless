@@ -313,11 +313,8 @@ export function useInteractiveV2({
       }
     } catch (error) {
       setSaveStatus('error');
-      toast({
-        title: 'Save Failed',
-        description: 'Failed to save your progress. Please try again.',
-        variant: 'destructive',
-      });
+      // Silently fail - don't show error toast to users
+      console.error('[Save] Failed to save progress:', error);
       throw error;
     }
   }, [workflowId, updateStepMutation, toast]);
