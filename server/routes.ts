@@ -36,6 +36,7 @@ import newTaskSyncRoutes from "./routes/newTaskSyncRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
+import { promptService } from "./services/promptService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers, analysisShareLinks } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
@@ -2357,6 +2358,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Prompt not found' });
       }
       
+      // Invalidate the cache to ensure immediate updates
+      promptService.invalidateCache();
+      
       res.json(updatedPrompt);
     } catch (error) {
       console.error('Error updating prompt:', error);
@@ -2393,12 +2397,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const promptId = parseInt(req.params.promptId);
       const versionId = parseInt(req.params.versionId);
+      const userId = req.user?.id || 1;
       
-      const revertedPrompt = await storage.revertAnalysisPrompt(promptId, versionId);
+      const revertedPrompt = await storage.revertAnalysisPrompt(promptId, versionId, userId);
       
       if (!revertedPrompt) {
         return res.status(404).json({ error: 'Prompt or version not found' });
       }
+      
+      // Invalidate the cache to ensure immediate updates
+      promptService.invalidateCache();
       
       res.json(revertedPrompt);
     } catch (error) {

@@ -314,6 +314,289 @@ Return structured team information.`,
     isActive: true,
     version: 1
   },
+  {
+    promptKey: 'busy_impact',
+    category: 'step3',
+    fieldName: 'Busy Impact',
+    description: 'Analyze how being busy affects business operations',
+    promptTemplate: `Analyze how being busy impacts business operations from the transcript.
+Look for mentions of:
+- Quote response times and delays
+- Job update frequency and communication
+- Customer communication challenges
+- Impact on service quality
+- Lost opportunities due to being too busy
+- Stress points related to workload
+
+Return structured impact analysis in the following format:
+{
+  "quoteResponseTimes": {
+    "current": "Current response time (e.g., '24 hours', '2-3 days')",
+    "desired": "Desired response time mentioned",
+    "impactLevel": "low|medium|high"
+  },
+  "jobUpdateFrequency": {
+    "current": "Current update frequency",
+    "desired": "Desired frequency",
+    "communicationMethod": "Method used (email, phone, etc.)"
+  },
+  "customerCommunication": {
+    "current": "Current state of customer communication",
+    "challenges": ["Challenge 1", "Challenge 2"],
+    "preferredMethods": ["Method 1", "Method 2"]
+  }
+}`,
+    variables: { transcriptText: 'string' },
+    examples: null,
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'current_tools',
+    category: 'step3',
+    fieldName: 'Current Tools',
+    description: 'Extract software and systems currently in use',
+    promptTemplate: `Identify all software tools, systems, and technologies the business currently uses.
+Look for mentions of:
+- Software names (QuickBooks, Xero, etc.)
+- "We use..." or "Our system..."
+- CRM systems and databases
+- Project management tools
+- Communication platforms
+- Industry-specific software
+- Manual processes (pen/paper, spreadsheets)
+Return an array of tools with categories if possible.`,
+    variables: { transcriptText: 'string' },
+    examples: '["QuickBooks for accounting", "Excel for quotes", "Email for communication", "Paper forms for job tracking"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'process_improvements',
+    category: 'step3',
+    fieldName: 'Process Improvements',
+    description: 'Identify areas that need process improvement',
+    promptTemplate: `Extract areas where business processes need improvement.
+Look for:
+- "Need to improve..." or "Should be better..."
+- Manual processes that could be automated
+- Inefficient workflows mentioned
+- Repetitive tasks causing frustration
+- Time-consuming activities
+- Error-prone processes
+- Customer complaints about processes
+Return an array of improvement opportunities.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Automate quote generation", "Streamline invoicing process", "Improve job scheduling", "Better communication with clients"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'efficiency_metrics',
+    category: 'step3',
+    fieldName: 'Efficiency Metrics',
+    description: 'Extract KPIs and metrics they track or should track',
+    promptTemplate: `Identify efficiency metrics and KPIs mentioned or implied.
+Look for:
+- Metrics they currently track
+- "We measure..." or "We track..."
+- Performance indicators mentioned
+- Metrics they wish they could track
+- Industry standard metrics relevant to their business
+Common metrics: response times, completion rates, customer satisfaction, revenue per job, utilization rates
+Return an array of metrics.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Quote-to-job conversion rate", "Average job completion time", "Customer satisfaction score", "Revenue per employee", "First-time fix rate"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'workflow_optimization',
+    category: 'step3',
+    fieldName: 'Workflow Optimization',
+    description: 'Identify workflow areas that could be streamlined',
+    promptTemplate: `Extract workflow areas that need optimization or streamlining.
+Look for:
+- "Takes too long..." or "Too many steps..."
+- Back-and-forth communication issues
+- Approval bottlenecks
+- Handoff problems between team members
+- Scheduling inefficiencies
+- Quoting process issues
+- Job tracking challenges
+Return an array of optimization opportunities.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Reduce quote approval steps", "Automate job assignment", "Streamline material ordering", "Simplify customer approval process"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'technology_gaps',
+    category: 'step3',
+    fieldName: 'Technology Gaps',
+    description: 'Identify missing technological capabilities',
+    promptTemplate: `Extract technology gaps and missing capabilities.
+Look for:
+- "Don't have..." or "Wish we had..."
+- "Manually doing..." (indicates missing automation)
+- "Can't track..." or "Can't see..."
+- Features competitors have that they don't
+- Integration issues between systems
+- Mobile access limitations
+- Real-time visibility gaps
+Return an array of technology gaps.`,
+    variables: { transcriptText: 'string' },
+    examples: '["No mobile access for field teams", "Lack of real-time job tracking", "No automated scheduling", "Missing customer portal", "No integration between systems"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'resource_constraints',
+    category: 'step3',
+    fieldName: 'Resource Constraints',
+    description: 'Identify resource limitations affecting the business',
+    promptTemplate: `Extract resource constraints and limitations.
+Look for:
+- "Not enough..." or "Limited by..."
+- Staff shortages or skill gaps
+- Budget constraints
+- Time limitations
+- Equipment or tool limitations
+- Training needs
+- Capacity constraints
+- Cash flow issues
+Return an array of constraints.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Not enough skilled technicians", "Limited marketing budget", "No time for training", "Cash flow constraints", "Need more vehicles"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'performance_bottlenecks',
+    category: 'step3',
+    fieldName: 'Performance Bottlenecks',
+    description: 'Identify what slows down business operations',
+    promptTemplate: `Extract performance bottlenecks that slow down operations.
+Look for:
+- "Waiting for..." or "Delayed by..."
+- "Stuck on..." or "Bottleneck at..."
+- Approval delays
+- Communication lags
+- System slowdowns
+- Capacity issues
+- Dependencies causing delays
+- Where work piles up
+Return an array of bottlenecks.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Quote approval delays", "Waiting for parts availability", "Communication delays with customers", "Invoice processing backlog", "Scheduling conflicts"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'communication_gaps',
+    category: 'step3',
+    fieldName: 'Communication Gaps',
+    description: 'Identify communication challenges and gaps',
+    promptTemplate: `Extract communication gaps and challenges.
+Look for:
+- Internal communication issues
+- Customer communication problems
+- "Lost in communication..." or "Miscommunication..."
+- Information silos
+- Lack of updates or visibility
+- Language barriers
+- Documentation issues
+- Team coordination challenges
+Return an array of communication gaps.`,
+    variables: { transcriptText: 'string' },
+    examples: '["No centralized communication", "Customers not getting updates", "Field teams out of loop", "No documentation standards", "Language barriers with clients"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'vendor_management',
+    category: 'step3',
+    fieldName: 'Vendor Management',
+    description: 'Extract vendor and supplier management aspects',
+    promptTemplate: `Identify vendor and supplier management practices and challenges.
+Look for:
+- Supplier relationships mentioned
+- Vendor issues or benefits
+- "Our suppliers..." or "We work with..."
+- Material ordering processes
+- Vendor payment terms
+- Supply chain challenges
+- Preferred vendor lists
+- Procurement processes
+Return structured vendor management information.`,
+    variables: { transcriptText: 'string' },
+    examples: '{"suppliers": ["ABC Materials", "XYZ Tools"], "challenges": ["Late deliveries", "Price fluctuations"], "processes": ["Manual ordering", "30-day payment terms"]}',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'customer_touchpoints',
+    category: 'step3',
+    fieldName: 'Customer Touchpoints',
+    description: 'Identify all customer interaction points',
+    promptTemplate: `Extract all customer touchpoints and interaction methods.
+Look for:
+- How customers first contact them
+- Communication channels used
+- Follow-up processes
+- Customer service methods
+- Feedback collection points
+- Payment interactions
+- Service delivery touchpoints
+- Post-service interactions
+Return an array of touchpoints.`,
+    variables: { transcriptText: 'string' },
+    examples: '["Phone inquiries", "Email quotes", "On-site visits", "Text updates", "Invoice emails", "Follow-up calls", "Google reviews", "Referral requests"]',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'quality_control',
+    category: 'step3',
+    fieldName: 'Quality Control',
+    description: 'Extract quality control processes and standards',
+    promptTemplate: `Identify quality control measures and standards.
+Look for:
+- Quality checks mentioned
+- "We ensure..." or "We verify..."
+- Inspection processes
+- Quality standards or certifications
+- Rework or warranty issues
+- Customer satisfaction measures
+- Training for quality
+- Quality-related challenges
+Return structured quality control information.`,
+    variables: { transcriptText: 'string' },
+    examples: '{"processes": ["Final inspection checklist", "Supervisor review"], "standards": ["Industry certified", "ISO compliant"], "challenges": ["Inconsistent standards", "No documentation"]}',
+    isActive: true,
+    version: 1
+  },
+  {
+    promptKey: 'data_management',
+    category: 'step3',
+    fieldName: 'Data Management',
+    description: 'Extract data management practices and challenges',
+    promptTemplate: `Identify how the business manages and uses data.
+Look for:
+- Data storage methods
+- "We keep records..." or "We track..."
+- Database or filing systems
+- Data backup practices
+- Reporting capabilities
+- Data security concerns
+- Analytics usage
+- Information accessibility issues
+Return structured data management information.`,
+    variables: { transcriptText: 'string' },
+    examples: '{"storage": ["Cloud-based CRM", "Paper files", "Excel spreadsheets"], "challenges": ["No centralized database", "Manual data entry", "Limited reporting"], "needs": ["Better analytics", "Real-time data"]}',
+    isActive: true,
+    version: 1
+  },
 
   // Step 4 - Core Role Objectives
   {

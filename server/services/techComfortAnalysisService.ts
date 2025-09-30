@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { promptService } from './promptService';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -36,7 +37,7 @@ export class TechComfortAnalysisService {
     });
 
     try {
-      const prompt = this.buildTechComfortPrompt(transcript);
+      const prompt = await this.buildTechComfortPrompt(transcript);
       
       const response = await anthropic.messages.create({
         model: 'claude-3-5-sonnet-20241022',
@@ -143,7 +144,19 @@ export class TechComfortAnalysisService {
     }
   }
 
-  private buildTechComfortPrompt(transcript: string): string {
+  private async buildTechComfortPrompt(transcript: string): Promise<string> {
+    // Try to get prompt from database
+    const dbPrompt = await promptService.getPromptWithVariables('techComfortLevel', {
+      transcript: transcript
+    });
+    
+    if (dbPrompt) {
+      SharedAnalysisLogger.info('Using database prompt for tech comfort analysis');
+      return dbPrompt;
+    }
+    
+    // Fallback to hardcoded prompt if database prompt not available
+    SharedAnalysisLogger.info('Using fallback prompt for tech comfort analysis');
     return `
     Analyze the following meeting transcript to determine the speaker's DIGITAL TECHNOLOGY COMFORT LEVEL with everyday apps, software, and digital tools.
 

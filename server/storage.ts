@@ -108,7 +108,7 @@ export interface IStorage {
   // Analysis Prompt History methods
   createAnalysisPromptHistory(history: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY>;
   getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]>;
-  revertAnalysisPrompt(promptId: number, versionId: number): Promise<AnalysisPrompt | undefined>;
+  revertAnalysisPrompt(promptId: number, versionId: number, userId: number): Promise<AnalysisPrompt | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -760,8 +760,18 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(analysisPromptHistory.version));
   }
 
-  async revertAnalysisPrompt(promptId: number, versionId: number): Promise<AnalysisPrompt | undefined> {
-    // Get the historical version
+  async revertAnalysisPrompt(promptId: number, versionId: number, userId: number): Promise<AnalysisPrompt | undefined> {
+    // First get the current prompt to save to history before rollback
+    const [currentPrompt] = await db
+      .select()
+      .from(analysisPrompts)
+      .where(eq(analysisPrompts.id, promptId));
+    
+    if (!currentPrompt) {
+      return undefined;
+    }
+
+    // Get the historical version to revert to
     const [historicalVersion] = await db
       .select()
       .from(analysisPromptHistory)
@@ -774,6 +784,20 @@ export class DatabaseStorage implements IStorage {
       return undefined;
     }
 
+    // Save current version to history before reverting (preserves audit trail)
+    await this.createAnalysisPromptHistory({
+      promptId: promptId,
+      promptKey: currentPrompt.promptKey,
+      category: currentPrompt.category,
+      fieldName: currentPrompt.fieldName,
+      description: currentPrompt.description,
+      promptTemplate: currentPrompt.promptTemplate,
+      variables: currentPrompt.variables,
+      examples: currentPrompt.examples,
+      version: currentPrompt.version,
+      createdBy: userId
+    });
+
     // Update the prompt with historical values
     const [revertedPrompt] = await db
       .update(analysisPrompts)
@@ -782,6 +806,7 @@ export class DatabaseStorage implements IStorage {
         variables: historicalVersion.variables,
         examples: historicalVersion.examples,
         description: historicalVersion.description,
+        version: currentPrompt.version + 1, // Increment version for the rollback
         updatedAt: new Date()
       })
       .where(eq(analysisPrompts.id, promptId))

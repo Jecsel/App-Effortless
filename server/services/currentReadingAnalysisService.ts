@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
+import { promptService } from './promptService';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -29,7 +30,7 @@ export class CurrentReadingAnalysisService {
     });
 
     try {
-      const prompt = this.buildCurrentReadingPrompt(transcript);
+      const prompt = await this.buildCurrentReadingPrompt(transcript);
       
       const response = await anthropic.messages.create({
         model: 'claude-3-5-sonnet-20241022',
@@ -136,7 +137,19 @@ export class CurrentReadingAnalysisService {
     }
   }
 
-  private buildCurrentReadingPrompt(transcript: string): string {
+  private async buildCurrentReadingPrompt(transcript: string): Promise<string> {
+    // Try to get prompt from database
+    const dbPrompt = await promptService.getPromptWithVariables('currentReading', {
+      transcript: transcript
+    });
+    
+    if (dbPrompt) {
+      SharedAnalysisLogger.info('Using database prompt for current reading analysis');
+      return dbPrompt;
+    }
+    
+    // Fallback to hardcoded prompt if database prompt not available
+    SharedAnalysisLogger.info('Using fallback prompt for current reading analysis');
     return `
     Analyze the following meeting transcript to identify what the main speaker is currently reading, learning, or studying.
 

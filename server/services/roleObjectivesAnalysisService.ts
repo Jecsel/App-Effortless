@@ -2,6 +2,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts } from '../../shared/schema';
+import { promptService } from './promptService';
 
 interface RoleObjectivesAnalysis {
   coreObjectives?: string[];
@@ -68,20 +69,26 @@ export class RoleObjectivesAnalysisService {
         return null;
       }
 
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.ANTHROPIC_API_KEY!,
-          'anthropic-version': '2023-06-01'
-        },
-        body: JSON.stringify({
-          model: 'claude-3-5-sonnet-20241022',
-          max_tokens: 2500,
-          temperature: 0.2,
-          messages: [{
-            role: 'user',
-            content: `Analyze this business conversation and extract role-specific objectives and tasks:
+      // Try to get prompt from database
+      const dbPrompt = await promptService.getPromptWithVariables('core_role_objectives', {
+        transcriptText: transcriptText
+      });
+      
+      let prompt: string;
+      if (dbPrompt) {
+        console.log('Using database prompt for core role objectives');
+        prompt = `${dbPrompt}
+
+Return ONLY a JSON object with these fields (use empty arrays if not found):
+{
+  "coreObjectives": ["Objective 1", "Objective 2"],
+  "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
+  "confidence": 0.7
+}`;
+      } else {
+        // Fallback to hardcoded prompt
+        console.log('Using fallback prompt for core role objectives');
+        prompt = `Analyze this business conversation and extract role-specific objectives and tasks:
 
 TRANSCRIPT:
 ${transcriptText}
@@ -104,7 +111,23 @@ Look for mentions of:
 - Primary activities in their role
 - Areas where they need help or support
 
-Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`
+Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+      }
+
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': process.env.ANTHROPIC_API_KEY!,
+          'anthropic-version': '2023-06-01'
+        },
+        body: JSON.stringify({
+          model: 'claude-3-5-sonnet-20241022',
+          max_tokens: 2500,
+          temperature: 0.2,
+          messages: [{
+            role: 'user',
+            content: prompt
           }]
         })
       });
@@ -126,7 +149,7 @@ Be specific and extract actual mentions from the conversation. Use moderate conf
       return {
         ...parsed,
         source: 'transcript' as const,
-        sourceDetails: { method: 'claude_analysis' }
+        sourceDetails: { method: 'claude_analysis', usingDatabasePrompt: !!dbPrompt }
       };
 
     } catch (error) {

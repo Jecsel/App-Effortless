@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { promptService } from './promptService';
 
 /*
 <important_code_snippet_instructions>
@@ -75,14 +76,21 @@ export async function generateBusinessOverview(
   }
 ): Promise<BusinessOverviewData> {
   try {
-    const response = await anthropic.messages.create({
-      model: DEFAULT_MODEL_STR,
-      max_tokens: 2000,
-      temperature: 0.3,
-      messages: [
-        {
-          role: "user",
-          content: `You are an AI assistant that extracts business overview information from meeting transcripts and user data. 
+    // Try to get prompt from database
+    const dbPrompt = await promptService.getPromptWithVariables('business_overview', {
+      industry: contactData.industry,
+      transcript: transcript,
+      contactData: JSON.stringify(contactData)
+    });
+    
+    let finalPrompt: string;
+    if (dbPrompt) {
+      console.log('Using database prompt for business overview');
+      finalPrompt = dbPrompt;
+    } else {
+      // Fallback to hardcoded prompt if database prompt not available
+      console.log('Using fallback prompt for business overview');
+      finalPrompt = `You are an AI assistant that extracts business overview information from meeting transcripts and user data. 
           
           Based on the provided transcript and user information, generate business overview data in JSON format.
           
@@ -163,7 +171,17 @@ export async function generateBusinessOverview(
           - evidence: Brief reasoning (string)
           
           Confidence levels:
-          90-100: Explicitly stated, 70-89: Strong inference, 50-69: Moderate inference, 30-49: Weak inference, 0-29: No evidence`
+          90-100: Explicitly stated, 70-89: Strong inference, 50-69: Moderate inference, 30-49: Weak inference, 0-29: No evidence`;
+    }
+    
+    const response = await anthropic.messages.create({
+      model: DEFAULT_MODEL_STR,
+      max_tokens: 2000,
+      temperature: 0.3,
+      messages: [
+        {
+          role: "user",
+          content: finalPrompt
         }
       ]
     });
