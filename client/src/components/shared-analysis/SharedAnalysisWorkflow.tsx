@@ -1709,14 +1709,23 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
                 submissionData={submissionData}
                 onDataChange={(data) => handleStepDataChange(3, data)}
                 onAiAnalyze={() => handleAiAnalyze(3)}
-                onNext={() => {
+                onNext={(e?: any) => {
                   // Show Step 4 video modal instead of directly navigating
                   console.log('[Workflow] Step 3 Next clicked - showing Step 4 video modal');
                   console.log('[DEBUG] Current step before:', currentStep);
                   console.log('[DEBUG] showStep4VideoModal before:', showStep4VideoModal);
+                  
+                  // Prevent default behavior if event exists
+                  if (e && e.preventDefault) {
+                    e.preventDefault();
+                  }
+                  
+                  // Set the modal to open
                   setShowStep4VideoModal(true);
                   console.log('[DEBUG] Set showStep4VideoModal to true');
-                  // Don't call nextStep() here - let the video modal handle navigation
+                  
+                  // Important: Don't call nextStep() here - let the video modal handle navigation
+                  // This ensures we stay on Step 3 while the video plays
                 }}
               />
               <AnalysisStatusIndicator 
@@ -1958,12 +1967,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       />
       
       {/* Step 4 Video Modal - Core Role Objectives */}
-      {console.log('[DEBUG] Rendering Step4VideoModal with showStep4VideoModal:', showStep4VideoModal)}
       <Step4VideoModal
         isOpen={showStep4VideoModal}
         onClose={() => setShowStep4VideoModal(false)}
         shareToken={shareToken || ''}
-        meetingId={meetingId?.toString()}
+        meetingId={meetingId}
         onAnalysisComplete={() => {
           console.log('Step 4 Core Role Objectives analysis complete');
           setAnalysisStatuses(prev => ({ ...prev, 4: 'complete' }));
@@ -1973,13 +1981,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }}
         onContinue={() => {
           // Navigate to Step 4 after video and analysis complete
+          console.log('[Workflow] Step 4 video modal Continue clicked');
+          console.log('[DEBUG] Current step:', currentStep);
           setShowStep4VideoModal(false);
           setStep4VideoShown(true);
-          nextStep(); // Move to Step 4
-          // Trigger Step 4 analysis if not already started
-          if (analysisStatuses[4] !== 'analyzing' && analysisStatuses[4] !== 'complete') {
-            handleAiAnalyze(4);
+          
+          // Only navigate if we're still on Step 3
+          if (currentStep === 3) {
+            console.log('[DEBUG] Navigating from Step 3 to Step 4');
+            nextStep(); // Move to Step 4
           }
+          
+          // Note: Step 4 analysis is already handled by the video modal itself
         }}
       />
       
@@ -1998,13 +2011,18 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         }}
         onContinue={() => {
           // Navigate to Step 5 after video and analysis complete
+          console.log('[Workflow] Step 5 video modal Continue clicked');
+          console.log('[DEBUG] Current step:', currentStep);
           setShowStep5VideoModal(false);
           setStep5VideoShown(true);
-          nextStep(); // Move to Step 5
-          // Trigger Step 5 analysis if not already started
-          if (analysisStatuses[5] !== 'analyzing' && analysisStatuses[5] !== 'complete') {
-            handleAiAnalyze(5);
+          
+          // Only navigate if we're still on Step 4
+          if (currentStep === 4) {
+            console.log('[DEBUG] Navigating from Step 4 to Step 5');
+            nextStep(); // Move to Step 5
           }
+          
+          // Note: Step 5 analysis is already handled by the video modal itself
         }}
       />
     </div>
