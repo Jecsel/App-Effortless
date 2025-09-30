@@ -46,6 +46,7 @@ const ApiTest = lazy(() => import("@/pages/api-test"));
 const ApiDocs = lazy(() => import("@/pages/api-docs"));
 const ContactDetail = lazy(() => import("@/pages/contact-detail"));
 const Tasks = lazy(() => import("@/pages/Tasks"));
+const TestSmartSelectors = lazy(() => import("@/pages/TestSmartSelectors"));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -104,6 +105,7 @@ function ProtectedRouter() {
       <Route path="/api-keys" component={ApiKeys} />
       <Route path="/api-test" component={ApiTest} />
       <Route path="/api-docs" component={ApiDocs} />
+      <Route path="/test-smart-selectors" component={TestSmartSelectors} />
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
       </Route>

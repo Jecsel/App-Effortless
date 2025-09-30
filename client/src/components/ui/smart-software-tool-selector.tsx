@@ -456,17 +456,17 @@ export function SmartSoftwareToolSelector({
                     <CommandGroup heading="Other">
                       <CommandItem
                         value="other-custom-tool"
-                        onSelect={() => handleSelect('Other')}
+                        onSelect={() => handleSelect('Other - Custom Tool')}
                         className="flex items-center justify-between"
                       >
                         <div className="flex items-center gap-2">
                           <Check
                             className={cn(
                               "w-4 h-4",
-                              value.includes('Other') ? "opacity-100" : "opacity-0"
+                              (value.includes('Other') || value.includes('Other - Custom Tool')) ? "opacity-100" : "opacity-0"
                             )}
                           />
-                          <span>Other (add custom below)</span>
+                          <span>Other - Custom Tool</span>
                         </div>
                       </CommandItem>
                     </CommandGroup>
