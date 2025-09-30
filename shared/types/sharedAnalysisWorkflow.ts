@@ -27,12 +27,14 @@ export const personalProfileSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   email: z.string().email("Valid email is required"),
   mobile: z.string().min(10, "Valid mobile number is required"),
-  birthday: z.string().nullable().optional(),
-  passions: z.string().nullable().optional(),
-  personality: z.string().nullable().optional(),
-  techComfortLevel: z.enum(['beginner', 'intermediate', 'advanced', 'expert']).optional(),
-  freeTimeActivities: z.string().nullable().optional(),
-  currentReading: z.string().nullable().optional(),
+  birthday: z.string().min(1, "Birthday is required"),
+  passions: z.string().min(1, "Passions are required"),
+  personality: z.string().min(1, "Personality traits are required"),
+  techComfortLevel: z.enum(['beginner', 'intermediate', 'advanced', 'expert'], {
+    required_error: "Tech comfort level is required"
+  }),
+  freeTimeActivities: z.string().min(1, "Free time activities are required"),
+  currentReading: z.string().min(1, "Current reading is required"),
 });
 
 export type PersonalProfile = z.infer<typeof personalProfileSchema>;
