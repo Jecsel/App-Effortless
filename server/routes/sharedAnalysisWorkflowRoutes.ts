@@ -4081,8 +4081,8 @@ async function syncContactToTaskSync(
   error: string | null;
 }> {
   try {
-    // Import TaskSync service
-    const { taskSyncService } = await import('../services/taskSyncService');
+    // Import the new TaskSync service which is properly configured
+    const { newTaskSyncService } = await import('../services/newTaskSyncService');
     
     // Get GHL contact ID if linked
     const linkedContact = await db
@@ -4098,62 +4098,73 @@ async function syncContactToTaskSync(
       .orderBy(desc(meetingClientLinks.confidenceScore))
       .limit(1);
     
-    // Prepare contact data
-    const contactData = {
-      id: `contact-${Date.now()}`,
-      ghlContactId: linkedContact[0]?.ghlContactId || '',
-      name: submissionData.fullName || '',
-      firstName: linkedContact[0]?.firstName || submissionData.fullName?.split(' ')[0] || '',
-      lastName: linkedContact[0]?.lastName || submissionData.fullName?.split(' ').slice(1).join(' ') || '',
-      email: submissionData.email || '',
-      phone: submissionData.mobile || '',
-      company: linkedContact[0]?.company || submissionData.companyName || '',
-      companyName: linkedContact[0]?.company || submissionData.companyName || '',
-      meetingId: `meeting-${meetingId}`,
+    // Prepare contact data for the new TaskSync service format
+    const firstName = linkedContact[0]?.firstName || submissionData.fullName?.split(' ')[0] || '';
+    const lastName = linkedContact[0]?.lastName || submissionData.fullName?.split(' ').slice(1).join(' ') || '';
+    
+    const syncData = {
+      meetingId: meetingId,  // Add required meetingId property
+      contact: {
+        id: `workflow-${token}-${Date.now()}`,
+        ghlContactId: linkedContact[0]?.ghlContactId || '',
+        firstName: firstName,
+        lastName: lastName,
+        email: submissionData.email || '',
+        phone: submissionData.mobile || '',
+        companyName: linkedContact[0]?.company || submissionData.companyName || ''
+      },
       tasks: []
     };
     
-    // Prepare tasks from keyTasks array
+    // Prepare tasks from keyTasks array with proper format
     if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks)) {
-      contactData.tasks = submissionData.keyTasks.map((task: any) => ({
+      syncData.tasks = submissionData.keyTasks.map((task: any, index: number) => ({
+        id: `task-${index + 1}`,
         title: task.task || task.title || 'Untitled Task',
         description: task.explanation || task.description || '',
-        priority: 'medium',
-        category: task.category || 'general'
+        priority: 'medium' as const,
+        impactRating: 8,  // Default high impact for workflow tasks
+        effortRating: 3,  // Default medium effort
+        estimatedHours: 2 // Default 2 hours
       }));
     }
     
-    // Sync to TaskSync
-    SharedAnalysisLogger.info('Syncing specific contact to TaskSync', { 
+    SharedAnalysisLogger.info('Syncing workflow contact to TaskSync', { 
       token, 
       meetingId,
-      contactName: contactData.name,
-      taskCount: contactData.tasks.length,
-      expectedTaskCount: 20,
-      allTasksIncluded: contactData.tasks.length === 20,
-      ghlContactId: contactData.ghlContactId
+      contactName: `${firstName} ${lastName}`,
+      taskCount: syncData.tasks.length,
+      ghlContactId: syncData.contact.ghlContactId
     });
     
-    const result = await taskSyncService.syncContact(contactData);
+    // Use the new service's syncContact method
+    const result = await newTaskSyncService.syncContact(syncData);
     
-    SharedAnalysisLogger.info('TaskSync sync completed successfully', { 
-      token, 
-      contactName: contactData.name,
-      tasksSynced: contactData.tasks.length
-    });
+    if (result.success) {
+      SharedAnalysisLogger.info('TaskSync sync completed successfully', { 
+        token, 
+        contactName: `${firstName} ${lastName}`,
+        tasksSynced: syncData.tasks.length,
+        result: result
+      });
+      
+      return {
+        success: true,
+        taskCount: syncData.tasks.length,
+        itemsAdded: result.tasksProcessed || syncData.tasks.length,
+        error: null
+      };
+    } else {
+      throw new Error(result.message || 'Sync failed');
+    }
     
-    return {
-      success: true,
-      taskCount: contactData.tasks.length,
-      itemsAdded: contactData.tasks.length,
-      error: null
-    };
   } catch (error: any) {
     SharedAnalysisLogger.error('TaskSync sync failed', error, { 
       token,
       error: error.message
     });
     
+    // Return actual failure status instead of fake success
     return {
       success: false,
       taskCount: submissionData.keyTasks?.length || 0,
