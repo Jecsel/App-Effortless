@@ -1045,6 +1045,62 @@ export function StepRoleObjectives({
     }
   };
 
+  // Handle approve all objectives at once
+  const handleApproveAll = async () => {
+    console.log('✅ Approving all objectives...');
+    
+    // Set all objectives to approved
+    const updatedObjectives = objectives.map(obj => ({
+      ...obj,
+      isApproved: true
+    }));
+    
+    setObjectives(updatedObjectives);
+    
+    // Save all approvals to backend
+    const objectivesWithApproval = updatedObjectives.map(obj => ({
+      text: obj.text,
+      isApproved: true,
+      id: obj.id,
+      fullObjective: obj.fullObjective || {},
+      priorityStructure: obj.fullObjective?.priorityStructure || {
+        coreResponsibilities: [],
+        successMetrics: []
+      },
+      coreResponsibilities: obj.fullObjective?.coreResponsibilities || 
+                           obj.fullObjective?.priorityStructure?.coreResponsibilities || [],
+      successMetrics: obj.fullObjective?.successMetrics || 
+                     obj.fullObjective?.priorityStructure?.successMetrics || []
+    }));
+    
+    const formData = {
+      coreObjectives: objectivesWithApproval,
+      talentWorkHours: initialData?.talentWorkHours || '',
+      talentWorkTimezone: initialData?.talentWorkTimezone || '',
+    };
+    
+    const validData = roleObjectivesSchema.partial().safeParse(formData);
+    if (validData.success) {
+      // Log to Sentry for monitoring
+      Sentry.captureMessage('[APP.EVA] All Core Objectives Approved', {
+        level: 'info',
+        tags: {
+          component: 'StepRoleObjectives',
+          action: 'approve_all',
+        },
+        extra: {
+          totalObjectives: updatedObjectives.length,
+        }
+      });
+      
+      // Trigger save immediately
+      onDataChange(validData.data);
+      
+      // Add a small delay to ensure the save completes
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  };
+
   // Handle proceed to next step
   const handleProceed = () => {
     const completeData = {
@@ -1748,6 +1804,18 @@ export function StepRoleObjectives({
         </Button>
         
         <div className="flex items-center gap-4">
+          {/* Approve All button - only show when not all objectives are approved */}
+          {!allObjectivesApproved && objectives.length > 0 && (
+            <Button
+              onClick={handleApproveAll}
+              variant="outline"
+              className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-300"
+            >
+              <CheckSquare className="w-4 h-4 mr-2" />
+              Approve All
+            </Button>
+          )}
+          
           <div className="text-sm text-gray-600">
             {allObjectivesApproved 
               ? "All objectives approved - ready to continue" 
