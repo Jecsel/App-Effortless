@@ -1711,3 +1711,26 @@ export type ApiKey = typeof apiKeys.$inferSelect;
 export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
 export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
 export type InsertApiKeyUsage = z.infer<typeof insertApiKeyUsageSchema>;
+
+// Application Configuration Table
+export const appConfig = pgTable('app_config', {
+  id: serial('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  value: text('value').notNull(),
+  description: text('description'),
+  dataType: text('data_type').notNull().default('string'), // 'string', 'boolean', 'number', 'json'
+  category: text('category').notNull().default('general'), // 'general', 'analysis', 'ui', 'api'
+  isEditable: boolean('is_editable').default(true),
+  lastModifiedBy: integer('last_modified_by').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const insertAppConfigSchema = createInsertSchema(appConfig).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type AppConfig = typeof appConfig.$inferSelect;
+export type InsertAppConfig = z.infer<typeof insertAppConfigSchema>;

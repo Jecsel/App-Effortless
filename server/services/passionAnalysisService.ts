@@ -2,6 +2,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 interface PassionAnalysisResult {
   passions: string;
@@ -102,12 +103,32 @@ export class PassionAnalysisService {
   }
 
   private async buildPassionAnalysisPrompt(transcript: string, participantName?: string): Promise<string> {
-    // Always use hardcoded prompt for now
-    SharedAnalysisLogger.info('Using hardcoded prompt for passion analysis');
+    // Check if we should use hardcoded prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
     const participantContext = participantName 
       ? `Focus specifically on ${participantName}'s statements, but consider all speakers for context.`
       : 'Analyze all participants, but focus on the main client/customer being interviewed.';
 
+    if (!useHardcoded) {
+      // Try to use database prompt
+      SharedAnalysisLogger.info('Attempting to use database prompt for passion analysis');
+      const dbPrompt = await promptService.getPromptWithVariables('passion', {
+        participantContext,
+        transcript
+      });
+      
+      if (dbPrompt) {
+        SharedAnalysisLogger.info('Using database prompt for passion analysis');
+        return dbPrompt;
+      }
+      
+      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+    } else {
+      SharedAnalysisLogger.info('Using hardcoded prompt for passion analysis (toggle enabled)');
+    }
+
+    // Use hardcoded prompt
     return `I want you to find out what this person is really passionate about - the stuff that lights them up outside of work. This is a TradieVA strategy session, so let's dig into what makes them tick as a person.
 
 ${participantContext}

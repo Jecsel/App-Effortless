@@ -10,6 +10,7 @@ import {
   apiKeyUsage,
   analysisPrompts,
   analysisPromptHistory,
+  appConfig,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -29,7 +30,9 @@ import {
   type AnalysisPrompt,
   type InsertAnalysisPrompt,
   type AnalysisPromptHistorY,
-  type InsertAnalysisPromptHistory
+  type InsertAnalysisPromptHistory,
+  type AppConfig,
+  type InsertAppConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, ilike } from "drizzle-orm";
@@ -109,6 +112,14 @@ export interface IStorage {
   createAnalysisPromptHistory(history: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY>;
   getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]>;
   revertAnalysisPrompt(promptId: number, versionId: number, userId: number): Promise<AnalysisPrompt | undefined>;
+  
+  // App Config methods
+  getAppConfig(key: string): Promise<AppConfig | undefined>;
+  getAllAppConfigs(): Promise<AppConfig[]>;
+  getAppConfigsByCategory(category: string): Promise<AppConfig[]>;
+  createAppConfig(config: InsertAppConfig): Promise<AppConfig>;
+  updateAppConfig(key: string, value: string, userId?: number): Promise<AppConfig | undefined>;
+  deleteAppConfig(key: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -813,6 +824,41 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return revertedPrompt || undefined;
+  }
+
+  // App Config methods
+  async getAppConfig(key: string): Promise<AppConfig | undefined> {
+    const [config] = await db.select().from(appConfig).where(eq(appConfig.key, key));
+    return config || undefined;
+  }
+  
+  async getAllAppConfigs(): Promise<AppConfig[]> {
+    return db.select().from(appConfig).orderBy(appConfig.category, appConfig.key);
+  }
+  
+  async getAppConfigsByCategory(category: string): Promise<AppConfig[]> {
+    return db.select().from(appConfig).where(eq(appConfig.category, category)).orderBy(appConfig.key);
+  }
+  
+  async createAppConfig(config: InsertAppConfig): Promise<AppConfig> {
+    const [newConfig] = await db.insert(appConfig).values(config).returning();
+    return newConfig;
+  }
+  
+  async updateAppConfig(key: string, value: string, userId?: number): Promise<AppConfig | undefined> {
+    const [updated] = await db.update(appConfig)
+      .set({ 
+        value, 
+        lastModifiedBy: userId,
+        updatedAt: new Date() 
+      })
+      .where(eq(appConfig.key, key))
+      .returning();
+    return updated || undefined;
+  }
+  
+  async deleteAppConfig(key: string): Promise<void> {
+    await db.delete(appConfig).where(eq(appConfig.key, key));
   }
 
   // Trigger TaskSync after analysis creation
