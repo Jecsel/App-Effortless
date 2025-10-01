@@ -3493,6 +3493,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           onClose={() => setIsAnalyzing(false)}
           analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
           analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
+          analysisType={
+            // Determine analysis type based on the message content
+            analysisProgress.message?.toLowerCase().includes('key task') ? 'keyTasks' : 
+            analysisProgress.message?.toLowerCase().includes('objective') ? 'roleObjectives' :
+            'roleObjectives' // Default to role objectives
+          }
         />
       )}
       
