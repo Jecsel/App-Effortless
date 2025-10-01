@@ -789,7 +789,7 @@ export class AIWorkflowAnalyzer {
 
       ## CRITICAL REQUIREMENTS:
       1. Identify 3-4 core role outcomes based on the conversation
-      2. Each outcome should have 3-5 tasks that directly contribute to achieving it
+      2. Each outcome should have 5-7 tasks that directly contribute to achieving it
       3. Every task MUST follow "Verb Noun Tool Frequency" format
       4. Success explanations must reference specific challenges from the conversation
       5. Group related tasks under their corresponding outcome
