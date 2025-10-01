@@ -680,13 +680,14 @@ export class AIWorkflowAnalyzer {
 
       ## Step by step instruction:
       Step 1: Identify EXACTLY ${actualObjectivesCount} core role outcomes from the conversation
-      Step 2: For each outcome, determine which tasks directly contribute to achieving it
+      Step 2: For each outcome, generate AT LEAST 5 tasks (up to 7) that directly contribute to achieving it
       Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
+      Step 6: Verify each outcome has minimum 5 tasks before finalizing
 
       ## Instruction:
-      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges.
+      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges. CRITICAL: Each outcome category MUST contain AT LEAST 5 tasks - never fewer.
 
       Structure the output as follows:
 
@@ -812,13 +813,14 @@ export class AIWorkflowAnalyzer {
 
       ## CRITICAL REQUIREMENTS:
       1. Identify 3-4 core role outcomes based on the conversation
-      2. Each outcome should have 5-7 tasks that directly contribute to achieving it
+      2. Each outcome MUST have MINIMUM 5 tasks (maximum 7 tasks) that directly contribute to achieving it
       3. Every task MUST follow "Verb Noun Tool Frequency" format
       4. Success explanations must reference specific challenges from the conversation
       5. Group related tasks under their corresponding outcome
       6. Ensure tasks have direct causal relationships to their outcome
       7. Include timing/frequency for EVERY task (Within X Minutes/Hours, Daily, Weekly, Real-time, etc.)
       8. Base outcomes and tasks on transcript content, supplemented with industry standards if needed
+      9. IMPORTANT: Never generate fewer than 5 tasks per outcome - this is a strict minimum requirement
     `;
   }
 
