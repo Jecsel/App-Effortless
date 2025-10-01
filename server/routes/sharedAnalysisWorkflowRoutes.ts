@@ -3985,6 +3985,90 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
   }
 });
 
+// Sync tasks when Step 5 is approved
+router.post('/:token/sync-tasks', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Starting TaskSync sync for Step 5 approval', { token });
+    
+    // Get the submission data
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow submission not found'
+      });
+    }
+    
+    const submissionData = submission[0];
+    
+    // Check if key tasks exist
+    const keyTasks = submissionData.keyTasks as any[];
+    if (!keyTasks || keyTasks.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No key tasks available to sync'
+      });
+    }
+    
+    // Get the meeting ID from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+    
+    const meetingId = shareLink[0].meetingId;
+    
+    // Perform the sync
+    const syncResult = await syncContactToTaskSync(submissionData, meetingId, token);
+    
+    // Update the submission with sync status
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        taskSyncStatus: syncResult,
+        taskSyncedAt: syncResult.success ? new Date() : null,
+        lastModifiedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    
+    SharedAnalysisLogger.info('TaskSync sync completed', { 
+      token, 
+      success: syncResult.success,
+      taskCount: syncResult.taskCount,
+      error: syncResult.error 
+    });
+    
+    res.json({
+      success: true,
+      syncStatus: syncResult
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to sync tasks', error, { token: req.params.token });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to sync tasks',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Helper function to sync specific contact to TaskSync
 async function syncContactToTaskSync(
   submissionData: any,
