@@ -1684,7 +1684,7 @@ router.post('/:token/step/:stepNumber/analyze', async (req, res) => {
             // For new objectives, return the new format with default approval status
             return {
               text: obj.objective,
-              isApproved: false,
+              isApproved: true,  // Default to approved
               id: index
             };
           }) || [];
@@ -6547,7 +6547,7 @@ router.post('/:token/generate-objectives', async (req, res) => {
     // Transform objectives to the format expected by the database and frontend
     const objectives = (phase2Result.coreRoleObjectives || []).map((obj: any) => ({
       text: `${obj.keyPriority}: ${obj.coreResponsibilities[0]}`, // Create a summary text
-      isApproved: false,
+      isApproved: true,  // Default to approved
       fullObjective: obj // Store the complete objective structure
     }));
     

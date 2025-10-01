@@ -1672,12 +1672,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         // Transform complex objectives structure to simple text/isApproved format
         const transformedObjectives = Array.isArray(value) ? value.map((obj: any) => {
           if (typeof obj === 'string') {
-            return { text: obj, isApproved: false };
+            return { text: obj, isApproved: true };
           }
           
           // Map complex objective to simple format
           const text = obj.objective || obj.text || '';
-          const isApproved = obj.isApproved !== undefined ? obj.isApproved : false;
+          const isApproved = obj.isApproved !== undefined ? obj.isApproved : true;
           
           // Fix invalid categories
           let category = obj.category || 'operational';
