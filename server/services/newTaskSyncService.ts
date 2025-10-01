@@ -191,11 +191,25 @@ class NewTaskSyncService {
         '/api/sync/contacts',
         '/sync/contacts',
         '/api/v1/contacts/sync',
-        '/contacts/sync'
+        '/contacts/sync',
+        // Fallback URLs without "contact" in them
+        '/api/v1/sync/tasks',
+        '/api/v1/tasks/sync',
+        '/api/sync/tasks',
+        '/api/tasks/sync',
+        '/sync/tasks',
+        '/api/v1/sync',
+        '/api/sync',
+        '/sync'
       ];
 
       for (const endpoint of syncEndpoints) {
         try {
+          // Log when using fallback URLs
+          if (!endpoint.includes('contact')) {
+            console.log(`🔄 [TaskSync] Using fallback URL (no /contact): ${endpoint}`);
+          }
+          
           const response = await this.client.post(endpoint, payload);
           
           // Check if response is JSON (not HTML)
