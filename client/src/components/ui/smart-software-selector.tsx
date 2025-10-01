@@ -1,9 +1,10 @@
 // SmartSoftwareSelector - Industry-aware software tool selection with checkboxes
 import React, { useState, useMemo } from 'react';
-import { Check, ChevronDown, X, Package } from 'lucide-react';
+import { Check, ChevronDown, X, Package, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
@@ -43,6 +44,8 @@ export function SmartSoftwareSelector({
 }: SmartSoftwareSelectorProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [customToolName, setCustomToolName] = useState('');
 
   // Ensure value is always an array
   const safeValue = React.useMemo(() => {
@@ -111,10 +114,32 @@ export function SmartSoftwareSelector({
   }, [searchQuery, recommendedTools]);
 
   const handleToolToggle = (toolValue: string) => {
-    if (safeValue.includes(toolValue)) {
-      onChange(safeValue.filter(v => v !== toolValue));
+    if (toolValue === 'Other - Custom Tool') {
+      // Toggle the custom input display
+      setShowCustomInput(!showCustomInput);
+      // If turning off, also remove "Other - Custom Tool" from selection
+      if (showCustomInput) {
+        onChange(safeValue.filter(v => v !== 'Other - Custom Tool'));
+      }
     } else {
-      onChange([...safeValue, toolValue]);
+      if (safeValue.includes(toolValue)) {
+        onChange(safeValue.filter(v => v !== toolValue));
+      } else {
+        onChange([...safeValue, toolValue]);
+      }
+    }
+  };
+
+  const handleAddCustomTool = () => {
+    if (customToolName.trim()) {
+      // Add the custom tool to the list
+      const newTools = [...safeValue];
+      if (!newTools.includes(customToolName.trim())) {
+        newTools.push(customToolName.trim());
+      }
+      onChange(newTools);
+      setCustomToolName('');
+      // Keep the custom input visible for adding more tools
     }
   };
 
@@ -242,13 +267,13 @@ export function SmartSoftwareSelector({
                 >
                   <div className={cn(
                     "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                    safeValue.includes('Other - Custom Tool') 
+                    showCustomInput 
                       ? "bg-primary text-primary-foreground" 
                       : "opacity-50"
                   )}>
                     <Check className={cn(
                       "h-4 w-4",
-                      safeValue.includes('Other - Custom Tool') ? "opacity-100" : "opacity-0"
+                      showCustomInput ? "opacity-100" : "opacity-0"
                     )} />
                   </div>
                   <div className="flex-1">
@@ -261,6 +286,36 @@ export function SmartSoftwareSelector({
           </Command>
         </PopoverContent>
       </Popover>
+
+      {/* Custom Tool Input Field */}
+      {showCustomInput && (
+        <div className="flex items-center gap-2">
+          <Input
+            type="text"
+            placeholder="Enter custom tool name..."
+            value={customToolName}
+            onChange={(e) => setCustomToolName(e.target.value)}
+            onKeyPress={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAddCustomTool();
+              }
+            }}
+            disabled={disabled}
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            onClick={handleAddCustomTool}
+            disabled={disabled || !customToolName.trim()}
+            size="sm"
+            className="shrink-0"
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            Add Tool
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
