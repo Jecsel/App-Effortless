@@ -26,6 +26,10 @@ import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import * as Sentry from '@sentry/react';
 import { CoreOutcome } from '@shared/types';
 import { useQuery } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 // Core Role Outcomes types and validation (temporary until shared types are available)
 interface CoreRoleOutcomes {
@@ -123,10 +127,18 @@ export const StepKeyTasks = memo(function StepKeyTasks({
   const [localGroupedOutcomes, setLocalGroupedOutcomes] = useState<any[]>([]);
   const [talentWorkHours, setTalentWorkHours] = useState(initialData.talentWorkHours || '');
   const [talentWorkTimezone, setTalentWorkTimezone] = useState(initialData.talentWorkTimezone || '');
+  
+  // TaskSync state
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'success' | 'error'>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [tasksSynced, setTasksSynced] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<KeyTask | null>(null);
   const [selectedTaskIndex, setSelectedTaskIndex] = useState<number | null>(null);
+  
+  const { toast } = useToast();
   const [filterType, setFilterType] = useState<'all' | 'delegate' | 'keep'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
@@ -895,6 +907,69 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       coreOutcomes[category as keyof CoreRoleOutcomes].tasks.length > 0
     );
   }, [outcomesToRender, coreOutcomes]);
+  
+  // Handle TaskSync sync
+  const handleSyncTasks = useCallback(async () => {
+    if (!canProceed) {
+      toast({
+        title: "No tasks to sync",
+        description: "Please ensure you have tasks before syncing.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    setIsSyncing(true);
+    setSyncStatus('syncing');
+    setSyncError(null);
+    
+    try {
+      const response = await apiRequest(`/api/shared-workflow/${shareToken}/sync-tasks`, {
+        method: 'POST'
+      });
+      
+      if (response.success && response.syncStatus) {
+        if (response.syncStatus.success) {
+          setSyncStatus('success');
+          setTasksSynced(true);
+          toast({
+            title: "Tasks synced successfully!",
+            description: `${response.syncStatus.taskCount} tasks have been synced to TaskSync.`,
+          });
+          
+          // Update the workflow data after successful sync
+          onDataChange({
+            keyTasks: outcomesToRender.length > 0 ? 
+              outcomesToRender.flatMap((outcome: any) => outcome.tasks || []) : 
+              keyTasks,
+            coreOutcomes,
+            talentWorkHours,
+            talentWorkTimezone
+          });
+        } else {
+          setSyncStatus('error');
+          setSyncError(response.syncStatus.error || 'Failed to sync tasks');
+          toast({
+            title: "Sync failed",
+            description: response.syncStatus.error || "Failed to sync tasks to TaskSync. You can retry or continue.",
+            variant: "destructive"
+          });
+        }
+      } else {
+        throw new Error('Unexpected response format');
+      }
+    } catch (error: any) {
+      setSyncStatus('error');
+      setSyncError(error.message || 'Failed to sync tasks');
+      toast({
+        title: "Sync error", 
+        description: "Unable to sync tasks. Please check your connection and try again.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [canProceed, shareToken, outcomesToRender, keyTasks, coreOutcomes, talentWorkHours, talentWorkTimezone, onDataChange, toast]);
 
   // Optimistic navigation with loading state
   const handleNext = useCallback(() => {
@@ -1520,25 +1595,76 @@ export const StepKeyTasks = memo(function StepKeyTasks({
       </CardContent>
     </Card>
 
+    {/* Sync Status Alert */}
+    {syncStatus === 'success' && (
+      <Alert className="mb-4 border-green-200 bg-green-50">
+        <CheckCircle2 className="h-4 w-4 text-green-600" />
+        <AlertDescription className="text-green-800">
+          Tasks successfully synced to TaskSync! You can now proceed to the final review.
+        </AlertDescription>
+      </Alert>
+    )}
+    
+    {syncStatus === 'error' && (
+      <Alert className="mb-4 border-yellow-200 bg-yellow-50">
+        <AlertTriangle className="h-4 w-4 text-yellow-600" />
+        <AlertDescription className="text-yellow-800">
+          {syncError || 'Failed to sync tasks. You can retry or continue without syncing.'}
+        </AlertDescription>
+      </Alert>
+    )}
+    
     {/* Navigation */}
     <div className="flex justify-between items-center pt-6">
       <Button variant="outline" onClick={onBack} data-testid="button-back">
         Back
       </Button>
-      <Button 
-        onClick={handleNext} 
-        disabled={!canProceed || isTransitioning}
-        data-testid="button-next"
-      >
-        {isTransitioning ? (
-          <>
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            Processing...
-          </>
-        ) : (
-          'Next: Communication Preferences'
+      
+      <div className="flex gap-2">
+        {!tasksSynced && (
+          <Button
+            onClick={handleSyncTasks}
+            disabled={!canProceed || isSyncing}
+            variant="default"
+            data-testid="button-sync-tasks"
+          >
+            {isSyncing ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Syncing Tasks...
+              </>
+            ) : syncStatus === 'error' ? (
+              <>
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Retry Sync
+              </>
+            ) : (
+              <>
+                <Zap className="w-4 h-4 mr-2" />
+                Approve & Sync Tasks
+              </>
+            )}
+          </Button>
         )}
-      </Button>
+        
+        <Button 
+          onClick={handleNext} 
+          disabled={!tasksSynced || isTransitioning}
+          variant={tasksSynced ? "default" : "outline"}
+          data-testid="button-next"
+        >
+          {isTransitioning ? (
+            <>
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              Processing...
+            </>
+          ) : (
+            <>
+              {tasksSynced ? 'Continue to Final Review' : 'Next (Sync Required)'}
+            </>
+          )}
+        </Button>
+      </div>
     </div>
       </div>
 

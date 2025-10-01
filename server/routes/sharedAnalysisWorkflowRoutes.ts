@@ -3985,6 +3985,184 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
   }
 });
 
+// Sync tasks when Step 5 is approved
+router.post('/:token/sync-tasks', async (req, res) => {
+  try {
+    const { token } = req.params;
+    
+    SharedAnalysisLogger.info('Starting TaskSync sync for Step 5 approval', { token });
+    
+    // Get the submission data
+    const submission = await db
+      .select()
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
+      .limit(1);
+    
+    if (submission.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workflow submission not found'
+      });
+    }
+    
+    const submissionData = submission[0];
+    
+    // Check if key tasks exist
+    const keyTasks = submissionData.keyTasks as any[];
+    if (!keyTasks || keyTasks.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No key tasks available to sync'
+      });
+    }
+    
+    // Get the meeting ID from share link
+    const shareLink = await db
+      .select()
+      .from(analysisShareLinks)
+      .where(eq(analysisShareLinks.shareToken, token))
+      .limit(1);
+    
+    if (shareLink.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Share link not found'
+      });
+    }
+    
+    const meetingId = shareLink[0].meetingId;
+    
+    // Perform the sync
+    const syncResult = await syncContactToTaskSync(submissionData, meetingId, token);
+    
+    // Update the submission with sync status
+    await db
+      .update(sharedAnalysisWorkflowSubmissions)
+      .set({
+        taskSyncStatus: syncResult,
+        taskSyncedAt: syncResult.success ? new Date() : null,
+        lastModifiedAt: new Date()
+      })
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token));
+    
+    SharedAnalysisLogger.info('TaskSync sync completed', { 
+      token, 
+      success: syncResult.success,
+      taskCount: syncResult.taskCount,
+      error: syncResult.error 
+    });
+    
+    res.json({
+      success: true,
+      syncStatus: syncResult
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error('Failed to sync tasks', error, { token: req.params.token });
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to sync tasks',
+      error: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+// Helper function to sync specific contact to TaskSync
+async function syncContactToTaskSync(
+  submissionData: any,
+  meetingId: number,
+  token: string
+): Promise<{
+  success: boolean;
+  taskCount: number;
+  itemsAdded: number;
+  error: string | null;
+}> {
+  try {
+    // Import TaskSync service
+    const { taskSyncService } = await import('../services/taskSyncService');
+    
+    // Get GHL contact ID if linked
+    const linkedContact = await db
+      .select({
+        ghlContactId: ghlContacts.ghlContactId,
+        firstName: ghlContacts.firstName,
+        lastName: ghlContacts.lastName,
+        company: ghlContacts.companyName
+      })
+      .from(meetingClientLinks)
+      .leftJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+      .where(eq(meetingClientLinks.meetingId, meetingId))
+      .orderBy(desc(meetingClientLinks.confidenceScore))
+      .limit(1);
+    
+    // Prepare contact data
+    const contactData = {
+      id: `contact-${Date.now()}`,
+      ghlContactId: linkedContact[0]?.ghlContactId || '',
+      name: submissionData.fullName || '',
+      firstName: linkedContact[0]?.firstName || submissionData.fullName?.split(' ')[0] || '',
+      lastName: linkedContact[0]?.lastName || submissionData.fullName?.split(' ').slice(1).join(' ') || '',
+      email: submissionData.email || '',
+      phone: submissionData.mobile || '',
+      company: linkedContact[0]?.company || submissionData.companyName || '',
+      companyName: linkedContact[0]?.company || submissionData.companyName || '',
+      meetingId: `meeting-${meetingId}`,
+      tasks: []
+    };
+    
+    // Prepare tasks from keyTasks array
+    if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks)) {
+      contactData.tasks = submissionData.keyTasks.map((task: any) => ({
+        title: task.task || task.title || 'Untitled Task',
+        description: task.explanation || task.description || '',
+        priority: 'medium',
+        category: task.category || 'general'
+      }));
+    }
+    
+    // Sync to TaskSync
+    SharedAnalysisLogger.info('Syncing specific contact to TaskSync', { 
+      token, 
+      meetingId,
+      contactName: contactData.name,
+      taskCount: contactData.tasks.length,
+      expectedTaskCount: 20,
+      allTasksIncluded: contactData.tasks.length === 20,
+      ghlContactId: contactData.ghlContactId
+    });
+    
+    const result = await taskSyncService.syncContact(contactData);
+    
+    SharedAnalysisLogger.info('TaskSync sync completed successfully', { 
+      token, 
+      contactName: contactData.name,
+      tasksSynced: contactData.tasks.length
+    });
+    
+    return {
+      success: true,
+      taskCount: contactData.tasks.length,
+      itemsAdded: contactData.tasks.length,
+      error: null
+    };
+  } catch (error: any) {
+    SharedAnalysisLogger.error('TaskSync sync failed', error, { 
+      token,
+      error: error.message
+    });
+    
+    return {
+      success: false,
+      taskCount: submissionData.keyTasks?.length || 0,
+      itemsAdded: 0,
+      error: error.message || 'Failed to sync to TaskSync'
+    };
+  }
+}
+
 // Complete the entire workflow
 router.post('/:token/complete', async (req, res) => {
   try {
@@ -4080,7 +4258,7 @@ router.post('/:token/complete', async (req, res) => {
 
     try {
       if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks) && submissionData.keyTasks.length > 0) {
-        // Get the meeting to find the user
+        // Get the meeting ID from share link
         const shareLink = await db
           .select()
           .from(analysisShareLinks)
@@ -4088,62 +4266,17 @@ router.post('/:token/complete', async (req, res) => {
           .limit(1);
 
         if (shareLink.length > 0) {
-          const meeting = await db
-            .select()
-            .from(meetings)
-            .where(eq(meetings.id, shareLink[0].meetingId))
-            .limit(1);
-
-          if (meeting.length > 0) {
-            // Import the sync scheduler and trigger TaskSync sync
-            const { globalSyncScheduler } = await import('../services/syncScheduler');
-            
-            // Execute TaskSync sync SYNCHRONOUSLY (await the result)
-            try {
-              const result = await globalSyncScheduler.executeSync(meeting[0].userId, 'tasksync', 'auto');
-              
-              if (result.success) {
-                SharedAnalysisLogger.info('Auto-sync to TaskSync completed for shared workflow', { 
-                  token, 
-                  contactName: submissionData.fullName,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: result.itemsAdded
-                });
-                
-                syncResult = {
-                  success: true,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: result.itemsAdded || 0,
-                  error: null
-                };
-              } else {
-                SharedAnalysisLogger.error('Auto-sync to TaskSync failed for shared workflow', result, { 
-                  token,
-                  contactName: submissionData.fullName 
-                });
-                
-                syncResult = {
-                  success: false,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: 0,
-                  error: result.error || 'TaskSync synchronization failed'
-                };
-              }
-            } catch (syncError: any) {
-              SharedAnalysisLogger.error('Auto-sync error for shared workflow', syncError, { 
-                token,
-                contactName: submissionData.fullName 
-              });
-              
-              syncResult = {
-                success: false,
-                taskCount: submissionData.keyTasks?.length || 0,
-                itemsAdded: 0,
-                error: syncError.message || 'Failed to sync tasks'
-              };
-            }
-          } else {
-            syncResult.error = 'Meeting not found';
+          const meetingId = shareLink[0].meetingId;
+          
+          // Use the new direct sync function for this specific contact
+          syncResult = await syncContactToTaskSync(submissionData, meetingId, token);
+          
+          if (!syncResult.success) {
+            // Log the failure but don't block workflow completion
+            SharedAnalysisLogger.warn('TaskSync sync failed but workflow will complete', {
+              token,
+              error: syncResult.error
+            });
           }
         } else {
           syncResult.error = 'Share link not found';
