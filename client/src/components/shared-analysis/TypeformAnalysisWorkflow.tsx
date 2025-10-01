@@ -14,7 +14,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
 import { SmartSoftwareSelector } from '@/components/ui/smart-software-selector';
-import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { TimeAllocationSection } from './TimeAllocationSection';
 import { Button } from '@/components/ui/button';
@@ -2576,20 +2575,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               onChange={handleResponseChange}
               industries={industries}
               placeholder="Select software tools..."
-              disabled={false}
-            />
-          );
-        }
-        
-        // Special case for company values - use the SmartValueSelector
-        if (currentQuestion.id === 'coreCompanyValues') {
-          const industries = responses['industryType'] || [];
-          return (
-            <SmartValueSelector
-              value={items}
-              onChange={handleResponseChange}
-              industries={industries}
-              placeholder="Select company values..."
               disabled={false}
             />
           );
