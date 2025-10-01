@@ -804,7 +804,7 @@ export class AIWorkflowAnalyzer {
             ]
           }
         ],
-        "totalTaskCount": 9,
+        "totalTaskCount": 24,
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
