@@ -40,7 +40,7 @@ const STAGE_PROGRESS_RANGES = {
 const VIDEO_CONFIGS = {
   roleObjectives: {
     platform: 'youtube',
-    videoId: '4B-4WHMr3JU',
+    videoId: 'gkRV7rM8sww',
     title: 'TradieVA - Behind the scenes - Meet the talent',
     embedUrl: (id: string) => `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=1&modestbranding=1&rel=0&start=0&playsinline=1`
   },
