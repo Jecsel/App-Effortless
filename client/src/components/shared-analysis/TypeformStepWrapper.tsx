@@ -246,12 +246,12 @@ export function TypeformStepWrapper({
                   >
                     {questionNumber === totalQuestions ? (
                       <>
-                        Approve
+                        Complete
                         <Check className="w-4 h-4" />
                       </>
                     ) : (
                       <>
-                        Approve
+                        Complete
                         <ChevronDown className="w-4 h-4" />
                       </>
                     )}
