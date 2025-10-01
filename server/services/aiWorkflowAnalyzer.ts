@@ -680,14 +680,14 @@ export class AIWorkflowAnalyzer {
 
       ## Step by step instruction:
       Step 1: Identify EXACTLY ${actualObjectivesCount} core role outcomes from the conversation
-      Step 2: For each outcome, generate AT LEAST 5 tasks (up to 7) that directly contribute to achieving it
+      Step 2: For each outcome, generate EXACTLY 5 tasks that directly contribute to achieving it
       Step 3: Write a brief explanation of how these tasks overcome challenges and ensure success
       Step 4: Format each task in "Verb Noun Tool Frequency" structure
       Step 5: Organize everything under clear headings following the template
-      Step 6: Verify each outcome has minimum 5 tasks before finalizing
+      Step 6: Verify each outcome has exactly 5 tasks before finalizing
 
       ## Instruction:
-      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges. CRITICAL: Each outcome category MUST contain AT LEAST 5 tasks - never fewer.
+      Analyze the conversation to identify critical tasks organized by core role outcomes (you MUST generate EXACTLY ${actualObjectivesCount} outcomes). For each outcome, explain how the listed tasks will ensure success and address key challenges. CRITICAL: Each outcome category MUST contain EXACTLY 5 tasks - no more, no less.
 
       Structure the output as follows:
 
@@ -723,8 +723,6 @@ export class AIWorkflowAnalyzer {
       - [Task 3 in Verb Noun Tool Frequency format]
       - [Task 4 in Verb Noun Tool Frequency format]
       - [Task 5 in Verb Noun Tool Frequency format]
-      - [Task 6 in Verb Noun Tool Frequency format]
-      - [Task 7 in Verb Noun Tool Frequency format]
 
       [Outcome 2 Name]
       How these tasks ensure success: [Brief explanation]
@@ -733,7 +731,6 @@ export class AIWorkflowAnalyzer {
       - [Task 3 in Verb Noun Tool Frequency format]
       - [Task 4 in Verb Noun Tool Frequency format]
       - [Task 5 in Verb Noun Tool Frequency format]
-      - [Task 6 in Verb Noun Tool Frequency format]
 
       [Outcome 3 Name]
       How these tasks ensure success: [Brief explanation]
@@ -742,7 +739,6 @@ export class AIWorkflowAnalyzer {
       - [Task 3 in Verb Noun Tool Frequency format]
       - [Task 4 in Verb Noun Tool Frequency format]
       - [Task 5 in Verb Noun Tool Frequency format]
-      - [Task 6 in Verb Noun Tool Frequency format]
 
       [Outcome 4 Name] (if applicable)
       How these tasks ensure success: [Brief explanation]
@@ -751,7 +747,6 @@ export class AIWorkflowAnalyzer {
       - [Task 3 in Verb Noun Tool Frequency format]
       - [Task 4 in Verb Noun Tool Frequency format]
       - [Task 5 in Verb Noun Tool Frequency format]
-      - [Task 6 in Verb Noun Tool Frequency format]
 
       ## OUTPUT STRUCTURE (JSON):
       Return ONLY the following JSON structure with EXACTLY ${actualObjectivesCount} core outcomes.
@@ -775,7 +770,6 @@ export class AIWorkflowAnalyzer {
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]"
             ]
           },
@@ -787,8 +781,6 @@ export class AIWorkflowAnalyzer {
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]"
             ]
           },
@@ -796,7 +788,6 @@ export class AIWorkflowAnalyzer {
             "outcomeName": "[Clear, action-oriented outcome name]",
             "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
-              "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
@@ -805,7 +796,7 @@ export class AIWorkflowAnalyzer {
             ]
           }
         ],
-        "totalTaskCount": 24,
+        "totalTaskCount": 20,
         "workHours": "Preferred work hours if mentioned",
         "workTimezone": "Timezone if mentioned",
         "overallConfidence": 0.8
@@ -813,14 +804,14 @@ export class AIWorkflowAnalyzer {
 
       ## CRITICAL REQUIREMENTS:
       1. Identify 3-4 core role outcomes based on the conversation
-      2. Each outcome MUST have MINIMUM 5 tasks (maximum 7 tasks) that directly contribute to achieving it
+      2. Each outcome MUST have EXACTLY 5 tasks that directly contribute to achieving it
       3. Every task MUST follow "Verb Noun Tool Frequency" format
       4. Success explanations must reference specific challenges from the conversation
       5. Group related tasks under their corresponding outcome
       6. Ensure tasks have direct causal relationships to their outcome
       7. Include timing/frequency for EVERY task (Within X Minutes/Hours, Daily, Weekly, Real-time, etc.)
       8. Base outcomes and tasks on transcript content, supplemented with industry standards if needed
-      9. IMPORTANT: Never generate fewer than 5 tasks per outcome - this is a strict minimum requirement
+      9. IMPORTANT: Generate exactly 5 tasks per outcome - no more, no less
     `;
   }
 
