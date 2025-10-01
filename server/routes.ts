@@ -2416,6 +2416,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // App Config API endpoints
+  app.get('/api/config/prompt-mode', requireAuth, async (req: any, res: any) => {
+    try {
+      const { configService } = await import('./services/configService');
+      const useHardcoded = await configService.useHardcodedPrompts();
+      res.json({ useHardcoded });
+    } catch (error) {
+      console.error('Error fetching prompt mode config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch prompt mode configuration' });
+    }
+  });
+  
+  app.put('/api/config/prompt-mode', requireAuth, async (req: any, res: any) => {
+    try {
+      const { useHardcoded } = req.body;
+      const userId = req.user?.id;
+      
+      if (typeof useHardcoded !== 'boolean') {
+        return res.status(400).json({ error: 'useHardcoded must be a boolean value' });
+      }
+      
+      const { configService } = await import('./services/configService');
+      await configService.setUseHardcodedPrompts(useHardcoded, userId);
+      
+      // Clear prompt cache to ensure changes take effect immediately
+      promptService.invalidateCache();
+      
+      res.json({ success: true, useHardcoded });
+    } catch (error) {
+      console.error('Error updating prompt mode config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to update prompt mode configuration' });
+    }
+  });
+
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');
   app.use('/api/webhooks', webhookRouter);

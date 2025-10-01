@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Switch } from '@/components/ui/switch';
 import { 
   Save, 
   History, 
@@ -22,7 +23,8 @@ import {
   Info,
   Code,
   Plus,
-  Trash2
+  Trash2,
+  Settings
 } from 'lucide-react';
 import {
   Dialog,
@@ -83,6 +85,43 @@ export function AnalysisPrompts() {
   const [editedDescription, setEditedDescription] = useState('');
   const [editedExamples, setEditedExamples] = useState('');
   const [changeReason, setChangeReason] = useState('');
+  const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
+
+  // Fetch prompt mode configuration
+  const { data: promptModeConfig } = useQuery({
+    queryKey: ['/api/config/prompt-mode'],
+    enabled: true,
+    onSuccess: (data: { useHardcoded: boolean }) => {
+      setUseHardcoded(data.useHardcoded);
+    }
+  });
+
+  // Update prompt mode mutation
+  const updatePromptModeMutation = useMutation({
+    mutationFn: async (newValue: boolean) => {
+      return apiRequest('/api/config/prompt-mode', {
+        method: 'PUT',
+        data: { useHardcoded: newValue }
+      });
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'Success', 
+        description: `Switched to ${data.useHardcoded ? 'hardcoded' : 'database'} prompts` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/config/prompt-mode'] });
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to update prompt mode', 
+        variant: 'destructive' 
+      });
+      console.error('Prompt mode update error:', error);
+      // Revert the toggle on error
+      setUseHardcoded(!useHardcoded);
+    }
+  });
 
   // Fetch all prompts
   const { data: prompts = [], isLoading } = useQuery<AnalysisPrompt[]>({
@@ -167,6 +206,12 @@ export function AnalysisPrompts() {
     });
   };
 
+  // Handle prompt mode toggle
+  const handlePromptModeToggle = (checked: boolean) => {
+    setUseHardcoded(checked);
+    updatePromptModeMutation.mutate(checked);
+  };
+
   return (
     <div className="container mx-auto p-6 max-w-7xl" data-testid="page-analysis-prompts">
       <div className="mb-8">
@@ -176,6 +221,45 @@ export function AnalysisPrompts() {
           Changes are versioned and can be reverted at any time.
         </p>
       </div>
+
+      {/* Prompt Mode Toggle */}
+      <Card className="mb-6">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Prompt Source Mode
+              </CardTitle>
+              <CardDescription>
+                Choose between database-configured prompts (editable) or hardcoded prompts (stable)
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {useHardcoded ? 'Hardcoded Prompts' : 'Database Prompts'}
+              </span>
+              <Switch
+                checked={useHardcoded}
+                onCheckedChange={handlePromptModeToggle}
+                disabled={updatePromptModeMutation.isPending}
+                data-testid="toggle-prompt-mode"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        {useHardcoded && (
+          <CardContent className="pt-0">
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Using hardcoded prompts. Editing is disabled as prompts are built into the code.
+                Toggle off to use database prompts which can be edited below.
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        )}
+      </Card>
 
       <Tabs value={activeCategory} onValueChange={setActiveCategory} className="space-y-4">
         <TabsList className="grid grid-cols-3 lg:grid-cols-6 w-full">
@@ -331,6 +415,8 @@ export function AnalysisPrompts() {
                                   <Button 
                                     onClick={() => handleEdit(prompt)} 
                                     size="sm"
+                                    disabled={useHardcoded}
+                                    title={useHardcoded ? "Switch to database prompts to enable editing" : "Edit prompt"}
                                     data-testid={`button-edit-${prompt.id}`}
                                   >
                                     <Edit className="h-4 w-4 mr-1" />
