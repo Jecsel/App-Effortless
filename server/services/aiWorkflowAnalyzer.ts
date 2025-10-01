@@ -772,13 +772,7 @@ export class AIWorkflowAnalyzer {
             "tasks": [
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
-              "[Task in Verb Noun Tool Frequency format]"
-            ]
-          },
-          {
-            "outcomeName": "[Clear, action-oriented outcome name]",
-            "successExplanation": "[How these tasks overcome challenges and ensure success]",
-            "tasks": [
+              "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]"
@@ -788,6 +782,22 @@ export class AIWorkflowAnalyzer {
             "outcomeName": "[Clear, action-oriented outcome name]",
             "successExplanation": "[How these tasks overcome challenges and ensure success]",
             "tasks": [
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]"
+            ]
+          },
+          {
+            "outcomeName": "[Clear, action-oriented outcome name]",
+            "successExplanation": "[How these tasks overcome challenges and ensure success]",
+            "tasks": [
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
+              "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]",
               "[Task in Verb Noun Tool Frequency format]"
