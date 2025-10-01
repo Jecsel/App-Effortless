@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
-import { SmartSoftwareSelector } from '@/components/ui/smart-software-selector';
+import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { TimeAllocationSection } from './TimeAllocationSection';
 import { Button } from '@/components/ui/button';
@@ -2566,15 +2566,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           );
         }
         
-        // Special case for software tools - use the SmartSoftwareSelector
-        if (currentQuestion.id === 'currentSoftwareTools') {
+        // Special case for company values - use the SmartValueSelector
+        if (currentQuestion.id === 'coreCompanyValues') {
           const industries = responses['industryType'] || [];
           return (
-            <SmartSoftwareSelector
+            <SmartValueSelector
               value={items}
               onChange={handleResponseChange}
               industries={industries}
-              placeholder="Select software tools..."
+              placeholder="Select company values..."
               disabled={false}
             />
           );
