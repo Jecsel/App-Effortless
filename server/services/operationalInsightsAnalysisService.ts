@@ -385,6 +385,7 @@ INFERENCE RULES:
 - For service businesses: assume customer communication challenges
 - Use confidence 0.3-0.5 for inferred data, 0.6-0.8 for explicit mentions
 - Always populate all fields, even with intelligent defaults if needed`;
+      }
       
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -559,9 +560,8 @@ INFERENCE RULES:
       };
       
       return result;
-
     } catch (error) {
-      
+      console.error('[OperationalInsightsAnalysisService] Error analyzing transcript:', error);
       return null;
     }
   }

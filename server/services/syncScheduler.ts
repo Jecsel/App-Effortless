@@ -44,8 +44,17 @@ export class SyncScheduler {
       this.startSchedule(schedule);
     }
     
-    // Run initial cleanup
-    await meetingCleanupService.runCleanup();
+    // Delay initial cleanup to avoid blocking server startup
+    // This gives the server time to start listening on port 5000
+    setTimeout(async () => {
+      console.log('🧹 Running initial meeting cleanup (delayed for server startup)...');
+      try {
+        await meetingCleanupService.runCleanup();
+        console.log('✅ Initial meeting cleanup completed');
+      } catch (error) {
+        console.error('❌ Initial meeting cleanup failed:', error);
+      }
+    }, 30000); // Wait 30 seconds after server starts
     
     // Schedule periodic cleanup every 6 hours
     setInterval(async () => {
@@ -119,15 +128,18 @@ export class SyncScheduler {
       clearInterval(this.intervals.get(key)!);
     }
 
-    // Check if sync is overdue and run immediately
+    // Check if sync is overdue and run with delay to avoid blocking server startup
     const now = new Date();
     if (schedule.nextRunAt && schedule.nextRunAt <= now) {
-      
-      // Run overdue sync immediately but don't await it
-      this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl' | 'tasksync', 'scheduled')
-        .catch(error => {
-          console.error('Background sync error:', error);
-        });
+      console.log(`⏰ Sync for ${schedule.syncType} is overdue, scheduling to run in 45 seconds...`);
+      // Delay overdue syncs to give server time to start properly
+      setTimeout(() => {
+        console.log(`🔄 Running overdue ${schedule.syncType} sync for user ${schedule.userId}`);
+        this.executeSync(schedule.userId, schedule.syncType as 'zoom' | 'ghl' | 'tasksync', 'scheduled')
+          .catch(error => {
+            console.error('Background sync error:', error);
+          });
+      }, 45000); // Wait 45 seconds before running overdue syncs
     }
 
     // Set up the scheduled sync interval
