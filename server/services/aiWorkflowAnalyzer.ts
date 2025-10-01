@@ -720,24 +720,37 @@ export class AIWorkflowAnalyzer {
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format]
+      - [Task 5 in Verb Noun Tool Frequency format]
+      - [Task 6 in Verb Noun Tool Frequency format]
+      - [Task 7 in Verb Noun Tool Frequency format]
 
       [Outcome 2 Name]
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format]
+      - [Task 5 in Verb Noun Tool Frequency format]
+      - [Task 6 in Verb Noun Tool Frequency format]
 
       [Outcome 3 Name]
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format]
+      - [Task 5 in Verb Noun Tool Frequency format]
+      - [Task 6 in Verb Noun Tool Frequency format]
 
       [Outcome 4 Name] (if applicable)
       How these tasks ensure success: [Brief explanation]
       - [Task 1 in Verb Noun Tool Frequency format]
       - [Task 2 in Verb Noun Tool Frequency format]
       - [Task 3 in Verb Noun Tool Frequency format]
+      - [Task 4 in Verb Noun Tool Frequency format]
+      - [Task 5 in Verb Noun Tool Frequency format]
+      - [Task 6 in Verb Noun Tool Frequency format]
 
       ## OUTPUT STRUCTURE (JSON):
       Return ONLY the following JSON structure with EXACTLY ${actualObjectivesCount} core outcomes.
