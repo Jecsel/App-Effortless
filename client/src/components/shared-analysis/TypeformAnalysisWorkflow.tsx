@@ -107,6 +107,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // State for editing Core Responsibilities and Success Metrics
   const [editingStates, setEditingStates] = useState<Record<string, { editingResponsibilities: boolean; editingMetrics: boolean }>>({});
   
+  // Track which steps have been marked as complete
+  const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
+  
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
     workflowState,
@@ -117,7 +120,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     updateStepData,
     getStepData,
     analyzeStep,
-    completeWorkflow
+    completeWorkflow,
+    markStepComplete
   } = workflow;
   
   console.log('TypeformAnalysisWorkflow initialized with shareToken:', shareToken);
@@ -595,6 +599,45 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const timeAllocationFieldIds = ['adminWork', 'clientWork', 'businessDevelopment', 'other'];
   const isTimeAllocationField = currentQuestion && timeAllocationFieldIds.includes(currentQuestion.id);
   const timeAllocationStartIndex = questions.findIndex(q => q.id === 'adminWork');
+  
+  // Function to check if all required fields for a step are complete
+  const checkStepCompletion = useCallback((stepNumber: number, currentResponses: Record<string, any>) => {
+    // Get all questions for this step
+    const stepQuestions = questions.filter(q => q.fieldPath.startsWith(`step${stepNumber}.`));
+    
+    // Check if all required questions for this step have responses
+    for (const question of stepQuestions) {
+      if (question.required) {
+        const response = getResponseByPath(question.fieldPath, currentResponses);
+        
+        // Check if response is empty
+        if (response === undefined || response === null || response === '' || 
+            (Array.isArray(response) && response.length === 0)) {
+          return false; // Step is not complete
+        }
+      }
+    }
+    
+    // All required fields are filled
+    return true;
+  }, [questions]);
+  
+  // Mark a step as complete if not already marked
+  const markStepAsComplete = useCallback(async (stepNumber: number) => {
+    if (!completedSteps.has(stepNumber)) {
+      try {
+        await markStepComplete(stepNumber);
+        setCompletedSteps(prev => {
+          const newSet = new Set(prev);
+          newSet.add(stepNumber);
+          return newSet;
+        });
+        console.log(`Step ${stepNumber} marked as complete`);
+      } catch (error) {
+        console.error(`Failed to mark step ${stepNumber} as complete:`, error);
+      }
+    }
+  }, [completedSteps, markStepComplete]);
   
   // Helper Functions for AI Field Data Processing
   const getResponseByPath = useCallback((path: string, responses: Record<string, any>): any => {
@@ -2181,6 +2224,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     }
     
+    // Check and mark step completion before moving to next question
+    // Check if we're leaving a step (moving from one step to another)
+    if (currentQuestion) {
+      const currentStepMatch = currentQuestion.fieldPath.match(/step(\d+)/);
+      if (currentStepMatch) {
+        const currentStep = parseInt(currentStepMatch[1]);
+        
+        // Check if the current step is complete
+        if (checkStepCompletion(currentStep, responses)) {
+          await markStepAsComplete(currentStep);
+        }
+      }
+    }
+    
     // Move to next question or complete
     if (currentQuestionIndex < questions.length - 1) {
       let nextIndex = currentQuestionIndex + 1;
@@ -2225,7 +2282,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Complete the workflow
       await handleComplete();
     }
-  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis, triggerKeyTasksAnalysis, isTimeAllocationField, timeAllocationFieldIds]);
+  }, [currentQuestion, responses, errors, currentQuestionIndex, questions, useOptimizedMode, pendingChangesCount, flushPendingChanges, changeCount, forceProgressiveSave, triggerProgressiveAnalysis, triggerKeyTasksAnalysis, isTimeAllocationField, timeAllocationFieldIds, checkStepCompletion, markStepAsComplete]);
   
   const handlePrevious = useCallback(async () => {
     // Flush any pending optimized saves before navigation
@@ -2281,6 +2338,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       // Save final section
       await saveCurrentSection();
+      
+      // Mark all steps 2-5 as complete if they haven't been marked yet
+      console.log('Marking all steps as complete before workflow completion...');
+      const stepsToComplete = [2, 3, 4, 5];
+      for (const stepNumber of stepsToComplete) {
+        // Check if step has required fields filled
+        if (checkStepCompletion(stepNumber, responses)) {
+          await markStepAsComplete(stepNumber);
+        } else {
+          console.log(`Step ${stepNumber} is not fully complete, marking anyway for workflow completion`);
+          // For steps 4 and 5 which might be auto-generated, mark complete anyway
+          if (stepNumber === 4 || stepNumber === 5) {
+            await markStepAsComplete(stepNumber);
+          }
+        }
+      }
+      
+      // Wait a moment for the step completion to process
+      await new Promise(resolve => setTimeout(resolve, 500));
       
       // Complete workflow
       await completeWorkflow();
