@@ -7,38 +7,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import * as Sentry from '@sentry/react';
-
-// Business motivational quotes
-const MOTIVATIONAL_QUOTES = [
-  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
-  { text: "The way to get started is to quit talking and begin doing.", author: "Walt Disney" },
-  { text: "Don't be afraid to give up the good to go for the great.", author: "John D. Rockefeller" },
-  { text: "I find that the harder I work, the more luck I seem to have.", author: "Thomas Jefferson" },
-  { text: "Success usually comes to those who are too busy to be looking for it.", author: "Henry David Thoreau" },
-  { text: "The road to success and the road to failure are almost exactly the same.", author: "Colin R. Davis" },
-  { text: "Success is walking from failure to failure with no loss of enthusiasm.", author: "Winston Churchill" },
-  { text: "Opportunities don't happen. You create them.", author: "Chris Grosser" },
-  { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
-  { text: "The only place where success comes before work is in the dictionary.", author: "Vidal Sassoon" },
-  { text: "Success is not how high you have climbed, but how you make a positive difference to the world.", author: "Roy T. Bennett" },
-  { text: "The difference between ordinary and extraordinary is that little extra.", author: "Jimmy Johnson" },
-  { text: "The only limit to our realization of tomorrow will be our doubts of today.", author: "Franklin D. Roosevelt" },
-  { text: "It does not matter how slowly you go as long as you do not stop.", author: "Confucius" },
-  { text: "Everything you've ever wanted is on the other side of fear.", author: "George Addair" },
-  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
-  { text: "I never dreamed about success, I worked for it.", author: "Estée Lauder" },
-  { text: "Success is not the key to happiness. Happiness is the key to success.", author: "Albert Schweitzer" },
-  { text: "The secret of success is to do the common thing uncommonly well.", author: "John D. Rockefeller Jr." },
-  { text: "Stop chasing the money and start chasing the passion.", author: "Tony Hsieh" },
-  { text: "All progress takes place outside the comfort zone.", author: "Michael John Bobak" },
-  { text: "The ones who are crazy enough to think they can change the world, are the ones that do.", author: "Steve Jobs" },
-  { text: "Success is liking yourself, liking what you do, and liking how you do it.", author: "Maya Angelou" },
-  { text: "If you really want to do something, you'll find a way. If you don't, you'll find an excuse.", author: "Jim Rohn" },
-  { text: "The successful warrior is the average man, with laser-like focus.", author: "Bruce Lee" }
-];
 
 interface AIAnalysisProgressModalProps {
   isOpen: boolean;
@@ -71,10 +42,11 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
   analysisStage,
   error
 }) => {
-  const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
-  const [fadeClass, setFadeClass] = useState('opacity-100');
   const [internalProgress, setInternalProgress] = useState(0);
   const [hasLoggedOpen, setHasLoggedOpen] = useState(false);
+  
+  // YouTube video ID from the shorts URL
+  const youtubeVideoId = '4B-4WHMr3JU';
 
   // Log modal open event to Sentry
   useEffect(() => {
@@ -149,27 +121,7 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
     return () => clearInterval(interval);
   }, [isOpen, analysisStage, externalProgress]);
 
-  // Rotate quotes every 4 seconds
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const interval = setInterval(() => {
-      setFadeClass('opacity-0');
-      setTimeout(() => {
-        setCurrentQuoteIndex((prev) => (prev + 1) % MOTIVATIONAL_QUOTES.length);
-        setFadeClass('opacity-100');
-        
-        // Log quote rotation
-        const nextQuote = MOTIVATIONAL_QUOTES[(currentQuoteIndex + 1) % MOTIVATIONAL_QUOTES.length];
-        console.log('📊 [APP.EVA] AI Analysis Modal quote rotated', { 
-          quoteAuthor: nextQuote.author,
-          quoteIndex: (currentQuoteIndex + 1) % MOTIVATIONAL_QUOTES.length
-        });
-      }, 300);
-    }, 4000);
-
-    return () => clearInterval(interval);
-  }, [isOpen, currentQuoteIndex]);
+  // No longer rotating quotes - showing video instead
 
   // Auto-close on completion (but not if there's an error)
   useEffect(() => {
@@ -182,69 +134,61 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
     }
   }, [analysisStage, error, onClose]);
 
-  const currentQuote = MOTIVATIONAL_QUOTES[currentQuoteIndex];
-
   return (
     <Dialog open={isOpen} onOpenChange={() => {}}>
       <DialogContent 
-        className="sm:max-w-[600px] bg-white dark:bg-gray-950"
+        className="sm:max-w-[700px] bg-white dark:bg-gray-950"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader className="text-center">
-          <DialogTitle className="flex items-center justify-center gap-2 text-xl">
-            <Sparkles className="w-6 h-6 text-blue-600 animate-pulse" />
-            <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              We're doing some awesome analysis to make sure we get the best talent for you
-            </span>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+            <PlayCircle className="w-5 h-5 text-gray-600" />
+            <span>Watch This Brief Introduction</span>
           </DialogTitle>
-          <DialogDescription className="text-base mt-2 text-muted-foreground">
-            {error ? (
-              <span className="text-red-600">An error occurred. Please try again.</span>
-            ) : (
-              STAGE_MESSAGES[analysisStage]
-            )}
+          <DialogDescription className="text-sm text-muted-foreground">
+            BuildersVA Strategy Session (APB) - Toby Searle
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-6 py-4">
-          {/* Progress Bar */}
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-              <span>Progress</span>
+        <div className="space-y-4 py-4">
+          {/* Analysis Status */}
+          <div className="flex items-center gap-2 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg">
+            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+            <div className="flex-1">
+              <span className="text-sm text-blue-700 dark:text-blue-300 font-medium">
+                Analysis Running
+              </span>
+              <span className="text-sm text-blue-600 dark:text-blue-400 ml-2">
+                {STAGE_MESSAGES[analysisStage]}
+              </span>
+            </div>
+          </div>
+
+          {/* YouTube Video */}
+          {!error && (
+            <div className="relative w-full bg-black rounded-lg overflow-hidden" style={{ paddingBottom: '56.25%' }}>
+              <iframe 
+                className="absolute top-0 left-0 w-full h-full"
+                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&loop=1&playlist=${youtubeVideoId}&controls=1&modestbranding=1&rel=0`}
+                title="TradieVA - Behind the scenes - Meet the talent"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          )}
+
+          {/* Progress Bar at bottom of video */}
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+              <span>Analysis processing while you watch...</span>
               <span>{Math.round(internalProgress)}%</span>
             </div>
             <Progress 
               value={internalProgress} 
-              className="h-2 bg-gray-200 dark:bg-gray-800"
+              className="h-1.5 bg-gray-200 dark:bg-gray-800"
             />
           </div>
-
-          {/* Motivational Quote */}
-          {!error && (
-            <div 
-              className={cn(
-                "p-6 bg-gradient-to-br from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 rounded-lg transition-opacity duration-300",
-                fadeClass
-              )}
-            >
-              <blockquote className="space-y-2">
-                <p className="text-lg italic text-gray-700 dark:text-gray-300 leading-relaxed">
-                  "{currentQuote.text}"
-                </p>
-                <footer className="text-sm text-gray-600 dark:text-gray-400">
-                  — {currentQuote.author}
-                </footer>
-              </blockquote>
-            </div>
-          )}
-
-          {/* Loading Indicator */}
-          {analysisStage !== 'complete' && !error && (
-            <div className="flex justify-center">
-              <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-            </div>
-          )}
 
           {/* Error Message with Better UX */}
           {error && (
@@ -260,6 +204,29 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
                 className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors text-sm font-medium"
               >
                 Continue
+              </button>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          {!error && (
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={onClose}
+                className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 font-medium transition-colors"
+                data-testid="button-cancel-analysis"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  // Keep modal open - do nothing on click
+                  console.log('[APP.EVA] User chose to wait for analysis');
+                }}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
+                data-testid="button-wait-analysis"
+              >
+                Wait for Analysis
               </button>
             </div>
           )}
