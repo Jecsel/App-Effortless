@@ -4172,7 +4172,7 @@ router.post('/:token/complete', async (req, res) => {
 
     try {
       if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks) && submissionData.keyTasks.length > 0) {
-        // Get the meeting to find the user
+        // Get the meeting ID from share link
         const shareLink = await db
           .select()
           .from(analysisShareLinks)
@@ -4180,62 +4180,17 @@ router.post('/:token/complete', async (req, res) => {
           .limit(1);
 
         if (shareLink.length > 0) {
-          const meeting = await db
-            .select()
-            .from(meetings)
-            .where(eq(meetings.id, shareLink[0].meetingId))
-            .limit(1);
-
-          if (meeting.length > 0) {
-            // Import the sync scheduler and trigger TaskSync sync
-            const { globalSyncScheduler } = await import('../services/syncScheduler');
-            
-            // Execute TaskSync sync SYNCHRONOUSLY (await the result)
-            try {
-              const result = await globalSyncScheduler.executeSync(meeting[0].userId, 'tasksync', 'auto');
-              
-              if (result.success) {
-                SharedAnalysisLogger.info('Auto-sync to TaskSync completed for shared workflow', { 
-                  token, 
-                  contactName: submissionData.fullName,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: result.itemsAdded
-                });
-                
-                syncResult = {
-                  success: true,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: result.itemsAdded || 0,
-                  error: null
-                };
-              } else {
-                SharedAnalysisLogger.error('Auto-sync to TaskSync failed for shared workflow', result, { 
-                  token,
-                  contactName: submissionData.fullName 
-                });
-                
-                syncResult = {
-                  success: false,
-                  taskCount: submissionData.keyTasks?.length || 0,
-                  itemsAdded: 0,
-                  error: result.error || 'TaskSync synchronization failed'
-                };
-              }
-            } catch (syncError: any) {
-              SharedAnalysisLogger.error('Auto-sync error for shared workflow', syncError, { 
-                token,
-                contactName: submissionData.fullName 
-              });
-              
-              syncResult = {
-                success: false,
-                taskCount: submissionData.keyTasks?.length || 0,
-                itemsAdded: 0,
-                error: syncError.message || 'Failed to sync tasks'
-              };
-            }
-          } else {
-            syncResult.error = 'Meeting not found';
+          const meetingId = shareLink[0].meetingId;
+          
+          // Use the new direct sync function for this specific contact
+          syncResult = await syncContactToTaskSync(submissionData, meetingId, token);
+          
+          if (!syncResult.success) {
+            // Log the failure but don't block workflow completion
+            SharedAnalysisLogger.warn('TaskSync sync failed but workflow will complete', {
+              token,
+              error: syncResult.error
+            });
           }
         } else {
           syncResult.error = 'Share link not found';
