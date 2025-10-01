@@ -345,20 +345,25 @@ router.get('/:token/state', async (req, res) => {
 
     const submissionData = submission.length > 0 ? submission[0] : null;
 
-    // Fetch the GHL contact ID from meetingClientLinks table
+    // Fetch the GHL contact ID from meetingClientLinks table by joining with ghlContacts
     let ghlContactId = null;
     if (submissionData && submissionData.meetingId) {
       const meetingLink = await db
         .select({
-          ghlContactId: meetingClientLinks.ghlContactId
+          ghlContactId: ghlContacts.ghlContactId
         })
         .from(meetingClientLinks)
+        .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
         .where(eq(meetingClientLinks.meetingId, submissionData.meetingId))
         .orderBy(desc(meetingClientLinks.confidenceScore))
         .limit(1);
       
       if (meetingLink.length > 0 && meetingLink[0].ghlContactId) {
         ghlContactId = meetingLink[0].ghlContactId;
+        SharedAnalysisLogger.info('Found GHL contact ID via meeting link', { 
+          meetingId: submissionData.meetingId, 
+          ghlContactId 
+        });
       }
     }
 
@@ -4328,19 +4333,24 @@ router.get('/meeting/:meetingId/state', async (req, res) => {
       workflowState = await WorkflowStepManager.initializeWorkflow(tempToken, meetingId);
     }
 
-    // Fetch the GHL contact ID from meetingClientLinks table
+    // Fetch the GHL contact ID from meetingClientLinks table by joining with ghlContacts
     let ghlContactId = null;
     const meetingLink = await db
       .select({
-        ghlContactId: meetingClientLinks.ghlContactId
+        ghlContactId: ghlContacts.ghlContactId
       })
       .from(meetingClientLinks)
+      .innerJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
       .where(eq(meetingClientLinks.meetingId, meetingId))
       .orderBy(desc(meetingClientLinks.confidenceScore))
       .limit(1);
     
     if (meetingLink.length > 0 && meetingLink[0].ghlContactId) {
       ghlContactId = meetingLink[0].ghlContactId;
+      SharedAnalysisLogger.info('Found GHL contact ID via meeting link', { 
+        meetingId, 
+        ghlContactId 
+      });
     }
 
     res.json({
