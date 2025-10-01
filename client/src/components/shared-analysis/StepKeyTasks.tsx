@@ -26,7 +26,7 @@ import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import * as Sentry from '@sentry/react';
 import { CoreOutcome } from '@shared/types';
 import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '@lib/queryClient';
+import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
@@ -937,17 +937,14 @@ export const StepKeyTasks = memo(function StepKeyTasks({
             description: `${response.syncStatus.taskCount} tasks have been synced to TaskSync.`,
           });
           
-          // Save sync status to the workflow data
+          // Update the workflow data after successful sync
           onDataChange({
-            ...{
-              keyTasks: outcomesToRender.length > 0 ? 
-                outcomesToRender.flatMap((outcome: any) => outcome.tasks || []) : 
-                keyTasks,
-              coreOutcomes,
-              talentWorkHours,
-              talentWorkTimezone
-            },
-            tasksSyncedToTaskSync: true
+            keyTasks: outcomesToRender.length > 0 ? 
+              outcomesToRender.flatMap((outcome: any) => outcome.tasks || []) : 
+              keyTasks,
+            coreOutcomes,
+            talentWorkHours,
+            talentWorkTimezone
           });
         } else {
           setSyncStatus('error');
