@@ -3985,6 +3985,98 @@ router.get('/:token/step/:stepNumber/data', async (req, res) => {
   }
 });
 
+// Helper function to sync specific contact to TaskSync
+async function syncContactToTaskSync(
+  submissionData: any,
+  meetingId: number,
+  token: string
+): Promise<{
+  success: boolean;
+  taskCount: number;
+  itemsAdded: number;
+  error: string | null;
+}> {
+  try {
+    // Import TaskSync service
+    const { TaskSyncService } = await import('../services/taskSyncService');
+    const taskSyncService = new TaskSyncService();
+    
+    // Get GHL contact ID if linked
+    const linkedContact = await db
+      .select({
+        ghlContactId: ghlContacts.ghlContactId,
+        firstName: ghlContacts.firstName,
+        lastName: ghlContacts.lastName,
+        company: ghlContacts.companyName
+      })
+      .from(meetingClientLinks)
+      .leftJoin(ghlContacts, eq(meetingClientLinks.ghlContactId, ghlContacts.id))
+      .where(eq(meetingClientLinks.meetingId, meetingId))
+      .orderBy(desc(meetingClientLinks.confidenceScore))
+      .limit(1);
+    
+    // Prepare contact data
+    const contactData = {
+      id: `contact-${Date.now()}`,
+      ghlContactId: linkedContact[0]?.ghlContactId || '',
+      name: submissionData.fullName || '',
+      firstName: linkedContact[0]?.firstName || submissionData.fullName?.split(' ')[0] || '',
+      lastName: linkedContact[0]?.lastName || submissionData.fullName?.split(' ').slice(1).join(' ') || '',
+      email: submissionData.email || '',
+      phone: submissionData.mobile || '',
+      company: linkedContact[0]?.company || submissionData.companyName || '',
+      companyName: linkedContact[0]?.company || submissionData.companyName || '',
+      meetingId: `meeting-${meetingId}`,
+      tasks: []
+    };
+    
+    // Prepare tasks from keyTasks array
+    if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks)) {
+      contactData.tasks = submissionData.keyTasks.map((task: any) => ({
+        title: task.task || task.title || 'Untitled Task',
+        description: task.explanation || task.description || '',
+        priority: 'medium',
+        category: task.category || 'general'
+      }));
+    }
+    
+    // Sync to TaskSync
+    SharedAnalysisLogger.info('Syncing specific contact to TaskSync', { 
+      token, 
+      contactName: contactData.name,
+      taskCount: contactData.tasks.length,
+      ghlContactId: contactData.ghlContactId
+    });
+    
+    const result = await taskSyncService.syncContact(contactData);
+    
+    SharedAnalysisLogger.info('TaskSync sync completed successfully', { 
+      token, 
+      contactName: contactData.name,
+      tasksSynced: contactData.tasks.length
+    });
+    
+    return {
+      success: true,
+      taskCount: contactData.tasks.length,
+      itemsAdded: contactData.tasks.length,
+      error: null
+    };
+  } catch (error: any) {
+    SharedAnalysisLogger.error('TaskSync sync failed', error, { 
+      token,
+      error: error.message
+    });
+    
+    return {
+      success: false,
+      taskCount: submissionData.keyTasks?.length || 0,
+      itemsAdded: 0,
+      error: error.message || 'Failed to sync to TaskSync'
+    };
+  }
+}
+
 // Complete the entire workflow
 router.post('/:token/complete', async (req, res) => {
   try {
