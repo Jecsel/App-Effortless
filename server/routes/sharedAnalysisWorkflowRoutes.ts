@@ -3998,8 +3998,7 @@ async function syncContactToTaskSync(
 }> {
   try {
     // Import TaskSync service
-    const { TaskSyncService } = await import('../services/taskSyncService');
-    const taskSyncService = new TaskSyncService();
+    const { taskSyncService } = await import('../services/taskSyncService');
     
     // Get GHL contact ID if linked
     const linkedContact = await db
@@ -4043,8 +4042,11 @@ async function syncContactToTaskSync(
     // Sync to TaskSync
     SharedAnalysisLogger.info('Syncing specific contact to TaskSync', { 
       token, 
+      meetingId,
       contactName: contactData.name,
       taskCount: contactData.tasks.length,
+      expectedTaskCount: 20,
+      allTasksIncluded: contactData.tasks.length === 20,
       ghlContactId: contactData.ghlContactId
     });
     
