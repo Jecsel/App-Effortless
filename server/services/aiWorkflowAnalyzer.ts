@@ -1834,7 +1834,7 @@ Transcript: ${transcript}`
       data.coreObjectives = challenges.map((challengeObj: any) => {
         const challengeText = typeof challengeObj === 'string' ? challengeObj : challengeObj.challenge;
         return `Address ${challengeText.toLowerCase().replace(/[.!?]$/, '')}`;
-      }).slice(0, 3);
+      }).slice(0, 7);
 
       data.keyTasks = challenges.map((challengeObj: any) => {
         const challengeText = typeof challengeObj === 'string' ? challengeObj : challengeObj.challenge;
@@ -1844,7 +1844,7 @@ Transcript: ${transcript}`
           priority: 'high' as const,
           estimatedHours: 20
         };
-      }).slice(0, 3);
+      }).slice(0, 7);
       
       overallConfidence = 0.8;
     }
