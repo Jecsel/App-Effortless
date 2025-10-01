@@ -75,6 +75,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [isSaving, setIsSaving] = useState(false);
   const [useOptimizedMode, setUseOptimizedMode] = useState(true); // Toggle for optimized vs immediate saves
   const [lastSavedResponses, setLastSavedResponses] = useState<Record<string, any>>({});
+  const [analysisType, setAnalysisType] = useState<'roleObjectives' | 'keyTasks'>('roleObjectives'); // Explicit analysis type tracking
   
   // Re-analysis state for objectives
   const [isReAnalyzing, setIsReAnalyzing] = useState(false);
@@ -1702,6 +1703,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Trigger progressive analysis after Step 3
   const triggerProgressiveAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
+    setAnalysisType('roleObjectives'); // Set explicit type for role objectives
     
     // Show initial progress
     setAnalysisProgress({
@@ -1799,6 +1801,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Trigger Key Tasks generation after all Core Objectives are approved
   const triggerKeyTasksAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
+    setAnalysisType('keyTasks'); // Set explicit type for key tasks
     
     // Show initial progress
     setAnalysisProgress({
@@ -3493,12 +3496,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           onClose={() => setIsAnalyzing(false)}
           analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
           analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
-          analysisType={
-            // Determine analysis type based on the message content
-            analysisProgress.message?.toLowerCase().includes('key task') ? 'keyTasks' : 
-            analysisProgress.message?.toLowerCase().includes('objective') ? 'roleObjectives' :
-            'roleObjectives' // Default to role objectives
-          }
+          analysisType={analysisType} // Use explicit analysisType state
         />
       )}
       
