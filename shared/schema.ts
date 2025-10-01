@@ -271,15 +271,6 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
   talentWorkHours: text("talent_work_hours"), // e.g., "9 AM - 5 PM" or "40 hours/week"
   talentWorkTimezone: text("talent_work_timezone"), // e.g., "America/New_York"
   
-  // TaskSync tracking
-  taskSyncStatus: json("task_sync_status").$type<{
-    success: boolean;
-    taskCount: number;
-    itemsAdded: number;
-    error: string | null;
-  }>(),
-  taskSyncedAt: timestamp("task_synced_at"),
-  
   // Workflow metadata
   stepCompletionStatus: json("step_completion_status").$type<{
     step1: boolean;

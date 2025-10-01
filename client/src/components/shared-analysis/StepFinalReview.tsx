@@ -1,5 +1,5 @@
 // End Step: Simple thank you message for shared analysis workflow completion
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -8,9 +8,7 @@ import {
   Loader2,
   Heart,
   AlertTriangle,
-  RefreshCw,
-  AlertCircle,
-  CheckCircle2
+  RefreshCw
 } from 'lucide-react';
 
 interface StepFinalReviewProps {
@@ -34,11 +32,6 @@ export function StepFinalReview({
 }: StepFinalReviewProps) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
-  
-  // Check if tasks have been synced from Step 5
-  const isTasksSynced = workflowData?.tasksSyncedToTaskSync || 
-                        workflowData?.taskSyncStatus?.success || 
-                        workflowData?.taskSyncedAt !== null;
 
   const handleCompleteAnalysis = async () => {
     // Clear any previous errors
@@ -96,23 +89,6 @@ export function StepFinalReview({
 
   return (
     <div className="max-w-2xl mx-auto">
-      {/* Sync Status Alert */}
-      {isTasksSynced ? (
-        <Alert className="mb-4 border-green-200 bg-green-50">
-          <CheckCircle2 className="h-4 w-4 text-green-600" />
-          <AlertDescription className="text-green-800">
-            Tasks have been successfully synced to TaskSync in Step 5. You can now complete the workflow.
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <Alert className="mb-4 border-orange-200 bg-orange-50">
-          <AlertCircle className="h-4 w-4 text-orange-600" />
-          <AlertDescription className="text-orange-800">
-            Tasks have not been synced yet. Please return to Step 5 and click "Approve & Sync Tasks" before completing the workflow.
-          </AlertDescription>
-        </Alert>
-      )}
-      
       {/* Error Alert if sync failed */}
       {syncError && (
         <Alert className="mb-4 border-yellow-200 bg-yellow-50">
@@ -163,36 +139,18 @@ export function StepFinalReview({
 
           {/* Completion Button */}
           <div className="pt-6">
-            {!isTasksSynced && (
-              <p className="text-sm text-orange-600 mb-3">
-                Please complete the task sync in Step 5 before finishing.
-              </p>
-            )}
             <Button 
               onClick={handleCompleteAnalysis}
-              disabled={!isTasksSynced || isCompleting || isRetrying}
-              className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg disabled:opacity-50"
-              title={!isTasksSynced ? "Tasks must be synced in Step 5 first" : "Complete the workflow"}
+              disabled={isCompleting || isRetrying}
+              className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
             >
               {(isCompleting || isRetrying) ? (
                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
               ) : (
                 <CheckCircle className="w-5 h-5 mr-2" />
               )}
-              {isCompleting ? 'Completing Workflow...' : 'Complete'}
+              {isCompleting ? 'Syncing Tasks...' : 'Complete'}
             </Button>
-            
-            {!isTasksSynced && (
-              <div className="mt-4">
-                <Button 
-                  onClick={onBack}
-                  variant="outline"
-                  className="px-6 py-2"
-                >
-                  Back to Step 5
-                </Button>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>

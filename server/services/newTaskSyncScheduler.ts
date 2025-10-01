@@ -17,7 +17,7 @@ class NewTaskSyncScheduler {
       
       const response = await axios.get('http://localhost:5000/api/external/contacts?withTasksOnly=true', {
         headers: {
-          'Authorization': `Bearer ${process.env.API_KEY}`
+          'Authorization': `Bearer ${process.env.API_KEY || 'eva_live_ab9e9e63a06871a00e195112bdd78ac84f9fd0ed12378b6787cd7bebce739891'}`
         },
         timeout: 10000
       });

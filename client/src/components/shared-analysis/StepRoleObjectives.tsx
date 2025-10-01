@@ -1048,10 +1048,7 @@ export function StepRoleObjectives({
   // Handle proceed to next step
   const handleProceed = () => {
     const completeData = {
-      coreObjectives: objectives.map(obj => ({
-        text: obj.text,
-        isApproved: obj.isApproved
-      })),
+      coreObjectives: objectives.map(obj => obj.text),
       // Step 4 should NOT manage keyTasks - that's Step 5's responsibility
       talentWorkHours: initialData?.talentWorkHours || '',
       talentWorkTimezone: initialData?.talentWorkTimezone || '',
