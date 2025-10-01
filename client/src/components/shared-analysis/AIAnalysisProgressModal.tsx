@@ -17,6 +17,7 @@ interface AIAnalysisProgressModalProps {
   analysisProgress: number;
   analysisStage: 'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete';
   error?: string | null;
+  analysisType?: 'roleObjectives' | 'keyTasks';
 }
 
 const STAGE_MESSAGES = {
@@ -35,18 +36,35 @@ const STAGE_PROGRESS_RANGES = {
   complete: { min: 100, max: 100 }
 };
 
+// Video configurations for different analysis types
+const VIDEO_CONFIGS = {
+  roleObjectives: {
+    platform: 'youtube',
+    videoId: '4B-4WHMr3JU',
+    title: 'TradieVA - Behind the scenes - Meet the talent',
+    embedUrl: (id: string) => `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=1&modestbranding=1&rel=0`
+  },
+  keyTasks: {
+    platform: 'loom',
+    videoId: '07fc83d1b96f49dd99cc9566a13eac28',
+    title: 'Unlock Your Business Potential',
+    embedUrl: (id: string) => `https://www.loom.com/embed/${id}?autoplay=true&mute=true`
+  }
+};
+
 export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = ({
   isOpen,
   onClose,
   analysisProgress: externalProgress,
   analysisStage,
-  error
+  error,
+  analysisType = 'roleObjectives' // Default to role objectives video
 }) => {
   const [internalProgress, setInternalProgress] = useState(0);
   const [hasLoggedOpen, setHasLoggedOpen] = useState(false);
   
-  // YouTube video ID from the shorts URL
-  const youtubeVideoId = '4B-4WHMr3JU';
+  // Select video configuration based on analysis type
+  const videoConfig = VIDEO_CONFIGS[analysisType];
 
   // Log modal open event to Sentry
   useEffect(() => {
@@ -165,13 +183,13 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
             </div>
           </div>
 
-          {/* YouTube Video */}
+          {/* Video Player - YouTube or Loom based on analysis type */}
           {!error && (
             <div className="relative w-full bg-black rounded-lg overflow-hidden" style={{ paddingBottom: '56.25%' }}>
               <iframe 
                 className="absolute top-0 left-0 w-full h-full"
-                src={`https://www.youtube.com/embed/${youtubeVideoId}?autoplay=1&mute=1&loop=1&playlist=${youtubeVideoId}&controls=1&modestbranding=1&rel=0`}
-                title="TradieVA - Behind the scenes - Meet the talent"
+                src={videoConfig.embedUrl(videoConfig.videoId)}
+                title={videoConfig.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />

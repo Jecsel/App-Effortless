@@ -1248,6 +1248,7 @@ export function StepRoleObjectives({
         }}
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
+        analysisType="roleObjectives"
       />
       
       <div className="max-w-7xl mx-auto space-y-6">
