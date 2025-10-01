@@ -631,7 +631,7 @@ Prioritize by business impact.`,
     category: 'step5',
     fieldName: 'Communication Tasks',
     description: 'Generate communication-related tasks',
-    promptTemplate: `Generate 3-5 key communication tasks based on the role and business needs.
+    promptTemplate: `Generate 5-7 key communication tasks based on the role and business needs.
 Format each task as: [Verb] [Noun] [Tool/Method] [Frequency]
 Examples:
 - Send project updates via email weekly
@@ -653,7 +653,7 @@ Also explain how these tasks contribute to business success.`,
     category: 'step5',
     fieldName: 'Bookkeeping Tasks',
     description: 'Generate bookkeeping and financial tasks',
-    promptTemplate: `Generate 3-5 key bookkeeping/financial tasks based on the business needs.
+    promptTemplate: `Generate 5-7 key bookkeeping/financial tasks based on the business needs.
 Format each task as: [Verb] [Noun] [Tool/Method] [Frequency]
 Examples:
 - Reconcile bank statements in QuickBooks monthly
@@ -674,7 +674,7 @@ Explain how these tasks ensure financial health.`,
     category: 'step5',
     fieldName: 'Operations/Compliance Tasks',
     description: 'Generate operational and compliance tasks',
-    promptTemplate: `Generate 3-5 key operations/compliance tasks.
+    promptTemplate: `Generate 5-7 key operations/compliance tasks.
 Format each task as: [Verb] [Noun] [Tool/Method] [Frequency]
 Examples:
 - Update compliance documentation quarterly
@@ -695,7 +695,7 @@ Explain how these tasks maintain operational excellence.`,
     category: 'step5',
     fieldName: 'Systems/Processes Tasks',
     description: 'Generate system and process improvement tasks',
-    promptTemplate: `Generate 3-5 key systems/process improvement tasks.
+    promptTemplate: `Generate 5-7 key systems/process improvement tasks.
 Format each task as: [Verb] [Noun] [Tool/Method] [Frequency]
 Examples:
 - Optimize workflow processes monthly
