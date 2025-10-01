@@ -57,19 +57,19 @@ class NewTaskSyncService {
       this.mockMode = true;
       this.baseURL = '';
     } else {
-      // Force development URL for testing
-      this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+      // Detect environment based on API key format
+      const isProduction = this.apiKey.startsWith('pk_live_');
+      const isDevelopment = this.apiKey.startsWith('pk_test_');
       
-      // Optional: Keep this logic for later when production is ready
-      // const isProduction = this.apiKey.startsWith('pk_live_');
-      // const isDevelopment = this.apiKey.startsWith('pk_test_');
-      // if (isProduction) {
-      //   this.baseURL = 'http://task-flow-sync.replit.app';
-      // } else {
-      //   this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-      // }
+      if (isProduction) {
+        this.baseURL = 'https://task-flow-sync.replit.app';
+        console.log(`🚀 [TaskSync] Production mode - Base URL: ${this.baseURL}`);
+      } else {
+        // Default to development URL
+        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+        console.log(`🔧 [TaskSync] Development mode - Base URL: ${this.baseURL}`);
+      }
 
-      console.log(`🔧 [TaskSync] Initialized - Base URL: ${this.baseURL}`);
       console.log(`🔑 [TaskSync] API Key: ${this.apiKey.substring(0, 8)}...`);
     }
 
@@ -185,7 +185,42 @@ class NewTaskSyncService {
 
       console.log(`📤 [TaskSync] Sending payload:`, JSON.stringify(payload, null, 2));
 
-      // Try different endpoint patterns
+      // First, try contact-specific endpoint if GHL contact ID is available
+      if (data.contact.ghlContactId) {
+        const contactEndpoint = `/contact/${data.contact.ghlContactId}`;
+        console.log(`🎯 [TaskSync] Attempting primary sync to contact-specific endpoint: ${contactEndpoint}`);
+        
+        try {
+          const response = await this.client.post(contactEndpoint, payload);
+          
+          // Check if response is JSON (not HTML)
+          const contentType = response.headers['content-type'] || '';
+          if (contentType.includes('application/json')) {
+            console.log(`✅ [TaskSync] Successful sync via contact-specific endpoint: ${contactEndpoint}`);
+            console.log(`📥 [TaskSync] Response:`, response.data);
+
+            return {
+              success: true,
+              message: response.data?.message || 'Sync completed successfully (contact-specific)',
+              contactsProcessed: 1,
+              tasksProcessed: data.tasks.length,
+              timestamp: new Date().toISOString()
+            };
+          } else {
+            console.warn(`⚠️ [TaskSync] Contact endpoint returned non-JSON response, falling back to general endpoints`);
+          }
+        } catch (contactError) {
+          const error = contactError as AxiosError;
+          if (error.response?.status === 404) {
+            console.warn(`⚠️ [TaskSync] Contact not found at ${contactEndpoint}, falling back to general sync`);
+          } else {
+            console.warn(`⚠️ [TaskSync] Contact-specific sync failed: ${error.message}, falling back to general sync`);
+          }
+        }
+      }
+
+      // Fallback: Try general sync endpoints
+      console.log(`🔄 [TaskSync] Attempting fallback sync to general endpoints`);
       const syncEndpoints = [
         '/api/v1/sync/contacts',
         '/api/sync/contacts',
@@ -205,12 +240,12 @@ class NewTaskSyncService {
             continue;
           }
 
-          console.log(`✅ [TaskSync] Successful sync via ${endpoint}`);
+          console.log(`✅ [TaskSync] Successful sync via fallback endpoint: ${endpoint}`);
           console.log(`📥 [TaskSync] Response:`, response.data);
 
           return {
             success: true,
-            message: response.data?.message || 'Sync completed successfully',
+            message: response.data?.message || 'Sync completed successfully (fallback)',
             contactsProcessed: 1,
             tasksProcessed: data.tasks.length,
             timestamp: new Date().toISOString()
