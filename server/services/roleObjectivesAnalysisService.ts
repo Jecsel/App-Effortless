@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts } from '../../shared/schema';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 interface RoleObjectivesAnalysis {
   coreObjectives?: string[];
@@ -69,15 +70,21 @@ export class RoleObjectivesAnalysisService {
         return null;
       }
 
-      // Try to get prompt from database
-      const dbPrompt = await promptService.getPromptWithVariables('core_role_objectives', {
-        transcriptText: transcriptText
-      });
+      // Check if we should use hardcoded prompts
+      const useHardcoded = await configService.useHardcodedPrompts();
       
       let prompt: string;
-      if (dbPrompt) {
-        console.log('Using database prompt for core role objectives');
-        prompt = `${dbPrompt}
+      
+      if (!useHardcoded) {
+        // Try to get prompt from database
+        console.log('Attempting to use database prompt for core role objectives');
+        const dbPrompt = await promptService.getPromptWithVariables('core_role_objectives', {
+          transcriptText: transcriptText
+        });
+        
+        if (dbPrompt) {
+          console.log('Using database prompt for core role objectives');
+          prompt = `${dbPrompt}
 
 Return ONLY a JSON object with these fields (use empty arrays if not found):
 {
@@ -85,9 +92,35 @@ Return ONLY a JSON object with these fields (use empty arrays if not found):
   "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
   "confidence": 0.7
 }`;
+        } else {
+          console.log('Database prompt not found, falling back to hardcoded prompt');
+          prompt = `Analyze this business conversation and extract role-specific objectives and tasks:
+
+TRANSCRIPT:
+${transcriptText}
+
+Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
+{
+  "coreObjectives": ["Objective 1", "Objective 2"],
+  "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
+  "confidence": 0.7
+}
+
+EXTRACTION GUIDELINES:
+- coreObjectives: Main goals, outcomes, or results the person wants to achieve in their role
+- keyTasks: Specific activities, responsibilities, or duties they need to perform
+
+Look for mentions of:
+- What they want to accomplish
+- Their main responsibilities
+- Key performance indicators or success metrics
+- Primary activities in their role
+- Areas where they need help or support
+
+Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+        }
       } else {
-        // Fallback to hardcoded prompt
-        console.log('Using fallback prompt for core role objectives');
+        console.log('Using hardcoded prompt for core role objectives (toggle enabled)');
         prompt = `Analyze this business conversation and extract role-specific objectives and tasks:
 
 TRANSCRIPT:

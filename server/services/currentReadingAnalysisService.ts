@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -138,8 +139,27 @@ export class CurrentReadingAnalysisService {
   }
 
   private async buildCurrentReadingPrompt(transcript: string): Promise<string> {
-    // Always use hardcoded prompt for now
-    SharedAnalysisLogger.info('Using hardcoded prompt for current reading analysis');
+    // Check if we should use hardcoded prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
+    if (!useHardcoded) {
+      // Try to use database prompt
+      SharedAnalysisLogger.info('Attempting to use database prompt for current reading analysis');
+      const dbPrompt = await promptService.getPromptWithVariables('current_reading', {
+        transcript
+      });
+      
+      if (dbPrompt) {
+        SharedAnalysisLogger.info('Using database prompt for current reading analysis');
+        return dbPrompt;
+      }
+      
+      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+    } else {
+      SharedAnalysisLogger.info('Using hardcoded prompt for current reading analysis (toggle enabled)');
+    }
+    
+    // Use hardcoded prompt
     return `
     Analyze the following meeting transcript to identify what the main speaker is currently reading, learning, or studying.
 

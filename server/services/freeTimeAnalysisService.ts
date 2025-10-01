@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
@@ -138,8 +139,27 @@ export class FreeTimeAnalysisService {
   }
 
   private async buildFreeTimePrompt(transcript: string): Promise<string> {
-    // Always use hardcoded prompt for now
-    SharedAnalysisLogger.info('Using hardcoded prompt for free time activities analysis');
+    // Check if we should use hardcoded prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
+    if (!useHardcoded) {
+      // Try to use database prompt
+      SharedAnalysisLogger.info('Attempting to use database prompt for free time activities analysis');
+      const dbPrompt = await promptService.getPromptWithVariables('free_time', {
+        transcript
+      });
+      
+      if (dbPrompt) {
+        SharedAnalysisLogger.info('Using database prompt for free time activities analysis');
+        return dbPrompt;
+      }
+      
+      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+    } else {
+      SharedAnalysisLogger.info('Using hardcoded prompt for free time activities analysis (toggle enabled)');
+    }
+    
+    // Use hardcoded prompt
     return `
     Analyze the following meeting transcript to identify what the main speaker does in their free time or for leisure.
 

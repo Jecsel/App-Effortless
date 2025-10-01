@@ -2,6 +2,7 @@
 import { SharedAnalysisLogger } from '../utils/logger';
 import { aiProvider, AIResponse } from './unifiedAIProvider';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 interface PersonalityAnalysisResult {
   personality: string;
@@ -91,10 +92,29 @@ export class PersonalityAnalysisService {
   }
 
   private async buildPersonalityAnalysisPrompt(transcript: string, participantName?: string): Promise<string> {
-    // Always use hardcoded prompt for now
-    SharedAnalysisLogger.info('Using hardcoded prompt for personality analysis');
+    // Check if we should use hardcoded prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
     const targetSpeaker = participantName || 'the client';
     
+    if (!useHardcoded) {
+      // Try to use database prompt
+      SharedAnalysisLogger.info('Attempting to use database prompt for personality analysis');
+      const dbPrompt = await promptService.getPromptWithVariables('personality', {
+        targetSpeaker,
+        transcript
+      });
+      
+      if (dbPrompt) {
+        SharedAnalysisLogger.info('Using database prompt for personality analysis');
+        return dbPrompt;
+      }
+      
+      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+    } else {
+      SharedAnalysisLogger.info('Using hardcoded prompt for personality analysis (toggle enabled)');
+    }
+    
+    // Use hardcoded prompt
     return `
 Hey there! I need you to dig into this conversation and figure out what ${targetSpeaker} is really like as a person. What makes them tick? How do they communicate?
 

@@ -4,6 +4,7 @@ import { db } from '../db';
 import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schema';
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
 import { promptService } from './promptService';
+import { configService } from './configService';
 
 interface FieldMetadata {
   confidence: number;
@@ -165,11 +166,36 @@ export class OperationalInsightsAnalysisService {
         return null;
       }
 
-      // Always use hardcoded prompts for now
-      console.log('[OperationalInsightsAnalysisService] Using hardcoded prompts for operational insights analysis');
+      // Check if we should use hardcoded prompts
+      const useHardcoded = await configService.useHardcodedPrompts();
       
-      // Build the final prompt - use hardcoded prompts
-      const finalPrompt = `Analyze this business conversation transcript and extract comprehensive operational insights WITH EVIDENCE QUOTES for all Step 3 fields:
+      let finalPrompt: string;
+      
+      if (!useHardcoded) {
+        // Try to use database prompt
+        console.log('[OperationalInsightsAnalysisService] Attempting to use database prompt for operational insights');
+        const dbPrompt = await promptService.getPromptWithVariables('operational_insights', {
+          transcriptText
+        });
+        
+        if (dbPrompt) {
+          console.log('[OperationalInsightsAnalysisService] Using database prompt for operational insights analysis');
+          finalPrompt = dbPrompt;
+        } else {
+          console.log('[OperationalInsightsAnalysisService] Database prompt not found, falling back to hardcoded prompt');
+          finalPrompt = `Analyze this business conversation transcript and extract comprehensive operational insights WITH EVIDENCE QUOTES for all Step 3 fields:`;
+        }
+      } else {
+        console.log('[OperationalInsightsAnalysisService] Using hardcoded prompts for operational insights analysis (toggle enabled)');
+        finalPrompt = `Analyze this business conversation transcript and extract comprehensive operational insights WITH EVIDENCE QUOTES for all Step 3 fields:`;
+      }
+      
+      // Append the transcript to the prompt
+      if (finalPrompt.includes('${transcriptText}')) {
+        // Database prompt already has placeholder
+      } else {
+        // Hardcoded prompt needs transcript appended
+        finalPrompt = `${finalPrompt}
 
 TRANSCRIPT:
 ${transcriptText}
