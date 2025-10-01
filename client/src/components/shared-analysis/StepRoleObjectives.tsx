@@ -218,7 +218,8 @@ export function StepRoleObjectives({
             const reviewableObjectives = objectivesSource.map((obj: any, index: number) => {
               // Handle both old format (string) and new format (object with text, isApproved, id)
               const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
-              const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;
+              // Default to true - all objectives are approved by default
+              const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : true;
               const id = typeof obj === 'object' && obj.id !== undefined ? obj.id : index;
               
               // Handle the structure properly - priorityStructure might be at the root level
@@ -388,7 +389,8 @@ export function StepRoleObjectives({
       const reviewableObjectives = initialData.coreObjectives.map((obj: any, index: number) => {
         // Handle both old format (string) and new format (object with text, isApproved, id)
         const text = typeof obj === 'string' ? obj : (obj.text || obj.objective || obj);
-        const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : false;
+        // Default to true - all objectives are approved by default
+        const isApproved = typeof obj === 'object' && 'isApproved' in obj ? obj.isApproved : true;
         const id = typeof obj === 'object' && obj.id !== undefined ? obj.id : index;
         return {
           id,
