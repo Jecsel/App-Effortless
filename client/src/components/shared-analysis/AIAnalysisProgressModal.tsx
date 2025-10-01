@@ -42,13 +42,13 @@ const VIDEO_CONFIGS = {
     platform: 'youtube',
     videoId: '4B-4WHMr3JU',
     title: 'TradieVA - Behind the scenes - Meet the talent',
-    embedUrl: (id: string) => `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=1&modestbranding=1&rel=0`
+    embedUrl: (id: string) => `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=1&modestbranding=1&rel=0&start=0&playsinline=1`
   },
   keyTasks: {
     platform: 'loom',
     videoId: '07fc83d1b96f49dd99cc9566a13eac28',
     title: 'Unlock Your Business Potential',
-    embedUrl: (id: string) => `https://www.loom.com/embed/${id}?autoplay=true&mute=true`
+    embedUrl: (id: string) => `https://www.loom.com/embed/${id}?autoplay=true&mute=true&t=0`
   }
 };
 
