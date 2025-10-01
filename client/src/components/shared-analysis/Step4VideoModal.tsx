@@ -210,7 +210,7 @@ export function Step4VideoModal({
           <div className="relative" style={{ paddingBottom: '56.25%' }}>
             <iframe
               className="absolute top-0 left-0 w-full h-full rounded-lg"
-              src="https://www.youtube.com/embed/4B-4WHMr3JU?autoplay=1"
+              src="https://www.youtube.com/embed/gkRV7rM8sww?autoplay=1"
               title="Core Role Objectives Introduction"
               frameBorder="0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
