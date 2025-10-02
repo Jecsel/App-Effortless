@@ -3556,7 +3556,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           error={isTimeAllocationField ? errors['timeAllocation'] : errors[currentQuestion.id]}
           hint={isTimeAllocationField ? 'Adjust the sliders to reflect your current time allocation' : currentQuestion.hint}
           aiInsight={aiInsights[currentQuestion.id]}
-          fieldName={currentQuestion.question}
+          fieldName={currentQuestion.id}
           fieldValue={responses[currentQuestion.id]}
           aiMetadata={getAIFieldData(currentQuestion)}
           shareToken={shareToken}
