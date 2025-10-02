@@ -22,6 +22,7 @@ interface ObjectivesPromptIndicatorProps {
   timestamp?: string;
   className?: string;
   shareToken?: string;
+  fieldType?: 'objectives' | 'keyTasks';
 }
 
 export function ObjectivesPromptIndicator({ 
@@ -32,7 +33,8 @@ export function ObjectivesPromptIndicator({
   evidence = [],
   timestamp,
   className = '',
-  shareToken
+  shareToken,
+  fieldType = 'objectives'
 }: ObjectivesPromptIndicatorProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
@@ -61,14 +63,17 @@ export function ObjectivesPromptIndicator({
   
   // Normalize confidence to 0-100 range if it's in 0-1 range
   const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
+  
+  const isKeyTasks = fieldType === 'keyTasks';
+  const title = isKeyTasks ? 'Key Tasks' : 'Core Role Objectives';
 
   return (
     <>
       <button
         onClick={() => setIsModalOpen(true)}
         className={`p-1 rounded hover:bg-gray-100 transition-colors ${className}`}
-        title="View AI prompt and reasoning for Core Role Objectives"
-        data-testid="button-objectives-prompt"
+        title={`View AI prompt and reasoning for ${title}`}
+        data-testid={`button-${fieldType}-prompt`}
       >
         <Brain className="w-5 h-5 text-gray-500 hover:text-purple-600" />
       </button>
@@ -78,7 +83,7 @@ export function ObjectivesPromptIndicator({
           <DialogHeader>
             <DialogTitle className="text-xl font-semibold flex items-center gap-2">
               <Brain className="w-6 h-6 text-purple-600" />
-              Core Role Objectives - AI Generation Details
+              {title} - AI Generation Details
             </DialogTitle>
           </DialogHeader>
           
@@ -162,7 +167,23 @@ export function ObjectivesPromptIndicator({
                   <div className="relative">
                     <ScrollArea className="max-h-60">
                       <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono bg-gray-50 p-4 rounded">
-                        {prompt || `Based on the comprehensive data collected from Steps 1-3 (Personal Profile, Business Overview, and Operational Insights), generate 3-5 SMART core role objectives that:
+                        {prompt || (isKeyTasks 
+                          ? `Based on the Core Role Objectives and all data from Steps 1-4, generate comprehensive key tasks that:
+
+1. Directly support each core objective
+2. Are specific, actionable, and measurable
+3. Can be effectively delegated to a virtual assistant
+4. Cover all essential business functions
+5. Include impact and effort ratings for delegation prioritization
+
+Each task should be categorized under:
+- Communication (client emails, follow-ups, scheduling)
+- Bookkeeping (invoicing, expense tracking, financial reports)
+- Operations/Compliance (documentation, processes, compliance checks)
+- Systems/Processes (automation, tool management, workflow optimization)
+
+Format: [Verb] [Noun] using [Tool/Method] [Frequency]`
+                          : `Based on the comprehensive data collected from Steps 1-3 (Personal Profile, Business Overview, and Operational Insights), generate 3-5 SMART core role objectives that:
 
 1. Directly address the identified challenges and pain points
 2. Align with the 12-month goals
@@ -224,17 +245,32 @@ Use the actual transcript data and analysis to create objectives that are highly
                         <li>• <strong>Step 1 - Personal Profile:</strong> Personality traits, passions, tech comfort level, and personal interests</li>
                         <li>• <strong>Step 2 - Business Overview:</strong> Company values, client types, software tools, and business focus areas</li>
                         <li>• <strong>Step 3 - Operational Insights:</strong> Current challenges, 12-month goals, time allocation, and team structure</li>
+                        {isKeyTasks && (
+                          <li>• <strong>Step 4 - Core Role Objectives:</strong> The generated SMART objectives that guide task prioritization</li>
+                        )}
                       </ul>
                     </div>
                     
                     <div className="bg-gray-50 p-3 rounded">
                       <p className="text-sm text-gray-900 font-medium mb-2">Generation Process:</p>
                       <ol className="text-sm text-gray-700 space-y-2">
-                        <li><strong>1. Analysis:</strong> AI analyzes all collected data to identify patterns and priorities</li>
-                        <li><strong>2. Challenge Mapping:</strong> Maps current challenges to potential objectives</li>
-                        <li><strong>3. Goal Alignment:</strong> Ensures objectives support 12-month goals</li>
-                        <li><strong>4. SMART Criteria:</strong> Validates each objective meets SMART framework</li>
-                        <li><strong>5. Prioritization:</strong> Orders objectives by business impact and urgency</li>
+                        {isKeyTasks ? (
+                          <>
+                            <li><strong>1. Objective Analysis:</strong> AI reviews core objectives to identify required tasks</li>
+                            <li><strong>2. Task Categorization:</strong> Groups tasks into Communication, Bookkeeping, Operations, and Systems</li>
+                            <li><strong>3. Impact Assessment:</strong> Evaluates each task for business impact (1-10 scale)</li>
+                            <li><strong>4. Effort Estimation:</strong> Assesses delegation complexity and effort required</li>
+                            <li><strong>5. Delegation Scoring:</strong> Calculates readiness score for VA delegation</li>
+                          </>
+                        ) : (
+                          <>
+                            <li><strong>1. Analysis:</strong> AI analyzes all collected data to identify patterns and priorities</li>
+                            <li><strong>2. Challenge Mapping:</strong> Maps current challenges to potential objectives</li>
+                            <li><strong>3. Goal Alignment:</strong> Ensures objectives support 12-month goals</li>
+                            <li><strong>4. SMART Criteria:</strong> Validates each objective meets SMART framework</li>
+                            <li><strong>5. Prioritization:</strong> Orders objectives by business impact and urgency</li>
+                          </>
+                        )}
                       </ol>
                     </div>
                     

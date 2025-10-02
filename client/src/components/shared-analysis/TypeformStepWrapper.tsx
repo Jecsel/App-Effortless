@@ -162,6 +162,24 @@ export function TypeformStepWrapper({
                               timestamp={aiMetadata?.analysisTimestamp || aiMetadata?.details?.analysisTimestamp}
                               shareToken={shareToken}
                               className="mt-1"
+                              fieldType="objectives"
+                            />
+                          );
+                        }
+                        
+                        // Show special prompt indicator for keyTasks
+                        if (fieldName === 'keyTasks') {
+                          return (
+                            <ObjectivesPromptIndicator
+                              prompt={aiMetadata?.details?.analysisPrompt}
+                              model={aiMetadata?.details?.aiModel}
+                              provider={aiMetadata?.details?.aiProvider}
+                              confidence={aiMetadata?.confidence || 0}
+                              evidence={aiMetadata?.evidence || aiMetadata?.details?.sourceQuotes || []}
+                              timestamp={aiMetadata?.analysisTimestamp || aiMetadata?.details?.analysisTimestamp}
+                              shareToken={shareToken}
+                              className="mt-1"
+                              fieldType="keyTasks"
                             />
                           );
                         }

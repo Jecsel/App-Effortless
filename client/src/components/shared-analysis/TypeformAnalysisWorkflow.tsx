@@ -728,6 +728,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     }
     
+    // Special handling for keyTasks field - get enhanced metadata
+    if (question.id === 'keyTasks') {
+      // Try to get key tasks metadata from aiMetadata
+      const keyTasksMetadata = aiMetadata?.keyTasks || aiMetadata?.tasks;
+      
+      // Check if we have key tasks metadata
+      if (keyTasksMetadata) {
+        return {
+          confidence: keyTasksMetadata.confidence || 0.82,
+          evidence: keyTasksMetadata.evidence || keyTasksMetadata.sourceQuotes || [],
+          summary: keyTasksMetadata.summary || 'AI analyzed all data from Steps 1-4 to generate comprehensive delegatable tasks',
+          dataSource: 'ai_analysis' as const,
+          hasAnalysis: true,
+          details: {
+            analysisPrompt: keyTasksMetadata.analysisPrompt || 'AI analyzed Core Role Objectives and all context to generate categorized tasks with impact/effort ratings',
+            aiModel: keyTasksMetadata.aiModel || 'claude-sonnet-4-20250514',
+            aiProvider: keyTasksMetadata.aiProvider || 'Anthropic',
+            analysisTimestamp: keyTasksMetadata.analysisTimestamp || new Date().toISOString(),
+            sourceQuotes: keyTasksMetadata.sourceQuotes || keyTasksMetadata.evidence || []
+          }
+        };
+      }
+    }
+    
     // For team structure fields, use the consolidated metadata
     if (question.id === 'totalEmployees' || question.id === 'teamDescription') {
       aiKey = 'teamStructure';
