@@ -610,7 +610,9 @@ Return ONLY valid JSON with this exact structure:
         timebound: this.standardizeTimebound(obj.timebound),
         dependencies: obj.dependencies?.map(dep => this.cleanDependencyText(dep)) || [],
         // Explicitly preserve priorityStructure to ensure it's not lost
-        priorityStructure: obj.priorityStructure
+        priorityStructure: obj.priorityStructure,
+        // Explicitly preserve aiMetadata for UI transparency
+        aiMetadata: obj.aiMetadata
       }));
   }
 
