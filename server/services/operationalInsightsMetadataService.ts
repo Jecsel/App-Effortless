@@ -30,27 +30,20 @@ export class OperationalInsightsMetadataService {
   ): Promise<Record<string, FieldMetadata>> {
     const metadata: Record<string, FieldMetadata> = {};
     
-    // Define prompts for all 14 individual Step 3 fields
+    // Define prompts for consolidated Step 3 fields
     const fieldPrompts: Record<string, string> = {
       // Current challenges and goals
       'currentChallenges': 'Extract specific current challenges, problems, pain points, or issues the business is facing. Look for mentions of difficulties, struggles, bottlenecks, or areas needing improvement.',
       'goals12Months': 'Extract specific goals, objectives, targets, or aspirations for the next 12 months. Look for mentions of future plans, growth targets, improvements they want to make, or things they want to achieve.',
       
-      // Time allocation fields
-      'timeAllocation.adminWork': 'Extract the percentage or amount of time spent on administrative work, paperwork, documentation, or back-office tasks.',
-      'timeAllocation.clientWork': 'Extract the percentage or amount of time spent on direct client work, project delivery, or customer-facing activities.',
-      'timeAllocation.businessDevelopment': 'Extract the percentage or amount of time spent on business development, marketing, sales, or growth activities.',
-      'timeAllocation.other': 'Extract the percentage or amount of time spent on other activities not categorized as admin, client work, or business development.',
+      // Time allocation - single consolidated field (Fields 20-23)
+      'timeAllocation': 'Extract comprehensive time allocation information including: percentage or amount of time spent on administrative work, direct client work, business development activities, and other tasks. Look for how they divide their working hours across different responsibilities.',
       
-      // Team structure - single consolidated field
+      // Team structure - single consolidated field (Field 24)
       'teamStructure': 'Extract comprehensive team structure information including: total number of employees, different roles and positions, specializations, departments, organizational hierarchy, remote/hybrid arrangements, contractors, and any other relevant team structure details.',
       
-      // Busy impact fields
-      'busyImpact.quoteResponseTimes': 'Extract information about how long it takes to respond to quote requests or provide estimates to customers.',
-      'busyImpact.jobUpdateFrequency': 'Extract information about how often job updates or progress reports are provided to clients.',
-      'busyImpact.customerCommunication': 'Extract information about customer communication quality, frequency, or challenges.',
-      'busyImpact.missedOpportunities': 'Extract information about missed business opportunities, lost deals, or declined work due to being too busy.',
-      'busyImpact.overtimeWork': 'Extract information about overtime hours, working late, weekend work, or extended hours due to workload.'
+      // Busy impact - single consolidated field (Fields 25-30)
+      'busyImpact': 'Extract comprehensive information about the impact of being busy including: quote response times, job update frequency, customer communication quality/frequency, missed business opportunities, overtime hours/weekend work, and how workload affects business operations.'
     };
     
     // Generate metadata for each field
@@ -59,32 +52,55 @@ export class OperationalInsightsMetadataService {
         // Extract the field value based on the field path
         let fieldValue: any;
         
-        // Handle nested field paths (e.g., 'timeAllocation.adminWork')
-        if (fieldKey.includes('.')) {
-          const [parentKey, childKey] = fieldKey.split('.');
-          const parentObject = step3Fields[parentKey] || step3Fields[`${parentKey}Data`];
+        // Handle consolidated fields
+        if (fieldKey === 'timeAllocation') {
+          // Consolidate all time allocation sub-fields into one
+          const timeAlloc = step3Fields.timeAllocation || {};
+          const timeDetails = [];
           
-          if (parentObject && typeof parentObject === 'object') {
-            fieldValue = parentObject[childKey];
-            
-            // Special handling for busyImpact nested objects
-            if (parentKey === 'busyImpact' && typeof fieldValue === 'object') {
-              // Extract the relevant part of the busyImpact sub-field
-              if (childKey === 'quoteResponseTimes' && fieldValue.current) {
-                fieldValue = fieldValue.current;
-              } else if (childKey === 'jobUpdateFrequency' && fieldValue.current) {
-                fieldValue = fieldValue.current;
-              } else if (childKey === 'customerCommunication' && fieldValue.current) {
-                fieldValue = fieldValue.current;
-              } else if (childKey === 'missedOpportunities' && fieldValue.frequency) {
-                fieldValue = `Frequency: ${fieldValue.frequency}${fieldValue.reasons ? ', Reasons: ' + fieldValue.reasons.join(', ') : ''}`;
-              } else if (childKey === 'overtimeWork' && fieldValue.hoursPerWeek) {
-                fieldValue = `${fieldValue.hoursPerWeek} hours/week, ${fieldValue.frequency || 'frequency not specified'}`;
-              }
-            }
-          } else {
-            fieldValue = null;
+          if (timeAlloc.adminWork) {
+            timeDetails.push(`Admin work: ${timeAlloc.adminWork}%`);
           }
+          if (timeAlloc.clientWork) {
+            timeDetails.push(`Client work: ${timeAlloc.clientWork}%`);
+          }
+          if (timeAlloc.businessDevelopment) {
+            timeDetails.push(`Business development: ${timeAlloc.businessDevelopment}%`);
+          }
+          if (timeAlloc.other) {
+            timeDetails.push(`Other: ${timeAlloc.other}%`);
+          }
+          
+          fieldValue = timeDetails.length > 0 ? timeDetails.join('; ') : null;
+        } else if (fieldKey === 'busyImpact') {
+          // Consolidate all busy impact sub-fields into one
+          const busyImp = step3Fields.busyImpact || {};
+          const busyDetails = [];
+          
+          if (busyImp.quoteResponseTimes) {
+            const qrt = typeof busyImp.quoteResponseTimes === 'object' ? busyImp.quoteResponseTimes.current : busyImp.quoteResponseTimes;
+            if (qrt) busyDetails.push(`Quote response: ${qrt}`);
+          }
+          if (busyImp.jobUpdateFrequency) {
+            const juf = typeof busyImp.jobUpdateFrequency === 'object' ? busyImp.jobUpdateFrequency.current : busyImp.jobUpdateFrequency;
+            if (juf) busyDetails.push(`Job updates: ${juf}`);
+          }
+          if (busyImp.customerCommunication) {
+            const cc = typeof busyImp.customerCommunication === 'object' ? busyImp.customerCommunication.current : busyImp.customerCommunication;
+            if (cc) busyDetails.push(`Customer communication: ${cc}`);
+          }
+          if (busyImp.missedOpportunities) {
+            if (busyImp.missedOpportunities.frequency) {
+              busyDetails.push(`Missed opportunities: ${busyImp.missedOpportunities.frequency}`);
+            }
+          }
+          if (busyImp.overtimeWork) {
+            if (busyImp.overtimeWork.hoursPerWeek) {
+              busyDetails.push(`Overtime: ${busyImp.overtimeWork.hoursPerWeek} hours/week`);
+            }
+          }
+          
+          fieldValue = busyDetails.length > 0 ? busyDetails.join('; ') : null;
         } else if (fieldKey === 'teamStructure') {
           // Special handling for teamStructure - combine all sub-fields into one
           const teamStruct = step3Fields.teamStructure || {};
