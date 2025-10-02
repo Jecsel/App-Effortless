@@ -360,7 +360,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       section: 'Business Profile',
       fieldPath: 'step2.coreCompanyValues',
       question: 'What are your core company values?',
-      type: 'text',
+      type: 'textarea',
       required: false,
       placeholder: 'Enter your core company values',
       aiAnalysisField: 'coreCompanyValues'
