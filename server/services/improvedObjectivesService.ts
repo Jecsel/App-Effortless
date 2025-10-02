@@ -276,10 +276,12 @@ export class ImprovedObjectivesService {
       // Store AI metadata for UI display (without transcript for privacy)
       const promptWithoutTranscript = prompt.replace(transcript, '[TRANSCRIPT CONTENT]');
       
-      // Store the metadata on each objective
+      // Store the metadata on each objective, merging with any sourceQuotes from parsing
       result.forEach(obj => {
+        const existingMetadata = obj.aiMetadata || {};
         obj.aiMetadata = {
           analysisPrompt: promptWithoutTranscript,
+          sourceQuotes: existingMetadata.sourceQuotes || [],
           aiModel: DEFAULT_MODEL_STR,
           aiProvider: 'Anthropic',
           analysisTimestamp: new Date().toISOString(),
@@ -352,6 +354,7 @@ Each objective must be:
 
 ## MANDATORY REQUIREMENTS:
 - You MUST generate exactly 5 objectives total
+- Include evidence quotes from the transcript that support each objective
 - You MUST include one objective for EACH of the 5 categories
 - Each category gets exactly one objective
 - Objectives should be diverse and cover all aspects of business improvement
@@ -367,7 +370,15 @@ Return ONLY valid JSON with this exact structure:
       "timebound": "Realistic completion timeline (e.g., 'Within 30 days', 'By end of Q2', '60-90 days')",
       "dependencies": ["Required resources or prerequisites"],
       "priority": "high|medium|low",
-      "category": "challenges|efficiency|growth|work-life|technology"
+      "category": "challenges|efficiency|growth|work-life|technology",
+      "sourceQuotes": [
+        {
+          "quote": "Exact quote from transcript supporting this objective",
+          "speaker": "Name of speaker",
+          "reasoning": "Why this quote supports the objective",
+          "confidence": 0.8
+        }
+      ]
     }
   ]
 }
@@ -478,7 +489,17 @@ Return ONLY valid JSON with this exact structure:
         priority: obj.priority || 'medium',
         category: obj.category || 'operational',
         confidence: 0.85,
-        source: 'ai-generated' as const
+        source: 'ai-generated' as const,
+        // Include sourceQuotes in aiMetadata if they exist
+        aiMetadata: obj.sourceQuotes ? {
+          sourceQuotes: obj.sourceQuotes,
+          // These will be populated in generateAIObjectivesWithContext
+          analysisPrompt: '',
+          aiModel: '',
+          aiProvider: '',
+          analysisTimestamp: '',
+          logicSummary: ''
+        } : undefined
       }));
       
       SharedAnalysisLogger.info('Generated SMART objectives', { 
