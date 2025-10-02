@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Brain, X, Copy, Check, ChevronDown, ChevronUp, Cpu } from 'lucide-react';
+import { Brain, X, Copy, Check, ChevronDown, ChevronUp, Cpu, Info, User, Clock, CheckCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -43,6 +43,12 @@ export function ObjectivesPromptIndicator({
     reasoning: false,
     model: false
   });
+  
+  // Extract sourceQuotes and summary from evidence
+  const sourceQuotes = Array.isArray(evidence) ? evidence : [];
+  const summary = sourceQuotes.length > 0 && typeof sourceQuotes[0] === 'object' && 'summary' in sourceQuotes[0] 
+    ? sourceQuotes[0].summary 
+    : '';
   
   const copyToClipboard = async (text: string) => {
     try {
@@ -263,16 +269,15 @@ Use the actual transcript data and analysis to create objectives that are highly
               )}
             </Card>
             
-            {/* Reasoning Section */}
+            {/* Source Evidence Section */}
             <Card className="p-4">
               <button
                 onClick={() => toggleSection('reasoning')}
                 className="w-full flex items-center justify-between text-left"
               >
-                <div className="flex items-center gap-2">
-                  <Brain className="w-5 h-5 text-blue-600" />
-                  <h3 className="font-semibold text-gray-900">Source Evidence</h3>
-                </div>
+                <h3 className="font-semibold text-gray-900">
+                  Source Evidence {sourceQuotes && sourceQuotes.length > 0 && `(${sourceQuotes.length} quote${sourceQuotes.length > 1 ? 's' : ''})`}
+                </h3>
                 {expandedSections.reasoning ? (
                   <ChevronUp className="w-4 h-4 text-gray-600" />
                 ) : (
@@ -283,69 +288,75 @@ Use the actual transcript data and analysis to create objectives that are highly
               {expandedSections.reasoning && (
                 <>
                   <Separator className="my-3" />
-                  <div className="space-y-3">
-                    <div className="bg-blue-50 p-3 rounded">
-                      <p className="text-sm text-blue-900 font-medium mb-2">Data Used from Previous Steps:</p>
-                      <ul className="text-sm text-blue-800 space-y-1">
-                        <li>• <strong>Step 1 - Personal Profile:</strong> Personality traits, passions, tech comfort level, and personal interests</li>
-                        <li>• <strong>Step 2 - Business Overview:</strong> Company values, client types, software tools, and business focus areas</li>
-                        <li>• <strong>Step 3 - Operational Insights:</strong> Current challenges, 12-month goals, time allocation, and team structure</li>
-                        {isKeyTasks && (
-                          <li>• <strong>Step 4 - Core Role Objectives:</strong> The generated SMART objectives that guide task prioritization</li>
-                        )}
-                      </ul>
+                  <div className="space-y-4">
+                    {/* Analysis Summary */}
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                          <Info className="w-4 h-4 text-blue-600" />
+                        </div>
+                        <span className="text-sm font-medium text-gray-700">Analysis Summary</span>
+                      </div>
+                      <div className="bg-blue-50 p-3 rounded-lg">
+                        <p className="text-sm text-gray-700">
+                          {isTeamStructure ? (
+                            summary || "AI analyzed the transcript to identify team structure, roles, and organizational details. The analysis extracted employee counts, specific roles, and work arrangements based on direct mentions in the conversation."
+                          ) : isKeyTasks ? (
+                            summary || "AI generated key tasks based on the core role objectives, categorizing them by business function and assessing their delegation readiness."
+                          ) : (
+                            summary || "AI analyzed all collected data to generate SMART objectives that align with business goals and address current challenges."
+                          )}
+                        </p>
+                      </div>
                     </div>
                     
-                    <div className="bg-gray-50 p-3 rounded">
-                      <p className="text-sm text-gray-900 font-medium mb-2">Generation Process:</p>
-                      <ol className="text-sm text-gray-700 space-y-2">
-                        {isTeamStructure ? (
-                          <>
-                            <li><strong>1. Team Extraction:</strong> AI identifies mentions of team members and roles from transcript</li>
-                            <li><strong>2. Role Analysis:</strong> Maps specializations and experience levels for each role</li>
-                            <li><strong>3. Structure Mapping:</strong> Determines reporting lines and organizational hierarchy</li>
-                            <li><strong>4. Work Arrangements:</strong> Identifies remote/hybrid/onsite policies mentioned</li>
-                            <li><strong>5. Capacity Assessment:</strong> Evaluates current capacity and growth plans</li>
-                          </>
-                        ) : isKeyTasks ? (
-                          <>
-                            <li><strong>1. Objective Analysis:</strong> AI reviews core objectives to identify required tasks</li>
-                            <li><strong>2. Task Categorization:</strong> Groups tasks into Communication, Bookkeeping, Operations, and Systems</li>
-                            <li><strong>3. Impact Assessment:</strong> Evaluates each task for business impact (1-10 scale)</li>
-                            <li><strong>4. Effort Estimation:</strong> Assesses delegation complexity and effort required</li>
-                            <li><strong>5. Delegation Scoring:</strong> Calculates readiness score for VA delegation</li>
-                          </>
-                        ) : (
-                          <>
-                            <li><strong>1. Analysis:</strong> AI analyzes all collected data to identify patterns and priorities</li>
-                            <li><strong>2. Challenge Mapping:</strong> Maps current challenges to potential objectives</li>
-                            <li><strong>3. Goal Alignment:</strong> Ensures objectives support 12-month goals</li>
-                            <li><strong>4. SMART Criteria:</strong> Validates each objective meets SMART framework</li>
-                            <li><strong>5. Prioritization:</strong> Orders objectives by business impact and urgency</li>
-                          </>
-                        )}
-                      </ol>
-                    </div>
-                    
-                    {evidence && evidence.length > 0 && (
-                      <div className="bg-green-50 p-3 rounded">
-                        <p className="text-sm text-green-900 font-medium mb-2">Key Evidence Used:</p>
+                    {/* Source Quotes */}
+                    {sourceQuotes && sourceQuotes.length > 0 && (
+                      <div>
+                        <p className="text-sm font-medium text-gray-700 mb-2">Relevant quotes from the meeting transcript:</p>
                         <div className="space-y-2">
-                          {evidence.slice(0, 3).map((item: any, idx: number) => (
-                            <div key={idx} className="text-sm text-green-800">
-                              {typeof item === 'string' ? (
-                                <p className="italic">"{item}"</p>
-                              ) : (
-                                <>
-                                  <p className="italic">"{item.quote || item.text}"</p>
-                                  {item.reasoning && (
-                                    <p className="mt-1 text-xs text-green-600">Reasoning: {item.reasoning}</p>
-                                  )}
-                                </>
+                          {sourceQuotes.map((item: any, idx: number) => (
+                            <div key={idx} className="bg-gray-50 p-3 rounded-lg">
+                              <p className="text-sm text-gray-700 italic mb-2">
+                                "{typeof item === 'string' ? item : (item.quote || item.text || item)}"
+                              </p>
+                              <div className="flex items-center gap-4 text-xs text-gray-500">
+                                {item.speaker && (
+                                  <span className="flex items-center gap-1">
+                                    <User className="w-3 h-3" />
+                                    {item.speaker}
+                                  </span>
+                                )}
+                                {item.timestamp && (
+                                  <span className="flex items-center gap-1">
+                                    <Clock className="w-3 h-3" />
+                                    {item.timestamp}
+                                  </span>
+                                )}
+                                {item.confidence && (
+                                  <span className="flex items-center gap-1">
+                                    <CheckCircle className="w-3 h-3" />
+                                    {Math.round(item.confidence * 100)}% match
+                                  </span>
+                                )}
+                              </div>
+                              {item.reason && (
+                                <p className="mt-2 text-xs text-gray-600 border-l-2 border-gray-300 pl-2">
+                                  {item.reason}
+                                </p>
                               )}
                             </div>
                           ))}
                         </div>
+                      </div>
+                    )}
+                    
+                    {/* If no evidence is available */}
+                    {(!sourceQuotes || sourceQuotes.length === 0) && (!evidence || evidence.length === 0) && (
+                      <div className="bg-gray-50 p-3 rounded-lg">
+                        <p className="text-sm text-gray-500 italic">
+                          No specific source quotes available for this field. The analysis was based on general transcript context and patterns.
+                        </p>
                       </div>
                     )}
                   </div>

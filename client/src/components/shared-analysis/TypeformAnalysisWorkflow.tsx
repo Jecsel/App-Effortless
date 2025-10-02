@@ -1365,7 +1365,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Handle team structure fields
           if (step3Data.teamStructure) {
             loadedResponses.totalEmployees = step3Data.teamStructure.totalEmployees || '';
-            loadedResponses.teamDescription = step3Data.teamStructure.teamDescription || '';
+            // Convert roles array to teamDescription string if teamDescription is not present
+            if (step3Data.teamStructure.teamDescription) {
+              loadedResponses.teamDescription = step3Data.teamStructure.teamDescription;
+            } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles)) {
+              // Format roles array as a readable description
+              loadedResponses.teamDescription = `Roles: ${step3Data.teamStructure.roles.join(', ')}`;
+              if (step3Data.teamStructure.others) {
+                loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others}`;
+              }
+            } else if (step3Data.teamStructure.others) {
+              loadedResponses.teamDescription = step3Data.teamStructure.others;
+            } else {
+              loadedResponses.teamDescription = '';
+            }
           }
           
           // Handle busy impact scores
