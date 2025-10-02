@@ -533,6 +533,9 @@ export class AIWorkflowAnalyzer {
           averageEffort: allTasks.length > 0 ? allTasks.reduce((sum: number, t: any) => sum + t.effortRating, 0) / allTasks.length : 0
         });
 
+        // Remove transcript from prompt for privacy before storing
+        const promptWithoutTranscript = prompt.replace(context.meetingTranscript, '[TRANSCRIPT CONTENT]');
+        
         return {
           data: {
             keyTasks: allTasks,
@@ -545,7 +548,13 @@ export class AIWorkflowAnalyzer {
             outcomesIdentified: coreOutcomes.length,
             tasksFound: allTasks.length,
             delegationReadiness: allTasks.filter((t: any) => t.delegationScore > 3).length,
-            contextSources: allPreviousData ? Object.keys(allPreviousData).length : 0
+            contextSources: allPreviousData ? Object.keys(allPreviousData).length : 0,
+            analysisPrompt: promptWithoutTranscript,
+            aiModel: 'claude-sonnet-4-20250514',
+            aiProvider: 'Anthropic',
+            analysisTimestamp: new Date().toISOString(),
+            confidence: analysis.overallConfidence || 0.8,
+            summary: 'AI analyzed Core Role Objectives to generate comprehensive delegatable tasks'
           },
           overallConfidence: analysis.overallConfidence || 0.8
         };

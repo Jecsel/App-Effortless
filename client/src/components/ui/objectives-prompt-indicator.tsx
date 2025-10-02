@@ -168,7 +168,7 @@ export function ObjectivesPromptIndicator({
                     <ScrollArea className="max-h-60">
                       <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono bg-gray-50 p-4 rounded">
                         {prompt || (isKeyTasks 
-                          ? `Based on the Core Role Objectives and all data from Steps 1-4, generate comprehensive key tasks that:
+                          ? `Based on the Core Role Objectives, generate comprehensive key tasks that:
 
 1. Directly support each core objective
 2. Are specific, actionable, and measurable
