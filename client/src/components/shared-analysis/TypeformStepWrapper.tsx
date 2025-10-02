@@ -189,21 +189,19 @@ export function TypeformStepWrapper({
                           return null;
                         }
                         
-                        // For totalEmployees, show consolidated "Team Structure" indicator
+                        // For totalEmployees, show prompt indicator like objectives and keyTasks
                         if (fieldName === 'totalEmployees') {
                           return (
-                            <AIFieldIndicator
-                              fieldName="Team Structure (Field 24)"
-                              fieldValue={fieldValue}
+                            <ObjectivesPromptIndicator
+                              prompt={aiMetadata?.details?.analysisPrompt}
+                              model={aiMetadata?.details?.aiModel}
+                              provider={aiMetadata?.details?.aiProvider}
                               confidence={aiMetadata?.confidence || 0}
-                              evidence={aiMetadata?.evidence || []}
-                              summary={aiMetadata?.summary || 'AI-analyzed comprehensive team structure'}
-                              dataSource={aiMetadata?.dataSource || 'unknown'}
-                              analysisTimestamp={aiMetadata?.analysisTimestamp}
-                              hasAnalysis={aiMetadata?.hasAnalysis}
-                              details={aiMetadata?.details}
+                              evidence={aiMetadata?.evidence || aiMetadata?.details?.sourceQuotes || []}
+                              timestamp={aiMetadata?.analysisTimestamp || aiMetadata?.details?.analysisTimestamp}
                               shareToken={shareToken}
                               className="mt-1"
+                              fieldType="teamStructure"
                             />
                           );
                         }

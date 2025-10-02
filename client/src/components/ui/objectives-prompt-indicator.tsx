@@ -22,7 +22,7 @@ interface ObjectivesPromptIndicatorProps {
   timestamp?: string;
   className?: string;
   shareToken?: string;
-  fieldType?: 'objectives' | 'keyTasks';
+  fieldType?: 'objectives' | 'keyTasks' | 'teamStructure';
 }
 
 export function ObjectivesPromptIndicator({ 
@@ -65,7 +65,20 @@ export function ObjectivesPromptIndicator({
   const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
   
   const isKeyTasks = fieldType === 'keyTasks';
-  const title = isKeyTasks ? 'Key Tasks' : 'Core Role Objectives';
+  const isTeamStructure = fieldType === 'teamStructure';
+  
+  const getTitle = () => {
+    switch(fieldType) {
+      case 'keyTasks':
+        return 'Key Tasks';
+      case 'teamStructure':
+        return 'Team Structure';
+      default:
+        return 'Core Role Objectives';
+    }
+  };
+  
+  const title = getTitle();
 
   return (
     <>
@@ -167,7 +180,37 @@ export function ObjectivesPromptIndicator({
                   <div className="relative">
                     <ScrollArea className="max-h-60">
                       <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono bg-gray-50 p-4 rounded">
-                        {prompt || (isKeyTasks 
+                        {prompt || (isTeamStructure 
+                          ? `Extract comprehensive team structure information from the transcript:
+
+1. **Team Composition**:
+   - Total team size (employees + contractors)
+   - Full-time vs part-time breakdown
+   - Employee vs contractor split
+
+2. **Detailed Roles**:
+   - Each team member's title/role
+   - Their specialization areas
+   - Experience level (junior/mid/senior)
+   - Employment type (full-time/part-time/contractor)
+
+3. **Work Arrangements**:
+   - Remote/hybrid/onsite policies
+   - Geographic distribution
+   - Time zones covered
+
+4. **Organizational Structure**:
+   - Reporting lines
+   - Departments/teams
+   - Management style
+
+5. **Capacity & Growth**:
+   - Current capacity utilization
+   - Hiring plans (if mentioned)
+   - Skills gaps or needs
+
+Provide specific evidence quotes from the transcript for each extracted data point.`
+                          : isKeyTasks 
                           ? `Based on the Core Role Objectives, generate comprehensive key tasks that:
 
 1. Directly support each core objective (5-7 tasks per objective)
@@ -256,7 +299,15 @@ Use the actual transcript data and analysis to create objectives that are highly
                     <div className="bg-gray-50 p-3 rounded">
                       <p className="text-sm text-gray-900 font-medium mb-2">Generation Process:</p>
                       <ol className="text-sm text-gray-700 space-y-2">
-                        {isKeyTasks ? (
+                        {isTeamStructure ? (
+                          <>
+                            <li><strong>1. Team Extraction:</strong> AI identifies mentions of team members and roles from transcript</li>
+                            <li><strong>2. Role Analysis:</strong> Maps specializations and experience levels for each role</li>
+                            <li><strong>3. Structure Mapping:</strong> Determines reporting lines and organizational hierarchy</li>
+                            <li><strong>4. Work Arrangements:</strong> Identifies remote/hybrid/onsite policies mentioned</li>
+                            <li><strong>5. Capacity Assessment:</strong> Evaluates current capacity and growth plans</li>
+                          </>
+                        ) : isKeyTasks ? (
                           <>
                             <li><strong>1. Objective Analysis:</strong> AI reviews core objectives to identify required tasks</li>
                             <li><strong>2. Task Categorization:</strong> Groups tasks into Communication, Bookkeeping, Operations, and Systems</li>
