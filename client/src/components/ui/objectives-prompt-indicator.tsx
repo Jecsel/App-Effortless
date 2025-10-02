@@ -176,7 +176,7 @@ export function ObjectivesPromptIndicator({
 4. Cover all essential business functions
 5. Include impact and effort ratings for delegation prioritization
 
-Each objective should have EXACTLY 5 tasks that directly contribute to achieving it.
+Each objective should have between 5-7 tasks that directly contribute to achieving it.
 
 Each task should be categorized under:
 - Communication (client emails, follow-ups, scheduling)
