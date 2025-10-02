@@ -42,10 +42,8 @@ export class OperationalInsightsMetadataService {
       'timeAllocation.businessDevelopment': 'Extract the percentage or amount of time spent on business development, marketing, sales, or growth activities.',
       'timeAllocation.other': 'Extract the percentage or amount of time spent on other activities not categorized as admin, client work, or business development.',
       
-      // Team structure fields
-      'teamStructure.totalEmployees': 'Extract the total number of employees, team members, or staff in the organization.',
-      'teamStructure.roles': 'Extract information about different roles, positions, or job titles within the organization.',
-      'teamStructure.others': 'Extract any additional information about team structure, departments, or organizational hierarchy.',
+      // Team structure - single consolidated field
+      'teamStructure': 'Extract comprehensive team structure information including: total number of employees, different roles and positions, specializations, departments, organizational hierarchy, remote/hybrid arrangements, contractors, and any other relevant team structure details.',
       
       // Busy impact fields
       'busyImpact.quoteResponseTimes': 'Extract information about how long it takes to respond to quote requests or provide estimates to customers.',
@@ -87,6 +85,22 @@ export class OperationalInsightsMetadataService {
           } else {
             fieldValue = null;
           }
+        } else if (fieldKey === 'teamStructure') {
+          // Special handling for teamStructure - combine all sub-fields into one
+          const teamStruct = step3Fields.teamStructure || {};
+          const teamDetails = [];
+          
+          if (teamStruct.totalEmployees) {
+            teamDetails.push(`Total employees: ${teamStruct.totalEmployees}`);
+          }
+          if (teamStruct.roles && teamStruct.roles.length > 0) {
+            teamDetails.push(`Roles: ${Array.isArray(teamStruct.roles) ? teamStruct.roles.join(', ') : teamStruct.roles}`);
+          }
+          if (teamStruct.others) {
+            teamDetails.push(`Additional details: ${teamStruct.others}`);
+          }
+          
+          fieldValue = teamDetails.length > 0 ? teamDetails.join('; ') : null;
         } else {
           // Direct field access
           fieldValue = step3Fields[fieldKey];
