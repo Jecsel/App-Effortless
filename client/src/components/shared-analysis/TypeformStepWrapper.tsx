@@ -147,22 +147,49 @@ export function TypeformStepWrapper({
                         {question}
                         {isRequired && <span className="text-red-500 ml-1">*</span>}
                       </h2>
-                      {/* AI Field Indicator - Hide for teamDescription since it's part of teamStructure */}
-                      {fieldName !== 'teamDescription' && (
-                        <AIFieldIndicator
-                          fieldName={fieldName === 'totalEmployees' ? 'Team Structure' : (question || fieldName || '')}
-                          fieldValue={fieldValue}
-                          confidence={aiMetadata?.confidence || 0}
-                          evidence={aiMetadata?.evidence || []}
-                          summary={aiMetadata?.summary}
-                          dataSource={aiMetadata?.dataSource || 'unknown'}
-                          analysisTimestamp={aiMetadata?.analysisTimestamp}
-                          hasAnalysis={aiMetadata?.hasAnalysis}
-                          details={aiMetadata?.details}
-                          shareToken={shareToken}
-                          className="mt-1"
-                        />
-                      )}
+                      {/* AI Field Indicator - Consolidate team structure fields into one indicator */}
+                      {(() => {
+                        // Hide AI indicator for teamDescription (it's part of teamStructure)
+                        if (fieldName === 'teamDescription') {
+                          return null;
+                        }
+                        
+                        // For totalEmployees, show consolidated "Team Structure" indicator
+                        if (fieldName === 'totalEmployees') {
+                          return (
+                            <AIFieldIndicator
+                              fieldName="Team Structure (Field 24)"
+                              fieldValue={fieldValue}
+                              confidence={aiMetadata?.confidence || 0}
+                              evidence={aiMetadata?.evidence || []}
+                              summary={aiMetadata?.summary || 'AI-analyzed comprehensive team structure'}
+                              dataSource={aiMetadata?.dataSource || 'unknown'}
+                              analysisTimestamp={aiMetadata?.analysisTimestamp}
+                              hasAnalysis={aiMetadata?.hasAnalysis}
+                              details={aiMetadata?.details}
+                              shareToken={shareToken}
+                              className="mt-1"
+                            />
+                          );
+                        }
+                        
+                        // For all other fields, show normal AI indicator
+                        return (
+                          <AIFieldIndicator
+                            fieldName={question || fieldName || ''}
+                            fieldValue={fieldValue}
+                            confidence={aiMetadata?.confidence || 0}
+                            evidence={aiMetadata?.evidence || []}
+                            summary={aiMetadata?.summary}
+                            dataSource={aiMetadata?.dataSource || 'unknown'}
+                            analysisTimestamp={aiMetadata?.analysisTimestamp}
+                            hasAnalysis={aiMetadata?.hasAnalysis}
+                            details={aiMetadata?.details}
+                            shareToken={shareToken}
+                            className="mt-1"
+                          />
+                        );
+                      })()}
                     </div>
                     {description && (
                       <p className="mt-2 text-gray-600">{description}</p>
