@@ -198,7 +198,7 @@ Each objective should be:
 - Relevant to the business priorities
 - Time-bound (though timeline is hidden in UI)
 
-Use the actual transcript data and analysis to create objectives that are highly personalized and actionable.`}
+Use the actual transcript data and analysis to create objectives that are highly personalized and actionable.`)}
                       </pre>
                     </ScrollArea>
                     <Button
