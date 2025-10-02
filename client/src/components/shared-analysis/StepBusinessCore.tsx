@@ -62,7 +62,11 @@ export function StepBusinessCore({
 }: StepBusinessCoreProps) {
   const [socialPages, setSocialPages] = useState<string[]>(initialData?.socialPages || []);
   const [primaryClientTypes, setPrimaryClientTypes] = useState<string[]>(initialData?.primaryClientTypes || []);
-  const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(initialData?.coreCompanyValues || []);
+  const [coreCompanyValues, setCoreCompanyValues] = useState<string>(
+    Array.isArray(initialData?.coreCompanyValues) 
+      ? initialData.coreCompanyValues.join('\n') 
+      : initialData?.coreCompanyValues || ''
+  );
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
   const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
@@ -73,7 +77,7 @@ export function StepBusinessCore({
     // Create initial key based on whether we have significant data
     const hasSignificantData = 
       (initialData?.primaryClientTypes?.length ?? 0) > 0 ||
-      (initialData?.coreCompanyValues?.length ?? 0) > 0 ||
+      (Array.isArray(initialData?.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData?.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 ||
       (initialData?.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData?.website ||
       initialData?.businessDescription;
@@ -484,11 +488,16 @@ export function StepBusinessCore({
 
   // Sync coreCompanyValues when initialData changes
   useEffect(() => {
-    if (initialData?.coreCompanyValues && 
-        JSON.stringify(initialData.coreCompanyValues) !== JSON.stringify(coreCompanyValues)) {
-      console.log('🔄 [StepBusinessCore] Updating coreCompanyValues from initialData:', initialData.coreCompanyValues);
-      setCoreCompanyValues(initialData.coreCompanyValues);
-      form.setValue('coreCompanyValues', initialData.coreCompanyValues, { shouldValidate: false, shouldDirty: false });
+    if (initialData?.coreCompanyValues) {
+      const newValue = Array.isArray(initialData.coreCompanyValues)
+        ? initialData.coreCompanyValues.join('\n')
+        : initialData.coreCompanyValues;
+      
+      if (newValue !== coreCompanyValues) {
+        console.log('🔄 [StepBusinessCore] Updating coreCompanyValues from initialData:', newValue);
+        setCoreCompanyValues(newValue);
+        form.setValue('coreCompanyValues', initialData.coreCompanyValues, { shouldValidate: false, shouldDirty: false });
+      }
     }
   }, [initialData?.coreCompanyValues]);
 
@@ -533,7 +542,7 @@ export function StepBusinessCore({
     // Check if we have significant new data
     const hasSignificantNewData = 
       (initialData.primaryClientTypes?.length ?? 0) > 0 ||
-      (initialData.coreCompanyValues?.length ?? 0) > 0 ||
+      (Array.isArray(initialData.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 ||
       (initialData.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData.website ||
       initialData.businessDescription ||
@@ -553,7 +562,7 @@ export function StepBusinessCore({
     // Mark that auto-trigger has happened if we have data
     if (!hasAutoTriggered && (
       (initialData.primaryClientTypes?.length ?? 0) > 0 || 
-      (initialData.coreCompanyValues?.length ?? 0) > 0 || 
+      (Array.isArray(initialData.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 || 
       (initialData.currentSoftwareTools?.length ?? 0) > 0
     )) {
       setHasAutoTriggered(true);
@@ -700,12 +709,14 @@ export function StepBusinessCore({
             console.log('✅ [StepBusinessCore] Set primaryClientTypes:', clientTypes);
             log.info('Set primaryClientTypes from step data', { primaryClientTypes: clientTypes });
           }
-          if (stepData.coreCompanyValues && Array.isArray(stepData.coreCompanyValues)) {
-            const values = stepData.coreCompanyValues;
-            setCoreCompanyValues(values);
-            form.setValue('coreCompanyValues', values, { shouldValidate: true, shouldDirty: false });
-            console.log('✅ [StepBusinessCore] Set coreCompanyValues:', values);
-            log.info('Set coreCompanyValues from step data', { coreCompanyValues: values });
+          if (stepData.coreCompanyValues) {
+            const valuesString = Array.isArray(stepData.coreCompanyValues)
+              ? stepData.coreCompanyValues.join('\n')
+              : stepData.coreCompanyValues;
+            setCoreCompanyValues(valuesString);
+            form.setValue('coreCompanyValues', stepData.coreCompanyValues, { shouldValidate: true, shouldDirty: false });
+            console.log('✅ [StepBusinessCore] Set coreCompanyValues:', valuesString);
+            log.info('Set coreCompanyValues from step data', { coreCompanyValues: valuesString });
           }
           if (stepData.currentSoftwareTools && Array.isArray(stepData.currentSoftwareTools)) {
             const tools = stepData.currentSoftwareTools;
@@ -921,7 +932,10 @@ export function StepBusinessCore({
         form.setValue('primaryClientTypes', initialData.primaryClientTypes);
       }
       if (initialData.coreCompanyValues) {
-        setCoreCompanyValues(initialData.coreCompanyValues);
+        const valuesString = Array.isArray(initialData.coreCompanyValues)
+          ? initialData.coreCompanyValues.join('\n')
+          : initialData.coreCompanyValues;
+        setCoreCompanyValues(valuesString);
         form.setValue('coreCompanyValues', initialData.coreCompanyValues);
       }
       if (initialData.currentSoftwareTools) {
@@ -948,11 +962,16 @@ export function StepBusinessCore({
   
   useEffect(() => {
     try {
+      // Convert coreCompanyValues string to array for form data
+      const valuesArray = coreCompanyValues
+        ? coreCompanyValues.split('\n').filter(v => v.trim()).map(v => v.trim())
+        : [];
+      
       const formData = {
         ...watchedData,
         socialPages: socialPages || [],
         primaryClientTypes: primaryClientTypes || [],
-        coreCompanyValues: coreCompanyValues || [],
+        coreCompanyValues: valuesArray,
         currentSoftwareTools: currentSoftwareTools || []
       };
       
@@ -997,8 +1016,9 @@ export function StepBusinessCore({
             } else if (key === 'primaryClientTypes' && Array.isArray(value)) {
               setPrimaryClientTypes(value);
               appliedCount++;
-            } else if (key === 'coreCompanyValues' && Array.isArray(value)) {
-              setCoreCompanyValues(value);
+            } else if (key === 'coreCompanyValues') {
+              const valuesString = Array.isArray(value) ? value.join('\n') : value;
+              setCoreCompanyValues(valuesString);
               appliedCount++;
             } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
               setCurrentSoftwareTools(value);
@@ -1210,11 +1230,16 @@ export function StepBusinessCore({
 
   const onSubmit = (data: BusinessCore) => {
     try {
+      // Convert coreCompanyValues string to array for submission
+      const valuesArray = coreCompanyValues
+        ? coreCompanyValues.split('\n').filter(v => v.trim()).map(v => v.trim())
+        : [];
+      
       const completeData = {
         ...data,
         socialPages: socialPages || [],
         primaryClientTypes: primaryClientTypes || [],
-        coreCompanyValues: coreCompanyValues || [],
+        coreCompanyValues: valuesArray,
         currentSoftwareTools: currentSoftwareTools || []
       };
       
@@ -1256,7 +1281,7 @@ export function StepBusinessCore({
         // Check if AI-specific fields have been populated (not just critical ones)
         const aiFieldsPopulated = Boolean(
           (primaryClientTypes && primaryClientTypes.length > 0) ||
-          (coreCompanyValues && coreCompanyValues.length > 0) ||
+          (coreCompanyValues && coreCompanyValues.trim().length > 0) ||
           (currentSoftwareTools && currentSoftwareTools.length > 0) ||
           formValues.website?.trim() ||
           (socialPages && socialPages.length > 0)
@@ -1290,7 +1315,7 @@ export function StepBusinessCore({
                 businessDescription: !!formValues.businessDescription,
                 businessRunningLength: !!formValues.businessRunningLength,
                 primaryClientTypes: primaryClientTypes?.length || 0,
-                coreCompanyValues: coreCompanyValues?.length || 0,
+                coreCompanyValues: coreCompanyValues ? coreCompanyValues.split('\n').filter(v => v.trim()).length : 0,
                 currentSoftwareTools: currentSoftwareTools?.length || 0,
                 socialPages: socialPages?.length || 0
               }
@@ -1641,118 +1666,46 @@ export function StepBusinessCore({
 
                 {/* Core Company Values */}
                 <div className="col-span-2">
-                  <div className="bg-gray-50 rounded-lg p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-sm font-medium text-gray-900">
-                        Company Values
-                      </label>
-                      <div className="flex items-center gap-2">
-                        {coreCompanyValues.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setCoreCompanyValues([])}
-                            className="text-xs text-red-600 hover:text-red-700"
-                          >
-                            Clear All
-                          </Button>
-                        )}
-                        {aiAnalysisMetadata?.coreCompanyValues?.confidence && (
-                          <div className="flex items-center gap-2">
-                            <div className="relative w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
-                              <div 
-                                className="absolute inset-y-0 left-0 bg-green-500 rounded-full"
-                                style={{ width: `${aiAnalysisMetadata.coreCompanyValues.confidence * 100}%` }}
-                              />
-                            </div>
-                            <span className="text-sm font-medium text-gray-700">
-                              {Math.round(aiAnalysisMetadata.coreCompanyValues.confidence * 100)}%
-                            </span>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Company Values
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {aiAnalysisMetadata?.coreCompanyValues?.confidence && (
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div 
+                              className="absolute inset-y-0 left-0 bg-green-500 rounded-full"
+                              style={{ width: `${aiAnalysisMetadata.coreCompanyValues.confidence * 100}%` }}
+                            />
                           </div>
-                        )}
-                        <AIFieldIndicator 
-                          {...getAIFieldData('coreCompanyValues')}
-                          analysisType="businessCore"
-                          shareToken={shareToken}
-                          fieldPath="businessCore.coreCompanyValues"
-                          fieldName="Company Values"
-                          currentValue={coreCompanyValues.join(', ') || ''}
-                          onVersionRestored={() => {
-                            queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
-                          }}
-                        />
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-3">
-                      <div className="flex gap-2">
-                        <Textarea 
-                          placeholder="Describe a company value in detail (e.g., 'Hands-on leadership style with direct field involvement')"
-                          className="min-h-[60px]"
-                          onKeyPress={(e) => {
-                            if (e.key === 'Enter' && e.shiftKey === false) {
-                              e.preventDefault();
-                              const value = e.currentTarget.value.trim();
-                              if (value) {
-                                // Add item if there's content
-                                addListItem(coreCompanyValues, setCoreCompanyValues, value);
-                                e.currentTarget.value = '';
-                              } else {
-                                // Move to next field if empty
-                                const form = e.currentTarget.closest('form');
-                                if (form) {
-                                  const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
-                                  const currentIndex = inputs.indexOf(e.currentTarget);
-                                  if (currentIndex < inputs.length - 1) {
-                                    const nextElement = inputs[currentIndex + 1] as HTMLElement;
-                                    nextElement.focus();
-                                  }
-                                }
-                              }
-                            }
-                          }}
-                        />
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          size="sm"
-                          className="h-[60px]"
-                          onClick={(e) => {
-                            const textarea = e.currentTarget.parentElement?.querySelector('textarea');
-                            if (textarea) {
-                              const value = textarea.value.trim();
-                              if (value) {
-                                addListItem(coreCompanyValues, setCoreCompanyValues, value);
-                                textarea.value = '';
-                              }
-                            }
-                          }}
-                        >
-                          <Plus className="w-4 h-4" />
-                        </Button>
-                      </div>
-                      
-                      {coreCompanyValues.length > 0 && (
-                        <div className="bg-white rounded-md p-3 space-y-2">
-                          {coreCompanyValues.map((value, index) => (
-                            <div key={index} className="flex items-start gap-3 group">
-                              <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
-                              <p className="text-sm text-gray-700 flex-1">{value}</p>
-                              <X 
-                                className="w-4 h-4 text-gray-400 hover:text-red-500 cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" 
-                                onClick={() => removeListItem(coreCompanyValues, setCoreCompanyValues, index)}
-                              />
-                            </div>
-                          ))}
+                          <span className="text-sm font-medium text-gray-700">
+                            {Math.round(aiAnalysisMetadata.coreCompanyValues.confidence * 100)}%
+                          </span>
                         </div>
                       )}
-                      
-                      <p className="text-xs text-gray-500 italic">
-                        Add descriptive company values that reflect your business culture and approach
-                      </p>
+                      <AIFieldIndicator 
+                        {...getAIFieldData('coreCompanyValues')}
+                        analysisType="businessCore"
+                        shareToken={shareToken}
+                        fieldPath="businessCore.coreCompanyValues"
+                        fieldName="Company Values"
+                        currentValue={coreCompanyValues || ''}
+                        onVersionRestored={() => {
+                          queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
+                        }}
+                      />
                     </div>
                   </div>
+                  <Textarea 
+                    placeholder="Describe your company values (one per line)..."
+                    className="min-h-[100px]"
+                    value={coreCompanyValues}
+                    onChange={(e) => setCoreCompanyValues(e.target.value)}
+                  />
+                  <p className="text-xs text-gray-500 italic mt-1">
+                    Enter your company values that reflect your business culture and approach (one per line)
+                  </p>
                 </div>
 
                 {/* Current Software Tools */}
