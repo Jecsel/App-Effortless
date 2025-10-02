@@ -4019,20 +4019,22 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
         if (aiScores.timeAllocationAnalysis) {
           metadata.timeAllocationAnalysis = aiScores.timeAllocationAnalysis;
         }
-        if (aiScores.teamStructureAnalysis) {
-          // Convert old evidence format to sourceQuotes format if needed
-          const teamAnalysis = aiScores.teamStructureAnalysis;
-          if (teamAnalysis && !teamAnalysis.sourceQuotes && data.teamStructureData?.evidence) {
+        // Check for teamStructureAnalysis in aiScores OR create from teamStructureData
+        if (aiScores.teamStructureAnalysis || data.teamStructureData?.evidence) {
+          const teamAnalysis = aiScores.teamStructureAnalysis || {};
+          
+          // If we have evidence in teamStructureData but not in the analysis metadata, create it
+          if (data.teamStructureData?.evidence && (!teamAnalysis.sourceQuotes || teamAnalysis.sourceQuotes?.length === 0)) {
             // Convert simple evidence strings to structured sourceQuotes
             const evidence = data.teamStructureData.evidence;
             const sourceQuotes = Array.isArray(evidence) ? evidence.map((quote: any, idx: number) => {
               if (typeof quote === 'string') {
                 // Parse the quote to extract speaker if possible
-                let speaker = 'Unknown';
+                let speaker = 'Owner';  // Default to Owner for team structure discussions
                 let cleanQuote = quote;
                 
                 // Check if quote contains speaker info (e.g., "Owner: I've got a foreman...")
-                const speakerMatch = quote.match(/^([A-Za-z]+):\s*(.+)$/);
+                const speakerMatch = quote.match(/^([A-Za-z\s]+):\s*(.+)$/);
                 if (speakerMatch) {
                   speaker = speakerMatch[1];
                   cleanQuote = speakerMatch[2];
@@ -4043,28 +4045,45 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
                   speaker: speaker,
                   timestamp: `Evidence ${idx + 1}`,
                   reason: 'Provides information about team structure and roles',
-                  confidence: 0.85
+                  confidence: data.teamStructureData?.confidence || 0.85
                 };
               }
               return quote; // Already structured
             }) : [];
             
             metadata.teamStructureAnalysis = {
-              ...teamAnalysis,
-              sourceQuotes: sourceQuotes,
+              dataSource: 'ai_analysis',
+              confidence: Math.round((data.teamStructureData?.confidence || aiScores.phase2Confidence?.teamStructure || 0.85) * 100),
+              summary: 'Team structure and roles analyzed from transcript',
               details: {
-                analysisPrompt: teamAnalysis.analysisPrompt || 'Extract comprehensive team structure information from the transcript',
+                analysisPrompt: 'Extract comprehensive team structure information from the transcript including employee counts, roles, and organizational hierarchy',
                 sourceQuotes: sourceQuotes,
-                aiModel: teamAnalysis.aiModel || 'claude-3-5-sonnet-20241022',
-                aiProvider: teamAnalysis.aiProvider || 'Anthropic',
-                logicSummary: teamAnalysis.logicSummary || 'Analyzed team composition, roles, and organizational structure',
-                analysisTimestamp: teamAnalysis.analysisTimestamp || new Date().toISOString(),
-                confidence: teamAnalysis.confidence || 0.85,
-                summary: teamAnalysis.summary || 'Team structure and roles analyzed from transcript'
+                aiModel: aiScores.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: aiScores.aiProvider || 'Anthropic',
+                logicSummary: data.teamStructureData?.otherTeamDetails || 'Analyzed team composition, roles, and organizational structure',
+                analysisTimestamp: aiScores.analysisTimestamp || new Date().toISOString(),
+                confidence: data.teamStructureData?.confidence || aiScores.phase2Confidence?.teamStructure || 0.85,
+                summary: data.teamStructureData?.otherTeamDetails || 'Team structure and roles analyzed from transcript'
               }
             };
-          } else {
+          } else if (teamAnalysis.sourceQuotes) {
+            // Use existing teamStructureAnalysis if it has sourceQuotes
             metadata.teamStructureAnalysis = teamAnalysis;
+          } else if (Object.keys(teamAnalysis).length > 0) {
+            // Add details structure if missing
+            metadata.teamStructureAnalysis = {
+              ...teamAnalysis,
+              details: teamAnalysis.details || {
+                analysisPrompt: 'Extract comprehensive team structure information from the transcript',
+                sourceQuotes: [],
+                aiModel: aiScores.aiModel || 'claude-3-5-sonnet-20241022',
+                aiProvider: aiScores.aiProvider || 'Anthropic',
+                logicSummary: 'Analyzed team composition, roles, and organizational structure',
+                analysisTimestamp: aiScores.analysisTimestamp || new Date().toISOString(),
+                confidence: aiScores.phase2Confidence?.teamStructure || 0.85,
+                summary: 'Team structure and roles analyzed from transcript'
+              }
+            };
           }
         }
         if (aiScores.busyImpactAnalysis) {
