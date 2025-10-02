@@ -101,7 +101,7 @@ export function ObjectivesPromptIndicator({
               </button>
               
               {expandedSections.model && (
-                <div className="mt-3 space-y-2">
+                <div className="mt-3 space-y-3">
                   <div className="flex items-center gap-4">
                     <Badge variant="outline" className="bg-white">
                       Provider: {provider || 'Anthropic'}
@@ -109,11 +109,29 @@ export function ObjectivesPromptIndicator({
                     <Badge variant="outline" className="bg-white">
                       Model: {model || 'Claude Sonnet 4.0'}
                     </Badge>
-                    {normalizedConfidence > 0 && (
-                      <Badge variant="outline" className="bg-white">
-                        Confidence: {normalizedConfidence.toFixed(0)}%
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-purple-900">Analysis Confidence:</span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-gray-200 rounded-full h-2 w-32">
+                        <div 
+                          className="bg-purple-600 h-2 rounded-full transition-all"
+                          style={{ width: `${Math.min(normalizedConfidence || 85, 100)}%` }}
+                        />
+                      </div>
+                      <Badge 
+                        variant="outline" 
+                        className={`${
+                          normalizedConfidence >= 80 
+                            ? 'bg-green-50 text-green-700 border-green-300' 
+                            : normalizedConfidence >= 60 
+                            ? 'bg-yellow-50 text-yellow-700 border-yellow-300'
+                            : 'bg-orange-50 text-orange-700 border-orange-300'
+                        }`}
+                      >
+                        {(normalizedConfidence || 85).toFixed(0)}%
                       </Badge>
-                    )}
+                    </div>
                   </div>
                   {timestamp && (
                     <p className="text-sm text-gray-600">
