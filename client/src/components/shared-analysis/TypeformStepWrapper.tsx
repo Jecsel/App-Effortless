@@ -150,7 +150,7 @@ export function TypeformStepWrapper({
                       {/* AI Field Indicator - Hide for teamDescription since it's part of teamStructure */}
                       {fieldName !== 'teamDescription' && (
                         <AIFieldIndicator
-                          fieldName={fieldName === 'totalEmployees' ? 'Team Structure' : (question || fieldName)}
+                          fieldName={fieldName === 'totalEmployees' ? 'Team Structure' : (question || fieldName || '')}
                           fieldValue={fieldValue}
                           confidence={aiMetadata?.confidence || 0}
                           evidence={aiMetadata?.evidence || []}
