@@ -1465,9 +1465,28 @@ export class AIWorkflowAnalyzer {
             remoteWorkArrangement: 'flexible' // Default fallback
           };
           
+          // Store complete metadata for transparency
           teamStructureMetadata.teamStructureAnalysis = {
+            analysisPrompt: `Analyze this business meeting transcript to extract comprehensive team structure information. Focus on operational details about team composition, specializations, and work arrangements.`,
+            sourceQuotes: (teamAnalysisResult.teamStructure as any).structuredEvidence || teamAnalysisResult.teamStructure.evidence.map((quote: string) => ({
+              quote: quote,
+              speaker: 'Unknown',
+              timestamp: '',
+              reason: 'Supports team structure analysis',
+              confidence: teamAnalysisResult.teamStructure.confidence
+            })),
+            aiModel: (teamAnalysisResult as any).metadata?.aiModel || 'claude-3-5-sonnet-20241022',
+            aiProvider: (teamAnalysisResult as any).metadata?.aiProvider || 'Anthropic',
+            logicSummary: `Analyzed team composition, roles, work arrangements, and organizational structure from transcript`,
+            analysisTimestamp: (teamAnalysisResult as any).metadata?.analysisTimestamp || new Date().toISOString(),
             confidence: teamAnalysisResult.teamStructure.confidence,
-            evidence: teamAnalysisResult.teamStructure.evidence
+            summary: `Team of ${teamAnalysisResult.teamStructure.totalEmployees || 'unknown'} with ${teamAnalysisResult.teamStructure.roles?.length || 0} identified roles`,
+            // Store additional structured data
+            breakdown: (teamAnalysisResult.teamStructure as any).breakdown,
+            roleDetails: (teamAnalysisResult.teamStructure as any).roleDetails,
+            workArrangements: (teamAnalysisResult.teamStructure as any).workArrangements,
+            organizationalStructure: (teamAnalysisResult.teamStructure as any).organizationalStructure,
+            capacityAndGrowth: (teamAnalysisResult.teamStructure as any).capacityAndGrowth
           };
           
           SharedAnalysisLogger.info('Team structure analysis successful', {
@@ -1503,9 +1522,22 @@ export class AIWorkflowAnalyzer {
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
           
+          // Store complete metadata for transparency
           teamStructureMetadata.busyImpactAnalysis = {
+            analysisPrompt: `Analyze how being busy affects business operations, including quote response times, job update frequency, and customer communication quality.`,
+            sourceQuotes: (teamAnalysisResult.busyImpact as any).structuredEvidence || teamAnalysisResult.busyImpact.evidence.map((quote: string) => ({
+              quote: quote,
+              speaker: 'Unknown',
+              timestamp: '',
+              reason: 'Supports busy impact analysis',
+              confidence: teamAnalysisResult.busyImpact.confidence
+            })),
+            aiModel: (teamAnalysisResult as any).metadata?.aiModel || 'claude-3-5-sonnet-20241022',
+            aiProvider: (teamAnalysisResult as any).metadata?.aiProvider || 'Anthropic',
+            logicSummary: `Analyzed operational impact of workload on quote responses, job updates, and customer communication`,
+            analysisTimestamp: (teamAnalysisResult as any).metadata?.analysisTimestamp || new Date().toISOString(),
             confidence: teamAnalysisResult.busyImpact.confidence,
-            evidence: teamAnalysisResult.busyImpact.evidence
+            summary: `Quote response: ${teamAnalysisResult.busyImpact.quoteResponseTime || 'unknown'}, Updates: ${teamAnalysisResult.busyImpact.jobUpdateFrequency || 'unknown'}`
           };
           
           SharedAnalysisLogger.info('Busy impact analysis successful', {
