@@ -294,6 +294,20 @@ export interface EnhancedObjective {
   source?: 'transcript' | 'sales-analysis' | 'industry-template' | 'ai-generated' | 'combined';
   confidence?: number;
   priorityStructure?: KeyPriorityStructure; // New structured format
+  aiMetadata?: {
+    analysisPrompt?: string;
+    sourceQuotes?: Array<{
+      quote: string;
+      speaker?: string;
+      timestamp?: string;
+      reasoning?: string;
+      confidence?: number;
+    }>;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
+    logicSummary?: string;
+  };
 }
 
 // Complete workflow data - Updated for 6-step workflow
