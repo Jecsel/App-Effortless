@@ -1226,21 +1226,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step3Response.aiMetadata.teamStructureAnalysis) {
+              // Map consolidated team structure metadata for a single brain icon with full details
+              const teamMeta = step3Response.aiMetadata.teamStructureAnalysis;
               loadedMetadata.teamStructure = {
-                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
-                evidence: [],
-                summary: 'AI-analyzed team structure from discussion',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
-              };
-              
-              // Map consolidated team structure metadata for a single brain icon
-              loadedMetadata.teamStructure = {
-                confidence: step3Response.aiMetadata.teamStructureAnalysis?.confidence || 0.85,
-                evidence: step3Response.aiMetadata.teamStructureAnalysis?.evidence || [],
-                summary: 'AI-analyzed comprehensive team structure including employees, roles, and organization',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: teamMeta.confidence || 0.85,
+                evidence: teamMeta.sourceQuotes || teamMeta.evidence || [],
+                summary: teamMeta.summary || 'AI-analyzed comprehensive team structure including employees, roles, and organization',
+                dataSource: teamMeta.dataSource || 'ai_analysis',
+                hasAnalysis: true,
+                // Include full details for brain icon display
+                details: {
+                  analysisPrompt: teamMeta.analysisPrompt || 'Analyze this business meeting transcript to extract comprehensive team structure information',
+                  sourceQuotes: teamMeta.sourceQuotes || [],
+                  aiModel: teamMeta.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: teamMeta.aiProvider || 'Anthropic',
+                  analysisTimestamp: teamMeta.analysisTimestamp || new Date().toISOString(),
+                  logicSummary: teamMeta.logicSummary || 'Analyzed team composition, roles, work arrangements, and organizational structure',
+                  breakdown: teamMeta.breakdown,
+                  roleDetails: teamMeta.roleDetails,
+                  workArrangements: teamMeta.workArrangements,
+                  organizationalStructure: teamMeta.organizationalStructure,
+                  capacityAndGrowth: teamMeta.capacityAndGrowth
+                }
               };
               
               // Map to both sub-fields to maintain compatibility
@@ -1249,12 +1256,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             }
             
             if (step3Response.aiMetadata.busyImpactAnalysis) {
+              // Map busy impact metadata with full details
+              const busyMeta = step3Response.aiMetadata.busyImpactAnalysis;
               loadedMetadata.busyImpact = {
-                confidence: step3Response.aiMetadata.busyImpactAnalysis.confidence || 0.75,
-                evidence: [],
-                summary: 'AI-analyzed operational impact from being busy',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
+                confidence: busyMeta.confidence || 0.75,
+                evidence: busyMeta.sourceQuotes || busyMeta.evidence || [],
+                summary: busyMeta.summary || 'AI-analyzed operational impact from being busy',
+                dataSource: busyMeta.dataSource || 'ai_analysis',
+                hasAnalysis: true,
+                // Include full details for brain icon display
+                details: {
+                  analysisPrompt: busyMeta.analysisPrompt || 'Analyze how being busy affects business operations',
+                  sourceQuotes: busyMeta.sourceQuotes || [],
+                  aiModel: busyMeta.aiModel || 'claude-3-5-sonnet-20241022',
+                  aiProvider: busyMeta.aiProvider || 'Anthropic',
+                  analysisTimestamp: busyMeta.analysisTimestamp || new Date().toISOString(),
+                  logicSummary: busyMeta.logicSummary || 'Analyzed operational impact of workload on business metrics'
+                }
               };
               
               // Map all individual busy impact score fields for brain icons
