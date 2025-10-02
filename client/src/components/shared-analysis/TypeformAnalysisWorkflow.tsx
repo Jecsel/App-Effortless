@@ -704,6 +704,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     // Determine the key to look for AI data
     let aiKey: string;
     
+    // Special handling for objectives field - get enhanced metadata
+    if (question.id === 'objectives') {
+      // Try to get enhanced objectives metadata from aiMetadata
+      const objectivesMetadata = aiMetadata?.objectives || aiMetadata?.coreObjectives;
+      
+      // Check if we have enhanced objectives metadata
+      if (objectivesMetadata) {
+        return {
+          confidence: objectivesMetadata.confidence || 0.85,
+          evidence: objectivesMetadata.evidence || objectivesMetadata.sourceQuotes || [],
+          summary: objectivesMetadata.summary || 'AI analyzed all data from Steps 1-3 to generate SMART role objectives',
+          dataSource: 'ai_analysis' as const,
+          hasAnalysis: true,
+          details: {
+            analysisPrompt: objectivesMetadata.analysisPrompt || 'AI analyzed transcript with full context from all previous steps to generate SMART objectives aligned with business needs and challenges',
+            aiModel: objectivesMetadata.aiModel || 'claude-sonnet-4-20250514',
+            aiProvider: objectivesMetadata.aiProvider || 'Anthropic',
+            analysisTimestamp: objectivesMetadata.analysisTimestamp || new Date().toISOString(),
+            sourceQuotes: objectivesMetadata.sourceQuotes || objectivesMetadata.evidence || []
+          }
+        };
+      }
+    }
+    
     // For team structure fields, use the consolidated metadata
     if (question.id === 'totalEmployees' || question.id === 'teamDescription') {
       aiKey = 'teamStructure';

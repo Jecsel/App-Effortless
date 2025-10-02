@@ -4,6 +4,7 @@ import { ChevronUp, ChevronDown, Check, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { ObjectivesPromptIndicator } from '@/components/ui/objectives-prompt-indicator';
 
 interface TypeformStepWrapperProps {
   questionNumber: number;
@@ -149,9 +150,20 @@ export function TypeformStepWrapper({
                       </h2>
                       {/* AI Field Indicator - Consolidate team structure fields into one indicator */}
                       {(() => {
-                        // Hide AI indicator for objectives (Core Role Objectives) - per user request
+                        // Show special prompt indicator for objectives (Core Role Objectives)
                         if (fieldName === 'objectives') {
-                          return null;
+                          return (
+                            <ObjectivesPromptIndicator
+                              prompt={aiMetadata?.details?.analysisPrompt}
+                              model={aiMetadata?.details?.aiModel}
+                              provider={aiMetadata?.details?.aiProvider}
+                              confidence={aiMetadata?.confidence || 0}
+                              evidence={aiMetadata?.evidence || aiMetadata?.details?.sourceQuotes || []}
+                              timestamp={aiMetadata?.analysisTimestamp || aiMetadata?.details?.analysisTimestamp}
+                              shareToken={shareToken}
+                              className="mt-1"
+                            />
+                          );
                         }
                         
                         // Hide AI indicator for teamDescription (it's part of teamStructure)

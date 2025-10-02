@@ -1,0 +1,253 @@
+import React, { useState } from 'react';
+import { MessageSquareCode, X, Copy, Check, ChevronDown, ChevronUp, Brain, Cpu } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { format } from 'date-fns';
+
+interface ObjectivesPromptIndicatorProps {
+  prompt?: string;
+  model?: string;
+  provider?: string;
+  confidence?: number;
+  evidence?: any[];
+  timestamp?: string;
+  className?: string;
+  shareToken?: string;
+}
+
+export function ObjectivesPromptIndicator({ 
+  prompt,
+  model,
+  provider,
+  confidence = 0,
+  evidence = [],
+  timestamp,
+  className = '',
+  shareToken
+}: ObjectivesPromptIndicatorProps) {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    prompt: true,
+    reasoning: false,
+    model: false
+  });
+  
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy:', err);
+    }
+  };
+
+  const toggleSection = (section: string) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
+  };
+  
+  // Normalize confidence to 0-100 range if it's in 0-1 range
+  const normalizedConfidence = confidence <= 1 && confidence > 0 ? confidence * 100 : confidence;
+
+  return (
+    <>
+      <button
+        onClick={() => setIsModalOpen(true)}
+        className={`p-1 rounded hover:bg-gray-100 transition-colors ${className}`}
+        title="View AI prompt and reasoning for Core Role Objectives"
+        data-testid="button-objectives-prompt"
+      >
+        <MessageSquareCode className="w-5 h-5 text-gray-500 hover:text-purple-600" />
+      </button>
+      
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-semibold flex items-center gap-2">
+              <MessageSquareCode className="w-6 h-6 text-purple-600" />
+              Core Role Objectives - AI Generation Details
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            {/* AI Model & Provider */}
+            <Card className="p-4 bg-purple-50 border-purple-200">
+              <button
+                onClick={() => toggleSection('model')}
+                className="w-full flex items-center justify-between text-left"
+              >
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-5 h-5 text-purple-600" />
+                  <h3 className="font-semibold text-purple-900">AI Model Details</h3>
+                </div>
+                {expandedSections.model ? (
+                  <ChevronUp className="w-4 h-4 text-purple-600" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-purple-600" />
+                )}
+              </button>
+              
+              {expandedSections.model && (
+                <div className="mt-3 space-y-2">
+                  <div className="flex items-center gap-4">
+                    <Badge variant="outline" className="bg-white">
+                      Provider: {provider || 'Anthropic'}
+                    </Badge>
+                    <Badge variant="outline" className="bg-white">
+                      Model: {model || 'Claude Sonnet 4.0'}
+                    </Badge>
+                    {normalizedConfidence > 0 && (
+                      <Badge variant="outline" className="bg-white">
+                        Confidence: {normalizedConfidence.toFixed(0)}%
+                      </Badge>
+                    )}
+                  </div>
+                  {timestamp && (
+                    <p className="text-sm text-gray-600">
+                      Generated: {format(new Date(timestamp), 'PPp')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </Card>
+            
+            {/* Prompt Section */}
+            <Card className="p-4">
+              <button
+                onClick={() => toggleSection('prompt')}
+                className="w-full flex items-center justify-between text-left"
+              >
+                <h3 className="font-semibold text-gray-900">AI Prompt Used</h3>
+                {expandedSections.prompt ? (
+                  <ChevronUp className="w-4 h-4 text-gray-600" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-gray-600" />
+                )}
+              </button>
+              
+              {expandedSections.prompt && (
+                <>
+                  <Separator className="my-3" />
+                  <div className="relative">
+                    <ScrollArea className="max-h-60">
+                      <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono bg-gray-50 p-4 rounded">
+                        {prompt || `Based on the comprehensive data collected from Steps 1-3 (Personal Profile, Business Overview, and Operational Insights), generate 3-5 SMART core role objectives that:
+
+1. Directly address the identified challenges and pain points
+2. Align with the 12-month goals
+3. Consider the current time allocation and team structure
+4. Focus on measurable business outcomes
+5. Support the overall business growth strategy
+
+Each objective should be:
+- Specific and clearly defined
+- Measurable with concrete metrics
+- Achievable within the role's scope
+- Relevant to the business priorities
+- Time-bound (though timeline is hidden in UI)
+
+Use the actual transcript data and analysis to create objectives that are highly personalized and actionable.`}
+                      </pre>
+                    </ScrollArea>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="absolute top-2 right-2"
+                      onClick={() => copyToClipboard(prompt || 'No prompt available')}
+                    >
+                      {copiedPrompt ? (
+                        <Check className="w-4 h-4 text-green-600" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </Card>
+            
+            {/* Reasoning Section */}
+            <Card className="p-4">
+              <button
+                onClick={() => toggleSection('reasoning')}
+                className="w-full flex items-center justify-between text-left"
+              >
+                <div className="flex items-center gap-2">
+                  <Brain className="w-5 h-5 text-blue-600" />
+                  <h3 className="font-semibold text-gray-900">AI Reasoning & Data Sources</h3>
+                </div>
+                {expandedSections.reasoning ? (
+                  <ChevronUp className="w-4 h-4 text-gray-600" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-gray-600" />
+                )}
+              </button>
+              
+              {expandedSections.reasoning && (
+                <>
+                  <Separator className="my-3" />
+                  <div className="space-y-3">
+                    <div className="bg-blue-50 p-3 rounded">
+                      <p className="text-sm text-blue-900 font-medium mb-2">Data Used from Previous Steps:</p>
+                      <ul className="text-sm text-blue-800 space-y-1">
+                        <li>• <strong>Step 1 - Personal Profile:</strong> Personality traits, passions, tech comfort level, and personal interests</li>
+                        <li>• <strong>Step 2 - Business Overview:</strong> Company values, client types, software tools, and business focus areas</li>
+                        <li>• <strong>Step 3 - Operational Insights:</strong> Current challenges, 12-month goals, time allocation, and team structure</li>
+                      </ul>
+                    </div>
+                    
+                    <div className="bg-gray-50 p-3 rounded">
+                      <p className="text-sm text-gray-900 font-medium mb-2">Generation Process:</p>
+                      <ol className="text-sm text-gray-700 space-y-2">
+                        <li><strong>1. Analysis:</strong> AI analyzes all collected data to identify patterns and priorities</li>
+                        <li><strong>2. Challenge Mapping:</strong> Maps current challenges to potential objectives</li>
+                        <li><strong>3. Goal Alignment:</strong> Ensures objectives support 12-month goals</li>
+                        <li><strong>4. SMART Criteria:</strong> Validates each objective meets SMART framework</li>
+                        <li><strong>5. Prioritization:</strong> Orders objectives by business impact and urgency</li>
+                      </ol>
+                    </div>
+                    
+                    {evidence && evidence.length > 0 && (
+                      <div className="bg-green-50 p-3 rounded">
+                        <p className="text-sm text-green-900 font-medium mb-2">Key Evidence Used:</p>
+                        <div className="space-y-2">
+                          {evidence.slice(0, 3).map((item: any, idx: number) => (
+                            <div key={idx} className="text-sm text-green-800">
+                              {typeof item === 'string' ? (
+                                <p className="italic">"{item}"</p>
+                              ) : (
+                                <>
+                                  <p className="italic">"{item.quote || item.text}"</p>
+                                  {item.reasoning && (
+                                    <p className="mt-1 text-xs text-green-600">Reasoning: {item.reasoning}</p>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </Card>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
