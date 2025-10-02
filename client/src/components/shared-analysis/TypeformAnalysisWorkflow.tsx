@@ -1365,15 +1365,20 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           // Handle team structure fields
           if (step3Data.teamStructure) {
             loadedResponses.totalEmployees = step3Data.teamStructure.totalEmployees || '';
+            
             // Convert roles array to teamDescription string if teamDescription is not present
             if (step3Data.teamStructure.teamDescription) {
               loadedResponses.teamDescription = step3Data.teamStructure.teamDescription;
-            } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles)) {
-              // Format roles array as a readable description
-              loadedResponses.teamDescription = `Roles: ${step3Data.teamStructure.roles.join(', ')}`;
-              if (step3Data.teamStructure.others) {
-                loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others}`;
+            } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles) && step3Data.teamStructure.roles.length > 0) {
+              // Format roles array as a readable description (remove duplicates)
+              const uniqueRoles = [...new Set(step3Data.teamStructure.roles)];
+              loadedResponses.teamDescription = `Roles: ${uniqueRoles.join(', ')}`;
+              if (step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails) {
+                loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails}`;
               }
+            } else if (step3Data.teamStructure.otherTeamDetails) {
+              // Use otherTeamDetails when roles array is empty or missing (this is where the actual data is)
+              loadedResponses.teamDescription = step3Data.teamStructure.otherTeamDetails;
             } else if (step3Data.teamStructure.others) {
               loadedResponses.teamDescription = step3Data.teamStructure.others;
             } else {
