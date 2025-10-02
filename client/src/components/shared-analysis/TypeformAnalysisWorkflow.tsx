@@ -702,7 +702,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     }
     
     // Determine the key to look for AI data
-    let aiKey = question.aiAnalysisField || question.id;
+    let aiKey: string;
+    
+    // For team structure fields, use the consolidated metadata
+    if (question.id === 'totalEmployees' || question.id === 'teamDescription') {
+      aiKey = 'teamStructure';
+    } else {
+      aiKey = question.aiAnalysisField || question.id;
+    }
     
     // Try different sources of AI metadata
     let aiData = null;
@@ -1179,22 +1186,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 hasAnalysis: true
               };
               
-              // Map individual team structure fields for brain icons
-              loadedMetadata.totalEmployees = {
-                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
-                evidence: [],
-                summary: 'AI-extracted total employees count',
+              // Map consolidated team structure metadata for a single brain icon
+              loadedMetadata.teamStructure = {
+                confidence: step3Response.aiMetadata.teamStructureAnalysis?.confidence || 0.85,
+                evidence: step3Response.aiMetadata.teamStructureAnalysis?.evidence || [],
+                summary: 'AI-analyzed comprehensive team structure including employees, roles, and organization',
                 dataSource: 'ai_transcript',
                 hasAnalysis: true
               };
               
-              loadedMetadata.teamDescription = {
-                confidence: step3Response.aiMetadata.teamStructureAnalysis.confidence || 0.85,
-                evidence: [],
-                summary: 'AI-analyzed team structure description',
-                dataSource: 'ai_transcript',
-                hasAnalysis: true
-              };
+              // Map to both sub-fields to maintain compatibility
+              loadedMetadata.totalEmployees = loadedMetadata.teamStructure;
+              loadedMetadata.teamDescription = loadedMetadata.teamStructure;
             }
             
             if (step3Response.aiMetadata.busyImpactAnalysis) {
