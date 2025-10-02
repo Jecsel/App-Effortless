@@ -137,7 +137,11 @@ export class AIWorkflowAnalyzer {
         // Convert orchestrator result to AIWorkflowAnalyzer format
         const data: Partial<BusinessCore> = {
           website: orchestratorResult.website,
-          industryType: orchestratorResult.industryType,
+          industryType: Array.isArray(orchestratorResult.industryType) 
+            ? orchestratorResult.industryType 
+            : orchestratorResult.industryType 
+              ? [orchestratorResult.industryType] 
+              : undefined,
           businessDescription: orchestratorResult.businessDescription,
           primaryClientTypes: orchestratorResult.primaryClientTypes,
           coreCompanyValues: orchestratorResult.coreCompanyValues,
@@ -1413,7 +1417,8 @@ export class AIWorkflowAnalyzer {
     // Extract industry type
     const industryKeywords = ['industry', 'business', 'company', 'service', 'construction', 'plumbing', 'electrical'];
     if (industryKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-      data.industryType = this.inferIndustryFromTranscript(transcript);
+      const inferredIndustry = this.inferIndustryFromTranscript(transcript);
+      data.industryType = inferredIndustry ? [inferredIndustry] : undefined;
       confidenceSum += 0.9;
       fieldCount++;
     }
@@ -1460,7 +1465,7 @@ export class AIWorkflowAnalyzer {
         if (teamAnalysisResult.teamStructure.confidence > 0.3) {
           teamStructureData = {
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors,
+            contractors: (teamAnalysisResult.teamStructure as any).contractors || 0, // From breakdown if available
             others: teamAnalysisResult.teamStructure.otherTeamDetails,
             remoteWorkArrangement: 'flexible' // Default fallback
           };
@@ -1492,7 +1497,7 @@ export class AIWorkflowAnalyzer {
           SharedAnalysisLogger.info('Team structure analysis successful', {
             confidence: teamAnalysisResult.teamStructure.confidence,
             totalEmployees: teamAnalysisResult.teamStructure.totalEmployees,
-            contractors: teamAnalysisResult.teamStructure.numberOfContractors
+            contractors: (teamAnalysisResult.teamStructure as any).contractors || 0
           });
         }
         
@@ -1512,12 +1517,12 @@ export class AIWorkflowAnalyzer {
             }
           };
           
-          // Extract time allocation from busy impact data
+          // Extract time allocation from busy impact data (using fallback defaults)
           timeAllocationData = {
-            adminWork: teamAnalysisResult.busyImpact.adminTimePercentage || 30,
-            clientWork: teamAnalysisResult.busyImpact.clientTimePercentage || 40,
-            businessDevelopment: teamAnalysisResult.busyImpact.businessDevPercentage || 20,
-            other: teamAnalysisResult.busyImpact.otherTimePercentage || 10,
+            adminWork: (teamAnalysisResult.busyImpact as any).adminTimePercentage || 30,
+            clientWork: (teamAnalysisResult.busyImpact as any).clientTimePercentage || 40,
+            businessDevelopment: (teamAnalysisResult.busyImpact as any).businessDevPercentage || 20,
+            other: (teamAnalysisResult.busyImpact as any).otherTimePercentage || 10,
             confidence: teamAnalysisResult.busyImpact.confidence || 0.5,
             evidence: teamAnalysisResult.busyImpact.evidence || []
           };
