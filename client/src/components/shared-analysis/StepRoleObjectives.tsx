@@ -1401,13 +1401,40 @@ export function StepRoleObjectives({
         <div className="lg:col-span-1">
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Target className="w-5 h-5" />
-                Core Objectives ({objectives.length})
-              </CardTitle>
-              <CardDescription>
-                Click an objective to review and edit
-              </CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Target className="w-5 h-5" />
+                    Core Objectives ({objectives.length})
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    Click an objective to review and edit
+                  </CardDescription>
+                </div>
+                {/* Single AI Analysis Indicator for all objectives */}
+                {objectives.length > 0 && objectives[0].fullObjective && (
+                  <AIFieldIndicator
+                    fieldName="Core Role Objectives"
+                    fieldValue={objectives.map(obj => obj.text).join('\n')}
+                    confidence={objectives[0].fullObjective?.confidence || 0}
+                    evidence={objectives[0].aiMetadata?.sourceQuotes || []}
+                    analysisPrompt={objectives[0].aiMetadata?.analysisPrompt}
+                    aiModel={objectives[0].aiMetadata?.aiModel}
+                    aiProvider={objectives[0].aiMetadata?.aiProvider}
+                    analysisTimestamp={objectives[0].aiMetadata?.analysisTimestamp}
+                    summary={objectives[0].aiMetadata?.logicSummary || 'AI analyzed the transcript with full context from all previous steps to generate SMART objectives aligned with business needs and challenges.'}
+                    details={{
+                      analysisPrompt: objectives[0].aiMetadata?.analysisPrompt,
+                      sourceQuotes: objectives[0].aiMetadata?.sourceQuotes,
+                      aiModel: objectives[0].aiMetadata?.aiModel,
+                      aiProvider: objectives[0].aiMetadata?.aiProvider,
+                      analysisTimestamp: objectives[0].aiMetadata?.analysisTimestamp,
+                      logicSummary: objectives[0].aiMetadata?.logicSummary,
+                    }}
+                    shareToken={shareToken}
+                  />
+                )}
+              </div>
               {objectives.length > 0 && (
                 <Button
                   onClick={handleReAnalyze}
@@ -1449,34 +1476,9 @@ export function StepRoleObjectives({
                           {index + 1}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                              {hideTimelineInfo(objective.text)}
-                            </p>
-                            {/* AI Analysis Indicator */}
-                            <div className="flex-shrink-0">
-                              <AIFieldIndicator
-                                fieldName={`Core Objective ${index + 1}`}
-                                fieldValue={objective.text}
-                                confidence={objective.fullObjective?.confidence || 0}
-                                evidence={objective.aiMetadata?.sourceQuotes || []}
-                                analysisPrompt={objective.aiMetadata?.analysisPrompt}
-                                aiModel={objective.aiMetadata?.aiModel}
-                                aiProvider={objective.aiMetadata?.aiProvider}
-                                analysisTimestamp={objective.aiMetadata?.analysisTimestamp}
-                                summary={objective.aiMetadata?.logicSummary}
-                                details={{
-                                  analysisPrompt: objective.aiMetadata?.analysisPrompt,
-                                  sourceQuotes: objective.aiMetadata?.sourceQuotes,
-                                  aiModel: objective.aiMetadata?.aiModel,
-                                  aiProvider: objective.aiMetadata?.aiProvider,
-                                  analysisTimestamp: objective.aiMetadata?.analysisTimestamp,
-                                  logicSummary: objective.aiMetadata?.logicSummary,
-                                }}
-                                shareToken={shareToken}
-                              />
-                            </div>
-                          </div>
+                          <p className="text-sm font-medium text-gray-900 line-clamp-2">
+                            {hideTimelineInfo(objective.text)}
+                          </p>
                           <div className="flex items-center gap-2 mt-2">
                             {objective.isApproved ? (
                               <Badge className="bg-green-100 text-green-800 border-green-200">
