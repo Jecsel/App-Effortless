@@ -273,6 +273,20 @@ export class ImprovedObjectivesService {
       
       const result = this.parseAIResponse(content);
       
+      // Store AI metadata for UI display (without transcript for privacy)
+      const promptWithoutTranscript = prompt.replace(transcript, '[TRANSCRIPT CONTENT]');
+      
+      // Store the metadata on each objective
+      result.forEach(obj => {
+        obj.aiMetadata = {
+          analysisPrompt: promptWithoutTranscript,
+          aiModel: DEFAULT_MODEL_STR,
+          aiProvider: 'Anthropic',
+          analysisTimestamp: new Date().toISOString(),
+          logicSummary: 'AI analyzed the transcript with full context from all previous steps to generate SMART objectives aligned with business needs and challenges.'
+        };
+      });
+      
       SharedAnalysisLogger.info('AI objectives generation completed', { 
         objectivesGenerated: result.length
       });
