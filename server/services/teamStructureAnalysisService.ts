@@ -196,25 +196,56 @@ Analyze the transcript now and provide the JSON response:`;
 
       const analysis = JSON.parse(jsonMatch[0]);
       
-      // Validate and structure the response
-      return {
+      // Transform evidence array to simple string format for backward compatibility
+      const teamEvidence = Array.isArray(analysis.teamStructure?.evidence) 
+        ? analysis.teamStructure.evidence.map((e: any) => 
+            typeof e === 'string' ? e : e.quote || '')
+        : [];
+      
+      const busyEvidence = Array.isArray(analysis.busyImpact?.evidence)
+        ? analysis.busyImpact.evidence.map((e: any) => 
+            typeof e === 'string' ? e : e.quote || '')
+        : [];
+      
+      // Validate and structure the response with enhanced metadata
+      const result = {
         teamStructure: {
           totalEmployees: analysis.teamStructure?.totalEmployees || undefined,
           roles: Array.isArray(analysis.teamStructure?.roles) ? analysis.teamStructure.roles : [],
           otherTeamDetails: analysis.teamStructure?.otherTeamDetails || undefined,
-          evidence: Array.isArray(analysis.teamStructure?.evidence) ? analysis.teamStructure.evidence : [],
-          confidence: analysis.teamStructure?.confidence || 0
+          evidence: teamEvidence,
+          confidence: analysis.teamStructure?.confidence || 0,
+          // Store additional structured data for metadata
+          breakdown: analysis.teamStructure?.breakdown || {},
+          roleDetails: analysis.teamStructure?.roleDetails || [],
+          workArrangements: analysis.teamStructure?.workArrangements || {},
+          organizationalStructure: analysis.teamStructure?.organizationalStructure || {},
+          capacityAndGrowth: analysis.teamStructure?.capacityAndGrowth || {},
+          // Store structured evidence for metadata
+          structuredEvidence: analysis.teamStructure?.evidence || []
         },
         busyImpact: {
           quoteResponseTime: analysis.busyImpact?.quoteResponseTime || undefined,
           jobUpdateFrequency: analysis.busyImpact?.jobUpdateFrequency || undefined,
           customerCommunicationQuality: analysis.busyImpact?.customerCommunicationQuality || undefined,
-          evidence: Array.isArray(analysis.busyImpact?.evidence) ? analysis.busyImpact.evidence : [],
-          confidence: analysis.busyImpact?.confidence || 0
+          evidence: busyEvidence,
+          confidence: analysis.busyImpact?.confidence || 0,
+          // Store structured evidence for metadata
+          structuredEvidence: analysis.busyImpact?.evidence || []
+        },
+        // Include metadata for transparency
+        metadata: analysis.metadata || {
+          analysisTimestamp: new Date().toISOString(),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'Anthropic',
+          transcriptLength: this.transcript.length,
+          analysisPrompt: 'Team Structure and Busy Impact Analysis'
         }
       };
-    } catch (error) {
       
+      return result as TeamStructureAnalysisResult;
+    } catch (error) {
+      console.error('Error parsing team structure analysis response:', error);
       return this.getDefaultAnalysis();
     }
   }
