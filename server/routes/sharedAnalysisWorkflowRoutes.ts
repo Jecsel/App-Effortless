@@ -7427,7 +7427,7 @@ router.post("/:token/analyze-comprehensive", async (req, res) => {
           currentChallenges: phase2Data.currentChallenges,
           goals12Months: phase2Data.goals12Months,
           timeAllocation: analysisResults.phase2.timeAllocation,
-          teamStructure: analysisResults,
+          teamStructure: analysisResults.phase1.teamStructure,
           busyImpact: analysisResults.phase1.busyImpact,
         };
 
