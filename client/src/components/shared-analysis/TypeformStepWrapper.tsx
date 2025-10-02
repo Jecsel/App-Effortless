@@ -149,6 +149,11 @@ export function TypeformStepWrapper({
                       </h2>
                       {/* AI Field Indicator - Consolidate team structure fields into one indicator */}
                       {(() => {
+                        // Hide AI indicator for objectives (Core Role Objectives) - per user request
+                        if (fieldName === 'objectives') {
+                          return null;
+                        }
+                        
                         // Hide AI indicator for teamDescription (it's part of teamStructure)
                         if (fieldName === 'teamDescription') {
                           return null;
