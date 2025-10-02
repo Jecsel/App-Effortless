@@ -271,7 +271,7 @@ Use the actual transcript data and analysis to create objectives that are highly
               >
                 <div className="flex items-center gap-2">
                   <Brain className="w-5 h-5 text-blue-600" />
-                  <h3 className="font-semibold text-gray-900">AI Reasoning & Data Sources</h3>
+                  <h3 className="font-semibold text-gray-900">Source Evidence</h3>
                 </div>
                 {expandedSections.reasoning ? (
                   <ChevronUp className="w-4 h-4 text-gray-600" />
