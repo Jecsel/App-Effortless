@@ -184,13 +184,8 @@ export function TypeformStepWrapper({
                           );
                         }
                         
-                        // Hide AI indicator for teamDescription (it's part of teamStructure)
-                        if (fieldName === 'teamDescription') {
-                          return null;
-                        }
-                        
-                        // For totalEmployees, show prompt indicator like objectives and keyTasks
-                        if (fieldName === 'totalEmployees') {
+                        // For both team structure fields (totalEmployees and teamDescription), show prompt indicator
+                        if (fieldName === 'totalEmployees' || fieldName === 'teamDescription') {
                           return (
                             <ObjectivesPromptIndicator
                               prompt={aiMetadata?.details?.analysisPrompt}
