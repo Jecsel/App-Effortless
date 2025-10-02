@@ -65,7 +65,12 @@ Extract the following information with supporting evidence from the transcript:
 
 1. **TEAM STRUCTURE:**
    - Total employees (including the business owner)
-   - Other team details (roles, specializations, remote arrangements, contractors, etc.)
+   - Roles: Extract as an ARRAY of individual role strings. CRITICAL INSTRUCTIONS:
+     * If they say "4 apprentices", add ["Apprentice", "Apprentice", "Apprentice", "Apprentice"]
+     * If they say "1 foreman and 1 carpenter", add ["Foreman", "Carpenter"]
+     * Include each person's role separately in the array
+     * Common roles: Owner, Manager, Foreman, Apprentice, Carpenter, Tradesperson, Admin, Bookkeeper, VA
+   - Other team details (remote arrangements, contractors, future hiring plans, etc. - NOT roles)
 
 2. **BUSY IMPACT ANALYSIS:**
    - Quote response times (how quickly they respond to quote requests)
@@ -86,6 +91,7 @@ Extract the following information with supporting evidence from the transcript:
 {
   "teamStructure": {
     "totalEmployees": number or null,
+    "roles": ["Role1", "Role2", "Role3"] or [],
     "otherTeamDetails": "string description or null",
     "evidence": ["quote 1", "quote 2"],
     "confidence": 0.0-1.0
@@ -116,6 +122,7 @@ Analyze the transcript now and provide the JSON response:`;
       return {
         teamStructure: {
           totalEmployees: analysis.teamStructure?.totalEmployees || undefined,
+          roles: Array.isArray(analysis.teamStructure?.roles) ? analysis.teamStructure.roles : [],
           otherTeamDetails: analysis.teamStructure?.otherTeamDetails || undefined,
           evidence: Array.isArray(analysis.teamStructure?.evidence) ? analysis.teamStructure.evidence : [],
           confidence: analysis.teamStructure?.confidence || 0
@@ -138,6 +145,7 @@ Analyze the transcript now and provide the JSON response:`;
     return {
       teamStructure: {
         totalEmployees: undefined,
+        roles: [],
         otherTeamDetails: undefined,
         evidence: [],
         confidence: 0

@@ -102,6 +102,7 @@ export class OperationalInsightsAnalysisService {
       if (teamStructureAnalysis) {
         combinedAnalysis.teamStructure = {
           totalEmployees: teamStructureAnalysis.teamStructure.totalEmployees,
+          roles: teamStructureAnalysis.teamStructure.roles || [],
           others: teamStructureAnalysis.teamStructure.otherTeamDetails,
           confidence: teamStructureAnalysis.teamStructure.confidence,
           sourceQuotes: teamStructureAnalysis.teamStructure.evidence || []
@@ -265,8 +266,8 @@ RETURN THIS EXACT STRUCTURE:
   },
   "teamStructure": {
     "totalEmployees": 5,
-    "roles": ["Role 1", "Role 2"],
-    "others": "Additional team details",
+    "roles": ["Manager", "Foreman", "Apprentice", "Apprentice", "Carpenter"],
+    "others": "Additional team details not captured in roles array",
     "organizationChart": "Team structure description",
     "remoteWorkArrangement": "onsite|hybrid|remote"
   },
@@ -370,7 +371,12 @@ INTELLIGENT EXTRACTION GUIDELINES:
 
 👥 TEAM STRUCTURE:
 - Total Employees: Count all mentioned staff, including owner
-- Roles: Job titles mentioned (foreman, admin, apprentice, etc.)
+- Roles: IMPORTANT - Extract as an ARRAY of individual role strings. Include each role separately.
+  * If they say "4 apprentices", add "Apprentice" 4 times to the array
+  * If they say "1 foreman, 1 carpenter", add ["Foreman", "Carpenter"]
+  * Common roles: Owner, Manager, Foreman, Apprentice, Carpenter, Tradesperson, Admin, Bookkeeper, VA
+  * NEVER put role descriptions in "others" field - parse them into the roles array
+- Others: Only use for non-role details (e.g., "uses external accountant", "considering hiring")
 - Remote Work: Look for "work from home", "on-site", "in the field"
 - Organization: How they describe team hierarchy
 
