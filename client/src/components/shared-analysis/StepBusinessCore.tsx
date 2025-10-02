@@ -490,13 +490,14 @@ export function StepBusinessCore({
   useEffect(() => {
     if (initialData?.coreCompanyValues) {
       const newValue = Array.isArray(initialData.coreCompanyValues)
-        ? initialData.coreCompanyValues.join('\n')
+        ? initialData.coreCompanyValues.join(', ')  // Join with comma for single line
         : initialData.coreCompanyValues;
       
       if (newValue !== coreCompanyValues) {
         console.log('🔄 [StepBusinessCore] Updating coreCompanyValues from initialData:', newValue);
         setCoreCompanyValues(newValue);
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues, { shouldValidate: false, shouldDirty: false });
+        // Keep form value as array to match the schema
+        form.setValue('coreCompanyValues', initialData.coreCompanyValues || [], { shouldValidate: false, shouldDirty: false });
       }
     }
   }, [initialData?.coreCompanyValues]);
@@ -805,8 +806,12 @@ export function StepBusinessCore({
               form.setValue('primaryClientTypes', stepData.primaryClientTypes);
             }
             if (stepData.coreCompanyValues) {
-              setCoreCompanyValues(stepData.coreCompanyValues);
-              form.setValue('coreCompanyValues', stepData.coreCompanyValues);
+              const valuesString = Array.isArray(stepData.coreCompanyValues)
+                ? stepData.coreCompanyValues.join(', ')
+                : stepData.coreCompanyValues;
+              setCoreCompanyValues(valuesString);
+              // Keep form value as array to match the schema
+              form.setValue('coreCompanyValues', stepData.coreCompanyValues || []);
             }
             if (stepData.currentSoftwareTools) {
               setCurrentSoftwareTools(stepData.currentSoftwareTools);
@@ -933,10 +938,11 @@ export function StepBusinessCore({
       }
       if (initialData.coreCompanyValues) {
         const valuesString = Array.isArray(initialData.coreCompanyValues)
-          ? initialData.coreCompanyValues.join('\n')
+          ? initialData.coreCompanyValues.join(', ')  // Join with comma for single line
           : initialData.coreCompanyValues;
         setCoreCompanyValues(valuesString);
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues);
+        // Keep form value as array to match the schema
+        form.setValue('coreCompanyValues', initialData.coreCompanyValues || []);
       }
       if (initialData.currentSoftwareTools) {
         setCurrentSoftwareTools(initialData.currentSoftwareTools);
@@ -964,7 +970,7 @@ export function StepBusinessCore({
     try {
       // Convert coreCompanyValues string to array for form data
       const valuesArray = coreCompanyValues
-        ? coreCompanyValues.split('\n').filter(v => v.trim()).map(v => v.trim())
+        ? coreCompanyValues.split(',').map(v => v.trim()).filter(v => v.length > 0)
         : [];
       
       const formData = {
@@ -1017,7 +1023,7 @@ export function StepBusinessCore({
               setPrimaryClientTypes(value);
               appliedCount++;
             } else if (key === 'coreCompanyValues') {
-              const valuesString = Array.isArray(value) ? value.join('\n') : value;
+              const valuesString = Array.isArray(value) ? value.join(', ') : value;
               setCoreCompanyValues(valuesString);
               appliedCount++;
             } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
@@ -1230,9 +1236,9 @@ export function StepBusinessCore({
 
   const onSubmit = (data: BusinessCore) => {
     try {
-      // Convert coreCompanyValues string to array for submission
+      // Convert coreCompanyValues string to array for submission (split by comma)
       const valuesArray = coreCompanyValues
-        ? coreCompanyValues.split('\n').filter(v => v.trim()).map(v => v.trim())
+        ? coreCompanyValues.split(',').map(v => v.trim()).filter(v => v.length > 0)
         : [];
       
       const completeData = {
@@ -1668,7 +1674,7 @@ export function StepBusinessCore({
                 <div className="col-span-2">
                   <div className="flex items-center justify-between mb-2">
                     <label className="block text-sm font-medium text-gray-700">
-                      Company Values
+                      What are your core company values?
                     </label>
                     <div className="flex items-center gap-2">
                       {aiAnalysisMetadata?.coreCompanyValues?.confidence && (
@@ -1697,15 +1703,13 @@ export function StepBusinessCore({
                       />
                     </div>
                   </div>
-                  <Textarea 
-                    placeholder="Describe your company values (one per line)..."
-                    className="min-h-[100px]"
+                  <Input 
+                    type="text"
+                    placeholder="Enter your core company values"
+                    className="w-full"
                     value={coreCompanyValues}
                     onChange={(e) => setCoreCompanyValues(e.target.value)}
                   />
-                  <p className="text-xs text-gray-500 italic mt-1">
-                    Enter your company values that reflect your business culture and approach (one per line)
-                  </p>
                 </div>
 
                 {/* Current Software Tools */}
