@@ -55,55 +55,133 @@ export class TeamStructureAnalysisService {
 
   private buildTeamAnalysisPrompt(): string {
     return `
-Analyze this business meeting transcript to extract team structure information and busy impact analysis. Focus on operational details about how the business is structured and how being busy affects operations.
+Analyze this business meeting transcript to extract comprehensive team structure information. Focus on operational details about team composition, specializations, and work arrangements.
 
 **TRANSCRIPT:**
 ${this.transcript}
 
-**ANALYSIS TASK:**
-Extract the following information with supporting evidence from the transcript:
+**EXTRACTION REQUIREMENTS:**
 
-1. **TEAM STRUCTURE:**
-   - Total employees (including the business owner)
-   - Roles: Extract as an ARRAY of individual role strings. CRITICAL INSTRUCTIONS:
-     * If they say "4 apprentices", add ["Apprentice", "Apprentice", "Apprentice", "Apprentice"]
-     * If they say "1 foreman and 1 carpenter", add ["Foreman", "Carpenter"]
-     * Include each person's role separately in the array
-     * Common roles: Owner, Manager, Foreman, Apprentice, Carpenter, Tradesperson, Admin, Bookkeeper, VA
-   - Other team details (remote arrangements, contractors, future hiring plans, etc. - NOT roles)
+1. **TEAM COMPOSITION:**
+   - Total team size (including owner/founder)
+   - Employee vs contractor breakdown
+   - Full-time vs part-time staff counts
 
-2. **BUSY IMPACT ANALYSIS:**
+2. **ROLES & SPECIALIZATIONS:**
+   Extract each team member as detailed role information:
+   - Role/Title (e.g., "Senior Carpenter", "Apprentice Electrician", "Office Manager")
+   - Specialization/Trade (e.g., "Framing", "Plumbing", "Electrical", "Administration")
+   - Experience Level (Senior/Mid/Junior/Apprentice/Entry)
+   - Employment Type (Employee/Contractor/Casual/Part-time)
+   
+   CRITICAL: If they say "4 apprentices", create 4 separate role entries
+   Common roles: Owner, Manager, Foreman, Supervisor, Apprentice, Carpenter, Electrician, Plumber, Admin, Bookkeeper, VA, Office Staff
+
+3. **WORK ARRANGEMENTS:**
+   - Primary work model (Onsite/Remote/Hybrid/Field-based)
+   - Remote work policy if mentioned
+   - Geographic distribution (single location vs distributed)
+   - Time zones if relevant
+
+4. **ORGANIZATIONAL INSIGHTS:**
+   - Reporting structure (who reports to whom)
+   - Team divisions or departments
+   - Leadership/management structure
+   - Decision-making approach
+
+5. **CAPACITY & GROWTH:**
+   - Current capacity or workload
+   - Hiring plans or needs mentioned
+   - Skills gaps or training needs
+   - Future team expansion plans
+
+6. **BUSY IMPACT ANALYSIS:**
    - Quote response times (how quickly they respond to quote requests)
    - Job update frequency (how often they update clients on job progress)
    - Customer communication quality (overall quality of client communication)
+   
+   Standard options for busy impact:
+   - Quote response times: "Same day", "1-2 days", "3-5 days", "1+ weeks"
+   - Job update frequency: "Daily updates", "Weekly updates", "At milestones", "When complete"
+   - Communication quality: "Excellent", "Good", "Fair", "Needs improvement"
 
-**IMPORTANT INSTRUCTIONS:**
-- Only extract information that is explicitly mentioned or strongly implied in the transcript
-- Use direct quotes from the transcript as evidence
-- If information is not available, leave those fields empty
-- For busy impact analysis, use standard options where possible:
-  - Quote response times: "Same day", "1-2 days", "3-5 days", "1+ weeks"
-  - Job update frequency: "Daily updates", "Weekly updates", "At milestones", "When complete"
-  - Communication quality: "Excellent", "Good", "Fair", "Needs improvement"
-- If custom descriptions are needed, provide them in the appropriate fields
+**EVIDENCE REQUIREMENTS:**
+- Quote exact phrases from transcript that support each data point
+- Include speaker name when identifiable
+- Rate confidence (0.0-1.0) based on clarity of information
+- Distinguish between explicit statements and inferred information
 
 **RESPONSE FORMAT (JSON only):**
 {
   "teamStructure": {
     "totalEmployees": number or null,
+    "breakdown": {
+      "employees": number or null,
+      "contractors": number or null,
+      "fullTime": number or null,
+      "partTime": number or null
+    },
     "roles": ["Role1", "Role2", "Role3"] or [],
-    "otherTeamDetails": "string description or null",
-    "evidence": ["quote 1", "quote 2"],
+    "roleDetails": [
+      {
+        "title": "string",
+        "specialization": "string or null",
+        "level": "Senior|Mid|Junior|Apprentice|Entry|null",
+        "employmentType": "Employee|Contractor|Casual|Part-time|null"
+      }
+    ],
+    "workArrangements": {
+      "primaryModel": "Onsite|Remote|Hybrid|Field-based|null",
+      "remotePolicy": "string or null",
+      "geographic": "Single location|Multiple locations|Distributed|null"
+    },
+    "organizationalStructure": {
+      "reportingLines": "description or null",
+      "departments": ["dept1"] or null,
+      "managementStyle": "Hierarchical|Flat|Matrix|null"
+    },
+    "capacityAndGrowth": {
+      "currentCapacity": "description or null",
+      "hiringPlans": "description or null",
+      "skillsGaps": ["skill1"] or null
+    },
+    "otherTeamDetails": "additional context or null",
+    "evidence": [
+      {
+        "quote": "exact transcript quote",
+        "speaker": "name or null",
+        "supportsField": "which field this evidence supports"
+      }
+    ],
     "confidence": 0.0-1.0
   },
   "busyImpact": {
     "quoteResponseTime": "standard option or custom text or null",
     "jobUpdateFrequency": "standard option or custom text or null", 
     "customerCommunicationQuality": "standard option or custom text or null",
-    "evidence": ["quote 1", "quote 2"],
+    "evidence": [
+      {
+        "quote": "exact transcript quote",
+        "speaker": "name or null",
+        "supportsField": "which field this evidence supports"
+      }
+    ],
     "confidence": 0.0-1.0
+  },
+  "metadata": {
+    "analysisTimestamp": "${new Date().toISOString()}",
+    "aiModel": "claude-3-5-sonnet-20241022",
+    "aiProvider": "Anthropic",
+    "transcriptLength": ${this.transcript.length},
+    "analysisPrompt": "Team Structure and Busy Impact Analysis"
   }
 }
+
+**QUALITY CHECKS:**
+- Ensure all arrays are properly formatted
+- Use null for missing data, not empty strings
+- Include supporting evidence for each extracted data point
+- Validate JSON structure before returning
 
 Analyze the transcript now and provide the JSON response:`;
   }
