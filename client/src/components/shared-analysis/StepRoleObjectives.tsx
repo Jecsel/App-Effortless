@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import RefinementDialog from './RefinementDialog';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import * as Sentry from '@sentry/react';
 
 // Utility function to hide timeline information from objectives
@@ -70,6 +71,20 @@ interface ReviewableObjective {
     successMetrics: string[];
   };
   source?: string;
+  aiMetadata?: {
+    analysisPrompt?: string;
+    sourceQuotes?: Array<{
+      quote: string;
+      speaker?: string;
+      timestamp?: string;
+      reasoning?: string;
+      confidence?: number;
+    }>;
+    aiModel?: string;
+    aiProvider?: string;
+    analysisTimestamp?: string;
+    logicSummary?: string;
+  };
 }
 
 interface StepRoleObjectivesProps {
@@ -246,6 +261,7 @@ export function StepRoleObjectives({
                 isEditing: false,
                 hasChanges: false,
                 fullObjective: fullObj,
+                aiMetadata: fullObj?.aiMetadata || null,
               };
             });
             
@@ -1433,9 +1449,34 @@ export function StepRoleObjectives({
                           {index + 1}
                         </span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-900 line-clamp-2">
-                            {hideTimelineInfo(objective.text)}
-                          </p>
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-medium text-gray-900 line-clamp-2">
+                              {hideTimelineInfo(objective.text)}
+                            </p>
+                            {/* AI Analysis Indicator */}
+                            <div className="flex-shrink-0">
+                              <AIFieldIndicator
+                                fieldName={`Core Objective ${index + 1}`}
+                                fieldValue={objective.text}
+                                confidence={objective.fullObjective?.confidence || 0}
+                                evidence={objective.aiMetadata?.sourceQuotes || []}
+                                analysisPrompt={objective.aiMetadata?.analysisPrompt}
+                                aiModel={objective.aiMetadata?.aiModel}
+                                aiProvider={objective.aiMetadata?.aiProvider}
+                                analysisTimestamp={objective.aiMetadata?.analysisTimestamp}
+                                summary={objective.aiMetadata?.logicSummary}
+                                details={{
+                                  analysisPrompt: objective.aiMetadata?.analysisPrompt,
+                                  sourceQuotes: objective.aiMetadata?.sourceQuotes,
+                                  aiModel: objective.aiMetadata?.aiModel,
+                                  aiProvider: objective.aiMetadata?.aiProvider,
+                                  analysisTimestamp: objective.aiMetadata?.analysisTimestamp,
+                                  logicSummary: objective.aiMetadata?.logicSummary,
+                                }}
+                                shareToken={shareToken}
+                              />
+                            </div>
+                          </div>
                           <div className="flex items-center gap-2 mt-2">
                             {objective.isApproved ? (
                               <Badge className="bg-green-100 text-green-800 border-green-200">
