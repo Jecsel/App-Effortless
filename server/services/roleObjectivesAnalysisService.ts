@@ -11,6 +11,20 @@ interface RoleObjectivesAnalysis {
   confidence: number;
   source: 'transcript' | 'combined';
   sourceDetails?: any;
+  metadata?: {
+    analysisPrompt?: string;
+    sourceQuotes?: Array<{
+      quote: string;
+      speaker?: string;
+      timestamp?: string;
+      reason: string;
+      confidence: number;
+    }>;
+    aiModel?: string;
+    aiProvider?: string;
+    logicSummary?: string;
+    analysisTimestamp?: string;
+  };
 }
 
 export class RoleObjectivesAnalysisService {
@@ -74,6 +88,7 @@ export class RoleObjectivesAnalysisService {
       const useHardcoded = await configService.useHardcodedPrompts();
       
       let prompt: string;
+      let usingDatabasePrompt = false;
       
       if (!useHardcoded) {
         // Try to get prompt from database
@@ -84,13 +99,21 @@ export class RoleObjectivesAnalysisService {
         
         if (dbPrompt) {
           console.log('Using database prompt for core role objectives');
+          usingDatabasePrompt = true;
           prompt = `${dbPrompt}
 
 Return ONLY a JSON object with these fields (use empty arrays if not found):
 {
   "coreObjectives": ["Objective 1", "Objective 2"],
   "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
-  "confidence": 0.7
+  "confidence": 0.7,
+  "evidence": [
+    {
+      "quote": "Relevant quote from transcript",
+      "reason": "Why this supports the objectives",
+      "confidence": 0.8
+    }
+  ]
 }`;
         } else {
           console.log('Database prompt not found, falling back to hardcoded prompt');
@@ -103,12 +126,20 @@ Extract and return ONLY a JSON object with these fields (use empty arrays if not
 {
   "coreObjectives": ["Objective 1", "Objective 2"],
   "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
-  "confidence": 0.7
+  "confidence": 0.7,
+  "evidence": [
+    {
+      "quote": "Relevant quote from transcript",
+      "reason": "Why this supports the objectives",
+      "confidence": 0.8
+    }
+  ]
 }
 
 EXTRACTION GUIDELINES:
 - coreObjectives: Main goals, outcomes, or results the person wants to achieve in their role
 - keyTasks: Specific activities, responsibilities, or duties they need to perform
+- evidence: Direct quotes from the transcript that support the extracted objectives
 
 Look for mentions of:
 - What they want to accomplish
@@ -117,7 +148,7 @@ Look for mentions of:
 - Primary activities in their role
 - Areas where they need help or support
 
-Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+Be specific and extract actual mentions from the conversation. Include supporting quotes in the evidence array. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
         }
       } else {
         console.log('Using hardcoded prompt for core role objectives (toggle enabled)');
@@ -130,12 +161,20 @@ Extract and return ONLY a JSON object with these fields (use empty arrays if not
 {
   "coreObjectives": ["Objective 1", "Objective 2"],
   "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
-  "confidence": 0.7
+  "confidence": 0.7,
+  "evidence": [
+    {
+      "quote": "Relevant quote from transcript",
+      "reason": "Why this supports the objectives",
+      "confidence": 0.8
+    }
+  ]
 }
 
 EXTRACTION GUIDELINES:
 - coreObjectives: Main goals, outcomes, or results the person wants to achieve in their role
 - keyTasks: Specific activities, responsibilities, or duties they need to perform
+- evidence: Direct quotes from the transcript that support the extracted objectives
 
 Look for mentions of:
 - What they want to accomplish
@@ -144,7 +183,7 @@ Look for mentions of:
 - Primary activities in their role
 - Areas where they need help or support
 
-Be specific and extract actual mentions from the conversation. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+Be specific and extract actual mentions from the conversation. Include supporting quotes in the evidence array. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
       }
 
       const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -179,10 +218,33 @@ Be specific and extract actual mentions from the conversation. Use moderate conf
       }
 
       const parsed = JSON.parse(jsonMatch[0]);
+      
+      // Extract evidence from parsed response
+      const evidence = parsed.evidence || [];
+      
+      // Store the full prompt used (without the transcript text for privacy)
+      const promptWithoutTranscript = prompt.replace(transcriptText, '[TRANSCRIPT CONTENT]');
+      
       return {
-        ...parsed,
+        coreObjectives: parsed.coreObjectives,
+        keyTasks: parsed.keyTasks,
+        confidence: parsed.confidence || 0.7,
         source: 'transcript' as const,
-        sourceDetails: { method: 'claude_analysis', usingDatabasePrompt: !!dbPrompt }
+        sourceDetails: { method: 'claude_analysis', usingDatabasePrompt },
+        metadata: {
+          analysisPrompt: promptWithoutTranscript,
+          sourceQuotes: evidence.map((item: any) => ({
+            quote: item.quote || '',
+            reason: item.reason || '',
+            confidence: item.confidence || 0.7,
+            speaker: item.speaker,
+            timestamp: item.timestamp
+          })),
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'Anthropic',
+          logicSummary: 'AI analyzed the meeting transcript to extract core role objectives and key tasks based on discussed responsibilities, goals, and areas needing support.',
+          analysisTimestamp: new Date().toISOString()
+        }
       };
 
     } catch (error) {
