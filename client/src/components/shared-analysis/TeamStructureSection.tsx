@@ -51,38 +51,41 @@ export function TeamStructureSection({
   return (
     <Card className="w-full">
       <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-blue-600" />
-          <CardTitle className="text-lg">Team Structure</CardTitle>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-blue-600" />
+              <CardTitle className="text-lg">Team Structure</CardTitle>
+            </div>
+            <CardDescription className="mt-1">
+              Tell us about your current team setup
+            </CardDescription>
+          </div>
+          {/* Single AI indicator for entire team structure */}
+          {aiSuggestions && (
+            <AIFieldIndicator 
+              hasAnalysis={true}
+              confidence={aiSuggestions.confidence || 0}
+              evidence={aiSuggestions.evidence || []}
+              shareToken={shareToken}
+              fieldPath="operationalInsights.teamStructure"
+              fieldName="Team Structure"
+              currentValue={`${localData.totalEmployees || 0} employees${localData.otherTeamDetails ? `, ${localData.otherTeamDetails}` : ''}`}
+              onVersionRestored={() => {
+                if (shareToken) {
+                  queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
+                }
+              }}
+            />
+          )}
         </div>
-        <CardDescription>
-          Tell us about your current team setup
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Total Full-time Team */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="totalEmployees" className="text-sm font-medium">
-              Total Full-time Team (Office and On-site)
-            </Label>
-            {hasAiSuggestion('totalEmployees') && (
-              <AIFieldIndicator 
-                hasAnalysis={true}
-                confidence={getConfidenceForField('totalEmployees')}
-                evidence={aiSuggestions?.evidence || []}
-                shareToken={shareToken}
-                fieldPath="operationalInsights.teamStructure.totalEmployees"
-                fieldName="Total Full-time Team"
-                currentValue={String(localData.totalEmployees || '')}
-                onVersionRestored={() => {
-                  if (shareToken) {
-                    queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
-                  }
-                }}
-              />
-            )}
-          </div>
+          <Label htmlFor="totalEmployees" className="text-sm font-medium">
+            Total Full-time Team (Office and On-site)
+          </Label>
           <Input
             id="totalEmployees"
             type="number"
@@ -97,27 +100,9 @@ export function TeamStructureSection({
 
         {/* Describe your team */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="otherTeamDetails" className="text-sm font-medium">
-              Describe your team
-            </Label>
-            {hasAiSuggestion('otherTeamDetails') && (
-              <AIFieldIndicator 
-                hasAnalysis={true}
-                confidence={getConfidenceForField('otherTeamDetails')}
-                evidence={aiSuggestions?.evidence || []}
-                shareToken={shareToken}
-                fieldPath="operationalInsights.teamStructure.otherTeamDetails"
-                fieldName="Team Details"
-                currentValue={localData.otherTeamDetails || ''}
-                onVersionRestored={() => {
-                  if (shareToken) {
-                    queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
-                  }
-                }}
-              />
-            )}
-          </div>
+          <Label htmlFor="otherTeamDetails" className="text-sm font-medium">
+            Describe your team
+          </Label>
           <div className="text-xs text-muted-foreground mb-2">
             (roles, specializations, remote work arrangements, etc.)
           </div>
