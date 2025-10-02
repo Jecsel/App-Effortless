@@ -170,11 +170,13 @@ export function ObjectivesPromptIndicator({
                         {prompt || (isKeyTasks 
                           ? `Based on the Core Role Objectives, generate comprehensive key tasks that:
 
-1. Directly support each core objective
+1. Directly support each core objective (5-7 tasks per objective)
 2. Are specific, actionable, and measurable
 3. Can be effectively delegated to a virtual assistant
 4. Cover all essential business functions
 5. Include impact and effort ratings for delegation prioritization
+
+Each objective should have EXACTLY 5 tasks that directly contribute to achieving it.
 
 Each task should be categorized under:
 - Communication (client emails, follow-ups, scheduling)
