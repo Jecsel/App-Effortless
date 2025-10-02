@@ -320,7 +320,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       section: 'Business Profile',
       fieldPath: 'step2.businessRunningLength',
       question: 'How long has your business been running?',
-      type: 'text',
+      type: 'textarea',
       required: false,
       placeholder: 'e.g., 3 years, 6 months',
       aiAnalysisField: 'businessRunningLength'
