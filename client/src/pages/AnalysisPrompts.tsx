@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, forwardRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
@@ -24,7 +24,8 @@ import {
   Code,
   Plus,
   Trash2,
-  Settings
+  Settings,
+  GripVertical
 } from 'lucide-react';
 import {
   Dialog,
@@ -40,6 +41,25 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragOverlay,
+  DragStartEvent,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 interface AnalysisPrompt {
   id: number;
@@ -79,6 +99,290 @@ const promptCategories = [
   { id: 'step5', label: 'Key Tasks', description: 'Task categories and outcomes' }
 ];
 
+// Sortable Prompt Item Component
+interface SortablePromptItemProps {
+  prompt: AnalysisPrompt;
+  isEditing: boolean;
+  useHardcoded: boolean;
+  onEdit: (prompt: AnalysisPrompt) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onShowHistory: (id: number) => void;
+  onDelete: (prompt: AnalysisPrompt) => void;
+  editedDescription: string;
+  editedSubtitle: string;
+  editedPromptQuestion: string;
+  editedTemplate: string;
+  editedExamples: string;
+  changeReason: string;
+  setEditedDescription: (value: string) => void;
+  setEditedSubtitle: (value: string) => void;
+  setEditedPromptQuestion: (value: string) => void;
+  setEditedTemplate: (value: string) => void;
+  setEditedExamples: (value: string) => void;
+  setChangeReason: (value: string) => void;
+}
+
+const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
+  ({ 
+    prompt, 
+    isEditing, 
+    useHardcoded,
+    onEdit, 
+    onSave, 
+    onCancel,
+    onShowHistory,
+    onDelete,
+    editedDescription,
+    editedSubtitle,
+    editedPromptQuestion,
+    editedTemplate,
+    editedExamples,
+    changeReason,
+    setEditedDescription,
+    setEditedSubtitle,
+    setEditedPromptQuestion,
+    setEditedTemplate,
+    setEditedExamples,
+    setChangeReason,
+  }, ref) => {
+    const {
+      attributes,
+      listeners,
+      setNodeRef,
+      transform,
+      transition,
+      isDragging,
+    } = useSortable({ 
+      id: prompt.id.toString(),
+      disabled: isEditing || useHardcoded,
+    });
+
+    const style = {
+      transform: CSS.Transform.toString(transform),
+      transition,
+      opacity: isDragging ? 0.5 : 1,
+    };
+
+    return (
+      <AccordionItem 
+        ref={setNodeRef}
+        style={style}
+        value={prompt.promptKey}
+        className="group"
+        data-testid={`prompt-item-${prompt.id}`}
+      >
+        <AccordionTrigger className="hover:no-underline">
+          <div className="flex items-center justify-between w-full pr-4">
+            <div className="flex items-center gap-2">
+              {!useHardcoded && !isEditing && (
+                <div
+                  {...attributes}
+                  {...listeners}
+                  className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+                  data-testid={`drag-handle-${prompt.id}`}
+                >
+                  <GripVertical className="h-4 w-4 text-muted-foreground" />
+                </div>
+              )}
+              <div className="flex flex-col items-start gap-1">
+                <div className="flex items-center gap-2">
+                  {prompt.fieldOrder && (
+                    <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                      {prompt.fieldOrder}
+                    </span>
+                  )}
+                  <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
+                  <Badge variant="outline" className="text-xs">
+                    v{prompt.version}
+                  </Badge>
+                </div>
+                {prompt.subtitle && (
+                  <span className="text-xs text-muted-foreground">
+                    {prompt.subtitle}
+                  </span>
+                )}
+              </div>
+            </div>
+            {prompt.description && (
+              <span className="text-xs text-muted-foreground max-w-[300px] truncate">
+                {prompt.description}
+              </span>
+            )}
+          </div>
+        </AccordionTrigger>
+        <AccordionContent className="space-y-4">
+          {isEditing ? (
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor={`desc-${prompt.id}`}>Description</Label>
+                <Input
+                  id={`desc-${prompt.id}`}
+                  value={editedDescription}
+                  onChange={(e) => setEditedDescription(e.target.value)}
+                  placeholder="Brief description of this prompt"
+                  className="mt-1"
+                  data-testid={`input-description-${prompt.id}`}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor={`subtitle-${prompt.id}`}>Subtitle</Label>
+                <Input
+                  id={`subtitle-${prompt.id}`}
+                  value={editedSubtitle}
+                  onChange={(e) => setEditedSubtitle(e.target.value)}
+                  placeholder="Short subtitle displayed below field name"
+                  className="mt-1"
+                  data-testid={`input-subtitle-${prompt.id}`}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor={`question-${prompt.id}`}>Prompt Question</Label>
+                <Input
+                  id={`question-${prompt.id}`}
+                  value={editedPromptQuestion}
+                  onChange={(e) => setEditedPromptQuestion(e.target.value)}
+                  placeholder="The question displayed to users (e.g., 'What are your main hobbies?')"
+                  className="mt-1"
+                  data-testid={`input-question-${prompt.id}`}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor={`template-${prompt.id}`}>Prompt Template</Label>
+                <Textarea
+                  id={`template-${prompt.id}`}
+                  value={editedTemplate}
+                  onChange={(e) => setEditedTemplate(e.target.value)}
+                  className="mt-1 font-mono text-sm min-h-[200px]"
+                  data-testid={`textarea-template-${prompt.id}`}
+                />
+                {prompt.variables && Object.keys(prompt.variables).length > 0 && (
+                  <div className="mt-2 p-2 bg-muted rounded">
+                    <p className="text-xs font-medium mb-1">Available Variables:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {Object.keys(prompt.variables).map(v => (
+                        <Badge key={v} variant="secondary" className="text-xs">
+                          {`{{${v}}}`}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              <div>
+                <Label htmlFor={`examples-${prompt.id}`}>Examples (Optional)</Label>
+                <Textarea
+                  id={`examples-${prompt.id}`}
+                  value={editedExamples}
+                  onChange={(e) => setEditedExamples(e.target.value)}
+                  placeholder="Example outputs or usage notes"
+                  className="mt-1 min-h-[100px]"
+                  data-testid={`textarea-examples-${prompt.id}`}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor={`reason-${prompt.id}`}>Change Reason (Optional)</Label>
+                <Input
+                  id={`reason-${prompt.id}`}
+                  value={changeReason}
+                  onChange={(e) => setChangeReason(e.target.value)}
+                  placeholder="Why are you making this change?"
+                  className="mt-1"
+                  data-testid={`input-reason-${prompt.id}`}
+                />
+              </div>
+              
+              <div className="flex gap-2">
+                <Button 
+                  onClick={onSave} 
+                  size="sm"
+                  data-testid={`button-save-${prompt.id}`}
+                >
+                  <Save className="h-4 w-4 mr-1" />
+                  Save Changes
+                </Button>
+                <Button 
+                  onClick={onCancel} 
+                  variant="outline" 
+                  size="sm"
+                  data-testid={`button-cancel-${prompt.id}`}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {prompt.description && (
+                <div>
+                  <p className="text-sm font-medium mb-1">Description</p>
+                  <p className="text-sm text-muted-foreground">{prompt.description}</p>
+                </div>
+              )}
+              
+              <div>
+                <p className="text-sm font-medium mb-1">Prompt Template</p>
+                <pre className="p-3 bg-muted rounded text-xs overflow-x-auto whitespace-pre-wrap">
+                  {prompt.promptTemplate}
+                </pre>
+              </div>
+              
+              {prompt.examples && (
+                <div>
+                  <p className="text-sm font-medium mb-1">Examples</p>
+                  <pre className="p-3 bg-muted rounded text-xs overflow-x-auto">
+                    {prompt.examples}
+                  </pre>
+                </div>
+              )}
+              
+              <div className="flex gap-2">
+                <Button 
+                  onClick={() => onEdit(prompt)} 
+                  size="sm"
+                  disabled={useHardcoded}
+                  title={useHardcoded ? "Switch to database prompts to enable editing" : "Edit prompt"}
+                  data-testid={`button-edit-${prompt.id}`}
+                >
+                  <Edit className="h-4 w-4 mr-1" />
+                  Edit
+                </Button>
+                <Button 
+                  onClick={() => onShowHistory(prompt.id)} 
+                  variant="outline" 
+                  size="sm"
+                  data-testid={`button-history-${prompt.id}`}
+                >
+                  <History className="h-4 w-4 mr-1" />
+                  View History
+                </Button>
+                <Button 
+                  onClick={() => onDelete(prompt)} 
+                  variant="destructive" 
+                  size="sm"
+                  disabled={useHardcoded}
+                  title={useHardcoded ? "Switch to database prompts to enable deletion" : "Delete prompt"}
+                  data-testid={`button-delete-${prompt.id}`}
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Delete
+                </Button>
+              </div>
+            </div>
+          )}
+        </AccordionContent>
+      </AccordionItem>
+    );
+  }
+);
+
+SortablePromptItem.displayName = 'SortablePromptItem';
+
 export function AnalysisPrompts() {
   const { toast } = useToast();
   const [activeCategory, setActiveCategory] = useState('general');
@@ -92,6 +396,20 @@ export function AnalysisPrompts() {
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
   const [deletePrompt, setDeletePrompt] = useState<AnalysisPrompt | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [sortedPrompts, setSortedPrompts] = useState<AnalysisPrompt[]>([]);
+
+  // Setup drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Fetch prompt mode configuration
   const { data: promptModeConfig } = useQuery({
@@ -209,7 +527,31 @@ export function AnalysisPrompts() {
     }
   });
 
-  // Filter prompts by category
+  // Reorder prompts mutation
+  const reorderPromptsMutation = useMutation({
+    mutationFn: async (data: { category: string; reorderedIds: { id: number; order: number }[] }) => {
+      return apiRequest('/api/analysis-prompts/reorder', {
+        method: 'PUT',
+        data
+      });
+    },
+    onSuccess: () => {
+      toast({ title: 'Success', description: 'Prompts reordered successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to reorder prompts', 
+        variant: 'destructive' 
+      });
+      console.error('Reorder error:', error);
+      // Revert to original order on error
+      setSortedPrompts(categoryPrompts);
+    }
+  });
+
+  // Filter and sort prompts by category
   const categoryPrompts = (prompts?.filter((p: AnalysisPrompt) => p.category === activeCategory) || [])
     .sort((a, b) => {
       // Sort by fieldOrder first if available, then by promptKey
@@ -220,6 +562,43 @@ export function AnalysisPrompts() {
       if (b.fieldOrder !== null) return 1;
       return a.promptKey.localeCompare(b.promptKey);
     });
+
+  // Update sorted prompts when category or prompts change
+  useEffect(() => {
+    setSortedPrompts(categoryPrompts);
+  }, [activeCategory, prompts]);
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id as string);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (active.id !== over?.id) {
+      const oldIndex = sortedPrompts.findIndex((p) => p.id.toString() === active.id);
+      const newIndex = sortedPrompts.findIndex((p) => p.id.toString() === over?.id);
+
+      if (oldIndex !== -1 && newIndex !== -1) {
+        const newSortedPrompts = arrayMove(sortedPrompts, oldIndex, newIndex);
+        setSortedPrompts(newSortedPrompts);
+
+        // Calculate the new order for all items in the category
+        const reorderedIds = newSortedPrompts.map((prompt, index) => ({
+          id: prompt.id,
+          order: index + 1, // Orders start at 1
+        }));
+
+        // Call the reorder API
+        reorderPromptsMutation.mutate({
+          category: activeCategory,
+          reorderedIds,
+        });
+      }
+    }
+
+    setActiveId(null);
+  };
 
   const handleEdit = (prompt: AnalysisPrompt) => {
     setEditingPrompt(prompt);
@@ -246,6 +625,13 @@ export function AnalysisPrompts() {
     });
   };
 
+  const handleCancel = () => {
+    setEditingPrompt(null);
+    setEditedSubtitle('');
+    setEditedPromptQuestion('');
+    setChangeReason('');
+  };
+
   const handleRevert = (versionId: number) => {
     if (!showHistory) return;
     
@@ -260,6 +646,8 @@ export function AnalysisPrompts() {
     setUseHardcoded(checked);
     updatePromptModeMutation.mutate(checked);
   };
+
+  const activePrompt = sortedPrompts.find((p) => p.id.toString() === activeId);
 
   return (
     <div className="container mx-auto p-6 max-w-7xl" data-testid="page-analysis-prompts">
@@ -308,6 +696,16 @@ export function AnalysisPrompts() {
             </Alert>
           </CardContent>
         )}
+        {!useHardcoded && sortedPrompts.length > 0 && (
+          <CardContent className="pt-0">
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Drag prompts by the handle to reorder them within their category. The order will be saved automatically.
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        )}
       </Card>
 
       <Tabs value={activeCategory} onValueChange={setActiveCategory} className="space-y-4">
@@ -328,217 +726,71 @@ export function AnalysisPrompts() {
               </CardHeader>
               <CardContent>
                 <ScrollArea className="h-[600px] pr-4">
-                  <Accordion type="single" collapsible className="w-full">
-                    {categoryPrompts.length === 0 ? (
-                      <Alert>
-                        <Info className="h-4 w-4" />
-                        <AlertDescription>
-                          No prompts configured for this category yet.
-                        </AlertDescription>
-                      </Alert>
-                    ) : (
-                      categoryPrompts.map((prompt: AnalysisPrompt) => (
-                        <AccordionItem key={prompt.id} value={prompt.promptKey}>
-                          <AccordionTrigger className="hover:no-underline">
-                            <div className="flex items-center justify-between w-full pr-4">
-                              <div className="flex flex-col items-start gap-1">
-                                <div className="flex items-center gap-2">
-                                  {prompt.fieldOrder && (
-                                    <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold bg-primary/10 text-primary rounded-full">
-                                      {prompt.fieldOrder}
-                                    </span>
-                                  )}
-                                  <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
-                                  <Badge variant="outline" className="text-xs">
-                                    v{prompt.version}
-                                  </Badge>
-                                </div>
-                                {prompt.subtitle && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {prompt.subtitle}
-                                  </span>
-                                )}
-                              </div>
-                              {prompt.description && (
-                                <span className="text-xs text-muted-foreground max-w-[300px] truncate">
-                                  {prompt.description}
-                                </span>
-                              )}
-                            </div>
-                          </AccordionTrigger>
-                          <AccordionContent className="space-y-4">
-                            {editingPrompt?.id === prompt.id ? (
-                              <div className="space-y-4">
-                                <div>
-                                  <Label htmlFor={`desc-${prompt.id}`}>Description</Label>
-                                  <Input
-                                    id={`desc-${prompt.id}`}
-                                    value={editedDescription}
-                                    onChange={(e) => setEditedDescription(e.target.value)}
-                                    placeholder="Brief description of this prompt"
-                                    className="mt-1"
-                                    data-testid={`input-description-${prompt.id}`}
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <Label htmlFor={`subtitle-${prompt.id}`}>Subtitle</Label>
-                                  <Input
-                                    id={`subtitle-${prompt.id}`}
-                                    value={editedSubtitle}
-                                    onChange={(e) => setEditedSubtitle(e.target.value)}
-                                    placeholder="Short subtitle displayed below field name"
-                                    className="mt-1"
-                                    data-testid={`input-subtitle-${prompt.id}`}
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <Label htmlFor={`question-${prompt.id}`}>Prompt Question</Label>
-                                  <Input
-                                    id={`question-${prompt.id}`}
-                                    value={editedPromptQuestion}
-                                    onChange={(e) => setEditedPromptQuestion(e.target.value)}
-                                    placeholder="The question displayed to users (e.g., 'What are your main hobbies?')"
-                                    className="mt-1"
-                                    data-testid={`input-question-${prompt.id}`}
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <Label htmlFor={`template-${prompt.id}`}>Prompt Template</Label>
-                                  <Textarea
-                                    id={`template-${prompt.id}`}
-                                    value={editedTemplate}
-                                    onChange={(e) => setEditedTemplate(e.target.value)}
-                                    className="mt-1 font-mono text-sm min-h-[200px]"
-                                    data-testid={`textarea-template-${prompt.id}`}
-                                  />
-                                  {prompt.variables && Object.keys(prompt.variables).length > 0 && (
-                                    <div className="mt-2 p-2 bg-muted rounded">
-                                      <p className="text-xs font-medium mb-1">Available Variables:</p>
-                                      <div className="flex flex-wrap gap-1">
-                                        {Object.keys(prompt.variables).map(v => (
-                                          <Badge key={v} variant="secondary" className="text-xs">
-                                            {`{{${v}}}`}
-                                          </Badge>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                </div>
-                                
-                                <div>
-                                  <Label htmlFor={`examples-${prompt.id}`}>Examples (Optional)</Label>
-                                  <Textarea
-                                    id={`examples-${prompt.id}`}
-                                    value={editedExamples}
-                                    onChange={(e) => setEditedExamples(e.target.value)}
-                                    placeholder="Example outputs or usage notes"
-                                    className="mt-1 min-h-[100px]"
-                                    data-testid={`textarea-examples-${prompt.id}`}
-                                  />
-                                </div>
-                                
-                                <div>
-                                  <Label htmlFor={`reason-${prompt.id}`}>Change Reason (Optional)</Label>
-                                  <Input
-                                    id={`reason-${prompt.id}`}
-                                    value={changeReason}
-                                    onChange={(e) => setChangeReason(e.target.value)}
-                                    placeholder="Why are you making this change?"
-                                    className="mt-1"
-                                    data-testid={`input-reason-${prompt.id}`}
-                                  />
-                                </div>
-                                
-                                <div className="flex gap-2">
-                                  <Button 
-                                    onClick={handleSave} 
-                                    size="sm"
-                                    data-testid={`button-save-${prompt.id}`}
-                                  >
-                                    <Save className="h-4 w-4 mr-1" />
-                                    Save Changes
-                                  </Button>
-                                  <Button 
-                                    onClick={() => {
-                                      setEditingPrompt(null);
-                                      setEditedSubtitle('');
-                                      setEditedPromptQuestion('');
-                                    }} 
-                                    variant="outline" 
-                                    size="sm"
-                                    data-testid={`button-cancel-${prompt.id}`}
-                                  >
-                                    Cancel
-                                  </Button>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-4">
-                                {prompt.description && (
-                                  <div>
-                                    <p className="text-sm font-medium mb-1">Description</p>
-                                    <p className="text-sm text-muted-foreground">{prompt.description}</p>
-                                  </div>
-                                )}
-                                
-                                <div>
-                                  <p className="text-sm font-medium mb-1">Prompt Template</p>
-                                  <pre className="p-3 bg-muted rounded text-xs overflow-x-auto whitespace-pre-wrap">
-                                    {prompt.promptTemplate}
-                                  </pre>
-                                </div>
-                                
-                                {prompt.examples && (
-                                  <div>
-                                    <p className="text-sm font-medium mb-1">Examples</p>
-                                    <pre className="p-3 bg-muted rounded text-xs overflow-x-auto">
-                                      {prompt.examples}
-                                    </pre>
-                                  </div>
-                                )}
-                                
-                                <div className="flex gap-2">
-                                  <Button 
-                                    onClick={() => handleEdit(prompt)} 
-                                    size="sm"
-                                    disabled={useHardcoded}
-                                    title={useHardcoded ? "Switch to database prompts to enable editing" : "Edit prompt"}
-                                    data-testid={`button-edit-${prompt.id}`}
-                                  >
-                                    <Edit className="h-4 w-4 mr-1" />
-                                    Edit
-                                  </Button>
-                                  <Button 
-                                    onClick={() => setShowHistory(prompt.id)} 
-                                    variant="outline" 
-                                    size="sm"
-                                    data-testid={`button-history-${prompt.id}`}
-                                  >
-                                    <History className="h-4 w-4 mr-1" />
-                                    View History
-                                  </Button>
-                                  <Button 
-                                    onClick={() => setDeletePrompt(prompt)} 
-                                    variant="destructive" 
-                                    size="sm"
-                                    disabled={useHardcoded}
-                                    title={useHardcoded ? "Switch to database prompts to enable deletion" : "Delete prompt"}
-                                    data-testid={`button-delete-${prompt.id}`}
-                                  >
-                                    <Trash2 className="h-4 w-4 mr-1" />
-                                    Delete
-                                  </Button>
-                                </div>
-                              </div>
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragStart={handleDragStart}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <Accordion type="single" collapsible className="w-full">
+                      {sortedPrompts.length === 0 ? (
+                        <Alert>
+                          <Info className="h-4 w-4" />
+                          <AlertDescription>
+                            No prompts configured for this category yet.
+                          </AlertDescription>
+                        </Alert>
+                      ) : (
+                        <SortableContext
+                          items={sortedPrompts.map(p => p.id.toString())}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          {sortedPrompts.map((prompt: AnalysisPrompt) => (
+                            <SortablePromptItem
+                              key={prompt.id}
+                              prompt={prompt}
+                              isEditing={editingPrompt?.id === prompt.id}
+                              useHardcoded={useHardcoded}
+                              onEdit={handleEdit}
+                              onSave={handleSave}
+                              onCancel={handleCancel}
+                              onShowHistory={setShowHistory}
+                              onDelete={setDeletePrompt}
+                              editedDescription={editedDescription}
+                              editedSubtitle={editedSubtitle}
+                              editedPromptQuestion={editedPromptQuestion}
+                              editedTemplate={editedTemplate}
+                              editedExamples={editedExamples}
+                              changeReason={changeReason}
+                              setEditedDescription={setEditedDescription}
+                              setEditedSubtitle={setEditedSubtitle}
+                              setEditedPromptQuestion={setEditedPromptQuestion}
+                              setEditedTemplate={setEditedTemplate}
+                              setEditedExamples={setEditedExamples}
+                              setChangeReason={setChangeReason}
+                            />
+                          ))}
+                        </SortableContext>
+                      )}
+                    </Accordion>
+                    <DragOverlay>
+                      {activeId && activePrompt ? (
+                        <div className="bg-background border rounded-lg p-4 shadow-lg opacity-90">
+                          <div className="flex items-center gap-2">
+                            <GripVertical className="h-4 w-4 text-muted-foreground" />
+                            {activePrompt.fieldOrder && (
+                              <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                                {activePrompt.fieldOrder}
+                              </span>
                             )}
-                          </AccordionContent>
-                        </AccordionItem>
-                      ))
-                    )}
-                  </Accordion>
+                            <span className="font-medium">
+                              {activePrompt.fieldName || activePrompt.promptKey}
+                            </span>
+                          </div>
+                        </div>
+                      ) : null}
+                    </DragOverlay>
+                  </DndContext>
                 </ScrollArea>
               </CardContent>
             </Card>

@@ -2381,6 +2381,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put('/api/analysis-prompts/reorder', requireAuth, async (req: any, res: any) => {
+    try {
+      const { category, reorderedIds } = req.body;
+      
+      if (!category || !reorderedIds || !Array.isArray(reorderedIds)) {
+        return res.status(400).json({ error: 'Invalid request data' });
+      }
+      
+      await storage.reorderAnalysisPrompts(category, reorderedIds);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error reordering prompts:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to reorder prompts' });
+    }
+  });
+
   app.get('/api/analysis-prompts/history/:promptId', requireAuth, async (req: any, res: any) => {
     try {
       const promptId = parseInt(req.params.promptId);

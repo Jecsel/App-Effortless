@@ -757,6 +757,18 @@ export class DatabaseStorage implements IStorage {
       .where(eq(analysisPrompts.id, id));
   }
 
+  async reorderAnalysisPrompts(category: string, reorderedIds: { id: number; order: number }[]): Promise<void> {
+    // Update field order for each prompt in the category
+    await db.transaction(async (tx) => {
+      for (const item of reorderedIds) {
+        await tx
+          .update(analysisPrompts)
+          .set({ fieldOrder: item.order })
+          .where(eq(analysisPrompts.id, item.id));
+      }
+    });
+  }
+
   async createAnalysisPromptHistory(insertHistory: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY> {
     const [history] = await db
       .insert(analysisPromptHistory)
