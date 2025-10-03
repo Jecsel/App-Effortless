@@ -13,6 +13,14 @@ import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { 
   Save, 
   History, 
@@ -25,7 +33,8 @@ import {
   Plus,
   Trash2,
   Settings,
-  GripVertical
+  GripVertical,
+  X
 } from 'lucide-react';
 import { DataStructureTemplate } from '@/components/DataStructureTemplate';
 import {
@@ -62,6 +71,23 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+interface FieldConfig {
+  step: number;
+  fieldName: string;
+  label: string;
+  type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores';
+  placeholder?: string;
+  helper?: string;
+  options?: string[];
+  validation?: {
+    required?: boolean;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+    message?: string;
+  };
+}
+
 interface AnalysisPrompt {
   id: number;
   promptKey: string;
@@ -76,6 +102,7 @@ interface AnalysisPrompt {
   isActive: boolean;
   version: number;
   fieldOrder: number | null;
+  fieldConfig?: FieldConfig | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +127,22 @@ const promptCategories = [
   { id: 'step5', label: 'Key Tasks', description: 'Task categories and outcomes' }
 ];
 
+// Field type options for the field configuration
+const fieldTypeOptions = [
+  { value: 'text', label: 'Text Input' },
+  { value: 'email', label: 'Email Input' },
+  { value: 'tel', label: 'Phone Input' },
+  { value: 'date', label: 'Date Picker' },
+  { value: 'url', label: 'URL Input' },
+  { value: 'textarea', label: 'Text Area' },
+  { value: 'select', label: 'Select Dropdown' },
+  { value: 'multiSelect', label: 'Multi-Select' },
+  { value: 'list', label: 'List' },
+  { value: 'allocation', label: 'Allocation' },
+  { value: 'impact', label: 'Impact Rating' },
+  { value: 'impactScores', label: 'Impact Scores' },
+];
+
 // Sortable Prompt Item Component
 interface SortablePromptItemProps {
   prompt: AnalysisPrompt;
@@ -115,12 +158,14 @@ interface SortablePromptItemProps {
   editedPromptQuestion: string;
   editedTemplate: string;
   editedExamples: string;
+  editedFieldConfig: FieldConfig | null;
   changeReason: string;
   setEditedDescription: (value: string) => void;
   setEditedSubtitle: (value: string) => void;
   setEditedPromptQuestion: (value: string) => void;
   setEditedTemplate: (value: string) => void;
   setEditedExamples: (value: string) => void;
+  setEditedFieldConfig: (value: FieldConfig | null) => void;
   setChangeReason: (value: string) => void;
 }
 
@@ -139,12 +184,14 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
     editedPromptQuestion,
     editedTemplate,
     editedExamples,
+    editedFieldConfig,
     changeReason,
     setEditedDescription,
     setEditedSubtitle,
     setEditedPromptQuestion,
     setEditedTemplate,
     setEditedExamples,
+    setEditedFieldConfig,
     setChangeReason,
   }, ref) => {
     const {
@@ -286,6 +333,287 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                 />
               </div>
               
+              {/* Field Configuration Section */}
+              <Separator className="my-4" />
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">Field Configuration</Label>
+                  <div className="flex gap-2">
+                    {editedFieldConfig ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setEditedFieldConfig(null)}
+                        data-testid={`button-remove-field-config-${prompt.id}`}
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Remove Field Config
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEditedFieldConfig({
+                          step: parseInt(prompt.category.replace('step', '') || '1'),
+                          fieldName: prompt.fieldName || prompt.promptKey,
+                          label: prompt.promptQuestion || prompt.fieldName || prompt.promptKey,
+                          type: 'text',
+                          placeholder: '',
+                          helper: prompt.subtitle || ''
+                        })}
+                        data-testid={`button-add-field-config-${prompt.id}`}
+                      >
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add Field Config
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                
+                {editedFieldConfig && (
+                  <div className="space-y-4 p-4 border rounded-lg bg-muted/20">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor={`field-label-${prompt.id}`}>Field Label</Label>
+                        <Input
+                          id={`field-label-${prompt.id}`}
+                          value={editedFieldConfig.label}
+                          onChange={(e) => setEditedFieldConfig({
+                            ...editedFieldConfig,
+                            label: e.target.value
+                          })}
+                          placeholder="The question displayed to users"
+                          className="mt-1"
+                          data-testid={`input-field-label-${prompt.id}`}
+                        />
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor={`field-type-${prompt.id}`}>Input Type</Label>
+                        <Select
+                          value={editedFieldConfig.type}
+                          onValueChange={(value) => setEditedFieldConfig({
+                            ...editedFieldConfig,
+                            type: value as any
+                          })}
+                        >
+                          <SelectTrigger className="mt-1" data-testid={`select-field-type-${prompt.id}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {fieldTypeOptions.map(option => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor={`field-helper-${prompt.id}`}>Helper Text</Label>
+                      <Input
+                        id={`field-helper-${prompt.id}`}
+                        value={editedFieldConfig.helper || ''}
+                        onChange={(e) => setEditedFieldConfig({
+                          ...editedFieldConfig,
+                          helper: e.target.value
+                        })}
+                        placeholder="Description displayed below the field"
+                        className="mt-1"
+                        data-testid={`input-field-helper-${prompt.id}`}
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor={`field-placeholder-${prompt.id}`}>Placeholder Text</Label>
+                      <Input
+                        id={`field-placeholder-${prompt.id}`}
+                        value={editedFieldConfig.placeholder || ''}
+                        onChange={(e) => setEditedFieldConfig({
+                          ...editedFieldConfig,
+                          placeholder: e.target.value
+                        })}
+                        placeholder="Placeholder text for the input"
+                        className="mt-1"
+                        data-testid={`input-field-placeholder-${prompt.id}`}
+                      />
+                    </div>
+                    
+                    {(editedFieldConfig.type === 'select' || editedFieldConfig.type === 'multiSelect') && (
+                      <div>
+                        <Label>Options</Label>
+                        <div className="space-y-2 mt-1">
+                          {(editedFieldConfig.options || []).map((option, index) => (
+                            <div key={index} className="flex gap-2">
+                              <Input
+                                value={option}
+                                onChange={(e) => {
+                                  const newOptions = [...(editedFieldConfig.options || [])];
+                                  newOptions[index] = e.target.value;
+                                  setEditedFieldConfig({
+                                    ...editedFieldConfig,
+                                    options: newOptions
+                                  });
+                                }}
+                                placeholder={`Option ${index + 1}`}
+                                data-testid={`input-option-${prompt.id}-${index}`}
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  const newOptions = editedFieldConfig.options?.filter((_, i) => i !== index);
+                                  setEditedFieldConfig({
+                                    ...editedFieldConfig,
+                                    options: newOptions
+                                  });
+                                }}
+                                data-testid={`button-remove-option-${prompt.id}-${index}`}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditedFieldConfig({
+                                ...editedFieldConfig,
+                                options: [...(editedFieldConfig.options || []), '']
+                              });
+                            }}
+                            data-testid={`button-add-option-${prompt.id}`}
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add Option
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Validation Configuration */}
+                    <div className="space-y-4">
+                      <Label className="text-sm font-medium">Validation Rules</Label>
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Checkbox
+                            id={`field-required-${prompt.id}`}
+                            checked={editedFieldConfig.validation?.required || false}
+                            onCheckedChange={(checked) => setEditedFieldConfig({
+                              ...editedFieldConfig,
+                              validation: {
+                                ...editedFieldConfig.validation,
+                                required: checked as boolean
+                              }
+                            })}
+                            data-testid={`checkbox-field-required-${prompt.id}`}
+                          />
+                          <Label htmlFor={`field-required-${prompt.id}`} className="text-sm">
+                            Required Field
+                          </Label>
+                        </div>
+                        
+                        {editedFieldConfig.type === 'text' || editedFieldConfig.type === 'textarea' ? (
+                          <>
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <Label htmlFor={`field-min-length-${prompt.id}`} className="text-sm">
+                                  Min Length
+                                </Label>
+                                <Input
+                                  id={`field-min-length-${prompt.id}`}
+                                  type="number"
+                                  value={editedFieldConfig.validation?.minLength || ''}
+                                  onChange={(e) => setEditedFieldConfig({
+                                    ...editedFieldConfig,
+                                    validation: {
+                                      ...editedFieldConfig.validation,
+                                      minLength: e.target.value ? parseInt(e.target.value) : undefined
+                                    }
+                                  })}
+                                  placeholder="0"
+                                  className="mt-1"
+                                  data-testid={`input-field-min-length-${prompt.id}`}
+                                />
+                              </div>
+                              
+                              <div>
+                                <Label htmlFor={`field-max-length-${prompt.id}`} className="text-sm">
+                                  Max Length
+                                </Label>
+                                <Input
+                                  id={`field-max-length-${prompt.id}`}
+                                  type="number"
+                                  value={editedFieldConfig.validation?.maxLength || ''}
+                                  onChange={(e) => setEditedFieldConfig({
+                                    ...editedFieldConfig,
+                                    validation: {
+                                      ...editedFieldConfig.validation,
+                                      maxLength: e.target.value ? parseInt(e.target.value) : undefined
+                                    }
+                                  })}
+                                  placeholder="No limit"
+                                  className="mt-1"
+                                  data-testid={`input-field-max-length-${prompt.id}`}
+                                />
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <Label htmlFor={`field-pattern-${prompt.id}`} className="text-sm">
+                                Validation Pattern (Regex)
+                              </Label>
+                              <Input
+                                id={`field-pattern-${prompt.id}`}
+                                value={editedFieldConfig.validation?.pattern || ''}
+                                onChange={(e) => setEditedFieldConfig({
+                                  ...editedFieldConfig,
+                                  validation: {
+                                    ...editedFieldConfig.validation,
+                                    pattern: e.target.value
+                                  }
+                                })}
+                                placeholder="e.g., ^[A-Z].*"
+                                className="mt-1"
+                                data-testid={`input-field-pattern-${prompt.id}`}
+                              />
+                            </div>
+                          </>
+                        ) : null}
+                        
+                        <div>
+                          <Label htmlFor={`field-validation-message-${prompt.id}`} className="text-sm">
+                            Validation Error Message
+                          </Label>
+                          <Input
+                            id={`field-validation-message-${prompt.id}`}
+                            value={editedFieldConfig.validation?.message || ''}
+                            onChange={(e) => setEditedFieldConfig({
+                              ...editedFieldConfig,
+                              validation: {
+                                ...editedFieldConfig.validation,
+                                message: e.target.value
+                              }
+                            })}
+                            placeholder="Custom error message when validation fails"
+                            className="mt-1"
+                            data-testid={`input-field-validation-message-${prompt.id}`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <Separator className="my-4" />
+              
               <div>
                 <Label htmlFor={`reason-${prompt.id}`}>Change Reason (Optional)</Label>
                 <Input
@@ -342,6 +670,62 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                 </div>
               )}
               
+              {prompt.fieldConfig && (
+                <div>
+                  <p className="text-sm font-medium mb-2">Field Configuration</p>
+                  <div className="p-3 bg-muted rounded space-y-2 text-xs">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <span className="font-medium">Label:</span> {prompt.fieldConfig.label}
+                      </div>
+                      <div>
+                        <span className="font-medium">Type:</span> <Badge variant="secondary" className="text-xs">
+                          {fieldTypeOptions.find(opt => opt.value === prompt.fieldConfig.type)?.label || prompt.fieldConfig.type}
+                        </Badge>
+                      </div>
+                    </div>
+                    {prompt.fieldConfig.helper && (
+                      <div>
+                        <span className="font-medium">Helper:</span> {prompt.fieldConfig.helper}
+                      </div>
+                    )}
+                    {prompt.fieldConfig.placeholder && (
+                      <div>
+                        <span className="font-medium">Placeholder:</span> {prompt.fieldConfig.placeholder}
+                      </div>
+                    )}
+                    {prompt.fieldConfig.options && prompt.fieldConfig.options.length > 0 && (
+                      <div>
+                        <span className="font-medium">Options:</span>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {prompt.fieldConfig.options.map((opt, idx) => (
+                            <Badge key={idx} variant="outline" className="text-xs">
+                              {opt}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {prompt.fieldConfig.validation && (
+                      <div>
+                        <span className="font-medium">Validation:</span>
+                        <div className="mt-1 space-x-2">
+                          {prompt.fieldConfig.validation.required && (
+                            <Badge variant="secondary" className="text-xs">Required</Badge>
+                          )}
+                          {prompt.fieldConfig.validation.minLength && (
+                            <Badge variant="secondary" className="text-xs">Min: {prompt.fieldConfig.validation.minLength}</Badge>
+                          )}
+                          {prompt.fieldConfig.validation.maxLength && (
+                            <Badge variant="secondary" className="text-xs">Max: {prompt.fieldConfig.validation.maxLength}</Badge>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
               <div className="flex gap-2">
                 <Button 
                   onClick={() => onEdit(prompt)} 
@@ -394,6 +778,7 @@ export function AnalysisPrompts() {
   const [editedSubtitle, setEditedSubtitle] = useState('');
   const [editedPromptQuestion, setEditedPromptQuestion] = useState('');
   const [editedExamples, setEditedExamples] = useState('');
+  const [editedFieldConfig, setEditedFieldConfig] = useState<FieldConfig | null>(null);
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
   const [deletePrompt, setDeletePrompt] = useState<AnalysisPrompt | null>(null);
@@ -608,6 +993,7 @@ export function AnalysisPrompts() {
     setEditedSubtitle(prompt.subtitle || '');
     setEditedPromptQuestion(prompt.promptQuestion || '');
     setEditedExamples(prompt.examples || '');
+    setEditedFieldConfig(prompt.fieldConfig || null);
   };
 
   const handleSave = () => {
@@ -620,7 +1006,8 @@ export function AnalysisPrompts() {
         description: editedDescription,
         subtitle: editedSubtitle,
         promptQuestion: editedPromptQuestion,
-        examples: editedExamples
+        examples: editedExamples,
+        fieldConfig: editedFieldConfig
       },
       changeReason
     });
@@ -630,6 +1017,7 @@ export function AnalysisPrompts() {
     setEditingPrompt(null);
     setEditedSubtitle('');
     setEditedPromptQuestion('');
+    setEditedFieldConfig(null);
     setChangeReason('');
   };
 
@@ -765,12 +1153,14 @@ export function AnalysisPrompts() {
                               editedPromptQuestion={editedPromptQuestion}
                               editedTemplate={editedTemplate}
                               editedExamples={editedExamples}
+                              editedFieldConfig={editedFieldConfig}
                               changeReason={changeReason}
                               setEditedDescription={setEditedDescription}
                               setEditedSubtitle={setEditedSubtitle}
                               setEditedPromptQuestion={setEditedPromptQuestion}
                               setEditedTemplate={setEditedTemplate}
                               setEditedExamples={setEditedExamples}
+                              setEditedFieldConfig={setEditedFieldConfig}
                               setChangeReason={setChangeReason}
                             />
                           ))}
