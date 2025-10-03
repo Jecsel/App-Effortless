@@ -23,12 +23,23 @@ import {
   Check,
   Plus,
   X,
-  Loader2
+  Loader2,
+  CheckCircle2,
+  Circle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure';
 import { StandardFieldStructure } from '@shared/types/analysisFieldStructure';
+
+// Step titles for the progress indicator
+const STEP_TITLES = [
+  'Personal Profile',
+  'Business Profile',
+  'Operational Insights',
+  'Core Role Objectives',
+  'Key Tasks'
+];
 
 // Define all fields with their metadata
 const FIELD_DEFINITIONS = [
@@ -286,6 +297,23 @@ export default function GeneralAnalysisForm() {
 
   const currentField = FIELD_DEFINITIONS[currentFieldIndex];
   const totalFields = FIELD_DEFINITIONS.length;
+  
+  // Function to get the current step number based on field index
+  const getCurrentStepNumber = (fieldIndex: number): number => {
+    if (fieldIndex < 9) return 1; // Fields 1-9: Step 1
+    if (fieldIndex < 17) return 2; // Fields 10-17: Step 2
+    return 3; // Fields 18-31: Step 3
+  };
+  
+  // Function to get step status
+  const getStepStatus = (stepNumber: number): 'completed' | 'current' | 'future' => {
+    const currentStep = getCurrentStepNumber(currentFieldIndex);
+    
+    if (stepNumber < currentStep) return 'completed';
+    if (stepNumber === currentStep) return 'current';
+    if (stepNumber > 3) return 'future'; // Steps 4 and 5 are always future during field editing
+    return 'future';
+  };
 
   // Load analysis data
   const { data: analysis, isLoading, error } = useQuery({
@@ -545,19 +573,87 @@ export default function GeneralAnalysisForm() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Progress Header */}
-      <div className="border-b bg-white dark:bg-gray-900 sticky top-0 z-10">
+      <div className="border-b bg-white dark:bg-gray-900 sticky top-0 z-10 shadow-sm">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-2">
+          {/* Title Row */}
+          <div className="flex items-center justify-between mb-4">
             <h1 className="text-xl font-semibold">General Analysis Form</h1>
-            <span className="text-sm text-muted-foreground">
-              Meeting {meetingId}
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                Meeting {meetingId}
+              </span>
+              {/* Field Counter */}
+              <Badge variant="outline" className="font-semibold">
+                {currentFieldIndex + 1} / {totalFields}
+              </Badge>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Progress value={(currentFieldIndex + 1) / totalFields * 100} className="flex-1" />
-            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
-              {currentFieldIndex + 1} / {totalFields}
-            </span>
+          
+          {/* Step Progress Indicator */}
+          <div className="relative">
+            {/* Progress Line */}
+            <div className="absolute top-5 left-0 w-full h-0.5 bg-gray-200 dark:bg-gray-700">
+              <div 
+                className="h-full bg-blue-500 transition-all duration-300"
+                style={{ 
+                  width: `${((getCurrentStepNumber(currentFieldIndex) - 1) / (STEP_TITLES.length - 1)) * 100}%` 
+                }}
+              />
+            </div>
+            
+            {/* Step Indicators */}
+            <div className="relative flex justify-between">
+              {STEP_TITLES.map((title, index) => {
+                const stepNumber = index + 1;
+                const status = getStepStatus(stepNumber);
+                
+                return (
+                  <div 
+                    key={stepNumber}
+                    className="flex flex-col items-center"
+                    data-testid={`step-indicator-${stepNumber}`}
+                  >
+                    {/* Step Circle */}
+                    <div className="relative">
+                      {status === 'completed' && (
+                        <CheckCircle2 className="w-10 h-10 text-green-600 bg-white dark:bg-gray-900 rounded-full" />
+                      )}
+                      {status === 'current' && (
+                        <div className="w-10 h-10 bg-blue-500 text-white rounded-full flex items-center justify-center font-semibold shadow-lg shadow-blue-200 dark:shadow-blue-900">
+                          {stepNumber}
+                        </div>
+                      )}
+                      {status === 'future' && (
+                        <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full flex items-center justify-center">
+                          <Circle className="w-8 h-8" />
+                        </div>
+                      )}
+                    </div>
+                    
+                    {/* Step Title */}
+                    <div className="mt-2 text-center">
+                      <span className={`text-xs font-medium ${
+                        status === 'current' 
+                          ? 'text-blue-600 dark:text-blue-400' 
+                          : status === 'completed'
+                          ? 'text-green-600 dark:text-green-400'
+                          : 'text-gray-500 dark:text-gray-400'
+                      }`}>
+                        {title}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          
+          {/* Linear Progress Bar for current step */}
+          <div className="mt-4">
+            <Progress 
+              value={(currentFieldIndex + 1) / totalFields * 100} 
+              className="h-1" 
+            />
           </div>
         </div>
       </div>
