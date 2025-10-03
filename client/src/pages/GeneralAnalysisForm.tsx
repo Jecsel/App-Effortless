@@ -244,25 +244,25 @@ function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {metrics.map(metric => (
-        <div key={metric.key} className="space-y-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+        <div key={metric.key} className="space-y-2 sm:space-y-3 p-3 sm:p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
           <Label className="text-sm font-medium">{metric.label}</Label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <Input
               type="number"
               value={value[metric.key] || 5}
               onChange={(e) => handleScoreChange(metric.key, e.target.value)}
               min="1"
               max="10"
-              className="w-20"
+              className="w-16 sm:w-20"
               data-testid={`input-impact-${metric.key}`}
             />
-            <div className="flex gap-1">
+            <div className="flex gap-0.5 sm:gap-1 flex-wrap">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
                 <div
                   key={n}
-                  className={`w-6 h-6 rounded-full cursor-pointer transition-all ${
+                  className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full cursor-pointer transition-all ${
                     n <= (value[metric.key] || 5)
                       ? 'bg-blue-500'
                       : 'bg-gray-300 dark:bg-gray-600'
@@ -476,7 +476,7 @@ export default function GeneralAnalysisForm() {
             value={value || ''}
             onChange={(e) => handleFieldChange(e.target.value)}
             placeholder={currentField.placeholder}
-            className="text-lg"
+            className="text-base sm:text-lg"
             data-testid={`input-${currentField.fieldName}`}
           />
         );
@@ -487,7 +487,7 @@ export default function GeneralAnalysisForm() {
             value={value || ''}
             onChange={(e) => handleFieldChange(e.target.value)}
             placeholder={currentField.placeholder}
-            className="min-h-[150px] text-lg"
+            className="min-h-[120px] sm:min-h-[150px] text-base sm:text-lg"
             data-testid={`textarea-${currentField.fieldName}`}
           />
         );
@@ -495,7 +495,7 @@ export default function GeneralAnalysisForm() {
       case 'select':
         return (
           <Select value={value || ''} onValueChange={handleFieldChange}>
-            <SelectTrigger className="text-lg" data-testid={`select-${currentField.fieldName}`}>
+            <SelectTrigger className="text-base sm:text-lg" data-testid={`select-${currentField.fieldName}`}>
               <SelectValue placeholder="Select an option..." />
             </SelectTrigger>
             <SelectContent>
@@ -539,7 +539,7 @@ export default function GeneralAnalysisForm() {
             value={value || ''}
             onChange={(e) => handleFieldChange(e.target.value)}
             placeholder={currentField.placeholder}
-            className="text-lg"
+            className="text-base sm:text-lg"
             data-testid={`input-default-${currentField.fieldName}`}
           />
         );
@@ -574,25 +574,25 @@ export default function GeneralAnalysisForm() {
     <div className="min-h-screen flex flex-col">
       {/* Progress Header */}
       <div className="border-b bg-white dark:bg-gray-900 sticky top-0 z-10 shadow-sm">
-        <div className="container mx-auto px-4 py-4">
+        <div className="container mx-auto px-3 py-3 sm:px-4 sm:py-4 lg:px-6">
           {/* Title Row */}
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-xl font-semibold">General Analysis Form</h1>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-semibold truncate">General Analysis Form</h1>
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="hidden sm:inline text-xs sm:text-sm text-muted-foreground">
                 Meeting {meetingId}
               </span>
               {/* Field Counter */}
-              <Badge variant="outline" className="font-semibold">
+              <Badge variant="outline" className="text-xs sm:text-sm font-semibold px-2 sm:px-3">
                 {currentFieldIndex + 1} / {totalFields}
               </Badge>
             </div>
           </div>
           
           {/* Step Progress Indicator */}
-          <div className="relative">
+          <div className="relative hidden sm:block">
             {/* Progress Line */}
-            <div className="absolute top-5 left-0 w-full h-0.5 bg-gray-200 dark:bg-gray-700">
+            <div className="absolute top-4 sm:top-5 left-0 w-full h-0.5 bg-gray-200 dark:bg-gray-700">
               <div 
                 className="h-full bg-blue-500 transition-all duration-300"
                 style={{ 
@@ -616,22 +616,22 @@ export default function GeneralAnalysisForm() {
                     {/* Step Circle */}
                     <div className="relative">
                       {status === 'completed' && (
-                        <CheckCircle2 className="w-10 h-10 text-green-600 bg-white dark:bg-gray-900 rounded-full" />
+                        <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10 text-green-600 bg-white dark:bg-gray-900 rounded-full" />
                       )}
                       {status === 'current' && (
-                        <div className="w-10 h-10 bg-blue-500 text-white rounded-full flex items-center justify-center font-semibold shadow-lg shadow-blue-200 dark:shadow-blue-900">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm sm:text-base font-semibold shadow-lg shadow-blue-200 dark:shadow-blue-900">
                           {stepNumber}
                         </div>
                       )}
                       {status === 'future' && (
-                        <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full flex items-center justify-center">
-                          <Circle className="w-8 h-8" />
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 rounded-full flex items-center justify-center">
+                          <Circle className="w-6 h-6 sm:w-8 sm:h-8" />
                         </div>
                       )}
                     </div>
                     
-                    {/* Step Title */}
-                    <div className="mt-2 text-center">
+                    {/* Step Title - hidden on mobile */}
+                    <div className="mt-2 text-center hidden md:block">
                       <span className={`text-xs font-medium ${
                         status === 'current' 
                           ? 'text-blue-600 dark:text-blue-400' 
@@ -648,8 +648,20 @@ export default function GeneralAnalysisForm() {
             </div>
           </div>
           
+          {/* Mobile Step Indicator - Simplified */}
+          <div className="sm:hidden">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                {STEP_TITLES[getCurrentStepNumber(currentFieldIndex) - 1]}
+              </span>
+              <span className="text-xs text-gray-500">
+                Step {getCurrentStepNumber(currentFieldIndex)} of {3}
+              </span>
+            </div>
+          </div>
+          
           {/* Linear Progress Bar for current step */}
-          <div className="mt-4">
+          <div className="mt-3 sm:mt-4">
             <Progress 
               value={(currentFieldIndex + 1) / totalFields * 100} 
               className="h-1" 
@@ -659,24 +671,24 @@ export default function GeneralAnalysisForm() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex items-center justify-center p-6">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
         <div className="w-full max-w-2xl">
-          <Card className="border-0">
-            <CardContent className="p-8 md:p-12">
-              <div className="space-y-8">
+          <Card className="border-0 shadow-none sm:shadow-sm">
+            <CardContent className="p-4 sm:p-6 md:p-8 lg:p-12">
+              <div className="space-y-6 sm:space-y-8">
                 {/* Field Number and Label */}
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-3 sm:gap-4">
                   <div className="flex-shrink-0">
-                    <div className="w-12 h-12 bg-blue-500 text-white rounded-full flex items-center justify-center font-semibold text-lg">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-500 text-white rounded-full flex items-center justify-center font-semibold text-sm sm:text-lg">
                       {currentFieldIndex + 1}
                     </div>
                   </div>
                   <div className="flex-1">
-                    <h2 className="text-2xl md:text-3xl font-semibold mb-2">
+                    <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold mb-2">
                       {currentField?.label}
                     </h2>
                     {currentField?.helper && (
-                      <p className="text-muted-foreground">
+                      <p className="text-sm sm:text-base text-muted-foreground">
                         {currentField.helper}
                       </p>
                     )}
@@ -684,24 +696,25 @@ export default function GeneralAnalysisForm() {
                 </div>
 
                 {/* Field Input */}
-                <div className="pl-16">
+                <div className="sm:pl-14 md:pl-16">
                   {renderFieldInput()}
                 </div>
 
                 {/* Navigation Buttons */}
-                <div className="flex justify-between items-center pt-6 border-t">
+                <div className="flex flex-col sm:flex-row gap-3 sm:justify-between pt-4 sm:pt-6 border-t">
                   <Button
                     onClick={handlePrevious}
                     disabled={currentFieldIndex === 0}
                     variant="outline"
-                    size="lg"
+                    size="default"
+                    className="w-full sm:w-auto"
                     data-testid="button-previous"
                   >
                     <ChevronLeft className="w-4 h-4 mr-2" />
                     Previous
                   </Button>
                   
-                  <div className="flex gap-3">
+                  <div className="flex gap-3 flex-col sm:flex-row">
                     {isSaving && (
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -712,8 +725,8 @@ export default function GeneralAnalysisForm() {
                     {currentFieldIndex === totalFields - 1 ? (
                       <Button
                         onClick={handleApprove}
-                        size="lg"
-                        className="bg-green-600 hover:bg-green-700"
+                        size="default"
+                        className="bg-green-600 hover:bg-green-700 text-white w-full sm:w-auto"
                         disabled={isSaving}
                         data-testid="button-approve"
                       >
@@ -723,8 +736,8 @@ export default function GeneralAnalysisForm() {
                     ) : (
                       <Button
                         onClick={handleNext}
-                        size="lg"
-                        className="bg-blue-500 hover:bg-blue-600"
+                        size="default"
+                        className="bg-blue-500 hover:bg-blue-600 text-white w-full sm:w-auto"
                         disabled={isSaving}
                         data-testid="button-next"
                       >
