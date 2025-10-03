@@ -257,7 +257,10 @@ export default function GeneralAnalysisForm() {
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async (stepData: { stepNumber: number; fields: any }) => {
-      return apiRequest(`/api/general-analysis/${meetingId}/step/${stepData.stepNumber}`, {
+      if (!analysis?.submissionId) {
+        throw new Error('No submission ID available');
+      }
+      return apiRequest(`/api/general-analysis/${analysis.submissionId}/step/${stepData.stepNumber}`, {
         method: 'PATCH',
         body: JSON.stringify({ fields: stepData.fields })
       });

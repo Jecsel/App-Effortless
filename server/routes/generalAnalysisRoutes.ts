@@ -89,6 +89,16 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
 router.get('/api/general-analysis/meeting/:meetingId', requireAuth, async (req: any, res: any) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
+    const userId = req.user.id;
+    const userRole = req.user.role;
+    
+    // Check meeting access - super_admin can access any meeting
+    if (userRole !== 'super_admin') {
+      const meeting = await storage.getMeetingById(meetingId);
+      if (!meeting || meeting.userId !== userId) {
+        return res.status(403).json({ error: 'Access denied to this meeting' });
+      }
+    }
     
     // Get analysis submissions for this meeting
     const submissions = await storage.getAnalysisSubmissionsByMeetingId(meetingId);
