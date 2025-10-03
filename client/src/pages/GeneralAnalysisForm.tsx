@@ -334,6 +334,39 @@ export default function GeneralAnalysisForm() {
     return formData.steps.find(s => s.step === currentStep) || null;
   };
 
+  const getCompletedFieldsCount = (): number => {
+    if (!formData) return 0;
+    let completed = 0;
+    
+    // Count completed fields for steps 1-3 only
+    formData.steps.forEach(step => {
+      if (step.step <= 3 && step.fields) {
+        Object.values(step.fields).forEach(field => {
+          const value = (field as StandardFieldStructure)?.value || field;
+          if (value && value !== '' && (Array.isArray(value) ? value.length > 0 : true)) {
+            completed++;
+          }
+        });
+      }
+    });
+    
+    return completed;
+  };
+
+  const getTotalFieldsCount = (): number => {
+    if (!formData) return 31; // Default total for steps 1-3
+    let total = 0;
+    
+    // Count all fields for steps 1-3
+    formData.steps.forEach(step => {
+      if (step.step <= 3 && step.fields) {
+        total += Object.keys(step.fields).length;
+      }
+    });
+    
+    return total || 31; // Return 31 as default if no fields found
+  };
+
   const StepIcon = STEP_ICONS[currentStep as keyof typeof STEP_ICONS];
   const currentStepData = getCurrentStepData();
 
@@ -377,25 +410,65 @@ export default function GeneralAnalysisForm() {
 
       {/* Progress Bar */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          {[1, 2, 3, 4, 5].map(step => (
-            <button
-              key={step}
-              onClick={() => handleStepChange(step)}
-              className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-colors ${
-                currentStep === step 
-                  ? 'bg-primary text-primary-foreground' 
-                  : step < currentStep 
-                    ? 'bg-primary/20 text-primary hover:bg-primary/30' 
-                    : 'text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              <span className="text-xs font-medium">Step {step}</span>
-              <span className="text-xs">{STEP_TITLES[step as keyof typeof STEP_TITLES]}</span>
-            </button>
-          ))}
+        <p className="text-sm text-muted-foreground mb-4 text-center">Review and edit analysis data for Meeting</p>
+        
+        <div className="relative">
+          {/* Connecting Lines */}
+          <div className="absolute top-5 left-0 right-0 flex items-center px-12">
+            {[1, 2, 3, 4].map(index => (
+              <div 
+                key={index}
+                className={`flex-1 h-0.5 ${
+                  index < currentStep ? 'bg-primary' : 'bg-muted'
+                }`}
+              />
+            ))}
+          </div>
+          
+          <div className="flex items-center justify-between relative">
+            {[1, 2, 3, 4, 5].map((step, index) => (
+              <div key={step} className="relative flex flex-col items-center flex-1">
+                {/* Step Circle */}
+                <button
+                  onClick={() => handleStepChange(step)}
+                  className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all ${
+                    currentStep === step 
+                      ? 'bg-primary text-primary-foreground ring-4 ring-primary/20' 
+                      : step < currentStep 
+                        ? 'bg-primary text-primary-foreground' 
+                        : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {step < currentStep ? (
+                    <CheckCircle2 className="w-5 h-5" />
+                  ) : (
+                    step
+                  )}
+                </button>
+                
+                {/* Step Label */}
+                <span className={`text-xs mt-2 text-center ${
+                  currentStep === step 
+                    ? 'text-primary font-medium' 
+                    : step < currentStep 
+                      ? 'text-foreground' 
+                      : 'text-muted-foreground'
+                }`}>
+                  {STEP_TITLES[step as keyof typeof STEP_TITLES]}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-        <Progress value={(currentStep / 5) * 100} className="h-2" />
+        
+        {/* Field Progress Counter */}
+        {currentStep <= 3 && (
+          <div className="mt-4 text-center">
+            <span className="text-xs text-muted-foreground">
+              Fields Progress: {getCompletedFieldsCount()} / {getTotalFieldsCount()}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Main Content */}
