@@ -10,6 +10,7 @@ import {
   apiKeyUsage,
   analysisPrompts,
   analysisPromptHistory,
+  analysisSubmissions,
   appConfig,
   type User, 
   type InsertUser,
@@ -31,6 +32,8 @@ import {
   type InsertAnalysisPrompt,
   type AnalysisPromptHistorY,
   type InsertAnalysisPromptHistory,
+  type AnalysisSubmission,
+  type InsertAnalysisSubmission,
   type AppConfig,
   type InsertAppConfig
 } from "@shared/schema";
@@ -120,6 +123,16 @@ export interface IStorage {
   createAppConfig(config: InsertAppConfig): Promise<AppConfig>;
   updateAppConfig(key: string, value: string, userId?: number): Promise<AppConfig | undefined>;
   deleteAppConfig(key: string): Promise<void>;
+  
+  // Analysis Submission methods
+  getAnalysisSubmissions(): Promise<AnalysisSubmission[]>;
+  getAnalysisSubmissionById(id: number): Promise<AnalysisSubmission | undefined>;
+  getAnalysisSubmissionsByMeetingId(meetingId: number): Promise<AnalysisSubmission[]>;
+  getAnalysisSubmissionsByShareToken(shareToken: string): Promise<AnalysisSubmission[]>;
+  createAnalysisSubmission(submission: InsertAnalysisSubmission): Promise<AnalysisSubmission>;
+  updateAnalysisSubmission(id: number, submission: Partial<AnalysisSubmission>): Promise<AnalysisSubmission | undefined>;
+  deleteAnalysisSubmission(id: number): Promise<void>;
+  reorderAnalysisPrompts(category: string, reorderedIds: Array<{id: number, order: number}>): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -877,6 +890,44 @@ export class DatabaseStorage implements IStorage {
   
   async deleteAppConfig(key: string): Promise<void> {
     await db.delete(appConfig).where(eq(appConfig.key, key));
+  }
+  
+  // Analysis Submission methods
+  async getAnalysisSubmissions(): Promise<AnalysisSubmission[]> {
+    return await db.select().from(analysisSubmissions).orderBy(desc(analysisSubmissions.createdAt));
+  }
+  
+  async getAnalysisSubmissionById(id: number): Promise<AnalysisSubmission | undefined> {
+    const [submission] = await db.select().from(analysisSubmissions).where(eq(analysisSubmissions.id, id));
+    return submission || undefined;
+  }
+  
+  async getAnalysisSubmissionsByMeetingId(meetingId: number): Promise<AnalysisSubmission[]> {
+    return await db.select().from(analysisSubmissions).where(eq(analysisSubmissions.meetingId, meetingId));
+  }
+  
+  async getAnalysisSubmissionsByShareToken(shareToken: string): Promise<AnalysisSubmission[]> {
+    return await db.select().from(analysisSubmissions).where(eq(analysisSubmissions.shareToken, shareToken));
+  }
+  
+  async createAnalysisSubmission(submission: InsertAnalysisSubmission): Promise<AnalysisSubmission> {
+    const [newSubmission] = await db.insert(analysisSubmissions).values(submission).returning();
+    return newSubmission;
+  }
+  
+  async updateAnalysisSubmission(id: number, submission: Partial<AnalysisSubmission>): Promise<AnalysisSubmission | undefined> {
+    const [updated] = await db.update(analysisSubmissions)
+      .set({
+        ...submission,
+        updatedAt: new Date()
+      })
+      .where(eq(analysisSubmissions.id, id))
+      .returning();
+    return updated || undefined;
+  }
+  
+  async deleteAnalysisSubmission(id: number): Promise<void> {
+    await db.delete(analysisSubmissions).where(eq(analysisSubmissions.id, id));
   }
 
   // Trigger TaskSync after analysis creation
