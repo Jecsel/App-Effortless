@@ -1,52 +1,111 @@
 // Step 3: Operational Insights component for 6-step shared analysis workflow
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { FormLabel } from '@/components/ui/form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
-import { Loader2, Sparkles, Plus, X, Target, Clock, Users, TrendingUp, Settings, TrendingDown, Activity, Workflow, Package, AlertCircle, Gauge, Wrench } from 'lucide-react';
-import { FormFieldWithAI, OperationalAnalysisField } from '@/components/ui/form-field-with-ai';
-import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
-import { FieldConfidenceIndicator } from '@/components/ui/field-confidence-indicator';
-import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { Checkbox } from '@/components/ui/checkbox';
 import { 
-  isStandardizedFormat, 
-  getFieldValue, 
-  getFieldConfidence, 
-  getFieldSource,
-  getFieldTooltip,
-  getConfidenceColorClass,
-  formatConfidence
-} from '@/lib/standardizedFieldUtils';
-import { useQuery } from '@tanstack/react-query';
-import { apiRequest, queryClient } from '@/lib/queryClient';
-import { TeamStructureSection } from './TeamStructureSection';
-import { BusyImpactSection } from './BusyImpactSection';
-import { TimeAllocationSection } from './TimeAllocationSection';
-import { TeamStructure, BusyImpactAnalysis } from '../../../../shared/types/operationalAnalysis';
-import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
-import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
-import * as Sentry from '@sentry/react';
+  Loader2, Plus, X, Target, Clock, Users, TrendingUp,
+  AlertCircle, CheckCircle2, Building2, Briefcase, DollarSign,
+  MessageSquare, Trophy, BarChart3, AlertTriangle, Activity,
+  Sparkles
+} from 'lucide-react';
+import { operationalInsightsSchema, OperationalInsights } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { getScoreLevel } from '../../../../shared/types/operationalAnalysis';
+import { cn } from '@/lib/utils';
 
 interface StepOperationalInsightsProps {
   shareToken: string;
   meetingId?: number;
   initialData?: Partial<OperationalInsights>;
   standardizedData?: any;
-  submissionData?: any;  // Add submissionData prop
+  submissionData?: any;
   onDataChange: (data: Partial<OperationalInsights>) => void;
   onNext: () => void;
   onBack: () => void;
   onAiAnalyze?: () => void;
   isLoading?: boolean;
   aiSuggestions?: Partial<OperationalInsights>;
-  isTransitioning?: boolean;  // Add flag to prevent modals during transitions
+  isTransitioning?: boolean;
 }
+
+// Predefined challenge options
+const CHALLENGE_OPTIONS = [
+  { value: 'time_management', label: 'Time Management', category: 'operational' },
+  { value: 'customer_communication', label: 'Customer Communication', category: 'customer' },
+  { value: 'quote_response_time', label: 'Slow Quote Response Times', category: 'operational' },
+  { value: 'project_delays', label: 'Project Delays', category: 'operational' },
+  { value: 'staff_shortage', label: 'Staff Shortage', category: 'operational' },
+  { value: 'technology_adoption', label: 'Technology Adoption', category: 'technology' },
+  { value: 'revenue_growth', label: 'Revenue Growth', category: 'growth' },
+  { value: 'cash_flow', label: 'Cash Flow Management', category: 'financial' },
+  { value: 'quality_control', label: 'Quality Control', category: 'operational' },
+  { value: 'customer_retention', label: 'Customer Retention', category: 'customer' },
+  { value: 'scaling_operations', label: 'Scaling Operations', category: 'growth' },
+  { value: 'competition', label: 'Competition', category: 'growth' },
+  { value: 'marketing', label: 'Marketing & Lead Generation', category: 'growth' },
+  { value: 'pricing_strategy', label: 'Pricing Strategy', category: 'financial' },
+  { value: 'training_development', label: 'Training & Development', category: 'operational' },
+];
+
+// Rating field component
+const RatingField = ({ 
+  label, 
+  value, 
+  onChange, 
+  icon, 
+  description 
+}: { 
+  label: string; 
+  value: number; 
+  onChange: (value: number) => void;
+  icon?: React.ReactNode;
+  description?: string;
+}) => {
+  const level = getScoreLevel(value || 5);
+  
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        {icon && <div className="text-muted-foreground">{icon}</div>}
+        <FormLabel className="text-sm font-medium">{label}</FormLabel>
+      </div>
+      {description && (
+        <p className="text-xs text-muted-foreground">{description}</p>
+      )}
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <Slider
+            value={[value || 5]}
+            onValueChange={([v]) => onChange(v)}
+            min={1}
+            max={10}
+            step={1}
+            className="flex-1"
+            data-testid={`slider-${label.toLowerCase().replace(/\s+/g, '-')}`}
+          />
+          <div className="flex justify-between text-xs text-muted-foreground mt-1">
+            <span>1 (Poor)</span>
+            <span>5 (Average)</span>
+            <span>10 (Excellent)</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 min-w-[100px]">
+          <span className={cn("text-xl font-bold", level.color)}>
+            {value || 5}
+          </span>
+          <Badge className={cn("text-xs", level.bgColor, level.color)} variant="secondary">
+            {level.label}
+          </Badge>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export function StepOperationalInsights({
   shareToken,
@@ -62,83 +121,12 @@ export function StepOperationalInsights({
   aiSuggestions,
   isTransitioning = false
 }: StepOperationalInsightsProps) {
-  // Modal state management
-  const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
-  const [analysisProgress, setAnalysisProgress] = useState(0);
-  const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
-  
-  // Enhanced modal state for intelligent re-analysis
-  const [isReanalysisModalOpen, setIsReanalysisModalOpen] = useState(false);
-  const [reanalysisStage, setReanalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
-  const [reanalysisProgress, setReanalysisProgress] = useState(0);
-  const [fieldsSnapshot, setFieldsSnapshot] = useState<any>(null);
-  const [hasFieldsChanged, setHasFieldsChanged] = useState(false);
-  // Fetch sales analysis data if meetingId is available
-  const { data: salesAnalysisData, isLoading: isLoadingSalesAnalysis, error: salesAnalysisError } = useQuery<any>({
-    queryKey: [`/api/sales-analysis/meetings/${meetingId}/sales-analysis`],
-    enabled: !!meetingId,
-    staleTime: 60000, // 1 minute
-  });
-
-  // Debug logging
-  useEffect(() => {
-    console.log('🔍 StepOperationalInsights - Sales Analysis Data:', {
-      meetingId,
-      salesAnalysisData,
-      isLoadingSalesAnalysis,
-      salesAnalysisError,
-      challenges: salesAnalysisData?.currentChallenges?.challenges,
-      challengesCount: salesAnalysisData?.currentChallenges?.challenges?.length
-    });
-  }, [meetingId, salesAnalysisData, isLoadingSalesAnalysis, salesAnalysisError]);
-
-  // Track loading state to prevent premature autosave
-  const [isLoadingData, setIsLoadingData] = useState(true);
-  
-  // Debug component lifecycle
-  useEffect(() => {
-    console.log('🔍 StepOperationalInsights component mounted:', {
-      shareToken,
-      isLoadingData,
-      initialCurrentChallenges: currentChallenges
-    });
-  }, []);
-  
-  // Track manually removed challenges to prevent re-adding them
-  const [removedChallenges, setRemovedChallenges] = useState<Set<string>>(() => {
-    // Initialize from saved data if available
-    if (initialData?.removedChallenges && Array.isArray(initialData.removedChallenges)) {
-      return new Set(initialData.removedChallenges);
-    }
-    return new Set();
-  });
-  
-  // Handle backward compatibility for currentChallenges
+  // State for all 14 fields
   const [currentChallenges, setCurrentChallenges] = useState<string[]>(() => {
     if (Array.isArray(initialData?.currentChallenges)) {
-      // Filter for user-added challenges only (not AI-generated from sales analysis)
       return initialData.currentChallenges
-        .filter((item: any) => {
-          const source = typeof item === 'object' ? item.source : 'user';
-          return source === 'user' || source === 'inferred';
-        })
-        .map((item: any) => 
-          typeof item === 'string' ? item : item.challenge || ''
-        );
-    }
-    return [];
-  });
-  
-  // Handle backward compatibility for goals12Months
-  const [goals12Months, setGoals12Months] = useState<string[]>(() => {
-    if (initialData?.goals12Months) {
-      if (Array.isArray(initialData.goals12Months)) {
-        return initialData.goals12Months;
-      } else if (typeof initialData.goals12Months === 'object' && initialData.goals12Months.transcriptGoals) {
-        return initialData.goals12Months.transcriptGoals;
-      }
+        .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
+        .filter(c => c && c.trim() !== '');
     }
     return [];
   });
@@ -149,1306 +137,425 @@ export function StepOperationalInsights({
     businessDevelopment: initialData?.timeAllocation?.businessDevelopment || 15,
     other: initialData?.timeAllocation?.other || 10,
   });
-  const [teamStructure, setTeamStructure] = useState({
-    totalEmployees: initialData?.teamStructure?.totalEmployees || 1,
-    roles: initialData?.teamStructure?.roles || [],
-    others: initialData?.teamStructure?.others || '',
+  
+  const [fullTimeEmployees, setFullTimeEmployees] = useState<number>(
+    initialData?.teamStructure?.totalEmployees || 1
+  );
+  
+  const [teamStructureDescription, setTeamStructureDescription] = useState<string>(
+    initialData?.teamStructure?.others || ''
+  );
+  
+  const [ratings, setRatings] = useState({
+    quoteResponse: initialData?.busyImpact?.quoteResponseScore || 5,
+    jobUpdate: initialData?.busyImpact?.jobUpdateScore || 5,
+    customerCommunication: initialData?.busyImpact?.communicationScore || 5,
+    projectCompletion: initialData?.busyImpact?.projectCompletionScore || 5,
+    customerSatisfaction: initialData?.busyImpact?.customerSatisfactionScore || 5,
+    revenuePerformance: initialData?.busyImpact?.revenueImpactScore || 5,
   });
-  const [timeAllocationValid, setTimeAllocationValid] = useState(() => {
-    const total = (initialData?.timeAllocation?.adminWork || 25) +
-                  (initialData?.timeAllocation?.clientWork || 50) +
-                  (initialData?.timeAllocation?.businessDevelopment || 15) +
-                  (initialData?.timeAllocation?.other || 10);
-    return total === 100;
+  
+  const [goals12Months, setGoals12Months] = useState<string[]>(() => {
+    if (initialData?.goals12Months?.transcriptGoals) {
+      return initialData.goals12Months.transcriptGoals;
+    } else if (Array.isArray(initialData?.goals12Months)) {
+      return initialData.goals12Months;
+    }
+    return [];
   });
-  const [busyImpact, setBusyImpact] = useState({
-    quoteResponseTimes: typeof initialData?.busyImpact?.quoteResponseTimes === 'string' 
-      ? initialData.busyImpact.quoteResponseTimes 
-      : initialData?.busyImpact?.quoteResponseTimes?.current || '',
-    jobUpdateFrequency: typeof initialData?.busyImpact?.jobUpdateFrequency === 'string'
-      ? initialData.busyImpact.jobUpdateFrequency
-      : initialData?.busyImpact?.jobUpdateFrequency?.current || '',
-    customerCommunication: typeof initialData?.busyImpact?.customerCommunication === 'string'
-      ? initialData.busyImpact.customerCommunication
-      : initialData?.busyImpact?.customerCommunication?.current || '',
-  });
+  
+  const [newGoal, setNewGoal] = useState('');
 
-  // AI Analysis metadata state
-  const [aiAnalysisMetadata, setAiAnalysisMetadata] = useState<any>(null);
+  // Time allocation validation
+  const timeAllocationTotal = timeAllocation.adminWork + timeAllocation.clientWork + 
+    timeAllocation.businessDevelopment + timeAllocation.other;
+  const timeAllocationValid = timeAllocationTotal === 100;
 
-  const form = useForm<OperationalInsights>({
-    resolver: zodResolver(operationalInsightsSchema),
-    defaultValues: {
-      currentChallenges: [],
-      busyImpact: {},
-      timeAllocation: {},
-      teamStructure: {},
-      goals12Months: {},
-    },
-  });
-
-  // Watch for form changes and auto-save - only after data is loaded
-  useEffect(() => {
-    console.log('🔍 Autosave effect triggered:', {
-      isLoadingData,
-      currentChallenges,
-      challengesCount: currentChallenges.length
+  // Handle challenge selection
+  const handleChallengeToggle = (challenge: string) => {
+    setCurrentChallenges(prev => {
+      if (prev.includes(challenge)) {
+        return prev.filter(c => c !== challenge);
+      }
+      return [...prev, challenge];
     });
-    
-    if (!isLoadingData) {
-      const formData = {
-        currentChallenges: currentChallenges.map(challenge => ({ challenge, source: 'inferred' as const })),
-        busyImpact: {
-          quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
-          jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
-          customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
-        },
-        timeAllocation,
-        teamStructure,
-        goals12Months: { transcriptGoals: goals12Months },
-        removedChallenges: Array.from(removedChallenges), // Save removed challenges
-      };
-      
-      console.log('🔍 AUTOSAVING with data:', {
-        currentChallenges,
-        formDataChallenges: formData.currentChallenges,
-        removedChallenges: Array.from(removedChallenges)
-      });
-      onDataChange(formData);
-    } else {
-      console.log('🔍 Skipping autosave - still loading data');
-    }
-  }, [currentChallenges, busyImpact, timeAllocation, teamStructure, goals12Months, removedChallenges, onDataChange, isLoadingData]);
-
-  // Take snapshot of fields when component loads for change detection
-  useEffect(() => {
-    if (!fieldsSnapshot && shareToken) {
-      // Create initial snapshot of all relevant fields from previous steps
-      const createFieldsSnapshot = async () => {
-        try {
-          const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
-          const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
-          
-          const snapshot = {
-            step1: {
-              fullName: step1Data.stepData?.fullName || '',
-              email: step1Data.stepData?.email || '',
-              passions: step1Data.stepData?.passions || '',
-              personality: step1Data.stepData?.personality || '',
-              techComfortLevel: step1Data.stepData?.techComfortLevel || '',
-              freeTimeActivities: step1Data.stepData?.freeTimeActivities || ''
-            },
-            step2: {
-              businessDescription: step2Data.stepData?.businessDescription || '',
-              industryType: step2Data.stepData?.industryType || '',
-              businessRunningLength: step2Data.stepData?.businessRunningLength || '',
-              businessWebsite: step2Data.stepData?.businessWebsite || '',
-              clientTypes: step2Data.stepData?.clientTypes || []
-            },
-            timestamp: new Date().toISOString()
-          };
-          
-          setFieldsSnapshot(snapshot);
-          console.log('📊 [APP.EVA] Fields snapshot created for change detection:', snapshot);
-        } catch (error) {
-          console.error('Failed to create fields snapshot:', error);
-        }
-      };
-      
-      createFieldsSnapshot();
-    }
-  }, [shareToken, fieldsSnapshot]);
-  
-  // Intelligent change detection for re-analysis
-  const checkForFieldChanges = async () => {
-    if (!fieldsSnapshot || !shareToken) return false;
-    
-    try {
-      const step1Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, { method: 'GET' });
-      const step2Data = await apiRequest(`/api/shared-workflow/${shareToken}/step/2/data`, { method: 'GET' });
-      
-      const currentFields = {
-        step1: {
-          fullName: step1Data.stepData?.fullName || '',
-          email: step1Data.stepData?.email || '',
-          passions: step1Data.stepData?.passions || '',
-          personality: step1Data.stepData?.personality || '',
-          techComfortLevel: step1Data.stepData?.techComfortLevel || '',
-          freeTimeActivities: step1Data.stepData?.freeTimeActivities || ''
-        },
-        step2: {
-          businessDescription: step2Data.stepData?.businessDescription || '',
-          industryType: step2Data.stepData?.industryType || '',
-          businessRunningLength: step2Data.stepData?.businessRunningLength || '',
-          businessWebsite: step2Data.stepData?.businessWebsite || '',
-          clientTypes: step2Data.stepData?.clientTypes || []
-        }
-      };
-      
-      // Check for meaningful changes (not just whitespace or case differences)
-      const hasChanges = 
-        JSON.stringify(currentFields.step1).toLowerCase().trim() !== JSON.stringify(fieldsSnapshot.step1).toLowerCase().trim() ||
-        JSON.stringify(currentFields.step2).toLowerCase().trim() !== JSON.stringify(fieldsSnapshot.step2).toLowerCase().trim();
-      
-      console.log('📊 [APP.EVA] Field change detection:', {
-        hasChanges,
-        currentFields: JSON.stringify(currentFields, null, 2),
-        snapshot: JSON.stringify(fieldsSnapshot, null, 2)
-      });
-      
-      return hasChanges;
-    } catch (error) {
-      console.error('Error checking field changes:', error);
-      return false;
-    }
-  };
-  
-  // Enhanced re-analysis modal with 2.5 second duration
-  const triggerReanalysisModal = async () => {
-    setIsReanalysisModalOpen(true);
-    setReanalysisStage('initializing');
-    setReanalysisProgress(0);
-    
-    console.log('📊 [APP.EVA] Re-analysis modal triggered - checking for field changes');
-    
-    // Check for field changes in the background
-    const hasChanges = await checkForFieldChanges();
-    setHasFieldsChanged(hasChanges);
-    
-    // Simulate progress over exactly 2.5 seconds
-    const totalDuration = 2500; // 2.5 seconds
-    const updateInterval = 50; // Update every 50ms
-    const totalUpdates = totalDuration / updateInterval;
-    let currentUpdate = 0;
-    
-    const progressInterval = setInterval(() => {
-      currentUpdate++;
-      const progress = (currentUpdate / totalUpdates) * 100;
-      setReanalysisProgress(Math.min(progress, 100));
-      
-      // Update stage based on progress
-      if (progress > 75) {
-        setReanalysisStage('finalizing');
-      } else if (progress > 50) {
-        setReanalysisStage('extracting');
-      } else if (progress > 25) {
-        setReanalysisStage('analyzing');
-      }
-      
-      // Complete after 2.5 seconds
-      if (currentUpdate >= totalUpdates) {
-        clearInterval(progressInterval);
-        setReanalysisStage('complete');
-        setReanalysisProgress(100);
-        
-        // Close modal and trigger re-analysis if needed
-        setTimeout(() => {
-          setIsReanalysisModalOpen(false);
-          
-          if (hasChanges && onAiAnalyze) {
-            console.log('📊 [APP.EVA] Field changes detected - triggering AI re-analysis');
-            // Update fields snapshot after re-analysis
-            setTimeout(async () => {
-              const newSnapshot = await checkForFieldChanges();
-              if (fieldsSnapshot) {
-                setFieldsSnapshot({
-                  ...fieldsSnapshot,
-                  timestamp: new Date().toISOString()
-                });
-              }
-            }, 1000);
-            
-            // Trigger actual AI analysis
-            onAiAnalyze();
-          } else {
-            console.log('📊 [APP.EVA] No significant field changes detected - using cached analysis');
-          }
-          
-          // Reset modal state
-          setReanalysisProgress(0);
-          setReanalysisStage('initializing');
-        }, 500);
-      }
-    }, updateInterval);
   };
 
-  // Load saved user challenges from database when component mounts
-  useEffect(() => {
-    const loadSavedChallenges = async () => {
-      try {
-        const stepData = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
-          method: 'GET'
-        });
-        const savedChallenges = stepData.stepData?.currentChallenges || [];
-          
-          console.log('🔍 Loading saved challenges from database:', savedChallenges);
-          console.log('🔍 Initial data from parent:', initialData?.currentChallenges);
-          
-          // Extract ALL challenges (both user and AI-generated) that aren't from sales analysis
-          const userChallenges = savedChallenges
-            .filter((item: any) => {
-              if (typeof item === 'string') return true; // Legacy string format
-              if (typeof item === 'object' && item.challenge) {
-                const source = item.source;
-                // Include user, inferred, and any non-sales analysis challenges
-                return source === 'user' || source === 'inferred' || !source;
-              }
-              return false;
-            })
-            .map((item: any) => {
-              const challenge = typeof item === 'string' ? item : item.challenge || '';
-              console.log('🔍 Processing saved challenge:', { 
-                item, 
-                challenge, 
-                source: typeof item === 'object' ? item.source : 'string-format' 
-              });
-              return challenge;
-            })
-            .filter((c: string) => c && c.trim() !== '');
-          
-          console.log('🔍 Filtered user challenges for display:', userChallenges);
-          
-          // Only set challenges if we actually have saved data, 
-          // otherwise keep the initialData from parent
-          if (userChallenges.length > 0 || savedChallenges.length > 0) {
-            // Remove duplicates from saved challenges
-            const filteredChallenges = userChallenges.filter((c: string) => c && c.trim() !== '');
-            const uniqueChallenges = Array.from(new Set(filteredChallenges)) as string[];
-            setCurrentChallenges(uniqueChallenges);
-          } else if (Array.isArray(initialData?.currentChallenges)) {
-            // Fallback to initialData if no saved challenges
-            const initialChallenges = initialData.currentChallenges
-              .filter((item: any) => typeof item === 'string' ? item : item.challenge)
-              .map((item: any) => typeof item === 'string' ? item : item.challenge || '')
-              .filter(c => c && c.trim() !== '');
-            // Remove duplicates from initial data
-            const uniqueInitialChallenges = Array.from(new Set(initialChallenges));
-            setCurrentChallenges(uniqueInitialChallenges);
-          }
-          
-          // Load removed challenges
-          if (stepData.stepData?.removedChallenges && Array.isArray(stepData.stepData.removedChallenges)) {
-            console.log('🔍 Loading removed challenges from database:', stepData.stepData.removedChallenges);
-            setRemovedChallenges(new Set(stepData.stepData.removedChallenges));
-          }
-          
-          // Load AI metadata for field indicators
-          if (stepData.aiMetadata) {
-            console.log('🔍 Loading AI metadata:', stepData.aiMetadata);
-            setAiMetadata(stepData.aiMetadata);
-          }
-          
-          
-          // Also load saved goals - critical functionality for transcript-based goals
-          console.log('🔍 Step data received:', stepData);
-          console.log('🔍 Goals from step data:', stepData.stepData?.goals12Months);
-          
-          if (stepData.stepData?.goals12Months?.transcriptGoals && Array.isArray(stepData.stepData.goals12Months.transcriptGoals)) {
-            console.log('✅ Loading saved transcript goals from database:', stepData.stepData.goals12Months.transcriptGoals);
-            setGoals12Months(stepData.stepData.goals12Months.transcriptGoals);
-            // Mark that we have loaded goals from database to prevent overrides
-            setOperationalAnalysis({ 
-              hasLoadedFromDatabase: true,
-              goals12Months: stepData.stepData.goals12Months,
-              confidence: 0.85
-            });
-            console.log('✅ Goals state updated with transcript goals:', stepData.stepData.goals12Months.transcriptGoals);
-          } else if (Array.isArray(stepData.stepData?.goals12Months)) {
-            // Handle legacy array format
-            console.log('🔍 Loading goals from legacy array format:', stepData.stepData.goals12Months);
-            setGoals12Months(stepData.stepData.goals12Months);
-            setOperationalAnalysis({ hasLoadedFromDatabase: true });
-          } else if (Array.isArray(initialData?.goals12Months)) {
-            // Fallback to initialData for goals
-            console.log('🔍 Loading goals from initialData:', initialData.goals12Months);
-            setGoals12Months(initialData.goals12Months);
-            setOperationalAnalysis({ hasLoadedFromDatabase: true });
-          } else {
-            console.log('❌ No saved goals found - will fetch AI suggestions');
-            setOperationalAnalysis({ hasLoadedFromDatabase: false });
-          }
-          
-          // Track field analysis for Sentry
-          const trackingData = {
-            currentChallenges: currentChallenges,
-            goals12Months: goals12Months,
-            teamStructure: teamStructure,
-            busyImpact: busyImpact
-          };
-          trackStepLoad(3, shareToken, trackingData, {}, {
-            meetingId,
-            hasTranscript: !!salesAnalysisData
-          });
-      } catch (error) {
-        console.log('Could not load saved challenges:', error);
-        
-        // Track even when no data is found to catch missing fields
-        trackStepLoad(3, shareToken, {}, {}, {
-          meetingId,
-          hasTranscript: !!salesAnalysisData
-        });
-        // On error, fallback to initialData
-        if (Array.isArray(initialData?.currentChallenges)) {
-          const initialChallenges = initialData.currentChallenges
-            .filter((item: any) => typeof item === 'string' ? item : item.challenge)
-            .map((item: any) => typeof item === 'string' ? item : item.challenge || '');
-          setCurrentChallenges(initialChallenges);
-        }
-      } finally {
-        // Mark loading as complete
-        setIsLoadingData(false);
-      }
-    };
-
-    // Add a small delay to ensure the component is fully mounted
-    const timer = setTimeout(loadSavedChallenges, 100);
-    return () => clearTimeout(timer);
-  }, [shareToken, initialData]);
-
-  // Apply AI suggestions when available - force apply if user clicked AI Analyze
-  useEffect(() => {
-    console.log('🔍 AI suggestions effect triggered:', {
-      hasAiSuggestions: !!aiSuggestions,
-      hasLoadedFromDatabase: operationalAnalysis?.hasLoadedFromDatabase,
-      currentGoalsCount: goals12Months.length,
-      operationalAnalysis
-    });
-    
-    // Always apply AI suggestions when they're provided (user clicked AI Analyze)
-    if (aiSuggestions) {
-      if (aiSuggestions.currentChallenges) {
-        const challengeStrings = Array.isArray(aiSuggestions.currentChallenges) 
-          ? aiSuggestions.currentChallenges.map((item: any) => 
-              typeof item === 'string' ? item : item.challenge || ''
-            )
-          : [];
-        // Replace existing challenges with AI suggestions when user clicks AI Analyze
-        const filteredChallenges = challengeStrings.filter(c => c && c.trim() !== '' && !removedChallenges.has(c));
-        const uniqueChallenges = Array.from(new Set(filteredChallenges));
-        if (uniqueChallenges.length > 0) {
-          console.log('🔍 Applying AI challenge suggestions:', uniqueChallenges);
-          setCurrentChallenges(uniqueChallenges);
-        }
-      }
-      if (aiSuggestions.goals12Months) {
-        // Apply AI goal suggestions when provided (user clicked AI Analyze)
-        console.log('🔍 Applying AI goal suggestions');
-        if (Array.isArray(aiSuggestions.goals12Months)) {
-          setGoals12Months(aiSuggestions.goals12Months);
-        } else if (typeof aiSuggestions.goals12Months === 'object' && aiSuggestions.goals12Months.transcriptGoals) {
-          setGoals12Months(aiSuggestions.goals12Months.transcriptGoals);
-        }
-      }
-      if (aiSuggestions.busyImpact) {
-        const busyImpactUpdate = {
-          quoteResponseTimes: typeof aiSuggestions.busyImpact.quoteResponseTimes === 'string' 
-            ? aiSuggestions.busyImpact.quoteResponseTimes 
-            : aiSuggestions.busyImpact.quoteResponseTimes?.current || '',
-          jobUpdateFrequency: typeof aiSuggestions.busyImpact.jobUpdateFrequency === 'string'
-            ? aiSuggestions.busyImpact.jobUpdateFrequency
-            : aiSuggestions.busyImpact.jobUpdateFrequency?.current || '',
-          customerCommunication: typeof aiSuggestions.busyImpact.customerCommunication === 'string'
-            ? aiSuggestions.busyImpact.customerCommunication
-            : aiSuggestions.busyImpact.customerCommunication?.current || '',
-        };
-        setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
-      }
-      if (aiSuggestions.timeAllocation) {
-        setTimeAllocation(prev => ({ ...prev, ...aiSuggestions.timeAllocation }));
-      }
-      if (aiSuggestions?.teamStructure) {
-        const teamData = aiSuggestions.teamStructure;
-        setTeamStructure(prev => ({ 
-          ...prev, 
-          totalEmployees: teamData?.totalEmployees || prev.totalEmployees,
-          roles: teamData?.roles || prev.roles,
-          others: teamData?.others || ''
-        }));
-      }
-    }
-  }, [aiSuggestions, goals12Months]);
-
-  // Auto-population with operational insights analysis
-  const [operationalAnalysis, setOperationalAnalysis] = useState<any>(null);
-  const [industryGoalSuggestions, setIndustryGoalSuggestions] = useState<string[]>([]);
-  
-  // AI metadata for field indicators
-  const [aiMetadata, setAiMetadata] = useState<any>(null);
-  
-  // Extract AI metadata from submissionData for Step 3 fields
-  useEffect(() => {
-    if (submissionData?.aiConfidenceScores?.fieldMetadata?.step3) {
-      console.log('📊 Step 3 AI metadata extracted from submissionData:', submissionData.aiConfidenceScores.fieldMetadata.step3);
-      setAiMetadata(submissionData.aiConfidenceScores.fieldMetadata.step3);
-    } else if (submissionData?.aiConfidenceScores) {
-      // Fallback to general aiConfidenceScores if step3 specific metadata not available
-      console.log('📊 Step 3 using general AI metadata from submissionData');
-      setAiMetadata(submissionData.aiConfidenceScores);
-    } else if ((initialData as any)?.aiMetadata) {
-      // Fallback to initialData if available
-      console.log('📊 Step 3 using AI metadata from initialData');
-      setAiMetadata((initialData as any).aiMetadata);
-    }
-  }, [submissionData, initialData]);
-  
-  // Local AI suggestions state (can be different from props)
-  const [localAiSuggestions, setLocalAiSuggestions] = useState<Partial<OperationalInsights> | null>(null);
-
-  useEffect(() => {
-    if (meetingId && !operationalAnalysis?.hasLoadedFromDatabase && goals12Months.length === 0) {
-      // Only fetch operational insights if we don't already have saved goals
-      console.log('🔍 Fetching operational insights (no saved goals found)');
-      fetchOperationalInsights();
-    } else if (operationalAnalysis?.hasLoadedFromDatabase || goals12Months.length > 0) {
-      console.log('🔍 Skipping operational insights fetch - database data loaded or saved goals exist');
-    }
-  }, [meetingId, goals12Months, operationalAnalysis]);
-  
-  // Auto-trigger AI analysis when required fields are empty
-  useEffect(() => {
-    console.log('🔍 Step 3 Auto-trigger useEffect called:', {
-      meetingId: !!meetingId,
-      hasAutoTriggered,
-      isLoading,
-      isLoadingData,
-      hasOnAiAnalyze: !!onAiAnalyze,
-      currentChallenges: currentChallenges,
-      currentChallengesLength: currentChallenges.length,
-      goals12Months: goals12Months,
-      goals12MonthsLength: goals12Months.length,
-      allConditionsMet: !!meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && !!onAiAnalyze,
-      isEmpty: currentChallenges.length === 0 && goals12Months.length === 0
-    });
-    
-    // Only auto-trigger once per session when meetingId exists and the field hasn't been analyzed
-    // AND we're not transitioning to another step
-    if (meetingId && !hasAutoTriggered && !isLoading && !isLoadingData && !isTransitioning && onAiAnalyze) {
-      // Check if required fields are empty
-      const isEmpty = currentChallenges.length === 0 && 
-                     goals12Months.length === 0;
-      
-      console.log('🔍 Step 3 Auto-trigger evaluation:', {
-        isEmpty,
-        willTrigger: isEmpty
-      });
-      
-      if (isEmpty) {
-        console.log('🔍 Auto-triggering Operational Insights AI analysis');
-        setHasAutoTriggered(true);
-        
-        // Log to Sentry that auto-trigger is happening
-        Sentry.captureMessage('[APP.EVA] Operational Insights - Auto-trigger initiated', {
-          level: 'info',
-          tags: {
-            component: 'StepOperationalInsights',
-            action: 'auto_trigger_initiated'
-          },
-          extra: {
-            meetingId,
-            timestamp: new Date().toISOString(),
-            isEmpty: true
-          }
-        });
-        
-        // Delay to avoid rate limiting
-        setTimeout(() => {
-          try {
-            console.log('🔍 Executing auto-triggered Operational Insights AI analysis');
-            
-            // Only show modal if not transitioning
-            if (!isTransitioning) {
-              // Show progress modal
-              setIsAnalysisModalOpen(true);
-              setAnalysisStage('initializing');
-              setAnalysisProgress(0);
-              setAnalysisError(null);
-            }
-            
-            // Log modal trigger to console
-            console.log('[APP.EVA] Operational Insights - Modal triggered (auto)');
-            
-            onAiAnalyze();
-          } catch (error) {
-            console.error('Operational Insights auto-trigger failed', error);
-            setAnalysisError('Failed to start analysis. Please try again.');
-            
-            // Log error to Sentry
-            Sentry.captureException(error, {
-              tags: {
-                component: 'StepOperationalInsights',
-                action: 'auto_trigger_failed'
-              }
-            });
-          }
-        }, 3000); // 3 second delay
-      } else {
-        // Log to console why auto-trigger was skipped
-        console.log('[APP.EVA] Operational Insights - Auto-trigger skipped (fields not empty)', {
-          hasChallenges: currentChallenges.length > 0,
-          hasGoals: goals12Months.length > 0
-        });
-      }
-    }
-  }, [meetingId, onAiAnalyze, hasAutoTriggered, isLoading, isLoadingData, isTransitioning, currentChallenges, goals12Months]);
-  
-  // Handle progress updates based on isLoading prop
-  useEffect(() => {
-    if (isLoading === false && isAnalysisModalOpen && analysisStage !== 'initializing') {
-      // Analysis complete
-      if (analysisProgress > 10) { // Ensure some progress was made
-        setAnalysisStage('complete');
-        setAnalysisProgress(100);
-        
-        // Close modal after a short delay
-        setTimeout(() => {
-          setIsAnalysisModalOpen(false);
-          setAnalysisProgress(0);
-          setAnalysisStage('initializing');
-        }, 1500);
-      }
-    } else if (isLoading === true && isAnalysisModalOpen) {
-      // Update progress based on stage
-      const progressInterval = setInterval(() => {
-        setAnalysisProgress(prev => {
-          if (prev >= 90) {
-            clearInterval(progressInterval);
-            return 90;
-          }
-          return prev + Math.random() * 15;
-        });
-        
-        // Update stage based on progress
-        setAnalysisStage(prev => {
-          if (analysisProgress > 60 && prev !== 'finalizing') return 'finalizing';
-          if (analysisProgress > 30 && prev !== 'extracting') return 'extracting';
-          if (analysisProgress > 10 && prev !== 'analyzing') return 'analyzing';
-          return prev;
-        });
-      }, 1000);
-      
-      return () => clearInterval(progressInterval);
-    }
-  }, [isLoading, isAnalysisModalOpen, analysisStage, analysisProgress]);
-
-  const fetchOperationalInsights = async () => {
-    try {
-      if (!shareToken) {
-        console.log('🔍 No share token - skipping operational insights fetch');
-        return;
-      }
-
-      console.log('🔍 Fetching real operational insights from AI analysis');
-      const analysisData = await apiRequest(`/api/shared-workflow/${shareToken}/step/3/data`, {
-        method: 'GET'
-      });
-      console.log('🔍 Received operational insights:', analysisData);
-
-      if (analysisData.stepData) {
-        const responseData = analysisData.stepData;
-        
-        // Set AI suggestions state for team structure and busy impact
-        setLocalAiSuggestions({
-          teamStructure: responseData.teamStructure,
-          busyImpact: responseData.busyImpact,
-          goals12Months: responseData.goals12Months,
-          currentChallenges: responseData.currentChallenges
-        });
-
-        // Set AI metadata for confidence indicators
-        setAiMetadata(analysisData.aiMetadata || {});
-        
-        // Handle goals data if available
-        if (responseData.goals12Months) {
-          const aiGoalsData = responseData.goals12Months;
-          setOperationalAnalysis({
-            goals12Months: aiGoalsData,
-            confidence: responseData.confidence || 0.75,
-            source: 'AI transcript analysis',
-            hasLoadedFromDatabase: false
-          });
-
-          // Prioritize transcript goals, then add industry benchmarks
-          const transcriptGoals = aiGoalsData.transcriptGoals || [];
-          const industryGoals = aiGoalsData.industryBenchmarkGoals || [];
-          
-          if (transcriptGoals.length > 0 && goals12Months.length === 0) {
-            console.log('🔍 Auto-populating transcript goals (high priority):', transcriptGoals);
-            setGoals12Months(transcriptGoals);
-          } else if (goals12Months.length > 0) {
-            console.log('🔍 Skipping AI goals - already have saved goals');
-          }
-
-          // Store industry benchmarks for suggestion display
-          setIndustryGoalSuggestions(industryGoals);
-        }
-
-        // Auto-populate team structure if available
-        if (responseData.teamStructure && responseData.teamStructure.totalEmployees) {
-          console.log('🔍 Auto-populating team structure from AI:', responseData.teamStructure);
-          setTeamStructure(prev => ({
-            ...prev,
-            totalEmployees: responseData.teamStructure.totalEmployees || prev.totalEmployees,
-            others: responseData.teamStructure.others || prev.others
-          }));
-        }
-
-        // Auto-populate busy impact if available
-        if (responseData.busyImpact) {
-          console.log('🔍 Auto-populating busy impact from AI:', responseData.busyImpact);
-          const busyImpactUpdate = {
-            quoteResponseTimes: typeof responseData.busyImpact.quoteResponseTimes === 'string' 
-              ? responseData.busyImpact.quoteResponseTimes 
-              : responseData.busyImpact.quoteResponseTimes?.current || '',
-            jobUpdateFrequency: typeof responseData.busyImpact.jobUpdateFrequency === 'string'
-              ? responseData.busyImpact.jobUpdateFrequency
-              : responseData.busyImpact.jobUpdateFrequency?.current || '',
-            customerCommunication: typeof responseData.busyImpact.customerCommunication === 'string'
-              ? responseData.busyImpact.customerCommunication
-              : responseData.busyImpact.customerCommunication?.current || '',
-          };
-          setBusyImpact(prev => ({ ...prev, ...busyImpactUpdate }));
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching operational insights:', error);
-      // Fallback to existing mock behavior for development
-      console.log('🔍 Falling back to development mode');
+  // Handle adding a goal
+  const handleAddGoal = () => {
+    if (newGoal.trim()) {
+      setGoals12Months(prev => [...prev, newGoal.trim()]);
+      setNewGoal('');
     }
   };
 
-  const addListItem = (list: string[], setList: (items: string[]) => void, item: string) => {
-    // Add safety checks to prevent includes error
-    if (item && typeof item === 'string' && item.trim() && Array.isArray(list) && !list.includes(item.trim())) {
-      setList([...list, item.trim()]);
-    }
+  // Handle removing a goal
+  const handleRemoveGoal = (index: number) => {
+    setGoals12Months(prev => prev.filter((_, i) => i !== index));
   };
 
-  const removeListItem = (list: string[], setList: (items: string[]) => void, index: number) => {
-    const itemToRemove = list[index];
-    if (itemToRemove) {
-      // Track removed challenges to prevent re-adding
-      setRemovedChallenges(prev => new Set([...Array.from(prev), itemToRemove]));
-    }
-    setList(list.filter((_, i) => i !== index));
+  // Handle time allocation change with validation
+  const handleTimeAllocationChange = (field: keyof typeof timeAllocation, value: number) => {
+    const newValue = Math.min(100, Math.max(0, value));
+    setTimeAllocation(prev => ({ ...prev, [field]: newValue }));
   };
 
-  const handleAiAnalyze = () => {
-    if (onAiAnalyze) {
-      // Reset the database loaded flag to allow AI suggestions to be applied
-      setOperationalAnalysis((prev: any) => ({ ...prev, hasLoadedFromDatabase: false }));
-      
-      // Only show modal if not transitioning
-      if (!isTransitioning) {
-        // Show progress modal
-        setIsAnalysisModalOpen(true);
-        setAnalysisStage('initializing');
-        setAnalysisProgress(0);
-        setAnalysisError(null);
-      }
-      
-      // Log manual trigger to console
-      console.log('[APP.EVA] Operational Insights - Modal triggered (manual)');
-      
-      onAiAnalyze();
-    }
+  // Handle rating change
+  const handleRatingChange = (field: keyof typeof ratings, value: number) => {
+    setRatings(prev => ({ ...prev, [field]: value }));
   };
-
-  const onSubmit = () => {
-    // Combine all challenges from different sources
-    const allChallenges: Array<{ challenge: string; source?: 'transcript' | 'sales-analysis' | 'inferred' }> = [];
-    
-    // Add sales analysis challenges that haven't been removed
-    if (salesAnalysisData?.currentChallenges?.challenges) {
-      salesAnalysisData.currentChallenges.challenges
-        .filter((challenge: string) => !removedChallenges.has(challenge))
-        .forEach((challenge: string) => {
-          allChallenges.push({ challenge, source: 'sales-analysis' as const });
-        });
-    }
-    
-    // Add AI-generated challenges if no sales analysis challenges
-    if (allChallenges.length === 0) {
-      const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
-      aiChallenges
-        .filter((challenge: any) => {
-          const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-          return challengeText && !removedChallenges.has(challengeText);
-        })
-        .forEach((challenge: any) => {
-          const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-          if (challengeText) {
-            allChallenges.push({ challenge: challengeText, source: 'inferred' as const });
-          }
-        });
-    }
-    
-    // Add user-added challenges
-    currentChallenges
-      .filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c))
-      .forEach((challenge: string) => {
-        allChallenges.push({ challenge, source: 'inferred' as const });
-      });
-    
-    const completeData = {
-      currentChallenges: allChallenges,
-      busyImpact: {
-        quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
-        jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
-        customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
-      },
+  
+  // Auto-save data changes
+  useEffect(() => {
+    const formData: Partial<OperationalInsights> = {
+      currentChallenges: currentChallenges.map(challenge => ({ 
+        challenge, 
+        source: 'inferred' as const 
+      })),
       timeAllocation,
-      teamStructure,
-      goals12Months: { transcriptGoals: goals12Months },
-      removedChallenges: Array.from(removedChallenges), // Save removed challenges
+      teamStructure: {
+        totalEmployees: fullTimeEmployees,
+        others: teamStructureDescription,
+      },
+      busyImpact: {
+        quoteResponseScore: ratings.quoteResponse,
+        jobUpdateScore: ratings.jobUpdate,
+        communicationScore: ratings.customerCommunication,
+        projectCompletionScore: ratings.projectCompletion,
+        customerSatisfactionScore: ratings.customerSatisfaction,
+        revenueImpactScore: ratings.revenuePerformance,
+      },
+      goals12Months: {
+        transcriptGoals: goals12Months,
+      },
     };
-    onDataChange(completeData);
+    onDataChange(formData);
+  }, [
+    currentChallenges, 
+    timeAllocation, 
+    fullTimeEmployees, 
+    teamStructureDescription,
+    ratings,
+    goals12Months,
+    onDataChange
+  ]);
+
+  const handleNext = () => {
+    if (!timeAllocationValid) {
+      alert('Time allocation must sum to 100%. Please adjust the percentages.');
+      return;
+    }
+    if (currentChallenges.length === 0) {
+      alert('Please select at least one current challenge.');
+      return;
+    }
     onNext();
   };
 
-  // Check if form is valid - must have at least one challenge from any source
-  const salesChallenges = salesAnalysisData?.currentChallenges?.challenges?.filter((c: string) => !removedChallenges.has(c)) || [];
-  const aiChallenges = (!salesChallenges.length ? (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []) : [])
-    .filter((challenge: any) => {
-      const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-      return challengeText && !removedChallenges.has(challengeText);
-    });
-  const userChallenges = currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c));
-  
-  const isFormValid = (salesChallenges.length > 0 || aiChallenges.length > 0 || userChallenges.length > 0) && timeAllocationValid;
-
+  // Return the UI component
   return (
-    <>
-      {/* AI Analysis Progress Modal */}
-      <AIAnalysisProgressModal
-        isOpen={isAnalysisModalOpen}
-        onClose={() => {
-          setIsAnalysisModalOpen(false);
-          setAnalysisError(null);
-        }}
-        analysisProgress={analysisProgress}
-        analysisStage={analysisStage}
-        error={analysisError}
-      />
-      
-      {/* Enhanced Re-analysis Modal */}
-      <AIAnalysisProgressModal
-        isOpen={isReanalysisModalOpen}
-        onClose={() => {
-          setIsReanalysisModalOpen(false);
-        }}
-        analysisProgress={reanalysisProgress}
-        analysisStage={reanalysisStage}
-        error={null}
-      />
-      
-      <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex justify-between items-center">
-        <div className="text-center space-y-2 flex-1">
-          <h2 className="text-2xl font-bold text-gray-900">Operational Insights</h2>
-          <p className="text-gray-600">
-            Help us understand your current operations, challenges, and goals.
-          </p>
-          {hasFieldsChanged && (
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-medium">
-              <Sparkles className="w-4 h-4" />
-              Updated information detected - analysis will be refreshed
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <h2 className="text-2xl font-bold">Operational Insights</h2>
+        <p className="text-muted-foreground">
+          Help us understand your current operations, challenges, and goals
+        </p>
+      </div>
+
+      {/* 1. Current Challenges */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-orange-600" />
+            Current Challenges
+          </CardTitle>
+          <CardDescription>
+            Select all challenges your business is currently facing
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {CHALLENGE_OPTIONS.map(option => (
+              <div key={option.value} className="flex items-center space-x-2">
+                <Checkbox
+                  id={option.value}
+                  checked={currentChallenges.includes(option.value)}
+                  onCheckedChange={() => handleChallengeToggle(option.value)}
+                  data-testid={`checkbox-challenge-${option.value}`}
+                />
+                <label
+                  htmlFor={option.value}
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  {option.label}
+                </label>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 2-5. Time Allocation */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-blue-600" />
+            Time Allocation
+          </CardTitle>
+          <CardDescription>
+            How is your work time currently distributed? (Must sum to 100%)
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <FormLabel>Admin Work (%)</FormLabel>
+              <Input
+                type="number"
+                value={timeAllocation.adminWork}
+                onChange={(e) => handleTimeAllocationChange('adminWork', parseInt(e.target.value) || 0)}
+                min={0}
+                max={100}
+                data-testid="input-admin-work"
+              />
+            </div>
+            <div className="space-y-2">
+              <FormLabel>Client Work (%)</FormLabel>
+              <Input
+                type="number"
+                value={timeAllocation.clientWork}
+                onChange={(e) => handleTimeAllocationChange('clientWork', parseInt(e.target.value) || 0)}
+                min={0}
+                max={100}
+                data-testid="input-client-work"
+              />
+            </div>
+            <div className="space-y-2">
+              <FormLabel>Business Development (%)</FormLabel>
+              <Input
+                type="number"
+                value={timeAllocation.businessDevelopment}
+                onChange={(e) => handleTimeAllocationChange('businessDevelopment', parseInt(e.target.value) || 0)}
+                min={0}
+                max={100}
+                data-testid="input-business-development"
+              />
+            </div>
+            <div className="space-y-2">
+              <FormLabel>Other (%)</FormLabel>
+              <Input
+                type="number"
+                value={timeAllocation.other}
+                onChange={(e) => handleTimeAllocationChange('other', parseInt(e.target.value) || 0)}
+                min={0}
+                max={100}
+                data-testid="input-other-work"
+              />
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-muted">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">Total:</span>
+              <span className={cn(
+                "font-bold",
+                timeAllocationValid ? "text-green-600" : "text-red-600"
+              )}>
+                {timeAllocationTotal}%
+              </span>
+            </div>
+            {!timeAllocationValid && (
+              <p className="text-xs text-red-600 mt-1">
+                Must sum to 100%. Please adjust the percentages.
+              </p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 6-7. Team Structure */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-purple-600" />
+            Team Structure
+          </CardTitle>
+          <CardDescription>
+            Tell us about your team
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <FormLabel>Full-Time Employees</FormLabel>
+            <Input
+              type="number"
+              value={fullTimeEmployees}
+              onChange={(e) => setFullTimeEmployees(parseInt(e.target.value) || 1)}
+              min={1}
+              data-testid="input-full-time-employees"
+            />
+          </div>
+          <div className="space-y-2">
+            <FormLabel>Team Structure Description</FormLabel>
+            <Textarea
+              value={teamStructureDescription}
+              onChange={(e) => setTeamStructureDescription(e.target.value)}
+              placeholder="Describe your team structure, roles, and responsibilities..."
+              rows={3}
+              data-testid="textarea-team-structure"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 8-13. Performance Ratings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BarChart3 className="h-5 w-5 text-green-600" />
+            Performance Ratings
+          </CardTitle>
+          <CardDescription>
+            Rate your current performance in these areas (1-10 scale)
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <RatingField
+            label="Quote Response Time"
+            value={ratings.quoteResponse}
+            onChange={(v) => handleRatingChange('quoteResponse', v)}
+            icon={<Clock className="h-4 w-4" />}
+            description="How quickly do you respond to quote requests?"
+          />
+          <RatingField
+            label="Job Update Frequency"
+            value={ratings.jobUpdate}
+            onChange={(v) => handleRatingChange('jobUpdate', v)}
+            icon={<Activity className="h-4 w-4" />}
+            description="How frequently do you update clients on job progress?"
+          />
+          <RatingField
+            label="Customer Communication"
+            value={ratings.customerCommunication}
+            onChange={(v) => handleRatingChange('customerCommunication', v)}
+            icon={<MessageSquare className="h-4 w-4" />}
+            description="Quality of your customer communication"
+          />
+          <RatingField
+            label="Project Completion Time"
+            value={ratings.projectCompletion}
+            onChange={(v) => handleRatingChange('projectCompletion', v)}
+            icon={<CheckCircle2 className="h-4 w-4" />}
+            description="How well do you meet project deadlines?"
+          />
+          <RatingField
+            label="Customer Satisfaction"
+            value={ratings.customerSatisfaction}
+            onChange={(v) => handleRatingChange('customerSatisfaction', v)}
+            icon={<Trophy className="h-4 w-4" />}
+            description="Overall customer satisfaction level"
+          />
+          <RatingField
+            label="Revenue Performance"
+            value={ratings.revenuePerformance}
+            onChange={(v) => handleRatingChange('revenuePerformance', v)}
+            icon={<DollarSign className="h-4 w-4" />}
+            description="How well are you meeting revenue targets?"
+          />
+        </CardContent>
+      </Card>
+
+      {/* 14. 12-Month Goals */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-indigo-600" />
+            12-Month Goals
+          </CardTitle>
+          <CardDescription>
+            What are your key business goals for the next 12 months?
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-2">
+            <Input
+              value={newGoal}
+              onChange={(e) => setNewGoal(e.target.value)}
+              placeholder="Enter a goal..."
+              onKeyPress={(e) => e.key === 'Enter' && handleAddGoal()}
+              data-testid="input-new-goal"
+            />
+            <Button
+              onClick={handleAddGoal}
+              disabled={!newGoal.trim()}
+              data-testid="button-add-goal"
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add
+            </Button>
+          </div>
+          {goals12Months.length > 0 && (
+            <div className="space-y-2">
+              {goals12Months.map((goal, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between p-3 rounded-lg bg-muted"
+                  data-testid={`goal-item-${index}`}
+                >
+                  <span className="text-sm">{goal}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemoveGoal(index)}
+                    data-testid={`button-remove-goal-${index}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
             </div>
           )}
-        </div>
-        {onAiAnalyze && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleAiAnalyze}
-            disabled={isLoading}
-            className="flex items-center gap-2 ml-4"
-          >
-            {isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Sparkles className="w-4 h-4" />
-            )}
-            AI Analyze All
-          </Button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Current Challenges */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Target className="w-5 h-5" />
-                Current Challenges
-                {standardizedData && getFieldConfidence(standardizedData, 'currentChallenges') !== undefined && (
-                  <FieldConfidenceIndicator
-                    confidence={getFieldConfidence(standardizedData, 'currentChallenges')}
-                    dataSource={getFieldSource(standardizedData, 'currentChallenges') as any}
-                    evidence={standardizedData?.currentChallenges?.evidence}
-                    compact={true}
-                    showTooltip={true}
-                  />
-                )}
-              </CardTitle>
-              <AIFieldIndicator 
-                hasAnalysis={!!aiMetadata?.currentChallengesAnalysis || currentChallenges.length > 0}
-                confidence={aiMetadata?.currentChallengesAnalysis?.confidence || 
-                  (currentChallenges.length > 0 ? 75 : 0)}
-                summary={aiMetadata?.currentChallengesAnalysis?.evidenceQuotes?.[0] || 
-                  "AI-extracted from sales call analysis"}
-                evidence={aiMetadata?.currentChallengesEvidence || []}
-                analysisType="operational"
-                shareToken={shareToken}
-                fieldPath="operationalInsights.currentChallenges"
-                fieldName="Current Challenges"
-                currentValue={currentChallenges.map(c => c).join(', ') || ''}
-                onVersionRestored={() => {
-                  queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
-                }}
-              />
-            </div>
-            <CardDescription>
-              What are the main challenges affecting your business right now?
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {/* Add challenge input at the top */}
-              <div className="flex gap-2">
-                <Input 
-                  placeholder="Add a current challenge (e.g., Too much manual work)"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const value = e.currentTarget.value.trim();
-                      if (value) {
-                        // Add item if there's content
-                        addListItem(currentChallenges, setCurrentChallenges, value);
-                        e.currentTarget.value = '';
-                      } else {
-                        // Move to next field if empty
-                        const form = e.currentTarget.closest('form');
-                        if (form) {
-                          const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
-                          const currentIndex = inputs.indexOf(e.currentTarget);
-                          if (currentIndex < inputs.length - 1) {
-                            const nextElement = inputs[currentIndex + 1] as HTMLElement;
-                            nextElement.focus();
-                          }
-                        }
-                      }
-                    }
-                  }}
-                />
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="icon"
-                  onClick={(e) => {
-                    const input = e.currentTarget.parentElement?.querySelector('input');
-                    if (input) {
-                      addListItem(currentChallenges, setCurrentChallenges, input.value);
-                      input.value = '';
-                    }
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
-              </div>
-              
-              {/* Combined all challenges in one unified list with edit capability */}
-              <ul className="space-y-2">
-                {/* Sales analysis challenges from database - now editable */}
-                {salesAnalysisData?.currentChallenges?.challenges
-                  ?.filter((challenge: string) => !removedChallenges.has(challenge))
-                  ?.map((challenge: string, index: number) => (
-                  <li key={`sales-${index}`} className="flex items-start justify-between gap-2 group">
-                    <div className="flex items-start gap-2 flex-1">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                      <span className="text-sm">{challenge}</span>
-                    </div>
-                    <X 
-                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                      onClick={() => {
-                        // Track removed challenges properly
-                        setRemovedChallenges(prev => new Set([...Array.from(prev), challenge]));
-                      }}
-                    />
-                  </li>
-                ))}
-                
-                {/* AI-generated challenges from operational analysis (if no sales analysis challenges) - now editable */}
-                {(!salesAnalysisData?.currentChallenges?.challenges || salesAnalysisData.currentChallenges.challenges.length === 0) &&
-                  (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || [])
-                    .filter((challenge: any) => {
-                      const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                      return challengeText && !removedChallenges.has(challengeText);
-                    })
-                    .map((challenge: any, index: number) => {
-                    const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                    if (!challengeText) return null;
-                    return (
-                      <li key={`ai-${index}`} className="flex items-start justify-between gap-2 group">
-                        <div className="flex items-start gap-2 flex-1">
-                          <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                          <span className="text-sm">{challengeText}</span>
-                        </div>
-                        <X 
-                          className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                          onClick={() => {
-                            // Track removed challenges properly
-                            setRemovedChallenges(prev => new Set([...Array.from(prev), challengeText]));
-                          }}
-                        />
-                      </li>
-                    );
-                  })
-                }
-
-                {/* User-added challenges with edit capability */}
-                {currentChallenges.filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c)).map((challenge, index) => (
-                  <li key={`user-${index}`} className="flex items-start justify-between gap-2 group">
-                    <div className="flex items-start gap-2 flex-1">
-                      <span className="w-2 h-2 bg-red-500 rounded-full mt-1.5 flex-shrink-0" />
-                      <span className="text-sm">{challenge}</span>
-                    </div>
-                    <X 
-                      className="w-4 h-4 cursor-pointer text-gray-400 hover:text-red-600 mt-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                      onClick={() => removeListItem(currentChallenges, setCurrentChallenges, index)}
-                    />
-                  </li>
-                ))}
-              </ul>
-              
-              {currentChallenges.length === 0 && !salesAnalysisData?.currentChallenges?.challenges?.length && !operationalAnalysis?.currentChallenges?.length && !aiSuggestions?.currentChallenges?.length && (
-                <div className="text-center py-6 text-gray-500">
-                  <Badge variant="destructive" className="mb-2">Required</Badge>
-                  <p className="text-sm">Add at least one current challenge</p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Business Impact Analysis - Beside Current Challenges */}
-        <div>
-          <BusyImpactSection
-            data={{
-              quoteResponseTime: busyImpact.quoteResponseTimes,
-              jobUpdateFrequency: busyImpact.jobUpdateFrequency,
-              customerCommunicationQuality: busyImpact.customerCommunication,
-              // Include all new fields if they exist in busyImpact
-              ...(busyImpact as any)
-            }}
-            shareToken={shareToken}
-            onChange={(data) => setBusyImpact(prev => ({
-              ...prev,
-              quoteResponseTimes: data.quoteResponseTime || '',
-              jobUpdateFrequency: data.jobUpdateFrequency || '',
-              customerCommunication: data.customerCommunicationQuality || '',
-              // Store the simplified fields
-              quoteResponseScore: data.quoteResponseScore,
-              jobUpdateScore: data.jobUpdateScore,
-              communicationScore: data.communicationScore,
-              projectCompletionScore: data.projectCompletionScore,
-              resourceUtilizationScore: data.resourceUtilizationScore,
-              customerSatisfactionScore: data.customerSatisfactionScore,
-              revenueImpactScore: data.revenueImpactScore,
-              teamStressScore: data.teamStressScore,
-              quoteResponseNotes: data.quoteResponseNotes,
-              jobUpdateNotes: data.jobUpdateNotes,
-              communicationNotes: data.communicationNotes,
-              projectCompletionNotes: data.projectCompletionNotes,
-              resourceUtilizationNotes: data.resourceUtilizationNotes,
-              customerSatisfactionNotes: data.customerSatisfactionNotes,
-              revenueImpactNotes: data.revenueImpactNotes,
-              teamStressNotes: data.teamStressNotes
-            }))}
-            isLoading={isLoading}
-            aiSuggestions={(localAiSuggestions?.busyImpact || aiSuggestions?.busyImpact) ? {
-              quoteResponseTime: typeof (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes) === 'string' 
-                ? (localAiSuggestions?.busyImpact?.quoteResponseTimes || aiSuggestions?.busyImpact?.quoteResponseTimes)
-                : ((localAiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || (aiSuggestions?.busyImpact?.quoteResponseTimes as any)?.current || ''),
-              jobUpdateFrequency: typeof (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency) === 'string'
-                ? (localAiSuggestions?.busyImpact?.jobUpdateFrequency || aiSuggestions?.busyImpact?.jobUpdateFrequency)
-                : ((localAiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || (aiSuggestions?.busyImpact?.jobUpdateFrequency as any)?.current || ''),
-              customerCommunicationQuality: typeof (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication) === 'string'
-                ? (localAiSuggestions?.busyImpact?.customerCommunication || aiSuggestions?.busyImpact?.customerCommunication)
-                : ((localAiSuggestions?.busyImpact?.customerCommunication as any)?.current || (aiSuggestions?.busyImpact?.customerCommunication as any)?.current || ''),
-              confidence: aiMetadata?.busyImpactAnalysis?.confidence || 0.85,
-              evidence: aiMetadata?.busyImpactAnalysis?.evidence || ["Response times discussed", "Communication quality mentioned"]
-            } : undefined}
-          />
-        </div>
-      </div>
-
-
-      {/* Time Allocation */}
-      <TimeAllocationSection
-        data={timeAllocation}
-        onChange={setTimeAllocation}
-        aiSuggestions={{
-          timeAllocation: (localAiSuggestions?.timeAllocation || aiSuggestions?.timeAllocation) ? {
-            adminWork: (localAiSuggestions?.timeAllocation?.adminWork ?? aiSuggestions?.timeAllocation?.adminWork) ?? 25,
-            clientWork: (localAiSuggestions?.timeAllocation?.clientWork ?? aiSuggestions?.timeAllocation?.clientWork) ?? 50,
-            businessDevelopment: (localAiSuggestions?.timeAllocation?.businessDevelopment ?? aiSuggestions?.timeAllocation?.businessDevelopment) ?? 15,
-            other: (localAiSuggestions?.timeAllocation?.other ?? aiSuggestions?.timeAllocation?.other) ?? 10
-          } : undefined,
-          confidence: aiMetadata?.timeAllocationAnalysis?.confidence || 70
-        }}
-        onValidationChange={(isValid) => {
-          // Store validation state for form submission
-          setTimeAllocationValid(isValid);
-        }}
-      />
-
-      {/* Team Structure & 12-Month Goals */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <TeamStructureSection
-          data={{
-            totalEmployees: teamStructure.totalEmployees,
-            otherTeamDetails: teamStructure.others
-          }}
-          shareToken={shareToken}
-          onChange={(data) => setTeamStructure(prev => ({
-            ...prev,
-            totalEmployees: data.totalEmployees || 1,
-            others: data.otherTeamDetails || ''
-          }))}
-          isLoading={isLoading}
-          aiSuggestions={(localAiSuggestions?.teamStructure || aiSuggestions?.teamStructure) ? {
-            totalEmployees: (localAiSuggestions?.teamStructure?.totalEmployees || aiSuggestions?.teamStructure?.totalEmployees),
-            otherTeamDetails: (localAiSuggestions?.teamStructure?.others || aiSuggestions?.teamStructure?.others) || undefined,
-            confidence: aiMetadata?.teamStructureAnalysis?.confidence || 0.85,
-            evidence: aiMetadata?.teamStructureAnalysis?.evidence || ["Team size mentioned in transcript", "Role details discussed"]
-          } : undefined}
-        />
-        
-        {/* 12-Month Goals - Moved here */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <TrendingUp className="w-5 h-5" />
-                12-Month Goals
-              </CardTitle>
-              <AIFieldIndicator 
-                hasAnalysis={!!aiMetadata?.goals12MonthsAnalysis || goals12Months.length > 0}
-                confidence={aiMetadata?.goals12MonthsAnalysis?.confidence || 
-                  (goals12Months.length > 0 ? 80 : 0)}
-                summary={aiMetadata?.goals12MonthsAnalysis?.evidenceQuotes?.[0] || 
-                  'AI-analyzed from meeting discussion'}
-                evidence={aiMetadata?.goals12MonthsEvidence || []}
-                analysisType="operational"
-                shareToken={shareToken}
-                fieldPath="operationalInsights.goals12Months"
-                fieldName="12-Month Goals"
-                currentValue={goals12Months.join(', ') || ''}
-                onVersionRestored={() => {
-                  queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/3/data`] });
-                }}
-              />
-            </div>
-            <CardDescription>
-              What do you want to achieve in the next 12 months?
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex gap-2">
-                <Input 
-                  placeholder="Add a goal (e.g., Increase revenue by 30%)"
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      const value = e.currentTarget.value.trim();
-                      if (value) {
-                        // Add item if there's content
-                        addListItem(goals12Months, setGoals12Months, value);
-                        e.currentTarget.value = '';
-                      } else {
-                        // Move to next field if empty
-                        const form = e.currentTarget.closest('form');
-                        if (form) {
-                          const inputs = Array.from(form.querySelectorAll('input, textarea, select, button[type="submit"]'));
-                          const currentIndex = inputs.indexOf(e.currentTarget);
-                          if (currentIndex < inputs.length - 1) {
-                            const nextElement = inputs[currentIndex + 1] as HTMLElement;
-                            nextElement.focus();
-                          }
-                        }
-                      }
-                    }
-                  }}
-                />
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="sm"
-                  onClick={(e) => {
-                    const input = e.currentTarget.parentElement?.querySelector('input');
-                    if (input) {
-                      addListItem(goals12Months, setGoals12Months, input.value);
-                      input.value = '';
-                    }
-                  }}
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
-              </div>
-              
-              <div className="space-y-2">
-                {goals12Months.map((goal, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-green-50 rounded-lg border-l-4 border-green-500">
-                    <div className="flex-1">
-                      <span className="text-sm font-medium text-green-900">{goal}</span>
-
-                    </div>
-                    <X 
-                      className="w-4 h-4 cursor-pointer text-green-600 hover:text-green-800 flex-shrink-0" 
-                      onClick={() => removeListItem(goals12Months, setGoals12Months, index)}
-                    />
-                  </div>
-                ))}
-              </div>
-              
-              {/* AI-Generated Industry-specific goal suggestions */}
-              {industryGoalSuggestions.length > 0 && (
-                <div className="mt-4 p-4 bg-blue-50 rounded-lg">
-                  <p className="text-sm font-medium text-blue-900 mb-2">
-                    Industry-specific goals to consider:
-                  </p>
-                  <p className="text-xs text-blue-700 mb-3">
-                    AI-generated suggestions based on your business type
-                  </p>
-                  <div className="grid grid-cols-1 gap-2">
-                    {industryGoalSuggestions.map((suggestion) => (
-                      <Button
-                        key={suggestion}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
-                        className="text-xs justify-start text-blue-700 border-blue-200 hover:bg-blue-100"
-                        disabled={goals12Months.includes(suggestion)}
-                      >
-                        <Plus className="w-3 h-3 mr-2" />
-                        {suggestion}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              
-              {/* Fallback general suggestions if no industry-specific goals */}
-              {industryGoalSuggestions.length === 0 && (
-                <div className="mt-4 p-4 bg-gray-50 rounded-lg">
-                  <p className="text-sm font-medium text-gray-700 mb-3">
-                    Common business goals to consider:
-                  </p>
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      'Increase revenue by 25-50%',
-                      'Improve customer satisfaction scores',
-                      'Streamline operational processes',
-                      'Expand into new market segments',
-                      'Invest in team training and development',
-                      'Implement new technology solutions'
-                    ].map((suggestion) => (
-                      <Button
-                        key={suggestion}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => addListItem(goals12Months, setGoals12Months, suggestion)}
-                        className="text-xs justify-start text-gray-600 border-gray-200 hover:bg-gray-100"
-                        disabled={goals12Months.includes(suggestion)}
-                      >
-                        <Plus className="w-3 h-3 mr-2" />
-                        {suggestion}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-
+        </CardContent>
+      </Card>
 
       {/* Navigation */}
-      <div className="flex justify-between pt-6 border-t">
-        <Button variant="outline" onClick={onBack}>
-          Back to Business Profile
-        </Button>
-        
-        <Button 
-          onClick={() => {
-            // First save all the data
-            const allChallenges: Array<{ challenge: string; source?: 'transcript' | 'sales-analysis' | 'inferred' }> = [];
-            
-            // Add sales analysis challenges that haven't been removed
-            if (salesAnalysisData?.currentChallenges?.challenges) {
-              salesAnalysisData.currentChallenges.challenges
-                .filter((challenge: string) => !removedChallenges.has(challenge))
-                .forEach((challenge: string) => {
-                  allChallenges.push({ challenge, source: 'sales-analysis' as const });
-                });
-            }
-            
-            // Add AI-generated challenges if no sales analysis challenges
-            if (allChallenges.length === 0) {
-              const aiChallenges = (operationalAnalysis?.currentChallenges || []).concat(aiSuggestions?.currentChallenges || []);
-              aiChallenges
-                .filter((challenge: any) => {
-                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                  return challengeText && !removedChallenges.has(challengeText);
-                })
-                .forEach((challenge: any) => {
-                  const challengeText = typeof challenge === 'string' ? challenge : challenge.challenge || '';
-                  if (challengeText) {
-                    allChallenges.push({ challenge: challengeText, source: 'inferred' as const });
-                  }
-                });
-            }
-            
-            // Add user-added challenges
-            currentChallenges
-              .filter((c: string) => !c.startsWith('REMOVE_') && !removedChallenges.has(c))
-              .forEach((challenge: string) => {
-                allChallenges.push({ challenge, source: 'inferred' as const });
-              });
-            
-            const completeData = {
-              currentChallenges: allChallenges,
-              busyImpact: {
-                quoteResponseTimes: busyImpact.quoteResponseTimes ? { current: busyImpact.quoteResponseTimes } : {},
-                jobUpdateFrequency: busyImpact.jobUpdateFrequency ? { current: busyImpact.jobUpdateFrequency } : {},
-                customerCommunication: busyImpact.customerCommunication ? { current: busyImpact.customerCommunication } : {},
-              },
-              timeAllocation,
-              teamStructure,
-              goals12Months: { transcriptGoals: goals12Months },
-              removedChallenges: Array.from(removedChallenges), // Save removed challenges
-            };
-            
-            // Save the data
-            onDataChange(completeData);
-            
-            // Don't trigger any modals here - let the workflow handler show the video modal
-            // Call onNext immediately - the workflow handler will show the video modal
-            onNext();
-          }}
-          disabled={!isFormValid}
-          className="px-8"
+      <div className="flex justify-between">
+        <Button
+          variant="outline"
+          onClick={onBack}
+          disabled={isLoading || isTransitioning}
+          data-testid="button-back"
         >
-          Continue to Role Objectives
+          Back
         </Button>
+        <div className="flex gap-2">
+          {onAiAnalyze && (
+            <Button
+              variant="outline"
+              onClick={onAiAnalyze}
+              disabled={isLoading || isTransitioning}
+              data-testid="button-ai-analyze"
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              AI Analyze
+            </Button>
+          )}
+          <Button
+            onClick={handleNext}
+            disabled={isLoading || isTransitioning || !timeAllocationValid || currentChallenges.length === 0}
+            data-testid="button-next"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Processing...
+              </>
+            ) : (
+              'Next'
+            )}
+          </Button>
+        </div>
       </div>
     </div>
-    </>
   );
 }
