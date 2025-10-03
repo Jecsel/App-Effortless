@@ -91,11 +91,15 @@ export function AnalysisPrompts() {
   // Fetch prompt mode configuration
   const { data: promptModeConfig } = useQuery({
     queryKey: ['/api/config/prompt-mode'],
-    enabled: true,
-    onSuccess: (data: { useHardcoded: boolean }) => {
-      setUseHardcoded(data.useHardcoded);
-    }
+    enabled: true
   });
+  
+  // Update useHardcoded when data changes
+  useEffect(() => {
+    if (promptModeConfig) {
+      setUseHardcoded(promptModeConfig.useHardcoded);
+    }
+  }, [promptModeConfig]);
 
   // Update prompt mode mutation
   const updatePromptModeMutation = useMutation({
@@ -127,7 +131,9 @@ export function AnalysisPrompts() {
   // Fetch all prompts
   const { data: prompts = [], isLoading } = useQuery<AnalysisPrompt[]>({
     queryKey: ['/api/analysis-prompts'],
-    enabled: true
+    enabled: true,
+    staleTime: 0, // Force fresh fetch
+    refetchOnMount: 'always'
   });
 
   // Fetch prompt history
