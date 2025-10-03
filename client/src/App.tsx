@@ -163,13 +163,18 @@ function App() {
             <Route path="/shared-analysis/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
             </Route>
-            {/* Public route for general analysis */}
+            {/* Public routes for general analysis */}
             <Route path="/general-analysis/:meetingId">
               {(params) => (
                 <Suspense fallback={<LoadingOverlay message="Loading..." />}>
                   <GeneralAnalysisForm />
                 </Suspense>
               )}
+            </Route>
+            <Route path="/general-analysis">
+              <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+                <GeneralAnalysisForm />
+              </Suspense>
             </Route>
             {/* All other routes require authentication */}
             <Route component={AppContent} />
