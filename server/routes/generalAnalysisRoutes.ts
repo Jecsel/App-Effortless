@@ -7,6 +7,7 @@ import { GeneralAnalysisService } from '../services/generalAnalysisService';
 import { storage } from '../storage';
 import { requireAuth } from '../auth';
 import * as Sentry from '@sentry/node';
+import { generalAnalysisRateLimiter, publicApiRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 
@@ -84,9 +85,9 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
 });
 
 /**
- * Get parsed general analysis for a meeting - PUBLIC ROUTE
+ * Get parsed general analysis for a meeting - PUBLIC ROUTE with rate limiting
  */
-router.get('/api/general-analysis/meeting/:meetingId', async (req: any, res: any) => {
+router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimiter, async (req: any, res: any) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
     
@@ -137,9 +138,9 @@ router.get('/api/general-analysis/meeting/:meetingId', async (req: any, res: any
 });
 
 /**
- * Update specific step in general analysis - PUBLIC ROUTE
+ * Update specific step in general analysis - PUBLIC ROUTE with rate limiting
  */
-router.patch('/api/general-analysis/:submissionId/step/:stepNumber', async (req: any, res: any) => {
+router.patch('/api/general-analysis/:submissionId/step/:stepNumber', generalAnalysisRateLimiter, async (req: any, res: any) => {
   try {
     const submissionId = parseInt(req.params.submissionId);
     const stepNumber = parseInt(req.params.stepNumber);
