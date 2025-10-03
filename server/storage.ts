@@ -726,10 +726,12 @@ export class DatabaseStorage implements IStorage {
       category: currentPrompt.category,
       fieldName: currentPrompt.fieldName,
       description: currentPrompt.description,
+      subtitle: currentPrompt.subtitle,
+      promptQuestion: currentPrompt.promptQuestion,
       promptTemplate: currentPrompt.promptTemplate,
       variables: currentPrompt.variables,
       examples: currentPrompt.examples,
-      version: currentPrompt.version,
+      version: currentPrompt.version || 1,
       createdBy: userId
     });
 
@@ -738,7 +740,7 @@ export class DatabaseStorage implements IStorage {
       .update(analysisPrompts)
       .set({
         ...updates,
-        version: currentPrompt.version + 1,
+        version: (currentPrompt.version || 0) + 1,
         updatedAt: new Date(),
         updatedBy: userId
       })
@@ -802,10 +804,12 @@ export class DatabaseStorage implements IStorage {
       category: currentPrompt.category,
       fieldName: currentPrompt.fieldName,
       description: currentPrompt.description,
+      subtitle: currentPrompt.subtitle,
+      promptQuestion: currentPrompt.promptQuestion,
       promptTemplate: currentPrompt.promptTemplate,
       variables: currentPrompt.variables,
       examples: currentPrompt.examples,
-      version: currentPrompt.version,
+      version: currentPrompt.version || 1,
       createdBy: userId
     });
 
@@ -817,7 +821,9 @@ export class DatabaseStorage implements IStorage {
         variables: historicalVersion.variables,
         examples: historicalVersion.examples,
         description: historicalVersion.description,
-        version: currentPrompt.version + 1, // Increment version for the rollback
+        subtitle: historicalVersion.subtitle,
+        promptQuestion: historicalVersion.promptQuestion,
+        version: (currentPrompt.version || 0) + 1, // Increment version for the rollback
         updatedAt: new Date()
       })
       .where(eq(analysisPrompts.id, promptId))

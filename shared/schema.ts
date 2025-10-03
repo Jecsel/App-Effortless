@@ -131,6 +131,7 @@ export const analysisPrompts = pgTable("analysis_prompts", {
   fieldName: text("field_name"), // Human-readable field name like 'Passions', 'Tech Comfort Level', etc.
   description: text("description"), // Description of what this prompt does
   subtitle: text("subtitle"), // Subtitle text displayed below field name in UI
+  promptQuestion: text("prompt_question"), // The actual question displayed to users in the UI
   promptTemplate: text("prompt_template").notNull(), // The actual prompt template with placeholders
   variables: json("variables").$type<string[]>(), // List of available variables like ['transcript', 'industry', 'name']
   examples: text("examples"), // Example usage or sample outputs
@@ -149,6 +150,8 @@ export const analysisPromptHistory = pgTable("analysis_prompt_history", {
   category: text("category").notNull(),
   fieldName: text("field_name"),
   description: text("description"),
+  subtitle: text("subtitle"), // Track subtitle changes in history
+  promptQuestion: text("prompt_question"), // Track question changes in history
   promptTemplate: text("prompt_template").notNull(), // The prompt template at this version
   variables: json("variables").$type<string[]>(),
   examples: text("examples"),

@@ -48,6 +48,7 @@ interface AnalysisPrompt {
   fieldName: string | null;
   description: string | null;
   subtitle: string | null;
+  promptQuestion: string | null;
   promptTemplate: string;
   variables: any;
   examples: string | null;
@@ -85,6 +86,7 @@ export function AnalysisPrompts() {
   const [editedTemplate, setEditedTemplate] = useState('');
   const [editedDescription, setEditedDescription] = useState('');
   const [editedSubtitle, setEditedSubtitle] = useState('');
+  const [editedPromptQuestion, setEditedPromptQuestion] = useState('');
   const [editedExamples, setEditedExamples] = useState('');
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
@@ -156,6 +158,7 @@ export function AnalysisPrompts() {
       queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
       setEditingPrompt(null);
       setEditedSubtitle('');
+      setEditedPromptQuestion('');
       setChangeReason('');
     },
     onError: (error) => {
@@ -190,6 +193,7 @@ export function AnalysisPrompts() {
     setEditedTemplate(prompt.promptTemplate);
     setEditedDescription(prompt.description || '');
     setEditedSubtitle(prompt.subtitle || '');
+    setEditedPromptQuestion(prompt.promptQuestion || '');
     setEditedExamples(prompt.examples || '');
   };
 
@@ -202,6 +206,7 @@ export function AnalysisPrompts() {
         promptTemplate: editedTemplate,
         description: editedDescription,
         subtitle: editedSubtitle,
+        promptQuestion: editedPromptQuestion,
         examples: editedExamples
       },
       changeReason
@@ -351,6 +356,18 @@ export function AnalysisPrompts() {
                                 </div>
                                 
                                 <div>
+                                  <Label htmlFor={`question-${prompt.id}`}>Prompt Question</Label>
+                                  <Input
+                                    id={`question-${prompt.id}`}
+                                    value={editedPromptQuestion}
+                                    onChange={(e) => setEditedPromptQuestion(e.target.value)}
+                                    placeholder="The question displayed to users (e.g., 'What are your main hobbies?')"
+                                    className="mt-1"
+                                    data-testid={`input-question-${prompt.id}`}
+                                  />
+                                </div>
+                                
+                                <div>
                                   <Label htmlFor={`template-${prompt.id}`}>Prompt Template</Label>
                                   <Textarea
                                     id={`template-${prompt.id}`}
@@ -410,6 +427,7 @@ export function AnalysisPrompts() {
                                     onClick={() => {
                                       setEditingPrompt(null);
                                       setEditedSubtitle('');
+                                      setEditedPromptQuestion('');
                                     }} 
                                     variant="outline" 
                                     size="sm"
