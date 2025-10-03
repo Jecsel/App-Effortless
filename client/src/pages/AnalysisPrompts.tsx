@@ -90,6 +90,7 @@ export function AnalysisPrompts() {
   const [editedExamples, setEditedExamples] = useState('');
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
+  const [deletePrompt, setDeletePrompt] = useState<AnalysisPrompt | null>(null);
 
   // Fetch prompt mode configuration
   const { data: promptModeConfig } = useQuery({
@@ -182,6 +183,28 @@ export function AnalysisPrompts() {
       toast({ title: 'Success', description: 'Prompt reverted successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
       setShowHistory(null);
+    }
+  });
+
+  // Delete prompt mutation
+  const deletePromptMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(`/api/analysis-prompts/${id}`, {
+        method: 'DELETE'
+      });
+    },
+    onSuccess: () => {
+      toast({ title: 'Success', description: 'Prompt deleted successfully' });
+      queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
+      setDeletePrompt(null);
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to delete prompt', 
+        variant: 'destructive' 
+      });
+      console.error('Delete error:', error);
     }
   });
 
@@ -482,6 +505,17 @@ export function AnalysisPrompts() {
                                     <History className="h-4 w-4 mr-1" />
                                     View History
                                   </Button>
+                                  <Button 
+                                    onClick={() => setDeletePrompt(prompt)} 
+                                    variant="destructive" 
+                                    size="sm"
+                                    disabled={useHardcoded}
+                                    title={useHardcoded ? "Switch to database prompts to enable deletion" : "Delete prompt"}
+                                    data-testid={`button-delete-${prompt.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-1" />
+                                    Delete
+                                  </Button>
                                 </div>
                               </div>
                             )}
@@ -544,6 +578,48 @@ export function AnalysisPrompts() {
                 </Card>
               ))
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deletePrompt} onOpenChange={() => setDeletePrompt(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Prompt</DialogTitle>
+            <DialogDescription className="space-y-2">
+              <span className="block">Are you sure you want to delete this prompt?</span>
+              {deletePrompt && (
+                <>
+                  <span className="block font-semibold mt-2">{deletePrompt.fieldName}</span>
+                  <span className="block text-sm text-muted-foreground">Key: {deletePrompt.promptKey}</span>
+                </>
+              )}
+              <span className="block text-sm text-destructive mt-2">
+                This action cannot be undone. The prompt will be marked as inactive and won't be used in analysis.
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 justify-end mt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setDeletePrompt(null)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => {
+                if (deletePrompt) {
+                  deletePromptMutation.mutate(deletePrompt.id);
+                }
+              }}
+              data-testid="button-confirm-delete"
+            >
+              <Trash2 className="h-4 w-4 mr-1" />
+              Delete Prompt
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
