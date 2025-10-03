@@ -1726,6 +1726,31 @@ export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
 export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
 export type InsertApiKeyUsage = z.infer<typeof insertApiKeyUsageSchema>;
 
+// Analysis Submissions Table - stores completed analysis data
+export const analysisSubmissions = pgTable('analysis_submissions', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').references(() => meetings.id),
+  shareToken: text('share_token'), // Links to analysis_share_links if from shared workflow
+  generalAnalysis: text('general_analysis'), // General analysis/overview text
+  personalDetails: text('personal_details'), // Step 1 personal profile data
+  businessDetails: text('business_details'), // Step 2 business information
+  operationDetails: text('operation_details'), // Step 3 operational insights
+  coreRoleObjectives: text('core_role_objectives'), // Step 4 role objectives
+  keyTasks: text('key_tasks'), // Step 5 key tasks
+  submittedBy: integer('submitted_by').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const insertAnalysisSubmissionSchema = createInsertSchema(analysisSubmissions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type AnalysisSubmission = typeof analysisSubmissions.$inferSelect;
+export type InsertAnalysisSubmission = z.infer<typeof insertAnalysisSubmissionSchema>;
+
 // Application Configuration Table
 export const appConfig = pgTable('app_config', {
   id: serial('id').primaryKey(),
