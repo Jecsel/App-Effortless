@@ -41,43 +41,16 @@ const STEP_TITLES = [
   'Key Tasks'
 ];
 
-// Define all fields with their metadata
-const FIELD_DEFINITIONS = [
-  // Step 1: Personal Profile (9 fields)
-  { step: 1, fieldName: 'fullName', label: 'What is your full name?', type: 'text', placeholder: 'Enter your full name', helper: 'Your complete legal name' },
-  { step: 1, fieldName: 'email', label: 'What is your email address?', type: 'email', placeholder: 'your@email.com', helper: 'We will use this for important communications' },
-  { step: 1, fieldName: 'mobile', label: 'What is your mobile phone number?', type: 'tel', placeholder: '+1 (555) 123-4567', helper: 'Include country code for international numbers' },
-  { step: 1, fieldName: 'birthday', label: 'When is your birthday?', type: 'date', placeholder: 'MM/DD/YYYY', helper: 'We use this to personalize your experience' },
-  { step: 1, fieldName: 'personality', label: 'How would you describe your personality?', type: 'textarea', placeholder: 'Tell us about yourself...', helper: 'Describe your key personality traits and work style' },
-  { step: 1, fieldName: 'passions', label: 'What are you passionate about?', type: 'list', placeholder: 'Add a passion...', helper: 'List your interests and what drives you' },
-  { step: 1, fieldName: 'techComfortLevel', label: 'How comfortable are you with technology?', type: 'select', options: ['beginner', 'intermediate', 'advanced', 'expert'], helper: 'Select your technology proficiency level' },
-  { step: 1, fieldName: 'freeTimeActivities', label: 'What do you like to do in your free time?', type: 'list', placeholder: 'Add an activity...', helper: 'List your hobbies and activities' },
-  { step: 1, fieldName: 'currentReading', label: 'What are you currently reading or learning?', type: 'text', placeholder: 'Books, courses, topics...', helper: 'Share what you are currently studying or reading' },
-  
-  // Step 2: Business Details (8 fields)
-  { step: 2, fieldName: 'website', label: 'What is your business website?', type: 'url', placeholder: 'https://www.example.com', helper: 'Your main business website URL' },
-  { step: 2, fieldName: 'socialPages', label: 'What are your social media pages?', type: 'list', placeholder: 'Add a social media URL...', helper: 'List all your business social media profiles' },
-  { step: 2, fieldName: 'industryType', label: 'What industry are you in?', type: 'text', placeholder: 'e.g., Technology, Healthcare, Retail...', helper: 'Your primary business industry or sector' },
-  { step: 2, fieldName: 'businessDescription', label: 'How would you describe your business?', type: 'textarea', placeholder: 'Describe what your business does...', helper: 'Provide a brief description of your business and its core offerings' },
-  { step: 2, fieldName: 'primaryClientTypes', label: 'Who are your primary clients?', type: 'list', placeholder: 'Add a client type...', helper: 'Describe your target customers or client segments' },
-  { step: 2, fieldName: 'coreCompanyValues', label: 'What are your core company values?', type: 'list', placeholder: 'Add a core value...', helper: 'List the principles that guide your business' },
-  { step: 2, fieldName: 'businessRunningLength', label: 'How long has your business been running?', type: 'text', placeholder: 'e.g., 5 years, Since 2018...', helper: 'When was your business established?' },
-  { step: 2, fieldName: 'currentSoftwareTools', label: 'What software tools do you currently use?', type: 'list', placeholder: 'Add a software tool...', helper: 'List all the software and tools your business uses' },
-  
-  // Step 3: Operational Insights (14 fields)
-  { step: 3, fieldName: 'currentChallenges', label: 'What are your current business challenges?', type: 'list', placeholder: 'Add a challenge...', helper: 'List the main obstacles your business is facing' },
-  { step: 3, fieldName: 'goals12Months', label: 'What are your goals for the next 12 months?', type: 'list', placeholder: 'Add a goal...', helper: 'Define your business objectives for the coming year' },
-  { step: 3, fieldName: 'timeAllocationData', label: 'How do you allocate your time?', type: 'allocation', helper: 'Percentage of time spent on different activities (must total 100%)' },
-  { step: 3, fieldName: 'teamStructureData', label: 'What is your team structure?', type: 'textarea', placeholder: 'Describe your team and organizational structure...', helper: 'Include number of employees, departments, and reporting structure' },
-  { step: 3, fieldName: 'busyImpactData', label: 'How does being busy impact your business?', type: 'impact', helper: 'Rate the impact on different areas of your business (1-10 scale)' },
-  { step: 3, fieldName: 'currentTools', label: 'What tools are you currently using for operations?', type: 'list', placeholder: 'Add a tool...', helper: 'List operational and management tools' },
-  { step: 3, fieldName: 'processImprovements', label: 'What processes need improvement?', type: 'list', placeholder: 'Add a process...', helper: 'Identify areas where efficiency could be improved' },
-  { step: 3, fieldName: 'efficiencyMetrics', label: 'What efficiency metrics do you track?', type: 'list', placeholder: 'Add a metric...', helper: 'List KPIs and metrics you monitor' },
-  { step: 3, fieldName: 'workflowOptimization', label: 'Which workflows need optimization?', type: 'list', placeholder: 'Add a workflow...', helper: 'Identify workflows that could be streamlined' },
-  { step: 3, fieldName: 'technologyGaps', label: 'What technology gaps do you have?', type: 'list', placeholder: 'Add a gap...', helper: 'Areas where technology could help but is missing' },
-  { step: 3, fieldName: 'resourceConstraints', label: 'What resource constraints do you face?', type: 'list', placeholder: 'Add a constraint...', helper: 'Limitations in budget, time, personnel, etc.' },
-  { step: 3, fieldName: 'performanceBottlenecks', label: 'Where are your performance bottlenecks?', type: 'list', placeholder: 'Add a bottleneck...', helper: 'Identify what slows down your operations' },
-];
+// Type definition for field structure
+interface FieldDefinition {
+  step: number;
+  fieldName: string;
+  label: string;
+  type: string;
+  placeholder?: string;
+  helper?: string;
+  options?: string[];
+}
 
 interface DynamicListInputProps {
   value: string[];
@@ -295,8 +268,19 @@ export default function GeneralAnalysisForm() {
   const [pendingChanges, setPendingChanges] = useState<any>({});
   const [isSaving, setIsSaving] = useState(false);
 
-  const currentField = FIELD_DEFINITIONS[currentFieldIndex];
-  const totalFields = FIELD_DEFINITIONS.length;
+  // Fetch field definitions from API
+  const { data: fieldDefinitionsResponse, isLoading: isLoadingFields, error: fieldError } = useQuery({
+    queryKey: ['/api/general-analysis/field-definitions'],
+    queryFn: async () => {
+      const response = await fetch('/api/general-analysis/field-definitions');
+      if (!response.ok) throw new Error('Failed to load field definitions');
+      return response.json();
+    }
+  });
+
+  const fieldDefinitions: FieldDefinition[] = fieldDefinitionsResponse?.fields || [];
+  const currentField = fieldDefinitions[currentFieldIndex];
+  const totalFields = fieldDefinitions.length;
   
   // Function to get the current step number based on field index
   const getCurrentStepNumber = (fieldIndex: number): number => {
@@ -546,24 +530,42 @@ export default function GeneralAnalysisForm() {
     }
   };
 
-  if (isLoading) {
+  // Show loading state if either query is loading
+  if (isLoadingFields || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center space-y-3">
           <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-500" />
-          <p className="text-muted-foreground">Loading analysis data...</p>
+          <p className="text-muted-foreground">
+            {isLoadingFields ? 'Loading form configuration...' : 'Loading analysis data...'}
+          </p>
         </div>
       </div>
     );
   }
 
-  if (error) {
+  // Show error state if either query has an error
+  if (fieldError || error) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
         <Alert variant="destructive" className="max-w-md">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Failed to load analysis: {error.message}
+            {fieldError ? `Failed to load form configuration: ${fieldError.message}` : `Failed to load analysis: ${error.message}`}
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  // Check if we have field definitions
+  if (!fieldDefinitions || fieldDefinitions.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <Alert className="max-w-md">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            No field definitions available. Please contact support.
           </AlertDescription>
         </Alert>
       </div>
