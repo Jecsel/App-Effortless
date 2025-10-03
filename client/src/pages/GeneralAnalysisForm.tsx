@@ -74,7 +74,7 @@ function FieldEditor({ fieldName, field, onChange }: FieldEditorProps) {
   const [showMetadata, setShowMetadata] = useState(false);
 
   const standardField = field as StandardFieldStructure;
-  const hasMetadata = standardField?.metadata?.sourceQuotes?.length > 0;
+  const hasMetadata = standardField?.metadata?.sourceQuotes && standardField.metadata.sourceQuotes.length > 0;
 
   const handleEdit = () => {
     const currentValue = standardField?.value || field;
@@ -207,11 +207,11 @@ function FieldEditor({ fieldName, field, onChange }: FieldEditorProps) {
             <Collapsible open={showMetadata} onOpenChange={setShowMetadata}>
               <CollapsibleTrigger className="text-xs text-blue-600 hover:underline flex items-center gap-1">
                 <Brain className="w-3 h-3" />
-                {showMetadata ? 'Hide' : 'View'} {standardField.metadata.sourceQuotes.length} source quote(s)
+                {showMetadata ? 'Hide' : 'View'} {standardField.metadata?.sourceQuotes?.length || 0} source quote(s)
                 <ChevronDown className={`w-3 h-3 transition-transform ${showMetadata ? 'rotate-180' : ''}`} />
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2 space-y-2">
-                {standardField.metadata.sourceQuotes.map((quote: any, idx: number) => (
+                {standardField.metadata?.sourceQuotes?.map((quote: any, idx: number) => (
                   <div key={idx} className="bg-muted/50 p-3 rounded-md text-xs space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{quote.speaker}</span>
@@ -262,7 +262,7 @@ export default function GeneralAnalysisForm() {
       }
       return apiRequest(`/api/general-analysis/${analysis.submissionId}/step/${stepData.stepNumber}`, {
         method: 'PATCH',
-        body: JSON.stringify({ fields: stepData.fields })
+        data: { fields: stepData.fields }
       });
     },
     onSuccess: () => {
@@ -320,12 +320,10 @@ export default function GeneralAnalysisForm() {
     }
   };
 
-  const handleStepChange = (newStep: number) => {
+  const handleStepChange = async (newStep: number) => {
+    // Automatically save changes when navigating between steps
     if (hasUnsavedChanges) {
-      const confirmChange = window.confirm('You have unsaved changes. Do you want to save before navigating?');
-      if (confirmChange) {
-        handleSave();
-      }
+      handleSave();
     }
     setCurrentStep(newStep);
     setHasUnsavedChanges(false);
@@ -491,24 +489,18 @@ export default function GeneralAnalysisForm() {
           Previous
         </Button>
 
-        <div className="flex items-center gap-3">
-          {hasUnsavedChanges && (
-            <span className="text-sm text-amber-600">You have unsaved changes</span>
-          )}
-          <Button
-            onClick={handleSave}
-            disabled={!hasUnsavedChanges || saveMutation.isPending}
-          >
-            <Save className="w-4 h-4 mr-1" />
-            {saveMutation.isPending ? 'Saving...' : 'Save Changes'}
-          </Button>
-        </div>
-
         <Button
-          onClick={() => handleStepChange(currentStep + 1)}
+          onClick={() => {
+            // Save changes before navigating if on last step
+            if (currentStep === 5 && hasUnsavedChanges) {
+              handleSave();
+            } else {
+              handleStepChange(currentStep + 1);
+            }
+          }}
           disabled={currentStep === 5}
         >
-          Next
+          {currentStep === 5 ? 'Approve' : 'Next'}
           <ChevronRight className="w-4 h-4 ml-1" />
         </Button>
       </div>
