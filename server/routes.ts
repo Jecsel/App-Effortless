@@ -33,6 +33,7 @@ import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
 import externalApiRoutes from "./routes/externalApiRoutes";
 import newTaskSyncRoutes from "./routes/newTaskSyncRoutes";
+import generalAnalysisRoutes from "./routes/generalAnalysisRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
@@ -1194,6 +1195,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use('/api/transcript-processing', transcriptProcessingRoutes);
   app.use('/api/analysis-feedback', analysisFeedbackRoutes);
   app.use('/api/industry-detection', industryDetectionRoutes);
+  app.use(generalAnalysisRoutes);
   
   // New 6-step shared analysis workflow routes
   const sharedAnalysisWorkflowRoutes = await import('./routes/sharedAnalysisWorkflowRoutes');
