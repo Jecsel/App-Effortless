@@ -54,6 +54,7 @@ interface AnalysisPrompt {
   examples: string | null;
   isActive: boolean;
   version: number;
+  fieldOrder: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -209,7 +210,16 @@ export function AnalysisPrompts() {
   });
 
   // Filter prompts by category
-  const categoryPrompts = prompts?.filter((p: AnalysisPrompt) => p.category === activeCategory) || [];
+  const categoryPrompts = (prompts?.filter((p: AnalysisPrompt) => p.category === activeCategory) || [])
+    .sort((a, b) => {
+      // Sort by fieldOrder first if available, then by promptKey
+      if (a.fieldOrder !== null && b.fieldOrder !== null) {
+        return a.fieldOrder - b.fieldOrder;
+      }
+      if (a.fieldOrder !== null) return -1;
+      if (b.fieldOrder !== null) return 1;
+      return a.promptKey.localeCompare(b.promptKey);
+    });
 
   const handleEdit = (prompt: AnalysisPrompt) => {
     setEditingPrompt(prompt);
@@ -333,6 +343,11 @@ export function AnalysisPrompts() {
                             <div className="flex items-center justify-between w-full pr-4">
                               <div className="flex flex-col items-start gap-1">
                                 <div className="flex items-center gap-2">
+                                  {prompt.fieldOrder && (
+                                    <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold bg-primary/10 text-primary rounded-full">
+                                      {prompt.fieldOrder}
+                                    </span>
+                                  )}
                                   <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
                                   <Badge variant="outline" className="text-xs">
                                     v{prompt.version}
