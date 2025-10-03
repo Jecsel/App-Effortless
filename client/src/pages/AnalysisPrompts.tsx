@@ -84,6 +84,7 @@ export function AnalysisPrompts() {
   const [showHistory, setShowHistory] = useState<number | null>(null);
   const [editedTemplate, setEditedTemplate] = useState('');
   const [editedDescription, setEditedDescription] = useState('');
+  const [editedSubtitle, setEditedSubtitle] = useState('');
   const [editedExamples, setEditedExamples] = useState('');
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
@@ -154,6 +155,7 @@ export function AnalysisPrompts() {
       toast({ title: 'Success', description: 'Prompt updated successfully' });
       queryClient.invalidateQueries({ queryKey: ['/api/analysis-prompts'] });
       setEditingPrompt(null);
+      setEditedSubtitle('');
       setChangeReason('');
     },
     onError: (error) => {
@@ -187,6 +189,7 @@ export function AnalysisPrompts() {
     setEditingPrompt(prompt);
     setEditedTemplate(prompt.promptTemplate);
     setEditedDescription(prompt.description || '');
+    setEditedSubtitle(prompt.subtitle || '');
     setEditedExamples(prompt.examples || '');
   };
 
@@ -198,6 +201,7 @@ export function AnalysisPrompts() {
       updates: {
         promptTemplate: editedTemplate,
         description: editedDescription,
+        subtitle: editedSubtitle,
         examples: editedExamples
       },
       changeReason
@@ -335,6 +339,18 @@ export function AnalysisPrompts() {
                                 </div>
                                 
                                 <div>
+                                  <Label htmlFor={`subtitle-${prompt.id}`}>Subtitle</Label>
+                                  <Input
+                                    id={`subtitle-${prompt.id}`}
+                                    value={editedSubtitle}
+                                    onChange={(e) => setEditedSubtitle(e.target.value)}
+                                    placeholder="Short subtitle displayed below field name"
+                                    className="mt-1"
+                                    data-testid={`input-subtitle-${prompt.id}`}
+                                  />
+                                </div>
+                                
+                                <div>
                                   <Label htmlFor={`template-${prompt.id}`}>Prompt Template</Label>
                                   <Textarea
                                     id={`template-${prompt.id}`}
@@ -391,7 +407,10 @@ export function AnalysisPrompts() {
                                     Save Changes
                                   </Button>
                                   <Button 
-                                    onClick={() => setEditingPrompt(null)} 
+                                    onClick={() => {
+                                      setEditingPrompt(null);
+                                      setEditedSubtitle('');
+                                    }} 
                                     variant="outline" 
                                     size="sm"
                                     data-testid={`button-cancel-${prompt.id}`}
