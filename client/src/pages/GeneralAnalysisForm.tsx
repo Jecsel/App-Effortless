@@ -1,235 +1,275 @@
 /**
  * Progressive form page for viewing and editing general analysis data
- * Shows values and metadata (confidence scores, source quotes) in an editable interface
+ * Shows one field at a time in a typeform-style interface
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'wouter';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   ChevronLeft, 
   ChevronRight, 
-  Save, 
-  Brain,
-  Info,
+  Save,
   AlertCircle,
-  CheckCircle2,
-  Clock,
-  User,
-  Building2,
-  Settings,
-  Target,
-  ListChecks,
-  ChevronDown
+  Check,
+  Plus,
+  X,
+  Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { GeneralAnalysisStructure, AnalysisStep } from '@shared/types/generalAnalysisStructure';
+import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure';
 import { StandardFieldStructure } from '@shared/types/analysisFieldStructure';
-import { format } from 'date-fns';
 
-const STEP_TITLES = {
-  1: 'Personal Profile',
-  2: 'Business Core', 
-  3: 'Operational Insights',
-  4: 'Core Role Objectives',
-  5: 'Key Tasks'
-};
+// Define all fields with their metadata
+const FIELD_DEFINITIONS = [
+  // Step 1: Personal Profile (9 fields)
+  { step: 1, fieldName: 'fullName', label: 'What is your full name?', type: 'text', placeholder: 'Enter your full name', helper: 'Your complete legal name' },
+  { step: 1, fieldName: 'email', label: 'What is your email address?', type: 'email', placeholder: 'your@email.com', helper: 'We will use this for important communications' },
+  { step: 1, fieldName: 'mobile', label: 'What is your mobile phone number?', type: 'tel', placeholder: '+1 (555) 123-4567', helper: 'Include country code for international numbers' },
+  { step: 1, fieldName: 'birthday', label: 'When is your birthday?', type: 'date', placeholder: 'MM/DD/YYYY', helper: 'We use this to personalize your experience' },
+  { step: 1, fieldName: 'personality', label: 'How would you describe your personality?', type: 'textarea', placeholder: 'Tell us about yourself...', helper: 'Describe your key personality traits and work style' },
+  { step: 1, fieldName: 'passions', label: 'What are you passionate about?', type: 'list', placeholder: 'Add a passion...', helper: 'List your interests and what drives you' },
+  { step: 1, fieldName: 'techComfortLevel', label: 'How comfortable are you with technology?', type: 'select', options: ['beginner', 'intermediate', 'advanced', 'expert'], helper: 'Select your technology proficiency level' },
+  { step: 1, fieldName: 'freeTimeActivities', label: 'What do you like to do in your free time?', type: 'list', placeholder: 'Add an activity...', helper: 'List your hobbies and activities' },
+  { step: 1, fieldName: 'currentReading', label: 'What are you currently reading or learning?', type: 'text', placeholder: 'Books, courses, topics...', helper: 'Share what you are currently studying or reading' },
+  
+  // Step 2: Business Details (8 fields)
+  { step: 2, fieldName: 'website', label: 'What is your business website?', type: 'url', placeholder: 'https://www.example.com', helper: 'Your main business website URL' },
+  { step: 2, fieldName: 'socialPages', label: 'What are your social media pages?', type: 'list', placeholder: 'Add a social media URL...', helper: 'List all your business social media profiles' },
+  { step: 2, fieldName: 'industryType', label: 'What industry are you in?', type: 'text', placeholder: 'e.g., Technology, Healthcare, Retail...', helper: 'Your primary business industry or sector' },
+  { step: 2, fieldName: 'businessDescription', label: 'How would you describe your business?', type: 'textarea', placeholder: 'Describe what your business does...', helper: 'Provide a brief description of your business and its core offerings' },
+  { step: 2, fieldName: 'primaryClientTypes', label: 'Who are your primary clients?', type: 'list', placeholder: 'Add a client type...', helper: 'Describe your target customers or client segments' },
+  { step: 2, fieldName: 'coreCompanyValues', label: 'What are your core company values?', type: 'list', placeholder: 'Add a core value...', helper: 'List the principles that guide your business' },
+  { step: 2, fieldName: 'businessRunningLength', label: 'How long has your business been running?', type: 'text', placeholder: 'e.g., 5 years, Since 2018...', helper: 'When was your business established?' },
+  { step: 2, fieldName: 'currentSoftwareTools', label: 'What software tools do you currently use?', type: 'list', placeholder: 'Add a software tool...', helper: 'List all the software and tools your business uses' },
+  
+  // Step 3: Operational Insights (14 fields)
+  { step: 3, fieldName: 'currentChallenges', label: 'What are your current business challenges?', type: 'list', placeholder: 'Add a challenge...', helper: 'List the main obstacles your business is facing' },
+  { step: 3, fieldName: 'goals12Months', label: 'What are your goals for the next 12 months?', type: 'list', placeholder: 'Add a goal...', helper: 'Define your business objectives for the coming year' },
+  { step: 3, fieldName: 'timeAllocationData', label: 'How do you allocate your time?', type: 'allocation', helper: 'Percentage of time spent on different activities (must total 100%)' },
+  { step: 3, fieldName: 'teamStructureData', label: 'What is your team structure?', type: 'textarea', placeholder: 'Describe your team and organizational structure...', helper: 'Include number of employees, departments, and reporting structure' },
+  { step: 3, fieldName: 'busyImpactData', label: 'How does being busy impact your business?', type: 'impact', helper: 'Rate the impact on different areas of your business (1-10 scale)' },
+  { step: 3, fieldName: 'currentTools', label: 'What tools are you currently using for operations?', type: 'list', placeholder: 'Add a tool...', helper: 'List operational and management tools' },
+  { step: 3, fieldName: 'processImprovements', label: 'What processes need improvement?', type: 'list', placeholder: 'Add a process...', helper: 'Identify areas where efficiency could be improved' },
+  { step: 3, fieldName: 'efficiencyMetrics', label: 'What efficiency metrics do you track?', type: 'list', placeholder: 'Add a metric...', helper: 'List KPIs and metrics you monitor' },
+  { step: 3, fieldName: 'workflowOptimization', label: 'Which workflows need optimization?', type: 'list', placeholder: 'Add a workflow...', helper: 'Identify workflows that could be streamlined' },
+  { step: 3, fieldName: 'technologyGaps', label: 'What technology gaps do you have?', type: 'list', placeholder: 'Add a gap...', helper: 'Areas where technology could help but is missing' },
+  { step: 3, fieldName: 'resourceConstraints', label: 'What resource constraints do you face?', type: 'list', placeholder: 'Add a constraint...', helper: 'Limitations in budget, time, personnel, etc.' },
+  { step: 3, fieldName: 'performanceBottlenecks', label: 'Where are your performance bottlenecks?', type: 'list', placeholder: 'Add a bottleneck...', helper: 'Identify what slows down your operations' },
+];
 
-const STEP_ICONS = {
-  1: User,
-  2: Building2,
-  3: Settings,
-  4: Target,
-  5: ListChecks
-};
-
-const STEP_DESCRIPTIONS = {
-  1: 'Personal characteristics, interests, and preferences',
-  2: 'Business details, industry, and core information',
-  3: 'Operational challenges, goals, and time allocation',
-  4: 'Strategic objectives for virtual assistant role',
-  5: 'Specific tasks mapped to role outcomes'
-};
-
-interface FieldEditorProps {
-  fieldName: string;
-  field: StandardFieldStructure | any;
-  onChange: (value: any) => void;
+interface DynamicListInputProps {
+  value: string[];
+  onChange: (value: string[]) => void;
+  placeholder: string;
 }
 
-function FieldEditor({ fieldName, field, onChange }: FieldEditorProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editValue, setEditValue] = useState('');
-  const [showMetadata, setShowMetadata] = useState(false);
+function DynamicListInput({ value = [], onChange, placeholder }: DynamicListInputProps) {
+  const [newItem, setNewItem] = useState('');
 
-  const standardField = field as StandardFieldStructure;
-  const hasMetadata = standardField?.metadata?.sourceQuotes && standardField.metadata.sourceQuotes.length > 0;
-
-  const handleEdit = () => {
-    const currentValue = standardField?.value || field;
-    if (Array.isArray(currentValue)) {
-      setEditValue(currentValue.join('\n'));
-    } else if (typeof currentValue === 'object') {
-      setEditValue(JSON.stringify(currentValue, null, 2));
-    } else {
-      setEditValue(String(currentValue || ''));
+  const handleAdd = () => {
+    if (newItem.trim()) {
+      onChange([...value, newItem.trim()]);
+      setNewItem('');
     }
-    setIsEditing(true);
   };
 
-  const handleSave = () => {
-    let newValue: any = editValue;
-    
-    // Try to parse as array if contains newlines
-    if (editValue.includes('\n')) {
-      newValue = editValue.split('\n').filter(line => line.trim());
-    } 
-    // Try to parse as JSON if it looks like JSON
-    else if (editValue.trim().startsWith('{') || editValue.trim().startsWith('[')) {
-      try {
-        newValue = JSON.parse(editValue);
-      } catch (e) {
-        // Keep as string if parsing fails
-      }
-    }
-
-    if (standardField?.value !== undefined) {
-      onChange({
-        ...standardField,
-        value: newValue,
-        dataSource: 'form_input',
-        lastModified: new Date().toISOString()
-      });
-    } else {
-      onChange(newValue);
-    }
-    
-    setIsEditing(false);
+  const handleRemove = (index: number) => {
+    onChange(value.filter((_, i) => i !== index));
   };
 
-  const displayValue = () => {
-    const value = standardField?.value || field;
-    if (!value) return <span className="text-muted-foreground">Not provided</span>;
-    
-    if (Array.isArray(value)) {
-      return (
-        <ul className="list-disc list-inside space-y-1">
-          {value.map((item, idx) => (
-            <li key={idx} className="text-sm">{String(item)}</li>
-          ))}
-        </ul>
-      );
-    } else if (typeof value === 'object') {
-      return (
-        <pre className="text-xs bg-muted p-2 rounded overflow-x-auto">
-          {JSON.stringify(value, null, 2)}
-        </pre>
-      );
-    } else {
-      return <span className="text-sm">{String(value)}</span>;
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAdd();
     }
   };
 
   return (
-    <div className="space-y-3 border-l-2 border-muted pl-4">
-      <div className="flex items-start justify-between">
-        <Label className="text-sm font-medium capitalize">
-          {fieldName.replace(/([A-Z])/g, ' $1').trim()}
-        </Label>
-        <div className="flex items-center gap-2">
-          {standardField?.confidence && (
-            <Badge variant={standardField.confidence > 75 ? 'default' : 'secondary'} className="text-xs">
-              {standardField.confidence}%
-            </Badge>
-          )}
-          {standardField?.dataSource && (
-            <Badge variant="outline" className="text-xs">
-              {standardField.dataSource}
-            </Badge>
-          )}
-          {!isEditing && (
-            <Button 
-              size="sm" 
-              variant="ghost"
-              onClick={handleEdit}
-              className="h-7 px-2"
-            >
-              Edit
-            </Button>
-          )}
-        </div>
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Input
+          value={newItem}
+          onChange={(e) => setNewItem(e.target.value)}
+          onKeyPress={handleKeyPress}
+          placeholder={placeholder}
+          className="flex-1"
+          data-testid="input-list-item"
+        />
+        <Button
+          type="button"
+          onClick={handleAdd}
+          disabled={!newItem.trim()}
+          className="bg-blue-500 hover:bg-blue-600"
+          data-testid="button-add-item"
+        >
+          <Plus className="w-4 h-4" />
+        </Button>
       </div>
-
-      {isEditing ? (
+      
+      {value.length > 0 && (
         <div className="space-y-2">
-          {editValue.split('\n').length > 1 || editValue.length > 100 ? (
-            <Textarea
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              className="min-h-[100px] text-sm"
-              placeholder="Enter value..."
-            />
-          ) : (
-            <Input
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              className="text-sm"
-              placeholder="Enter value..."
-            />
-          )}
-          <div className="flex gap-2">
-            <Button size="sm" onClick={handleSave}>Save</Button>
-            <Button size="sm" variant="outline" onClick={() => setIsEditing(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {displayValue()}
-          
-          {standardField?.summary && (
-            <p className="text-xs text-muted-foreground italic">{standardField.summary}</p>
-          )}
-          
-          {hasMetadata && (
-            <Collapsible open={showMetadata} onOpenChange={setShowMetadata}>
-              <CollapsibleTrigger className="text-xs text-blue-600 hover:underline flex items-center gap-1">
-                <Brain className="w-3 h-3" />
-                {showMetadata ? 'Hide' : 'View'} {standardField.metadata?.sourceQuotes?.length || 0} source quote(s)
-                <ChevronDown className={`w-3 h-3 transition-transform ${showMetadata ? 'rotate-180' : ''}`} />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2 space-y-2">
-                {standardField.metadata?.sourceQuotes?.map((quote: any, idx: number) => (
-                  <div key={idx} className="bg-muted/50 p-3 rounded-md text-xs space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">{quote.speaker}</span>
-                      <span className="text-muted-foreground">{quote.timestamp}</span>
-                    </div>
-                    <p className="italic text-muted-foreground">"{quote.quote}"</p>
-                    {quote.reason && (
-                      <p className="text-muted-foreground mt-1">
-                        <span className="font-medium">Reasoning:</span> {quote.reason}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
+          {value.map((item, index) => (
+            <div
+              key={index}
+              className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800 p-3 rounded-lg group"
+              data-testid={`list-item-${index}`}
+            >
+              <span className="flex-1">{item}</span>
+              <Button
+                type="button"
+                onClick={() => handleRemove(index)}
+                variant="ghost"
+                size="sm"
+                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                data-testid={`button-remove-item-${index}`}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          ))}
         </div>
       )}
+    </div>
+  );
+}
+
+interface TimeAllocationInputProps {
+  value: any;
+  onChange: (value: any) => void;
+}
+
+function TimeAllocationInput({ value = {}, onChange }: TimeAllocationInputProps) {
+  const categories = [
+    { key: 'adminWork', label: 'Admin Work' },
+    { key: 'clientWork', label: 'Client Work' },
+    { key: 'businessDevelopment', label: 'Business Development' },
+    { key: 'other', label: 'Other' }
+  ];
+
+  const handleChange = (key: string, newValue: string) => {
+    const numValue = parseInt(newValue) || 0;
+    onChange({
+      ...value,
+      [key]: Math.min(100, Math.max(0, numValue))
+    });
+  };
+
+  const total = categories.reduce((sum, cat) => sum + (value[cat.key] || 0), 0);
+
+  return (
+    <div className="space-y-4">
+      {categories.map(cat => (
+        <div key={cat.key} className="space-y-2">
+          <Label className="text-sm font-medium">{cat.label}</Label>
+          <div className="flex items-center gap-3">
+            <Input
+              type="number"
+              value={value[cat.key] || 0}
+              onChange={(e) => handleChange(cat.key, e.target.value)}
+              min="0"
+              max="100"
+              className="w-24"
+              data-testid={`input-allocation-${cat.key}`}
+            />
+            <span className="text-sm text-gray-500">%</span>
+            <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-blue-500 h-full transition-all duration-300"
+                style={{ width: `${value[cat.key] || 0}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      ))}
+      
+      <div className={`text-sm font-medium ${total === 100 ? 'text-green-600' : 'text-red-600'}`}>
+        Total: {total}% {total !== 100 && '(must equal 100%)'}
+      </div>
+    </div>
+  );
+}
+
+interface ImpactScoresInputProps {
+  value: any;
+  onChange: (value: any) => void;
+}
+
+function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
+  const metrics = [
+    { key: 'quoteResponseScore', label: 'Quote Response Speed', notes: 'quoteResponseNotes' },
+    { key: 'jobUpdateScore', label: 'Job Updates', notes: 'jobUpdateNotes' },
+    { key: 'communicationScore', label: 'Communication Quality', notes: 'communicationNotes' },
+    { key: 'projectCompletionScore', label: 'Project Completion', notes: 'projectCompletionNotes' },
+    { key: 'resourceUtilizationScore', label: 'Resource Utilization', notes: 'resourceUtilizationNotes' },
+    { key: 'customerSatisfactionScore', label: 'Customer Satisfaction', notes: 'customerSatisfactionNotes' },
+    { key: 'revenueImpactScore', label: 'Revenue Impact', notes: 'revenueImpactNotes' },
+    { key: 'teamStressScore', label: 'Team Stress Level', notes: 'teamStressNotes' }
+  ];
+
+  const handleScoreChange = (key: string, newValue: string) => {
+    const numValue = parseInt(newValue) || 0;
+    onChange({
+      ...value,
+      [key]: Math.min(10, Math.max(1, numValue))
+    });
+  };
+
+  const handleNotesChange = (key: string, notes: string) => {
+    onChange({
+      ...value,
+      [key]: notes
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {metrics.map(metric => (
+        <div key={metric.key} className="space-y-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+          <Label className="text-sm font-medium">{metric.label}</Label>
+          <div className="flex items-center gap-3">
+            <Input
+              type="number"
+              value={value[metric.key] || 5}
+              onChange={(e) => handleScoreChange(metric.key, e.target.value)}
+              min="1"
+              max="10"
+              className="w-20"
+              data-testid={`input-impact-${metric.key}`}
+            />
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+                <div
+                  key={n}
+                  className={`w-6 h-6 rounded-full cursor-pointer transition-all ${
+                    n <= (value[metric.key] || 5)
+                      ? 'bg-blue-500'
+                      : 'bg-gray-300 dark:bg-gray-600'
+                  }`}
+                  onClick={() => handleScoreChange(metric.key, n.toString())}
+                />
+              ))}
+            </div>
+          </div>
+          <Input
+            placeholder="Optional notes..."
+            value={value[metric.notes] || ''}
+            onChange={(e) => handleNotesChange(metric.notes, e.target.value)}
+            className="text-sm"
+            data-testid={`input-notes-${metric.notes}`}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -239,9 +279,13 @@ export default function GeneralAnalysisForm() {
   const meetingId = params.meetingId;
   const { toast } = useToast();
   
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [formData, setFormData] = useState<GeneralAnalysisStructure | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [pendingChanges, setPendingChanges] = useState<any>({});
+  const [isSaving, setIsSaving] = useState(false);
+
+  const currentField = FIELD_DEFINITIONS[currentFieldIndex];
+  const totalFields = FIELD_DEFINITIONS.length;
 
   // Load analysis data
   const { data: analysis, isLoading, error } = useQuery({
@@ -256,21 +300,26 @@ export default function GeneralAnalysisForm() {
 
   // Save mutation
   const saveMutation = useMutation({
-    mutationFn: async (stepData: { stepNumber: number; fields: any }) => {
+    mutationFn: async ({ stepNumber, fieldName, value }: any) => {
       if (!analysis?.submissionId) {
         throw new Error('No submission ID available');
       }
-      return apiRequest(`/api/general-analysis/${analysis.submissionId}/step/${stepData.stepNumber}`, {
+      
+      const currentStepData = formData?.steps.find(s => s.step === stepNumber);
+      const updatedFields = {
+        ...currentStepData?.fields,
+        [fieldName]: value
+      };
+
+      return apiRequest(`/api/general-analysis/${analysis.submissionId}/step/${stepNumber}`, {
         method: 'PATCH',
-        data: { fields: stepData.fields }
+        data: { fields: updatedFields }
       });
     },
-    onSuccess: () => {
-      toast({
-        title: "Changes saved",
-        description: `Step ${currentStep} has been updated successfully.`
-      });
-      setHasUnsavedChanges(false);
+    onSuccess: (_, variables) => {
+      const newPendingChanges = { ...pendingChanges };
+      delete newPendingChanges[`${variables.stepNumber}-${variables.fieldName}`];
+      setPendingChanges(newPendingChanges);
       queryClient.invalidateQueries({ queryKey: ['/api/general-analysis/meeting', meetingId] });
     },
     onError: (error) => {
@@ -288,107 +337,202 @@ export default function GeneralAnalysisForm() {
     }
   }, [analysis]);
 
-  const handleFieldChange = (stepNumber: number, fieldName: string, value: any) => {
-    if (!formData) return;
+  const getFieldValue = () => {
+    if (!formData || !currentField) return null;
     
+    const step = formData.steps.find(s => s.step === currentField.step);
+    if (!step) return null;
+    
+    const field = step.fields[currentField.fieldName];
+    
+    // Check if we have pending changes for this field
+    const pendingKey = `${currentField.step}-${currentField.fieldName}`;
+    if (pendingChanges[pendingKey] !== undefined) {
+      return pendingChanges[pendingKey];
+    }
+    
+    // Handle StandardFieldStructure
+    if (field && typeof field === 'object' && 'value' in field) {
+      return (field as StandardFieldStructure).value;
+    }
+    
+    return field;
+  };
+
+  const handleFieldChange = (value: any) => {
+    if (!currentField) return;
+    
+    const pendingKey = `${currentField.step}-${currentField.fieldName}`;
+    setPendingChanges({
+      ...pendingChanges,
+      [pendingKey]: value
+    });
+  };
+
+  const saveCurrentField = async () => {
+    if (!currentField || !formData) return;
+    
+    const pendingKey = `${currentField.step}-${currentField.fieldName}`;
+    const pendingValue = pendingChanges[pendingKey];
+    
+    if (pendingValue === undefined) return;
+    
+    setIsSaving(true);
+    
+    // Update local state
     const updatedData = { ...formData };
-    const stepIndex = updatedData.steps.findIndex(s => s.step === stepNumber);
+    const stepIndex = updatedData.steps.findIndex(s => s.step === currentField.step);
     
     if (stepIndex >= 0) {
-      updatedData.steps[stepIndex] = {
-        ...updatedData.steps[stepIndex],
-        fields: {
-          ...updatedData.steps[stepIndex].fields,
-          [fieldName]: value
-        }
-      };
+      const existingField = updatedData.steps[stepIndex].fields[currentField.fieldName];
+      
+      if (existingField && typeof existingField === 'object' && 'value' in existingField) {
+        updatedData.steps[stepIndex].fields[currentField.fieldName] = {
+          ...(existingField as StandardFieldStructure),
+          value: pendingValue,
+          dataSource: 'form_input',
+          lastModified: new Date().toISOString()
+        };
+      } else {
+        updatedData.steps[stepIndex].fields[currentField.fieldName] = pendingValue;
+      }
     }
     
     setFormData(updatedData);
-    setHasUnsavedChanges(true);
+    
+    // Save to backend
+    await saveMutation.mutateAsync({
+      stepNumber: currentField.step,
+      fieldName: currentField.fieldName,
+      value: pendingValue
+    });
+    
+    setIsSaving(false);
   };
 
-  const handleSave = () => {
-    if (!formData) return;
-    
-    const currentStepData = formData.steps.find(s => s.step === currentStep);
-    if (currentStepData) {
-      saveMutation.mutate({
-        stepNumber: currentStep,
-        fields: currentStepData.fields
-      });
+  const handleNext = async () => {
+    await saveCurrentField();
+    if (currentFieldIndex < totalFields - 1) {
+      setCurrentFieldIndex(currentFieldIndex + 1);
     }
   };
 
-  const handleStepChange = async (newStep: number) => {
-    // Automatically save changes when navigating between steps
-    if (hasUnsavedChanges) {
-      handleSave();
+  const handlePrevious = () => {
+    if (currentFieldIndex > 0) {
+      setCurrentFieldIndex(currentFieldIndex - 1);
     }
-    setCurrentStep(newStep);
-    setHasUnsavedChanges(false);
   };
 
-  const getCurrentStepData = (): AnalysisStep | null => {
-    if (!formData) return null;
-    return formData.steps.find(s => s.step === currentStep) || null;
-  };
-
-  const getCompletedFieldsCount = (): number => {
-    if (!formData) return 0;
-    let completed = 0;
-    
-    // Count completed fields for steps 1-3 only
-    formData.steps.forEach(step => {
-      if (step.step <= 3 && step.fields) {
-        Object.values(step.fields).forEach(field => {
-          const value = (field as StandardFieldStructure)?.value || field;
-          if (value && value !== '' && (Array.isArray(value) ? value.length > 0 : true)) {
-            completed++;
-          }
-        });
-      }
+  const handleApprove = async () => {
+    await saveCurrentField();
+    toast({
+      title: "Analysis Approved",
+      description: "All fields have been reviewed and saved successfully.",
     });
-    
-    return completed;
   };
 
-  const getTotalFieldsCount = (): number => {
-    if (!formData) return 31; // Default total for steps 1-3
-    let total = 0;
+  const renderFieldInput = () => {
+    if (!currentField) return null;
     
-    // Count all fields for steps 1-3
-    formData.steps.forEach(step => {
-      if (step.step <= 3 && step.fields) {
-        total += Object.keys(step.fields).length;
-      }
-    });
+    const value = getFieldValue();
     
-    return total || 31; // Return 31 as default if no fields found
+    switch (currentField.type) {
+      case 'text':
+      case 'email':
+      case 'tel':
+      case 'url':
+      case 'date':
+        return (
+          <Input
+            type={currentField.type}
+            value={value || ''}
+            onChange={(e) => handleFieldChange(e.target.value)}
+            placeholder={currentField.placeholder}
+            className="text-lg"
+            data-testid={`input-${currentField.fieldName}`}
+          />
+        );
+      
+      case 'textarea':
+        return (
+          <Textarea
+            value={value || ''}
+            onChange={(e) => handleFieldChange(e.target.value)}
+            placeholder={currentField.placeholder}
+            className="min-h-[150px] text-lg"
+            data-testid={`textarea-${currentField.fieldName}`}
+          />
+        );
+      
+      case 'select':
+        return (
+          <Select value={value || ''} onValueChange={handleFieldChange}>
+            <SelectTrigger className="text-lg" data-testid={`select-${currentField.fieldName}`}>
+              <SelectValue placeholder="Select an option..." />
+            </SelectTrigger>
+            <SelectContent>
+              {currentField.options?.map((option: string) => (
+                <SelectItem key={option} value={option}>
+                  {option.charAt(0).toUpperCase() + option.slice(1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        );
+      
+      case 'list':
+        return (
+          <DynamicListInput
+            value={Array.isArray(value) ? value : []}
+            onChange={handleFieldChange}
+            placeholder={currentField.placeholder || ''}
+          />
+        );
+      
+      case 'allocation':
+        return (
+          <TimeAllocationInput
+            value={value || {}}
+            onChange={handleFieldChange}
+          />
+        );
+      
+      case 'impact':
+        return (
+          <ImpactScoresInput
+            value={value || {}}
+            onChange={handleFieldChange}
+          />
+        );
+      
+      default:
+        return (
+          <Input
+            value={value || ''}
+            onChange={(e) => handleFieldChange(e.target.value)}
+            placeholder={currentField.placeholder}
+            className="text-lg"
+            data-testid={`input-default-${currentField.fieldName}`}
+          />
+        );
+    }
   };
-
-  const StepIcon = STEP_ICONS[currentStep as keyof typeof STEP_ICONS];
-  const currentStepData = getCurrentStepData();
 
   if (isLoading) {
     return (
-      <div className="container mx-auto py-8">
-        <Card>
-          <CardContent className="flex items-center justify-center py-12">
-            <div className="text-center space-y-3">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-              <p className="text-muted-foreground">Loading analysis data...</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-blue-500" />
+          <p className="text-muted-foreground">Loading analysis data...</p>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="container mx-auto py-8">
-        <Alert variant="destructive">
+      <div className="min-h-screen flex items-center justify-center px-4">
+        <Alert variant="destructive" className="max-w-md">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             Failed to load analysis: {error.message}
@@ -399,213 +543,106 @@ export default function GeneralAnalysisForm() {
   }
 
   return (
-    <div className="container mx-auto py-8 max-w-6xl">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">General Analysis Form</h1>
-        <p className="text-muted-foreground">
-          Review and edit analysis data for Meeting {meetingId}
-        </p>
-      </div>
-
-      {/* Progress Bar */}
-      <div className="mb-8">
-        <p className="text-sm text-muted-foreground mb-4 text-center">Review and edit analysis data for Meeting</p>
-        
-        <div className="relative">
-          {/* Connecting Lines */}
-          <div className="absolute top-5 left-0 right-0 flex items-center px-12">
-            {[1, 2, 3, 4].map(index => (
-              <div 
-                key={index}
-                className={`flex-1 h-0.5 ${
-                  index < currentStep ? 'bg-primary' : 'bg-muted'
-                }`}
-              />
-            ))}
-          </div>
-          
-          <div className="flex items-center justify-between relative">
-            {[1, 2, 3, 4, 5].map((step, index) => (
-              <div key={step} className="relative flex flex-col items-center flex-1">
-                {/* Step Circle */}
-                <button
-                  onClick={() => handleStepChange(step)}
-                  className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all ${
-                    currentStep === step 
-                      ? 'bg-primary text-primary-foreground ring-4 ring-primary/20' 
-                      : step < currentStep 
-                        ? 'bg-primary text-primary-foreground' 
-                        : 'bg-muted text-muted-foreground'
-                  }`}
-                >
-                  {step < currentStep ? (
-                    <CheckCircle2 className="w-5 h-5" />
-                  ) : (
-                    step
-                  )}
-                </button>
-                
-                {/* Step Label */}
-                <span className={`text-xs mt-2 text-center ${
-                  currentStep === step 
-                    ? 'text-primary font-medium' 
-                    : step < currentStep 
-                      ? 'text-foreground' 
-                      : 'text-muted-foreground'
-                }`}>
-                  {STEP_TITLES[step as keyof typeof STEP_TITLES]}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-        
-        {/* Field Progress Counter */}
-        {currentStep <= 3 && (
-          <div className="mt-4 text-center">
-            <span className="text-xs text-muted-foreground">
-              Fields Progress: {getCompletedFieldsCount()} / {getTotalFieldsCount()}
+    <div className="min-h-screen flex flex-col">
+      {/* Progress Header */}
+      <div className="border-b bg-white dark:bg-gray-900 sticky top-0 z-10">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center justify-between mb-2">
+            <h1 className="text-xl font-semibold">General Analysis Form</h1>
+            <span className="text-sm text-muted-foreground">
+              Meeting {meetingId}
             </span>
           </div>
-        )}
+          <div className="flex items-center gap-3">
+            <Progress value={(currentFieldIndex + 1) / totalFields * 100} className="flex-1" />
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+              {currentFieldIndex + 1} / {totalFields}
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* Main Content */}
-      <Card className="mb-6">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <StepIcon className="w-6 h-6 text-primary" />
-              <div>
-                <CardTitle>
-                  Step {currentStep}: {STEP_TITLES[currentStep as keyof typeof STEP_TITLES]}
-                </CardTitle>
-                <CardDescription>
-                  {STEP_DESCRIPTIONS[currentStep as keyof typeof STEP_DESCRIPTIONS]}
-                </CardDescription>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {currentStepData?.isComplete ? (
-                <Badge className="flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Complete
-                </Badge>
-              ) : (
-                <Badge variant="secondary" className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  In Progress
-                </Badge>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-6">
-          {/* Error Display */}
-          {currentStepData?.errors && currentStepData.errors.length > 0 && (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                <div className="space-y-1">
-                  {currentStepData.errors.map((error, idx) => (
-                    <div key={idx}>{error}</div>
-                  ))}
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-2xl">
+          <Card className="border-0 shadow-lg">
+            <CardContent className="p-8 md:p-12">
+              <div className="space-y-8">
+                {/* Field Number and Label */}
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="w-12 h-12 bg-blue-500 text-white rounded-full flex items-center justify-center font-semibold text-lg">
+                      {currentFieldIndex + 1}
+                    </div>
+                  </div>
+                  <div className="flex-1">
+                    <h2 className="text-2xl md:text-3xl font-semibold mb-2">
+                      {currentField?.label}
+                    </h2>
+                    {currentField?.helper && (
+                      <p className="text-muted-foreground">
+                        {currentField.helper}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </AlertDescription>
-            </Alert>
-          )}
 
-          {/* Fields */}
-          {currentStep <= 3 ? (
-            currentStepData?.fields && Object.keys(currentStepData.fields).length > 0 ? (
-              <div className="space-y-6">
-                {Object.entries(currentStepData.fields).map(([fieldName, fieldValue]) => (
-                  <FieldEditor
-                    key={fieldName}
-                    fieldName={fieldName}
-                    field={fieldValue}
-                    onChange={(value) => handleFieldChange(currentStep, fieldName, value)}
-                  />
-                ))}
+                {/* Field Input */}
+                <div className="pl-16">
+                  {renderFieldInput()}
+                </div>
+
+                {/* Navigation Buttons */}
+                <div className="flex justify-between items-center pt-6 border-t">
+                  <Button
+                    onClick={handlePrevious}
+                    disabled={currentFieldIndex === 0}
+                    variant="outline"
+                    size="lg"
+                    data-testid="button-previous"
+                  >
+                    <ChevronLeft className="w-4 h-4 mr-2" />
+                    Previous
+                  </Button>
+                  
+                  <div className="flex gap-3">
+                    {isSaving && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Saving...
+                      </div>
+                    )}
+                    
+                    {currentFieldIndex === totalFields - 1 ? (
+                      <Button
+                        onClick={handleApprove}
+                        size="lg"
+                        className="bg-green-600 hover:bg-green-700"
+                        disabled={isSaving}
+                        data-testid="button-approve"
+                      >
+                        <Check className="w-4 h-4 mr-2" />
+                        Approve & Complete
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={handleNext}
+                        size="lg"
+                        className="bg-blue-500 hover:bg-blue-600"
+                        disabled={isSaving}
+                        data-testid="button-next"
+                      >
+                        Next
+                        <ChevronRight className="w-4 h-4 ml-2" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
-            ) : (
-              <Alert>
-                <Info className="h-4 w-4" />
-                <AlertDescription>
-                  No data available for this step yet. Run the analysis to populate fields.
-                </AlertDescription>
-              </Alert>
-            )
-          ) : (
-            <Alert>
-              <Info className="h-4 w-4" />
-              <AlertDescription>
-                {currentStep === 4 
-                  ? 'Core Role Objectives will be generated after completing Steps 1-3.'
-                  : 'Key Tasks will be generated after Core Role Objectives are created.'}
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Navigation */}
-      <div className="flex items-center justify-between">
-        <Button
-          variant="outline"
-          onClick={() => handleStepChange(currentStep - 1)}
-          disabled={currentStep === 1}
-        >
-          <ChevronLeft className="w-4 h-4 mr-1" />
-          Previous
-        </Button>
-
-        <Button
-          onClick={() => {
-            // Save changes before navigating if on last step
-            if (currentStep === 5 && hasUnsavedChanges) {
-              handleSave();
-            } else {
-              handleStepChange(currentStep + 1);
-            }
-          }}
-          disabled={currentStep === 5}
-        >
-          Approve
-          <ChevronRight className="w-4 h-4 ml-1" />
-        </Button>
+            </CardContent>
+          </Card>
+        </div>
       </div>
-
-      {/* Metadata Info */}
-      {formData && (
-        <Card className="mt-8 border-dashed">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Analysis Metadata</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              <div>
-                <span className="text-muted-foreground">AI Model:</span>
-                <p className="font-medium">{formData.aiModel}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Provider:</span>
-                <p className="font-medium">{formData.aiProvider}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Analyzed:</span>
-                <p className="font-medium">{format(new Date(formData.analyzedAt), 'PPp')}</p>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Participants:</span>
-                <p className="font-medium">{formData.participants.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
