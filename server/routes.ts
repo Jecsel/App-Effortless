@@ -2469,6 +2469,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Analysis Submission API endpoints
+  app.get('/api/analysis-submissions', requireAuth, async (req: any, res: any) => {
+    try {
+      const submissions = await storage.getAnalysisSubmissions();
+      res.json(submissions);
+    } catch (error) {
+      console.error('Error fetching analysis submissions:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch analysis submissions' });
+    }
+  });
+
+  app.get('/api/analysis-submissions/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const id = parseInt(req.params.id);
+      const submission = await storage.getAnalysisSubmissionById(id);
+      
+      if (!submission) {
+        return res.status(404).json({ error: 'Analysis submission not found' });
+      }
+      
+      res.json(submission);
+    } catch (error) {
+      console.error('Error fetching analysis submission:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch analysis submission' });
+    }
+  });
+
+  app.get('/api/analysis-submissions/meeting/:meetingId', requireAuth, async (req: any, res: any) => {
+    try {
+      const meetingId = parseInt(req.params.meetingId);
+      const submissions = await storage.getAnalysisSubmissionsByMeetingId(meetingId);
+      res.json(submissions);
+    } catch (error) {
+      console.error('Error fetching analysis submissions by meeting:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch analysis submissions' });
+    }
+  });
+
+  app.post('/api/analysis-submissions', requireAuth, async (req: any, res: any) => {
+    try {
+      const submissionData = {
+        ...req.body,
+        submittedBy: req.user?.id || null
+      };
+      
+      const submission = await storage.createAnalysisSubmission(submissionData);
+      res.json(submission);
+    } catch (error) {
+      console.error('Error creating analysis submission:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to create analysis submission' });
+    }
+  });
+
+  app.put('/api/analysis-submissions/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updatedSubmission = await storage.updateAnalysisSubmission(id, req.body);
+      
+      if (!updatedSubmission) {
+        return res.status(404).json({ error: 'Analysis submission not found' });
+      }
+      
+      res.json(updatedSubmission);
+    } catch (error) {
+      console.error('Error updating analysis submission:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to update analysis submission' });
+    }
+  });
+
+  app.delete('/api/analysis-submissions/:id', requireAuth, async (req: any, res: any) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAnalysisSubmission(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting analysis submission:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to delete analysis submission' });
+    }
+  });
+
   // Register webhook routes
   const { default: webhookRouter } = await import('./routes/webhookRoutes');
   app.use('/api/webhooks', webhookRouter);
