@@ -34,7 +34,8 @@ import {
   ArrowDown,
   MapPin,
   Share2,
-  ClipboardList
+  ClipboardList,
+  Brain
 } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
@@ -385,6 +386,20 @@ export default function MeetingDetailsTranscriptModal({
                       </div>
                       
                       <div className="flex items-center space-x-2">
+                        {/* View Analysis Button */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            window.open(`/general-analysis/${meeting.id}`, '_blank');
+                          }}
+                          className="flex items-center space-x-1"
+                        >
+                          <Brain className="h-4 w-4" />
+                          <span>View Analysis</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Button>
+
                         {/* EVA Share URL Button */}
                         {shareInfo?.shareToken && (
                           <Button

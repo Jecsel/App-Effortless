@@ -5,8 +5,8 @@
 import { Router } from 'express';
 import { GeneralAnalysisService } from '../services/generalAnalysisService';
 import { storage } from '../storage';
-import { requireAuth } from '../middleware/auth';
-import Sentry from '@sentry/node';
+import { requireAuth } from '../auth';
+import * as Sentry from '@sentry/node';
 
 const router = Router();
 
