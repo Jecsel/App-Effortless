@@ -224,7 +224,7 @@ export class AIWorkflowAnalyzer {
         salesAnalysis: salesAnalysisData
       };
 
-      const prompt = this.buildOperationalInsightsPrompt(context, enhancedPreviousData);
+      const prompt = await this.buildOperationalInsightsPrompt(context, enhancedPreviousData);
       const analysis = await this.extractOperationalInsightsFromTranscript(context.meetingTranscript, prompt);
       
       // Enhance the current challenges with Sales Analysis data if available
@@ -458,9 +458,9 @@ export class AIWorkflowAnalyzer {
         const objectives = allPreviousData?.roleObjectives?.coreObjectives || [];
         const objectivesCount = objectives.length > 0 ? objectives.length : 3; // Only default to 3 if no objectives provided
         
-        // Always use the hardcoded prompt for now
-        const prompt = this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
-        SharedAnalysisLogger.info('Using hardcoded prompt for key tasks analysis');
+        // Use prompt with database support
+        const prompt = await this.buildKeyTasksPrompt(context, allPreviousData, objectivesCount);
+        SharedAnalysisLogger.info('Using prompt for key tasks analysis with database support');
         
         // Analyze transcript to extract key tasks organized by outcomes
         const analysis = await this.extractKeyTasksFromTranscript(context.meetingTranscript, prompt);
@@ -594,7 +594,51 @@ export class AIWorkflowAnalyzer {
   }
 
   // Private helper methods for AI prompt building
-  private static buildPersonalProfilePrompt(context: AIAnalysisContext): string {
+  private static async buildPersonalProfilePrompt(context: AIAnalysisContext): Promise<string> {
+    try {
+      // Try to fetch prompts from database
+      const generalPrompt = await promptService.getPromptWithVariables('general_analysis', {
+        transcriptText: context.meetingTranscript,
+        meetingTitle: context.meetingTitle || 'Business Meeting',
+        participants: context.participantEmails
+      });
+      
+      // Build combined prompt from step1 fields
+      const step1Fields = ['passions', 'personality', 'techComfortLevel', 'freeTimeActivities', 'currentReading'];
+      const fieldPrompts: string[] = [];
+      
+      if (generalPrompt) {
+        fieldPrompts.push(generalPrompt);
+      }
+      
+      for (const fieldKey of step1Fields) {
+        const fieldPrompt = await promptService.getPromptWithVariables(fieldKey, {
+          transcriptText: context.meetingTranscript
+        });
+        if (fieldPrompt) {
+          fieldPrompts.push(`\n### ${fieldKey}:\n${fieldPrompt}`);
+        }
+      }
+      
+      if (fieldPrompts.length > 0) {
+        // Add context and format instructions
+        return `
+          Meeting Duration: ${context.meetingDuration} minutes
+          Participants: ${context.participantEmails.join(', ')}
+          
+          ${fieldPrompts.join('\n\n')}
+          
+          Transcript:
+          ${context.meetingTranscript}
+          
+          Respond with JSON containing extracted fields and confidence scores.
+        `;
+      }
+    } catch (error) {
+      SharedAnalysisLogger.warn('Failed to fetch personal profile prompts from database, using fallback', error);
+    }
+    
+    // Fallback to hardcoded prompt
     return `
       Analyze the following meeting transcript to extract personal profile information about the main client/prospect:
       
@@ -615,15 +659,58 @@ export class AIWorkflowAnalyzer {
     `;
   }
 
-  private static buildBusinessCorePrompt(
+  private static async buildBusinessCorePrompt(
     context: AIAnalysisContext, 
     personalProfile?: Partial<PersonalProfile>
-  ): string {
+  ): Promise<string> {
     const profileContext = personalProfile ? `
       Known personal profile:
       ${JSON.stringify(personalProfile, null, 2)}
     ` : '';
 
+    try {
+      // Try to fetch prompts from database
+      const businessOverviewPrompt = await promptService.getPromptWithVariables('business_overview', {
+        transcriptText: context.meetingTranscript
+      });
+      
+      // Build combined prompt from step2 fields
+      const step2Fields = ['industry_type', 'business_running_length', 'primary_clients', 
+                          'company_values', 'website', 'social_pages', 'software_tools'];
+      const fieldPrompts: string[] = [];
+      
+      if (businessOverviewPrompt) {
+        fieldPrompts.push(`\n### Business Overview:\n${businessOverviewPrompt}`);
+      }
+      
+      for (const fieldKey of step2Fields) {
+        const fieldPrompt = await promptService.getPromptWithVariables(fieldKey, {
+          transcriptText: context.meetingTranscript
+        });
+        if (fieldPrompt) {
+          fieldPrompts.push(`\n### ${fieldKey}:\n${fieldPrompt}`);
+        }
+      }
+      
+      if (fieldPrompts.length > 0) {
+        return `
+          Analyze the following meeting transcript to extract business core information:
+          
+          ${profileContext}
+          
+          ${fieldPrompts.join('\n\n')}
+          
+          Transcript:
+          ${context.meetingTranscript}
+          
+          Respond with JSON containing extracted fields and confidence scores.
+        `;
+      }
+    } catch (error) {
+      SharedAnalysisLogger.warn('Failed to fetch business core prompts from database, using fallback', error);
+    }
+    
+    // Fallback to hardcoded prompt
     return `
       Analyze the following meeting transcript to extract business core information:
       
@@ -645,11 +732,11 @@ export class AIWorkflowAnalyzer {
     `;
   }
 
-  private static buildKeyTasksPrompt(
+  private static async buildKeyTasksPrompt(
     context: AIAnalysisContext,
     previousData?: any,
     objectivesCount?: number
-  ): string {
+  ): Promise<string> {
     const personalContext = previousData?.personalProfile ? `
       PERSONAL PROFILE CONTEXT:
       - Tech Comfort: ${previousData.personalProfile.techComfortLevel || 'Not specified'}
@@ -680,6 +767,36 @@ export class AIWorkflowAnalyzer {
       ).join('\n      ')}
     ` : '';
 
+    try {
+      // Try to fetch key tasks prompt from database
+      const keyTasksPrompt = await promptService.getPromptWithVariables('key_tasks', {
+        transcriptText: context.meetingTranscript,
+        actualObjectivesCount: actualObjectivesCount,
+        objectives: objectives,
+        challengesContext: challengesContext,
+        businessContext: businessContext,
+        personalContext: personalContext
+      });
+      
+      if (keyTasksPrompt) {
+        // Use database prompt with context and variables
+        return `
+          ${personalContext}
+          ${businessContext}
+          ${challengesContext}
+          ${objectivesContext}
+          
+          ${keyTasksPrompt}
+          
+          TRANSCRIPT TO ANALYZE:
+          ${context.meetingTranscript}
+        `;
+      }
+    } catch (error) {
+      SharedAnalysisLogger.warn('Failed to fetch key tasks prompt from database, using fallback', error);
+    }
+
+    // Fallback to hardcoded prompt
     return `
       You are analyzing a business consultation transcript to identify critical tasks organized by core role outcomes.
 
@@ -828,10 +945,10 @@ export class AIWorkflowAnalyzer {
     `;
   }
 
-  private static buildOperationalInsightsPrompt(
+  private static async buildOperationalInsightsPrompt(
     context: AIAnalysisContext,
     previousData?: any
-  ): string {
+  ): Promise<string> {
     const personalContext = previousData?.personalProfile ? `
       PERSONAL PROFILE CONTEXT:
       - Name: ${previousData.personalProfile.fullName || 'Not specified'}
@@ -871,6 +988,53 @@ export class AIWorkflowAnalyzer {
     const industryType = previousData?.businessCore?.industryType || '';
     const industrySpecificPrompt = this.getIndustrySpecificPrompt(industryType);
 
+    try {
+      // Try to fetch prompts from database
+      const challengesPrompt = await promptService.getPromptWithVariables('current_challenges', {
+        transcriptText: context.meetingTranscript
+      });
+      
+      const goalsPrompt = await promptService.getPromptWithVariables('12month_goals', {
+        transcriptText: context.meetingTranscript,
+        industryType: industryType
+      });
+      
+      const teamStructurePrompt = await promptService.getPromptWithVariables('team_structure_description', {
+        transcriptText: context.meetingTranscript
+      });
+      
+      if (challengesPrompt || goalsPrompt || teamStructurePrompt) {
+        // Build prompt with database content, but keep the structured context
+        return `
+          You are an expert business analyst specializing in operational intelligence extraction. 
+          Analyze the meeting transcript to extract comprehensive operational insights.
+
+          ${personalContext}
+          ${businessContext}
+          ${salesAnalysisContext}
+
+          ANALYSIS REQUIREMENTS:
+          
+          ${challengesPrompt ? `### Current Challenges:\n${challengesPrompt}` : ''}
+          ${salesAnalysisContext ? '\n' + salesAnalysisContext : ''}
+          
+          ${goalsPrompt ? `### 12-Month Goals:\n${goalsPrompt}` : ''}
+          
+          ${teamStructurePrompt ? `### Team Structure:\n${teamStructurePrompt}` : ''}
+          
+          ${industrySpecificPrompt}
+
+          ⭐ RESPONSE FORMAT: Return ONLY valid JSON with the exact structure as specified.
+          
+          TRANSCRIPT TO ANALYZE:
+          ${context.meetingTranscript}
+        `;
+      }
+    } catch (error) {
+      SharedAnalysisLogger.warn('Failed to fetch operational insights prompts from database, using fallback', error);
+    }
+
+    // Fallback to hardcoded prompt
     return `
       You are an expert business analyst specializing in operational intelligence extraction. 
       Analyze the meeting transcript to extract comprehensive operational insights.
