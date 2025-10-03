@@ -413,14 +413,14 @@ export function AnalysisPrompts() {
   );
 
   // Fetch prompt mode configuration
-  const { data: promptModeConfig } = useQuery({
+  const { data: promptModeConfig } = useQuery<{useHardcoded: boolean}>({
     queryKey: ['/api/config/prompt-mode'],
     enabled: true
   });
   
   // Update useHardcoded when data changes
   useEffect(() => {
-    if (promptModeConfig) {
+    if (promptModeConfig && typeof promptModeConfig.useHardcoded === 'boolean') {
       setUseHardcoded(promptModeConfig.useHardcoded);
     }
   }, [promptModeConfig]);
