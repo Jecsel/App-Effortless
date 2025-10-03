@@ -27,6 +27,7 @@ import {
   Settings,
   GripVertical
 } from 'lucide-react';
+import { DataStructureTemplate } from '@/components/DataStructureTemplate';
 import {
   Dialog,
   DialogContent,
@@ -707,6 +708,9 @@ export function AnalysisPrompts() {
           </CardContent>
         )}
       </Card>
+
+      {/* Data Structure Template */}
+      <DataStructureTemplate />
 
       <Tabs value={activeCategory} onValueChange={setActiveCategory} className="space-y-4">
         <TabsList className="grid grid-cols-3 lg:grid-cols-6 w-full">
