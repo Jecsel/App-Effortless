@@ -500,7 +500,7 @@ export default function GeneralAnalysisForm() {
           }}
           disabled={currentStep === 5}
         >
-          {currentStep === 5 ? 'Approve' : 'Next'}
+          Approve
           <ChevronRight className="w-4 h-4 ml-1" />
         </Button>
       </div>
