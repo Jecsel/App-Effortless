@@ -109,7 +109,6 @@ function ProtectedRouter() {
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/test-smart-selectors" component={TestSmartSelectors} />
       <Route path="/analysis-prompts" component={AnalysisPrompts} />
-      <Route path="/general-analysis/:meetingId" component={GeneralAnalysisForm} />
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
       </Route>
@@ -163,6 +162,14 @@ function App() {
             </Route>
             <Route path="/shared-analysis/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
+            </Route>
+            {/* Public route for general analysis */}
+            <Route path="/general-analysis/:meetingId">
+              {(params) => (
+                <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+                  <GeneralAnalysisForm />
+                </Suspense>
+              )}
             </Route>
             {/* All other routes require authentication */}
             <Route component={AppContent} />

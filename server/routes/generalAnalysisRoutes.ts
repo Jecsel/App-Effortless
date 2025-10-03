@@ -84,21 +84,11 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
 });
 
 /**
- * Get parsed general analysis for a meeting
+ * Get parsed general analysis for a meeting - PUBLIC ROUTE
  */
-router.get('/api/general-analysis/meeting/:meetingId', requireAuth, async (req: any, res: any) => {
+router.get('/api/general-analysis/meeting/:meetingId', async (req: any, res: any) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
-    const userId = req.user.id;
-    const userRole = req.user.role;
-    
-    // Check meeting access - super_admin can access any meeting
-    if (userRole !== 'super_admin') {
-      const meeting = await storage.getMeetingById(meetingId);
-      if (!meeting || meeting.userId !== userId) {
-        return res.status(403).json({ error: 'Access denied to this meeting' });
-      }
-    }
     
     // Get analysis submissions for this meeting
     const submissions = await storage.getAnalysisSubmissionsByMeetingId(meetingId);
@@ -147,9 +137,9 @@ router.get('/api/general-analysis/meeting/:meetingId', requireAuth, async (req: 
 });
 
 /**
- * Update specific step in general analysis
+ * Update specific step in general analysis - PUBLIC ROUTE
  */
-router.patch('/api/general-analysis/:submissionId/step/:stepNumber', requireAuth, async (req: any, res: any) => {
+router.patch('/api/general-analysis/:submissionId/step/:stepNumber', async (req: any, res: any) => {
   try {
     const submissionId = parseInt(req.params.submissionId);
     const stepNumber = parseInt(req.params.stepNumber);
