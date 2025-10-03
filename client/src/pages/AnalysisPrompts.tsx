@@ -47,6 +47,7 @@ interface AnalysisPrompt {
   category: string;
   fieldName: string | null;
   description: string | null;
+  subtitle: string | null;
   promptTemplate: string;
   variables: any;
   examples: string | null;
@@ -292,11 +293,18 @@ export function AnalysisPrompts() {
                         <AccordionItem key={prompt.id} value={prompt.promptKey}>
                           <AccordionTrigger className="hover:no-underline">
                             <div className="flex items-center justify-between w-full pr-4">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
-                                <Badge variant="outline" className="text-xs">
-                                  v{prompt.version}
-                                </Badge>
+                              <div className="flex flex-col items-start gap-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{prompt.fieldName || prompt.promptKey}</span>
+                                  <Badge variant="outline" className="text-xs">
+                                    v{prompt.version}
+                                  </Badge>
+                                </div>
+                                {prompt.subtitle && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {prompt.subtitle}
+                                  </span>
+                                )}
                               </div>
                               {prompt.description && (
                                 <span className="text-xs text-muted-foreground max-w-[300px] truncate">
