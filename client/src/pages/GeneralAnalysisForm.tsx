@@ -89,7 +89,7 @@ function FieldEditor({ fieldName, field, onChange }: FieldEditorProps) {
   };
 
   const handleSave = () => {
-    let newValue = editValue;
+    let newValue: any = editValue;
     
     // Try to parse as array if contains newlines
     if (editValue.includes('\n')) {
