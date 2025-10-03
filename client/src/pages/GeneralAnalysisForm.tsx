@@ -661,7 +661,7 @@ export default function GeneralAnalysisForm() {
       {/* Main Content */}
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-2xl">
-          <Card className="border-0 shadow-lg">
+          <Card className="border-0">
             <CardContent className="p-8 md:p-12">
               <div className="space-y-8">
                 {/* Field Number and Label */}
