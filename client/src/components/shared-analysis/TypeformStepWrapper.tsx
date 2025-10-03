@@ -150,6 +150,37 @@ export function TypeformStepWrapper({
                       </h2>
                       {/* AI Field Indicator - Consolidate team structure fields into one indicator */}
                       {(() => {
+                        // List of busy impact fields that should not have brain icons (fields 25-30)
+                        const busyImpactFields = [
+                          'quoteResponseScore',
+                          'jobUpdateScore',
+                          'communicationScore',
+                          'projectCompletionScore',
+                          'accuracyScore',
+                          'safetyScore',
+                          'teamCoordinationScore'
+                        ];
+                        
+                        // Skip brain icons for busy impact fields (fields 25-30)
+                        if (busyImpactFields.includes(fieldName || '')) {
+                          // Show normal AI indicator for busy impact fields
+                          return (
+                            <AIFieldIndicator
+                              fieldName={question || fieldName || ''}
+                              fieldValue={fieldValue}
+                              confidence={aiMetadata?.confidence || 0}
+                              evidence={aiMetadata?.evidence || []}
+                              summary={aiMetadata?.summary}
+                              dataSource={aiMetadata?.dataSource || 'unknown'}
+                              analysisTimestamp={aiMetadata?.analysisTimestamp}
+                              hasAnalysis={aiMetadata?.hasAnalysis}
+                              details={aiMetadata?.details}
+                              shareToken={shareToken}
+                              className="mt-1"
+                            />
+                          );
+                        }
+                        
                         // Show special prompt indicator for objectives (Core Role Objectives)
                         if (fieldName === 'objectives') {
                           return (
