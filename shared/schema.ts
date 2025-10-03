@@ -138,6 +138,22 @@ export const analysisPrompts = pgTable("analysis_prompts", {
   isActive: boolean("is_active").default(true),
   version: integer("version").default(1),
   fieldOrder: integer("field_order"), // Order of the field within its category (e.g., 1, 2, 3 for Step 1 fields)
+  fieldConfig: json("field_config").$type<{
+    step: number;
+    fieldName: string;
+    label: string;
+    type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact';
+    placeholder?: string;
+    helper?: string;
+    options?: string[];
+    validation?: {
+      required?: boolean;
+      minLength?: number;
+      maxLength?: number;
+      pattern?: string;
+      message?: string;
+    };
+  }>(), // Field configuration for progressive forms
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: integer("updated_by"), // User ID who last updated

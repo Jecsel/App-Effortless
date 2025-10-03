@@ -7,9 +7,18 @@ import rateLimit from 'express-rate-limit';
 import { Request, Response } from 'express';
 
 /**
- * Get the default IP key generator from express-rate-limit for IPv6 compatibility
+ * Default IP key generator for IPv6 compatibility
  */
-const ipKeyGenerator = rateLimit.keyGenerator;
+const getClientIp = (req: any): string => {
+  // Check for forwarded IP addresses (common in production with proxies)
+  const forwarded = req.headers['x-forwarded-for'] || req.headers['x-real-ip'];
+  if (forwarded) {
+    // Take the first IP if there are multiple
+    return forwarded.toString().split(',')[0].trim();
+  }
+  // Fall back to connection remote address
+  return req.connection?.remoteAddress || req.ip || 'unknown';
+};
 
 /**
  * Custom key generator that uses IP for anonymous users and user ID for authenticated users
@@ -19,8 +28,8 @@ export const keyGenerator = (req: any): string => {
   if (req.user?.id) {
     return `user-${req.user.id}`;
   }
-  // Use the built-in ipKeyGenerator for proper IPv6 handling
-  return ipKeyGenerator(req, {} as any);
+  // Use custom IP getter for proper IPv6 handling
+  return getClientIp(req);
 };
 
 /**
@@ -54,7 +63,7 @@ export const publicApiRateLimiter = rateLimit({
   message: 'Too many requests from this IP, please try again later.',
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => ipKeyGenerator(req, {} as any),
+  keyGenerator: (req) => getClientIp(req),
   skip: (req: any) => req.user?.id ? skipForSuperAdmin(req) : false,
 });
 
@@ -85,7 +94,7 @@ export const generalAnalysisRateLimiter = rateLimit({
   keyGenerator: (req: any) => {
     // Use meeting ID + IP combination for better granularity
     const meetingId = req.params.meetingId || req.params.submissionId || 'unknown';
-    const baseKey = req.user?.id ? `user-${req.user.id}` : ipKeyGenerator(req, {} as any);
+    const baseKey = req.user?.id ? `user-${req.user.id}` : getClientIp(req);
     return `${baseKey}-meeting-${meetingId}`;
   },
   skip: skipForSuperAdmin,

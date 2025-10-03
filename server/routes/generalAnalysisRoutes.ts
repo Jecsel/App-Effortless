@@ -8,6 +8,9 @@ import { storage } from '../storage';
 import { requireAuth } from '../auth';
 import * as Sentry from '@sentry/node';
 import { generalAnalysisRateLimiter, publicApiRateLimiter } from '../middleware/rateLimiter';
+import { db } from '../db';
+import { analysisPrompts } from '@shared/schema';
+import { eq } from 'drizzle-orm';
 
 const router = Router();
 
@@ -191,6 +194,90 @@ router.patch('/api/general-analysis/:submissionId/step/:stepNumber', generalAnal
     Sentry.captureException(error);
     res.status(500).json({ 
       error: 'Failed to update analysis step',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * Get field definitions for progressive form - PUBLIC ROUTE
+ * Returns field configurations from database or defaults if not yet configured
+ */
+router.get('/api/general-analysis/field-definitions', generalAnalysisRateLimiter, async (req: any, res: any) => {
+  try {
+    // Try to fetch field configurations from database
+    const dbFieldConfigs = await db.select()
+      .from(analysisPrompts)
+      .where(eq(analysisPrompts.isActive, true));
+    
+    // If we have field configurations in the database, return them
+    if (dbFieldConfigs.length > 0 && dbFieldConfigs.some(config => config.fieldConfig)) {
+      const fieldDefinitions = dbFieldConfigs
+        .filter(config => config.fieldConfig)
+        .map(config => config.fieldConfig)
+        .sort((a: any, b: any) => {
+          // Sort by step, then by fieldOrder
+          if (a.step !== b.step) {
+            return a.step - b.step;
+          }
+          return (a.fieldOrder || 0) - (b.fieldOrder || 0);
+        });
+      
+      return res.json({
+        source: 'database',
+        fields: fieldDefinitions
+      });
+    }
+    
+    // Default field configurations if not in database
+    const defaultFieldDefinitions = [
+      // Step 1: Personal Profile (9 fields)
+      { step: 1, fieldName: 'fullName', label: 'What is your full name?', type: 'text', placeholder: 'Enter your full name', helper: 'Your complete legal name' },
+      { step: 1, fieldName: 'email', label: 'What is your email address?', type: 'email', placeholder: 'your@email.com', helper: 'We will use this for important communications' },
+      { step: 1, fieldName: 'mobile', label: 'What is your mobile phone number?', type: 'tel', placeholder: '+1 (555) 123-4567', helper: 'Include country code for international numbers' },
+      { step: 1, fieldName: 'birthday', label: 'When is your birthday?', type: 'date', placeholder: 'MM/DD/YYYY', helper: 'We use this to personalize your experience' },
+      { step: 1, fieldName: 'personality', label: 'How would you describe your personality?', type: 'textarea', placeholder: 'Tell us about yourself...', helper: 'Describe your key personality traits and work style' },
+      { step: 1, fieldName: 'passions', label: 'What are you passionate about?', type: 'list', placeholder: 'Add a passion...', helper: 'List your interests and what drives you' },
+      { step: 1, fieldName: 'techComfortLevel', label: 'How comfortable are you with technology?', type: 'select', options: ['beginner', 'intermediate', 'advanced', 'expert'], helper: 'Select your technology proficiency level' },
+      { step: 1, fieldName: 'freeTimeActivities', label: 'What do you like to do in your free time?', type: 'list', placeholder: 'Add an activity...', helper: 'List your hobbies and activities' },
+      { step: 1, fieldName: 'currentReading', label: 'What are you currently reading or learning?', type: 'text', placeholder: 'Books, courses, topics...', helper: 'Share what you are currently studying or reading' },
+      
+      // Step 2: Business Details (8 fields)
+      { step: 2, fieldName: 'website', label: 'What is your business website?', type: 'url', placeholder: 'https://www.example.com', helper: 'Your main business website URL' },
+      { step: 2, fieldName: 'socialPages', label: 'What are your social media pages?', type: 'list', placeholder: 'Add a social media URL...', helper: 'List all your business social media profiles' },
+      { step: 2, fieldName: 'industryType', label: 'What industry are you in?', type: 'text', placeholder: 'e.g., Technology, Healthcare, Retail...', helper: 'Your primary business industry or sector' },
+      { step: 2, fieldName: 'businessDescription', label: 'How would you describe your business?', type: 'textarea', placeholder: 'Describe what your business does...', helper: 'Provide a brief description of your business and its core offerings' },
+      { step: 2, fieldName: 'primaryClientTypes', label: 'Who are your primary clients?', type: 'list', placeholder: 'Add a client type...', helper: 'Describe your target customers or client segments' },
+      { step: 2, fieldName: 'coreCompanyValues', label: 'What are your core company values?', type: 'list', placeholder: 'Add a core value...', helper: 'List the principles that guide your business' },
+      { step: 2, fieldName: 'businessRunningLength', label: 'How long has your business been running?', type: 'text', placeholder: 'e.g., 5 years, Since 2018...', helper: 'When was your business established?' },
+      { step: 2, fieldName: 'currentSoftwareTools', label: 'What software tools do you currently use?', type: 'list', placeholder: 'Add a software tool...', helper: 'List all the software and tools your business uses' },
+      
+      // Step 3: Operational Insights (12 fields)
+      { step: 3, fieldName: 'currentChallenges', label: 'What are your current business challenges?', type: 'list', placeholder: 'Add a challenge...', helper: 'List the main obstacles your business is facing' },
+      { step: 3, fieldName: 'goals12Months', label: 'What are your goals for the next 12 months?', type: 'list', placeholder: 'Add a goal...', helper: 'Define your business objectives for the coming year' },
+      { step: 3, fieldName: 'timeAllocationData', label: 'How do you allocate your time?', type: 'allocation', helper: 'Percentage of time spent on different activities (must total 100%)' },
+      { step: 3, fieldName: 'teamStructureData', label: 'What is your team structure?', type: 'textarea', placeholder: 'Describe your team and organizational structure...', helper: 'Include number of employees, departments, and reporting structure' },
+      { step: 3, fieldName: 'busyImpactData', label: 'How does being busy impact your business?', type: 'impact', helper: 'Rate the impact on different areas of your business (1-10 scale)' },
+      { step: 3, fieldName: 'currentTools', label: 'What tools are you currently using for operations?', type: 'list', placeholder: 'Add a tool...', helper: 'List operational and management tools' },
+      { step: 3, fieldName: 'processImprovements', label: 'What processes need improvement?', type: 'list', placeholder: 'Add a process...', helper: 'Identify areas where efficiency could be improved' },
+      { step: 3, fieldName: 'efficiencyMetrics', label: 'What efficiency metrics do you track?', type: 'list', placeholder: 'Add a metric...', helper: 'List KPIs and metrics you monitor' },
+      { step: 3, fieldName: 'workflowOptimization', label: 'Which workflows need optimization?', type: 'list', placeholder: 'Add a workflow...', helper: 'Identify workflows that could be streamlined' },
+      { step: 3, fieldName: 'technologyGaps', label: 'What technology gaps do you have?', type: 'list', placeholder: 'Add a gap...', helper: 'Areas where technology could help but is missing' },
+      { step: 3, fieldName: 'resourceConstraints', label: 'What resource constraints do you face?', type: 'list', placeholder: 'Add a constraint...', helper: 'Limitations in budget, time, personnel, etc.' },
+      { step: 3, fieldName: 'performanceBottlenecks', label: 'Where are your performance bottlenecks?', type: 'list', placeholder: 'Add a bottleneck...', helper: 'Identify what slows down your operations' },
+    ];
+    
+    res.json({
+      source: 'defaults',
+      fields: defaultFieldDefinitions,
+      message: 'Using default field definitions. Configure in admin panel to customize.'
+    });
+    
+  } catch (error) {
+    console.error('Error fetching field definitions:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to fetch field definitions',
       details: error instanceof Error ? error.message : 'Unknown error'
     });
   }
