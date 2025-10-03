@@ -137,6 +137,7 @@ export const analysisPrompts = pgTable("analysis_prompts", {
   examples: text("examples"), // Example usage or sample outputs
   isActive: boolean("is_active").default(true),
   version: integer("version").default(1),
+  fieldOrder: integer("field_order"), // Order of the field within its category (e.g., 1, 2, 3 for Step 1 fields)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: integer("updated_by"), // User ID who last updated
