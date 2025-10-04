@@ -18,7 +18,7 @@ import type { Meeting, AnalysisVersion } from "@shared/schema";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { useNavigate } from "wouter";
+import { useLocation } from "wouter";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -280,7 +280,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
 
 export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableProps) {
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const [, navigate] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
