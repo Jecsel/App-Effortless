@@ -33,6 +33,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure';
 import { StandardFieldStructure } from '@shared/types/analysisFieldStructure';
 import { FieldAnalysisModal } from '@/components/FieldAnalysisModal';
+import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
 
 // Step titles for the progress indicator
 const STEP_TITLES = [
@@ -389,12 +390,6 @@ export default function GeneralAnalysisForm() {
     if (!currentField) return;
     
     const pendingKey = `${currentField.step}-${currentField.fieldName}`;
-    console.log('handleFieldChange called:', {
-      fieldName: currentField.fieldName,
-      value,
-      pendingKey,
-      currentPendingChanges: pendingChanges
-    });
     setPendingChanges(prev => ({
       ...prev,
       [pendingKey]: value
@@ -467,7 +462,6 @@ export default function GeneralAnalysisForm() {
     if (!currentField) return null;
     
     const value = getFieldValue();
-    console.log('renderFieldInput for:', currentField.fieldName, 'value:', value, 'pendingChanges:', pendingChanges);
     
     switch (currentField.type) {
       case 'text':
@@ -522,6 +516,24 @@ export default function GeneralAnalysisForm() {
               })}
             </SelectContent>
           </Select>
+        );
+      
+      case 'multi-select-searchable':
+        const searchableValues = Array.isArray(value) ? value : value ? [value] : [];
+        return (
+          <SearchableMultiSelect
+            options={currentField.options?.map((opt: any) => ({
+              value: typeof opt === 'string' ? opt : opt.value,
+              label: typeof opt === 'string' ? opt.charAt(0).toUpperCase() + opt.slice(1) : opt.label,
+              description: typeof opt === 'object' ? opt.description : undefined,
+              category: typeof opt === 'object' ? opt.category : undefined,
+            })) || []}
+            value={searchableValues}
+            onChange={handleFieldChange}
+            placeholder={currentField.placeholder || "Search and select..."}
+            searchPlaceholder={currentField.searchPlaceholder || "Search options..."}
+            className="text-base sm:text-lg"
+          />
         );
       
       case 'multi-select':
