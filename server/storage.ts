@@ -753,14 +753,23 @@ export class DatabaseStorage implements IStorage {
     // Update the prompt with new version
     // Note: Drizzle ORM automatically handles the camelCase to snake_case mapping
     // for column names when using the schema definition
+    
+    // Build update data, handling null fieldConfig specially
+    const updateData: any = {
+      ...updates,
+      version: (currentPrompt.version || 0) + 1,
+      updatedAt: new Date(),
+      updatedBy: userId
+    };
+    
+    // Remove fieldConfig from update if it's null to preserve existing value
+    if (updateData.fieldConfig === null) {
+      delete updateData.fieldConfig;
+    }
+    
     const [updatedPrompt] = await db
       .update(analysisPrompts)
-      .set({
-        ...updates,
-        version: (currentPrompt.version || 0) + 1,
-        updatedAt: new Date(),
-        updatedBy: userId
-      })
+      .set(updateData)
       .where(eq(analysisPrompts.id, id))
       .returning();
     
