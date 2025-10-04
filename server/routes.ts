@@ -2371,6 +2371,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const promptId = parseInt(req.params.id);
       const userId = req.user?.id || 1;
       
+      // Log the incoming request data to debug
+      console.log('UPDATE PROMPT REQUEST:', {
+        promptId,
+        userId,
+        body: req.body,
+        fieldConfig: req.body.fieldConfig,
+        promptQuestion: req.body.promptQuestion
+      });
+      
       const updatedPrompt = await storage.updateAnalysisPrompt(promptId, req.body, userId);
       
       if (!updatedPrompt) {
@@ -2382,7 +2391,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(updatedPrompt);
     } catch (error) {
-      console.error('Error updating prompt:', error);
+      console.error('Error updating prompt - FULL ERROR:', error);
+      console.error('Error stack trace:', (error as Error).stack);
+      console.error('Error message:', (error as Error).message);
       Sentry.captureException(error);
       res.status(500).json({ error: 'Failed to update prompt' });
     }
