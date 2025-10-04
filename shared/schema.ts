@@ -142,7 +142,7 @@ export const analysisPrompts = pgTable("analysis_prompts", {
     step: number;
     fieldName: string;
     label: string;
-    type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact';
+    type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores';
     placeholder?: string;
     helper?: string;
     options?: string[];

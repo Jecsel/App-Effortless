@@ -680,7 +680,7 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                       </div>
                       <div>
                         <span className="font-medium">Type:</span> <Badge variant="secondary" className="text-xs">
-                          {fieldTypeOptions.find(opt => opt.value === prompt.fieldConfig.type)?.label || prompt.fieldConfig.type}
+                          {fieldTypeOptions.find(opt => opt.value === prompt.fieldConfig?.type)?.label || prompt.fieldConfig?.type}
                         </Badge>
                       </div>
                     </div>
