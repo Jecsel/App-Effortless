@@ -324,13 +324,33 @@ export default function GeneralAnalysisForm() {
       }
       // Transform sales analysis data to match expected format
       const data = await response.json();
+      
+      // Map sales analysis fields to their appropriate steps
+      const fields = {
+        // Step 3 - Operational Insights fields
+        currentChallenges: data.currentChallenges,
+        goals12Months: data.goals12Months,
+        timeAllocation: data.timeAllocation,
+        teamStructure: data.teamStructure,
+        busyImpact: data.busyImpact,
+        companyValues: data.companyValues,
+        primaryClientTypes: data.primaryClientTypes,
+        coreClientNeeds: data.coreClientNeeds,
+        softwareTools: data.softwareTools,
+        website: data.website,
+        quoteInfo: data.quoteInfo,
+        currentServiceOffering: data.currentServiceOffering,
+        keyProjects: data.keyProjects,
+        roleSpecifications: data.roleSpecifications
+      };
+      
       return {
         submissionId: data.id,
         analysis: {
           steps: [
             { step: 1, title: 'Personal Profile', fields: {} },
             { step: 2, title: 'Business Profile', fields: {} },
-            { step: 3, title: 'Operational Insights', fields: data || {} },
+            { step: 3, title: 'Operational Insights', fields: fields },
             { step: 4, title: 'Core Role Objectives', fields: {} },
             { step: 5, title: 'Key Tasks', fields: {} }
           ]
