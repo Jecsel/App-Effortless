@@ -444,7 +444,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
         
         // Navigate to the general analysis form
         setTimeout(() => {
-          navigate(`/general-analysis/${meeting.id}`);
+          navigate(`/general-analysis/meeting/${meeting.id}`);
         }, 1000);
         
         eventSource.close();
