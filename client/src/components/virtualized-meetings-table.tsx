@@ -395,7 +395,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
       setAnalyzingMeetingId(meeting.id);
       
       // Create an EventSource for the streaming endpoint
-      const eventSource = new EventSource(`/api/meetings/${meeting.id}/analyze-stream`);
+      const eventSource = new EventSource(`/api/sales-analysis/meetings/${meeting.id}/analyze-stream`);
       
       let analysisComplete = false;
       
