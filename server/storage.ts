@@ -336,8 +336,9 @@ export class DatabaseStorage implements IStorage {
       .values(analysis)
       .returning();
     
-    // Trigger TaskSync after sales analysis creation if it has key tasks
-    if (created && created.keyTasks && created.keyTasks.length > 0) {
+    // Trigger TaskSync after sales analysis creation
+    // Note: keyTasks is on meetings table, not salesAnalyses
+    if (created) {
       this.triggerTaskSyncAfterAnalysis(created.meetingId).catch(error => {
         console.error('[TaskSync] Failed to trigger sync after sales analysis:', error);
       });
@@ -614,7 +615,7 @@ export class DatabaseStorage implements IStorage {
   async createApiKey(insertApiKey: InsertApiKey): Promise<ApiKey> {
     const [apiKey] = await db
       .insert(apiKeys)
-      .values(insertApiKey)
+      .values([insertApiKey])
       .returning();
     return apiKey;
   }
@@ -647,7 +648,7 @@ export class DatabaseStorage implements IStorage {
   async createApiKeyUsage(insertUsage: InsertApiKeyUsage): Promise<ApiKeyUsage> {
     const [usage] = await db
       .insert(apiKeyUsage)
-      .values(insertUsage)
+      .values([insertUsage])
       .returning();
     return usage;
   }
@@ -656,8 +657,8 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(apiKeyUsage)
-      .where(eq(apiKeyUsage.apiKeyId, apiKeyId))
-      .orderBy(desc(apiKeyUsage.createdAt))
+      .where(eq(apiKeyUsage.api_key_id, apiKeyId))
+      .orderBy(desc(apiKeyUsage.created_at))
       .limit(limit);
   }
 
@@ -665,13 +666,13 @@ export class DatabaseStorage implements IStorage {
     const stats = await db
       .select({
         totalRequests: sql<number>`count(*)`,
-        successfulRequests: sql<number>`count(*) filter (where ${apiKeyUsage.responseStatus} >= 200 and ${apiKeyUsage.responseStatus} < 400)`,
-        errorRequests: sql<number>`count(*) filter (where ${apiKeyUsage.responseStatus} >= 400)`,
-        avgResponseTime: sql<number>`avg(${apiKeyUsage.responseTime})`,
-        lastUsed: sql<Date>`max(${apiKeyUsage.createdAt})`
+        successfulRequests: sql<number>`count(*) filter (where ${apiKeyUsage.response_status} >= 200 and ${apiKeyUsage.response_status} < 400)`,
+        errorRequests: sql<number>`count(*) filter (where ${apiKeyUsage.response_status} >= 400)`,
+        avgResponseTime: sql<number>`avg(${apiKeyUsage.response_time})`,
+        lastUsed: sql<Date>`max(${apiKeyUsage.created_at})`
       })
       .from(apiKeyUsage)
-      .where(eq(apiKeyUsage.apiKeyId, apiKeyId));
+      .where(eq(apiKeyUsage.api_key_id, apiKeyId));
 
     return stats[0] || {
       totalRequests: 0,
@@ -716,7 +717,7 @@ export class DatabaseStorage implements IStorage {
   async createAnalysisPrompt(insertPrompt: InsertAnalysisPrompt): Promise<AnalysisPrompt> {
     const [prompt] = await db
       .insert(analysisPrompts)
-      .values(insertPrompt)
+      .values([insertPrompt])
       .returning();
     return prompt;
   }
@@ -783,15 +784,15 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async createAnalysisPromptHistory(insertHistory: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY> {
+  async createAnalysisPromptHistory(insertHistory: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistory> {
     const [history] = await db
       .insert(analysisPromptHistory)
-      .values(insertHistory)
+      .values([insertHistory])
       .returning();
     return history;
   }
 
-  async getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]> {
+  async getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistory[]> {
     return await db
       .select()
       .from(analysisPromptHistory)

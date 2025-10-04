@@ -1682,7 +1682,7 @@ export const insertAnalysisPromptHistorySchema = createInsertSchema(analysisProm
 
 export type AnalysisPrompt = typeof analysisPrompts.$inferSelect;
 export type InsertAnalysisPrompt = z.infer<typeof insertAnalysisPromptSchema>;
-export type AnalysisPromptHistorY = typeof analysisPromptHistory.$inferSelect;
+export type AnalysisPromptHistory = typeof analysisPromptHistory.$inferSelect;
 export type InsertAnalysisPromptHistory = z.infer<typeof insertAnalysisPromptHistorySchema>;
 
 // API Key Management Tables

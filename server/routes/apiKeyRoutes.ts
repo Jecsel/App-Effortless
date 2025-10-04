@@ -187,14 +187,14 @@ router.post('/', requireAdmin, async (req: AuthenticatedRequest, res) => {
     // Create API key record
     const apiKeyData = {
       name,
-      keyHash,
-      keyPrefix,
+      key_hash: keyHash,
+      key_prefix: keyPrefix,
       permissions,
       created_by: req.user.id,
       description: description || null,
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-      ipWhitelist: ipWhitelist || null,
-      rateLimit: rateLimit || null,
+      expires_at: expiresAt ? new Date(expiresAt) : null,
+      ip_whitelist: ipWhitelist || null,
+      rate_limit: rateLimit || null,
     };
     
     const apiKey = await storage.createApiKey(apiKeyData);
@@ -340,10 +340,16 @@ router.put('/:id', requireAdmin, async (req: AuthenticatedRequest, res) => {
     }
     
     // Convert expiresAt to Date if provided
-    const updateData = {
-      ...updates,
-      expiresAt: updates.expiresAt ? new Date(updates.expiresAt) : (updates.expiresAt === null ? null : undefined),
-    };
+    const updateData: any = {};
+    
+    // Map frontend camelCase to database snake_case
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.permissions !== undefined) updateData.permissions = updates.permissions;
+    if (updates.description !== undefined) updateData.description = updates.description;
+    if (updates.expiresAt !== undefined) updateData.expires_at = updates.expiresAt ? new Date(updates.expiresAt) : null;
+    if (updates.ipWhitelist !== undefined) updateData.ip_whitelist = updates.ipWhitelist;
+    if (updates.rateLimit !== undefined) updateData.rate_limit = updates.rateLimit;
+    if (updates.isActive !== undefined) updateData.is_active = updates.isActive;
     
     const updatedKey = await storage.updateApiKey(id, updateData);
     
