@@ -225,14 +225,17 @@ export class DatabaseStorage implements IStorage {
     if (insertMeeting.zoomMeetingId) {
       const [createdMeeting] = await db
         .insert(meetings)
-        .values([insertMeeting])
+        .values([{
+          ...insertMeeting,
+          participants: insertMeeting.participants as Array<{name: string, email?: string}>
+        }])
         .onConflictDoUpdate({
           target: meetings.zoomMeetingId,
           set: {
             title: insertMeeting.title,
             startTime: insertMeeting.startTime,
             duration: insertMeeting.duration,
-            participants: insertMeeting.participants,
+            participants: insertMeeting.participants as Array<{name: string, email?: string}>,
             status: insertMeeting.status,
           }
         })
@@ -242,7 +245,10 @@ export class DatabaseStorage implements IStorage {
       // For manual meetings, just insert without conflict resolution
       const [createdMeeting] = await db
         .insert(meetings)
-        .values([insertMeeting])
+        .values([{
+          ...insertMeeting,
+          participants: insertMeeting.participants as Array<{name: string, email?: string}>
+        }])
         .returning();
       meeting = createdMeeting;
     }
@@ -280,7 +286,15 @@ export class DatabaseStorage implements IStorage {
   async createTranscript(insertTranscript: InsertTranscript): Promise<Transcript> {
     const [transcript] = await db
       .insert(transcripts)
-      .values([insertTranscript])
+      .values([{
+        ...insertTranscript,
+        content: insertTranscript.content as Array<{
+          speaker: string;
+          text: string;
+          timestamp: string;
+          duration?: number;
+        }>
+      }])
       .returning();
     
     // Trigger auto-analysis for all meetings with transcripts
@@ -288,7 +302,7 @@ export class DatabaseStorage implements IStorage {
       const { onTranscriptDownloaded } = await import('./services/autoAnalysisService');
       await onTranscriptDownloaded(
         transcript.meetingId,
-        transcript.content
+        JSON.stringify(transcript.content)
       );
     } catch (error) {
       console.error('Failed to trigger auto-analysis for transcript:', error);
@@ -310,7 +324,19 @@ export class DatabaseStorage implements IStorage {
   async createAnalysis(insertAnalysis: InsertAnalysis): Promise<Analysis> {
     const [analysis] = await db
       .insert(analyses)
-      .values([insertAnalysis])
+      .values([{
+        ...insertAnalysis,
+        keywords: insertAnalysis.keywords as Array<{
+          word: string;
+          count: number;
+          relevance: number;
+        }>,
+        actionItems: insertAnalysis.actionItems as Array<{
+          item: string;
+          priority: 'high' | 'medium' | 'low';
+          context: string;
+        }>
+      }])
       .returning();
     
     // Trigger TaskSync after analysis creation (runs in background)
@@ -613,11 +639,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createApiKey(insertApiKey: InsertApiKey): Promise<ApiKey> {
+    // Generate the API key and hash
+    const { generateApiKey, hashApiKey } = await import('./apiKeyAuth');
+    const fullKey = generateApiKey();
+    const keyHash = hashApiKey(fullKey);
+    const keyPrefix = fullKey.substring(0, 15); // eva_live_ + first 6 chars
+    
     const [apiKey] = await db
       .insert(apiKeys)
-      .values([insertApiKey])
+      .values([{
+        ...insertApiKey,
+        key_hash: keyHash,
+        key_prefix: keyPrefix,
+        permissions: insertApiKey.permissions as string[]
+      }])
       .returning();
-    return apiKey;
+    
+    // Return the API key with the full key (only time it's exposed)
+    return { ...apiKey, full_key: fullKey } as ApiKey & { full_key: string };
   }
 
   async updateApiKey(id: number, updates: Partial<ApiKey>): Promise<ApiKey | undefined> {
@@ -717,7 +756,25 @@ export class DatabaseStorage implements IStorage {
   async createAnalysisPrompt(insertPrompt: InsertAnalysisPrompt): Promise<AnalysisPrompt> {
     const [prompt] = await db
       .insert(analysisPrompts)
-      .values([insertPrompt])
+      .values([{
+        ...insertPrompt,
+        variables: insertPrompt.variables as string[] | undefined,
+        fieldConfig: insertPrompt.fieldConfig ? {
+          step: insertPrompt.fieldConfig.step,
+          fieldName: insertPrompt.fieldConfig.fieldName,
+          label: insertPrompt.fieldConfig.label,
+          type: insertPrompt.fieldConfig.type as 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores',
+          placeholder: insertPrompt.fieldConfig.placeholder as string | undefined,
+          helper: insertPrompt.fieldConfig.helper as string | undefined,
+          options: insertPrompt.fieldConfig.options as string[] | undefined,
+          validation: insertPrompt.fieldConfig.validation as {
+            required?: boolean;
+            minLength?: number;
+            maxLength?: number;
+            pattern?: string;
+          } | undefined
+        } : undefined
+      }])
       .returning();
     return prompt;
   }
@@ -803,7 +860,25 @@ export class DatabaseStorage implements IStorage {
   async createAnalysisPromptHistory(insertHistory: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistory> {
     const [history] = await db
       .insert(analysisPromptHistory)
-      .values([insertHistory])
+      .values([{
+        ...insertHistory,
+        variables: insertHistory.variables as string[] | undefined,
+        fieldConfig: insertHistory.fieldConfig ? {
+          step: insertHistory.fieldConfig.step,
+          fieldName: insertHistory.fieldConfig.fieldName,
+          label: insertHistory.fieldConfig.label,
+          type: insertHistory.fieldConfig.type as 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores',
+          placeholder: insertHistory.fieldConfig.placeholder as string | undefined,
+          helper: insertHistory.fieldConfig.helper as string | undefined,
+          options: insertHistory.fieldConfig.options as string[] | undefined,
+          validation: insertHistory.fieldConfig.validation as {
+            required?: boolean;
+            minLength?: number;
+            maxLength?: number;
+            pattern?: string;
+          } | undefined
+        } : undefined
+      }])
       .returning();
     return history;
   }
