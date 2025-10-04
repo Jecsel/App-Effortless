@@ -50,6 +50,14 @@ interface FieldDefinition {
   placeholder?: string;
   helper?: string;
   options?: string[];
+  required?: boolean;
+  validation?: {
+    min?: number;
+    max?: number;
+    minLength?: number;
+    maxLength?: number;
+    pattern?: string;
+  };
 }
 
 interface DynamicListInputProps {
@@ -282,11 +290,10 @@ export default function GeneralAnalysisForm() {
   const currentField = fieldDefinitions[currentFieldIndex];
   const totalFields = fieldDefinitions.length;
   
-  // Function to get the current step number based on field index
+  // Function to get the current step number from the field definition
   const getCurrentStepNumber = (fieldIndex: number): number => {
-    if (fieldIndex < 9) return 1; // Fields 1-9: Step 1
-    if (fieldIndex < 17) return 2; // Fields 10-17: Step 2
-    return 3; // Fields 18-31: Step 3
+    const field = fieldDefinitions[fieldIndex];
+    return field?.step || 1;
   };
   
   // Function to get step status
@@ -454,6 +461,7 @@ export default function GeneralAnalysisForm() {
       case 'tel':
       case 'url':
       case 'date':
+      case 'number':
         return (
           <Input
             type={currentField.type}
@@ -461,6 +469,10 @@ export default function GeneralAnalysisForm() {
             onChange={(e) => handleFieldChange(e.target.value)}
             placeholder={currentField.placeholder}
             className="text-base sm:text-lg"
+            required={currentField.required}
+            min={currentField.validation?.min}
+            max={currentField.validation?.max}
+            pattern={currentField.validation?.pattern}
             data-testid={`input-${currentField.fieldName}`}
           />
         );
@@ -551,7 +563,7 @@ export default function GeneralAnalysisForm() {
         <Alert variant="destructive" className="max-w-md">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {fieldError ? `Failed to load form configuration: ${fieldError.message}` : `Failed to load analysis: ${error.message}`}
+            {fieldError ? `Failed to load form configuration: ${(fieldError as any)?.message || 'Unknown error'}` : `Failed to load analysis: ${(error as any)?.message || 'Unknown error'}`}
           </AlertDescription>
         </Alert>
       </div>

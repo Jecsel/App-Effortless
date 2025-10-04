@@ -37,7 +37,7 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
       meetingId,
       transcript.rawText,
       meeting.participants.map((p: any) => p.name || p.email || 'Unknown'),
-      meeting.recordingUrl,
+      meeting.recordingUrls?.[0] || null,
       meeting.duration
     );
     
@@ -61,7 +61,6 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
       const newSubmission = await storage.createAnalysisSubmission({
         meetingId,
         submittedBy: req.user?.id || null,
-        status: 'in_progress',
         generalAnalysis: JSON.stringify(generalAnalysis),
         personalDetails: JSON.stringify(generalAnalysis.steps[0]?.fields || {}),
         businessDetails: JSON.stringify(generalAnalysis.steps[1]?.fields || {}),
@@ -111,7 +110,6 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
         return res.json({
           submissionId: submission.id,
           analysis: parsedAnalysis,
-          status: submission.status,
           createdAt: submission.createdAt,
           updatedAt: submission.updatedAt
         });
@@ -122,7 +120,6 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
     res.json({
       submissionId: submission.id,
       analysis: null,
-      status: submission.status,
       personalDetails: submission.personalDetails ? JSON.parse(submission.personalDetails) : null,
       businessDetails: submission.businessDetails ? JSON.parse(submission.businessDetails) : null,
       operationDetails: submission.operationDetails ? JSON.parse(submission.operationDetails) : null,
@@ -205,28 +202,70 @@ router.patch('/api/general-analysis/:submissionId/step/:stepNumber', generalAnal
  */
 router.get('/api/general-analysis/field-definitions', generalAnalysisRateLimiter, async (req: any, res: any) => {
   try {
-    // Try to fetch field configurations from database
+    // Try to fetch field configurations from database for steps 1-3
     const dbFieldConfigs = await db.select()
       .from(analysisPrompts)
       .where(eq(analysisPrompts.isActive, true));
     
-    // If we have field configurations in the database, return them
-    if (dbFieldConfigs.length > 0 && dbFieldConfigs.some(config => config.fieldConfig)) {
-      const fieldDefinitions = dbFieldConfigs
-        .filter(config => config.fieldConfig)
-        .map(config => config.fieldConfig)
-        .sort((a: any, b: any) => {
-          // Sort by step, then by fieldOrder
-          if (a.step !== b.step) {
-            return a.step - b.step;
-          }
-          return (a.fieldOrder || 0) - (b.fieldOrder || 0);
-        });
-      
-      return res.json({
-        source: 'database',
-        fields: fieldDefinitions
+    // Filter and transform field configurations from steps 1-3
+    const stepConfigs = dbFieldConfigs
+      .filter(config => ['step1', 'step2', 'step3'].includes(config.category))
+      .sort((a, b) => {
+        // Sort by category (step) first, then by field_order
+        if (a.category !== b.category) {
+          const stepA = parseInt(a.category.replace('step', ''));
+          const stepB = parseInt(b.category.replace('step', ''));
+          return stepA - stepB;
+        }
+        // Within same step, sort by field_order (nulls last)
+        const orderA = a.fieldOrder ?? 999;
+        const orderB = b.fieldOrder ?? 999;
+        return orderA - orderB;
       });
+    
+    if (stepConfigs.length > 0) {
+      const fieldDefinitions: any[] = [];
+      
+      // Process each step's configurations
+      stepConfigs.forEach(config => {
+        if (config.fieldConfig) {
+          const fieldConfig = typeof config.fieldConfig === 'string' 
+            ? JSON.parse(config.fieldConfig) 
+            : config.fieldConfig;
+          
+          // Determine step number from category
+          const stepNumber = parseInt(config.category.replace('step', ''));
+          
+          // Transform database format to frontend format
+          const transformedField = {
+            step: stepNumber,
+            fieldName: fieldConfig.fieldName || config.fieldName,
+            label: fieldConfig.label || config.promptQuestion || '',
+            type: fieldConfig.inputType || 'text',
+            placeholder: fieldConfig.placeholder,
+            helper: fieldConfig.helperText,
+            // Transform options from object array to string array for select fields
+            options: fieldConfig.options?.map((opt: any) => 
+              typeof opt === 'string' ? opt : opt.value
+            ),
+            required: fieldConfig.required,
+            validation: fieldConfig.validation,
+            fieldOrder: config.fieldOrder // Include field order for future ordering needs
+          };
+          
+          fieldDefinitions.push(transformedField);
+        }
+      });
+      
+      // Fields are already sorted by the database query (by category/step and field_order)
+      // No additional sorting needed
+      
+      if (fieldDefinitions.length > 0) {
+        return res.json({
+          source: 'database',
+          fields: fieldDefinitions
+        });
+      }
     }
     
     // Default field configurations if not in database
