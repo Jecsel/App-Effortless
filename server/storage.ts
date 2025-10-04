@@ -651,7 +651,7 @@ export class DatabaseStorage implements IStorage {
         ...insertApiKey,
         key_hash: keyHash,
         key_prefix: keyPrefix,
-        permissions: insertApiKey.permissions as string[]
+        permissions: (insertApiKey.permissions || []) as string[]
       }])
       .returning();
     
@@ -819,6 +819,25 @@ export class DatabaseStorage implements IStorage {
       updatedBy: userId
     };
     
+    // Apply type casting to fieldConfig if it exists in updates
+    if (updates.fieldConfig && updateData.fieldConfig) {
+      updateData.fieldConfig = {
+        step: updates.fieldConfig.step,
+        fieldName: updates.fieldConfig.fieldName,
+        label: updates.fieldConfig.label,
+        type: updates.fieldConfig.type as 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores',
+        placeholder: updates.fieldConfig.placeholder as string | undefined,
+        helper: updates.fieldConfig.helper as string | undefined,
+        options: updates.fieldConfig.options as string[] | undefined,
+        validation: updates.fieldConfig.validation as {
+          required?: boolean;
+          minLength?: number;
+          maxLength?: number;
+          pattern?: string;
+        } | undefined
+      };
+    }
+    
     // Remove fieldConfig from update if it's null to preserve existing value
     if (updateData.fieldConfig === null) {
       delete updateData.fieldConfig;
@@ -827,6 +846,11 @@ export class DatabaseStorage implements IStorage {
     // Remove promptQuestion from update if it's empty string to preserve existing value
     if (updateData.promptQuestion === '') {
       delete updateData.promptQuestion;
+    }
+    
+    // Apply type casting for variables if present
+    if (updateData.variables) {
+      updateData.variables = updateData.variables as string[] | undefined;
     }
     
     const [updatedPrompt] = await db
