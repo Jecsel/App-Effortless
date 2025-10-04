@@ -647,12 +647,18 @@ export class DatabaseStorage implements IStorage {
     
     const [apiKey] = await db
       .insert(apiKeys)
-      .values([{
-        ...insertApiKey,
+      .values({
+        name: insertApiKey.name,
+        permissions: (insertApiKey.permissions || []) as string[],
+        created_by: insertApiKey.created_by,
+        is_active: insertApiKey.is_active ?? true,
+        expires_at: insertApiKey.expires_at,
+        description: insertApiKey.description,
+        ip_whitelist: insertApiKey.ip_whitelist as string[] | undefined,
+        rate_limit: insertApiKey.rate_limit,
         key_hash: keyHash,
-        key_prefix: keyPrefix,
-        permissions: (insertApiKey.permissions || []) as string[]
-      }])
+        key_prefix: keyPrefix
+      })
       .returning();
     
     // Return the API key with the full key (only time it's exposed)
@@ -828,7 +834,7 @@ export class DatabaseStorage implements IStorage {
         type: updates.fieldConfig.type as 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores',
         placeholder: updates.fieldConfig.placeholder as string | undefined,
         helper: updates.fieldConfig.helper as string | undefined,
-        options: updates.fieldConfig.options as string[] | undefined,
+        options: updates.fieldConfig.options as Array<{value: string; label: string}> | undefined,
         validation: updates.fieldConfig.validation as {
           required?: boolean;
           minLength?: number;
