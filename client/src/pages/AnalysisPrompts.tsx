@@ -78,7 +78,7 @@ interface FieldConfig {
   type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores';
   placeholder?: string;
   helper?: string;
-  options?: string[];
+  options?: (string | { label: string; value: string })[];
   validation?: {
     required?: boolean;
     minLength?: number;
@@ -450,10 +450,15 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                           {(editedFieldConfig.options || []).map((option, index) => (
                             <div key={index} className="flex gap-2">
                               <Input
-                                value={option}
+                                value={typeof option === 'string' ? option : (option as any).label || (option as any).value || ''}
                                 onChange={(e) => {
                                   const newOptions = [...(editedFieldConfig.options || [])];
-                                  newOptions[index] = e.target.value;
+                                  // Preserve the structure if it's an object, otherwise just save as string
+                                  if (typeof option === 'object') {
+                                    newOptions[index] = { ...(option as any), label: e.target.value };
+                                  } else {
+                                    newOptions[index] = e.target.value;
+                                  }
                                   setEditedFieldConfig({
                                     ...editedFieldConfig,
                                     options: newOptions
@@ -484,9 +489,18 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                             size="sm"
                             variant="outline"
                             onClick={() => {
+                              // Check if existing options are objects or strings
+                              const existingOptions = editedFieldConfig.options || [];
+                              const hasObjectOptions = existingOptions.some(opt => typeof opt === 'object');
+                              
+                              // Add new option in the same format
+                              const newOption = hasObjectOptions 
+                                ? { label: '', value: '' }
+                                : '';
+                              
                               setEditedFieldConfig({
                                 ...editedFieldConfig,
-                                options: [...(editedFieldConfig.options || []), '']
+                                options: [...existingOptions, newOption]
                               });
                             }}
                             data-testid={`button-add-option-${prompt.id}`}
@@ -700,7 +714,7 @@ const SortablePromptItem = forwardRef<HTMLDivElement, SortablePromptItemProps>(
                         <div className="flex flex-wrap gap-1 mt-1">
                           {prompt.fieldConfig.options.map((opt, idx) => (
                             <Badge key={idx} variant="outline" className="text-xs">
-                              {opt}
+                              {typeof opt === 'string' ? opt : (opt as any).label || (opt as any).value || JSON.stringify(opt)}
                             </Badge>
                           ))}
                         </div>
