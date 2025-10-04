@@ -16,8 +16,9 @@ import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import { AnalysisVersionModal } from "./shared-analysis/AnalysisVersionModal";
 import type { Meeting, AnalysisVersion } from "@shared/schema";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useNavigate } from "wouter";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -38,14 +39,16 @@ interface MeetingRowData {
   onSendSms: (meeting: Meeting) => void;
   onSendEmail: (meeting: Meeting) => void;
   onUpdateGhl: (meeting: Meeting) => void;
+  analyzingMeetingId: number | null;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
+  const isAnalyzing = analyzingMeetingId === meeting.id;
   
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -177,12 +180,41 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
                 e.stopPropagation();
                 onViewAnalysis(meeting);
               }}
-              className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700"
+              disabled={isAnalyzing}
+              className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
               title="Analyze meeting"
               data-testid={`button-analyze-${meeting.id}`}
             >
-              <Brain className="w-3 h-3 mr-1" />
-              Analyze
+              {isAnalyzing ? (
+                <>
+                  <svg
+                    className="animate-spin h-3 w-3 mr-1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <Brain className="w-3 h-3 mr-1" />
+                  Analyze
+                </>
+              )}
             </Button>
             
             <Button
@@ -248,6 +280,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
 
 export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableProps) {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
@@ -272,6 +305,7 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     currentVersion: AnalysisVersion | null;
     currentCompletion: number;
   } | null>(null);
+  const [analyzingMeetingId, setAnalyzingMeetingId] = useState<number | null>(null);
   
   // Interactive analysis modal state
   const [showInteractiveModal, setShowInteractiveModal] = useState(false);
@@ -356,12 +390,107 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     });
   }, [meetings, searchTerm, filter, meetingTypeFilter, userFilter, analysisTasksFilter, batchData]);
 
-  const handleViewAnalysis = useMemo(() => (meeting: Meeting) => {
-
-    setSelectedMeeting(meeting);
-    setShowAnalysisModal(true);
-
-  }, [showAnalysisModal, selectedMeeting]);
+  const handleViewAnalysis = useMemo(() => async (meeting: Meeting) => {
+    try {
+      setAnalyzingMeetingId(meeting.id);
+      
+      // Create an EventSource for the streaming endpoint
+      const eventSource = new EventSource(`/api/meetings/${meeting.id}/analyze-stream`);
+      
+      let analysisComplete = false;
+      
+      // Handle progress updates
+      eventSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        console.log('Analysis progress:', data);
+        
+        // Update toast with progress
+        if (data.step === 'error') {
+          // Handle error case
+          if (data.details?.includes('No transcript')) {
+            toast({
+              title: "No Transcript Available",
+              description: "This meeting doesn't have a transcript. Please sync or upload a transcript first.",
+              variant: "destructive",
+            });
+          } else {
+            toast({
+              title: "Analysis Failed",
+              description: data.details || "Failed to analyze the meeting. Please try again later.",
+              variant: "destructive",
+            });
+          }
+          eventSource.close();
+          setAnalyzingMeetingId(null);
+        } else if (data.progress < 100) {
+          // Show progress update
+          toast({
+            title: "Analyzing Meeting",
+            description: data.details || `Progress: ${data.progress}%`,
+          });
+        }
+      };
+      
+      // Handle completion
+      eventSource.addEventListener('complete', (event) => {
+        const result = JSON.parse(event.data);
+        console.log('Analysis complete:', result);
+        analysisComplete = true;
+        
+        toast({
+          title: "Analysis Complete",
+          description: "Meeting analysis has been completed successfully. Navigating to the analysis form...",
+        });
+        
+        // Navigate to the general analysis form
+        setTimeout(() => {
+          navigate(`/general-analysis/${meeting.id}`);
+        }, 1000);
+        
+        eventSource.close();
+        setAnalyzingMeetingId(null);
+      });
+      
+      // Handle errors
+      eventSource.addEventListener('error', (event: any) => {
+        console.error('EventSource error:', event);
+        
+        if (!analysisComplete) {
+          const errorData = event.data ? JSON.parse(event.data) : {};
+          const errorMessage = errorData.message || "Connection lost. Please try again.";
+          
+          toast({
+            title: "Error",
+            description: errorMessage,
+            variant: "destructive",
+          });
+        }
+        
+        eventSource.close();
+        setAnalyzingMeetingId(null);
+      });
+      
+      eventSource.onerror = () => {
+        // Connection error or stream ended
+        if (!analysisComplete) {
+          console.error('EventSource connection error');
+        }
+        eventSource.close();
+        setAnalyzingMeetingId(null);
+      };
+      
+    } catch (error: any) {
+      // Handle general errors
+      const errorMessage = error?.message || "An unexpected error occurred";
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+      
+      setAnalyzingMeetingId(null);
+    }
+  }, [navigate, toast]);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     setSelectedMeetingForDetails(meeting);
@@ -1368,7 +1497,8 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     onSendSms: handleSendSms,
     onSendEmail: handleSendEmail,
     onUpdateGhl: handleUpdateGhl,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl]);
+    analyzingMeetingId,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId]);
 
   return (
     <Card>

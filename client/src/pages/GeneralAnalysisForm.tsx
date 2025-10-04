@@ -31,7 +31,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure';
-import { StandardFieldStructure } from '@shared/types/analysisFieldStructure';
+import { StandardFieldStructure, isValidFieldStructure } from '@shared/types/analysisFieldStructure';
 import { FieldAnalysisModal } from '@/components/FieldAnalysisModal';
 import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
 
@@ -322,6 +322,17 @@ export default function GeneralAnalysisForm() {
     enabled: !!meetingId
   });
 
+  // Load field analysis data (from sales analysis)
+  const { data: fieldAnalysis } = useQuery({
+    queryKey: ['/api/general-analysis/meeting', meetingId, 'field-analysis'],
+    queryFn: async () => {
+      const response = await fetch(`/api/general-analysis/meeting/${meetingId}/field-analysis`);
+      if (!response.ok) throw new Error('Failed to load field analysis');
+      return response.json();
+    },
+    enabled: !!meetingId
+  });
+
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async ({ stepNumber, fieldName, value }: any) => {
@@ -357,9 +368,79 @@ export default function GeneralAnalysisForm() {
 
   useEffect(() => {
     if (analysis) {
-      setFormData(analysis);
+      let mergedData = analysis.analysis || analysis;
+      
+      // If we have field analysis data from sales analysis, merge it in
+      if (fieldAnalysis?.hasAnalysis && fieldAnalysis?.fields) {
+        const updatedData = { ...mergedData };
+        
+        // Ensure we have steps array
+        if (!updatedData.steps) {
+          updatedData.steps = [
+            { step: 1, title: 'Personal Profile', fields: {} },
+            { step: 2, title: 'Business Profile', fields: {} },
+            { step: 3, title: 'Operational Insights', fields: {} },
+            { step: 4, title: 'Core Role Objectives', fields: {} },
+            { step: 5, title: 'Key Tasks', fields: {} }
+          ];
+        }
+        
+        // Merge field analysis data into the appropriate steps
+        Object.entries(fieldAnalysis.fields).forEach(([fieldName, analysisData]: [string, any]) => {
+          // Find which step this field belongs to
+          const fieldDef = fieldDefinitions.find(f => f.fieldName === fieldName);
+          if (fieldDef) {
+            const stepIndex = updatedData.steps.findIndex(s => s.step === fieldDef.step);
+            if (stepIndex >= 0) {
+              // Check if field already exists and has been manually edited
+              const existingField = updatedData.steps[stepIndex].fields[fieldName];
+              
+              // Only update if no existing value or if it's not from user input
+              if (!existingField || 
+                  (typeof existingField === 'object' && 
+                   existingField.dataSource !== 'form_input')) {
+                
+                // Create StandardFieldStructure with analysis metadata
+                updatedData.steps[stepIndex].fields[fieldName] = {
+                  value: analysisData.value,
+                  dataSource: 'sales_analysis',
+                  confidence: analysisData.metadata?.confidence || 0.8,
+                  summary: analysisData.metadata?.evidence?.length > 0 
+                    ? `Extracted from sales analysis` 
+                    : 'No specific evidence found',
+                  lastModified: analysisData.metadata?.analysisDetails?.timestamp || new Date().toISOString(),
+                  metadata: {
+                    dataSource: analysisData.metadata?.dataSource || 'sales_analysis',
+                    analysisPrompt: analysisData.metadata?.analysisDetails?.prompt || 
+                      `Field extracted from sales analysis`,
+                    sourceQuotes: analysisData.metadata?.evidence?.map((e: any) => ({
+                      quote: typeof e === 'string' ? e : e.quote,
+                      speaker: e.speaker || 'Unknown',
+                      timestamp: e.timestamp || '',
+                      confidence: analysisData.metadata?.confidence || 0.8,
+                      reason: 'Sales analysis extraction'
+                    })) || [],
+                    aiModel: analysisData.metadata?.analysisDetails?.model || 'sales_analysis',
+                    aiProvider: analysisData.metadata?.analysisDetails?.provider || 'internal',
+                    analysisTimestamp: analysisData.metadata?.analysisDetails?.timestamp || new Date().toISOString(),
+                    lastModified: {
+                      timestamp: new Date().toISOString(),
+                      modifiedBy: 'sales_analysis_system',
+                      changeReason: 'Auto-populated from sales analysis'
+                    }
+                  }
+                };
+              }
+            }
+          }
+        });
+        
+        setFormData(updatedData);
+      } else {
+        setFormData(mergedData);
+      }
     }
-  }, [analysis]);
+  }, [analysis, fieldAnalysis, fieldDefinitions]);
 
   const getFieldValue = () => {
     if (!currentField) return null;
@@ -481,130 +562,305 @@ export default function GeneralAnalysisForm() {
   
   // Helper function to determine the data source and generate appropriate analysis data
   const getFieldAnalysisData = (fieldName: string, fieldLabel: string) => {
-    // Get the field value
-    const fieldValue = getFieldValue();
+    // Get the current step's field data
+    const currentStep = currentField?.step || 1;
+    const step = formData?.steps?.find(s => s.step === currentStep);
+    const field = step?.fields?.[fieldName];
     
-    // Check if this field has a StandardFieldStructure with dataSource
-    const stepIndex = getCurrentStepNumber(currentFieldIndex) - 1;
-    const field = formData?.steps?.[stepIndex]?.fields?.[fieldName];
+    // Check for pending changes
+    const pendingKey = `${currentStep}-${fieldName}`;
+    const hasPendingChanges = pendingChanges[pendingKey] !== undefined;
     
-    let dataSource: 'ai' | 'ghl' | 'manual' = 'manual';
-    let timestamp = new Date().toISOString();
-    
-    // Determine the data source
-    // Priority: pending changes (manual) > field metadata > default (manual)
-    const pendingKey = `${currentField?.step}-${fieldName}`;
-    if (pendingChanges[pendingKey] !== undefined) {
-      // User has edited this field, it's now manual
-      dataSource = 'manual';
-    } else if (field && typeof field === 'object' && 'dataSource' in field) {
-      // Check the actual dataSource from StandardFieldStructure
-      const standardField = field as StandardFieldStructure;
-      if (standardField.dataSource === 'ai_analysis') {
-        dataSource = 'ai';
-      } else if (standardField.dataSource === 'gohl_sync' || standardField.dataSource === 'ghl_sync') {
-        dataSource = 'ghl';
-      } else if (standardField.dataSource === 'form_input' || standardField.dataSource === 'manual') {
-        dataSource = 'manual';
-      }
-      timestamp = standardField.lastModified || timestamp;
-    } else {
-      // No metadata available, default to manual
-      dataSource = 'manual';
+    // If user has edited this field, show manual data source with change info
+    if (hasPendingChanges) {
+      const previousValue = isValidFieldStructure(field) ? field.value : field;
+      const newValue = pendingChanges[pendingKey];
+      
+      return {
+        sourceStatus: {
+          source: 'Manual Edit',
+          status: 'User Modified',
+          confidence: 100
+        },
+        analysisPrompt: {
+          prompt: `User manually edited this field.`,
+          variables: {
+            fieldName: fieldName,
+            changeType: 'Manual Edit',
+            timestamp: new Date().toISOString()
+          }
+        },
+        sourceEvidence: [
+          {
+            quote: previousValue !== undefined && previousValue !== null
+              ? `Changed from: "${previousValue}" to: "${newValue}"`
+              : `New value entered: "${newValue}"`,
+            speaker: 'User',
+            timestamp: new Date().toISOString()
+          }
+        ],
+        aiModelDetails: {
+          model: 'N/A - Manual Entry',
+          provider: 'User Input',
+          temperature: 0,
+          timestamp: new Date().toISOString()
+        }
+      };
     }
     
-    switch (dataSource) {
-      case 'ai':
+    // Check if field has StandardFieldStructure with metadata
+    if (isValidFieldStructure(field)) {
+      const standardField = field as StandardFieldStructure;
+      const metadata = standardField.metadata || {};
+      
+      // Determine the actual data source
+      let sourceType = 'Unknown';
+      let status = 'Unknown';
+      let confidence = standardField.confidence || 0;
+      
+      if (standardField.dataSource === 'ai_analysis') {
+        sourceType = 'AI Analysis';
+        status = standardField.value ? 'Extracted' : 'No Data Found';
+        
+        // Build source evidence from metadata
+        const sourceEvidence = metadata.sourceQuotes?.map(quote => ({
+          quote: quote.quote,
+          speaker: quote.speaker || 'Unknown',
+          timestamp: quote.timestamp || '',
+          confidence: quote.confidence,
+          reason: quote.reason
+        })) || [];
+        
+        // If no value was extracted, check for empty reason
+        if (!standardField.value && standardField.summary) {
+          sourceEvidence.push({
+            quote: standardField.summary,
+            speaker: 'AI Analysis',
+            timestamp: metadata.analysisTimestamp || '',
+            confidence: 0,
+            reason: 'No relevant information found in transcript'
+          });
+        }
+        
         return {
           sourceStatus: {
-            source: 'AI Analysis',
-            status: 'Extracted',
-            confidence: 95
+            source: sourceType,
+            status: status,
+            confidence: confidence
           },
           analysisPrompt: {
-            prompt: `Extract and analyze ${fieldLabel} from the transcript using AI-powered analysis to understand the participant's information and context.`,
+            prompt: metadata.analysisPrompt || `Extract ${fieldLabel} from the transcript.`,
             variables: {
               fieldName: fieldName,
-              fieldType: currentField?.type,
-              model: 'Claude 3 Sonnet'
+              model: metadata.aiModel || 'Unknown',
+              provider: metadata.aiProvider || 'Unknown'
             }
           },
-          sourceEvidence: getAIEvidence(fieldName),
+          sourceEvidence: sourceEvidence,
           aiModelDetails: {
-            model: 'Claude 3 Sonnet',
-            provider: 'Anthropic',
+            model: metadata.aiModel || 'Unknown Model',
+            provider: metadata.aiProvider || 'Unknown Provider',
             temperature: 0.3,
-            timestamp: timestamp
+            timestamp: metadata.analysisTimestamp || standardField.lastModified || ''
           }
         };
         
-      case 'ghl':
+      } else if (standardField.dataSource === 'ghl_crm') {
+        sourceType = 'GoHighLevel CRM';
+        status = 'Synced';
+        confidence = 100;
+        
+        const ghlData = metadata.ghlData;
+        
         return {
           sourceStatus: {
-            source: 'GoHighLevel Integration',
-            status: 'Synced',
-            confidence: 100
+            source: sourceType,
+            status: status,
+            confidence: confidence
           },
           analysisPrompt: {
-            prompt: `This field was imported from GoHighLevel CRM contact information.`,
+            prompt: `Data imported from GoHighLevel CRM.`,
             variables: {
               fieldName: fieldName,
-              integration: 'GoHighLevel',
-              syncMethod: 'API'
+              contactId: ghlData?.contactId || 'Unknown',
+              fieldId: ghlData?.fieldId || fieldName,
+              syncedAt: ghlData?.syncedAt || metadata.lastModified?.timestamp || ''
             }
           },
           sourceEvidence: [
             {
-              quote: `Data synced from GoHighLevel contact record`,
-              speaker: 'System',
-              timestamp: timestamp
+              quote: `Synced value: "${standardField.value || 'No value'}"`,
+              speaker: 'GoHighLevel CRM',
+              timestamp: ghlData?.syncedAt || metadata.lastModified?.timestamp || ''
             }
           ],
           aiModelDetails: {
-            model: 'N/A - Direct Integration',
+            model: 'N/A - CRM Integration',
             provider: 'GoHighLevel',
             temperature: 0,
-            timestamp: timestamp
+            timestamp: ghlData?.syncedAt || metadata.lastModified?.timestamp || ''
           }
         };
         
-      case 'manual':
-      default:
-        const previousValue = field && typeof field === 'object' && 'value' in field 
-          ? (field as StandardFieldStructure).value 
-          : null;
-          
+      } else if (standardField.dataSource === 'sales_analysis') {
+        sourceType = 'Sales Analysis';
+        status = standardField.value ? 'Extracted' : 'No Data Found';
+        confidence = standardField.confidence || 85;
+        
+        // Build source evidence from metadata
+        const sourceEvidence = metadata.sourceQuotes?.map(quote => ({
+          quote: typeof quote === 'string' ? quote : quote.quote,
+          speaker: quote.speaker || 'Participant',
+          timestamp: quote.timestamp || '',
+          confidence: quote.confidence || confidence,
+          reason: quote.reason || 'Sales analysis extraction'
+        })) || [];
+        
+        // If we have metadata.evidence (from our API), use that too
+        if (metadata.evidence && Array.isArray(metadata.evidence)) {
+          metadata.evidence.forEach(e => {
+            sourceEvidence.push({
+              quote: typeof e === 'string' ? e : e.quote || e,
+              speaker: e.speaker || 'Participant',
+              timestamp: e.timestamp || '',
+              confidence: metadata.confidence || confidence,
+              reason: 'Sales analysis extraction'
+            });
+          });
+        }
+        
         return {
           sourceStatus: {
-            source: 'Manual Input',
-            status: 'User Entered',
-            confidence: 100
+            source: sourceType,
+            status: status,
+            confidence: confidence
           },
           analysisPrompt: {
-            prompt: `This field was manually entered or edited by the user.`,
+            prompt: metadata.analysisPrompt || `Extracted ${fieldLabel} from sales analysis.`,
             variables: {
               fieldName: fieldName,
-              inputMethod: 'Manual',
-              lastModified: pendingChanges[pendingKey] ? 'Recently Modified' : 'Original'
+              model: metadata.aiModel || metadata.analysisDetails?.model || 'Sales Analysis Model',
+              provider: metadata.aiProvider || metadata.analysisDetails?.provider || 'Internal',
+              analysisTimestamp: metadata.analysisTimestamp || metadata.analysisDetails?.timestamp || ''
+            }
+          },
+          sourceEvidence: sourceEvidence.length > 0 ? sourceEvidence : [
+            {
+              quote: standardField.value ? `Extracted value: "${standardField.value}"` : 'No specific evidence found',
+              speaker: 'Sales Analysis',
+              timestamp: metadata.analysisTimestamp || metadata.analysisDetails?.timestamp || '',
+              confidence: confidence,
+              reason: 'Automated extraction from transcript'
+            }
+          ],
+          aiModelDetails: {
+            model: metadata.aiModel || metadata.analysisDetails?.model || 'Sales Analysis',
+            provider: metadata.aiProvider || metadata.analysisDetails?.provider || 'Internal System',
+            temperature: 0.3,
+            timestamp: metadata.analysisTimestamp || metadata.analysisDetails?.timestamp || standardField.lastModified || ''
+          }
+        };
+        
+      } else if (standardField.dataSource === 'form_input') {
+        sourceType = 'Form Input';
+        status = 'User Entered';
+        confidence = 100;
+        
+        return {
+          sourceStatus: {
+            source: sourceType,
+            status: status,
+            confidence: confidence
+          },
+          analysisPrompt: {
+            prompt: `Field value entered through form input.`,
+            variables: {
+              fieldName: fieldName,
+              modifiedBy: metadata.lastModified?.modifiedBy || 'User',
+              changeReason: metadata.lastModified?.changeReason || 'Manual entry'
             }
           },
           sourceEvidence: [
             {
-              quote: pendingChanges[pendingKey] && previousValue
-                ? `User modified this field from "${previousValue}" to "${pendingChanges[pendingKey]}"`
-                : `User entered: "${fieldValue || 'No value yet'}"`,
-              speaker: 'User',
-              timestamp: timestamp
+              quote: `Value: "${standardField.value || 'Empty'}"`,
+              speaker: metadata.lastModified?.modifiedBy || 'User',
+              timestamp: metadata.lastModified?.timestamp || ''
             }
           ],
           aiModelDetails: {
             model: 'N/A - Manual Entry',
             provider: 'User Input',
             temperature: 0,
-            timestamp: timestamp
+            timestamp: metadata.lastModified?.timestamp || ''
           }
         };
+        
+      } else if (standardField.dataSource === 'imported' || standardField.dataSource === 'prefilled') {
+        sourceType = standardField.dataSource === 'imported' ? 'Imported Data' : 'Prefilled Data';
+        status = 'Loaded';
+        confidence = standardField.confidence || 100;
+        
+        return {
+          sourceStatus: {
+            source: sourceType,
+            status: status,
+            confidence: confidence
+          },
+          analysisPrompt: {
+            prompt: `Data ${standardField.dataSource} from external source.`,
+            variables: {
+              fieldName: fieldName,
+              dataSource: standardField.dataSource,
+              summary: standardField.summary || ''
+            }
+          },
+          sourceEvidence: [
+            {
+              quote: standardField.summary || `Value: "${standardField.value || 'Empty'}"`,
+              speaker: 'System',
+              timestamp: metadata.lastModified?.timestamp || ''
+            }
+          ],
+          aiModelDetails: {
+            model: 'N/A - Data Import',
+            provider: 'System',
+            temperature: 0,
+            timestamp: metadata.lastModified?.timestamp || ''
+          }
+        };
+      }
     }
+    
+    // Fallback for non-StandardFieldStructure fields or unknown data sources
+    const fieldValue = field;
+    
+    return {
+      sourceStatus: {
+        source: 'Direct Input',
+        status: 'Stored',
+        confidence: 100
+      },
+      analysisPrompt: {
+        prompt: `Field value stored directly without metadata.`,
+        variables: {
+          fieldName: fieldName,
+          fieldType: currentField?.type || 'Unknown'
+        }
+      },
+      sourceEvidence: [
+        {
+          quote: `Current value: "${fieldValue || 'No value'}"`,
+          speaker: 'System',
+          timestamp: new Date().toISOString()
+        }
+      ],
+      aiModelDetails: {
+        model: 'N/A',
+        provider: 'Direct Storage',
+        temperature: 0,
+        timestamp: new Date().toISOString()
+      }
+    };
   };
 
   const renderFieldInput = () => {

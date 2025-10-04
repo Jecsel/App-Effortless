@@ -9,8 +9,8 @@ import { requireAuth } from '../auth';
 import * as Sentry from '@sentry/node';
 import { generalAnalysisRateLimiter, publicApiRateLimiter } from '../middleware/rateLimiter';
 import { db } from '../db';
-import { analysisPrompts } from '@shared/schema';
-import { eq } from 'drizzle-orm';
+import { analysisPrompts, salesAnalyses } from '@shared/schema';
+import { eq, desc, and } from 'drizzle-orm';
 
 const router = Router();
 
@@ -191,6 +191,168 @@ router.patch('/api/general-analysis/:submissionId/step/:stepNumber', generalAnal
     Sentry.captureException(error);
     res.status(500).json({ 
       error: 'Failed to update analysis step',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * Get field analysis data for a meeting - PUBLIC ROUTE with rate limiting
+ * Returns any AI-generated field values and metadata from sales analysis
+ */
+router.get('/api/general-analysis/meeting/:meetingId/field-analysis', generalAnalysisRateLimiter, async (req: any, res: any) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    // Initialize response object
+    const fieldAnalysisData: any = {
+      hasAnalysis: false,
+      fields: {},
+      salesAnalysis: null
+    };
+    
+    // Try to get sales analysis data for this meeting
+    try {
+      const salesAnalysisResult = await db.select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .orderBy(desc(salesAnalyses.version))
+        .limit(1);
+      
+      if (salesAnalysisResult.length > 0) {
+        const salesData = salesAnalysisResult[0];
+        fieldAnalysisData.hasAnalysis = true;
+        fieldAnalysisData.salesAnalysis = salesData;
+        
+        // Map sales analysis fields to form fields with metadata
+        // Step 1 - Personal Profile fields
+        if (salesData.talentProfile) {
+          const talentProfile = salesData.talentProfile as any;
+          
+          // Map personality traits
+          if (talentProfile.personalityTraits?.length > 0) {
+            fieldAnalysisData.fields.personality = {
+              value: talentProfile.personalityTraits.join(', '),
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: talentProfile.confidenceScore || 0.8,
+                evidence: talentProfile.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+          
+          // Map work style preferences to passions/interests
+          if (talentProfile.workStylePreferences?.length > 0) {
+            fieldAnalysisData.fields.passions = {
+              value: talentProfile.workStylePreferences,
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: talentProfile.confidenceScore || 0.8,
+                evidence: talentProfile.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+        }
+        
+        // Step 2 - Business Details fields
+        if (salesData.companyValues) {
+          const companyValues = salesData.companyValues as any;
+          
+          if (companyValues.values?.length > 0) {
+            fieldAnalysisData.fields.coreCompanyValues = {
+              value: companyValues.values,
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: companyValues.confidenceScore || 0.85,
+                evidence: companyValues.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+        }
+        
+        if (salesData.jobDescription) {
+          const jobDesc = salesData.jobDescription as any;
+          
+          // Map company context to business description
+          if (jobDesc.companyContext) {
+            fieldAnalysisData.fields.businessDescription = {
+              value: jobDesc.companyContext,
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: jobDesc.confidenceScore || 0.85,
+                evidence: jobDesc.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+        }
+        
+        // Step 3 - Operational Insights fields
+        if (salesData.currentChallenges) {
+          const challenges = salesData.currentChallenges as any;
+          
+          if (challenges.challenges?.length > 0) {
+            fieldAnalysisData.fields.currentChallenges = {
+              value: challenges.challenges,
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: challenges.confidenceScore || 0.9,
+                evidence: challenges.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+        }
+        
+        // Map role specifications to goals
+        if (salesData.roleSpecifications) {
+          const roleSpecs = salesData.roleSpecifications as any;
+          
+          if (roleSpecs.coreOutcomes?.length > 0) {
+            fieldAnalysisData.fields.goals12Months = {
+              value: roleSpecs.coreOutcomes,
+              metadata: {
+                dataSource: 'sales_analysis',
+                confidence: roleSpecs.confidenceScore || 0.85,
+                evidence: roleSpecs.keyQuotes || [],
+                analysisDetails: {
+                  model: 'sales_analysis',
+                  timestamp: salesData.createdAt
+                }
+              }
+            };
+          }
+        }
+      }
+    } catch (error) {
+      console.log('No sales analysis data found for meeting:', meetingId);
+    }
+    
+    res.json(fieldAnalysisData);
+    
+  } catch (error) {
+    console.error('Error fetching field analysis data:', error);
+    Sentry.captureException(error);
+    res.status(500).json({
+      error: 'Failed to fetch field analysis data',
       details: error instanceof Error ? error.message : 'Unknown error'
     });
   }

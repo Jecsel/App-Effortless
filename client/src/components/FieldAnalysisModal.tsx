@@ -34,6 +34,8 @@ interface FieldAnalysisModalProps {
       quote: string;
       speaker?: string;
       timestamp?: string;
+      confidence?: number;
+      reason?: string;
     }>;
     aiModelDetails?: {
       model: string;
@@ -139,16 +141,32 @@ export const FieldAnalysisModal = ({
                         <blockquote className="text-sm italic">
                           "{evidence.quote}"
                         </blockquote>
-                        {(evidence.speaker || evidence.timestamp) && (
-                          <div className="flex gap-4 text-xs text-muted-foreground">
-                            {evidence.speaker && (
-                              <span>Speaker: {evidence.speaker}</span>
-                            )}
-                            {evidence.timestamp && (
-                              <span>Time: {evidence.timestamp}</span>
-                            )}
-                          </div>
-                        )}
+                        <div className="space-y-1">
+                          {(evidence.speaker || evidence.timestamp) && (
+                            <div className="flex gap-4 text-xs text-muted-foreground">
+                              {evidence.speaker && (
+                                <span>Speaker: {evidence.speaker}</span>
+                              )}
+                              {evidence.timestamp && (
+                                <span>Time: {evidence.timestamp}</span>
+                              )}
+                            </div>
+                          )}
+                          {evidence.confidence !== undefined && (
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="text-muted-foreground">Confidence:</span>
+                              <Badge variant={evidence.confidence > 70 ? "default" : evidence.confidence > 40 ? "secondary" : "outline"} className="text-xs">
+                                {evidence.confidence}%
+                              </Badge>
+                            </div>
+                          )}
+                          {evidence.reason && (
+                            <div className="text-xs">
+                              <span className="text-muted-foreground">Reason: </span>
+                              <span className="text-muted-foreground italic">{evidence.reason}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     ))
                   ) : (

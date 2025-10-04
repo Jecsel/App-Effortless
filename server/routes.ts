@@ -38,6 +38,7 @@ import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
 import { generateJobInviteWithAI } from "./services/jobInviteAI";
 import { promptService } from "./services/promptService";
+import { transcriptAnalysisService } from "./services/transcriptAnalysisService";
 import { db } from './db';
 import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers, analysisShareLinks } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
@@ -2565,6 +2566,144 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error deleting analysis submission:', error);
       Sentry.captureException(error);
       res.status(500).json({ error: 'Failed to delete analysis submission' });
+    }
+  });
+
+  // Transcript Analysis endpoint
+  app.post('/api/meetings/:meetingId/analyze', requireAuth, async (req: any, res: any) => {
+    try {
+      const meetingId = parseInt(req.params.meetingId);
+      
+      // Validate meeting ID
+      if (isNaN(meetingId)) {
+        return res.status(400).json({ 
+          success: false,
+          error: 'INVALID_MEETING_ID', 
+          message: 'Invalid meeting ID provided' 
+        });
+      }
+
+      // Check if meeting exists
+      const [meeting] = await db
+        .select()
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .limit(1);
+
+      if (!meeting) {
+        return res.status(404).json({ 
+          success: false,
+          error: 'MEETING_NOT_FOUND', 
+          message: 'Meeting not found' 
+        });
+      }
+
+      // Call transcript analysis service
+      console.log(`Starting transcript analysis for meeting ${meetingId}`);
+      const analysisResult = await transcriptAnalysisService.analyzeTranscript(meetingId);
+
+      // Check if there was no transcript
+      if (analysisResult.status === 'failed' && 
+          analysisResult.errors.some(e => e.includes('No transcript found'))) {
+        return res.status(404).json({ 
+          success: false,
+          error: 'NO_TRANSCRIPT', 
+          message: 'No transcript available for this meeting' 
+        });
+      }
+
+      // If analysis failed for other reasons
+      if (analysisResult.status === 'failed') {
+        console.error('Transcript analysis failed:', analysisResult.errors);
+        Sentry.captureException(new Error(`Transcript analysis failed: ${analysisResult.errors.join(', ')}`));
+        return res.status(500).json({ 
+          success: false,
+          error: 'ANALYSIS_FAILED', 
+          message: 'Failed to analyze transcript',
+          details: analysisResult.errors 
+        });
+      }
+
+      // Prepare the analysis data to store in the database
+      const analysisData = {
+        fields: analysisResult.fields,
+        analysisTimestamp: analysisResult.analysisTimestamp,
+        status: analysisResult.status,
+        fieldsAnalyzed: analysisResult.fields.length
+      };
+
+      // Extract operational insights from the fields if any
+      const operationalInsights = analysisResult.fields.reduce((acc, field) => {
+        acc[field.fieldName] = field.value;
+        return acc;
+      }, {} as Record<string, any>);
+
+      // Save or update the analysis in the database
+      const existingAnalysis = await db
+        .select()
+        .from(salesAnalyses)
+        .where(eq(salesAnalyses.meetingId, meetingId))
+        .limit(1);
+
+      let analysisId: number;
+      
+      if (existingAnalysis.length > 0) {
+        // Update existing analysis
+        const [updatedAnalysis] = await db
+          .update(salesAnalyses)
+          .set({
+            analysisData: analysisData,
+            operationalInsights: operationalInsights,
+            aiModel: analysisResult.fields[0]?.metadata?.analysisDetails?.model || 'unknown',
+            aiProvider: analysisResult.fields[0]?.metadata?.analysisDetails?.provider || 'unknown',
+            updatedAt: new Date()
+          })
+          .where(eq(salesAnalyses.id, existingAnalysis[0].id))
+          .returning({ id: salesAnalyses.id });
+        
+        analysisId = updatedAnalysis.id;
+      } else {
+        // Create new analysis
+        const [newAnalysis] = await db
+          .insert(salesAnalyses)
+          .values({
+            meetingId: meetingId,
+            analysisData: analysisData,
+            operationalInsights: operationalInsights,
+            aiModel: analysisResult.fields[0]?.metadata?.analysisDetails?.model || 'unknown',
+            aiProvider: analysisResult.fields[0]?.metadata?.analysisDetails?.provider || 'unknown',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          })
+          .returning({ id: salesAnalyses.id });
+        
+        analysisId = newAnalysis.id;
+      }
+
+      // Log success
+      console.log(`Transcript analysis completed for meeting ${meetingId}, analysis ID: ${analysisId}`);
+
+      // Return success response with the required format
+      res.json({
+        success: true,
+        meetingId: meetingId.toString(),
+        analysisId: analysisId,
+        fieldsAnalyzed: analysisResult.fields.length,
+        results: analysisResult.fields,
+        message: analysisResult.status === 'partial' 
+          ? 'Analysis completed with some fields missing' 
+          : 'Analysis completed successfully'
+      });
+
+    } catch (error) {
+      console.error('Error in transcript analysis endpoint:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ 
+        success: false,
+        error: 'INTERNAL_ERROR', 
+        message: 'An unexpected error occurred during transcript analysis',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 
