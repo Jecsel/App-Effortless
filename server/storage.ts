@@ -30,7 +30,7 @@ import {
   type InsertApiKeyUsage,
   type AnalysisPrompt,
   type InsertAnalysisPrompt,
-  type AnalysisPromptHistorY,
+  type AnalysisPromptHistory,
   type InsertAnalysisPromptHistory,
   type AnalysisSubmission,
   type InsertAnalysisSubmission,
