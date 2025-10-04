@@ -361,18 +361,21 @@ export default function GeneralAnalysisForm() {
   }, [analysis]);
 
   const getFieldValue = () => {
-    if (!formData || !currentField) return null;
+    if (!currentField) return null;
+    
+    // Check if we have pending changes for this field FIRST
+    const pendingKey = `${currentField.step}-${currentField.fieldName}`;
+    if (pendingChanges[pendingKey] !== undefined) {
+      return pendingChanges[pendingKey];
+    }
+    
+    // If no formData yet (new form), return null
+    if (!formData) return null;
     
     const step = formData.steps.find(s => s.step === currentField.step);
     if (!step) return null;
     
     const field = step.fields[currentField.fieldName];
-    
-    // Check if we have pending changes for this field
-    const pendingKey = `${currentField.step}-${currentField.fieldName}`;
-    if (pendingChanges[pendingKey] !== undefined) {
-      return pendingChanges[pendingKey];
-    }
     
     // Handle StandardFieldStructure
     if (field && typeof field === 'object' && 'value' in field) {
@@ -386,10 +389,16 @@ export default function GeneralAnalysisForm() {
     if (!currentField) return;
     
     const pendingKey = `${currentField.step}-${currentField.fieldName}`;
-    setPendingChanges({
-      ...pendingChanges,
-      [pendingKey]: value
+    console.log('handleFieldChange called:', {
+      fieldName: currentField.fieldName,
+      value,
+      pendingKey,
+      currentPendingChanges: pendingChanges
     });
+    setPendingChanges(prev => ({
+      ...prev,
+      [pendingKey]: value
+    }));
   };
 
   const saveCurrentField = async () => {
@@ -458,6 +467,7 @@ export default function GeneralAnalysisForm() {
     if (!currentField) return null;
     
     const value = getFieldValue();
+    console.log('renderFieldInput for:', currentField.fieldName, 'value:', value, 'pendingChanges:', pendingChanges);
     
     switch (currentField.type) {
       case 'text':
@@ -495,17 +505,68 @@ export default function GeneralAnalysisForm() {
       case 'select':
         return (
           <Select value={value || ''} onValueChange={handleFieldChange}>
-            <SelectTrigger className="text-base sm:text-lg" data-testid={`select-${currentField.fieldName}`}>
-              <SelectValue placeholder="Select an option..." />
+            <SelectTrigger className="text-base sm:text-lg" data-testid={`input-${currentField.fieldName}`}>
+              <SelectValue placeholder={currentField.placeholder || "Select an option..."} />
             </SelectTrigger>
             <SelectContent>
-              {currentField.options?.map((option: string) => (
-                <SelectItem key={option} value={option}>
-                  {option.charAt(0).toUpperCase() + option.slice(1)}
-                </SelectItem>
-              ))}
+              {currentField.options?.map((option: string | {label: string; value: string}) => {
+                const optionValue = typeof option === 'string' ? option : option.value;
+                const optionLabel = typeof option === 'string' 
+                  ? option.charAt(0).toUpperCase() + option.slice(1)
+                  : option.label;
+                return (
+                  <SelectItem key={optionValue} value={optionValue}>
+                    {optionLabel}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
+        );
+      
+      case 'multi-select':
+        const selectedValues = Array.isArray(value) ? value : value ? [value] : [];
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {currentField.options?.map((option: string | {label: string; value: string}) => {
+                const optionValue = typeof option === 'string' ? option : option.value;
+                const optionLabel = typeof option === 'string' 
+                  ? option.charAt(0).toUpperCase() + option.slice(1)
+                  : option.label;
+                const isChecked = selectedValues.includes(optionValue);
+                
+                return (
+                  <label 
+                    key={optionValue} 
+                    className="flex items-start space-x-2 cursor-pointer hover:bg-gray-50 p-2 rounded"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={(e) => {
+                        let newValues: string[];
+                        if (e.target.checked) {
+                          newValues = [...selectedValues, optionValue];
+                        } else {
+                          newValues = selectedValues.filter(v => v !== optionValue);
+                        }
+                        handleFieldChange(newValues);
+                      }}
+                      className="mt-1"
+                      data-testid={`checkbox-${currentField.fieldName}-${optionValue}`}
+                    />
+                    <span className="text-sm sm:text-base">{optionLabel}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {selectedValues.length > 0 && (
+              <div className="text-sm text-muted-foreground">
+                {selectedValues.length} selected
+              </div>
+            )}
+          </div>
         );
       
       case 'list':
