@@ -745,12 +745,14 @@ export class DatabaseStorage implements IStorage {
       promptTemplate: currentPrompt.promptTemplate,
       variables: currentPrompt.variables,
       examples: currentPrompt.examples,
-      fieldConfig: currentPrompt.fieldConfig,
+      fieldConfig: currentPrompt.fieldConfig || null,
       version: currentPrompt.version || 1,
       createdBy: userId
     });
 
     // Update the prompt with new version
+    // Note: Drizzle ORM automatically handles the camelCase to snake_case mapping
+    // for column names when using the schema definition
     const [updatedPrompt] = await db
       .update(analysisPrompts)
       .set({
