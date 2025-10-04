@@ -458,6 +458,155 @@ export default function GeneralAnalysisForm() {
     });
   };
 
+  // Helper function to get AI evidence for a field
+  const getAIEvidence = (fieldName: string): Array<{ quote: string; speaker?: string; timestamp?: string }> => {
+    // This would connect to real transcript evidence
+    // For now, return sample data based on field type
+    const sampleEvidence: Record<string, Array<{ quote: string; speaker?: string; timestamp?: string }>> = {
+      passions: [
+        { quote: "I'm really passionate about sustainable technology and helping businesses reduce their carbon footprint", speaker: "Participant", timestamp: "00:05:45" },
+        { quote: "I also love mentoring young entrepreneurs", speaker: "Participant", timestamp: "00:06:10" }
+      ],
+      currentChallenges: [
+        { quote: "Our biggest challenge is managing the rapid growth we've experienced", speaker: "Participant", timestamp: "00:12:30" },
+        { quote: "We're struggling to keep up with customer demand", speaker: "Participant", timestamp: "00:13:15" }
+      ],
+      personality: [
+        { quote: "I tend to be very detail-oriented and analytical in my approach", speaker: "Participant", timestamp: "00:03:20" }
+      ]
+    };
+    
+    return sampleEvidence[fieldName] || [];
+  };
+  
+  // Helper function to determine the data source and generate appropriate analysis data
+  const getFieldAnalysisData = (fieldName: string, fieldLabel: string) => {
+    // Get the field value
+    const fieldValue = getFieldValue();
+    
+    // Check if this field has a StandardFieldStructure with dataSource
+    const stepIndex = getCurrentStepNumber(currentFieldIndex) - 1;
+    const field = formData?.steps?.[stepIndex]?.fields?.[fieldName];
+    
+    let dataSource: 'ai' | 'ghl' | 'manual' = 'manual';
+    let timestamp = new Date().toISOString();
+    
+    // Determine the data source
+    // Priority: pending changes (manual) > field metadata > default (manual)
+    const pendingKey = `${currentField?.step}-${fieldName}`;
+    if (pendingChanges[pendingKey] !== undefined) {
+      // User has edited this field, it's now manual
+      dataSource = 'manual';
+    } else if (field && typeof field === 'object' && 'dataSource' in field) {
+      // Check the actual dataSource from StandardFieldStructure
+      const standardField = field as StandardFieldStructure;
+      if (standardField.dataSource === 'ai_analysis') {
+        dataSource = 'ai';
+      } else if (standardField.dataSource === 'gohl_sync' || standardField.dataSource === 'ghl_sync') {
+        dataSource = 'ghl';
+      } else if (standardField.dataSource === 'form_input' || standardField.dataSource === 'manual') {
+        dataSource = 'manual';
+      }
+      timestamp = standardField.lastModified || timestamp;
+    } else {
+      // No metadata available, default to manual
+      dataSource = 'manual';
+    }
+    
+    switch (dataSource) {
+      case 'ai':
+        return {
+          sourceStatus: {
+            source: 'AI Analysis',
+            status: 'Extracted',
+            confidence: 95
+          },
+          analysisPrompt: {
+            prompt: `Extract and analyze ${fieldLabel} from the transcript using AI-powered analysis to understand the participant's information and context.`,
+            variables: {
+              fieldName: fieldName,
+              fieldType: currentField?.type,
+              model: 'Claude 3 Sonnet'
+            }
+          },
+          sourceEvidence: getAIEvidence(fieldName),
+          aiModelDetails: {
+            model: 'Claude 3 Sonnet',
+            provider: 'Anthropic',
+            temperature: 0.3,
+            timestamp: timestamp
+          }
+        };
+        
+      case 'ghl':
+        return {
+          sourceStatus: {
+            source: 'GoHighLevel Integration',
+            status: 'Synced',
+            confidence: 100
+          },
+          analysisPrompt: {
+            prompt: `This field was imported from GoHighLevel CRM contact information.`,
+            variables: {
+              fieldName: fieldName,
+              integration: 'GoHighLevel',
+              syncMethod: 'API'
+            }
+          },
+          sourceEvidence: [
+            {
+              quote: `Data synced from GoHighLevel contact record`,
+              speaker: 'System',
+              timestamp: timestamp
+            }
+          ],
+          aiModelDetails: {
+            model: 'N/A - Direct Integration',
+            provider: 'GoHighLevel',
+            temperature: 0,
+            timestamp: timestamp
+          }
+        };
+        
+      case 'manual':
+      default:
+        const previousValue = field && typeof field === 'object' && 'value' in field 
+          ? (field as StandardFieldStructure).value 
+          : null;
+          
+        return {
+          sourceStatus: {
+            source: 'Manual Input',
+            status: 'User Entered',
+            confidence: 100
+          },
+          analysisPrompt: {
+            prompt: `This field was manually entered or edited by the user.`,
+            variables: {
+              fieldName: fieldName,
+              inputMethod: 'Manual',
+              lastModified: pendingChanges[pendingKey] ? 'Recently Modified' : 'Original'
+            }
+          },
+          sourceEvidence: [
+            {
+              quote: pendingChanges[pendingKey] && previousValue
+                ? `User modified this field from "${previousValue}" to "${pendingChanges[pendingKey]}"`
+                : `User entered: "${fieldValue || 'No value yet'}"`,
+              speaker: 'User',
+              timestamp: timestamp
+            }
+          ],
+          aiModelDetails: {
+            model: 'N/A - Manual Entry',
+            provider: 'User Input',
+            temperature: 0,
+            timestamp: timestamp
+          }
+        };
+    }
+  };
+
   const renderFieldInput = () => {
     if (!currentField) return null;
     
@@ -906,152 +1055,4 @@ export default function GeneralAnalysisForm() {
       )}
     </div>
   );
-  
-  // Helper function to determine the data source and generate appropriate analysis data
-  function getFieldAnalysisData(fieldName: string, fieldLabel: string) {
-    // Get the field value using the watch function
-    const fieldValue = watch(fieldName);
-    
-    // Check if this field has a StandardFieldStructure with dataSource
-    const stepIndex = getCurrentStepNumber(currentFieldIndex) - 1;
-    const field = formData?.steps?.[stepIndex]?.fields?.[fieldName];
-    
-    let dataSource: 'ai' | 'ghl' | 'manual' = 'manual';
-    let timestamp = new Date().toISOString();
-    
-    // Determine the data source
-    // Priority: pending changes (manual) > field metadata > default (manual)
-    if (pendingChanges[fieldName] !== undefined) {
-      // User has edited this field, it's now manual
-      dataSource = 'manual';
-    } else if (field && typeof field === 'object' && 'dataSource' in field) {
-      // Check the actual dataSource from StandardFieldStructure
-      const standardField = field as StandardFieldStructure;
-      if (standardField.dataSource === 'ai_analysis') {
-        dataSource = 'ai';
-      } else if (standardField.dataSource === 'gohl_sync' || standardField.dataSource === 'ghl_sync') {
-        dataSource = 'ghl';
-      } else if (standardField.dataSource === 'form_input' || standardField.dataSource === 'manual') {
-        dataSource = 'manual';
-      }
-      timestamp = standardField.lastModified || timestamp;
-    } else {
-      // No metadata available, default to manual
-      dataSource = 'manual';
-    }
-    
-    switch (dataSource) {
-      case 'ai':
-        return {
-          sourceStatus: {
-            source: 'AI Analysis',
-            status: 'Extracted',
-            confidence: 95
-          },
-          analysisPrompt: {
-            prompt: `Extract and analyze ${fieldLabel} from the transcript using AI-powered analysis to understand the participant's information and context.`,
-            variables: {
-              fieldName: fieldName,
-              fieldType: currentField?.type,
-              model: 'Claude 3 Sonnet'
-            }
-          },
-          sourceEvidence: getAIEvidence(fieldName),
-          aiModelDetails: {
-            model: 'Claude 3 Sonnet',
-            provider: 'Anthropic',
-            temperature: 0.3,
-            timestamp: timestamp
-          }
-        };
-        
-      case 'ghl':
-        return {
-          sourceStatus: {
-            source: 'GoHighLevel Integration',
-            status: 'Synced',
-            confidence: 100
-          },
-          analysisPrompt: {
-            prompt: `This field was imported from GoHighLevel CRM contact information.`,
-            variables: {
-              fieldName: fieldName,
-              integration: 'GoHighLevel',
-              syncMethod: 'API'
-            }
-          },
-          sourceEvidence: [
-            {
-              quote: `Data synced from GoHighLevel contact record`,
-              speaker: 'System',
-              timestamp: timestamp
-            }
-          ],
-          aiModelDetails: {
-            model: 'N/A - Direct Integration',
-            provider: 'GoHighLevel',
-            temperature: 0,
-            timestamp: timestamp
-          }
-        };
-        
-      case 'manual':
-      default:
-        const previousValue = field && typeof field === 'object' && 'value' in field 
-          ? (field as StandardFieldStructure).value 
-          : null;
-          
-        return {
-          sourceStatus: {
-            source: 'Manual Input',
-            status: 'User Entered',
-            confidence: 100
-          },
-          analysisPrompt: {
-            prompt: `This field was manually entered or edited by the user.`,
-            variables: {
-              fieldName: fieldName,
-              inputMethod: 'Manual',
-              lastModified: pendingChanges[fieldName] ? 'Recently Modified' : 'Original'
-            }
-          },
-          sourceEvidence: [
-            {
-              quote: pendingChanges[fieldName] && previousValue
-                ? `User modified this field from "${previousValue}" to "${pendingChanges[fieldName]}"`
-                : `User entered: "${fieldValue || 'No value yet'}"`,
-              speaker: 'User',
-              timestamp: timestamp
-            }
-          ],
-          aiModelDetails: {
-            model: 'N/A - Manual Entry',
-            provider: 'User Input',
-            temperature: 0,
-            timestamp: timestamp
-          }
-        };
-    }
-  }
-  
-  // Helper function to get AI evidence for a field
-  function getAIEvidence(fieldName: string): Array<{ quote: string; speaker?: string; timestamp?: string }> {
-    // This would connect to real transcript evidence
-    // For now, return sample data based on field type
-    const sampleEvidence: Record<string, Array<{ quote: string; speaker?: string; timestamp?: string }>> = {
-      passions: [
-        { quote: "I'm really passionate about sustainable technology and helping businesses reduce their carbon footprint", speaker: "Participant", timestamp: "00:05:45" },
-        { quote: "I also love mentoring young entrepreneurs", speaker: "Participant", timestamp: "00:06:10" }
-      ],
-      currentChallenges: [
-        { quote: "Our biggest challenge is managing the rapid growth we've experienced", speaker: "Participant", timestamp: "00:12:30" },
-        { quote: "We're struggling to keep up with customer demand", speaker: "Participant", timestamp: "00:13:15" }
-      ],
-      personality: [
-        { quote: "I tend to be very detail-oriented and analytical in my approach", speaker: "Participant", timestamp: "00:03:20" }
-      ]
-    };
-    
-    return sampleEvidence[fieldName] || [];
-  }
 }
