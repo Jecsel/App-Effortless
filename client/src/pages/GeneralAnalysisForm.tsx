@@ -520,19 +520,51 @@ export default function GeneralAnalysisForm() {
       
       case 'multi-select-searchable':
         const searchableValues = Array.isArray(value) ? value : value ? [value] : [];
-        return (
-          <SearchableMultiSelect
-            options={currentField.options?.map((opt: any) => ({
+        
+        // Handle both flat array and categorized structure
+        let searchableOptions = [];
+        
+        if (Array.isArray(currentField.options)) {
+          // Check if it's a categorized structure (array of category objects)
+          if (currentField.options[0]?.category && currentField.options[0]?.items) {
+            // Flatten categorized structure
+            searchableOptions = currentField.options.flatMap((categoryGroup: any) => 
+              categoryGroup.items.map((item: any) => ({
+                value: item.value,
+                label: item.label,
+                description: item.description,
+                category: categoryGroup.category,
+                badge: item.badge,
+                recommended: item.recommended
+              }))
+            );
+          } else {
+            // Handle flat array structure
+            searchableOptions = currentField.options.map((opt: any) => ({
               value: typeof opt === 'string' ? opt : opt.value,
               label: typeof opt === 'string' ? opt.charAt(0).toUpperCase() + opt.slice(1) : opt.label,
               description: typeof opt === 'object' ? opt.description : undefined,
               category: typeof opt === 'object' ? opt.category : undefined,
-            })) || []}
+              badge: typeof opt === 'object' ? opt.badge : undefined,
+              recommended: typeof opt === 'object' ? opt.recommended : undefined
+            }));
+          }
+        }
+        
+        // Determine item label based on field
+        const itemLabel = currentField.fieldName === 'softwareToolsUsed' ? 'tool' :
+                         currentField.fieldName === 'primaryClientTypes' ? 'client type' :
+                         'item';
+        
+        return (
+          <SearchableMultiSelect
+            options={searchableOptions}
             value={searchableValues}
             onChange={handleFieldChange}
             placeholder={currentField.placeholder || "Search and select..."}
             searchPlaceholder={currentField.searchPlaceholder || "Search options..."}
             className="text-base sm:text-lg"
+            itemLabel={itemLabel}
           />
         );
       

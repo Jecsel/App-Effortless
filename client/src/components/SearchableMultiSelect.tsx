@@ -15,6 +15,8 @@ interface Option {
   label: string;
   description?: string;
   category?: string;
+  badge?: string;
+  recommended?: boolean;
 }
 
 interface SearchableMultiSelectProps {
@@ -24,6 +26,7 @@ interface SearchableMultiSelectProps {
   placeholder?: string;
   searchPlaceholder?: string;
   className?: string;
+  itemLabel?: string; // For customizing "tool", "client type", etc.
 }
 
 export function SearchableMultiSelect({
@@ -33,6 +36,7 @@ export function SearchableMultiSelect({
   placeholder = 'Select options...',
   searchPlaceholder = 'Search...',
   className,
+  itemLabel = 'item',
 }: SearchableMultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -122,7 +126,24 @@ export function SearchableMultiSelect({
                       className="mt-0.5"
                     />
                     <div className="flex-1">
-                      <div className="text-sm font-medium">{option.label}</div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium">{option.label}</span>
+                        {option.badge && (
+                          <span className={cn(
+                            "text-xs px-2 py-0.5 rounded-full font-medium",
+                            option.badge === 'Popular' && "bg-gray-100 text-gray-700",
+                            option.badge === 'Trade Industry' && "bg-orange-100 text-orange-700",
+                            !['Popular', 'Trade Industry'].includes(option.badge) && "bg-gray-100 text-gray-600"
+                          )}>
+                            {option.badge}
+                          </span>
+                        )}
+                        {option.recommended && (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-500 text-white font-medium">
+                            Recommended
+                          </span>
+                        )}
+                      </div>
                       {option.description && (
                         <div className="text-xs text-muted-foreground">
                           {option.description}
@@ -137,8 +158,8 @@ export function SearchableMultiSelect({
         </div>
         {selectedLabels.length > 0 && (
           <div className="border-t p-2">
-            <div className="text-xs text-muted-foreground">
-              Selected: {selectedLabels.join(', ')}
+            <div className="text-sm font-medium">
+              {selectedLabels.length} {selectedLabels.length === 1 ? itemLabel : `${itemLabel}s`} selected
             </div>
           </div>
         )}
