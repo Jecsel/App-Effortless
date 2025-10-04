@@ -243,7 +243,7 @@ router.get('/api/general-analysis/field-definitions', generalAnalysisRateLimiter
             label: fieldConfig.label || config.promptQuestion || '',
             type: fieldConfig.inputType || 'text',
             placeholder: fieldConfig.placeholder,
-            helper: fieldConfig.helperText,
+            helper: fieldConfig.helperText || fieldConfig.helper,
             // Transform options from object array to string array for select fields
             options: fieldConfig.options?.map((opt: any) => 
               typeof opt === 'string' ? opt : opt.value
