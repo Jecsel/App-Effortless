@@ -170,7 +170,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               </Button>
             )}
             
-            {/* Analysis button hidden */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewAnalysis(meeting);
+              }}
+              className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700"
+              title="Analyze meeting"
+              data-testid={`button-analyze-${meeting.id}`}
+            >
+              <Brain className="w-3 h-3 mr-1" />
+              Analyze
+            </Button>
             
             <Button
               variant="outline"
