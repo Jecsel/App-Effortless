@@ -25,12 +25,14 @@ import {
   X,
   Loader2,
   CheckCircle2,
-  Circle
+  Circle,
+  Brain
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure';
 import { StandardFieldStructure } from '@shared/types/analysisFieldStructure';
+import { FieldAnalysisModal } from '@/components/FieldAnalysisModal';
 
 // Step titles for the progress indicator
 const STEP_TITLES = [
@@ -274,6 +276,8 @@ export default function GeneralAnalysisForm() {
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [formData, setFormData] = useState<GeneralAnalysisStructure | null>(null);
   const [pendingChanges, setPendingChanges] = useState<any>({});
+  const [selectedAnalysisField, setSelectedAnalysisField] = useState<string | null>(null);
+  const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Fetch field definitions from API
@@ -698,9 +702,24 @@ export default function GeneralAnalysisForm() {
                     </div>
                   </div>
                   <div className="flex-1">
-                    <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold mb-2">
-                      {currentField?.label}
-                    </h2>
+                    <div className="flex items-center gap-3 mb-2">
+                      <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold">
+                        {currentField?.label}
+                      </h2>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="p-2 hover:bg-yellow-50 dark:hover:bg-yellow-900/20"
+                        onClick={() => {
+                          setSelectedAnalysisField(currentField?.fieldName || null);
+                          setAnalysisModalOpen(true);
+                        }}
+                        data-testid={`button-brain-${currentField?.fieldName}`}
+                      >
+                        <Brain className="w-5 h-5 text-yellow-600" />
+                      </Button>
+                    </div>
                     {currentField?.helper && (
                       <p className="text-sm sm:text-base text-muted-foreground">
                         {currentField.helper}
@@ -766,6 +785,59 @@ export default function GeneralAnalysisForm() {
           </Card>
         </div>
       </div>
+      
+      {/* Field Analysis Modal */}
+      {selectedAnalysisField && currentField && (
+        <FieldAnalysisModal
+          fieldName={selectedAnalysisField}
+          fieldLabel={currentField.label}
+          isOpen={analysisModalOpen}
+          onClose={() => {
+            setAnalysisModalOpen(false);
+            setSelectedAnalysisField(null);
+          }}
+          analysisData={{
+            sourceStatus: {
+              source: 'Transcript Analysis',
+              status: 'Extracted',
+              confidence: 95
+            },
+            analysisPrompt: {
+              prompt: `Extract and analyze ${currentField.label} from the transcript using AI-powered analysis to understand the participant's information and context.`,
+              variables: {
+                fieldName: currentField.fieldName,
+                fieldType: currentField.type
+              }
+            },
+            sourceEvidence: formData ? getFieldEvidence(currentField.fieldName) : [],
+            aiModelDetails: {
+              model: 'Claude 3 Sonnet',
+              provider: 'Anthropic',
+              temperature: 0.3,
+              timestamp: new Date().toISOString()
+            }
+          }}
+        />
+      )}
     </div>
   );
+  
+  // Helper function to extract evidence for a field (mock data for now)
+  function getFieldEvidence(fieldName: string): Array<{ quote: string; speaker?: string; timestamp?: string }> {
+    // This will be connected to real data later
+    const mockEvidence: Record<string, Array<{ quote: string; speaker?: string; timestamp?: string }>> = {
+      fullName: [
+        { quote: "My name is John Smith", speaker: "Participant", timestamp: "00:01:15" }
+      ],
+      email: [
+        { quote: "You can reach me at john@example.com", speaker: "Participant", timestamp: "00:02:30" }
+      ],
+      passions: [
+        { quote: "I'm really passionate about sustainable technology and helping businesses reduce their carbon footprint", speaker: "Participant", timestamp: "00:05:45" },
+        { quote: "I also love mentoring young entrepreneurs", speaker: "Participant", timestamp: "00:06:10" }
+      ]
+    };
+    
+    return mockEvidence[fieldName] || [];
+  }
 }
