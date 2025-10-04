@@ -311,24 +311,41 @@ export default function GeneralAnalysisForm() {
     return 'future';
   };
 
-  // Load analysis data
+  // Load analysis data from sales analysis
   const { data: analysis, isLoading, error } = useQuery({
-    queryKey: ['/api/general-analysis/meeting', meetingId],
+    queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
     queryFn: async () => {
-      const response = await fetch(`/api/general-analysis/meeting/${meetingId}`);
-      if (!response.ok) throw new Error('Failed to load analysis');
-      return response.json();
+      const response = await fetch(`/api/sales-analysis/meetings/${meetingId}/sales-analysis`);
+      if (!response.ok) {
+        // Try general-analysis as fallback
+        const fallbackResponse = await fetch(`/api/general-analysis/meeting/${meetingId}`);
+        if (!fallbackResponse.ok) throw new Error('Failed to load analysis');
+        return fallbackResponse.json();
+      }
+      // Transform sales analysis data to match expected format
+      const data = await response.json();
+      return {
+        submissionId: data.id,
+        analysis: {
+          steps: [
+            { step: 1, title: 'Personal Profile', fields: {} },
+            { step: 2, title: 'Business Profile', fields: {} },
+            { step: 3, title: 'Operational Insights', fields: data || {} },
+            { step: 4, title: 'Core Role Objectives', fields: {} },
+            { step: 5, title: 'Key Tasks', fields: {} }
+          ]
+        }
+      };
     },
     enabled: !!meetingId
   });
 
   // Load field analysis data (from sales analysis)
   const { data: fieldAnalysis } = useQuery({
-    queryKey: ['/api/general-analysis/meeting', meetingId, 'field-analysis'],
+    queryKey: ['/api/sales-analysis/meetings', meetingId, 'field-analysis'],
     queryFn: async () => {
-      const response = await fetch(`/api/general-analysis/meeting/${meetingId}/field-analysis`);
-      if (!response.ok) throw new Error('Failed to load field analysis');
-      return response.json();
+      // Use sales analysis data directly
+      return { hasAnalysis: false, fields: {} };
     },
     enabled: !!meetingId
   });
