@@ -112,8 +112,8 @@ export interface IStorage {
   deleteAnalysisPrompt(id: number): Promise<void>;
   
   // Analysis Prompt History methods
-  createAnalysisPromptHistory(history: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistorY>;
-  getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistorY[]>;
+  createAnalysisPromptHistory(history: InsertAnalysisPromptHistory): Promise<AnalysisPromptHistory>;
+  getAnalysisPromptHistory(promptId: number): Promise<AnalysisPromptHistory[]>;
   revertAnalysisPrompt(promptId: number, versionId: number, userId: number): Promise<AnalysisPrompt | undefined>;
   
   // App Config methods
