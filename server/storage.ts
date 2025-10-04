@@ -744,6 +744,7 @@ export class DatabaseStorage implements IStorage {
       promptTemplate: currentPrompt.promptTemplate,
       variables: currentPrompt.variables,
       examples: currentPrompt.examples,
+      fieldConfig: currentPrompt.fieldConfig,
       version: currentPrompt.version || 1,
       createdBy: userId
     });
@@ -834,6 +835,7 @@ export class DatabaseStorage implements IStorage {
       promptTemplate: currentPrompt.promptTemplate,
       variables: currentPrompt.variables,
       examples: currentPrompt.examples,
+      fieldConfig: currentPrompt.fieldConfig,
       version: currentPrompt.version || 1,
       createdBy: userId
     });
@@ -848,6 +850,7 @@ export class DatabaseStorage implements IStorage {
         description: historicalVersion.description,
         subtitle: historicalVersion.subtitle,
         promptQuestion: historicalVersion.promptQuestion,
+        fieldConfig: historicalVersion.fieldConfig,
         version: (currentPrompt.version || 0) + 1, // Increment version for the rollback
         updatedAt: new Date()
       })

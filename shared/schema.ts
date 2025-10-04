@@ -172,6 +172,22 @@ export const analysisPromptHistory = pgTable("analysis_prompt_history", {
   promptTemplate: text("prompt_template").notNull(), // The prompt template at this version
   variables: json("variables").$type<string[]>(),
   examples: text("examples"),
+  fieldConfig: json("field_config").$type<{
+    step: number;
+    fieldName: string;
+    label: string;
+    type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores';
+    placeholder?: string;
+    helper?: string;
+    options?: string[];
+    validation?: {
+      required?: boolean;
+      minLength?: number;
+      maxLength?: number;
+      pattern?: string;
+      message?: string;
+    };
+  }>(), // Field configuration for progressive forms
   version: integer("version").notNull(),
   changeReason: text("change_reason"), // Why this change was made
   createdAt: timestamp("created_at").defaultNow(),
