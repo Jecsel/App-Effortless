@@ -541,9 +541,9 @@ export function VirtualizedMeetingsTable({
         ) as any,
       });
       
-      // Navigate to the results display page
+      // Navigate to the submission page
       setTimeout(() => {
-        navigate(`/general-analysis/results/${response.submissionId}`);
+        navigate(`/general-analysis/submission/${response.submissionId}`);
       }, 1000);
       
       setAnalyzingMeetingId(null);
@@ -591,7 +591,7 @@ export function VirtualizedMeetingsTable({
       
       if (existingAnalysis && existingAnalysis.id) {
         setShowAnalysisModal(false);
-        navigate(`/general-analysis/results/${existingAnalysis.id}`);
+        navigate(`/general-analysis/submission/${existingAnalysis.id}`);
       }
     } catch (error) {
       console.error('Error fetching existing analysis:', error);
