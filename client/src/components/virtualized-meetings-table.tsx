@@ -33,8 +33,8 @@ interface VirtualizedMeetingsTableProps {
 // Row height for virtual scrolling
 const ROW_HEIGHT = 80;
 const HEADER_HEIGHT = 120; // Space for filters
-const VISIBLE_ROWS = 8; // Number of rows visible at once
-const LIST_HEIGHT = ROW_HEIGHT * VISIBLE_ROWS;
+const MAX_VISIBLE_ROWS = 50; // Maximum number of rows to display at once
+const MAX_LIST_HEIGHT = ROW_HEIGHT * MAX_VISIBLE_ROWS; // Max height before scrolling
 
 interface MeetingRowData {
   meetings: Meeting[];
@@ -1639,7 +1639,7 @@ export function VirtualizedMeetingsTable({
             </div>
           ) : (
             <List
-              height={Math.min(LIST_HEIGHT, filteredMeetings.length * ROW_HEIGHT)}
+              height={Math.min(MAX_LIST_HEIGHT, filteredMeetings.length * ROW_HEIGHT)}
               width="100%"
               itemCount={filteredMeetings.length}
               itemSize={ROW_HEIGHT}
