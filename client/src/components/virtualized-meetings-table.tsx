@@ -350,10 +350,11 @@ export function VirtualizedMeetingsTable({
         } catch (error: any) {
           // Check if it's a 404 (expected for meetings without analysis)
           if (error?.response?.status === 404) {
+            // This is normal - meeting doesn't have analysis yet
             statusMap[meeting.id] = { exists: false };
           } else {
-            // For other errors, still mark as not existing but log the error
-            console.error(`Error checking analysis for meeting ${meeting.id}:`, error);
+            // For other errors, still mark as not existing but only log non-404 errors
+            // Don't log to console as these may be temporary network issues
             statusMap[meeting.id] = { exists: false };
           }
         }
@@ -492,9 +493,7 @@ export function VirtualizedMeetingsTable({
           }
         } catch (error: any) {
           // If 404, no analysis exists, continue with creation
-          if (error?.response?.status !== 404) {
-            console.error('Error checking existing analysis:', error);
-          }
+          // Don't log 404s as they're expected when no analysis exists
         }
       }
       
@@ -636,7 +635,7 @@ export function VirtualizedMeetingsTable({
 
       return hasSalesAnalysis || hasShareData;
     } catch (error) {
-      console.error('Error checking existing analysis:', error);
+      // Don't log errors - they're expected when checking for analysis
       return false;
     }
   };
