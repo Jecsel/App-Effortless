@@ -323,10 +323,21 @@ export function VirtualizedMeetingsTable({
   // Check for existing analysis for each meeting
   useEffect(() => {
     const checkAnalysisStatus = async () => {
+      // Skip if no meetings
+      if (!meetings || meetings.length === 0) {
+        setMeetingAnalysisStatus({});
+        return;
+      }
+      
       const statusMap: Record<number, { exists: boolean; createdAt?: string }> = {};
       
-      // Check each meeting for existing analysis
-      await Promise.all(meetings.map(async (meeting) => {
+      // Check each meeting for existing analysis with better error handling
+      await Promise.allSettled(meetings.map(async (meeting) => {
+        // Skip if meeting doesn't have a valid ID
+        if (!meeting?.id) {
+          return;
+        }
+        
         try {
           const response = await apiRequest(`/api/general-analysis/meeting/${meeting.id}`, {
             method: 'GET'
@@ -336,18 +347,27 @@ export function VirtualizedMeetingsTable({
             exists: true,
             createdAt: response.createdAt
           };
-        } catch (error) {
-          // No analysis exists for this meeting
-          statusMap[meeting.id] = { exists: false };
+        } catch (error: any) {
+          // Check if it's a 404 (expected for meetings without analysis)
+          if (error?.response?.status === 404) {
+            statusMap[meeting.id] = { exists: false };
+          } else {
+            // For other errors, still mark as not existing but log the error
+            console.error(`Error checking analysis for meeting ${meeting.id}:`, error);
+            statusMap[meeting.id] = { exists: false };
+          }
         }
       }));
       
       setMeetingAnalysisStatus(statusMap);
     };
     
-    if (meetings.length > 0) {
+    // Add a small delay to prevent immediate API calls on mount
+    const timeoutId = setTimeout(() => {
       checkAnalysisStatus();
-    }
+    }, 100);
+    
+    return () => clearTimeout(timeoutId);
   }, [meetings]);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
