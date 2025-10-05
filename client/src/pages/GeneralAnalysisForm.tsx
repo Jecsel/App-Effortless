@@ -1041,7 +1041,7 @@ export default function GeneralAnalysisForm() {
             <h1 className="text-base sm:text-lg md:text-xl lg:text-2xl font-semibold truncate">General Analysis Form</h1>
             <div className="flex items-center gap-2 sm:gap-3">
               <span className="hidden sm:inline text-xs sm:text-sm text-muted-foreground">
-                Meeting {submission?.meetingId}
+                Meeting {analysis?.meetingId}
               </span>
               {/* Field Counter */}
               <Badge variant="outline" className="text-xs sm:text-sm font-semibold px-2 sm:px-3">
