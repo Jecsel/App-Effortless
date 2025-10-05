@@ -488,7 +488,7 @@ export function VirtualizedMeetingsTable({
       });
       
       // Call the new general analysis endpoint with forceRegenerate flag
-      const response = await apiRequest(`/api/general-analysis/analyze-meeting/${meeting.id}`, {
+      const response = await apiRequest(`/api/general-analysis/generate/${meeting.id}`, {
         method: 'POST',
         data: { forceRegenerate }
       });
