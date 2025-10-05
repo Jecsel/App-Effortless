@@ -214,16 +214,9 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(meetings.userId, userId));
     }
     
-    // Search filtering - search across multiple fields
+    // Search filtering - search across title field
     if (search) {
-      conditions.push(
-        or(
-          ilike(meetings.title, `%${search}%`),
-          ilike(meetings.hostEmail, `%${search}%`),
-          ilike(meetings.accountOwnerEmail, `%${search}%`),
-          ilike(meetings.accountOwnerDisplayName, `%${search}%`)
-        )
-      );
+      conditions.push(ilike(meetings.title, `%${search}%`));
     }
     
     // Build and execute query based on conditions
@@ -265,16 +258,9 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(meetings.userId, userId));
     }
     
-    // Search filtering - search across multiple fields
+    // Search filtering - search across title field
     if (search) {
-      conditions.push(
-        or(
-          ilike(meetings.title, `%${search}%`),
-          ilike(meetings.hostEmail, `%${search}%`),
-          ilike(meetings.accountOwnerEmail, `%${search}%`),
-          ilike(meetings.accountOwnerDisplayName, `%${search}%`)
-        )
-      );
+      conditions.push(ilike(meetings.title, `%${search}%`));
     }
     
     // Build and execute query based on conditions
