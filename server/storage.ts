@@ -54,6 +54,8 @@ export interface IStorage {
 
   // Meeting methods
   getMeetings(userId: number, userRole?: string): Promise<Meeting[]>;
+  getMeetingsPaginated(userId: number, userRole: string | undefined, offset: number, limit: number): Promise<Meeting[]>;
+  getMeetingsCount(userId: number, userRole?: string): Promise<number>;
   getMeetingById(id: number): Promise<Meeting | undefined>;
   getMeetingByZoomId(zoomMeetingId: string): Promise<Meeting | undefined>;
   getMeetingByTranscriptId(transcriptId: number): Promise<Meeting | undefined>;
@@ -201,6 +203,50 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(meetings.startTime));
     
     return userMeetings;
+  }
+
+  async getMeetingsPaginated(userId: number, userRole: string | undefined, offset: number, limit: number): Promise<Meeting[]> {
+    // If user is a manager or admin, return all meetings across all users
+    if (userRole === 'manager' || userRole === 'admin') {
+      const allMeetings = await db
+        .select()
+        .from(meetings)
+        .orderBy(desc(meetings.startTime))
+        .offset(offset)
+        .limit(limit);
+      
+      return allMeetings;
+    }
+    
+    // Return meetings for specific user
+    const userMeetings = await db
+      .select()
+      .from(meetings)
+      .where(eq(meetings.userId, userId))
+      .orderBy(desc(meetings.startTime))
+      .offset(offset)
+      .limit(limit);
+    
+    return userMeetings;
+  }
+
+  async getMeetingsCount(userId: number, userRole?: string): Promise<number> {
+    // If user is a manager or admin, count all meetings
+    if (userRole === 'manager' || userRole === 'admin') {
+      const [result] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(meetings);
+      
+      return result.count;
+    }
+    
+    // Count meetings for specific user
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(meetings)
+      .where(eq(meetings.userId, userId));
+    
+    return result.count;
   }
 
   async getMeetingById(id: number): Promise<Meeting | undefined> {
