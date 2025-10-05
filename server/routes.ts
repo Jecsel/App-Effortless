@@ -635,15 +635,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       
-      // Get pagination and search parameters from query
-      const page = parseInt(req.query.page as string) || 1;
-      const pageSize = parseInt(req.query.pageSize as string) || 50;
-      const offset = (page - 1) * pageSize;
+      // Check if we should fetch all meetings without pagination
+      const fetchAll = req.query.all === 'true';
       const search = req.query.search as string | undefined;
       
-      // Get total count and paginated meetings based on user role and search
-      const totalCount = await storage.getMeetingsCount(userId, user?.role, search);
-      const meetingsResults = await storage.getMeetingsPaginated(userId, user?.role, offset, pageSize, search);
+      let meetingsResults;
+      let totalCount;
+      
+      if (fetchAll) {
+        // Fetch all meetings without pagination
+        totalCount = await storage.getMeetingsCount(userId, user?.role, search);
+        // Fetch all meetings without any limit
+        meetingsResults = await storage.getAllMeetings(userId, user?.role, search);
+      } else {
+        // Use pagination as before
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+        const offset = (page - 1) * pageSize;
+        
+        totalCount = await storage.getMeetingsCount(userId, user?.role, search);
+        meetingsResults = await storage.getMeetingsPaginated(userId, user?.role, offset, pageSize, search);
+      }
       
       // Enhance meetings with transcript and analysis status
       const enhancedMeetings = await Promise.all(
@@ -668,13 +680,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
-      res.json({ 
-        meetings: enhancedMeetings,
-        totalCount,
-        page,
-        pageSize,
-        totalPages: Math.ceil(totalCount / pageSize)
-      });
+      // Return simplified response when fetching all
+      if (fetchAll) {
+        res.json({ 
+          meetings: enhancedMeetings,
+          totalCount
+        });
+      } else {
+        // Return paginated response
+        const page = parseInt(req.query.page as string) || 1;
+        const pageSize = parseInt(req.query.pageSize as string) || 50;
+        res.json({ 
+          meetings: enhancedMeetings,
+          totalCount,
+          page,
+          pageSize,
+          totalPages: Math.ceil(totalCount / pageSize)
+        });
+      }
     } catch (error) {
       console.error('Error fetching meetings:', error);
       res.status(500).json({ 

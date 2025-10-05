@@ -22,13 +22,8 @@ import { useLocation } from "wouter";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
-  currentPage?: number;
-  totalPages?: number;
-  pageSize?: number;
   totalCount?: number;
   searchTerm?: string;
-  onPageChange?: (page: number) => void;
-  onPageSizeChange?: (pageSize: number) => void;
   onSearchChange?: (searchTerm: string) => void;
   isSearching?: boolean;
 }
@@ -291,13 +286,8 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
 
 export function VirtualizedMeetingsTable({ 
   meetings, 
-  currentPage = 1, 
-  totalPages = 1, 
-  pageSize = 50, 
   totalCount = 0,
   searchTerm = "",
-  onPageChange,
-  onPageSizeChange,
   onSearchChange,
   isSearching = false
 }: VirtualizedMeetingsTableProps) {
@@ -1737,82 +1727,6 @@ export function VirtualizedMeetingsTable({
           )}
         </div>
       </CardContent>
-
-      {/* Pagination Controls */}
-      {onPageChange && totalPages > 1 && (
-        <div className="border-t p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-500">Items per page:</span>
-                <Select 
-                  value={pageSize.toString()} 
-                  onValueChange={(value) => onPageSizeChange?.(Number(value))}
-                >
-                  <SelectTrigger className="w-[100px]">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="20">20</SelectItem>
-                    <SelectItem value="50">50</SelectItem>
-                    <SelectItem value="100">100</SelectItem>
-                    <SelectItem value="200">200</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="text-sm text-gray-500">
-                Showing {Math.min((currentPage - 1) * pageSize + 1, totalCount)} - {Math.min(currentPage * pageSize, totalCount)} of {totalCount} meetings
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                data-testid="button-prev-page"
-              >
-                Previous
-              </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-                  return (
-                    <Button
-                      key={pageNum}
-                      variant={pageNum === currentPage ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => onPageChange(pageNum)}
-                      className="min-w-[40px]"
-                      data-testid={`button-page-${pageNum}`}
-                    >
-                      {pageNum}
-                    </Button>
-                  );
-                })}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                data-testid="button-next-page"
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* AI Analysis Modal */}
       <AIAnalysisModal

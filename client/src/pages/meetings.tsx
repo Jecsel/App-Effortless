@@ -11,20 +11,15 @@ import type { Meeting } from "@shared/schema";
 interface MeetingsResponse {
   meetings: Meeting[];
   totalCount: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
 }
 
 export default function Meetings() {
   const { user } = useAuth();
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
   const [searchTerm, setSearchTerm] = useState("");
   const abortControllerRef = useRef<AbortController | null>(null);
   
   const { data, isLoading, error, isFetching } = useQuery<MeetingsResponse>({
-    queryKey: ['/api/meetings', currentPage, pageSize, searchTerm],
+    queryKey: ['/api/meetings', searchTerm],
     queryFn: async ({ signal }) => {
       // Cancel previous request if it exists
       if (abortControllerRef.current) {
@@ -34,10 +29,9 @@ export default function Meetings() {
       // Create new abort controller
       abortControllerRef.current = new AbortController();
       
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        pageSize: pageSize.toString(),
-      });
+      const params = new URLSearchParams();
+      // Fetch all meetings without pagination
+      params.append('all', 'true');
       if (searchTerm) {
         params.append('search', searchTerm);
       }
@@ -70,7 +64,6 @@ export default function Meetings() {
   });
 
   const meetings = data?.meetings || [];
-  const totalPages = data?.totalPages || 1;
   const totalCount = data?.totalCount || 0;
 
   // Only show loading overlay on initial load, not on searches
@@ -121,20 +114,9 @@ export default function Meetings() {
       </div>
       <VirtualizedMeetingsTable 
         meetings={meetings} 
-        currentPage={currentPage}
-        totalPages={totalPages}
-        pageSize={pageSize}
         totalCount={totalCount}
         searchTerm={searchTerm}
-        onPageChange={setCurrentPage}
-        onPageSizeChange={(newPageSize) => {
-          setPageSize(newPageSize);
-          setCurrentPage(1);
-        }}
-        onSearchChange={(newSearchTerm) => {
-          setSearchTerm(newSearchTerm);
-          setCurrentPage(1);
-        }}
+        onSearchChange={setSearchTerm}
         isSearching={isFetching && !!searchTerm}
       />
     </div>
