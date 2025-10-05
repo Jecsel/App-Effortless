@@ -30,6 +30,7 @@ interface VirtualizedMeetingsTableProps {
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
   onSearchChange?: (searchTerm: string) => void;
+  isSearching?: boolean;
 }
 
 // Row height for virtual scrolling
@@ -295,7 +296,8 @@ export function VirtualizedMeetingsTable({
   searchTerm = "",
   onPageChange,
   onPageSizeChange,
-  onSearchChange 
+  onSearchChange,
+  isSearching = false
 }: VirtualizedMeetingsTableProps) {
   const { toast } = useToast();
   const [, navigate] = useLocation();
@@ -1516,12 +1518,18 @@ export function VirtualizedMeetingsTable({
         <div className="flex flex-col space-y-3 sm:flex-row sm:space-y-0 sm:space-x-3">
           <div className="flex-1">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              {isSearching ? (
+                <div className="absolute left-3 top-1/2 transform -translate-y-1/2">
+                  <div className="h-4 w-4 border-2 border-gray-300 border-t-primary rounded-full animate-spin"></div>
+                </div>
+              ) : (
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              )}
               <Input
                 placeholder="Search meetings..."
                 value={localSearchTerm}
                 onChange={(e) => setLocalSearchTerm(e.target.value)}
-                className="pl-10"
+                className={`pl-10 ${isSearching ? 'opacity-70' : ''}`}
               />
             </div>
           </div>
