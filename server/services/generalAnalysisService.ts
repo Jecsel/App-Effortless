@@ -517,16 +517,21 @@ Return your analysis as a JSON object with this structure:
                 }
               }
             }
-            // Ensure it's a string
-            processedValue = String(processedValue);
-            
-            // If the text field is empty or just whitespace, provide a meaningful default
-            if (!processedValue || !processedValue.trim()) {
-              console.log('   ⚠️ Text field is empty, using default value');
-              processedValue = 'Unable to extract from transcript - insufficient information available';
+            // Keep null as null, don't convert to string "null"
+            if (processedValue === null) {
+              console.log('   Field value is null, keeping as null');
+            } else {
+              // Ensure non-null values are strings
+              processedValue = String(processedValue);
+              
+              // If the text field is empty or just whitespace, provide a meaningful default
+              if (!processedValue || !processedValue.trim()) {
+                console.log('   ⚠️ Text field is empty, using default value');
+                processedValue = 'Unable to extract from transcript - insufficient information available';
+              }
             }
             
-            console.log(`   Final text value: ${processedValue.substring(0, 200)}...`);
+            console.log(`   Final text value: ${processedValue === null ? 'null' : processedValue.substring(0, 200)}...`);
             break;
           case 'select':
             console.log('   Processing as select field...');
@@ -559,7 +564,7 @@ Return your analysis as a JSON object with this structure:
           default:
             // For any unspecified type, if it's a complex object, convert to string
             console.log(`   Processing as default type (${fieldConfig.type})...`);
-            if (typeof processedValue === 'object' && processedValue !== null && 
+            if (processedValue !== null && typeof processedValue === 'object' && 
                 fieldConfig.type !== 'object' && fieldConfig.type !== 'json') {
               console.log('   Converting non-text object to string...');
               if (Array.isArray(processedValue)) {
@@ -568,19 +573,23 @@ Return your analysis as a JSON object with this structure:
                 processedValue = JSON.stringify(processedValue);
               }
             }
+            // Keep null values as null
             break;
         }
       } else {
         // No field config type specified - default to string for simple fields
         console.log('   No field type specified, ensuring string output...');
-        if (typeof processedValue === 'object' && processedValue !== null) {
+        // Keep null as null
+        if (processedValue === null) {
+          console.log('   Field value is null, keeping as null');
+        } else if (typeof processedValue === 'object') {
           console.log('   Converting object to string (no field config)...');
           if (Array.isArray(processedValue)) {
             processedValue = processedValue.join(', ');
           } else if (processedValue.passions && Array.isArray(processedValue.passions)) {
             processedValue = processedValue.passions.join(', ');
           } else if (processedValue.value) {
-            processedValue = String(processedValue.value);
+            processedValue = processedValue.value === null ? null : String(processedValue.value);
           } else {
             // Extract meaningful text from object
             const textParts = [];
