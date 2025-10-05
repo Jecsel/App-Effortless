@@ -1505,7 +1505,7 @@ export function VirtualizedMeetingsTable({
   }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId]);
 
   return (
-    <Card>
+    <Card className="transition-opacity duration-200">
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span>Meetings ({filteredMeetings.length})</span>
@@ -1650,7 +1650,7 @@ export function VirtualizedMeetingsTable({
 
       <CardContent className="p-0">
         {/* Virtual List Container */}
-        <div className="border-t">
+        <div className={`border-t transition-opacity duration-200 ${isSearching ? 'opacity-70' : 'opacity-100'}`}>
           {filteredMeetings.length === 0 ? (
             <div className="flex items-center justify-center h-32 text-gray-500">
               <div className="text-center">
