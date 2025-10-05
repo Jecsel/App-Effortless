@@ -285,22 +285,18 @@ export class GeneralAnalysisService {
       console.log(`📄 AI Prompt length: ${aiPrompt.length} characters`);
       console.log(`📄 AI Prompt preview: ${aiPrompt.substring(0, 300)}...`);
 
-      // Add JSON output format instruction
+      // Add JSON output format instruction - ONLY the value, no metadata
       const fullPrompt = `${aiPrompt}
 
-Return your analysis as a JSON object with this structure:
-{
-  "value": <extracted value based on field type>,
-  "confidence": <confidence score 0-100>,
-  "sourceQuotes": [
-    {
-      "quote": "relevant quote from transcript",
-      "reason": "why this supports the analysis",
-      "confidence": <confidence 0-100>
-    }
-  ],
-  "summary": "brief summary of the analysis logic"
-}`;
+Return ONLY the extracted value as a simple JSON object. Do not include metadata, confidence scores, or source quotes. 
+
+For example:
+- For text fields: {"value": "John Smith"}
+- For arrays: {"value": ["item1", "item2"]}
+- For objects: {"value": {"key1": "value1", "key2": "value2"}}
+- For numbers: {"value": 42}
+
+Return only: {"value": <your extracted data>}`;
 
       // Call AI provider
       console.log('🚀 Calling AI provider...');
@@ -385,11 +381,12 @@ Return your analysis as a JSON object with this structure:
         }
       }
 
+      // Since we're only getting the value now, create a simplified result
       const result = {
         value: processedValue,
-        confidence: parsedResult.confidence || 75,
-        sourceQuotes: parsedResult.sourceQuotes || [],
-        summary: parsedResult.summary || 'AI analysis completed',
+        confidence: 100,  // Default confidence since we're not tracking it
+        sourceQuotes: [],  // Empty since we're not collecting quotes
+        summary: 'Direct value extraction',  // Simple summary
         aiModel: aiResponse.model,
         aiProvider: aiResponse.provider,
         timestamp: new Date().toISOString()
