@@ -38,7 +38,7 @@ import {
   type InsertAppConfig
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, ilike } from "drizzle-orm";
+import { eq, desc, and, sql, ilike, or } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -214,9 +214,16 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(meetings.userId, userId));
     }
     
-    // Search filtering
+    // Search filtering - search across multiple fields
     if (search) {
-      conditions.push(ilike(meetings.title, `%${search}%`));
+      conditions.push(
+        or(
+          ilike(meetings.title, `%${search}%`),
+          ilike(meetings.hostEmail, `%${search}%`),
+          ilike(meetings.accountOwnerEmail, `%${search}%`),
+          ilike(meetings.accountOwnerDisplayName, `%${search}%`)
+        )
+      );
     }
     
     // Build and execute query based on conditions
@@ -258,9 +265,16 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(meetings.userId, userId));
     }
     
-    // Search filtering
+    // Search filtering - search across multiple fields
     if (search) {
-      conditions.push(ilike(meetings.title, `%${search}%`));
+      conditions.push(
+        or(
+          ilike(meetings.title, `%${search}%`),
+          ilike(meetings.hostEmail, `%${search}%`),
+          ilike(meetings.accountOwnerEmail, `%${search}%`),
+          ilike(meetings.accountOwnerDisplayName, `%${search}%`)
+        )
+      );
     }
     
     // Build and execute query based on conditions
