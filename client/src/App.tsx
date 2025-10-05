@@ -110,8 +110,8 @@ function ProtectedRouter() {
       <Route path="/api-docs" component={ApiDocs} />
       <Route path="/test-smart-selectors" component={TestSmartSelectors} />
       <Route path="/analysis-prompts" component={AnalysisPrompts} />
-      <Route path="/general-analysis/meeting/:meetingId">
-        {(params) => <GeneralAnalysisForm meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
+      <Route path="/general-analysis/submission/:submissionId">
+        {(params) => <GeneralAnalysisForm submissionId={params.submissionId ? parseInt(params.submissionId) : undefined} />}
       </Route>
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}

@@ -271,7 +271,7 @@ function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
 
 export default function GeneralAnalysisForm() {
   const params = useParams();
-  const meetingId = params.meetingId;
+  const submissionId = params.submissionId;
   const { toast } = useToast();
   
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
@@ -311,88 +311,39 @@ export default function GeneralAnalysisForm() {
     return 'future';
   };
 
-  // Load analysis data from sales analysis
+  // Load analysis data from analysis submission
   const { data: analysis, isLoading, error } = useQuery({
-    queryKey: ['/api/sales-analysis/meetings', meetingId, 'sales-analysis'],
+    queryKey: ['/api/general-analysis/submission', submissionId],
     queryFn: async () => {
-      const response = await fetch(`/api/sales-analysis/meetings/${meetingId}/sales-analysis`);
-      if (!response.ok) {
-        // Try general-analysis as fallback
-        const fallbackResponse = await fetch(`/api/general-analysis/meeting/${meetingId}`);
-        if (!fallbackResponse.ok) throw new Error('Failed to load analysis');
-        return fallbackResponse.json();
-      }
-      // Transform sales analysis data to match expected format
-      const data = await response.json();
-      
-      // Map sales analysis fields to their appropriate steps
-      const fields = {
-        // Step 3 - Operational Insights fields
-        currentChallenges: data.currentChallenges,
-        goals12Months: data.goals12Months,
-        timeAllocation: data.timeAllocation,
-        teamStructure: data.teamStructure,
-        busyImpact: data.busyImpact,
-        companyValues: data.companyValues,
-        primaryClientTypes: data.primaryClientTypes,
-        coreClientNeeds: data.coreClientNeeds,
-        softwareTools: data.softwareTools,
-        website: data.website,
-        quoteInfo: data.quoteInfo,
-        currentServiceOffering: data.currentServiceOffering,
-        keyProjects: data.keyProjects,
-        roleSpecifications: data.roleSpecifications
-      };
-      
-      return {
-        submissionId: data.id,
-        analysis: {
-          steps: [
-            { step: 1, title: 'Personal Profile', fields: {} },
-            { step: 2, title: 'Business Profile', fields: {} },
-            { step: 3, title: 'Operational Insights', fields: fields },
-            { step: 4, title: 'Core Role Objectives', fields: {} },
-            { step: 5, title: 'Key Tasks', fields: {} }
-          ]
-        }
-      };
+      const response = await fetch(`/api/general-analysis/submission/${submissionId}`);
+      if (!response.ok) throw new Error('Failed to load analysis');
+      return response.json();
     },
-    enabled: !!meetingId
+    enabled: !!submissionId
   });
 
-  // Load field analysis data (from sales analysis)
-  const { data: fieldAnalysis } = useQuery({
-    queryKey: ['/api/sales-analysis/meetings', meetingId, 'field-analysis'],
-    queryFn: async () => {
-      // Use sales analysis data directly
-      return { hasAnalysis: false, fields: {} };
-    },
-    enabled: !!meetingId
-  });
 
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async ({ stepNumber, fieldName, value }: any) => {
-      if (!analysis?.submissionId) {
+      if (!submissionId) {
         throw new Error('No submission ID available');
       }
-      
-      const currentStepData = formData?.steps.find(s => s.step === stepNumber);
-      const updatedFields = {
-        ...currentStepData?.fields,
-        [fieldName]: value
-      };
 
-      return apiRequest(`/api/general-analysis/${analysis.submissionId}/step/${stepNumber}`, {
+      return apiRequest(`/api/general-analysis/submission/${submissionId}/field`, {
         method: 'PATCH',
-        data: { fields: updatedFields }
+        data: { 
+          step: stepNumber,
+          fieldName: fieldName,
+          value: value
+        }
       });
     },
     onSuccess: (_, variables) => {
       const newPendingChanges = { ...pendingChanges };
       delete newPendingChanges[`${variables.stepNumber}-${variables.fieldName}`];
       setPendingChanges(newPendingChanges);
-      queryClient.invalidateQueries({ queryKey: ['/api/general-analysis/meeting', meetingId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/general-analysis/submission', submissionId] });
     },
     onError: (error) => {
       toast({
@@ -405,79 +356,24 @@ export default function GeneralAnalysisForm() {
 
   useEffect(() => {
     if (analysis) {
-      let mergedData = analysis.analysis || analysis;
+      // The analysis data should already have the correct structure
+      // with steps and fields from the analysis_submissions table
+      const submissionData = analysis.analysis || analysis;
       
-      // If we have field analysis data from sales analysis, merge it in
-      if (fieldAnalysis?.hasAnalysis && fieldAnalysis?.fields) {
-        const updatedData = { ...mergedData };
-        
-        // Ensure we have steps array
-        if (!updatedData.steps) {
-          updatedData.steps = [
-            { step: 1, title: 'Personal Profile', fields: {} },
-            { step: 2, title: 'Business Profile', fields: {} },
-            { step: 3, title: 'Operational Insights', fields: {} },
-            { step: 4, title: 'Core Role Objectives', fields: {} },
-            { step: 5, title: 'Key Tasks', fields: {} }
-          ];
-        }
-        
-        // Merge field analysis data into the appropriate steps
-        Object.entries(fieldAnalysis.fields).forEach(([fieldName, analysisData]: [string, any]) => {
-          // Find which step this field belongs to
-          const fieldDef = fieldDefinitions.find(f => f.fieldName === fieldName);
-          if (fieldDef) {
-            const stepIndex = updatedData.steps.findIndex(s => s.step === fieldDef.step);
-            if (stepIndex >= 0) {
-              // Check if field already exists and has been manually edited
-              const existingField = updatedData.steps[stepIndex].fields[fieldName];
-              
-              // Only update if no existing value or if it's not from user input
-              if (!existingField || 
-                  (typeof existingField === 'object' && 
-                   existingField.dataSource !== 'form_input')) {
-                
-                // Create StandardFieldStructure with analysis metadata
-                updatedData.steps[stepIndex].fields[fieldName] = {
-                  value: analysisData.value,
-                  dataSource: 'sales_analysis',
-                  confidence: analysisData.metadata?.confidence || 0.8,
-                  summary: analysisData.metadata?.evidence?.length > 0 
-                    ? `Extracted from sales analysis` 
-                    : 'No specific evidence found',
-                  lastModified: analysisData.metadata?.analysisDetails?.timestamp || new Date().toISOString(),
-                  metadata: {
-                    dataSource: analysisData.metadata?.dataSource || 'sales_analysis',
-                    analysisPrompt: analysisData.metadata?.analysisDetails?.prompt || 
-                      `Field extracted from sales analysis`,
-                    sourceQuotes: analysisData.metadata?.evidence?.map((e: any) => ({
-                      quote: typeof e === 'string' ? e : e.quote,
-                      speaker: e.speaker || 'Unknown',
-                      timestamp: e.timestamp || '',
-                      confidence: analysisData.metadata?.confidence || 0.8,
-                      reason: 'Sales analysis extraction'
-                    })) || [],
-                    aiModel: analysisData.metadata?.analysisDetails?.model || 'sales_analysis',
-                    aiProvider: analysisData.metadata?.analysisDetails?.provider || 'internal',
-                    analysisTimestamp: analysisData.metadata?.analysisDetails?.timestamp || new Date().toISOString(),
-                    lastModified: {
-                      timestamp: new Date().toISOString(),
-                      modifiedBy: 'sales_analysis_system',
-                      changeReason: 'Auto-populated from sales analysis'
-                    }
-                  }
-                };
-              }
-            }
-          }
-        });
-        
-        setFormData(updatedData);
-      } else {
-        setFormData(mergedData);
+      // Ensure we have the expected structure with 5 steps
+      if (!submissionData.steps) {
+        submissionData.steps = [
+          { step: 1, title: 'Personal Details', fields: submissionData.personalDetails || {} },
+          { step: 2, title: 'Business Details', fields: submissionData.businessDetails || {} },
+          { step: 3, title: 'Operation Details', fields: submissionData.operationDetails || {} },
+          { step: 4, title: 'Core Role Objectives', fields: submissionData.coreRoleObjectives || {} },
+          { step: 5, title: 'Key Tasks', fields: submissionData.keyTasks || {} }
+        ];
       }
+      
+      setFormData(submissionData);
     }
-  }, [analysis, fieldAnalysis, fieldDefinitions]);
+  }, [analysis]);
 
   const getFieldValue = () => {
     if (!currentField) return null;
