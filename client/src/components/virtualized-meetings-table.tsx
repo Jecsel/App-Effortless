@@ -477,6 +477,27 @@ export function VirtualizedMeetingsTable({
 
   const handleViewAnalysis = useMemo(() => async (meeting: Meeting, forceRegenerate: boolean = false) => {
     try {
+      // If not forcing regenerate, check if analysis exists first
+      if (!forceRegenerate) {
+        try {
+          const existingAnalysis = await apiRequest(`/api/general-analysis/meeting/${meeting.id}`, {
+            method: 'GET'
+          });
+          
+          if (existingAnalysis && existingAnalysis.id) {
+            // Analysis exists, show modal with options
+            setSelectedMeeting(meeting);
+            setShowAnalysisModal(true);
+            return;
+          }
+        } catch (error: any) {
+          // If 404, no analysis exists, continue with creation
+          if (error?.response?.status !== 404) {
+            console.error('Error checking existing analysis:', error);
+          }
+        }
+      }
+      
       setAnalyzingMeetingId(meeting.id);
       
       // Show appropriate loading toast
@@ -558,6 +579,38 @@ export function VirtualizedMeetingsTable({
       setAnalyzingMeetingId(null);
     }
   }, [navigate, toast]);
+
+  // Handler for viewing existing analysis
+  const handleViewExistingAnalysis = useCallback(async () => {
+    if (!selectedMeeting) return;
+    
+    try {
+      const existingAnalysis = await apiRequest(`/api/general-analysis/meeting/${selectedMeeting.id}`, {
+        method: 'GET'
+      });
+      
+      if (existingAnalysis && existingAnalysis.id) {
+        setShowAnalysisModal(false);
+        navigate(`/general-analysis/submission/${existingAnalysis.id}`);
+      }
+    } catch (error) {
+      console.error('Error fetching existing analysis:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load existing analysis",
+        variant: "destructive"
+      });
+    }
+  }, [selectedMeeting, navigate, toast]);
+
+  // Handler for clearing and re-analyzing
+  const handleClearAndReanalyze = useCallback(async () => {
+    if (!selectedMeeting) return;
+    
+    setShowAnalysisModal(false);
+    // Call handleViewAnalysis with forceRegenerate = true
+    handleViewAnalysis(selectedMeeting, true);
+  }, [selectedMeeting, handleViewAnalysis]);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     setSelectedMeetingForDetails(meeting);
@@ -2063,6 +2116,71 @@ export function VirtualizedMeetingsTable({
               variant="outline"
               onClick={() => setShowInteractiveModal(false)}
               disabled={checkingAnalysis}
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Analysis Options Modal */}
+      <Dialog open={showAnalysisModal} onOpenChange={setShowAnalysisModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Brain className="w-5 h-5 text-purple-600" />
+              Analysis Already Exists
+            </DialogTitle>
+            <DialogDescription>
+              This meeting has already been analyzed. What would you like to do?
+              {selectedMeeting && (
+                <div className="mt-2 p-2 bg-gray-50 rounded text-sm">
+                  <strong>Meeting:</strong> {selectedMeeting.title}
+                </div>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-3">
+            <Button
+              onClick={handleViewExistingAnalysis}
+              className="w-full bg-purple-600 hover:bg-purple-700 text-white justify-start h-auto p-4"
+              data-testid="button-view-analysis"
+            >
+              <div className="flex flex-col items-start w-full">
+                <div className="flex items-center gap-2 font-medium">
+                  <Eye className="w-4 h-4" />
+                  View Analysis
+                </div>
+                <div className="text-xs opacity-90 mt-1">
+                  Open the existing analysis results
+                </div>
+              </div>
+            </Button>
+            
+            <Button
+              onClick={handleClearAndReanalyze}
+              variant="outline"
+              className="w-full border-orange-200 text-orange-700 hover:bg-orange-50 justify-start h-auto p-4"
+              data-testid="button-clear-reanalyze"
+            >
+              <div className="flex flex-col items-start w-full">
+                <div className="flex items-center gap-2 font-medium">
+                  <RefreshCw className="w-4 h-4" />
+                  Clear & Re-analyze
+                </div>
+                <div className="text-xs opacity-90 mt-1">
+                  Delete existing analysis and create a fresh one
+                </div>
+              </div>
+            </Button>
+          </div>
+          
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowAnalysisModal(false)}
             >
               Cancel
             </Button>
