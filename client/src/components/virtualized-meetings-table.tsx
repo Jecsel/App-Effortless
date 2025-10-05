@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, CheckCircle } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, CheckCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -42,22 +42,24 @@ const MAX_LIST_HEIGHT = ROW_HEIGHT * MAX_VISIBLE_ROWS; // Max height before scro
 interface MeetingRowData {
   meetings: Meeting[];
   batchData: any;
-  onViewAnalysis: (meeting: Meeting) => void;
+  onViewAnalysis: (meeting: Meeting, forceRegenerate?: boolean) => void;
   onViewDetails: (meeting: Meeting) => void;
   onViewInteractive: (meeting: Meeting) => void;
   onSendSms: (meeting: Meeting) => void;
   onSendEmail: (meeting: Meeting) => void;
   onUpdateGhl: (meeting: Meeting) => void;
   analyzingMeetingId: number | null;
+  meetingAnalysisStatus: Record<number, { exists: boolean; createdAt?: string }>;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId, meetingAnalysisStatus } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   const isAnalyzing = analyzingMeetingId === meeting.id;
+  const hasAnalysis = meetingAnalysisStatus[meeting.id]?.exists || false;
   
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -182,49 +184,112 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               </Button>
             )}
             
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onViewAnalysis(meeting);
-              }}
-              disabled={isAnalyzing}
-              className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Analyze meeting"
-              data-testid={`button-analyze-${meeting.id}`}
-            >
-              {isAnalyzing ? (
-                <>
-                  <svg
-                    className="animate-spin h-3 w-3 mr-1"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Analyzing...
-                </>
-              ) : (
-                <>
-                  <Brain className="w-3 h-3 mr-1" />
-                  Analyze
-                </>
-              )}
-            </Button>
+            {hasAnalysis ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewAnalysis(meeting, false);
+                  }}
+                  disabled={isAnalyzing}
+                  className="h-7 px-2 bg-green-50 hover:bg-green-100 border-green-200 text-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="View existing analysis"
+                  data-testid={`button-view-analysis-${meeting.id}`}
+                >
+                  <Eye className="w-3 h-3 mr-1" />
+                  View Analysis
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewAnalysis(meeting, true);
+                  }}
+                  disabled={isAnalyzing}
+                  className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Regenerate analysis with fresh data"
+                  data-testid={`button-regenerate-${meeting.id}`}
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <svg
+                        className="animate-spin h-3 w-3 mr-1"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        ></circle>
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                        ></path>
+                      </svg>
+                      Regenerating...
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="w-3 h-3 mr-1" />
+                      Regenerate
+                    </>
+                  )}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewAnalysis(meeting, false);
+                }}
+                disabled={isAnalyzing}
+                className="h-7 px-2 bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Analyze meeting"
+                data-testid={`button-analyze-${meeting.id}`}
+              >
+                {isAnalyzing ? (
+                  <>
+                    <svg
+                      className="animate-spin h-3 w-3 mr-1"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="w-3 h-3 mr-1" />
+                    Analyze
+                  </>
+                )}
+              </Button>
+            )}
             
             <Button
               variant="outline"
@@ -317,6 +382,36 @@ export function VirtualizedMeetingsTable({
     
     return () => clearTimeout(timeoutId);
   }, [localSearchTerm]);
+  
+  // Check for existing analysis for each meeting
+  useEffect(() => {
+    const checkAnalysisStatus = async () => {
+      const statusMap: Record<number, { exists: boolean; createdAt?: string }> = {};
+      
+      // Check each meeting for existing analysis
+      await Promise.all(meetings.map(async (meeting) => {
+        try {
+          const response = await apiRequest(`/api/general-analysis/meeting/${meeting.id}`, {
+            method: 'GET'
+          });
+          
+          statusMap[meeting.id] = {
+            exists: true,
+            createdAt: response.createdAt
+          };
+        } catch (error) {
+          // No analysis exists for this meeting
+          statusMap[meeting.id] = { exists: false };
+        }
+      }));
+      
+      setMeetingAnalysisStatus(statusMap);
+    };
+    
+    if (meetings.length > 0) {
+      checkAnalysisStatus();
+    }
+  }, [meetings]);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
@@ -352,6 +447,11 @@ export function VirtualizedMeetingsTable({
   const [selectedAction, setSelectedAction] = useState<'analyze' | 're-analyze' | 'clear' | null>(null);
   const [analysisInProgress, setAnalysisInProgress] = useState(false);
   const [analysisCompleted, setAnalysisCompleted] = useState(false);
+  
+  // State for tracking which meetings have existing analysis
+  const [meetingAnalysisStatus, setMeetingAnalysisStatus] = useState<Record<number, { exists: boolean; createdAt?: string }>>({});
+  const [showRegenerateModal, setShowRegenerateModal] = useState(false);
+  const [meetingToRegenerate, setMeetingToRegenerate] = useState<Meeting | null>(null);
 
   // Batch load all meeting links for better performance
   const meetingIds = useMemo(() => meetings.map(m => m.id), [meetings]);
@@ -420,20 +520,29 @@ export function VirtualizedMeetingsTable({
     });
   }, [meetings, filter, meetingTypeFilter, userFilter, analysisTasksFilter, batchData]);
 
-  const handleViewAnalysis = useMemo(() => async (meeting: Meeting) => {
+  const handleViewAnalysis = useMemo(() => async (meeting: Meeting, forceRegenerate: boolean = false) => {
+    // If regeneration requested, show confirmation modal first
+    if (forceRegenerate && !showRegenerateModal) {
+      setMeetingToRegenerate(meeting);
+      setShowRegenerateModal(true);
+      return;
+    }
+    
     try {
       setAnalyzingMeetingId(meeting.id);
       
-      // Show initial loading toast
+      // Show appropriate loading toast
       toast({
-        title: "Analyzing Meeting",
-        description: "Processing transcript and generating analysis...",
+        title: forceRegenerate ? "Regenerating Analysis" : "Analyzing Meeting",
+        description: forceRegenerate 
+          ? "Creating fresh analysis with latest data..." 
+          : "Processing transcript and generating analysis...",
       });
       
-      // Call the new general analysis endpoint
+      // Call the new general analysis endpoint with forceRegenerate flag
       const response = await apiRequest(`/api/general-analysis/analyze-meeting/${meeting.id}`, {
         method: 'POST',
-        data: {}
+        data: { forceRegenerate }
       });
       
       // Check if we have the required data in the response
@@ -444,12 +553,18 @@ export function VirtualizedMeetingsTable({
       // Generate the shareable link
       const shareableLink = `${window.location.origin}/general-analysis/submission/${response.submissionId}`;
       
+      // Update analysis status
+      setMeetingAnalysisStatus(prev => ({
+        ...prev,
+        [meeting.id]: { exists: true, createdAt: new Date().toISOString() }
+      }));
+      
       // Show success toast with shareable link
       toast({
-        title: "Analysis Complete",
+        title: response.isExisting ? "Analysis Retrieved" : "Analysis Complete",
         description: (
           <div className="flex flex-col gap-2">
-            <span>Meeting analysis has been completed successfully!</span>
+            <span>{response.isExisting ? "Viewing existing analysis" : "Meeting analysis has been completed successfully!"}</span>
             <span className="text-xs text-muted-foreground">
               Shareable link: {shareableLink}
             </span>
@@ -494,7 +609,7 @@ export function VirtualizedMeetingsTable({
       
       setAnalyzingMeetingId(null);
     }
-  }, [navigate, toast]);
+  }, [navigate, toast, showRegenerateModal]);
 
   const handleViewDetails = useMemo(() => (meeting: Meeting) => {
     setSelectedMeetingForDetails(meeting);
@@ -1502,7 +1617,8 @@ export function VirtualizedMeetingsTable({
     onSendEmail: handleSendEmail,
     onUpdateGhl: handleUpdateGhl,
     analyzingMeetingId,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId]);
+    meetingAnalysisStatus,
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId, meetingAnalysisStatus]);
 
   return (
     <Card className="transition-opacity duration-200">
@@ -2085,6 +2201,63 @@ export function VirtualizedMeetingsTable({
                 {analysisCompleted ? "View Analysis" : analysisInProgress ? "Wait for Analysis" : "Continue to Analysis"}
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Regeneration Confirmation Dialog */}
+      <Dialog open={showRegenerateModal} onOpenChange={setShowRegenerateModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RefreshCw className="w-5 h-5 text-purple-600" />
+              Regenerate Analysis?
+            </DialogTitle>
+            <DialogDescription>
+              {meetingToRegenerate && (
+                <>
+                  <div className="mt-2 p-3 bg-amber-50 rounded-lg border border-amber-200">
+                    <div className="text-sm font-medium text-amber-800">
+                      This will replace the existing analysis
+                    </div>
+                    <div className="text-xs text-amber-600 mt-1">
+                      The current analysis for "{meetingToRegenerate.title}" will be overwritten with fresh data.
+                    </div>
+                  </div>
+                  {meetingAnalysisStatus[meetingToRegenerate.id]?.createdAt && (
+                    <div className="mt-2 text-xs text-gray-500">
+                      Current analysis created: {new Date(meetingAnalysisStatus[meetingToRegenerate.id].createdAt!).toLocaleString()}
+                    </div>
+                  )}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowRegenerateModal(false);
+                setMeetingToRegenerate(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setShowRegenerateModal(false);
+                if (meetingToRegenerate) {
+                  handleViewAnalysis(meetingToRegenerate, true);
+                }
+                setMeetingToRegenerate(null);
+              }}
+              className="bg-purple-600 hover:bg-purple-700"
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Regenerate Analysis
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
