@@ -49,6 +49,7 @@ const Tasks = lazy(() => import("@/pages/Tasks"));
 const TestSmartSelectors = lazy(() => import("@/pages/TestSmartSelectors"));
 const AnalysisPrompts = lazy(() => import("@/pages/AnalysisPrompts").then(module => ({ default: module.AnalysisPrompts })));
 const GeneralAnalysisForm = lazy(() => import("@/pages/GeneralAnalysisForm"));
+const ShareableGeneralAnalysisForm = lazy(() => import("@/pages/ShareableGeneralAnalysisForm"));
 
 // Component to check if user has access to a route
 function RoleProtectedRoute({ path, component: Component, ...props }: any) {
@@ -165,6 +166,14 @@ function App() {
             </Route>
             <Route path="/shared-analysis/:token">
               {(params) => <SharedAnalysisPage token={params.token} />}
+            </Route>
+            {/* Public route for shareable general analysis form */}
+            <Route path="/share/general_form/:shareToken">
+              {(params) => (
+                <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+                  <ShareableGeneralAnalysisForm />
+                </Suspense>
+              )}
             </Route>
             {/* Public routes for general analysis */}
             <Route path="/general-analysis/:meetingId">
