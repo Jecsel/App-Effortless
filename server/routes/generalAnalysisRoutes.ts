@@ -61,7 +61,31 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
     }
     
     // Generate new analysis (either first time or forced regeneration)
-    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId, existingAnalysis);
+    // Pass undefined for existingAnalysis when forceRegenerate is true
+    const submission = await GeneralAnalysisService.generateGeneralAnalysis(
+      meetingId, 
+      forceRegenerate ? undefined : existingAnalysis
+    );
+    
+    // If forceRegenerate is true and we successfully created a new analysis, delete the old one
+    if (existingAnalysis && forceRegenerate && submission && submission.id) {
+      try {
+        console.log(`Force regenerated analysis for meeting ${meetingId}, now deleting old analysis (ID: ${existingAnalysis.id})`);
+        await storage.deleteAnalysisSubmission(existingAnalysis.id);
+        console.log(`Successfully deleted old analysis submission ID: ${existingAnalysis.id}`);
+      } catch (deleteError) {
+        // Log the error but don't fail the request - new analysis was created successfully
+        console.error(`Warning: Failed to delete old analysis submission ID ${existingAnalysis.id}:`, deleteError);
+        Sentry.captureException(deleteError, {
+          tags: { 
+            operation: 'forceRegenerate',
+            meetingId: meetingId,
+            oldAnalysisId: existingAnalysis.id,
+            newAnalysisId: submission.id
+          }
+        });
+      }
+    }
     
     // Parse the general analysis if it exists
     let parsedAnalysis = null;
@@ -537,7 +561,31 @@ router.post('/api/general-analysis/analyze-meeting/:meetingId', requireAuth, asy
     }
     
     // Generate new analysis (either first time or forced regeneration)
-    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId, existingAnalysis);
+    // Pass undefined for existingAnalysis when forceRegenerate is true
+    const submission = await GeneralAnalysisService.generateGeneralAnalysis(
+      meetingId, 
+      forceRegenerate ? undefined : existingAnalysis
+    );
+    
+    // If forceRegenerate is true and we successfully created a new analysis, delete the old one
+    if (existingAnalysis && forceRegenerate && submission && submission.id) {
+      try {
+        console.log(`Force regenerated analysis for meeting ${meetingId}, now deleting old analysis (ID: ${existingAnalysis.id})`);
+        await storage.deleteAnalysisSubmission(existingAnalysis.id);
+        console.log(`Successfully deleted old analysis submission ID: ${existingAnalysis.id}`);
+      } catch (deleteError) {
+        // Log the error but don't fail the request - new analysis was created successfully
+        console.error(`Warning: Failed to delete old analysis submission ID ${existingAnalysis.id}:`, deleteError);
+        Sentry.captureException(deleteError, {
+          tags: { 
+            operation: 'forceRegenerate',
+            meetingId: meetingId,
+            oldAnalysisId: existingAnalysis.id,
+            newAnalysisId: submission.id
+          }
+        });
+      }
+    }
     
     // Return the submission with ID and share token
     res.status(201).json({
