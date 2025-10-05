@@ -1,188 +1,184 @@
 /**
  * Service for generating and managing general analysis data from meeting transcripts
- * Combines all 3 steps with full metadata in a structured format
+ * Combines all 5 steps with full metadata in a structured format
+ * Uses configured AI prompts from database for field-level analysis
  */
 
+import crypto from 'crypto';
+import { storage } from '../storage';
 import { 
-  GeneralAnalysisStructure,
-  createGeneralAnalysisStructure,
-  updateAnalysisStep,
-  AnalysisStep
-} from '../../shared/types/generalAnalysisStructure';
-import {
-  StandardFieldStructure,
-  PersonalProfileFields,
-  BusinessDetailsFields,
-  OperationalInsightsFields,
-  createStandardField,
-  AIModel,
-  AIProvider
-} from '../../shared/types/analysisFieldStructure';
-import { AIWorkflowAnalyzer } from './aiWorkflowAnalyzer';
-import { 
-  AIAnalysisContext,
-  PersonalProfile,
-  BusinessCore,
-  OperationalInsights
-} from '../../shared/types/sharedAnalysisWorkflow';
+  AnalysisPrompt,
+  AnalysisSubmission,
+  InsertAnalysisSubmission
+} from '../../shared/schema';
+import { aiProvider } from './unifiedAIProvider';
+import { promptService } from './promptService';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { automationDebugLogger } from './automationDebugLogger';
 
+interface FieldAnalysisResult {
+  value: any;
+  confidence: number;
+  sourceQuotes: Array<{
+    quote: string;
+    reason: string;
+    confidence: number;
+  }>;
+  summary: string;
+  aiModel: string;
+  aiProvider: string;
+  timestamp: string;
+}
+
+interface StepAnalysisResult {
+  step: number;
+  stepName: string;
+  fields: Record<string, FieldAnalysisResult>;
+  errors: string[];
+  completedAt: string;
+}
+
 export class GeneralAnalysisService {
+
+  /**
+   * Generate secure share token for the analysis
+   */
+  private static generateSecureToken(): string {
+    const randomBytes = crypto.randomBytes(32);
+    return `tf_${randomBytes.toString('hex')}`;
+  }
+
   /**
    * Generate complete general analysis from meeting transcript
    */
   static async generateGeneralAnalysis(
-    meetingId: number,
-    transcript: string,
-    participants: string[],
-    recordingUrl?: string,
-    duration?: number
-  ): Promise<GeneralAnalysisStructure> {
+    meetingId: number
+  ): Promise<AnalysisSubmission> {
     const startTime = Date.now();
     
     SharedAnalysisLogger.info('Starting general analysis generation', { 
-      meetingId, 
-      participantCount: participants.length,
-      transcriptLength: transcript.length 
+      meetingId
     });
 
     try {
-      // Initialize the analysis structure
-      const aiModel: AIModel = 'claude-3-5-sonnet';
-      const aiProvider: AIProvider = 'anthropic';
+      // Step 1: Fetch transcript from database
+      const transcript = await storage.getTranscriptByMeetingId(meetingId);
+      if (!transcript || !transcript.rawText) {
+        throw new Error(`No transcript found for meeting ${meetingId}`);
+      }
+
+      // Step 2: Fetch meeting details
+      const meeting = await storage.getMeetingById(meetingId);
+      if (!meeting) {
+        throw new Error(`Meeting ${meetingId} not found`);
+      }
+
+      // Step 3: Load field definitions from database
+      const fieldPrompts = await storage.getAnalysisPrompts();
+      const activePrompts = fieldPrompts.filter(p => p.isActive);
       
-      let analysis = createGeneralAnalysisStructure(
+      SharedAnalysisLogger.info('Loaded analysis prompts', {
+        totalPrompts: fieldPrompts.length,
+        activePrompts: activePrompts.length
+      });
+
+      // Initialize the submission object
+      const analysisSubmission: InsertAnalysisSubmission = {
         meetingId,
-        transcript,
-        participants,
-        aiModel,
-        aiProvider
-      );
-      
-      if (recordingUrl) {
-        analysis.recordingUrl = recordingUrl;
-      }
-      if (duration) {
-        analysis.duration = duration;
-      }
-
-      // Create AI context
-      const context: AIAnalysisContext = {
-        meetingId: meetingId.toString(),
-        participantEmails: participants,
-        meetingTranscript: transcript,
-        meetingDuration: duration
+        shareToken: this.generateSecureToken(),
+        generalAnalysis: '',
+        personalDetails: {},
+        businessDetails: {},
+        operationalInsights: {},
+        roleObjectives: {},
+        keyTasksData: {},
+        analysisMetadata: {
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'anthropic',
+          analysisVersion: '3.0',
+          timestamp: new Date().toISOString(),
+          processingTime: 0,
+          errors: [],
+          stepsCompleted: []
+        },
+        status: 'processing'
       };
 
-      // Step 1: Analyze Personal Profile
-      try {
-        automationDebugLogger.logAIAnalysis('general_analysis', 'step1_started', { meetingId });
-        const step1Result = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
-        
-        const step1Fields = this.convertToStandardFields(
-          step1Result.data as PersonalProfile,
-          'personal',
-          step1Result.metadata,
-          aiModel,
-          aiProvider
-        );
-        
-        analysis = updateAnalysisStep(analysis, 1, step1Fields, true);
-        SharedAnalysisLogger.info('Step 1 Personal Profile completed', { 
-          meetingId,
-          confidence: step1Result.overallConfidence,
-          fieldsExtracted: Object.keys(step1Fields).length
-        });
-        
-      } catch (error) {
-        SharedAnalysisLogger.error('Step 1 Personal Profile failed', error);
-        analysis.steps[0].errors = [error instanceof Error ? error.message : 'Unknown error'];
-        automationDebugLogger.logError('GeneralAnalysisService', 'step1', error as Error, { meetingId });
-      }
+      // Step 4: Process each analysis step
+      const steps = [
+        { step: 1, name: 'Personal Profile', category: 'step1', resultKey: 'personalDetails' },
+        { step: 2, name: 'Business Profile', category: 'step2', resultKey: 'businessDetails' },
+        { step: 3, name: 'Operational Insights', category: 'step3', resultKey: 'operationalInsights' },
+        { step: 4, name: 'Core Role Objectives', category: 'objectives', resultKey: 'roleObjectives' },
+        { step: 5, name: 'Key Tasks', category: 'tasks', resultKey: 'keyTasksData' }
+      ];
 
-      // Step 2: Analyze Business Core
-      try {
-        automationDebugLogger.logAIAnalysis('general_analysis', 'step2_started', { meetingId });
-        const step2Result = await AIWorkflowAnalyzer.analyzeBusinessCore(
-          context,
-          analysis.steps[0].fields as Partial<PersonalProfile>
-        );
-        
-        const step2Fields = this.convertToStandardFields(
-          step2Result.data as BusinessCore,
-          'business',
-          step2Result.metadata,
-          aiModel,
-          aiProvider
-        );
-        
-        analysis = updateAnalysisStep(analysis, 2, step2Fields, true);
-        SharedAnalysisLogger.info('Step 2 Business Core completed', { 
-          meetingId,
-          confidence: step2Result.overallConfidence,
-          fieldsExtracted: Object.keys(step2Fields).length
-        });
-        
-      } catch (error) {
-        SharedAnalysisLogger.error('Step 2 Business Core failed', error);
-        analysis.steps[1].errors = [error instanceof Error ? error.message : 'Unknown error'];
-        automationDebugLogger.logError('GeneralAnalysisService', 'step2', error as Error, { meetingId });
-      }
+      for (const stepConfig of steps) {
+        try {
+          SharedAnalysisLogger.info(`Processing Step ${stepConfig.step}: ${stepConfig.name}`, { meetingId });
+          
+          const stepPrompts = activePrompts.filter(p => p.category === stepConfig.category);
+          const stepResults: Record<string, FieldAnalysisResult> = {};
 
-      // Step 3: Analyze Operational Insights
-      try {
-        automationDebugLogger.logAIAnalysis('general_analysis', 'step3_started', { meetingId });
-        const step3Result = await AIWorkflowAnalyzer.analyzeOperationalInsights(
-          context,
-          {
-            personalProfile: analysis.steps[0].fields as Partial<PersonalProfile>,
-            businessCore: analysis.steps[1].fields as Partial<BusinessCore>
+          for (const prompt of stepPrompts) {
+            try {
+              const fieldResult = await this.analyzeField(
+                prompt,
+                transcript.rawText,
+                meeting.participants as Array<{name: string, email?: string}>,
+                analysisSubmission
+              );
+              
+              if (fieldResult && prompt.fieldName) {
+                stepResults[prompt.fieldName] = fieldResult;
+              }
+            } catch (error) {
+              SharedAnalysisLogger.error(`Failed to analyze field ${prompt.fieldName}`, error);
+              analysisSubmission.analysisMetadata.errors.push(
+                `Step ${stepConfig.step} - ${prompt.fieldName}: ${error instanceof Error ? error.message : 'Unknown error'}`
+              );
+            }
           }
-        );
-        
-        const step3Fields = this.convertToStandardFields(
-          step3Result.data as OperationalInsights,
-          'operational',
-          step3Result.metadata,
-          aiModel,
-          aiProvider
-        );
-        
-        analysis = updateAnalysisStep(analysis, 3, step3Fields, true);
-        SharedAnalysisLogger.info('Step 3 Operational Insights completed', { 
-          meetingId,
-          confidence: step3Result.overallConfidence,
-          fieldsExtracted: Object.keys(step3Fields).length
-        });
-        
-      } catch (error) {
-        SharedAnalysisLogger.error('Step 3 Operational Insights failed', error);
-        analysis.steps[2].errors = [error instanceof Error ? error.message : 'Unknown error'];
-        automationDebugLogger.logError('GeneralAnalysisService', 'step3', error as Error, { meetingId });
+
+          // Store results in appropriate field
+          (analysisSubmission as any)[stepConfig.resultKey] = this.convertToSubmissionFormat(stepResults);
+          analysisSubmission.analysisMetadata.stepsCompleted.push(stepConfig.name);
+          
+          SharedAnalysisLogger.info(`Completed Step ${stepConfig.step}`, {
+            meetingId,
+            fieldsAnalyzed: Object.keys(stepResults).length
+          });
+
+        } catch (error) {
+          SharedAnalysisLogger.error(`Step ${stepConfig.step} failed`, error);
+          analysisSubmission.analysisMetadata.errors.push(
+            `Step ${stepConfig.step}: ${error instanceof Error ? error.message : 'Unknown error'}`
+          );
+        }
       }
 
-      // Generate raw analysis output combining all insights
-      analysis.rawAnalysisOutput = this.generateRawAnalysisOutput(analysis);
+      // Step 5: Generate general analysis summary
+      analysisSubmission.generalAnalysis = await this.generateSummary(
+        transcript.rawText,
+        analysisSubmission
+      );
 
-      // Add analysis metadata
+      // Update metadata
       const processingTime = Date.now() - startTime;
-      analysis.analysisMetadata = {
-        totalProcessingTime: processingTime,
-        confidenceScore: this.calculateOverallConfidence(analysis),
-        analysisVersion: '2.0',
-        errors: this.collectAllErrors(analysis),
-        warnings: this.collectWarnings(analysis)
-      };
+      analysisSubmission.analysisMetadata.processingTime = processingTime;
+      analysisSubmission.status = 'completed';
+
+      // Step 6: Save to database
+      const savedAnalysis = await storage.createAnalysisSubmission(analysisSubmission);
 
       SharedAnalysisLogger.info('General analysis generation completed', { 
         meetingId,
+        shareToken: analysisSubmission.shareToken,
         totalTime: processingTime,
-        stepsCompleted: analysis.steps.filter(s => s.isComplete).length,
-        overallConfidence: analysis.analysisMetadata.confidenceScore
+        stepsCompleted: analysisSubmission.analysisMetadata.stepsCompleted.length
       });
 
-      return analysis;
+      return savedAnalysis;
 
     } catch (error) {
       SharedAnalysisLogger.error('General analysis generation failed', error);
@@ -191,212 +187,186 @@ export class GeneralAnalysisService {
   }
 
   /**
-   * Convert AI analysis results to standard field structure
+   * Analyze a single field using AI
    */
-  private static convertToStandardFields(
-    data: any,
-    stepType: 'personal' | 'business' | 'operational',
-    metadata: any,
-    aiModel: AIModel,
-    aiProvider: AIProvider
-  ): Partial<PersonalProfileFields | BusinessDetailsFields | OperationalInsightsFields> {
-    const result: any = {};
-    const timestamp = new Date().toISOString();
-
-    // Map fields based on step type
-    const fieldMappings = this.getFieldMappings(stepType);
-
-    for (const [sourceField, targetField] of Object.entries(fieldMappings)) {
-      if (data[sourceField] !== undefined && data[sourceField] !== null) {
-        const fieldMetadata = metadata?.[`${sourceField}Analysis`] || metadata?.[sourceField] || {};
-        
-        result[targetField] = createStandardField(
-          data[sourceField],
-          'ai_analysis',
-          {
-            confidence: fieldMetadata.confidence || 75,
-            summary: fieldMetadata.summary || fieldMetadata.logicSummary || `Extracted from transcript analysis`,
-            metadata: {
-              analysisPrompt: fieldMetadata.analysisPrompt,
-              sourceQuotes: fieldMetadata.sourceQuotes || [],
-              aiModel,
-              aiProvider,
-              analysisTimestamp: timestamp
-            }
-          }
-        );
-      }
-    }
-
-    return result;
-  }
-
-  /**
-   * Get field mappings for each step type
-   */
-  private static getFieldMappings(stepType: 'personal' | 'business' | 'operational'): Record<string, string> {
-    switch (stepType) {
-      case 'personal':
-        return {
-          fullName: 'fullName',
-          email: 'email',
-          mobile: 'mobile',
-          birthday: 'birthday',
-          personality: 'personality',
-          passion: 'passions',
-          passions: 'passions',
-          techComfortLevel: 'techComfortLevel',
-          freeTimeActivities: 'freeTimeActivities',
-          currentReading: 'currentReading'
-        };
-      case 'business':
-        return {
-          website: 'website',
-          websiteUrl: 'website',
-          socialPages: 'socialPages',
-          industryType: 'industryType',
-          businessDescription: 'businessDescription',
-          primaryClientTypes: 'primaryClientTypes',
-          coreCompanyValues: 'coreCompanyValues',
-          businessRunningLength: 'businessRunningLength',
-          currentSoftwareTools: 'currentSoftwareTools'
-        };
-      case 'operational':
-        return {
-          currentChallenges: 'currentChallenges',
-          goals12Months: 'goals12Months',
-          timeAllocation: 'timeAllocationData',
-          timeAllocationData: 'timeAllocationData',
-          teamStructure: 'teamStructureData',
-          teamStructureData: 'teamStructureData',
-          busyImpact: 'busyImpactData',
-          busyImpactData: 'busyImpactData',
-          currentTools: 'currentTools',
-          processImprovements: 'processImprovements',
-          efficiencyMetrics: 'efficiencyMetrics',
-          workflowOptimization: 'workflowOptimization',
-          technologyGaps: 'technologyGaps',
-          resourceConstraints: 'resourceConstraints',
-          performanceBottlenecks: 'performanceBottlenecks'
-        };
-      default:
-        return {};
-    }
-  }
-
-  /**
-   * Generate raw analysis output combining all insights
-   */
-  private static generateRawAnalysisOutput(analysis: GeneralAnalysisStructure): string {
-    const output: any = {
-      meetingId: analysis.meetingId,
-      analyzedAt: analysis.analyzedAt,
-      participants: analysis.participants,
-      aiModel: analysis.aiModel,
-      aiProvider: analysis.aiProvider,
-      steps: {}
-    };
-
-    // Add each step's data
-    for (const step of analysis.steps) {
-      if (step.isComplete && step.fields) {
-        output.steps[`step${step.step}`] = {
-          completed: step.isComplete,
-          completedAt: step.completedAt,
-          fields: step.fields,
-          errors: step.errors
-        };
-      }
-    }
-
-    return JSON.stringify(output, null, 2);
-  }
-
-  /**
-   * Calculate overall confidence score
-   */
-  private static calculateOverallConfidence(analysis: GeneralAnalysisStructure): number {
-    let totalConfidence = 0;
-    let fieldCount = 0;
-
-    for (const step of analysis.steps.slice(0, 3)) { // Only consider first 3 steps
-      if (step.fields) {
-        for (const field of Object.values(step.fields)) {
-          if (field && typeof field === 'object' && 'confidence' in field) {
-            totalConfidence += (field as StandardFieldStructure).confidence;
-            fieldCount++;
-          }
-        }
-      }
-    }
-
-    return fieldCount > 0 ? Math.round(totalConfidence / fieldCount) : 0;
-  }
-
-  /**
-   * Collect all errors from steps
-   */
-  private static collectAllErrors(analysis: GeneralAnalysisStructure): string[] {
-    const errors: string[] = [];
-    for (const step of analysis.steps) {
-      if (step.errors && step.errors.length > 0) {
-        errors.push(...step.errors);
-      }
-    }
-    return errors;
-  }
-
-  /**
-   * Collect warnings based on confidence thresholds
-   */
-  private static collectWarnings(analysis: GeneralAnalysisStructure): string[] {
-    const warnings: string[] = [];
-    const lowConfidenceThreshold = 50;
-
-    for (const step of analysis.steps.slice(0, 3)) {
-      if (step.fields) {
-        for (const [fieldName, field] of Object.entries(step.fields)) {
-          if (field && typeof field === 'object' && 'confidence' in field) {
-            const confidence = (field as StandardFieldStructure).confidence;
-            if (confidence < lowConfidenceThreshold) {
-              warnings.push(`Low confidence (${confidence}%) for field: ${fieldName} in Step ${step.step}`);
-            }
-          }
-        }
-      }
-    }
-
-    return warnings;
-  }
-
-  /**
-   * Parse existing general analysis JSON string
-   */
-  static parseGeneralAnalysis(jsonString: string | null): GeneralAnalysisStructure | null {
-    if (!jsonString) return null;
-
+  private static async analyzeField(
+    prompt: AnalysisPrompt,
+    transcript: string,
+    participants: Array<{name: string, email?: string}>,
+    currentSubmission: any
+  ): Promise<FieldAnalysisResult | null> {
     try {
-      const parsed = JSON.parse(jsonString);
-      
-      // Check if it's already in the new format
-      if (parsed.steps && Array.isArray(parsed.steps)) {
-        return parsed as GeneralAnalysisStructure;
+      // Prepare the AI prompt with variables
+      const promptInstance = promptService.getInstance();
+      let aiPrompt = await promptInstance.getPromptWithVariables(prompt.promptKey, {
+        transcript,
+        transcriptText: transcript,
+        participants: JSON.stringify(participants),
+        previousData: JSON.stringify(currentSubmission)
+      });
+
+      if (!aiPrompt) {
+        aiPrompt = prompt.promptTemplate.replace(/\{\{transcript\}\}/g, transcript);
       }
-      
-      // Handle legacy format if needed
-      return this.convertLegacyFormat(parsed);
+
+      // Add JSON output format instruction
+      const fullPrompt = `${aiPrompt}
+
+Return your analysis as a JSON object with this structure:
+{
+  "value": <extracted value based on field type>,
+  "confidence": <confidence score 0-100>,
+  "sourceQuotes": [
+    {
+      "quote": "relevant quote from transcript",
+      "reason": "why this supports the analysis",
+      "confidence": <confidence 0-100>
+    }
+  ],
+  "summary": "brief summary of the analysis logic"
+}`;
+
+      // Call AI provider
+      const aiResponse = await aiProvider.getCompletion({
+        prompt: fullPrompt,
+        maxTokens: 2000,
+        temperature: 0.3,
+        responseFormat: 'json',
+        systemPrompt: 'You are an expert business analyst extracting structured data from meeting transcripts. Always return valid JSON.'
+      });
+
+      // Parse AI response
+      let parsedResult;
+      try {
+        parsedResult = JSON.parse(aiResponse.content);
+      } catch (parseError) {
+        SharedAnalysisLogger.warn(`Failed to parse AI response for field ${prompt.fieldName}`, parseError);
+        // Try to extract JSON from the response
+        const jsonMatch = aiResponse.content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsedResult = JSON.parse(jsonMatch[0]);
+        } else {
+          return null;
+        }
+      }
+
+      // Process based on field type
+      const fieldConfig = prompt.fieldConfig;
+      let processedValue = parsedResult.value;
+
+      if (fieldConfig?.type) {
+        switch (fieldConfig.type) {
+          case 'select':
+            // Ensure value is one of the allowed options
+            if (fieldConfig.options && !fieldConfig.options.includes(processedValue)) {
+              processedValue = fieldConfig.options[0] || processedValue;
+            }
+            break;
+          case 'multiSelect':
+          case 'list':
+            // Ensure value is an array
+            if (!Array.isArray(processedValue)) {
+              processedValue = [processedValue].filter(Boolean);
+            }
+            break;
+          case 'allocation':
+          case 'impactScores':
+            // Ensure value is an object with numeric values
+            if (typeof processedValue === 'object' && processedValue !== null) {
+              Object.keys(processedValue).forEach(key => {
+                processedValue[key] = Number(processedValue[key]) || 0;
+              });
+            }
+            break;
+        }
+      }
+
+      return {
+        value: processedValue,
+        confidence: parsedResult.confidence || 75,
+        sourceQuotes: parsedResult.sourceQuotes || [],
+        summary: parsedResult.summary || 'AI analysis completed',
+        aiModel: aiResponse.model,
+        aiProvider: aiResponse.provider,
+        timestamp: new Date().toISOString()
+      };
+
     } catch (error) {
-      SharedAnalysisLogger.error('Failed to parse general analysis', error);
+      SharedAnalysisLogger.error(`Failed to analyze field ${prompt.fieldName}`, error);
       return null;
     }
   }
 
   /**
-   * Convert legacy format to new structure
+   * Convert field analysis results to submission format
    */
-  private static convertLegacyFormat(legacy: any): GeneralAnalysisStructure | null {
-    // This would handle converting old formats to the new structure
-    // Implementation depends on what the old format looked like
-    return null;
+  private static convertToSubmissionFormat(stepResults: Record<string, FieldAnalysisResult>): any {
+    const formatted: any = {};
+    
+    for (const [fieldName, result] of Object.entries(stepResults)) {
+      // Store just the value for the submission, metadata is stored separately
+      formatted[fieldName] = result.value;
+      
+      // Store metadata under a special key if needed
+      formatted[`${fieldName}_metadata`] = {
+        confidence: result.confidence,
+        sourceQuotes: result.sourceQuotes,
+        summary: result.summary,
+        aiModel: result.aiModel,
+        aiProvider: result.aiProvider,
+        timestamp: result.timestamp
+      };
+    }
+    
+    return formatted;
+  }
+
+  /**
+   * Generate overall summary of the analysis
+   */
+  private static async generateSummary(
+    transcript: string,
+    submission: InsertAnalysisSubmission
+  ): Promise<string> {
+    try {
+      const summaryPrompt = `Based on the following meeting transcript and analysis results, provide a comprehensive executive summary of the meeting and key findings.
+
+TRANSCRIPT (excerpt):
+${transcript.substring(0, 3000)}...
+
+ANALYSIS RESULTS:
+Personal Profile: ${JSON.stringify(submission.personalDetails, null, 2)}
+Business Details: ${JSON.stringify(submission.businessDetails, null, 2)}
+Operational Insights: ${JSON.stringify(submission.operationalInsights, null, 2)}
+Role Objectives: ${JSON.stringify(submission.roleObjectives, null, 2)}
+Key Tasks: ${JSON.stringify(submission.keyTasksData, null, 2)}
+
+Please provide:
+1. A brief overview of the meeting participants and context
+2. Key business insights discovered
+3. Main challenges and opportunities identified
+4. Recommended next steps or action items
+
+Keep the summary concise but comprehensive (200-300 words).`;
+
+      const response = await aiProvider.getCompletion({
+        prompt: summaryPrompt,
+        maxTokens: 1000,
+        temperature: 0.5,
+        systemPrompt: 'You are an executive business analyst providing strategic summaries of business meetings.'
+      });
+
+      return response.content;
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to generate summary', error);
+      return 'Analysis completed successfully. Please review the detailed results in each section.';
+    }
+  }
+
+  /**
+   * Export instance for singleton pattern
+   */
+  static exportInstance() {
+    return promptService.getInstance();
   }
 }
