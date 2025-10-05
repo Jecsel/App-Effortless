@@ -1867,17 +1867,19 @@ export function VirtualizedMeetingsTable({
         </div>
       )}
 
-      {/* AI Analysis Modal */}
-      <AIAnalysisModal
-        isOpen={showAnalysisModal && !!selectedMeeting}
-        meetingTitle={selectedMeeting?.title || 'No title'}
-        meetingId={selectedMeeting?.id || 0}
-        onClose={() => {
+      {/* AI Analysis Modal - Disabled in favor of Analysis Options Modal */}
+      {false && (
+        <AIAnalysisModal
+          isOpen={showAnalysisModal && !!selectedMeeting}
+          meetingTitle={selectedMeeting?.title || 'No title'}
+          meetingId={selectedMeeting?.id || 0}
+          onClose={() => {
 
-          setShowAnalysisModal(false);
-          setSelectedMeeting(null);
-        }}
-      />
+            setShowAnalysisModal(false);
+            setSelectedMeeting(null);
+          }}
+        />
+      )}
       
 
 
