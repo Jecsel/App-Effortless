@@ -484,6 +484,43 @@ Return your analysis as a JSON object with this structure:
 
       if (fieldConfig?.type) {
         switch (fieldConfig.type) {
+          case 'text':
+          case 'textarea':
+          case 'email':
+          case 'tel':
+          case 'url':
+            console.log('   Processing as text/textarea field...');
+            // Convert complex objects to simple strings
+            if (typeof processedValue === 'object' && processedValue !== null) {
+              console.log('   Converting object to string...');
+              // If it's an array, join with commas
+              if (Array.isArray(processedValue)) {
+                processedValue = processedValue.join(', ');
+              } else {
+                // If it's an object, try to extract meaningful text
+                // Check for common patterns like {passions: [...]} or complex nested objects
+                if (processedValue.passions && Array.isArray(processedValue.passions)) {
+                  processedValue = processedValue.passions.join(', ');
+                } else if (processedValue.value) {
+                  processedValue = String(processedValue.value);
+                } else {
+                  // For complex objects, create a readable text representation
+                  const textParts = [];
+                  for (const [key, val] of Object.entries(processedValue)) {
+                    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+                      textParts.push(String(val));
+                    } else if (Array.isArray(val)) {
+                      textParts.push(val.join(', '));
+                    }
+                  }
+                  processedValue = textParts.join('. ');
+                }
+              }
+            }
+            // Ensure it's a string
+            processedValue = String(processedValue);
+            console.log(`   Final text value: ${processedValue.substring(0, 200)}...`);
+            break;
           case 'select':
             console.log('   Processing as select field...');
             // Ensure value is one of the allowed options
@@ -512,6 +549,43 @@ Return your analysis as a JSON object with this structure:
               console.log(`   Converted to numeric values: ${JSON.stringify(processedValue)}`);
             }
             break;
+          default:
+            // For any unspecified type, if it's a complex object, convert to string
+            console.log(`   Processing as default type (${fieldConfig.type})...`);
+            if (typeof processedValue === 'object' && processedValue !== null && 
+                fieldConfig.type !== 'object' && fieldConfig.type !== 'json') {
+              console.log('   Converting non-text object to string...');
+              if (Array.isArray(processedValue)) {
+                processedValue = processedValue.join(', ');
+              } else {
+                processedValue = JSON.stringify(processedValue);
+              }
+            }
+            break;
+        }
+      } else {
+        // No field config type specified - default to string for simple fields
+        console.log('   No field type specified, ensuring string output...');
+        if (typeof processedValue === 'object' && processedValue !== null) {
+          console.log('   Converting object to string (no field config)...');
+          if (Array.isArray(processedValue)) {
+            processedValue = processedValue.join(', ');
+          } else if (processedValue.passions && Array.isArray(processedValue.passions)) {
+            processedValue = processedValue.passions.join(', ');
+          } else if (processedValue.value) {
+            processedValue = String(processedValue.value);
+          } else {
+            // Extract meaningful text from object
+            const textParts = [];
+            for (const [key, val] of Object.entries(processedValue)) {
+              if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+                textParts.push(String(val));
+              } else if (Array.isArray(val)) {
+                textParts.push(val.join(', '));
+              }
+            }
+            processedValue = textParts.join('. ') || JSON.stringify(processedValue);
+          }
         }
       }
 
