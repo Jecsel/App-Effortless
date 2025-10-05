@@ -1762,13 +1762,67 @@ export type InsertApiKeyUsage = z.infer<typeof insertApiKeyUsageSchema>;
 export const analysisSubmissions = pgTable('analysis_submissions', {
   id: serial('id').primaryKey(),
   meetingId: integer('meeting_id').references(() => meetings.id),
-  shareToken: text('share_token'), // Links to analysis_share_links if from shared workflow
+  shareToken: text('share_token').unique(), // Unique token for secure public sharing like "tf_1581517439a7a5dbbc5a4b7f2cc16f401fe2c3e7f8d8d83807d300b1274921ec"
   generalAnalysis: text('general_analysis'), // General analysis/overview text
-  personalDetails: text('personal_details'), // Step 1 personal profile data
-  businessDetails: text('business_details'), // Step 2 business information
-  operationDetails: text('operation_details'), // Step 3 operational insights
-  coreRoleObjectives: text('core_role_objectives'), // Step 4 role objectives
-  keyTasks: text('key_tasks'), // Step 5 key tasks
+  personalDetails: json('personal_details').$type<{
+    fullName?: string;
+    email?: string;
+    mobile?: string;
+    birthday?: string;
+    passions?: string;
+    personality?: string;
+    techComfortLevel?: string;
+    freeTimeActivities?: string;
+    currentReading?: string;
+  }>(), // Step 1: Personal Profile data
+  businessDetails: json('business_details').$type<{
+    website?: string;
+    socialPages?: string[];
+    industryType?: string;
+    businessDescription?: string;
+    primaryClientTypes?: string[];
+    coreCompanyValues?: string[];
+    businessRunningLength?: string;
+    currentSoftwareTools?: string[];
+  }>(), // Step 2: Business Profile data
+  operationDetails: json('operation_details').$type<{
+    currentChallenges?: string[];
+    busyImpactData?: any;
+    timeAllocationData?: {
+      adminWork?: number;
+      clientWork?: number;
+      businessDevelopment?: number;
+      other?: number;
+    };
+    teamStructureData?: {
+      totalEmployees?: number;
+      otherTeamDetails?: string;
+      confidence?: number;
+      evidence?: string[];
+    };
+    goals12Months?: any;
+    removedChallenges?: string[];
+    currentTools?: string[];
+    processImprovements?: string[];
+    efficiencyMetrics?: string[];
+    workflowOptimization?: string[];
+    technologyGaps?: string[];
+    resourceConstraints?: string[];
+    performanceBottlenecks?: string[];
+  }>(), // Step 3: Operational Insights data
+  coreRoleObjectives: json('core_role_objectives').$type<Array<{
+    text: string;
+    isApproved: boolean;
+    id?: number;
+  }> | string[]>(), // Step 4: Core Role Objectives
+  keyTasks: json('key_tasks').$type<Array<{
+    title: string;
+    description: string;
+    impactRating: number;
+    effortRating: number;
+    estimatedHours?: number;
+    priority?: 'high' | 'medium' | 'low';
+  }>>(), // Step 5: Key Tasks data
   submittedBy: integer('submitted_by').references(() => users.id),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
