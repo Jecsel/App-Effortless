@@ -100,14 +100,12 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
   try {
     const meetingId = parseInt(req.params.meetingId);
     
-    // Get analysis submissions for this meeting
-    const submissions = await storage.getAnalysisSubmissionsByMeetingId(meetingId);
+    // Get analysis submission for this meeting
+    const submission = await storage.getAnalysisSubmissionByMeetingId(meetingId);
     
-    if (submissions.length === 0) {
+    if (!submission) {
       return res.status(404).json({ error: 'No analysis found for this meeting' });
     }
-    
-    const submission = submissions[0];
     
     // Parse the general analysis if it exists
     if (submission.generalAnalysis) {
