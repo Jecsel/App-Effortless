@@ -12,6 +12,7 @@ import {
   analysisPromptHistory,
   analysisSubmissions,
   appConfig,
+  ghlContacts,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -35,7 +36,8 @@ import {
   type AnalysisSubmission,
   type InsertAnalysisSubmission,
   type AppConfig,
-  type InsertAppConfig
+  type InsertAppConfig,
+  type GhlContact
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, ilike, or } from "drizzle-orm";
@@ -77,6 +79,10 @@ export interface IStorage {
   createUploadedTranscript(transcript: InsertUploadedTranscript): Promise<UploadedTranscript>;
   updateUploadedTranscript(id: number, transcript: Partial<UploadedTranscript>): Promise<UploadedTranscript | undefined>;
   deleteUploadedTranscript(id: number): Promise<void>;
+  
+  // GHL Contact methods
+  getGhlContactById(id: number): Promise<GhlContact | undefined>;
+  getGhlContactByEmail(email: string): Promise<GhlContact | undefined>;
   
   // Sales Analysis methods
   getSalesAnalysisByMeetingId(meetingId: number): Promise<any | undefined>;
@@ -585,6 +591,24 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUploadedTranscript(id: number): Promise<void> {
     await db.delete(uploadedTranscripts).where(eq(uploadedTranscripts.id, id));
+  }
+  
+  async getGhlContactById(id: number): Promise<GhlContact | undefined> {
+    const contact = await db
+      .select()
+      .from(ghlContacts)
+      .where(eq(ghlContacts.id, id))
+      .limit(1);
+    return contact[0];
+  }
+
+  async getGhlContactByEmail(email: string): Promise<GhlContact | undefined> {
+    const contact = await db
+      .select()
+      .from(ghlContacts)
+      .where(eq(ghlContacts.email, email))
+      .limit(1);
+    return contact[0];
   }
   
   /**

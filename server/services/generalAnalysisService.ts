@@ -126,24 +126,16 @@ export class GeneralAnalysisService {
       // Step 3.5: Fetch GHL contact data for known fields
       let ghlContactData: any = null;
       try {
-        // Get participant emails from meeting
-        const participantEmails = (meeting.participants as Array<{name: string, email?: string}>)
-          ?.filter(p => p.email)
-          ?.map(p => p.email) || [];
-        
-        if (participantEmails.length > 0) {
-          console.log('🔍 Looking for GHL contacts with emails:', participantEmails);
+        // First check if meeting already has a linked GHL contact
+        if (meeting.ghlContactId) {
+          console.log('🔍 Meeting has ghlContactId:', meeting.ghlContactId);
           
-          // Query GHL contacts for matching emails
-          const ghlContact = await storage.db
-            .select()
-            .from(storage.ghlContacts)
-            .where(storage.sql`email = ANY(${participantEmails})`)
-            .limit(1);
+          // Fetch the GHL contact directly using the linked ID
+          const ghlContact = await storage.getGhlContactById(meeting.ghlContactId);
           
-          if (ghlContact && ghlContact.length > 0) {
-            ghlContactData = ghlContact[0];
-            console.log('✅ Found GHL contact:', {
+          if (ghlContact) {
+            ghlContactData = ghlContact;
+            console.log('✅ Found linked GHL contact:', {
               id: ghlContactData.id,
               email: ghlContactData.email,
               firstName: ghlContactData.firstName,
@@ -151,7 +143,41 @@ export class GeneralAnalysisService {
               phone: ghlContactData.phone
             });
           } else {
-            console.log('ℹ️ No GHL contact found for participants');
+            console.log('⚠️ GHL contact ID exists but contact not found:', meeting.ghlContactId);
+          }
+        }
+        
+        // If no direct link, try to find by participant emails (fallback)
+        if (!ghlContactData) {
+          const participantEmails = (meeting.participants as Array<{name: string, email?: string}>)
+            ?.filter(p => p.email)
+            ?.map(p => p.email) || [];
+          
+          if (participantEmails.length > 0) {
+            console.log('🔍 Looking for GHL contacts with emails:', participantEmails);
+            
+            // Try each email until we find a match
+            for (const email of participantEmails) {
+              if (email) {
+                const ghlContact = await storage.getGhlContactByEmail(email);
+                
+                if (ghlContact) {
+                  ghlContactData = ghlContact;
+                  console.log('✅ Found GHL contact by email:', {
+                    id: ghlContactData.id,
+                    email: ghlContactData.email,
+                    firstName: ghlContactData.firstName,
+                    lastName: ghlContactData.lastName,
+                    phone: ghlContactData.phone
+                  });
+                  break; // Found a match, stop searching
+                }
+              }
+            }
+            
+            if (!ghlContactData) {
+              console.log('ℹ️ No GHL contact found for participants');
+            }
           }
         }
       } catch (error) {
