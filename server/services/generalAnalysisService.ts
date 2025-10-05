@@ -429,14 +429,28 @@ Return your analysis as a JSON object with this structure:
       console.log(`     Value type: ${typeof result.value}`);
       console.log(`     Value: ${JSON.stringify(result.value).substring(0, 100)}...`);
       
-      // Store just the value for the submission, NOT the metadata
-      // This keeps the database clean with only actual field values
-      formatted[fieldName] = result.value;
+      // Store in the complete structured format as per prompt configuration
+      formatted[fieldName] = {
+        value: result.value,
+        dataSource: 'ai_analysis',
+        confidence: result.confidence || 0,
+        summary: result.summary || 'AI analysis completed',
+        metadata: {
+          analysisPrompt: 'The prompt used if AI-generated', // This could be enhanced to store actual prompt
+          sourceQuotes: result.sourceQuotes || [],
+          aiModel: result.aiModel || 'unknown',
+          aiProvider: result.aiProvider || 'unknown',
+          analysisTimestamp: result.timestamp || new Date().toISOString(),
+          ghLData: null, // Not from GoHighLevel in this context
+          lastModified: {
+            timestamp: result.timestamp || new Date().toISOString(),
+            modifiedBy: 'system',
+            changeReason: 'AI analysis'
+          }
+        }
+      };
       
-      // NOTE: Metadata (confidence, sourceQuotes, etc.) is available in the FieldAnalysisResult
-      // but we're not storing it in the database to keep the data clean.
-      // If metadata is needed in the future, it should be stored in a separate table
-      // or retrieved through the analysis system.
+      console.log(`   Formatted field ${fieldName} with structured data`);
     }
     
     console.log(`   Output formatted keys: ${Object.keys(formatted).join(', ')}`);
