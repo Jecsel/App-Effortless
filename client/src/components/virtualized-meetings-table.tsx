@@ -315,7 +315,7 @@ export function VirtualizedMeetingsTable({
       if (localSearchTerm !== searchTerm) {
         onSearchChange?.(localSearchTerm);
       }
-    }, 300);
+    }, 1000);
     
     return () => clearTimeout(timeoutId);
   }, [localSearchTerm]);
