@@ -59,6 +59,7 @@ export const meetings = pgTable("meetings", {
   status: text("status").notNull(), // 'analyzing', 'completed', 'failed'
   source: text("source").notNull().default("zoom"), // 'zoom' or 'manual'
   transcriptId: integer("transcript_id"), // Link to uploaded_transcripts for manual meetings
+  ghlContactId: integer("ghl_contact_id").references(() => ghlContacts.id), // Link to matched GHL contact
   // Meeting lifecycle tracking
   validationStatus: text("validation_status").default("active"), // 'active', 'expired', 'archived', 'rate_limited'
   lastValidationAttempt: timestamp("last_validation_attempt"),
