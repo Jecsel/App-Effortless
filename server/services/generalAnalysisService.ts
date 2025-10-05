@@ -11,6 +11,20 @@ import {
   AnalysisSubmission,
   InsertAnalysisSubmission
 } from '../../shared/schema';
+
+// Extended type for internal processing
+interface ProcessingAnalysisSubmission extends InsertAnalysisSubmission {
+  analysisMetadata: {
+    aiModel: string;
+    aiProvider: string;
+    analysisVersion: string;
+    timestamp: string;
+    processingTime: number;
+    errors: string[];
+    stepsCompleted: string[];
+  };
+  status: string;
+}
 import { aiProvider } from './unifiedAIProvider';
 import { promptService } from './promptService';
 import { SharedAnalysisLogger } from '../utils/logger';
@@ -83,15 +97,15 @@ export class GeneralAnalysisService {
       });
 
       // Initialize the submission object
-      const analysisSubmission: InsertAnalysisSubmission = {
+      const analysisSubmission: ProcessingAnalysisSubmission = {
         meetingId,
         shareToken: this.generateSecureToken(),
         generalAnalysis: '',
         personalDetails: {},
         businessDetails: {},
-        operationalInsights: {},
-        roleObjectives: {},
-        keyTasksData: {},
+        operationDetails: {},
+        coreRoleObjectives: undefined,
+        keyTasks: undefined,
         analysisMetadata: {
           aiModel: 'claude-3-5-sonnet-20241022',
           aiProvider: 'anthropic',
@@ -108,9 +122,9 @@ export class GeneralAnalysisService {
       const steps = [
         { step: 1, name: 'Personal Profile', category: 'step1', resultKey: 'personalDetails' },
         { step: 2, name: 'Business Profile', category: 'step2', resultKey: 'businessDetails' },
-        { step: 3, name: 'Operational Insights', category: 'step3', resultKey: 'operationalInsights' },
-        { step: 4, name: 'Core Role Objectives', category: 'objectives', resultKey: 'roleObjectives' },
-        { step: 5, name: 'Key Tasks', category: 'tasks', resultKey: 'keyTasksData' }
+        { step: 3, name: 'Operational Insights', category: 'step3', resultKey: 'operationDetails' },
+        { step: 4, name: 'Core Role Objectives', category: 'objectives', resultKey: 'coreRoleObjectives' },
+        { step: 5, name: 'Key Tasks', category: 'tasks', resultKey: 'keyTasks' }
       ];
 
       for (const stepConfig of steps) {
@@ -168,8 +182,9 @@ export class GeneralAnalysisService {
       analysisSubmission.analysisMetadata.processingTime = processingTime;
       analysisSubmission.status = 'completed';
 
-      // Step 6: Save to database
-      const savedAnalysis = await storage.createAnalysisSubmission(analysisSubmission);
+      // Step 6: Save to database (remove processing-only fields)
+      const { analysisMetadata, status, ...dbSubmission } = analysisSubmission;
+      const savedAnalysis = await storage.createAnalysisSubmission(dbSubmission);
 
       SharedAnalysisLogger.info('General analysis generation completed', { 
         meetingId,
@@ -197,7 +212,7 @@ export class GeneralAnalysisService {
   ): Promise<FieldAnalysisResult | null> {
     try {
       // Prepare the AI prompt with variables
-      const promptInstance = promptService.getInstance();
+      const promptInstance = promptService;
       let aiPrompt = await promptInstance.getPromptWithVariables(prompt.promptKey, {
         transcript,
         transcriptText: transcript,
@@ -240,7 +255,7 @@ Return your analysis as a JSON object with this structure:
       try {
         parsedResult = JSON.parse(aiResponse.content);
       } catch (parseError) {
-        SharedAnalysisLogger.warn(`Failed to parse AI response for field ${prompt.fieldName}`, parseError);
+        SharedAnalysisLogger.warn(`Failed to parse AI response for field ${prompt.fieldName}`);
         // Try to extract JSON from the response
         const jsonMatch = aiResponse.content.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
@@ -326,7 +341,7 @@ Return your analysis as a JSON object with this structure:
    */
   private static async generateSummary(
     transcript: string,
-    submission: InsertAnalysisSubmission
+    submission: ProcessingAnalysisSubmission
   ): Promise<string> {
     try {
       const summaryPrompt = `Based on the following meeting transcript and analysis results, provide a comprehensive executive summary of the meeting and key findings.
@@ -337,9 +352,9 @@ ${transcript.substring(0, 3000)}...
 ANALYSIS RESULTS:
 Personal Profile: ${JSON.stringify(submission.personalDetails, null, 2)}
 Business Details: ${JSON.stringify(submission.businessDetails, null, 2)}
-Operational Insights: ${JSON.stringify(submission.operationalInsights, null, 2)}
-Role Objectives: ${JSON.stringify(submission.roleObjectives, null, 2)}
-Key Tasks: ${JSON.stringify(submission.keyTasksData, null, 2)}
+Operational Insights: ${JSON.stringify(submission.operationDetails, null, 2)}
+Role Objectives: ${JSON.stringify(submission.coreRoleObjectives, null, 2)}
+Key Tasks: ${JSON.stringify(submission.keyTasks, null, 2)}
 
 Please provide:
 1. A brief overview of the meeting participants and context
@@ -367,6 +382,6 @@ Keep the summary concise but comprehensive (200-300 words).`;
    * Export instance for singleton pattern
    */
   static exportInstance() {
-    return promptService.getInstance();
+    return promptService;
   }
 }
