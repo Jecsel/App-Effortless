@@ -394,99 +394,73 @@ export function VirtualizedMeetingsTable({ meetings }: VirtualizedMeetingsTableP
     try {
       setAnalyzingMeetingId(meeting.id);
       
-      // Create an EventSource for the streaming endpoint
-      const eventSource = new EventSource(`/api/sales-analysis/meetings/${meeting.id}/analyze-stream`);
-      
-      let analysisComplete = false;
-      
-      // Handle progress updates
-      eventSource.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        console.log('Analysis progress:', data);
-        
-        // Update toast with progress
-        if (data.step === 'error') {
-          // Handle error case
-          if (data.details?.includes('No transcript')) {
-            toast({
-              title: "No Transcript Available",
-              description: "This meeting doesn't have a transcript. Please sync or upload a transcript first.",
-              variant: "destructive",
-            });
-          } else {
-            toast({
-              title: "Analysis Failed",
-              description: data.details || "Failed to analyze the meeting. Please try again later.",
-              variant: "destructive",
-            });
-          }
-          eventSource.close();
-          setAnalyzingMeetingId(null);
-        } else if (data.progress < 100) {
-          // Show progress update
-          toast({
-            title: "Analyzing Meeting",
-            description: data.details || `Progress: ${data.progress}%`,
-          });
-        }
-      };
-      
-      // Handle completion
-      eventSource.addEventListener('complete', (event) => {
-        const result = JSON.parse(event.data);
-        console.log('Analysis complete:', result);
-        analysisComplete = true;
-        
-        toast({
-          title: "Analysis Complete",
-          description: "Meeting analysis has been completed successfully. Navigating to the analysis form...",
-        });
-        
-        // Navigate to the general analysis form
-        setTimeout(() => {
-          navigate(`/general-analysis/meeting/${meeting.id}`);
-        }, 1000);
-        
-        eventSource.close();
-        setAnalyzingMeetingId(null);
+      // Show initial loading toast
+      toast({
+        title: "Analyzing Meeting",
+        description: "Processing transcript and generating analysis...",
       });
       
-      // Handle errors
-      eventSource.addEventListener('error', (event: any) => {
-        console.error('EventSource error:', event);
-        
-        if (!analysisComplete) {
-          const errorData = event.data ? JSON.parse(event.data) : {};
-          const errorMessage = errorData.message || "Connection lost. Please try again.";
-          
-          toast({
-            title: "Error",
-            description: errorMessage,
-            variant: "destructive",
-          });
-        }
-        
-        eventSource.close();
-        setAnalyzingMeetingId(null);
+      // Call the new general analysis endpoint
+      const response = await apiRequest(`/api/general-analysis/analyze-meeting/${meeting.id}`, {
+        method: 'POST',
+        data: {}
       });
       
-      eventSource.onerror = () => {
-        // Connection error or stream ended
-        if (!analysisComplete) {
-          console.error('EventSource connection error');
-        }
-        eventSource.close();
-        setAnalyzingMeetingId(null);
-      };
+      // Check if we have the required data in the response
+      if (!response.submissionId || !response.shareToken) {
+        throw new Error("Invalid response from analysis endpoint");
+      }
+      
+      // Generate the shareable link
+      const shareableLink = `${window.location.origin}/general-analysis/submission/${response.submissionId}`;
+      
+      // Show success toast with shareable link
+      toast({
+        title: "Analysis Complete",
+        description: (
+          <div className="flex flex-col gap-2">
+            <span>Meeting analysis has been completed successfully!</span>
+            <span className="text-xs text-muted-foreground">
+              Shareable link: {shareableLink}
+            </span>
+          </div>
+        ) as any,
+      });
+      
+      // Navigate to the submission page
+      setTimeout(() => {
+        navigate(`/general-analysis/submission/${response.submissionId}`);
+      }, 1000);
+      
+      setAnalyzingMeetingId(null);
       
     } catch (error: any) {
-      // Handle general errors
-      const errorMessage = error?.message || "An unexpected error occurred";
-      toast({
-        title: "Error",
-        description: errorMessage,
-        variant: "destructive",
-      });
+      console.error('Analysis error:', error);
+      
+      // Handle specific error cases
+      let errorMessage = "An unexpected error occurred";
+      if (error?.response?.status === 404) {
+        errorMessage = "Meeting not found. Please refresh the page and try again.";
+      } else if (error?.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      
+      // Check for specific error messages
+      if (errorMessage.includes('No transcript')) {
+        toast({
+          title: "No Transcript Available",
+          description: "This meeting doesn't have a transcript. Please sync or upload a transcript first.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Analysis Failed",
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
       
       setAnalyzingMeetingId(null);
     }
