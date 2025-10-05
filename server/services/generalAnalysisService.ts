@@ -519,6 +519,13 @@ Return your analysis as a JSON object with this structure:
             }
             // Ensure it's a string
             processedValue = String(processedValue);
+            
+            // If the text field is empty or just whitespace, provide a meaningful default
+            if (!processedValue || !processedValue.trim()) {
+              console.log('   ⚠️ Text field is empty, using default value');
+              processedValue = 'Unable to extract from transcript - insufficient information available';
+            }
+            
             console.log(`   Final text value: ${processedValue.substring(0, 200)}...`);
             break;
           case 'select':
