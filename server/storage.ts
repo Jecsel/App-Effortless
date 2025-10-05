@@ -256,44 +256,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getAllMeetings(userId: number, userRole: string | undefined, search?: string): Promise<Meeting[]> {
-    // Build where conditions based on role and search
-    const conditions = [];
-    
-    // Role-based filtering
-    if (userRole !== 'manager' && userRole !== 'admin') {
-      conditions.push(eq(meetings.userId, userId));
-    }
-    
-    // Search filtering - search across title field
-    if (search) {
-      conditions.push(ilike(meetings.title, `%${search}%`));
-    }
-    
-    // Build and execute query based on conditions - NO LIMIT
-    if (conditions.length === 0) {
-      // No conditions, return all meetings
-      return await db
-        .select()
-        .from(meetings)
-        .orderBy(desc(meetings.startTime));
-    } else if (conditions.length === 1) {
-      // Single condition
-      return await db
-        .select()
-        .from(meetings)
-        .where(conditions[0])
-        .orderBy(desc(meetings.startTime));
-    } else {
-      // Multiple conditions
-      return await db
-        .select()
-        .from(meetings)
-        .where(and(...conditions))
-        .orderBy(desc(meetings.startTime));
-    }
-  }
-
   async getMeetingsCount(userId: number, userRole?: string, search?: string): Promise<number> {
     // Build where conditions based on role and search
     const conditions = [];
