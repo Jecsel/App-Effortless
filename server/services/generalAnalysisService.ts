@@ -66,7 +66,8 @@ export class GeneralAnalysisService {
    * Generate complete general analysis from meeting transcript
    */
   static async generateGeneralAnalysis(
-    meetingId: number
+    meetingId: number,
+    existingAnalysis?: AnalysisSubmission | undefined
   ): Promise<AnalysisSubmission> {
     const startTime = Date.now();
     
@@ -333,9 +334,30 @@ export class GeneralAnalysisService {
       console.log(`   Errors: ${analysisSubmission.analysisMetadata.errors.length > 0 ? analysisSubmission.analysisMetadata.errors.join(', ') : 'None'}`);
       
       const { analysisMetadata, status, ...dbSubmission } = analysisSubmission;
-      console.log('\n🔄 Saving to database...');
-      const savedAnalysis = await storage.createAnalysisSubmission(dbSubmission);
-      console.log('✅ Successfully saved to database!');
+      
+      let savedAnalysis: AnalysisSubmission;
+      
+      if (existingAnalysis) {
+        // Update existing analysis
+        console.log('\n🔄 Updating existing analysis in database...');
+        console.log(`   Existing analysis ID: ${existingAnalysis.id}`);
+        
+        // Keep the same share token when updating
+        dbSubmission.shareToken = existingAnalysis.shareToken;
+        
+        const updated = await storage.updateAnalysisSubmission(existingAnalysis.id, dbSubmission);
+        if (!updated) {
+          throw new Error(`Failed to update analysis submission ${existingAnalysis.id}`);
+        }
+        savedAnalysis = updated;
+        console.log('✅ Successfully updated existing analysis!');
+      } else {
+        // Create new analysis
+        console.log('\n🔄 Creating new analysis in database...');
+        savedAnalysis = await storage.createAnalysisSubmission(dbSubmission);
+        console.log('✅ Successfully created new analysis!');
+      }
+      
       console.log(`   Saved analysis ID: ${savedAnalysis.id}`);
 
       SharedAnalysisLogger.info('General analysis generation completed', { 

@@ -135,6 +135,7 @@ export interface IStorage {
   // Analysis Submission methods
   getAnalysisSubmissions(): Promise<AnalysisSubmission[]>;
   getAnalysisSubmissionById(id: number): Promise<AnalysisSubmission | undefined>;
+  getAnalysisSubmissionByMeetingId(meetingId: number): Promise<AnalysisSubmission | undefined>;
   getAnalysisSubmissionsByMeetingId(meetingId: number): Promise<AnalysisSubmission[]>;
   getAnalysisSubmissionsByShareToken(shareToken: string): Promise<AnalysisSubmission[]>;
   createAnalysisSubmission(submission: InsertAnalysisSubmission): Promise<AnalysisSubmission>;
@@ -1049,6 +1050,16 @@ export class DatabaseStorage implements IStorage {
     return submission || undefined;
   }
   
+  async getAnalysisSubmissionByMeetingId(meetingId: number): Promise<AnalysisSubmission | undefined> {
+    const results = await db
+      .select()
+      .from(analysisSubmissions)
+      .where(eq(analysisSubmissions.meetingId, meetingId))
+      .orderBy(desc(analysisSubmissions.createdAt))
+      .limit(1);
+    return results[0] || undefined;
+  }
+
   async getAnalysisSubmissionsByMeetingId(meetingId: number): Promise<AnalysisSubmission[]> {
     return await db.select().from(analysisSubmissions).where(eq(analysisSubmissions.meetingId, meetingId));
   }

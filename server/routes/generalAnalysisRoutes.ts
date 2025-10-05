@@ -489,6 +489,7 @@ router.get('/api/general-analysis/field-definitions', generalAnalysisRateLimiter
 router.post('/api/general-analysis/analyze-meeting/:meetingId', requireAuth, async (req: any, res: any) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
+    const forceRegenerate = req.body?.forceRegenerate || false;
     
     // Verify meeting exists
     const meeting = await storage.getMeetingById(meetingId);
@@ -502,15 +503,32 @@ router.post('/api/general-analysis/analyze-meeting/:meetingId', requireAuth, asy
       return res.status(400).json({ error: 'No transcript available for analysis' });
     }
     
-    // Call GeneralAnalysisService.generateGeneralAnalysis
-    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId);
+    // Check if analysis already exists for this meeting
+    const existingAnalysis = await storage.getAnalysisSubmissionByMeetingId(meetingId);
+    
+    if (existingAnalysis && !forceRegenerate) {
+      console.log(`Analysis already exists for meeting ${meetingId}, returning existing analysis (ID: ${existingAnalysis.id})`);
+      
+      // Return the existing analysis
+      return res.status(200).json({
+        message: 'Using existing analysis for this meeting',
+        submissionId: existingAnalysis.id,
+        shareToken: existingAnalysis.shareToken,
+        submission: existingAnalysis,
+        isExisting: true
+      });
+    }
+    
+    // Generate new analysis (either first time or forced regeneration)
+    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId, existingAnalysis);
     
     // Return the submission with ID and share token
     res.status(201).json({
-      message: 'Analysis generated successfully',
+      message: existingAnalysis ? 'Analysis regenerated successfully' : 'Analysis generated successfully',
       submissionId: submission.id,
       shareToken: submission.shareToken,
-      submission
+      submission,
+      isExisting: false
     });
     
   } catch (error) {
