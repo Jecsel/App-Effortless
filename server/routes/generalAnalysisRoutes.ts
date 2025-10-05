@@ -20,6 +20,7 @@ const router = Router();
 router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req: any, res: any) => {
   try {
     const meetingId = parseInt(req.params.meetingId);
+    const forceRegenerate = req.body?.forceRegenerate || false;
     
     // Get meeting and transcript
     const meeting = await storage.getMeetingById(meetingId);
@@ -32,49 +33,55 @@ router.post('/api/general-analysis/generate/:meetingId', requireAuth, async (req
       return res.status(400).json({ error: 'No transcript available for analysis' });
     }
     
-    // Generate the new general analysis
-    const generalAnalysis = await GeneralAnalysisService.generateGeneralAnalysis(
-      meetingId,
-      transcript.rawText,
-      meeting.participants.map((p: any) => p.name || p.email || 'Unknown'),
-      meeting.recordingUrls?.[0] || null,
-      meeting.duration
-    );
+    // Check if analysis already exists for this meeting
+    const existingAnalysis = await storage.getAnalysisSubmissionByMeetingId(meetingId);
     
-    // Check if an analysis submission already exists for this meeting
-    const existingSubmissions = await storage.getAnalysisSubmissionsByMeetingId(meetingId);
-    
-    if (existingSubmissions.length > 0) {
-      // Update the existing submission with the new general_analysis
-      const submission = existingSubmissions[0];
-      await storage.updateAnalysisSubmission(submission.id, {
-        generalAnalysis: JSON.stringify(generalAnalysis)
-      });
+    if (existingAnalysis && !forceRegenerate) {
+      console.log(`Analysis already exists for meeting ${meetingId}, returning existing analysis (ID: ${existingAnalysis.id})`);
       
-      res.json({
-        message: 'General analysis updated successfully',
-        submissionId: submission.id,
-        analysis: generalAnalysis
-      });
-    } else {
-      // Create a new submission with the general_analysis
-      const newSubmission = await storage.createAnalysisSubmission({
-        meetingId,
-        submittedBy: req.user?.id || null,
-        generalAnalysis: JSON.stringify(generalAnalysis),
-        personalDetails: JSON.stringify(generalAnalysis.steps[0]?.fields || {}),
-        businessDetails: JSON.stringify(generalAnalysis.steps[1]?.fields || {}),
-        operationDetails: JSON.stringify(generalAnalysis.steps[2]?.fields || {}),
-        coreRoleObjectives: null,
-        keyTasks: null
-      });
+      // Parse the general analysis if it exists
+      let parsedAnalysis = null;
+      if (existingAnalysis.generalAnalysis) {
+        try {
+          parsedAnalysis = JSON.parse(existingAnalysis.generalAnalysis);
+        } catch (e) {
+          console.error('Error parsing general analysis:', e);
+        }
+      }
       
-      res.json({
-        message: 'General analysis created successfully',
-        submissionId: newSubmission.id,
-        analysis: generalAnalysis
+      // Return the existing analysis
+      return res.status(200).json({
+        message: 'Using existing analysis for this meeting',
+        submissionId: existingAnalysis.id,
+        shareToken: existingAnalysis.shareToken,
+        submission: existingAnalysis,
+        analysis: parsedAnalysis,
+        isExisting: true
       });
     }
+    
+    // Generate new analysis (either first time or forced regeneration)
+    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId, existingAnalysis);
+    
+    // Parse the general analysis if it exists
+    let parsedAnalysis = null;
+    if (submission.generalAnalysis) {
+      try {
+        parsedAnalysis = JSON.parse(submission.generalAnalysis);
+      } catch (e) {
+        console.error('Error parsing general analysis:', e);
+      }
+    }
+    
+    // Return the submission with ID and share token
+    res.status(201).json({
+      message: existingAnalysis ? 'Analysis regenerated successfully' : 'Analysis generated successfully',
+      submissionId: submission.id,
+      shareToken: submission.shareToken,
+      submission,
+      analysis: parsedAnalysis,
+      isExisting: false
+    });
     
   } catch (error) {
     console.error('Error generating general analysis:', error);
@@ -104,15 +111,19 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
     
     // Parse the general analysis if it exists
     if (submission.generalAnalysis) {
-      const parsedAnalysis = GeneralAnalysisService.parseGeneralAnalysis(submission.generalAnalysis);
-      
-      if (parsedAnalysis) {
-        return res.json({
-          submissionId: submission.id,
-          analysis: parsedAnalysis,
-          createdAt: submission.createdAt,
-          updatedAt: submission.updatedAt
-        });
+      try {
+        const parsedAnalysis = JSON.parse(submission.generalAnalysis);
+        
+        if (parsedAnalysis) {
+          return res.json({
+            submissionId: submission.id,
+            analysis: parsedAnalysis,
+            createdAt: submission.createdAt,
+            updatedAt: submission.updatedAt
+          });
+        }
+      } catch (e) {
+        console.error('Error parsing general analysis:', e);
       }
     }
     
@@ -120,9 +131,12 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
     res.json({
       submissionId: submission.id,
       analysis: null,
-      personalDetails: submission.personalDetails ? JSON.parse(submission.personalDetails) : null,
-      businessDetails: submission.businessDetails ? JSON.parse(submission.businessDetails) : null,
-      operationDetails: submission.operationDetails ? JSON.parse(submission.operationDetails) : null,
+      personalDetails: submission.personalDetails ? 
+        (typeof submission.personalDetails === 'string' ? JSON.parse(submission.personalDetails) : submission.personalDetails) : null,
+      businessDetails: submission.businessDetails ? 
+        (typeof submission.businessDetails === 'string' ? JSON.parse(submission.businessDetails) : submission.businessDetails) : null,
+      operationDetails: submission.operationDetails ? 
+        (typeof submission.operationDetails === 'string' ? JSON.parse(submission.operationDetails) : submission.operationDetails) : null,
       createdAt: submission.createdAt,
       updatedAt: submission.updatedAt
     });
@@ -156,16 +170,21 @@ router.patch('/api/general-analysis/:submissionId/step/:stepNumber', generalAnal
     }
     
     // Parse existing general analysis
-    let generalAnalysis = submission.generalAnalysis 
-      ? GeneralAnalysisService.parseGeneralAnalysis(submission.generalAnalysis)
-      : null;
+    let generalAnalysis = null;
+    if (submission.generalAnalysis) {
+      try {
+        generalAnalysis = JSON.parse(submission.generalAnalysis);
+      } catch (e) {
+        console.error('Error parsing general analysis:', e);
+      }
+    }
     
     if (!generalAnalysis) {
       return res.status(400).json({ error: 'No general analysis structure found' });
     }
     
     // Update the specific step
-    const stepIndex = generalAnalysis.steps.findIndex(s => s.step === stepNumber);
+    const stepIndex = generalAnalysis.steps.findIndex((s: any) => s.step === stepNumber);
     if (stepIndex !== -1) {
       generalAnalysis.steps[stepIndex] = {
         ...generalAnalysis.steps[stepIndex],
