@@ -26,8 +26,10 @@ interface VirtualizedMeetingsTableProps {
   totalPages?: number;
   pageSize?: number;
   totalCount?: number;
+  searchTerm?: string;
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (pageSize: number) => void;
+  onSearchChange?: (searchTerm: string) => void;
 }
 
 // Row height for virtual scrolling
@@ -290,16 +292,29 @@ export function VirtualizedMeetingsTable({
   totalPages = 1, 
   pageSize = 50, 
   totalCount = 0,
+  searchTerm = "",
   onPageChange,
-  onPageSizeChange 
+  onPageSizeChange,
+  onSearchChange 
 }: VirtualizedMeetingsTableProps) {
   const { toast } = useToast();
   const [, navigate] = useLocation();
-  const [searchTerm, setSearchTerm] = useState("");
+  const [localSearchTerm, setLocalSearchTerm] = useState(searchTerm);
   const [filter, setFilter] = useState("all");
   const [meetingTypeFilter, setMeetingTypeFilter] = useState("all");
   const [userFilter, setUserFilter] = useState("all");
   const [analysisTasksFilter, setAnalysisTasksFilter] = useState("all");
+  
+  // Handle search debouncing
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      if (localSearchTerm !== searchTerm) {
+        onSearchChange?.(localSearchTerm);
+      }
+    }, 300);
+    
+    return () => clearTimeout(timeoutId);
+  }, [localSearchTerm]);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [selectedMeetingForDetails, setSelectedMeetingForDetails] = useState<Meeting | null>(null);
@@ -355,10 +370,9 @@ export function VirtualizedMeetingsTable({
     refetchInterval: false,
   });
 
-  // Filter meetings based on search and filters
+  // Filter meetings based on local filters only (search is handled by backend)
   const filteredMeetings = useMemo(() => {
     return meetings.filter(meeting => {
-      const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesFilter = filter === "all" || meeting.status === filter;
       const matchesUser = userFilter === "all" || meeting.zoomUserId === userFilter;
       
@@ -400,9 +414,9 @@ export function VirtualizedMeetingsTable({
         matchesAnalysisTasks = !!hasContact; // Tasks button only appears when there's a contact with tasks
       }
       
-      return matchesSearch && matchesFilter && matchesMeetingType && matchesUser && matchesAnalysisTasks;
+      return matchesFilter && matchesMeetingType && matchesUser && matchesAnalysisTasks;
     });
-  }, [meetings, searchTerm, filter, meetingTypeFilter, userFilter, analysisTasksFilter, batchData]);
+  }, [meetings, filter, meetingTypeFilter, userFilter, analysisTasksFilter, batchData]);
 
   const handleViewAnalysis = useMemo(() => async (meeting: Meeting) => {
     try {
@@ -1505,8 +1519,8 @@ export function VirtualizedMeetingsTable({
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
               <Input
                 placeholder="Search meetings..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={localSearchTerm}
+                onChange={(e) => setLocalSearchTerm(e.target.value)}
                 className="pl-10"
               />
             </div>

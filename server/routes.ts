@@ -635,14 +635,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       
-      // Get pagination parameters from query
+      // Get pagination and search parameters from query
       const page = parseInt(req.query.page as string) || 1;
       const pageSize = parseInt(req.query.pageSize as string) || 50;
       const offset = (page - 1) * pageSize;
+      const search = req.query.search as string | undefined;
       
-      // Get total count and paginated meetings based on user role
-      const totalCount = await storage.getMeetingsCount(userId, user?.role);
-      const meetingsResults = await storage.getMeetingsPaginated(userId, user?.role, offset, pageSize);
+      // Get total count and paginated meetings based on user role and search
+      const totalCount = await storage.getMeetingsCount(userId, user?.role, search);
+      const meetingsResults = await storage.getMeetingsPaginated(userId, user?.role, offset, pageSize, search);
       
       // Enhance meetings with transcript and analysis status
       const enhancedMeetings = await Promise.all(
@@ -666,21 +667,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         })
       );
-      
-      // Apply search filter if provided
-      const { search } = req.query;
-      if (search && typeof search === 'string') {
-        const filteredMeetings = enhancedMeetings.filter(meeting => 
-          meeting.title?.toLowerCase().includes(search.toLowerCase())
-        );
-        return res.json({ 
-          meetings: filteredMeetings,
-          totalCount: filteredMeetings.length,
-          page,
-          pageSize,
-          totalPages: Math.ceil(filteredMeetings.length / pageSize)
-        });
-      }
       
       res.json({ 
         meetings: enhancedMeetings,

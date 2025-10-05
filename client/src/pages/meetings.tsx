@@ -20,11 +20,19 @@ export default function Meetings() {
   const { user } = useAuth();
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [searchTerm, setSearchTerm] = useState("");
   
   const { data, isLoading, error } = useQuery<MeetingsResponse>({
-    queryKey: ['/api/meetings', currentPage, pageSize],
+    queryKey: ['/api/meetings', currentPage, pageSize, searchTerm],
     queryFn: async () => {
-      const response = await fetch(`/api/meetings?page=${currentPage}&pageSize=${pageSize}`, {
+      const params = new URLSearchParams({
+        page: currentPage.toString(),
+        pageSize: pageSize.toString(),
+      });
+      if (searchTerm) {
+        params.append('search', searchTerm);
+      }
+      const response = await fetch(`/api/meetings?${params.toString()}`, {
         credentials: 'include',
       });
       if (!response.ok) throw new Error('Failed to fetch meetings');
@@ -88,9 +96,14 @@ export default function Meetings() {
         totalPages={totalPages}
         pageSize={pageSize}
         totalCount={totalCount}
+        searchTerm={searchTerm}
         onPageChange={setCurrentPage}
         onPageSizeChange={(newPageSize) => {
           setPageSize(newPageSize);
+          setCurrentPage(1);
+        }}
+        onSearchChange={(newSearchTerm) => {
+          setSearchTerm(newSearchTerm);
           setCurrentPage(1);
         }}
       />
