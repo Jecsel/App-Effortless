@@ -501,16 +501,13 @@ Return your analysis as a JSON object with this structure:
                 // Check for common patterns like {passions: [...]} or complex nested objects
                 if (processedValue.passions && Array.isArray(processedValue.passions)) {
                   processedValue = processedValue.passions.join(', ');
-                } else if (processedValue.value !== null && processedValue.value !== undefined) {
+                } else if (processedValue.value) {
                   processedValue = String(processedValue.value);
                 } else {
                   // For complex objects, create a readable text representation
                   const textParts = [];
                   for (const [key, val] of Object.entries(processedValue)) {
-                    if (val === null || val === undefined) {
-                      // Skip null/undefined values
-                      continue;
-                    } else if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+                    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
                       textParts.push(String(val));
                     } else if (Array.isArray(val)) {
                       textParts.push(val.join(', '));
@@ -520,8 +517,8 @@ Return your analysis as a JSON object with this structure:
                 }
               }
             }
-            // Ensure it's a string, but handle null properly
-            processedValue = processedValue === null || processedValue === undefined ? '' : String(processedValue);
+            // Ensure it's a string
+            processedValue = String(processedValue);
             
             // If the text field is empty or just whitespace, provide a meaningful default
             if (!processedValue || !processedValue.trim()) {
@@ -582,16 +579,13 @@ Return your analysis as a JSON object with this structure:
             processedValue = processedValue.join(', ');
           } else if (processedValue.passions && Array.isArray(processedValue.passions)) {
             processedValue = processedValue.passions.join(', ');
-          } else if (processedValue.value !== null && processedValue.value !== undefined) {
+          } else if (processedValue.value) {
             processedValue = String(processedValue.value);
           } else {
             // Extract meaningful text from object
             const textParts = [];
             for (const [key, val] of Object.entries(processedValue)) {
-              if (val === null || val === undefined) {
-                // Skip null/undefined values
-                continue;
-              } else if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+              if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
                 textParts.push(String(val));
               } else if (Array.isArray(val)) {
                 textParts.push(val.join(', '));
