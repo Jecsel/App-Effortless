@@ -123,6 +123,42 @@ export class GeneralAnalysisService {
         status: 'processing'
       };
 
+      // Step 3.5: Fetch GHL contact data for known fields
+      let ghlContactData: any = null;
+      try {
+        // Get participant emails from meeting
+        const participantEmails = (meeting.participants as Array<{name: string, email?: string}>)
+          ?.filter(p => p.email)
+          ?.map(p => p.email) || [];
+        
+        if (participantEmails.length > 0) {
+          console.log('🔍 Looking for GHL contacts with emails:', participantEmails);
+          
+          // Query GHL contacts for matching emails
+          const ghlContact = await storage.db
+            .select()
+            .from(storage.ghlContacts)
+            .where(storage.sql`email = ANY(${participantEmails})`)
+            .limit(1);
+          
+          if (ghlContact && ghlContact.length > 0) {
+            ghlContactData = ghlContact[0];
+            console.log('✅ Found GHL contact:', {
+              id: ghlContactData.id,
+              email: ghlContactData.email,
+              firstName: ghlContactData.firstName,
+              lastName: ghlContactData.lastName,
+              phone: ghlContactData.phone
+            });
+          } else {
+            console.log('ℹ️ No GHL contact found for participants');
+          }
+        }
+      } catch (error) {
+        console.error('❌ Error fetching GHL contact:', error);
+        SharedAnalysisLogger.error('Failed to fetch GHL contact data', error);
+      }
+
       // Step 4: Process each analysis step
       const steps = [
         { step: 1, name: 'Personal Profile', category: 'step1', resultKey: 'personalDetails' },
@@ -146,12 +182,58 @@ export class GeneralAnalysisService {
           for (const prompt of stepPrompts) {
             try {
               console.log(`\n🔎 Analyzing field: ${prompt.fieldName} (${prompt.category})`);
-              const fieldResult = await this.analyzeField(
-                prompt,
-                transcript.rawText,
-                meeting.participants as Array<{name: string, email?: string}>,
-                analysisSubmission
-              );
+              
+              // Check if this field should come from GHL
+              let fieldResult: FieldAnalysisResult | null = null;
+              
+              if (ghlContactData && stepConfig.step === 1) {
+                // For Step 1 (Personal Profile), check if we can use GHL data
+                if (prompt.fieldName === 'fullName' && (ghlContactData.firstName || ghlContactData.lastName)) {
+                  const fullName = `${ghlContactData.firstName || ''} ${ghlContactData.lastName || ''}`.trim();
+                  fieldResult = {
+                    value: fullName,
+                    confidence: 100,
+                    sourceQuotes: [],
+                    summary: 'Retrieved from GoHighLevel CRM',
+                    aiModel: 'none',
+                    aiProvider: 'ghl_crm',
+                    timestamp: new Date().toISOString()
+                  };
+                  console.log('   ✅ Using GHL data for fullName:', fullName);
+                } else if (prompt.fieldName === 'email' && ghlContactData.email) {
+                  fieldResult = {
+                    value: ghlContactData.email,
+                    confidence: 100,
+                    sourceQuotes: [],
+                    summary: 'Retrieved from GoHighLevel CRM',
+                    aiModel: 'none',
+                    aiProvider: 'ghl_crm',
+                    timestamp: new Date().toISOString()
+                  };
+                  console.log('   ✅ Using GHL data for email:', ghlContactData.email);
+                } else if (prompt.fieldName === 'mobile' && ghlContactData.phone) {
+                  fieldResult = {
+                    value: ghlContactData.phone,
+                    confidence: 100,
+                    sourceQuotes: [],
+                    summary: 'Retrieved from GoHighLevel CRM',
+                    aiModel: 'none',
+                    aiProvider: 'ghl_crm',
+                    timestamp: new Date().toISOString()
+                  };
+                  console.log('   ✅ Using GHL data for mobile:', ghlContactData.phone);
+                }
+              }
+              
+              // If not from GHL, use AI analysis
+              if (!fieldResult) {
+                fieldResult = await this.analyzeField(
+                  prompt,
+                  transcript.rawText,
+                  meeting.participants as Array<{name: string, email?: string}>,
+                  analysisSubmission
+                );
+              }
               
               if (fieldResult && prompt.fieldName) {
                 console.log(`✅ Field ${prompt.fieldName} analyzed successfully`);
@@ -429,28 +511,32 @@ Return your analysis as a JSON object with this structure:
       console.log(`     Value type: ${typeof result.value}`);
       console.log(`     Value: ${JSON.stringify(result.value).substring(0, 100)}...`);
       
+      // Determine the data source based on aiProvider
+      const dataSource = result.aiProvider === 'ghl_crm' ? 'ghl_crm' : 'ai_analysis';
+      
       // Store in the complete structured format as per prompt configuration
       formatted[fieldName] = {
         value: result.value,
-        dataSource: 'ai_analysis',
+        dataSource: dataSource,
         confidence: result.confidence || 0,
-        summary: result.summary || 'AI analysis completed',
+        summary: result.summary || (dataSource === 'ghl_crm' ? 'Retrieved from GoHighLevel CRM' : 'AI analysis completed'),
         metadata: {
-          analysisPrompt: 'The prompt used if AI-generated', // This could be enhanced to store actual prompt
+          analysisPrompt: dataSource === 'ghl_crm' ? 'Data from GoHighLevel CRM' : 'The prompt used if AI-generated',
           sourceQuotes: result.sourceQuotes || [],
           aiModel: result.aiModel || 'unknown',
           aiProvider: result.aiProvider || 'unknown',
           analysisTimestamp: result.timestamp || new Date().toISOString(),
-          ghLData: null, // Not from GoHighLevel in this context
+          ghLData: dataSource === 'ghl_crm' ? { source: 'contact_record' } : null,
           lastModified: {
             timestamp: result.timestamp || new Date().toISOString(),
             modifiedBy: 'system',
-            changeReason: 'AI analysis'
+            changeReason: dataSource === 'ghl_crm' ? 'GHL import' : 'AI analysis'
           }
         }
       };
       
       console.log(`   Formatted field ${fieldName} with structured data`);
+      console.log(`   Data source: ${dataSource}`);
     }
     
     console.log(`   Output formatted keys: ${Object.keys(formatted).join(', ')}`);
