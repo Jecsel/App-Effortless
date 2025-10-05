@@ -429,22 +429,18 @@ Return your analysis as a JSON object with this structure:
       console.log(`     Value type: ${typeof result.value}`);
       console.log(`     Value: ${JSON.stringify(result.value).substring(0, 100)}...`);
       
-      // Store just the value for the submission, metadata is stored separately
+      // Store just the value for the submission, NOT the metadata
+      // This keeps the database clean with only actual field values
       formatted[fieldName] = result.value;
       
-      // Store metadata under a special key if needed
-      formatted[`${fieldName}_metadata`] = {
-        confidence: result.confidence,
-        sourceQuotes: result.sourceQuotes,
-        summary: result.summary,
-        aiModel: result.aiModel,
-        aiProvider: result.aiProvider,
-        timestamp: result.timestamp
-      };
+      // NOTE: Metadata (confidence, sourceQuotes, etc.) is available in the FieldAnalysisResult
+      // but we're not storing it in the database to keep the data clean.
+      // If metadata is needed in the future, it should be stored in a separate table
+      // or retrieved through the analysis system.
     }
     
     console.log(`   Output formatted keys: ${Object.keys(formatted).join(', ')}`);
-    console.log(`   Total fields (including metadata): ${Object.keys(formatted).length}`);
+    console.log(`   Total fields: ${Object.keys(formatted).length}`);
     console.log('   === END CONVERSION ===\n');
     
     return formatted;
