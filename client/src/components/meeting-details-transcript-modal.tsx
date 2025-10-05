@@ -7,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import GhlContactSelector from "./ghl-contact-selector";
 import { 
   Calendar,
   Clock,
@@ -470,38 +471,11 @@ export default function MeetingDetailsTranscriptModal({
                   </Card>
                 )}
 
-                {/* Linked Contacts */}
-                {hasContacts && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="text-lg flex items-center space-x-2">
-                        <CheckCircle2 className="h-5 w-5 text-green-600" />
-                        <span>Linked Contacts ({links.length})</span>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        {links.map((link: any, index: number) => (
-                          <div key={index} className="p-3 border rounded-lg bg-green-50">
-                            <div className="flex items-center justify-between">
-                              <div>
-                                <div className="font-medium">
-                                  {link.contact?.firstName} {link.contact?.lastName}
-                                </div>
-                                {link.contact?.email && (
-                                  <div className="text-sm text-gray-600">{link.contact.email}</div>
-                                )}
-                              </div>
-                              <Badge className="bg-green-100 text-green-800">
-                                {Math.round(link.confidenceScore || 0)}% match
-                              </Badge>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
+                {/* GHL Contact Selector */}
+                <GhlContactSelector 
+                  meetingId={meeting.id} 
+                  currentContactId={meeting.ghlContactId}
+                />
               </div>
             </div>
           </TabsContent>
