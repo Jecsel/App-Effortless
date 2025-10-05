@@ -10,14 +10,18 @@ async function throwIfResNotOk(res: Response) {
     const text = (await res.text()) || res.statusText;
     const error = new Error(`${res.status}: ${text}`);
     
-    // Add Sentry context for API errors
-    Sentry.setTag("apiError", true);
-    Sentry.setContext("api", {
-      url: res.url,
-      status: res.status,
-      statusText: res.statusText
-    });
-    Sentry.captureException(error);
+    // Only capture to Sentry if it's not a 404 (404s are expected for missing data)
+    // and not a 401 (authentication errors are expected user flow)
+    if (res.status !== 404 && res.status !== 401) {
+      // Add Sentry context for API errors
+      Sentry.setTag("apiError", true);
+      Sentry.setContext("api", {
+        url: res.url,
+        status: res.status,
+        statusText: res.statusText
+      });
+      Sentry.captureException(error);
+    }
     
     throw error;
   }
