@@ -21,8 +21,9 @@ export default function Meetings() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
   
-  const { data, isLoading, error } = useQuery<MeetingsResponse>({
+  const { data, isLoading, error, isFetching } = useQuery<MeetingsResponse>({
     queryKey: ['/api/meetings', currentPage, pageSize, searchTerm],
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -39,13 +40,15 @@ export default function Meetings() {
       return response.json();
     },
     enabled: !!user, // Only run query when user is authenticated
+    keepPreviousData: true, // Keep showing old data while fetching new data
   });
 
   const meetings = data?.meetings || [];
   const totalPages = data?.totalPages || 1;
   const totalCount = data?.totalCount || 0;
 
-  if (isLoading) {
+  // Only show loading overlay on initial load, not on searches
+  if (isLoading && !data) {
     return <LoadingOverlay message="Loading meetings..." />;
   }
 
@@ -105,7 +108,9 @@ export default function Meetings() {
         onSearchChange={(newSearchTerm) => {
           setSearchTerm(newSearchTerm);
           setCurrentPage(1);
+          setIsSearching(true);
         }}
+        isSearching={isFetching && !!searchTerm}
       />
     </div>
   );
