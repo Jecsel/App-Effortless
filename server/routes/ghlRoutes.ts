@@ -855,6 +855,133 @@ router.post('/test-title-match/:meetingId', requireAuth, async (req, res) => {
   }
 });
 
+// Update meeting's GHL contact link
+router.put('/meetings/:meetingId/contact', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    const { ghlContactId, verifiedByUser = true } = req.body;
+    
+    if (!ghlContactId) {
+      return res.status(400).json({ error: 'ghlContactId is required' });
+    }
+    
+    // Check if meeting exists
+    const meeting = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+      
+    if (meeting.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+    
+    // Check if GHL contact exists
+    const contact = await db.select()
+      .from(ghlContacts)
+      .where(eq(ghlContacts.id, ghlContactId))
+      .limit(1);
+      
+    if (contact.length === 0) {
+      return res.status(404).json({ error: 'GHL contact not found' });
+    }
+    
+    // Update ghlContactId in meetings table
+    await db.update(meetings)
+      .set({ 
+        ghlContactId: ghlContactId,
+        updatedAt: new Date() 
+      })
+      .where(eq(meetings.id, meetingId));
+    
+    res.json({
+      success: true,
+      message: 'Meeting contact link updated successfully',
+      meetingId,
+      ghlContactId,
+      verifiedByUser
+    });
+    
+  } catch (error) {
+    console.error('Error updating meeting contact link:', error);
+    res.status(500).json({ error: 'Failed to update meeting contact link' });
+  }
+});
+
+// Remove GHL contact link from meeting
+router.delete('/meetings/:meetingId/contact', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    // Check if meeting exists
+    const meeting = await db.select()
+      .from(meetings)
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+      
+    if (meeting.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+    
+    // Remove ghlContactId from meetings table
+    await db.update(meetings)
+      .set({ 
+        ghlContactId: null,
+        updatedAt: new Date() 
+      })
+      .where(eq(meetings.id, meetingId));
+    
+    res.json({
+      success: true,
+      message: 'Meeting contact link removed successfully',
+      meetingId
+    });
+    
+  } catch (error) {
+    console.error('Error removing meeting contact link:', error);
+    res.status(500).json({ error: 'Failed to remove meeting contact link' });
+  }
+});
+
+// Get meeting's GHL contact
+router.get('/meetings/:meetingId/contact', requireAuth, async (req, res) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    // Get meeting with its GHL contact
+    const result = await db.select({
+      meetingId: meetings.id,
+      ghlContactId: meetings.ghlContactId,
+      contactInfo: {
+        id: ghlContacts.id,
+        ghlContactId: ghlContacts.ghlContactId,
+        firstName: ghlContacts.firstName,
+        lastName: ghlContacts.lastName,
+        email: ghlContacts.email,
+        phone: ghlContacts.phone,
+        companyName: ghlContacts.companyName,
+      }
+    })
+    .from(meetings)
+    .leftJoin(ghlContacts, eq(meetings.ghlContactId, ghlContacts.id))
+    .where(eq(meetings.id, meetingId))
+    .limit(1);
+    
+    if (result.length === 0) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+    
+    res.json({
+      meetingId: result[0].meetingId,
+      ghlContactId: result[0].ghlContactId,
+      contact: result[0].ghlContactId ? result[0].contactInfo : null
+    });
+    
+  } catch (error) {
+    console.error('Error fetching meeting contact:', error);
+    res.status(500).json({ error: 'Failed to fetch meeting contact' });
+  }
+});
+
 // Test opportunities endpoints with different patterns
 router.post('/test-opportunities/:contactId', async (req, res) => {
   try {
