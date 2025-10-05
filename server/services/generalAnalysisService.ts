@@ -88,8 +88,13 @@ export class GeneralAnalysisService {
       }
 
       // Step 3: Load field definitions from database
+      console.log('🔍 Loading prompts from database...');
       const fieldPrompts = await storage.getAnalysisPrompts();
+      console.log(`📊 Total prompts loaded from database: ${fieldPrompts.length}`);
+      
       const activePrompts = fieldPrompts.filter(p => p.isActive);
+      console.log(`✅ Active prompts filtered: ${activePrompts.length}`);
+      console.log('📋 Prompt categories:', activePrompts.map(p => `${p.category}:${p.fieldName}`).join(', '));
       
       SharedAnalysisLogger.info('Loaded analysis prompts', {
         totalPrompts: fieldPrompts.length,
@@ -129,13 +134,18 @@ export class GeneralAnalysisService {
 
       for (const stepConfig of steps) {
         try {
+          console.log(`\n🚀 =====  STARTING STEP ${stepConfig.step}: ${stepConfig.name} =====`);
           SharedAnalysisLogger.info(`Processing Step ${stepConfig.step}: ${stepConfig.name}`, { meetingId });
           
           const stepPrompts = activePrompts.filter(p => p.category === stepConfig.category);
+          console.log(`📝 Number of prompts for ${stepConfig.name}: ${stepPrompts.length}`);
+          console.log(`📝 Fields to analyze: ${stepPrompts.map(p => p.fieldName).join(', ')}`);
+          
           const stepResults: Record<string, FieldAnalysisResult> = {};
 
           for (const prompt of stepPrompts) {
             try {
+              console.log(`\n🔎 Analyzing field: ${prompt.fieldName} (${prompt.category})`);
               const fieldResult = await this.analyzeField(
                 prompt,
                 transcript.rawText,
@@ -144,9 +154,15 @@ export class GeneralAnalysisService {
               );
               
               if (fieldResult && prompt.fieldName) {
+                console.log(`✅ Field ${prompt.fieldName} analyzed successfully`);
+                console.log(`   Value type: ${typeof fieldResult.value}`);
+                console.log(`   Value: ${JSON.stringify(fieldResult.value).substring(0, 200)}...`);
                 stepResults[prompt.fieldName] = fieldResult;
+              } else {
+                console.log(`⚠️ Field ${prompt.fieldName} returned null or empty result`);
               }
             } catch (error) {
+              console.error(`❌ Error analyzing field ${prompt.fieldName}:`, error);
               SharedAnalysisLogger.error(`Failed to analyze field ${prompt.fieldName}`, error);
               analysisSubmission.analysisMetadata.errors.push(
                 `Step ${stepConfig.step} - ${prompt.fieldName}: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -155,15 +171,24 @@ export class GeneralAnalysisService {
           }
 
           // Store results in appropriate field
-          (analysisSubmission as any)[stepConfig.resultKey] = this.convertToSubmissionFormat(stepResults);
+          console.log(`\n📦 Converting step results for ${stepConfig.name}...`);
+          console.log(`   Step results count: ${Object.keys(stepResults).length}`);
+          
+          const convertedData = this.convertToSubmissionFormat(stepResults);
+          console.log(`   Converted data keys: ${Object.keys(convertedData).join(', ')}`);
+          console.log(`   Sample converted data: ${JSON.stringify(convertedData).substring(0, 500)}...`);
+          
+          (analysisSubmission as any)[stepConfig.resultKey] = convertedData;
           analysisSubmission.analysisMetadata.stepsCompleted.push(stepConfig.name);
           
+          console.log(`✅ Step ${stepConfig.step} completed. Data stored in: ${stepConfig.resultKey}`);
           SharedAnalysisLogger.info(`Completed Step ${stepConfig.step}`, {
             meetingId,
             fieldsAnalyzed: Object.keys(stepResults).length
           });
 
         } catch (error) {
+          console.error(`❌ Step ${stepConfig.step} failed:`, error);
           SharedAnalysisLogger.error(`Step ${stepConfig.step} failed`, error);
           analysisSubmission.analysisMetadata.errors.push(
             `Step ${stepConfig.step}: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -172,10 +197,12 @@ export class GeneralAnalysisService {
       }
 
       // Step 5: Generate general analysis summary
+      console.log('\n📝 Generating general analysis summary...');
       analysisSubmission.generalAnalysis = await this.generateSummary(
         transcript.rawText,
         analysisSubmission
       );
+      console.log(`✅ General analysis summary generated, length: ${analysisSubmission.generalAnalysis.length} chars`);
 
       // Update metadata
       const processingTime = Date.now() - startTime;
@@ -183,8 +210,25 @@ export class GeneralAnalysisService {
       analysisSubmission.status = 'completed';
 
       // Step 6: Save to database (remove processing-only fields)
+      console.log('\n💾 === PREPARING TO SAVE TO DATABASE ===');
+      console.log('📊 Final submission data before saving:');
+      console.log(`   Meeting ID: ${analysisSubmission.meetingId}`);
+      console.log(`   Share Token: ${analysisSubmission.shareToken}`);
+      console.log(`   Personal Details keys: ${Object.keys(analysisSubmission.personalDetails).join(', ')}`);
+      console.log(`   Business Details keys: ${Object.keys(analysisSubmission.businessDetails).join(', ')}`);
+      console.log(`   Operation Details keys: ${Object.keys(analysisSubmission.operationDetails).join(', ')}`);
+      console.log(`   Core Role Objectives: ${JSON.stringify(analysisSubmission.coreRoleObjectives).substring(0, 200)}...`);
+      console.log(`   Key Tasks: ${JSON.stringify(analysisSubmission.keyTasks).substring(0, 200)}...`);
+      console.log(`   General Analysis length: ${analysisSubmission.generalAnalysis.length} chars`);
+      console.log(`   Status: ${analysisSubmission.status}`);
+      console.log(`   Steps completed: ${analysisSubmission.analysisMetadata.stepsCompleted.join(', ')}`);
+      console.log(`   Errors: ${analysisSubmission.analysisMetadata.errors.length > 0 ? analysisSubmission.analysisMetadata.errors.join(', ') : 'None'}`);
+      
       const { analysisMetadata, status, ...dbSubmission } = analysisSubmission;
+      console.log('\n🔄 Saving to database...');
       const savedAnalysis = await storage.createAnalysisSubmission(dbSubmission);
+      console.log('✅ Successfully saved to database!');
+      console.log(`   Saved analysis ID: ${savedAnalysis.id}`);
 
       SharedAnalysisLogger.info('General analysis generation completed', { 
         meetingId,
@@ -193,9 +237,15 @@ export class GeneralAnalysisService {
         stepsCompleted: analysisSubmission.analysisMetadata.stepsCompleted.length
       });
 
+      console.log('\n🎉 === GENERAL ANALYSIS GENERATION COMPLETE ===');
+      console.log(`   Total processing time: ${processingTime}ms`);
+      console.log(`   Share token: ${analysisSubmission.shareToken}`);
+      console.log('===========================================\n');
+
       return savedAnalysis;
 
     } catch (error) {
+      console.error('❌ FATAL ERROR in generateGeneralAnalysis:', error);
       SharedAnalysisLogger.error('General analysis generation failed', error);
       throw error;
     }
@@ -210,8 +260,15 @@ export class GeneralAnalysisService {
     participants: Array<{name: string, email?: string}>,
     currentSubmission: any
   ): Promise<FieldAnalysisResult | null> {
+    console.log(`\n🤖 === ANALYZING FIELD: ${prompt.fieldName} ===`);
+    console.log(`   Prompt key: ${prompt.promptKey}`);
+    console.log(`   Field type: ${prompt.fieldConfig?.type || 'unknown'}`);
+    console.log(`   Transcript length: ${transcript.length} characters`);
+    console.log(`   Participants: ${JSON.stringify(participants)}`);
+    
     try {
       // Prepare the AI prompt with variables
+      console.log('📝 Preparing AI prompt with variables...');
       const promptInstance = promptService;
       let aiPrompt = await promptInstance.getPromptWithVariables(prompt.promptKey, {
         transcript,
@@ -221,8 +278,12 @@ export class GeneralAnalysisService {
       });
 
       if (!aiPrompt) {
+        console.log('⚠️ No prompt from promptService, using template directly');
         aiPrompt = prompt.promptTemplate.replace(/\{\{transcript\}\}/g, transcript);
       }
+      
+      console.log(`📄 AI Prompt length: ${aiPrompt.length} characters`);
+      console.log(`📄 AI Prompt preview: ${aiPrompt.substring(0, 300)}...`);
 
       // Add JSON output format instruction
       const fullPrompt = `${aiPrompt}
@@ -242,6 +303,7 @@ Return your analysis as a JSON object with this structure:
 }`;
 
       // Call AI provider
+      console.log('🚀 Calling AI provider...');
       const aiResponse = await aiProvider.getCompletion({
         prompt: fullPrompt,
         maxTokens: 2000,
@@ -250,17 +312,33 @@ Return your analysis as a JSON object with this structure:
         systemPrompt: 'You are an expert business analyst extracting structured data from meeting transcripts. Always return valid JSON.'
       });
 
+      console.log('✅ AI Response received');
+      console.log(`   Model: ${aiResponse.model}`);
+      console.log(`   Provider: ${aiResponse.provider}`);
+      console.log(`   Response length: ${aiResponse.content.length} characters`);
+      console.log(`   Raw AI Response: ${aiResponse.content.substring(0, 500)}...`);
+
       // Parse AI response
       let parsedResult;
+      console.log('🔄 Attempting to parse AI response...');
       try {
         parsedResult = JSON.parse(aiResponse.content);
+        console.log('✅ Successfully parsed AI response');
+        console.log(`   Parsed result keys: ${Object.keys(parsedResult).join(', ')}`);
+        console.log(`   Parsed value type: ${typeof parsedResult.value}`);
+        console.log(`   Parsed value: ${JSON.stringify(parsedResult.value).substring(0, 200)}...`);
       } catch (parseError) {
+        console.error('❌ Failed to parse AI response directly:', parseError);
         SharedAnalysisLogger.warn(`Failed to parse AI response for field ${prompt.fieldName}`);
         // Try to extract JSON from the response
+        console.log('🔄 Attempting to extract JSON from response...');
         const jsonMatch = aiResponse.content.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
+          console.log(`   Found JSON match, attempting to parse...`);
           parsedResult = JSON.parse(jsonMatch[0]);
+          console.log('✅ Successfully extracted and parsed JSON from response');
         } else {
+          console.error('❌ No valid JSON found in AI response');
           return null;
         }
       }
@@ -268,35 +346,46 @@ Return your analysis as a JSON object with this structure:
       // Process based on field type
       const fieldConfig = prompt.fieldConfig;
       let processedValue = parsedResult.value;
+      
+      console.log('🔧 Processing value based on field type...');
+      console.log(`   Field config type: ${fieldConfig?.type || 'none'}`);
+      console.log(`   Original value type: ${typeof processedValue}`);
+      console.log(`   Original value: ${JSON.stringify(processedValue).substring(0, 200)}...`);
 
       if (fieldConfig?.type) {
         switch (fieldConfig.type) {
           case 'select':
+            console.log('   Processing as select field...');
             // Ensure value is one of the allowed options
             if (fieldConfig.options && !fieldConfig.options.includes(processedValue)) {
+              console.log(`   ⚠️ Value not in options, using default: ${fieldConfig.options[0]}`);
               processedValue = fieldConfig.options[0] || processedValue;
             }
             break;
           case 'multiSelect':
           case 'list':
+            console.log('   Processing as multiSelect/list field...');
             // Ensure value is an array
             if (!Array.isArray(processedValue)) {
+              console.log('   Converting to array...');
               processedValue = [processedValue].filter(Boolean);
             }
             break;
           case 'allocation':
           case 'impactScores':
+            console.log('   Processing as allocation/impactScores field...');
             // Ensure value is an object with numeric values
             if (typeof processedValue === 'object' && processedValue !== null) {
               Object.keys(processedValue).forEach(key => {
                 processedValue[key] = Number(processedValue[key]) || 0;
               });
+              console.log(`   Converted to numeric values: ${JSON.stringify(processedValue)}`);
             }
             break;
         }
       }
 
-      return {
+      const result = {
         value: processedValue,
         confidence: parsedResult.confidence || 75,
         sourceQuotes: parsedResult.sourceQuotes || [],
@@ -305,8 +394,17 @@ Return your analysis as a JSON object with this structure:
         aiProvider: aiResponse.provider,
         timestamp: new Date().toISOString()
       };
+      
+      console.log('✅ Field analysis complete');
+      console.log(`   Final value type: ${typeof result.value}`);
+      console.log(`   Final value: ${JSON.stringify(result.value).substring(0, 300)}...`);
+      console.log(`   Confidence: ${result.confidence}`);
+      console.log(`   === END FIELD ANALYSIS: ${prompt.fieldName} ===\n`);
+
+      return result;
 
     } catch (error) {
+      console.error(`❌ Error in analyzeField for ${prompt.fieldName}:`, error);
       SharedAnalysisLogger.error(`Failed to analyze field ${prompt.fieldName}`, error);
       return null;
     }
@@ -316,9 +414,21 @@ Return your analysis as a JSON object with this structure:
    * Convert field analysis results to submission format
    */
   private static convertToSubmissionFormat(stepResults: Record<string, FieldAnalysisResult>): any {
+    console.log('\n📊 === CONVERTING TO SUBMISSION FORMAT ===');
+    console.log(`   Input stepResults keys: ${Object.keys(stepResults).join(', ')}`);
+    console.log(`   Number of fields: ${Object.keys(stepResults).length}`);
+    
+    if (Object.keys(stepResults).length === 0) {
+      console.warn('⚠️ WARNING: stepResults is empty! No fields to convert.');
+    }
+    
     const formatted: any = {};
     
     for (const [fieldName, result] of Object.entries(stepResults)) {
+      console.log(`   Converting field: ${fieldName}`);
+      console.log(`     Value type: ${typeof result.value}`);
+      console.log(`     Value: ${JSON.stringify(result.value).substring(0, 100)}...`);
+      
       // Store just the value for the submission, metadata is stored separately
       formatted[fieldName] = result.value;
       
@@ -333,6 +443,10 @@ Return your analysis as a JSON object with this structure:
       };
     }
     
+    console.log(`   Output formatted keys: ${Object.keys(formatted).join(', ')}`);
+    console.log(`   Total fields (including metadata): ${Object.keys(formatted).length}`);
+    console.log('   === END CONVERSION ===\n');
+    
     return formatted;
   }
 
@@ -343,6 +457,12 @@ Return your analysis as a JSON object with this structure:
     transcript: string,
     submission: ProcessingAnalysisSubmission
   ): Promise<string> {
+    console.log('\n📊 === GENERATING SUMMARY ===');
+    console.log(`   Transcript length: ${transcript.length} characters`);
+    console.log(`   Personal Details: ${Object.keys(submission.personalDetails).length} fields`);
+    console.log(`   Business Details: ${Object.keys(submission.businessDetails).length} fields`);
+    console.log(`   Operation Details: ${Object.keys(submission.operationDetails).length} fields`);
+    
     try {
       const summaryPrompt = `Based on the following meeting transcript and analysis results, provide a comprehensive executive summary of the meeting and key findings.
 
@@ -364,6 +484,7 @@ Please provide:
 
 Keep the summary concise but comprehensive (200-300 words).`;
 
+      console.log('🚀 Calling AI for summary generation...');
       const response = await aiProvider.getCompletion({
         prompt: summaryPrompt,
         maxTokens: 1000,
@@ -371,9 +492,16 @@ Keep the summary concise but comprehensive (200-300 words).`;
         systemPrompt: 'You are an executive business analyst providing strategic summaries of business meetings.'
       });
 
+      console.log('✅ Summary AI response received');
+      console.log(`   Summary length: ${response.content.length} characters`);
+      console.log(`   Summary preview: ${response.content.substring(0, 200)}...`);
+      console.log('   === END SUMMARY GENERATION ===\n');
+
       return response.content;
     } catch (error) {
+      console.error('❌ Failed to generate summary:', error);
       SharedAnalysisLogger.error('Failed to generate summary', error);
+      console.log('⚠️ Returning default summary message');
       return 'Analysis completed successfully. Please review the detailed results in each section.';
     }
   }
