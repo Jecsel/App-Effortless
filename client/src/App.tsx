@@ -49,6 +49,7 @@ const Tasks = lazy(() => import("@/pages/Tasks"));
 const TestSmartSelectors = lazy(() => import("@/pages/TestSmartSelectors"));
 const AnalysisPrompts = lazy(() => import("@/pages/AnalysisPrompts").then(module => ({ default: module.AnalysisPrompts })));
 const GeneralAnalysisForm = lazy(() => import("@/pages/GeneralAnalysisForm"));
+const AnalysisResultsDisplay = lazy(() => import("@/pages/AnalysisResultsDisplay"));
 const ShareableGeneralAnalysisForm = lazy(() => import("@/pages/ShareableGeneralAnalysisForm"));
 
 // Component to check if user has access to a route
@@ -112,6 +113,9 @@ function ProtectedRouter() {
       <Route path="/analysis-prompts" component={AnalysisPrompts} />
       <Route path="/general-analysis/submission/:submissionId">
         {(params) => <GeneralAnalysisForm submissionId={params.submissionId ? parseInt(params.submissionId) : undefined} />}
+      </Route>
+      <Route path="/general-analysis/results/:submissionId">
+        {(params) => <AnalysisResultsDisplay submissionId={params.submissionId ? parseInt(params.submissionId) : 0} />}
       </Route>
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
