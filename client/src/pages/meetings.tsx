@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { VirtualizedMeetingsTable } from "@/components/virtualized-meetings-table";
 import LoadingOverlay from "@/components/loading-overlay";
@@ -21,11 +21,19 @@ export default function Meetings() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
   
   const { data, isLoading, error, isFetching } = useQuery<MeetingsResponse>({
     queryKey: ['/api/meetings', currentPage, pageSize, searchTerm],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      // Cancel previous request if it exists
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      
+      // Create new abort controller
+      abortControllerRef.current = new AbortController();
+      
       const params = new URLSearchParams({
         page: currentPage.toString(),
         pageSize: pageSize.toString(),
@@ -33,14 +41,32 @@ export default function Meetings() {
       if (searchTerm) {
         params.append('search', searchTerm);
       }
-      const response = await fetch(`/api/meetings?${params.toString()}`, {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error('Failed to fetch meetings');
-      return response.json();
+      
+      try {
+        const response = await fetch(`/api/meetings?${params.toString()}`, {
+          credentials: 'include',
+          signal: signal || abortControllerRef.current.signal,
+        });
+        
+        if (!response.ok) throw new Error('Failed to fetch meetings');
+        return response.json();
+      } catch (error: any) {
+        // Don't throw error if request was cancelled
+        if (error.name === 'AbortError') {
+          throw { name: 'AbortError' };
+        }
+        throw error;
+      }
     },
     enabled: !!user, // Only run query when user is authenticated
     keepPreviousData: true, // Keep showing old data while fetching new data
+    retry: (failureCount, error: any) => {
+      // Don't retry if the request was cancelled
+      if (error?.name === 'AbortError') {
+        return false;
+      }
+      return failureCount < 3;
+    },
   });
 
   const meetings = data?.meetings || [];
@@ -108,7 +134,6 @@ export default function Meetings() {
         onSearchChange={(newSearchTerm) => {
           setSearchTerm(newSearchTerm);
           setCurrentPage(1);
-          setIsSearching(true);
         }}
         isSearching={isFetching && !!searchTerm}
       />
