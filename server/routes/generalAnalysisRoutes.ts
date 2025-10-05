@@ -482,4 +482,178 @@ router.get('/api/general-analysis/field-definitions', generalAnalysisRateLimiter
   }
 });
 
+/**
+ * POST endpoint to analyze a meeting and generate general analysis
+ * Requires authentication
+ */
+router.post('/api/general-analysis/analyze-meeting/:meetingId', requireAuth, async (req: any, res: any) => {
+  try {
+    const meetingId = parseInt(req.params.meetingId);
+    
+    // Verify meeting exists
+    const meeting = await storage.getMeetingById(meetingId);
+    if (!meeting) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+    
+    // Check if transcript exists
+    const transcript = await storage.getTranscriptByMeetingId(meetingId);
+    if (!transcript || !transcript.rawText) {
+      return res.status(400).json({ error: 'No transcript available for analysis' });
+    }
+    
+    // Call GeneralAnalysisService.generateGeneralAnalysis
+    const submission = await GeneralAnalysisService.generateGeneralAnalysis(meetingId);
+    
+    // Return the submission with ID and share token
+    res.status(201).json({
+      message: 'Analysis generated successfully',
+      submissionId: submission.id,
+      shareToken: submission.shareToken,
+      submission
+    });
+    
+  } catch (error) {
+    console.error('Error analyzing meeting:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to analyze meeting',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * GET endpoint to fetch analysis submission by ID
+ * Requires authentication
+ */
+router.get('/api/general-analysis/submission/:submissionId', requireAuth, async (req: any, res: any) => {
+  try {
+    const submissionId = parseInt(req.params.submissionId);
+    
+    // Fetch the submission by ID
+    const submission = await storage.getAnalysisSubmissionById(submissionId);
+    
+    if (!submission) {
+      return res.status(404).json({ error: 'Analysis submission not found' });
+    }
+    
+    // Return complete submission data
+    res.json({
+      submission
+    });
+    
+  } catch (error) {
+    console.error('Error fetching submission:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to fetch submission',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * GET endpoint to fetch analysis submission by share token
+ * PUBLIC ROUTE - No authentication required
+ */
+router.get('/api/general-analysis/share/:shareToken', publicApiRateLimiter, async (req: any, res: any) => {
+  try {
+    const shareToken = req.params.shareToken;
+    
+    // Fetch the submission by share token
+    const submissions = await storage.getAnalysisSubmissionsByShareToken(shareToken);
+    
+    if (!submissions || submissions.length === 0) {
+      return res.status(404).json({ error: 'Shared analysis not found' });
+    }
+    
+    const submission = submissions[0];
+    
+    // Return submission data for public viewing
+    res.json({
+      submission: {
+        id: submission.id,
+        meetingId: submission.meetingId,
+        generalAnalysis: submission.generalAnalysis,
+        personalDetails: submission.personalDetails,
+        businessDetails: submission.businessDetails,
+        operationDetails: submission.operationDetails,
+        coreRoleObjectives: submission.coreRoleObjectives,
+        keyTasks: submission.keyTasks,
+        createdAt: submission.createdAt,
+        updatedAt: submission.updatedAt
+      }
+    });
+    
+  } catch (error) {
+    console.error('Error fetching shared submission:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to fetch shared analysis',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
+ * PATCH endpoint to update specific fields in a submission
+ * Requires authentication
+ */
+router.patch('/api/general-analysis/submission/:submissionId/field', requireAuth, async (req: any, res: any) => {
+  try {
+    const submissionId = parseInt(req.params.submissionId);
+    
+    // Verify submission exists
+    const submission = await storage.getAnalysisSubmissionById(submissionId);
+    if (!submission) {
+      return res.status(404).json({ error: 'Analysis submission not found' });
+    }
+    
+    // Extract fields to update from request body
+    const fieldsToUpdate: any = {};
+    
+    // Check which fields are provided and update accordingly
+    if (req.body.personalDetails !== undefined) {
+      fieldsToUpdate.personalDetails = req.body.personalDetails;
+    }
+    if (req.body.businessDetails !== undefined) {
+      fieldsToUpdate.businessDetails = req.body.businessDetails;
+    }
+    if (req.body.operationDetails !== undefined) {
+      fieldsToUpdate.operationDetails = req.body.operationDetails;
+    }
+    if (req.body.coreRoleObjectives !== undefined) {
+      fieldsToUpdate.coreRoleObjectives = req.body.coreRoleObjectives;
+    }
+    if (req.body.keyTasks !== undefined) {
+      fieldsToUpdate.keyTasks = req.body.keyTasks;
+    }
+    if (req.body.generalAnalysis !== undefined) {
+      fieldsToUpdate.generalAnalysis = req.body.generalAnalysis;
+    }
+    
+    // Update specific fields
+    const updatedSubmission = await storage.updateAnalysisSubmission(submissionId, fieldsToUpdate);
+    
+    if (!updatedSubmission) {
+      return res.status(500).json({ error: 'Failed to update submission' });
+    }
+    
+    // Return updated submission
+    res.json({
+      message: 'Submission fields updated successfully',
+      submission: updatedSubmission
+    });
+    
+  } catch (error) {
+    console.error('Error updating submission fields:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to update submission fields',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 export default router;
