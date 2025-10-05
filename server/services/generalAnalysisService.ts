@@ -215,7 +215,10 @@ export class GeneralAnalysisService {
               
               if (ghlContactData && stepConfig.step === 1) {
                 // For Step 1 (Personal Profile), check if we can use GHL data
-                if (prompt.fieldName === 'fullName' && (ghlContactData.firstName || ghlContactData.lastName)) {
+                // Use case-insensitive comparison and handle spaces in field names
+                const fieldNameLower = prompt.fieldName?.toLowerCase().replace(/\s+/g, '');
+                
+                if (fieldNameLower === 'fullname' && (ghlContactData.firstName || ghlContactData.lastName)) {
                   const fullName = `${ghlContactData.firstName || ''} ${ghlContactData.lastName || ''}`.trim();
                   fieldResult = {
                     value: fullName,
@@ -227,7 +230,7 @@ export class GeneralAnalysisService {
                     timestamp: new Date().toISOString()
                   };
                   console.log('   ✅ Using GHL data for fullName:', fullName);
-                } else if (prompt.fieldName === 'email' && ghlContactData.email) {
+                } else if (fieldNameLower === 'email' && ghlContactData.email) {
                   fieldResult = {
                     value: ghlContactData.email,
                     confidence: 100,
@@ -238,7 +241,7 @@ export class GeneralAnalysisService {
                     timestamp: new Date().toISOString()
                   };
                   console.log('   ✅ Using GHL data for email:', ghlContactData.email);
-                } else if (prompt.fieldName === 'mobile' && ghlContactData.phone) {
+                } else if (fieldNameLower === 'mobile' && ghlContactData.phone) {
                   fieldResult = {
                     value: ghlContactData.phone,
                     confidence: 100,
