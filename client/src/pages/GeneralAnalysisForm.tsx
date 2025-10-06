@@ -426,7 +426,7 @@ export default function GeneralAnalysisForm() {
       // Ensure we have the expected structure with 5 steps
       // Now using the transformed camelCase property names
       if (!submissionData.steps) {
-        // Transform the fields to have camelCase keys and extract values
+        // Transform the fields to have camelCase keys but preserve full structure including metadata
         const transformFields = (fields: any) => {
           if (!fields) return {};
           const transformed: any = {};
@@ -442,12 +442,8 @@ export default function GeneralAnalysisForm() {
               })
               .join('');
             
-            // Extract value if it's a nested object
-            if (fieldData && typeof fieldData === 'object' && 'value' in fieldData) {
-              transformed[camelKey] = (fieldData as any).value;
-            } else {
-              transformed[camelKey] = fieldData;
-            }
+            // Keep the full field structure including metadata
+            transformed[camelKey] = fieldData;
           }
           return transformed;
         };
@@ -509,10 +505,29 @@ export default function GeneralAnalysisForm() {
       return null;
     }
     
-    const step = formData.steps.find(s => s.step === currentField.step);
-    if (!step) return null;
-    
-    const field = step.fields[currentField.fieldName];
+    // Get field data from the correct detail object based on step
+    let field;
+    if (formData.personalDetails || formData.businessDetails || formData.operationDetails) {
+      switch (currentField.step) {
+        case 1:
+          field = formData.personalDetails?.[currentField.fieldName];
+          break;
+        case 2:
+          field = formData.businessDetails?.[currentField.fieldName];
+          break;
+        case 3:
+          field = formData.operationDetails?.[currentField.fieldName];
+          break;
+        default:
+          // For steps 4 and 5, try to find in steps array
+          const step = formData.steps?.find(s => s.step === currentField.step);
+          field = step?.fields?.[currentField.fieldName];
+      }
+    } else {
+      // Fallback to old structure for backward compatibility
+      const step = formData.steps?.find(s => s.step === currentField.step);
+      field = step?.fields?.[currentField.fieldName];
+    }
     
     // Handle StandardFieldStructure
     if (field && typeof field === 'object' && 'value' in field) {
@@ -619,19 +634,33 @@ export default function GeneralAnalysisForm() {
   const getFieldAnalysisData = (fieldName: string, fieldLabel: string) => {
     // Get the current step's field data
     const currentStep = currentField?.step || 1;
-    const step = formData?.steps?.find(s => s.step === currentStep);
-    const field = step?.fields?.[fieldName];
     
-    // Debug logging
-    console.log('🔍 getFieldAnalysisData Debug:', {
-      fieldName,
-      currentStep,
-      stepFound: !!step,
-      fieldData: field,
-      isValidField: isValidFieldStructure(field),
-      metadata: isValidFieldStructure(field) ? (field as any).metadata : null,
-      sourceQuotes: isValidFieldStructure(field) ? (field as any).metadata?.sourceQuotes : null
-    });
+    // Get field data from the correct detail object based on step
+    let field;
+    if (formData) {
+      // Check if we have the new structure with separate detail objects
+      if (formData.personalDetails || formData.businessDetails || formData.operationDetails) {
+        switch (currentStep) {
+          case 1:
+            field = formData.personalDetails?.[fieldName];
+            break;
+          case 2:
+            field = formData.businessDetails?.[fieldName];
+            break;
+          case 3:
+            field = formData.operationDetails?.[fieldName];
+            break;
+          default:
+            // For steps 4 and 5, try to find in steps array
+            const step = formData.steps?.find(s => s.step === currentStep);
+            field = step?.fields?.[fieldName];
+        }
+      } else {
+        // Fallback to old structure for backward compatibility
+        const step = formData.steps?.find(s => s.step === currentStep);
+        field = step?.fields?.[fieldName];
+      }
+    }
     
     // Check for pending changes
     const pendingKey = `${currentStep}-${fieldName}`;
