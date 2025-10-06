@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -53,7 +53,50 @@ export const FieldAnalysisModal = ({
   onClose,
   analysisData = {}
 }: FieldAnalysisModalProps) => {
-  const [openItems, setOpenItems] = useState<string[]>(['source-status']);
+  // Auto-expand sections that have meaningful data
+  const getInitialOpenItems = () => {
+    const items = ['source-status'];
+    
+    // Add source-evidence if there are quotes
+    if (analysisData.sourceEvidence && analysisData.sourceEvidence.length > 0) {
+      items.push('source-evidence');
+    }
+    
+    // Add AI model if it has real model info (not N/A)
+    if (analysisData.aiModelDetails?.model && 
+        !analysisData.aiModelDetails.model.includes('N/A')) {
+      items.push('ai-model');
+    }
+    
+    // Add analysis prompt if it has a real prompt (not placeholder text)
+    if (analysisData.analysisPrompt?.prompt && 
+        !analysisData.analysisPrompt.prompt.includes('Field value entered') &&
+        !analysisData.analysisPrompt.prompt.includes('Data imported')) {
+      items.push('analysis-prompt');
+    }
+    
+    return items;
+  };
+  
+  const [openItems, setOpenItems] = useState<string[]>(getInitialOpenItems());
+  
+  // Update open items when analysisData changes
+  useEffect(() => {
+    setOpenItems(getInitialOpenItems());
+    
+    // Log for debugging
+    if (isOpen) {
+      console.log('FieldAnalysisModal - Analysis Data:', {
+        fieldName,
+        fieldLabel,
+        hasSourceEvidence: analysisData.sourceEvidence?.length || 0,
+        sourceEvidence: analysisData.sourceEvidence,
+        aiModel: analysisData.aiModelDetails,
+        sourceStatus: analysisData.sourceStatus,
+        analysisPrompt: analysisData.analysisPrompt
+      });
+    }
+  }, [analysisData, isOpen]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -74,7 +117,14 @@ export const FieldAnalysisModal = ({
           >
             {/* Source & Status Accordion */}
             <AccordionItem value="source-status">
-              <AccordionTrigger>Source & Status</AccordionTrigger>
+              <AccordionTrigger className="flex justify-between">
+                <span>Source & Status</span>
+                {analysisData.sourceStatus?.confidence && (
+                  <Badge variant="outline" className="ml-2 text-xs">
+                    {analysisData.sourceStatus.confidence}% confidence
+                  </Badge>
+                )}
+              </AccordionTrigger>
               <AccordionContent>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -130,8 +180,13 @@ export const FieldAnalysisModal = ({
 
             {/* Source Evidence Accordion */}
             <AccordionItem value="source-evidence">
-              <AccordionTrigger>
-                Source Evidence ({analysisData.sourceEvidence?.length || 0} quotes)
+              <AccordionTrigger className="flex justify-between">
+                <span>Source Evidence</span>
+                {analysisData.sourceEvidence && analysisData.sourceEvidence.length > 0 && (
+                  <Badge variant="default" className="ml-2">
+                    {analysisData.sourceEvidence.length} quote{analysisData.sourceEvidence.length !== 1 ? 's' : ''}
+                  </Badge>
+                )}
               </AccordionTrigger>
               <AccordionContent>
                 <div className="space-y-3">
