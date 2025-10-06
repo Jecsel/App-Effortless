@@ -2431,14 +2431,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const stepsToComplete = [2, 3, 4, 5];
       for (const stepNumber of stepsToComplete) {
         // Check if step has required fields filled
-        if (checkStepCompletion(stepNumber, responses)) {
+        const isStepComplete = checkStepCompletion(stepNumber, responses);
+        
+        // For Step 5 (Key Tasks), always mark as complete since it's auto-generated
+        // and doesn't have required fields in the questions array
+        if (stepNumber === 5 || stepNumber === 4) {
+          console.log(`Marking step ${stepNumber} as complete (auto-generated step)`);
+          if (!completedSteps.has(stepNumber)) {
+            try {
+              await markStepComplete(stepNumber);
+              setCompletedSteps(prev => {
+                const newSet = new Set(prev);
+                newSet.add(stepNumber);
+                return newSet;
+              });
+              console.log(`Step ${stepNumber} successfully marked as complete`);
+            } catch (error) {
+              console.error(`Failed to mark step ${stepNumber} as complete:`, error);
+              throw new Error(`Step ${stepNumber} must be marked as complete before finishing the workflow`);
+            }
+          }
+        } else if (isStepComplete) {
           await markStepAsComplete(stepNumber);
         } else {
-          console.log(`Step ${stepNumber} is not fully complete, marking anyway for workflow completion`);
-          // For steps 4 and 5 which might be auto-generated, mark complete anyway
-          if (stepNumber === 4 || stepNumber === 5) {
-            await markStepAsComplete(stepNumber);
-          }
+          console.log(`Step ${stepNumber} is not fully complete, skipping`);
         }
       }
       
@@ -2456,7 +2472,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       console.error('Failed to complete workflow:', error);
       toast({
         title: 'Error',
-        description: 'Failed to complete the analysis. Please try again.',
+        description: error instanceof Error ? error.message : 'Failed to complete the analysis. Please try again.',
         variant: 'destructive'
       });
     } finally {
