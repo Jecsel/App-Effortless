@@ -15,18 +15,38 @@ import {
  * Transform a section's fields from API format to camelCase
  */
 function transformSectionToCamelCase(sectionData: any, sectionName: SectionName): any {
-  if (!sectionData || typeof sectionData !== 'object') {
+  if (!sectionData) {
     return sectionData;
   }
 
-  const transformed: any = {};
-  
-  for (const [apiFieldName, fieldData] of Object.entries(sectionData)) {
-    const camelCaseFieldName = getCamelCaseFieldName(apiFieldName, sectionName);
-    transformed[camelCaseFieldName] = fieldData;
+  // Handle array of field objects (API response format)
+  if (Array.isArray(sectionData)) {
+    const transformed: any = {};
+    
+    for (const fieldObj of sectionData) {
+      if (fieldObj && typeof fieldObj === 'object' && fieldObj.fieldName) {
+        // Convert field name to camelCase and use as key
+        const camelCaseFieldName = getCamelCaseFieldName(fieldObj.fieldName, sectionName);
+        transformed[camelCaseFieldName] = fieldObj;
+      }
+    }
+    
+    return transformed;
   }
   
-  return transformed;
+  // Handle object with field names as keys
+  if (typeof sectionData === 'object') {
+    const transformed: any = {};
+    
+    for (const [apiFieldName, fieldData] of Object.entries(sectionData)) {
+      const camelCaseFieldName = getCamelCaseFieldName(apiFieldName, sectionName);
+      transformed[camelCaseFieldName] = fieldData;
+    }
+    
+    return transformed;
+  }
+
+  return sectionData;
 }
 
 /**
@@ -37,6 +57,8 @@ function transformSectionToApi(sectionData: any, sectionName: SectionName): any 
     return sectionData;
   }
 
+  // If the original data structure expects an array, convert back to array
+  // For now, we'll keep it as an object since the save endpoint expects individual fields
   const transformed: any = {};
   
   for (const [camelCaseFieldName, fieldData] of Object.entries(sectionData)) {
